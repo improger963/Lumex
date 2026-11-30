@@ -73,7 +73,7 @@ const CartRow = memo(function CartRow({
       <div className="min-w-0 flex-1 space-y-1">
         <Link
           to={`/product/${product.slug}`}
-          className="line-clamp-2 text-small font-semibold text-lumex-graphite hover:underline decoration-lumex-amber underline-offset-4"
+          className="line-clamp-2 text-small font-semibold text-lumex-graphite hover:underline decoration-lumex-mint underline-offset-4"
         >
           {name}
         </Link>
@@ -161,7 +161,6 @@ export function CartDrawer() {
   const remove = useCartStore((s) => s.remove);
   const setQty = useCartStore((s) => s.setQty);
 
-  const productIds = items.map((i) => i.productId);
   const productsQuery = useProducts({ pageSize: 300 });
   const allProducts = productsQuery.data?.items ?? [];
 
@@ -197,7 +196,7 @@ export function CartDrawer() {
           <SheetTitle className="flex items-center gap-2 font-heading text-lg font-bold text-lumex-graphite">
             <ShoppingBag className="size-5 text-lumex-graphite" />
             <span>{t('cart.title')}</span>
-            <span className="rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-medium text-lumex-graphite">
+            <span className="rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-2 py-0.5 font-mono text-caption font-medium text-lumex-mint-deep">
               {items.length}
             </span>
           </SheetTitle>
@@ -232,6 +231,7 @@ export function CartDrawer() {
                   setCartOpen(false);
                   navigate('/catalog');
                 }}
+                className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
               >
                 {t('home.hero.ctaCatalog')}
               </Button>
@@ -277,7 +277,7 @@ export function CartDrawer() {
                 size="lg"
                 disabled={validItems.length === 0}
                 onClick={handleCheckout}
-                className="w-full bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover font-semibold"
+                className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
               >
                 {t('cart.checkout')}
               </Button>

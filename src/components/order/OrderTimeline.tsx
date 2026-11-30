@@ -52,7 +52,7 @@ export function OrderTimeline({ status, note }: OrderTimelineProps) {
       <div className="absolute top-1/2 right-8 left-8 hidden h-1 -translate-y-1/2 bg-lumex-mist sm:block" />
       <div
         className={cn(
-          'absolute top-1/2 left-8 hidden h-1 -translate-y-1/2 bg-lumex-amber sm:block',
+          'absolute top-1/2 left-8 hidden h-1 -translate-y-1/2 bg-lumex-mint sm:block',
           !prefersReduced && 'transition-all duration-500',
         )}
         style={{ width: `calc(${progressPercent}% - 4rem * ${progressPercent / 100})` }}
@@ -74,7 +74,7 @@ export function OrderTimeline({ status, note }: OrderTimelineProps) {
                   'flex size-12 shrink-0 items-center justify-center rounded-full border-2',
                   !prefersReduced && 'transition-colors duration-200',
                   isDone
-                    ? 'border-lumex-amber bg-lumex-amber text-lumex-graphite'
+                    ? 'border-lumex-mint bg-lumex-mint text-lumex-graphite'
                     : 'border-lumex-mist bg-white text-lumex-stone',
                 )}
               >

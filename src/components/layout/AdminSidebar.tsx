@@ -129,7 +129,7 @@ export function AdminSidebar({
               className={cn(
                 'relative flex items-center gap-3 rounded-md px-3 py-2.5 text-small font-medium transition-colors whitespace-nowrap',
                 active
-                  ? 'bg-lumex-amber-soft text-lumex-graphite'
+                  ? 'bg-lumex-mint-soft text-lumex-graphite'
                   : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
               )}
             >
@@ -141,11 +141,11 @@ export function AdminSidebar({
                       ? { duration: 0 }
                       : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
                   }
-                  className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-amber"
+                  className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-mint"
                 />
               )}
               {active && isMobile && (
-                <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-amber" />
+                <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-mint" />
               )}
               <Icon
                 className={cn(

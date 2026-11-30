@@ -16,9 +16,10 @@
   --color-lumex-graphite: var(--lumex-graphite);
   --color-lumex-stone: var(--lumex-stone);
   --color-lumex-silver: var(--lumex-silver);
-  --color-lumex-amber: var(--lumex-amber);
-  --color-lumex-amber-hover: var(--lumex-amber-hover);
-  --color-lumex-amber-soft: var(--lumex-amber-soft);
+  --color-lumex-mint: var(--lumex-mint);
+  --color-lumex-mint-hover: var(--lumex-mint-hover);
+  --color-lumex-mint-soft: var(--lumex-mint-soft);
+  --color-lumex-mint-deep: var(--lumex-mint-deep);
   --color-lumex-success: var(--lumex-success);
   --color-lumex-warning: var(--lumex-warning);
   --color-lumex-error: var(--lumex-error);
@@ -76,9 +77,10 @@
   --lumex-graphite: #1F1F1D;
   --lumex-stone: #6B6B66;
   --lumex-silver: #A8A8A2;
-  --lumex-amber: #E8A33D;
-  --lumex-amber-hover: #D4902E;
-  --lumex-amber-soft: #FBEFD9;
+  --lumex-mint: #6BAF6B;
+  --lumex-mint-hover: #5A9A5A;
+  --lumex-mint-soft: #D4E8D4;
+  --lumex-mint-deep: #3F7A3F;
   --lumex-success: #4A9B6E;
   --lumex-warning: #D97706;
   --lumex-error: #C4453A;
@@ -90,20 +92,20 @@
   --card-foreground: #1F1F1D;
   --popover: #FFFFFF;
   --popover-foreground: #1F1F1D;
-  --primary: #E8A33D;
+  --primary: #6BAF6B;
   --primary-foreground: #1F1F1D;
   --secondary: #F4F1EC;
   --secondary-foreground: #1F1F1D;
   --muted: #F4F1EC;
   --muted-foreground: #6B6B66;
-  --accent: #FBEFD9;
+  --accent: #D4E8D4;
   --accent-foreground: #1F1F1D;
   --destructive: #C4453A;
   --border: #E8E4DD;
   --input: #E8E4DD;
-  --ring: #E8A33D;
+  --ring: #6BAF6B;
 
-  --chart-1: #E8A33D;
+  --chart-1: #6BAF6B;
   --chart-2: #1F1F1D;
   --chart-3: #6B6B66;
   --chart-4: #A8A8A2;
@@ -113,12 +115,12 @@
 
   --sidebar: #FFFFFF;
   --sidebar-foreground: #1F1F1D;
-  --sidebar-primary: #E8A33D;
+  --sidebar-primary: #6BAF6B;
   --sidebar-primary-foreground: #1F1F1D;
-  --sidebar-accent: #FBEFD9;
+  --sidebar-accent: #D4E8D4;
   --sidebar-accent-foreground: #1F1F1D;
   --sidebar-border: #E8E4DD;
-  --sidebar-ring: #E8A33D;
+  --sidebar-ring: #6BAF6B;
 }
 
 @keyframes lumex-shimmer {
@@ -160,7 +162,7 @@
   background-image: linear-gradient(
     90deg,
     var(--lumex-sand) 25%,
-    #F9F7F3 50%,
+    #EBF3EB 50%,
     var(--lumex-sand) 75%
   );
   background-size: 200% 100%;
@@ -181,7 +183,7 @@
 }
 
 .focus-ring {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber focus-visible:ring-offset-2 focus-visible:ring-offset-lumex-white;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint focus-visible:ring-offset-2 focus-visible:ring-offset-lumex-white;
 }
 
 @media (prefers-reduced-motion: reduce) {

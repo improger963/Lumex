@@ -38,7 +38,7 @@ export function PasswordStrengthHint({
               idx < score
                 ? score === 3
                   ? 'bg-lumex-success'
-                  : 'bg-lumex-amber'
+                  : 'bg-lumex-mint'
                 : 'bg-lumex-mist',
             )}
           />

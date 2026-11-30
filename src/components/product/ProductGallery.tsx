@@ -76,7 +76,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               type="button"
               onClick={goPrev}
               aria-label={t('product.prevImage')}
-              className="absolute top-1/2 left-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-pill border border-lumex-mist bg-white/90 text-lumex-graphite shadow-soft transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+              className="absolute top-1/2 left-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-pill border border-lumex-mist bg-white/90 text-lumex-graphite shadow-soft transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
             >
               <ChevronLeft className="size-4" />
             </button>
@@ -84,7 +84,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               type="button"
               onClick={goNext}
               aria-label={t('product.nextImage')}
-              className="absolute top-1/2 right-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-pill border border-lumex-mist bg-white/90 text-lumex-graphite shadow-soft transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+              className="absolute top-1/2 right-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-pill border border-lumex-mist bg-white/90 text-lumex-graphite shadow-soft transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -109,9 +109,9 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 aria-label={`${productName} ${idx + 1}`}
                 onClick={() => setActiveIndex(idx)}
                 className={cn(
-                  'relative aspect-square overflow-hidden rounded-md border bg-lumex-sand transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber',
+                  'relative aspect-square overflow-hidden rounded-md border bg-lumex-sand transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
                   isSelected
-                    ? 'border-lumex-amber ring-2 ring-lumex-amber/40'
+                    ? 'border-lumex-mint ring-2 ring-lumex-mint/40'
                     : 'border-lumex-mist opacity-80 hover:opacity-100',
                 )}
               >

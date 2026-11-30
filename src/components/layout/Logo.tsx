@@ -44,7 +44,7 @@ export function Logo({
       <svg
         viewBox="0 0 24 24"
         aria-hidden="true"
-        className={cn('shrink-0 text-lumex-amber -translate-y-0.5', styles.spark)}
+        className={cn('shrink-0 text-lumex-mint -translate-y-0.5', styles.spark)}
         fill="currentColor"
       >
         <path d="M12 1.5L14.7 9.3L22.5 12L14.7 14.7L12 22.5L9.3 14.7L1.5 12L9.3 9.3L12 1.5Z" />

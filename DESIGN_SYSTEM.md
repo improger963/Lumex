@@ -1,11 +1,11 @@
-# LUMEX Design System v2 (Editorial Architecture)
+# LUMEX Design System v2 (Editorial Architecture + Soft Mint Palette)
 
 ## 1. Design Philosophy
 LUMEX Design System v2 embodies "Expensive UI through Precision":
 - **Whitespace & Proportion**: Generous vertical rhythm (`section: py-24 md:py-32`), strict grid gaps (`gap-6` to `gap-12`), and centered containers (`max-w-[1280px] px-4 sm:px-6`).
-- **Single Accent & Neutrals**: Primary amber (`#E8A33D`, `#D4902E`, `#FBEFD9`) paired with sophisticated neutrals (`#FAFAF8` white, `#F4F1EC` sand, `#E8E4DD` mist, `#1F1F1D` graphite, `#6B6B66` stone).
+- **Single Accent & Neutrals**: Primary Soft Mint (`#6BAF6B`, `#5A9A5A`, `#D4E8D4`, `#3F7A3F`) paired with sophisticated neutrals (`#FAFAF8` white, `#F4F1EC` sand, `#E8E4DD` mist, `#1F1F1D` graphite, `#6B6B66` stone).
 - **Shadows Over Borders**: Soft, layered box-shadows (`shadow-soft`, `shadow-card`, `shadow-hover`, `shadow-float`) replace heavy hard borders.
-- **Signature Elements**: The LUMEX Spark (4-point light-ray), Grain textures (`.lumex-grain`), and Amber Line Accents (`<LineAccent />`).
+- **Signature Elements**: The LUMEX Spark (4-point star in mint), Grain textures (`.lumex-grain`), and Mint Line Accents (`<LineAccent />`).
 
 ---
 
@@ -18,13 +18,20 @@ LUMEX Design System v2 embodies "Expensive UI through Precision":
 | `lumex-graphite` | `#1F1F1D` | Primary text, headings, dark UI |
 | `lumex-stone` | `#6B6B66` | Secondary text, captions, metadata |
 | `lumex-silver` | `#A8A8A2` | Placeholders, disabled states |
-| `lumex-amber` | `#E8A33D` | Brand primary, action highlights |
-| `lumex-amber-hover`| `#D4902E` | Hover state for amber actions |
-| `lumex-amber-soft` | `#FBEFD9` | Active tags, badge backgrounds |
+| `lumex-mint` | `#6BAF6B` | Brand primary, action highlights, buttons |
+| `lumex-mint-hover`| `#5A9A5A` | Hover state for mint actions |
+| `lumex-mint-soft` | `#D4E8D4` | Active tags, badge backgrounds, soft highlights |
+| `lumex-mint-deep` | `#3F7A3F` | High-contrast text on mint-soft backgrounds |
 | `lumex-success` | `#4A9B6E` | Success badges, in-stock indicators |
-| `lumex-warning` | `#D97706` | Warning states, pending statuses |
+| `lumex-warning` | `#D97706` | Semantic warning only |
 | `lumex-error` | `#C4453A` | Errors, destructive actions |
 | `lumex-info` | `#3B7EA1` | Informational callouts |
+
+### Contrast & Accessibility Rules for Mint
+- Mint `#6BAF6B` on white `#FAFAF8` has ~3.2:1 contrast (insufficient for small body text).
+- **Buttons / CTA**: Mint background (`#6BAF6B`) must use graphite text (`#1F1F1D`) for a ~7:1 contrast ratio.
+- **Small Text Links**: Use `--lumex-mint-deep` (`#3F7A3F`) for small interactive links to ensure WCAG AA compliance.
+- **Focus Rings**: Mint 2px offset rings are used for accessible keyboard navigation.
 
 ---
 
@@ -47,7 +54,7 @@ LUMEX Design System v2 embodies "Expensive UI through Precision":
 ---
 
 ## 4. Shadows & Radii
-- **Radii**: `sm` (8px), `md` (12px), `lg` (16px - standard cards), `xl` (24px), `2xl` (32px), `pill` (999px).
+- **Radii**: `sm` (8px), `md` (12px), `lg` (16px - standard cards), `xl` (24px), `2xl` (32px / `lumex-mask`), `lg-mask` (48px / `lumex-mask-lg`), `pill` (999px).
 - **Shadows**:
   - `shadow-soft`: `0 1px 2px rgba(31,31,29,0.04)`
   - `shadow-card`: `0 4px 16px rgba(31,31,29,0.06), 0 1px 2px rgba(31,31,29,0.04)`
@@ -57,9 +64,9 @@ LUMEX Design System v2 embodies "Expensive UI through Precision":
 ---
 
 ## 5. Signature Elements
-- **`<Spark />`**: 4-point light-ray SVG (`#E8A33D`). Supports `size`, `className`, and slow rotation animation (`animated`).
+- **`<Spark />`**: 4-point star SVG in mint (`#6BAF6B`). Supports `size`, `className`, and slow rotation animation (`animated`).
 - **`<GrainOverlay />`**: Subtle noise overlay (`lumex-grain`) for dark and editorial blocks.
-- **`<LineAccent />`**: 24px × 2px amber bar with entrance animation.
+- **`<LineAccent />`**: 24px × 2px mint bar with entrance animation.
 - **`<EditorialHeader />`**: Unified header component for title, subtitle, eyebrow, and line accent.
-- **`<SparkSpinner />`**: Replaces standard spinners with rotating LUMEX spark.
+- **`<SparkSpinner />`**: Replaces standard spinners with rotating LUMEX spark in mint.
 - **`<Reveal />`**: Scroll-triggered motion container using `whileInView`.

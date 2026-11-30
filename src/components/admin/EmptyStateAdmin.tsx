@@ -14,7 +14,7 @@ export function EmptyStateAdmin({
 }: EmptyStateAdminProps) {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-lumex-mist bg-white px-6 py-12 text-center">
-      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-lumex-amber-soft text-lumex-graphite">
+      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-graphite">
         <PackageOpen className="size-6" />
       </div>
       <h2 className="font-heading text-base font-semibold text-lumex-graphite">

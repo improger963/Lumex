@@ -114,7 +114,7 @@ function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="no-print sticky top-0 z-50 border-b border-lumex-warning/35 bg-lumex-amber-soft px-4 py-2 text-lumex-graphite"
+      className="no-print sticky top-0 z-50 border-b border-lumex-warning/35 bg-lumex-mint-soft px-4 py-2 text-lumex-graphite"
     >
       <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-small font-medium">
@@ -127,7 +127,7 @@ function OfflineBanner() {
           size="icon-xs"
           onClick={() => setDismissed(true)}
           aria-label={t('offline.dismiss')}
-          className="text-lumex-graphite hover:bg-lumex-amber/25"
+          className="text-lumex-graphite hover:bg-lumex-mint/25"
         >
           <X className="size-4" aria-hidden="true" />
         </Button>
@@ -177,11 +177,11 @@ function AuthHydrator() {
     <div
       role="progressbar"
       aria-label="Session verification"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-lumex-amber/20"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-lumex-mint/20"
     >
       <div
         className={cn(
-          'h-full w-1/2 bg-lumex-amber',
+          'h-full w-1/2 bg-lumex-mint',
           !prefersReduced && 'animate-pulse',
         )}
       />

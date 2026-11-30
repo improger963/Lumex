@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Loader2, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { CheckCircle2, Loader2, Minus, Plus } from 'lucide-react';
 import { z } from 'zod';
 import { phoneSchema } from '../../lib/validation';
 import { api } from '../../services/apiClient';
-import { getLocalized, formatAmd } from '../../lib/utils';
+import { getLocalized } from '../../lib/utils';
 import type { Locale, Product, Order } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { Button } from '../ui/button';
@@ -128,7 +128,7 @@ export function QuickOrderModal({
               <Button
                 type="button"
                 onClick={handleClose}
-                className="bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover"
+                className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
               >
                 {t('common.close')}
               </Button>
@@ -237,7 +237,7 @@ export function QuickOrderModal({
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover"
+                  className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
                 >
                   {submitting && <Loader2 className="size-4 animate-spin mr-2" />}
                   {t('quickOrder.submit')}

@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
+import { GrainOverlay } from '../../components/common/GrainOverlay';
+import { LineAccent } from '../../components/common/LineAccent';
 import { LumexImage } from '../../components/common/LumexImage';
+import { Section } from '../../components/common/Section';
+import { Spark } from '../../components/common/Spark';
 import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
@@ -76,7 +80,7 @@ export function HomePage() {
       return;
     }
     const onScroll = () => {
-      const offset = Math.min(window.scrollY, 600) * 0.1;
+      const offset = Math.min(window.scrollY, 600) * 0.05;
       setParallaxY(Math.round(offset * 10) / 10);
     };
     onScroll();
@@ -87,36 +91,42 @@ export function HomePage() {
   return (
     <div className="w-full">
       {/* 1. Hero */}
-      <section className="w-full border-b border-lumex-mist bg-lumex-sand">
-        <div className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6 lg:py-24">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+      <section className="relative min-h-[80vh] w-full overflow-hidden border-b border-lumex-mist bg-lumex-white-grad flex items-center">
+        <GrainOverlay opacity={0.03} />
+        <div className="relative z-20 mx-auto max-w-[1280px] px-4 py-20 sm:px-6 lg:py-28 w-full">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
             <motion.div
               variants={heroVariants}
               initial="hidden"
               animate="visible"
               className="space-y-6 lg:col-span-6"
             >
-              <p className="inline-flex items-center gap-2 border-l-2 border-lumex-amber pl-2.5 text-caption font-semibold tracking-wide text-lumex-graphite uppercase">
-                {t('home.hero.eyebrow')}
-              </p>
-              <h1 className="font-heading text-4xl font-bold tracking-tight text-lumex-graphite sm:text-5xl lg:text-display">
+              <div className="flex items-center gap-2">
+                <LineAccent />
+                <span className="text-eyebrow uppercase text-lumex-mint-deep font-semibold">
+                  {t('home.hero.eyebrow')}
+                </span>
+              </div>
+              <h1 className="font-heading text-4xl font-bold tracking-tight text-lumex-graphite sm:text-6xl lg:text-display-xl">
                 {t('home.hero.title')}
               </h1>
-              <p className="max-w-xl text-body text-lumex-stone">
+              <p className="max-w-xl text-lead text-lumex-stone">
                 {t('home.hero.subtitle')}
               </p>
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Button
                   size="lg"
                   nativeButton={false}
                   render={<Link to="/catalog" />}
+                  className="bg-lumex-mint-grad text-lumex-graphite font-heading font-bold hover:shadow-card"
                 >
+                  <Spark size={16} />
                   <span>{t('home.hero.ctaCatalog')}</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
                 <Button
                   size="lg"
-                  variant="ghost"
+                  variant="secondary"
                   nativeButton={false}
                   render={<Link to="/brands" />}
                 >
@@ -132,7 +142,7 @@ export function HomePage() {
                     ? undefined
                     : { transform: `translate3d(0, ${parallaxY}px, 0)` }
                 }
-                className="overflow-hidden rounded-lg border border-lumex-mist bg-white shadow-card will-change-transform"
+                className="lumex-mask-lg overflow-hidden border border-lumex-mist bg-white shadow-float will-change-transform"
               >
                 <LumexImage
                   src={HERO_IMAGE_SRC}
@@ -141,6 +151,7 @@ export function HomePage() {
                   height={720}
                   priority
                   className="aspect-[4/3] w-full"
+                  imgClassName="transition-transform duration-700 hover:scale-105"
                 />
               </div>
             </div>
@@ -150,13 +161,13 @@ export function HomePage() {
 
       <Suspense
         fallback={
-          <div className="mx-auto max-w-[1280px] space-y-12 px-4 py-16 sm:px-6">
-            <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+          <Section>
+            <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
               {Array.from({ length: 4 }).map((_, idx) => (
-                <Skeleton key={idx} className="aspect-[4/3] w-full rounded-lg" />
+                <Skeleton key={idx} className="aspect-[4/3] w-full rounded-2xl lumex-shimmer" />
               ))}
             </div>
-          </div>
+          </Section>
         }
       >
         <HomeBelowFold />

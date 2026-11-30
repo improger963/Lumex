@@ -1,0 +1,6 @@
+{
+  "name": "ProGorcik — ՊՐՈԳՈՐԾԻՔ",
+  "description": "Պրոֆեսիոնալ շինարարական գործիքների և սարքավորումների առցանց խանութ Հայաստանում",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

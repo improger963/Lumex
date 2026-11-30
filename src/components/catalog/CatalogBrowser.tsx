@@ -1,0 +1,215 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useBrands } from '../../hooks/useBrands';
+import { useCategories } from '../../hooks/useCategories';
+import { useProductFilters } from '../../hooks/useProductFilters';
+import { useProducts } from '../../hooks/useProducts';
+import { useLumexReducedMotion } from '../../lib/motion';
+import type { Brand, Category } from '../../services/types';
+import { EmptyState } from '../common/EmptyState';
+import { ErrorState } from '../common/ErrorState';
+import { ProductGrid } from '../product/ProductGrid';
+import { Button } from '../ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '../ui/sheet';
+import { ActiveFilterChips } from './ActiveFilterChips';
+import { CatalogToolbar } from './CatalogToolbar';
+import { FilterSidebar } from './FilterSidebar';
+import { CatalogPagination } from './Pagination';
+
+type CatalogBrowserProps = {
+  lockedCategorySlug?: string;
+  lockedBrandSlug?: string;
+};
+
+export function CatalogBrowser({
+  lockedCategorySlug,
+  lockedBrandSlug,
+}: CatalogBrowserProps) {
+  const { t } = useTranslation();
+  const prefersReduced = useLumexReducedMotion();
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const categoriesQuery = useCategories();
+  const brandsQuery = useBrands();
+
+  const categories = categoriesQuery.data ?? [];
+  const brands = brandsQuery.data ?? [];
+
+  const categoriesBySlug = useMemo(() => {
+    const map: Record<string, Category> = {};
+    for (const c of categories) map[c.slug] = c;
+    return map;
+  }, [categories]);
+
+  const brandsBySlug = useMemo(() => {
+    const map: Record<string, Brand> = {};
+    for (const b of brands) map[b.slug] = b;
+    return map;
+  }, [brands]);
+
+  const brandsById = useMemo(() => {
+    const map: Record<string, Brand> = {};
+    for (const b of brands) map[b.id] = b;
+    return map;
+  }, [brands]);
+
+  const {
+    filters,
+    activeFilterCount,
+    toggleCategory,
+    toggleBrand,
+    setPriceRange,
+    setInStock,
+    setSort,
+    setPage,
+    removeFilter,
+    clearAll,
+  } = useProductFilters({ lockedCategorySlug, lockedBrandSlug });
+
+  const resolvedCategoryIds = useMemo(() => {
+    if (filters.categories.length === 0) return undefined;
+    if (categories.length === 0) return undefined;
+    const ids = filters.categories
+      .map((slug) => categoriesBySlug[slug]?.id)
+      .filter((id): id is string => Boolean(id));
+    return ids.length > 0 ? ids : ['__unmatched_category__'];
+  }, [filters.categories, categories.length, categoriesBySlug]);
+
+  const resolvedBrandIds = useMemo(() => {
+    if (filters.brands.length === 0) return undefined;
+    if (brands.length === 0) return undefined;
+    const ids = filters.brands
+      .map((slug) => brandsBySlug[slug]?.id)
+      .filter((id): id is string => Boolean(id));
+    return ids.length > 0 ? ids : ['__unmatched_brand__'];
+  }, [filters.brands, brands.length, brandsBySlug]);
+
+  const waitingForLockedLookup =
+    (Boolean(lockedCategorySlug) && categoriesQuery.isLoading) ||
+    (Boolean(lockedBrandSlug) && brandsQuery.isLoading);
+
+  const productsQuery = useProducts({
+    page: filters.page,
+    pageSize: 24,
+    q: filters.q.trim() || undefined,
+    categoryIds: resolvedCategoryIds,
+    brandIds: resolvedBrandIds,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+    inStock: filters.inStock || undefined,
+    sort: filters.sort,
+  });
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({
+        top: 0,
+        behavior: prefersReduced ? 'auto' : 'smooth',
+      });
+    }
+  };
+
+  const data = productsQuery.data;
+  const products = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 1;
+  const isInitialLoading = waitingForLockedLookup || productsQuery.isLoading;
+
+  const sidebarContent = (
+    <FilterSidebar
+      filters={filters}
+      categories={categories}
+      brands={brands}
+      lockedCategorySlug={lockedCategorySlug}
+      lockedBrandSlug={lockedBrandSlug}
+      onToggleCategory={toggleCategory}
+      onToggleBrand={toggleBrand}
+      onPriceChange={setPriceRange}
+      onInStockChange={setInStock}
+      onClearAll={clearAll}
+      activeFilterCount={activeFilterCount}
+    />
+  );
+
+  return (
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+      <aside className="hidden w-64 shrink-0 rounded-lg border border-lumex-mist bg-white p-5 shadow-soft lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+        {sidebarContent}
+      </aside>
+
+      <div className="min-w-0 flex-1 space-y-5">
+        <CatalogToolbar
+          total={total}
+          sort={filters.sort}
+          onSortChange={setSort}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          onOpenMobileFilters={() => setMobileFiltersOpen(true)}
+          activeFilterCount={activeFilterCount}
+        />
+
+        <ActiveFilterChips
+          filters={filters}
+          categoriesBySlug={categoriesBySlug}
+          brandsBySlug={brandsBySlug}
+          lockedCategorySlug={lockedCategorySlug}
+          lockedBrandSlug={lockedBrandSlug}
+          onRemove={removeFilter}
+          onClearAll={clearAll}
+        />
+
+        {productsQuery.isError ? (
+          <ErrorState onRetry={() => void productsQuery.refetch()} />
+        ) : (
+          <ProductGrid
+            products={products}
+            loading={isInitialLoading}
+            skeletonCount={12}
+            cols={3}
+            viewMode={viewMode}
+            brandsById={brandsById}
+            staggerKey={`${filters.page}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.inStock}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`}
+            emptyState={
+              <EmptyState
+                title={t('catalog.empty.title')}
+                description={t('catalog.empty.description')}
+                action={
+                  <Button type="button" onClick={clearAll}>
+                    {t('catalog.empty.clearFilters')}
+                  </Button>
+                }
+              />
+            }
+          />
+        )}
+
+        {!productsQuery.isError && (
+          <CatalogPagination
+            page={filters.page}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
+        )}
+      </div>
+
+      <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+        <SheetContent
+          side="left"
+          className="w-[310px] overflow-y-auto p-0 sm:max-w-xs"
+        >
+          <SheetHeader className="border-b border-lumex-mist px-5 py-4">
+            <SheetTitle>{t('catalog.filters.title')}</SheetTitle>
+          </SheetHeader>
+          <div className="p-5">{sidebarContent}</div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

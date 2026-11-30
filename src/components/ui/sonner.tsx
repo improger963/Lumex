@@ -1,0 +1,42 @@
+import type { CSSProperties } from 'react';
+import { Toaster as Sonner, type ToasterProps } from 'sonner';
+import {
+  CircleCheckIcon,
+  InfoIcon,
+  TriangleAlertIcon,
+  OctagonXIcon,
+  Loader2Icon,
+} from 'lucide-react';
+
+const Toaster = ({ theme = 'light', ...props }: ToasterProps) => {
+  return (
+    <Sonner
+      theme={theme}
+      className="toaster group"
+      icons={{
+        success: <CircleCheckIcon className="size-4 text-lumex-success" />,
+        info: <InfoIcon className="size-4 text-lumex-info" />,
+        warning: <TriangleAlertIcon className="size-4 text-lumex-warning" />,
+        error: <OctagonXIcon className="size-4 text-lumex-error" />,
+        loading: <Loader2Icon className="size-4 animate-spin text-lumex-amber" />,
+      }}
+      style={
+        {
+          '--normal-bg': '#FFFFFF',
+          '--normal-text': 'var(--lumex-graphite)',
+          '--normal-border': 'var(--lumex-mist)',
+          '--border-radius': '12px',
+        } as CSSProperties
+      }
+      toastOptions={{
+        classNames: {
+          toast:
+            'cn-toast border border-lumex-mist bg-white text-lumex-graphite shadow-card',
+        },
+      }}
+      {...props}
+    />
+  );
+};
+
+export { Toaster };

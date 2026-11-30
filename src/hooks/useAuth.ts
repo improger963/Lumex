@@ -1,0 +1,53 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../services/apiClient';
+import type { RegisterPayload } from '../services/types';
+import { useAuthStore } from '../store/authStore';
+
+export function useMe() {
+  const token = useAuthStore((s) => s.token);
+  return useQuery({
+    queryKey: ['me', token],
+    queryFn: () => api.me(),
+    enabled: Boolean(token),
+  });
+}
+
+export function useLogin() {
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ email, password }: { email: string; password: string }) =>
+      api.login(email, password),
+    onSuccess: ({ user, token }) => {
+      setAuth(user, token);
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+    },
+  });
+}
+
+export function useRegister() {
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: RegisterPayload) => api.register(payload),
+    onSuccess: ({ user, token }) => {
+      setAuth(user, token);
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+    },
+  });
+}
+
+export function useLogout() {
+  const clearAuth = useAuthStore((s) => s.logout);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => api.logout(),
+    onSuccess: () => {
+      clearAuth();
+      queryClient.clear();
+    },
+  });
+}

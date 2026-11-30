@@ -1,0 +1,238 @@
+import { memo, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn, getLocalized } from '../../lib/utils';
+import { api } from '../../services/apiClient';
+import type { Brand, Locale, Product } from '../../services/types';
+import { useCartStore } from '../../store/cartStore';
+import { useUiStore } from '../../store/uiStore';
+import { LumexImage } from '../common/LumexImage';
+import { Money } from '../common/Money';
+
+type ProductCardProps = {
+  product: Product;
+  brand?: Brand;
+  variant?: 'grid' | 'list';
+};
+
+function ProductCardInner({
+  product,
+  brand,
+  variant = 'grid',
+}: ProductCardProps) {
+  const { t } = useTranslation();
+  const lang = useUiStore((s) => s.lang) as Locale;
+  const addToCart = useCartStore((s) => s.add);
+  const queryClient = useQueryClient();
+  const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (prefetchTimerRef.current) {
+        clearTimeout(prefetchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const name = getLocalized(product.name, lang);
+  const isOutOfStock = product.stock <= 0;
+  const discountPercent =
+    product.oldPrice && product.oldPrice > product.price
+      ? Math.round(
+          ((product.oldPrice - product.price) / product.oldPrice) * 100,
+        )
+      : 0;
+
+  const handleMouseEnter = () => {
+    if (prefetchTimerRef.current) {
+      clearTimeout(prefetchTimerRef.current);
+    }
+    prefetchTimerRef.current = setTimeout(() => {
+      void queryClient.prefetchQuery({
+        queryKey: ['product', product.slug],
+        queryFn: () => api.getProduct(product.slug),
+        staleTime: 60_000,
+      });
+    }, 100);
+  };
+
+  const handleMouseLeave = () => {
+    if (prefetchTimerRef.current) {
+      clearTimeout(prefetchTimerRef.current);
+      prefetchTimerRef.current = null;
+    }
+  };
+
+  const handleAdd = () => {
+    if (isOutOfStock) return;
+    addToCart(product.id, 1);
+    toast.success(t('toast.addedToCart'));
+  };
+
+  const productUrl = `/product/${product.slug}`;
+
+  if (variant === 'list') {
+    return (
+      <article
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        className="group/card flex flex-col gap-4 rounded-lg border border-lumex-mist bg-white p-4 shadow-card transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-hover motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row sm:items-center"
+      >
+        <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded-md bg-lumex-sand sm:w-36">
+          <Link to={productUrl} className="block h-full w-full">
+            <LumexImage
+              src={product.images[0] ?? ''}
+              alt={name}
+              className="h-full w-full"
+              imgClassName="transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+            />
+          </Link>
+          {discountPercent > 0 && (
+            <span className="pointer-events-none absolute top-2 left-2 rounded-pill bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-semibold text-lumex-amber-hover tabular-nums">
+              -{discountPercent}%
+            </span>
+          )}
+          {isOutOfStock && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-lumex-graphite/70 px-2 text-center text-caption font-semibold text-white">
+              {t('product.outOfStock')}
+            </div>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          {brand && (
+            <span className="text-caption font-medium tracking-wide text-lumex-stone uppercase">
+              {brand.name}
+            </span>
+          )}
+          <Link
+            to={productUrl}
+            className="font-heading text-base font-semibold text-lumex-graphite transition-colors hover:text-lumex-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber rounded-sm line-clamp-2"
+          >
+            {name}
+          </Link>
+          <p className="line-clamp-2 text-small text-lumex-stone">
+            {getLocalized(product.description, lang)}
+          </p>
+          <span className="font-mono text-caption text-lumex-stone">
+            {t('product.sku')}: {product.sku}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:justify-center">
+          <div className="flex flex-col sm:items-end">
+            <Money
+              amount={product.price}
+              className="text-lg font-semibold text-lumex-graphite"
+            />
+            {product.oldPrice && product.oldPrice > product.price && (
+              <Money
+                amount={product.oldPrice}
+                className="text-small text-lumex-stone line-through"
+              />
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={isOutOfStock}
+            onClick={handleAdd}
+            aria-label={t('product.addToCart')}
+            className={cn(
+              'inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber',
+              isOutOfStock
+                ? 'cursor-not-allowed bg-lumex-sand text-lumex-silver'
+                : 'bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover',
+            )}
+          >
+            <Plus className="size-4" />
+            <span>{t('product.addToCart')}</span>
+          </button>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      className="group/card flex h-full flex-col overflow-hidden rounded-lg border border-lumex-mist bg-white shadow-card transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-hover motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+    >
+      <div className="relative aspect-square w-full overflow-hidden bg-lumex-sand">
+        <Link
+          to={productUrl}
+          className="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-amber"
+          aria-label={name}
+        >
+          <LumexImage
+            src={product.images[0] ?? ''}
+            alt={name}
+            className="h-full w-full"
+            imgClassName="transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+          />
+        </Link>
+
+        {discountPercent > 0 && (
+          <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-pill bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-semibold text-lumex-amber-hover tabular-nums">
+            -{discountPercent}%
+          </span>
+        )}
+
+        {isOutOfStock && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-lumex-graphite/70 px-3 text-center text-small font-semibold text-white">
+            {t('product.outOfStock')}
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={isOutOfStock}
+          onClick={handleAdd}
+          aria-label={t('product.addToCart')}
+          className={cn(
+            'absolute right-2.5 bottom-2.5 inline-flex size-10 items-center justify-center rounded-pill shadow-card transition-[transform,opacity,background-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber motion-reduce:transition-none',
+            isOutOfStock
+              ? 'hidden'
+              : 'bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover md:translate-y-2 md:opacity-0 md:group-hover/card:translate-y-0 md:group-hover/card:opacity-100 md:focus-visible:translate-y-0 md:focus-visible:opacity-100 motion-reduce:md:translate-y-0',
+          )}
+        >
+          <Plus className="size-4" />
+        </button>
+      </div>
+
+      <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5 sm:p-4">
+        <div className="space-y-1">
+          {brand && (
+            <p className="truncate text-caption font-medium tracking-wide text-lumex-stone uppercase">
+              {brand.name}
+            </p>
+          )}
+          <Link
+            to={productUrl}
+            className="block font-heading text-[15px] leading-snug font-semibold text-lumex-graphite transition-colors hover:text-lumex-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber rounded-sm line-clamp-2 sm:text-base"
+          >
+            {name}
+          </Link>
+        </div>
+
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-1">
+          <Money
+            amount={product.price}
+            className="text-base font-semibold text-lumex-graphite sm:text-lg"
+          />
+          {product.oldPrice && product.oldPrice > product.price && (
+            <Money
+              amount={product.oldPrice}
+              className="text-caption text-lumex-stone line-through sm:text-small"
+            />
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export const ProductCard = memo(ProductCardInner);

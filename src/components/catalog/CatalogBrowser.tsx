@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import { useProducts } from '../../hooks/useProducts';
 import { useLumexReducedMotion } from '../../lib/motion';
-import type { Brand, Category } from '../../services/types';
+import type { Brand, Category, Product } from '../../services/types';
 import { EmptyState } from '../common/EmptyState';
 import { ErrorState } from '../common/ErrorState';
 import { ProductGrid } from '../product/ProductGrid';
@@ -24,11 +24,17 @@ import { CatalogPagination } from './Pagination';
 type CatalogBrowserProps = {
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
+  onSeoDataChange?: (meta: {
+    products: Product[];
+    page: number;
+    activeFilterCount: number;
+  }) => void;
 };
 
 export function CatalogBrowser({
   lockedCategorySlug,
   lockedBrandSlug,
+  onSeoDataChange,
 }: CatalogBrowserProps) {
   const { t } = useTranslation();
   const prefersReduced = useLumexReducedMotion();
@@ -121,6 +127,14 @@ export function CatalogBrowser({
   const total = data?.total ?? 0;
   const totalPages = data?.totalPages ?? 1;
   const isInitialLoading = waitingForLockedLookup || productsQuery.isLoading;
+
+  useEffect(() => {
+    onSeoDataChange?.({
+      products,
+      page: filters.page,
+      activeFilterCount,
+    });
+  }, [onSeoDataChange, products, filters.page, activeFilterCount]);
 
   const sidebarContent = (
     <FilterSidebar

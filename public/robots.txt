@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /checkout
+Disallow: /cart
+Disallow: /order-confirmation
+Disallow: /track-order
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /search
+Sitemap: https://lumex.am/sitemap.xml

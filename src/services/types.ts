@@ -10,6 +10,11 @@ export type ProductSpec = {
   value: LocalizedString;
 };
 
+export type ProductSeo = {
+  title?: LocalizedString;
+  description?: LocalizedString;
+};
+
 export type Product = {
   id: string;
   slug: string;
@@ -19,11 +24,12 @@ export type Product = {
   oldPrice?: number;
   categoryId: string;
   brandId: string;
-  images: string[]; // URLs (mock: picsum.photos seeds)
+  images: string[]; // URLs or base64 data URLs
   specs: ProductSpec[];
   stock: number;
   sku: string;
   active: boolean;
+  seo?: ProductSeo;
   createdAt: string;
 };
 
@@ -31,7 +37,10 @@ export type Category = {
   id: string;
   slug: string;
   name: LocalizedString;
+  description?: LocalizedString;
   parentId: string | null;
+  image?: string;
+  order?: number;
 };
 
 export type Brand = {
@@ -60,6 +69,7 @@ export type PaymentMethod = 'cash_on_delivery' | 'bank_transfer';
 
 export type Order = {
   id: string; // ORD-XXXXX
+  userId?: string;
   items: OrderItem[];
   customer: {
     name: string;
@@ -92,11 +102,50 @@ export type User = {
   email: string;
   phone: string;
   role: UserRole;
+  blocked?: boolean;
+  createdAt: string;
+  passwordHash?: string;
+  passwordSalt?: string;
+};
+
+export type StoredUser = Omit<User, 'passwordHash' | 'passwordSalt'> & {
+  passwordHash: string;
+  passwordSalt: string;
+};
+
+export type Session = {
+  token: string;
+  userId: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export type Address = {
+  id: string;
+  userId: string;
+  label: string;
+  recipientName: string;
+  phone: string;
+  region: string;
+  city: string;
+  address: string;
+  isDefault: boolean;
   createdAt: string;
 };
 
-export type StoredUser = User & {
-  passwordHash: string;
+export type AddressPayload = {
+  label: string;
+  recipientName: string;
+  phone: string;
+  region: string;
+  city: string;
+  address: string;
+  isDefault: boolean;
+};
+
+export type UpdateProfilePayload = {
+  name: string;
+  phone: string;
 };
 
 export type CouponType = 'percent' | 'fixed';
@@ -111,6 +160,29 @@ export type Coupon = {
   minSubtotal?: number;
 };
 
+export type StoreSettingsRegion = {
+  id: string;
+  name: LocalizedString;
+  shippingCost: number;
+  freeAbove?: number;
+};
+
+export type StoreSettings = {
+  storeName: LocalizedString;
+  tagline: LocalizedString;
+  contactPhone: string;
+  contactEmail: string;
+  address: LocalizedString;
+  workingHours: LocalizedString;
+  regions: StoreSettingsRegion[];
+  socialLinks: {
+    instagram?: string;
+    facebook?: string;
+    telegram?: string;
+  };
+  updatedAt: string;
+};
+
 export type Paginated<T> = {
   items: T[];
   total: number;
@@ -120,6 +192,13 @@ export type Paginated<T> = {
 };
 
 export type ProductSort = 'new' | 'price_asc' | 'price_desc' | 'name';
+export type AdminProductSort =
+  | ProductSort
+  | 'name_desc'
+  | 'stock_asc'
+  | 'stock_desc'
+  | 'createdAt_asc'
+  | 'createdAt_desc';
 
 export type GetProductsParams = {
   page?: number;
@@ -132,11 +211,14 @@ export type GetProductsParams = {
   minPrice?: number;
   maxPrice?: number;
   inStock?: boolean;
-  sort?: ProductSort;
+  stock?: 'low' | 'out';
+  status?: 'all' | 'active' | 'inactive';
+  sort?: AdminProductSort;
   activeOnly?: boolean;
 };
 
 export type CreateOrderPayload = {
+  userId?: string;
   items: { productId: string; qty: number }[];
   customer: {
     name: string;
@@ -162,11 +244,16 @@ export type RegisterPayload = {
 };
 
 export type ProductPayload = Omit<Product, 'id' | 'createdAt'>;
+export type CategoryPayload = Omit<Category, 'id'>;
+export type BrandPayload = Omit<Brand, 'id'>;
 export type CouponPayload = Omit<Coupon, 'id'>;
 
 export type AdminOrdersParams = {
   status?: OrderStatus;
   q?: string;
+  from?: string;
+  to?: string;
+  sort?: 'createdAt_desc' | 'createdAt_asc' | 'total_desc' | 'total_asc';
   page?: number;
   pageSize?: number;
 };
@@ -174,15 +261,26 @@ export type AdminOrdersParams = {
 export type AdminUsersParams = {
   q?: string;
   role?: UserRole;
+  status?: 'all' | 'active' | 'blocked';
   page?: number;
   pageSize?: number;
 };
 
 export type AdminStats = {
   revenue30d: number;
+  revenue30dPrev: number;
   orders30d: number;
-  products: number;
-  users: number;
+  orders30dPrev: number;
+  products: {
+    total: number;
+    active: number;
+    inactive: number;
+    lowStock: number;
+  };
+  users: {
+    total: number;
+    newThisMonth: number;
+  };
   chart: { date: string; revenue: number }[];
 };
 

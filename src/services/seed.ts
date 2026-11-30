@@ -1,85 +1,51 @@
 import { REGIONS } from '../lib/constants';
+import {
+  CATEGORY_TOOL_TEMPLATES,
+  SEED_BRANDS,
+  SEED_CATEGORIES,
+  SERIES_CODES,
+} from './catalogSeedData.mjs';
+import { generateSalt, hashPassword } from './crypto';
 import { getDb } from './db';
 import type {
-  Brand,
-  Category,
+  Address,
   Coupon,
   LocalizedString,
   Order,
   OrderStatus,
   Product,
   ProductSpec,
+  StoreSettings,
   StoredUser,
 } from './types';
 
-const SEED_CATEGORIES: Category[] = [
-  { id: 'cat-1', slug: 'drills-drivers', name: { hy: 'Գայլիկոնիչներ և դռելներ', ru: 'Дрели и ударные дрели' }, parentId: null },
-  { id: 'cat-2', slug: 'hammer-drills', name: { hy: 'Պերֆորատորներ', ru: 'Перфораторы' }, parentId: null },
-  { id: 'cat-3', slug: 'angle-grinders', name: { hy: 'Անկյունային հղկող մեքենաներ', ru: 'Угловые шлифмашины (УШМ)' }, parentId: null },
-  { id: 'cat-4', slug: 'cordless-screwdrivers', name: { hy: 'Անլար պտուտակադարձիչներ', ru: 'Аккумуляторные шуруповёрты' }, parentId: null },
-  { id: 'cat-5', slug: 'circular-saws', name: { hy: 'Սկավառակային սղոցներ', ru: 'Циркулярные пилы' }, parentId: null },
-  { id: 'cat-6', slug: 'jigsaws', name: { hy: 'Էլեկտրական լոբզիկներ', ru: 'Электролобзики' }, parentId: null },
-  { id: 'cat-7', slug: 'measuring-laser', name: { hy: 'Լազերային և չափիչ սարքեր', ru: 'Лазерный и измерительный инструмент' }, parentId: null },
-  { id: 'cat-8', slug: 'hand-tools', name: { hy: 'Ձեռքի գործիքներ', ru: 'Ручной инструмент' }, parentId: null },
-  { id: 'cat-9', slug: 'wrenches-pliers', name: { hy: 'Բանալիներ և հարթաշուրթեր', ru: 'Ключи и плоскогубцы' }, parentId: null },
-  { id: 'cat-10', slug: 'welding-equipment', name: { hy: 'Եռակցման սարքեր', ru: 'Сварочное оборудование' }, parentId: null },
-  { id: 'cat-11', slug: 'air-compressors', name: { hy: 'Օդային կոմպրեսորներ', ru: 'Воздушные компрессоры' }, parentId: null },
-  { id: 'cat-12', slug: 'pressure-washers', name: { hy: 'Բարձր ճնշման լվացող սարքեր', ru: 'Мойки высокого давления' }, parentId: null },
-  { id: 'cat-13', slug: 'sanders-polishers', name: { hy: 'Հղկող և փայլեցնող մեքենաներ', ru: 'Шлифовальные и полировальные машины' }, parentId: null },
-  { id: 'cat-14', slug: 'routers-planers', name: { hy: 'Ֆրեզերներ և ռանդաներ', ru: 'Фрезеры и рубанки' }, parentId: null },
-  { id: 'cat-15', slug: 'generators', name: { hy: 'Գեներատորներ', ru: 'Генераторы' }, parentId: null },
-  { id: 'cat-16', slug: 'ladders-scaffolding', name: { hy: 'Աստիճաններ և փայտամածներ', ru: 'Лестницы и стремянки' }, parentId: null },
-  { id: 'cat-17', slug: 'safety-gear', name: { hy: 'Պաշտպանիչ հանդերձանք', ru: 'Средства индивидуальной защиты' }, parentId: null },
-  { id: 'cat-18', slug: 'tool-storage', name: { hy: 'Գործիքների պահեստավորում', ru: 'Системы хранения инструмента' }, parentId: null },
-  { id: 'cat-19', slug: 'garden-power-tools', name: { hy: 'Այգեգործական տեխնիկա', ru: 'Садовая техника' }, parentId: null },
-  { id: 'cat-20', slug: 'consumables-bits', name: { hy: 'Ծախսվող նյութեր և գայլիկոններ', ru: 'Расходные материалы и оснастка' }, parentId: null },
-];
+export function buildDefaultStoreSettings(nowIso = new Date().toISOString()): StoreSettings {
+  return {
+    storeName: { hy: 'LUMEX', ru: 'LUMEX' },
+    tagline: {
+      hy: 'Գործիքներ՝ վստահ աշխատանքի համար',
+      ru: 'Инструмент, на который можно положиться',
+    },
+    contactPhone: '+374 10 55 44 33',
+    contactEmail: 'info@lumex.am',
+    address: {
+      hy: 'Երևան, Արշակունյաց պող. 57/5',
+      ru: 'Ереван, пр. Аршакуняц 57/5',
+    },
+    workingHours: {
+      hy: 'Երկ–Շբթ 09:00–19:00',
+      ru: 'Пн–Сб 09:00–19:00',
+    },
+    regions: REGIONS.map((r) => ({ ...r })),
+    socialLinks: {
+      instagram: 'https://instagram.com/lumex.armenia',
+      facebook: 'https://facebook.com/lumex.armenia',
+      telegram: 'https://t.me/lumex_am',
+    },
+    updatedAt: nowIso,
+  };
+}
 
-const SEED_BRANDS: Brand[] = [
-  { id: 'brand-1', slug: 'bosch', name: 'BOSCH' },
-  { id: 'brand-2', slug: 'makita', name: 'MAKITA' },
-  { id: 'brand-3', slug: 'dewalt', name: 'DEWALT' },
-  { id: 'brand-4', slug: 'milwaukee', name: 'MILWAUKEE' },
-  { id: 'brand-5', slug: 'knipex', name: 'KNIPEX' },
-  { id: 'brand-6', slug: 'stanley', name: 'STANLEY' },
-  { id: 'brand-7', slug: 'black-decker', name: 'BLACK+DECKER' },
-  { id: 'brand-8', slug: 'hilti', name: 'HILTI' },
-  { id: 'brand-9', slug: 'metabo', name: 'METABO' },
-  { id: 'brand-10', slug: 'ryobi', name: 'RYOBI' },
-  { id: 'brand-11', slug: 'wera', name: 'WERA' },
-  { id: 'brand-12', slug: 'festool', name: 'FESTOOL' },
-  { id: 'brand-13', slug: 'husqvarna', name: 'HUSQVARNA' },
-  { id: 'brand-14', slug: 'gardena', name: 'GARDENA' },
-  { id: 'brand-15', slug: 'karcher', name: 'KARCHER' },
-];
-
-const CATEGORY_TOOL_TEMPLATES: Record<
-  string,
-  { hy: string; ru: string; basePrice: number }
-> = {
-  'cat-1': { hy: 'Հարվածային դռել', ru: 'Ударная дрель', basePrice: 38000 },
-  'cat-2': { hy: 'SDS-Plus պերֆորատոր', ru: 'Перфоратор SDS-Plus', basePrice: 72000 },
-  'cat-3': { hy: 'Անկյունային հղկիչ 125 մմ', ru: 'Угловая шлифмашина 125 мм', basePrice: 42000 },
-  'cat-4': { hy: 'Անլար պտուտակադարձիչ 18V', ru: 'Аккумуляторный шуруповёрт 18В', basePrice: 58000 },
-  'cat-5': { hy: 'Սկավառակային սղոց 190 մմ', ru: 'Дисковая пила 190 мм', basePrice: 69000 },
-  'cat-6': { hy: 'Էլեկտրական լոբզիկ', ru: 'Электрический лобзик', basePrice: 44000 },
-  'cat-7': { hy: 'Լազերային հարթաչափ 360°', ru: 'Лазерный нивелир 360°', basePrice: 54000 },
-  'cat-8': { hy: 'Մասնագիտական ձեռքի հավաքածու', ru: 'Набор ручного инструмента', basePrice: 24000 },
-  'cat-9': { hy: 'Դիէլեկտրիկ հարթաշուրթ', ru: 'Диэлектрические пассатижи', basePrice: 14500 },
-  'cat-10': { hy: 'Ինվերտորային եռակցման սարք', ru: 'Инверторный сварочный аппарат', basePrice: 88000 },
-  'cat-11': { hy: 'Պորշենային կոմպրեսոր 50լ', ru: 'Поршневой компрессор 50л', basePrice: 115000 },
-  'cat-12': { hy: 'Բարձր ճնշման լվացող սարք', ru: 'Аппарат высокого давления', basePrice: 92000 },
-  'cat-13': { hy: 'Էքսցենտրիկ հղկող մեքենա', ru: 'Эксцентриковая шлифмашина', basePrice: 47000 },
-  'cat-14': { hy: 'Ուղղահայաց ֆրեզեր', ru: 'Вертикальный фрезер', basePrice: 78000 },
-  'cat-15': { hy: 'Բենզինային գեներատոր 3.5 կՎտ', ru: 'Бензиновый генератор 3.5 кВт', basePrice: 185000 },
-  'cat-16': { hy: 'Ալյումինե տրանսֆորմեր աստիճան', ru: 'Алюминиевая лестница-трансформер', basePrice: 46000 },
-  'cat-17': { hy: 'Շինարարական պաշտպանիչ սաղավարտ և ակնոց', ru: 'Защитная каска и очки', basePrice: 8500 },
-  'cat-18': { hy: 'Մոդուլային գործիքների արկղ', ru: 'Модульный кейс для инструмента', basePrice: 29000 },
-  'cat-19': { hy: 'Անլար խոտհնձիչ', ru: 'Аккумуляторный триммер', basePrice: 64000 },
-  'cat-20': { hy: 'Տիտանապատ գայլիկոնների հավաքածու', ru: 'Набор свёрл с титановым покрытием', basePrice: 6500 },
-};
-
-const SERIES_CODES = ['PRO', 'MAX', 'HD', 'XR', 'LXT', 'GSR', 'TE', 'M18', 'V20', 'EX'];
 const COUNTRIES: LocalizedString[] = [
   { hy: 'Գերմանիա', ru: 'Германия' },
   { hy: 'Ճապոնիա', ru: 'Япония' },
@@ -189,15 +155,22 @@ function buildSeedProducts(nowMs: number): Product[] {
   return products;
 }
 
-function buildSeedUsers(nowMs: number): StoredUser[] {
-  const baseUsers: Omit<StoredUser, 'createdAt'>[] = [
+async function buildSeedUsers(nowMs: number): Promise<StoredUser[]> {
+  const baseUsers: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    role: StoredUser['role'];
+    plainPassword: string;
+  }[] = [
     {
       id: 'user-admin',
       name: 'Արամ Հակոբյան',
       email: 'admin@lumex.am',
       phone: '+37491000001',
       role: 'admin',
-      passwordHash: 'admin123',
+      plainPassword: 'admin123',
     },
     {
       id: 'user-manager',
@@ -205,7 +178,7 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'manager@lumex.am',
       phone: '+37491000002',
       role: 'manager',
-      passwordHash: 'manager123',
+      plainPassword: 'manager123',
     },
     {
       id: 'user-3',
@@ -213,7 +186,7 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'customer1@lumex.am',
       phone: '+37493112233',
       role: 'customer',
-      passwordHash: 'customer123',
+      plainPassword: 'customer123',
     },
     {
       id: 'user-4',
@@ -221,7 +194,7 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'customer2@lumex.am',
       phone: '+37494223344',
       role: 'customer',
-      passwordHash: 'customer123',
+      plainPassword: 'customer123',
     },
     {
       id: 'user-5',
@@ -229,7 +202,7 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'customer3@lumex.am',
       phone: '+37499334455',
       role: 'customer',
-      passwordHash: 'customer123',
+      plainPassword: 'customer123',
     },
     {
       id: 'user-6',
@@ -237,7 +210,7 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'customer4@lumex.am',
       phone: '+37477445566',
       role: 'customer',
-      passwordHash: 'customer123',
+      plainPassword: 'customer123',
     },
     {
       id: 'user-7',
@@ -245,7 +218,7 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'customer5@lumex.am',
       phone: '+37491556677',
       role: 'customer',
-      passwordHash: 'customer123',
+      plainPassword: 'customer123',
     },
     {
       id: 'user-8',
@@ -253,7 +226,7 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'customer6@lumex.am',
       phone: '+37496667788',
       role: 'customer',
-      passwordHash: 'customer123',
+      plainPassword: 'customer123',
     },
     {
       id: 'user-9',
@@ -261,7 +234,7 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'customer7@lumex.am',
       phone: '+37498778899',
       role: 'customer',
-      passwordHash: 'customer123',
+      plainPassword: 'customer123',
     },
     {
       id: 'user-10',
@@ -269,16 +242,55 @@ function buildSeedUsers(nowMs: number): StoredUser[] {
       email: 'customer8@lumex.am',
       phone: '+37455889900',
       role: 'customer',
-      passwordHash: 'customer123',
+      plainPassword: 'customer123',
     },
   ];
 
-  return baseUsers.map((u, idx) => ({
-    ...u,
-    createdAt: new Date(
-      nowMs - (120 - idx * 9) * 24 * 60 * 60 * 1000,
-    ).toISOString(),
-  }));
+  return Promise.all(
+    baseUsers.map(async ({ plainPassword, ...rest }, idx) => {
+      const salt = generateSalt();
+      const passwordHash = await hashPassword(plainPassword, salt);
+      return {
+        ...rest,
+        passwordSalt: salt,
+        passwordHash,
+        createdAt: new Date(
+          nowMs - (120 - idx * 9) * 24 * 60 * 60 * 1000,
+        ).toISOString(),
+      };
+    }),
+  );
+}
+
+function buildSeedAddresses(users: StoredUser[], nowMs: number): Address[] {
+  const streets = [
+    'Կոմիտասի պող․ 24, բն․ 12',
+    'Արշակունյաց պող․ 52, բն․ 4',
+    'Մաշտոցի պող․ 18, բն․ 7',
+    'Տիգրան Մեծի պող․ 41, բն․ 19',
+    'Սայաթ-Նովա պող․ 12, բն․ 3',
+    'Բաղրամյան պող․ 60, բն․ 9',
+    'Աբովյան փող․ 32, բն․ 5',
+    'Տերյան փող․ 15, բն․ 14',
+  ];
+
+  return users
+    .filter((u) => u.role === 'customer')
+    .map((customer, idx) => {
+      const region = REGIONS[idx % 4];
+      return {
+        id: `addr-seed-${idx + 1}`,
+        userId: customer.id,
+        label: 'Տուն',
+        recipientName: customer.name,
+        phone: customer.phone,
+        region: region.id,
+        city: region.name.hy,
+        address: streets[idx % streets.length],
+        isDefault: true,
+        createdAt: new Date(nowMs - (30 - idx) * 24 * 60 * 60 * 1000).toISOString(),
+      };
+    });
 }
 
 function buildSeedCoupons(nowMs: number): Coupon[] {
@@ -421,7 +433,7 @@ function buildSeedOrders(
   );
 }
 
-const CURRENT_SEED_VERSION = 2;
+const CURRENT_SEED_VERSION = 4;
 
 let seedingPromise: Promise<void> | null = null;
 
@@ -444,7 +456,8 @@ export async function ensureSeeded(): Promise<void> {
 
     const nowMs = Date.now();
     const products = buildSeedProducts(nowMs);
-    const users = buildSeedUsers(nowMs);
+    const users = await buildSeedUsers(nowMs);
+    const addresses = buildSeedAddresses(users, nowMs);
     const coupons = buildSeedCoupons(nowMs);
     const orders = buildSeedOrders(products, users, nowMs);
 
@@ -454,8 +467,11 @@ export async function ensureSeeded(): Promise<void> {
         'brands',
         'products',
         'users',
+        'sessions',
+        'addresses',
         'coupons',
         'orders',
+        'settings',
         'meta',
       ],
       'readwrite',
@@ -466,14 +482,17 @@ export async function ensureSeeded(): Promise<void> {
       tx.objectStore('brands').clear(),
       tx.objectStore('products').clear(),
       tx.objectStore('users').clear(),
+      tx.objectStore('sessions').clear(),
+      tx.objectStore('addresses').clear(),
       tx.objectStore('coupons').clear(),
       tx.objectStore('orders').clear(),
+      tx.objectStore('settings').clear(),
     ]);
 
     const ops: Promise<unknown>[] = [];
 
-    for (const cat of SEED_CATEGORIES) {
-      ops.push(tx.objectStore('categories').put(cat));
+    for (const [idx, cat] of SEED_CATEGORIES.entries()) {
+      ops.push(tx.objectStore('categories').put({ ...cat, order: idx }));
     }
     for (const brand of SEED_BRANDS) {
       ops.push(tx.objectStore('brands').put(brand));
@@ -484,12 +503,21 @@ export async function ensureSeeded(): Promise<void> {
     for (const user of users) {
       ops.push(tx.objectStore('users').put(user));
     }
+    for (const address of addresses) {
+      ops.push(tx.objectStore('addresses').put(address));
+    }
     for (const coupon of coupons) {
       ops.push(tx.objectStore('coupons').put(coupon));
     }
     for (const order of orders) {
       ops.push(tx.objectStore('orders').put(order));
     }
+    ops.push(
+      tx.objectStore('settings').put({
+        id: 'default',
+        ...buildDefaultStoreSettings(new Date(nowMs).toISOString()),
+      }),
+    );
 
     ops.push(tx.objectStore('meta').put({ key: 'seeded', value: true }));
     ops.push(

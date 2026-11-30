@@ -30,7 +30,7 @@ export function StockBadge({ stock, className }: StockBadgeProps) {
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-2 text-small font-medium text-lumex-warning',
+          'inline-flex items-center gap-2 text-small font-medium text-lumex-graphite',
           className,
         )}
       >
@@ -46,7 +46,7 @@ export function StockBadge({ stock, className }: StockBadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-2 text-small font-medium text-lumex-success',
+        'inline-flex items-center gap-2 text-small font-medium text-lumex-graphite',
         className,
       )}
     >

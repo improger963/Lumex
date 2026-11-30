@@ -26,6 +26,8 @@ export function CartPage() {
   usePageSeo({
     title: `${t('cart.title')} — LUMEX`,
     description: t('pages.homeSeoDesc'),
+    canonical: null,
+    robots: 'noindex,nofollow',
   });
 
   const items = useCartStore((s) => s.items);
@@ -124,9 +126,9 @@ export function CartPage() {
             <ShoppingBag className="size-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-heading text-lg font-semibold text-lumex-graphite">
+            <h2 className="font-heading text-lg font-semibold text-lumex-graphite">
               {t('cart.empty')}
-            </h3>
+            </h2>
             <p className="text-small text-lumex-stone">
               {t('cart.emptySubtitle')}
             </p>
@@ -198,7 +200,7 @@ export function CartPage() {
                       )}
                       <Link
                         to={`/product/${product.slug}`}
-                        className="line-clamp-2 font-heading text-base font-semibold text-lumex-graphite hover:text-lumex-amber-hover"
+                        className="line-clamp-2 font-heading text-base font-semibold text-lumex-graphite hover:underline decoration-lumex-amber underline-offset-4"
                       >
                         {name}
                       </Link>
@@ -255,9 +257,9 @@ export function CartPage() {
           </div>
 
           <div className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 shadow-soft space-y-6 lg:sticky lg:top-24">
-            <h3 className="font-heading text-lg font-bold text-lumex-graphite">
+            <h2 className="font-heading text-lg font-bold text-lumex-graphite">
               {t('checkout.summary.subtotal')}
-            </h3>
+            </h2>
 
             <div className="space-y-3 border-b border-lumex-mist pb-4">
               <form onSubmit={handleApplyCoupon} className="flex gap-2">
@@ -268,6 +270,7 @@ export function CartPage() {
                     if (couponError) setCouponError(null);
                   }}
                   placeholder={t('cart.coupon.placeholder')}
+                  aria-label={t('cart.coupon.inputAriaLabel')}
                   className="h-9 uppercase"
                 />
                 <Button
@@ -286,11 +289,17 @@ export function CartPage() {
               )}
 
               {coupon && (
-                <div className="flex items-center justify-between rounded-md bg-lumex-success/10 px-3 py-2 text-small text-lumex-success">
+                <div className="flex items-center justify-between rounded-md border border-lumex-success/35 bg-lumex-success/15 px-3 py-2 text-small text-lumex-graphite">
                   <div className="flex items-center gap-1.5 font-medium">
-                    <Check className="size-4" />
+                    <Check className="size-4 text-lumex-graphite" />
                     <span>
-                      {coupon.code} ({coupon.type === 'percent' ? `${coupon.value}%` : `${coupon.value} ֏`})
+                      {coupon.code} (
+                      {coupon.type === 'percent' ? (
+                        `${coupon.value}%`
+                      ) : (
+                        <Money amount={coupon.value} />
+                      )}
+                      )
                     </span>
                   </div>
                   <Button
@@ -298,7 +307,8 @@ export function CartPage() {
                     variant="ghost"
                     size="icon"
                     onClick={handleRemoveCoupon}
-                    className="size-6 text-lumex-success hover:bg-lumex-success/20 hover:text-lumex-success"
+                    aria-label={t('cart.coupon.removeAriaLabel')}
+                    className="size-6 text-lumex-graphite hover:bg-lumex-success/20"
                   >
                     <X className="size-3.5" />
                   </Button>
@@ -310,15 +320,15 @@ export function CartPage() {
               <div className="flex items-center justify-between text-lumex-stone">
                 <span>{t('cart.subtotal')}</span>
                 <span className="font-mono font-medium text-lumex-graphite">
-                  <Money amount={subtotal} /> {t('common.currency')}
+                  <Money amount={subtotal} />
                 </span>
               </div>
 
               {coupon && (
-                <div className="flex items-center justify-between text-lumex-success">
+                <div className="flex items-center justify-between text-lumex-graphite">
                   <span>{t('checkout.summary.discount')}</span>
                   <span className="font-mono font-medium">
-                    - <Money amount={discount} /> {t('common.currency')}
+                    - <Money amount={discount} />
                   </span>
                 </div>
               )}
@@ -332,8 +342,8 @@ export function CartPage() {
 
               <div className="flex items-center justify-between border-t border-lumex-mist pt-3 font-heading text-lg font-bold text-lumex-graphite">
                 <span>{t('checkout.summary.total')}</span>
-                <span className="font-mono text-xl text-lumex-amber-hover">
-                  <Money amount={total} /> {t('common.currency')}
+                <span className="font-mono text-xl text-lumex-graphite">
+                  <Money amount={total} />
                 </span>
               </div>
             </div>

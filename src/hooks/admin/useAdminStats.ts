@@ -5,5 +5,6 @@ export function useAdminStats() {
   return useQuery({
     queryKey: ['admin', 'stats'],
     queryFn: () => api.adminGetStats(),
+    staleTime: 60_000,
   });
 }

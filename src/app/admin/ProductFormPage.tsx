@@ -1,14 +1,709 @@
-import { useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { PlaceholderView } from '../../components/common/PlaceholderView';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Loader2,
+  Trash2,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { BilingualInput } from '../../components/admin/BilingualInput';
+import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
+import { ImageUploader } from '../../components/admin/ImageUploader';
+import { SpecEditor } from '../../components/admin/SpecEditor';
+import { ErrorState } from '../../components/common/ErrorState';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Skeleton } from '../../components/ui/skeleton';
+import { Switch } from '../../components/ui/switch';
+import {
+  useAdminCreateProduct,
+  useAdminDeleteProduct,
+  useAdminOrderProductIds,
+  useAdminProduct,
+  useAdminToggleProduct,
+  useAdminUpdateProduct,
+} from '../../features/admin';
+import { useBrands } from '../../hooks/useBrands';
+import { useCategories } from '../../hooks/useCategories';
+import { getLocalized, slugify } from '../../lib/utils';
+import {
+  productFormSchema,
+  type ProductFormValues,
+} from '../../lib/validation';
+import { ApiError, type Locale } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
+
+const EMPTY_DEFAULTS: ProductFormValues = {
+  slug: '',
+  name: { hy: '', ru: '' },
+  description: { hy: '', ru: '' },
+  price: 0,
+  oldPrice: undefined,
+  categoryId: '',
+  brandId: '',
+  images: [],
+  specs: [{ key: { hy: '', ru: '' }, value: { hy: '', ru: '' } }],
+  stock: 0,
+  sku: '',
+  active: true,
+  seo: {
+    title: { hy: '', ru: '' },
+    description: { hy: '', ru: '' },
+  },
+};
 
 export function ProductFormPage() {
+  const { id } = useParams<{ id: string }>();
+  const isEdit = Boolean(id);
+  const navigate = useNavigate();
   const { t } = useTranslation();
-  const { id } = useParams();
+  const lang = useUiStore((s) => s.lang) as Locale;
+
+  const productQuery = useAdminProduct(id ?? '');
+  const categoriesQuery = useCategories();
+  const brandsQuery = useBrands();
+  const orderProductIdsQuery = useAdminOrderProductIds();
+
+  const createMutation = useAdminCreateProduct();
+  const updateMutation = useAdminUpdateProduct();
+  const deleteMutation = useAdminDeleteProduct();
+  const toggleMutation = useAdminToggleProduct();
+
+  const [slugManual, setSlugManual] = useState(isEdit);
+  const [seoOpen, setSeoOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [savedBypass, setSavedBypass] = useState(false);
+
+  const form = useForm<ProductFormValues>({
+    resolver: zodResolver(productFormSchema),
+    defaultValues: EMPTY_DEFAULTS,
+  });
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    setError,
+    reset,
+    formState: { errors, isDirty, isSubmitting },
+  } = form;
+
+  useEffect(() => {
+    if (isEdit && productQuery.data) {
+      const p = productQuery.data;
+      reset({
+        slug: p.slug,
+        name: p.name,
+        description: p.description,
+        price: p.price,
+        oldPrice: p.oldPrice,
+        categoryId: p.categoryId,
+        brandId: p.brandId,
+        images: p.images,
+        specs:
+          p.specs.length > 0
+            ? p.specs
+            : [{ key: { hy: '', ru: '' }, value: { hy: '', ru: '' } }],
+        stock: p.stock,
+        sku: p.sku,
+        active: p.active,
+        seo: {
+          title: p.seo?.title ?? { hy: '', ru: '' },
+          description: p.seo?.description ?? { hy: '', ru: '' },
+        },
+      });
+      setSlugManual(true);
+    }
+  }, [isEdit, productQuery.data, reset]);
+
+  const nameHy = watch('name.hy');
+  useEffect(() => {
+    if (!slugManual && !isEdit) {
+      const next = nameHy.trim() ? slugify(nameHy) : '';
+      setValue('slug', next, { shouldValidate: false });
+    }
+  }, [nameHy, slugManual, isEdit, setValue]);
+
+  useEffect(() => {
+    if (!isDirty || savedBypass) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isDirty, savedBypass]);
+
+  const blocker = useBlocker(isDirty && !savedBypass);
+
+  const orderedCategories = useMemo(() => {
+    const all = categoriesQuery.data ?? [];
+    const roots = all.filter((c) => !c.parentId);
+    const list: { id: string; label: string }[] = [];
+    for (const root of roots) {
+      list.push({ id: root.id, label: getLocalized(root.name, lang) });
+      for (const child of all.filter((c) => c.parentId === root.id)) {
+        list.push({
+          id: child.id,
+          label: `— ${getLocalized(child.name, lang)}`,
+        });
+      }
+    }
+    return list;
+  }, [categoriesQuery.data, lang]);
+
+  const images = watch('images');
+  const specs = watch('specs');
+  const active = watch('active');
+
+  const specsError =
+    typeof errors.specs?.message === 'string'
+      ? t(errors.specs.message)
+      : Array.isArray(errors.specs)
+        ? t('validation.required')
+        : undefined;
+
+  const onSubmit = async (values: ProductFormValues) => {
+    const cleanSeo =
+      values.seo?.title?.hy ||
+      values.seo?.title?.ru ||
+      values.seo?.description?.hy ||
+      values.seo?.description?.ru
+        ? {
+            title: {
+              hy: values.seo?.title?.hy ?? '',
+              ru: values.seo?.title?.ru ?? '',
+            },
+            description: {
+              hy: values.seo?.description?.hy ?? '',
+              ru: values.seo?.description?.ru ?? '',
+            },
+          }
+        : undefined;
+
+    const payload = {
+      ...values,
+      oldPrice: values.oldPrice || undefined,
+      seo: cleanSeo,
+    };
+
+    try {
+      setSavedBypass(true);
+      if (isEdit && id) {
+        await updateMutation.mutateAsync({ id, payload });
+        toast.success(t('admin.products.form.updatedToast'));
+      } else {
+        await createMutation.mutateAsync(payload);
+        toast.success(t('admin.products.form.createdToast'));
+      }
+      navigate('/admin/products');
+    } catch (err) {
+      setSavedBypass(false);
+      if (err instanceof ApiError) {
+        if (err.code === 'SLUG_TAKEN') {
+          setError('slug', { message: 'admin.products.errors.slugTaken' });
+          return;
+        }
+        if (err.code === 'SKU_TAKEN') {
+          setError('sku', { message: 'admin.products.errors.skuTaken' });
+          return;
+        }
+        if (err.code === 'INVALID_OLD_PRICE') {
+          setError('oldPrice', {
+            message: 'admin.products.errors.oldPriceGtPrice',
+          });
+          return;
+        }
+      }
+      toast.error(t('common.error'));
+    }
+  };
+
+  const usedInOrders = Boolean(
+    id && (orderProductIdsQuery.data ?? []).includes(id),
+  );
+
+  const handleDelete = async () => {
+    if (!id) return;
+    try {
+      setSavedBypass(true);
+      await deleteMutation.mutateAsync(id);
+      toast.success(t('admin.products.delete.deletedToast'));
+      navigate('/admin/products');
+    } catch {
+      setSavedBypass(false);
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleDeactivateInstead = async () => {
+    if (!id || !productQuery.data) return;
+    try {
+      setSavedBypass(true);
+      if (productQuery.data.active) {
+        await toggleMutation.mutateAsync(id);
+      }
+      toast.success(t('admin.products.delete.deactivatedToast'));
+      navigate('/admin/products');
+    } catch {
+      setSavedBypass(false);
+      toast.error(t('common.error'));
+    }
+  };
+
+  if (isEdit && productQuery.isLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <Skeleton className="h-96 lg:col-span-8" />
+          <Skeleton className="h-80 lg:col-span-4" />
+        </div>
+      </div>
+    );
+  }
+
+  if (isEdit && productQuery.isError) {
+    return <ErrorState onRetry={() => void productQuery.refetch()} />;
+  }
+
   return (
-    <PlaceholderView
-      title={t('admin.productForm')}
-      routeLabel={id ? `/admin/products/${id}/edit` : '/admin/products/new'}
-    />
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24">
+      <AdminPageHeader
+        title={
+          isEdit
+            ? t('admin.products.form.editTitle')
+            : t('admin.products.form.newTitle')
+        }
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link to="/admin/products" />}
+            >
+              <ArrowLeft className="size-4" />
+              <span>{t('admin.common.cancel')}</span>
+            </Button>
+            {isEdit && productQuery.data && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  nativeButton={false}
+                  render={
+                    <Link
+                      to={`/product/${productQuery.data.slug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    />
+                  }
+                >
+                  <ExternalLink className="size-4" />
+                  <span>{t('admin.products.form.viewOnSite')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2 className="size-4" />
+                  <span>{t('admin.common.delete')}</span>
+                </Button>
+              </>
+            )}
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
+          <Card className="border-lumex-mist bg-white shadow-soft">
+            <CardHeader>
+              <CardTitle className="font-heading text-base font-semibold">
+                {t('admin.products.form.mainInfo')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <BilingualInput
+                idPrefix="product-name"
+                labelHy={t('admin.products.form.nameHy')}
+                labelRu={t('admin.products.form.nameRu')}
+                registerHy={register('name.hy')}
+                registerRu={register('name.ru')}
+                errorHy={
+                  errors.name?.hy?.message ? t(errors.name.hy.message) : undefined
+                }
+                errorRu={
+                  errors.name?.ru?.message ? t(errors.name.ru.message) : undefined
+                }
+                required
+              />
+
+              <div className="space-y-1.5">
+                <Label htmlFor="product-slug">
+                  {t('admin.products.form.slug')}
+                  <span className="ml-0.5 text-lumex-error">*</span>
+                </Label>
+                <Input
+                  id="product-slug"
+                  {...register('slug', {
+                    onChange: () => setSlugManual(true),
+                  })}
+                  className="font-mono"
+                  aria-invalid={Boolean(errors.slug)}
+                />
+                <p className="text-caption text-lumex-stone">
+                  {t('admin.products.form.slugHint')}
+                </p>
+                {errors.slug?.message && (
+                  <p className="text-caption text-lumex-error">
+                    {t(errors.slug.message)}
+                  </p>
+                )}
+              </div>
+
+              <BilingualInput
+                idPrefix="product-desc"
+                labelHy={t('admin.products.form.descHy')}
+                labelRu={t('admin.products.form.descRu')}
+                registerHy={register('description.hy')}
+                registerRu={register('description.ru')}
+                errorHy={
+                  errors.description?.hy?.message
+                    ? t(errors.description.hy.message)
+                    : undefined
+                }
+                errorRu={
+                  errors.description?.ru?.message
+                    ? t(errors.description.ru.message)
+                    : undefined
+                }
+                multiline
+                rows={4}
+                required
+              />
+              <p className="text-caption text-lumex-stone">
+                {t('admin.products.form.markdownHint')}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-lumex-mist bg-white shadow-soft">
+            <CardHeader>
+              <CardTitle className="font-heading text-base font-semibold">
+                {t('admin.products.form.imagesTitle')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ImageUploader
+                images={images}
+                onChange={(next) =>
+                  setValue('images', next, { shouldDirty: true, shouldValidate: true })
+                }
+                error={
+                  errors.images?.message ? t(errors.images.message) : undefined
+                }
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="border-lumex-mist bg-white shadow-soft">
+            <CardHeader>
+              <CardTitle className="font-heading text-base font-semibold">
+                {t('admin.products.form.specsTitle')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SpecEditor
+                specs={specs}
+                onChange={(next) =>
+                  setValue('specs', next, { shouldDirty: true, shouldValidate: true })
+                }
+                error={specsError}
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="border-lumex-mist bg-white shadow-soft">
+            <CardHeader>
+              <button
+                type="button"
+                onClick={() => setSeoOpen((v) => !v)}
+                className="flex w-full items-center justify-between text-left"
+              >
+                <CardTitle className="font-heading text-base font-semibold">
+                  {t('admin.products.form.seoTitle')}
+                </CardTitle>
+                {seoOpen ? (
+                  <ChevronUp className="size-4 text-lumex-stone" />
+                ) : (
+                  <ChevronDown className="size-4 text-lumex-stone" />
+                )}
+              </button>
+            </CardHeader>
+            {seoOpen && (
+              <CardContent className="space-y-4">
+                <BilingualInput
+                  idPrefix="seo-title"
+                  labelHy={t('admin.products.form.metaTitleHy')}
+                  labelRu={t('admin.products.form.metaTitleRu')}
+                  registerHy={register('seo.title.hy')}
+                  registerRu={register('seo.title.ru')}
+                />
+                <BilingualInput
+                  idPrefix="seo-desc"
+                  labelHy={t('admin.products.form.metaDescHy')}
+                  labelRu={t('admin.products.form.metaDescRu')}
+                  registerHy={register('seo.description.hy')}
+                  registerRu={register('seo.description.ru')}
+                  multiline
+                  rows={3}
+                />
+              </CardContent>
+            )}
+          </Card>
+        </div>
+
+        <div className="space-y-6 lg:col-span-4">
+          <Card className="border-lumex-mist bg-white shadow-soft">
+            <CardHeader>
+              <CardTitle className="font-heading text-base font-semibold">
+                {t('admin.products.form.pricingInventory')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="product-category">
+                  {t('admin.products.form.category')}
+                  <span className="ml-0.5 text-lumex-error">*</span>
+                </Label>
+                <select
+                  id="product-category"
+                  {...register('categoryId')}
+                  className="h-9 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
+                >
+                  <option value="">{t('admin.products.filters.category')}</option>
+                  {orderedCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.categoryId?.message && (
+                  <p className="text-caption text-lumex-error">
+                    {t(errors.categoryId.message)}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="product-brand">
+                  {t('admin.products.form.brand')}
+                  <span className="ml-0.5 text-lumex-error">*</span>
+                </Label>
+                <select
+                  id="product-brand"
+                  {...register('brandId')}
+                  className="h-9 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
+                >
+                  <option value="">{t('admin.products.filters.brand')}</option>
+                  {(brandsQuery.data ?? []).map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                {errors.brandId?.message && (
+                  <p className="text-caption text-lumex-error">
+                    {t(errors.brandId.message)}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="product-price">
+                    {t('admin.products.form.price')}
+                    <span className="ml-0.5 text-lumex-error">*</span>
+                  </Label>
+                  <Input
+                    id="product-price"
+                    type="number"
+                    min={1}
+                    {...register('price', { valueAsNumber: true })}
+                    className="font-mono"
+                  />
+                  {errors.price?.message && (
+                    <p className="text-caption text-lumex-error">
+                      {t(errors.price.message)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="product-old-price">
+                    {t('admin.products.form.oldPrice')}
+                  </Label>
+                  <Input
+                    id="product-old-price"
+                    type="number"
+                    min={1}
+                    {...register('oldPrice', {
+                      setValueAs: (v) =>
+                        v === '' || v === null || Number.isNaN(Number(v))
+                          ? undefined
+                          : Number(v),
+                    })}
+                    className="font-mono"
+                  />
+                  {errors.oldPrice?.message && (
+                    <p className="text-caption text-lumex-error">
+                      {t(errors.oldPrice.message)}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="product-stock">
+                    {t('admin.products.form.stock')}
+                    <span className="ml-0.5 text-lumex-error">*</span>
+                  </Label>
+                  <Input
+                    id="product-stock"
+                    type="number"
+                    min={0}
+                    {...register('stock', { valueAsNumber: true })}
+                    className="font-mono"
+                  />
+                  {errors.stock?.message && (
+                    <p className="text-caption text-lumex-error">
+                      {t(errors.stock.message)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="product-sku">
+                    {t('admin.products.form.sku')}
+                    <span className="ml-0.5 text-lumex-error">*</span>
+                  </Label>
+                  <Input
+                    id="product-sku"
+                    {...register('sku')}
+                    className="font-mono"
+                  />
+                  {errors.sku?.message && (
+                    <p className="text-caption text-lumex-error">
+                      {t(errors.sku.message)}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border border-lumex-mist bg-lumex-sand/40 p-3">
+                <Label htmlFor="product-active" className="cursor-pointer">
+                  {t('admin.products.form.statusLabel')}
+                </Label>
+                <Switch
+                  id="product-active"
+                  checked={active}
+                  onCheckedChange={(val) =>
+                    setValue('active', Boolean(val), { shouldDirty: true })
+                  }
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-lumex-mist bg-white/95 px-6 py-3 backdrop-blur-xs lg:left-60">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => navigate('/admin/products')}
+        >
+          {t('admin.common.cancel')}
+        </Button>
+        <Button
+          type="submit"
+          disabled={
+            isSubmitting || createMutation.isPending || updateMutation.isPending
+          }
+        >
+          {(isSubmitting ||
+            createMutation.isPending ||
+            updateMutation.isPending) && (
+            <Loader2 className="mr-1.5 size-4 animate-spin" />
+          )}
+          <span>{t('admin.common.save')}</span>
+        </Button>
+      </div>
+
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open && blocker.state === 'blocked') blocker.reset();
+        }}
+        title={t('admin.products.form.unsavedTitle')}
+        description={t('admin.products.form.unsavedDesc')}
+        cancelLabel={t('admin.products.form.stay')}
+        confirmLabel={t('admin.products.form.leave')}
+        variant="destructive"
+        onConfirm={() => {
+          if (blocker.state === 'blocked') blocker.proceed();
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={t('admin.products.delete.title')}
+        description={
+          productQuery.data ? (
+            <div className="space-y-2">
+              <p>
+                {t('admin.products.delete.desc', {
+                  name: getLocalized(productQuery.data.name, lang),
+                })}
+              </p>
+              {usedInOrders && (
+                <p className="rounded-md border border-lumex-warning/30 bg-lumex-amber-soft/60 p-2.5 text-caption font-medium text-lumex-graphite">
+                  {t('admin.products.delete.usedInOrdersWarning')}
+                </p>
+              )}
+            </div>
+          ) : null
+        }
+        variant="destructive"
+        confirmLabel={t('admin.common.delete')}
+        loading={deleteMutation.isPending || toggleMutation.isPending}
+        onConfirm={() => void handleDelete()}
+        secondaryAction={
+          usedInOrders && productQuery.data?.active
+            ? {
+                label: t('admin.products.delete.deactivateInstead'),
+                onClick: () => void handleDeactivateInstead(),
+              }
+            : undefined
+        }
+      />
+    </form>
   );
 }

@@ -3,9 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Search, Loader2, CheckCircle2, Clock, Truck, Home, XCircle } from 'lucide-react';
 import { api } from '../../services/apiClient';
-import { ORDER_STATUSES, SHIPPING_METHODS, REGIONS } from '../../lib/constants';
+import { ORDER_STATUSES } from '../../lib/constants';
 import { phoneSchema } from '../../lib/validation';
-import { getLocalized, formatAmd } from '../../lib/utils';
+import { formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale, Order, OrderStatus } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -40,6 +40,8 @@ export function TrackOrderPage() {
   usePageSeo({
     title: `${t('nav.trackOrder')} — LUMEX`,
     description: t('pages.homeSeoDesc'),
+    canonical: null,
+    robots: 'noindex,nofollow',
   });
 
   const performSearch = async (id: string, ph: string) => {
@@ -154,14 +156,18 @@ export function TrackOrderPage() {
         <div className="rounded-lg border border-lumex-mist bg-white p-8 shadow-soft space-y-8">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-lumex-mist pb-6">
             <div>
-              <p className="font-mono text-xl font-bold text-lumex-amber-hover">{order.id}</p>
+              <p className="font-mono text-xl font-bold text-lumex-graphite">{order.id}</p>
               <p className="text-caption text-lumex-stone">
-                {new Date(order.createdAt).toLocaleDateString()} · {new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {formatDateTime(order.createdAt, lang)}
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border px-4 py-1 text-small font-medium uppercase tracking-wide">
+            <div className="inline-flex items-center gap-2 rounded-full border border-lumex-mist px-4 py-1 text-small font-medium uppercase tracking-wide text-lumex-graphite">
               <span className={`size-2.5 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-amber'}`} />
-              <span>{t(ORDER_STATUSES[order.status]?.label ? getLocalized(ORDER_STATUSES[order.status].label, lang) : order.status)}</span>
+              <span>
+                {ORDER_STATUSES[order.status]
+                  ? getLocalized(ORDER_STATUSES[order.status].label, lang)
+                  : order.status}
+              </span>
             </div>
           </div>
 
@@ -208,7 +214,9 @@ export function TrackOrderPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-lumex-mist pt-6 text-small">
             <div className="space-y-1">
               <p className="font-semibold text-lumex-graphite">{t('checkout.shipping')}</p>
-              <p className="text-lumex-stone">{order.customer.name} ({order.customer.phone})</p>
+              <p className="text-lumex-stone">
+                {order.customer.name} ({formatPhone(order.customer.phone)})
+              </p>
               <p className="text-lumex-stone">{order.shipping.city}, {order.shipping.address}</p>
             </div>
             <div className="space-y-1">

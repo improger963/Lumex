@@ -81,12 +81,12 @@ export const ORDER_STATUSES: Record<OrderStatus, OrderStatusConfig> = {
   new: {
     value: 'new',
     label: { hy: 'Նոր պատվեր', ru: 'Новый заказ' },
-    colorClass: 'bg-lumex-info/15 text-lumex-info border-lumex-info/25',
+    colorClass: 'bg-lumex-info/15 text-lumex-graphite border-lumex-info/35',
   },
   confirmed: {
     value: 'confirmed',
     label: { hy: 'Հաստատված', ru: 'Подтверждён' },
-    colorClass: 'bg-lumex-amber-soft text-lumex-amber-hover border-lumex-amber/30',
+    colorClass: 'bg-lumex-amber-soft text-lumex-graphite border-lumex-amber/40',
   },
   shipped: {
     value: 'shipped',
@@ -96,12 +96,12 @@ export const ORDER_STATUSES: Record<OrderStatus, OrderStatusConfig> = {
   delivered: {
     value: 'delivered',
     label: { hy: 'Առաքված', ru: 'Доставлен' },
-    colorClass: 'bg-lumex-success/15 text-lumex-success border-lumex-success/25',
+    colorClass: 'bg-lumex-success/15 text-lumex-graphite border-lumex-success/35',
   },
   cancelled: {
     value: 'cancelled',
     label: { hy: 'Չեղարկված', ru: 'Отменён' },
-    colorClass: 'bg-lumex-error/15 text-lumex-error border-lumex-error/25',
+    colorClass: 'bg-lumex-error/15 text-[#8A2B22] border-lumex-error/35',
   },
 };
 

@@ -1,19 +1,25 @@
 import * as React from 'react';
-import { Input as InputPrimitive } from '@base-ui/react/input';
-import { cn } from '@/src/lib/utils';
+import { cn } from '../../lib/utils';
 
-function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
-  return (
-    <InputPrimitive
-      type={type}
-      data-slot="input"
-      className={cn(
-        'h-10 w-full min-w-0 rounded-md border border-lumex-mist bg-white px-3 py-2 text-small text-lumex-graphite transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-small file:font-medium file:text-lumex-graphite placeholder:text-lumex-silver focus-visible:border-lumex-amber focus-visible:ring-3 focus-visible:ring-lumex-amber/25 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-lumex-sand disabled:opacity-60 aria-invalid:border-lumex-error aria-invalid:ring-3 aria-invalid:ring-lumex-error/20',
-        className,
-      )}
-      {...props}
-    />
-  );
+export interface InputProps
+  extends React.InputHTMLAttributes<HTMLInputElement> {
+  error?: boolean;
 }
 
-export { Input };
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ className, type, error, ...props }, ref) => {
+    return (
+      <input
+        type={type}
+        ref={ref}
+        className={cn(
+          'flex h-11 w-full rounded-md border border-lumex-mist bg-white px-3.5 py-2 text-small text-lumex-graphite shadow-soft transition-colors file:border-0 file:bg-transparent file:text-small file:font-medium placeholder:text-lumex-silver focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+          error && 'border-lumex-error focus-visible:ring-lumex-error',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
+);
+Input.displayName = 'Input';

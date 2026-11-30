@@ -1,14 +1,16 @@
 import { formatAmd, cn } from '../../lib/utils';
 
 type MoneyProps = {
-  amount: number;
+  amount?: number;
+  value?: number;
   className?: string;
 };
 
-export function Money({ amount, className }: MoneyProps) {
+export function Money({ amount, value, className }: MoneyProps) {
+  const resolved = amount ?? value ?? 0;
   return (
     <span className={cn('font-mono tabular-nums', className)}>
-      {formatAmd(amount)}
+      {formatAmd(resolved)}
     </span>
   );
 }

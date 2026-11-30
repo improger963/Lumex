@@ -1,15 +1,19 @@
-import { REGIONS } from '../lib/constants';
+import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
+import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
 import { getDb } from './db';
-import { ensureSeeded } from './seed';
 import {
   ApiError,
+  type Address,
+  type AddressPayload,
   type AdminOrdersParams,
   type AdminStats,
   type AdminUsersParams,
   type AuthResponse,
   type Brand,
+  type BrandPayload,
   type Category,
+  type CategoryPayload,
   type Coupon,
   type CouponPayload,
   type CreateOrderPayload,
@@ -21,18 +25,24 @@ import {
   type Product,
   type ProductPayload,
   type RegisterPayload,
+  type Session,
+  type StoreSettings,
   type StoredUser,
+  type UpdateProfilePayload,
   type User,
   type UserRole,
 } from './types';
 
 const RANDOM_ERROR_RATE = 0.05;
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const CANCEL_WINDOW_MS = 60 * 60 * 1000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function simulateNetwork(allowError = true): Promise<void> {
+  const { ensureSeeded } = await import('./seed');
   await ensureSeeded();
   const delay = 200 + Math.floor(Math.random() * 201); // 200–400ms
   await sleep(delay);
@@ -46,7 +56,11 @@ async function simulateNetwork(allowError = true): Promise<void> {
 }
 
 function stripPassword(user: StoredUser): User {
-  const { passwordHash: _ignored, ...safeUser } = user;
+  const {
+    passwordHash: _hashIgnored,
+    passwordSalt: _saltIgnored,
+    ...safeUser
+  } = user;
   return safeUser;
 }
 
@@ -58,10 +72,58 @@ function normalizePhoneDigits(phone: string): string {
   return digits;
 }
 
+function normalizeArmenianPhone(phone: string): string {
+  const digits = normalizePhoneDigits(phone);
+  return digits.startsWith('374') ? `+${digits}` : phone.trim();
+}
+
+function isOrderOwnedByUser(order: Order, user: StoredUser | User): boolean {
+  if (order.userId) {
+    return order.userId === user.id;
+  }
+  return (
+    normalizePhoneDigits(order.customer.phone) ===
+    normalizePhoneDigits(user.phone)
+  );
+}
+
+async function requireSession() {
+  const { token } = useAuthStore.getState();
+  if (!token) {
+    throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
+  }
+  const db = await getDb();
+  const session = await db.get('sessions', token);
+  if (!session) {
+    useAuthStore.getState().logout();
+    throw new ApiError(401, 'UNAUTHORIZED', 'Session expired or invalid');
+  }
+  if (new Date(session.expiresAt).getTime() <= Date.now()) {
+    await db.delete('sessions', token);
+    useAuthStore.getState().logout();
+    throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
+  }
+  const user = await db.get('users', session.userId);
+  if (!user) {
+    await db.delete('sessions', token);
+    useAuthStore.getState().logout();
+    throw new ApiError(401, 'UNAUTHORIZED', 'Account not found');
+  }
+  if (user.blocked) {
+    await db.delete('sessions', token);
+    useAuthStore.getState().logout();
+    throw new ApiError(403, 'USER_BLOCKED', 'Account is blocked');
+  }
+  return { db, user, session };
+}
+
 function requireRole(allowed: UserRole[]): User {
   const { user, role } = useAuthStore.getState();
   if (!user || !role) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
+  }
+  if (user.blocked) {
+    throw new ApiError(403, 'USER_BLOCKED', 'Account is blocked');
   }
   if (!allowed.includes(role)) {
     throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions');
@@ -97,6 +159,8 @@ function filterAndSortProducts(
     minPrice,
     maxPrice,
     inStock,
+    stock,
+    status,
     sort = 'new',
     activeOnly = true,
   } = params;
@@ -105,6 +169,8 @@ function filterAndSortProducts(
 
   const filtered = all.filter((p) => {
     if (activeOnly && !p.active) return false;
+    if (status === 'active' && !p.active) return false;
+    if (status === 'inactive' && p.active) return false;
     if (categoryId && p.categoryId !== categoryId) return false;
     if (categoryIds && categoryIds.length > 0 && !categoryIds.includes(p.categoryId)) {
       return false;
@@ -114,10 +180,13 @@ function filterAndSortProducts(
       return false;
     }
     if (inStock && p.stock <= 0) return false;
+    if (stock === 'out' && p.stock !== 0) return false;
+    if (stock === 'low' && p.stock > 3) return false;
     if (typeof minPrice === 'number' && p.price < minPrice) return false;
     if (typeof maxPrice === 'number' && p.price > maxPrice) return false;
     if (query) {
       const hay = [
+        p.id,
         p.name.hy,
         p.name.ru,
         p.description.hy,
@@ -140,6 +209,17 @@ function filterAndSortProducts(
         return b.price - a.price;
       case 'name':
         return a.name.hy.localeCompare(b.name.hy, 'hy');
+      case 'name_desc':
+        return b.name.hy.localeCompare(a.name.hy, 'hy');
+      case 'stock_asc':
+        return a.stock - b.stock;
+      case 'stock_desc':
+        return b.stock - a.stock;
+      case 'createdAt_asc':
+        return (
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        );
+      case 'createdAt_desc':
       case 'new':
       default:
         return (
@@ -179,7 +259,8 @@ export async function getProduct(slug: string): Promise<Product> {
 export async function getCategories(): Promise<Category[]> {
   await simulateNetwork();
   const db = await getDb();
-  return db.getAll('categories');
+  const all = await db.getAll('categories');
+  return all.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
 
 export async function getBrands(): Promise<Brand[]> {
@@ -296,7 +377,8 @@ export async function createOrder(
     0,
   );
 
-  const regionObj = REGIONS.find((r) => r.id === payload.shipping.region);
+  const settings = await getOrInitSettings();
+  const regionObj = settings.regions.find((r) => r.id === payload.shipping.region);
   const shippingCost =
     payload.shipping.method === 'pickup'
       ? 0
@@ -325,8 +407,11 @@ export async function createOrder(
   const existingOrders = await db.count('orders');
   const orderId = `ORD-${10001 + existingOrders}`;
 
+  const activeUserId = payload.userId || useAuthStore.getState().user?.id;
+
   const order: Order = {
     id: orderId,
+    ...(activeUserId ? { userId: activeUserId } : {}),
     items: resolvedItems,
     customer: {
       name: payload.customer.name.trim(),
@@ -391,93 +476,456 @@ export async function getOrder(orderId: string, phone: string): Promise<Order> {
 
 // ---------------- AUTH (MOCK) ----------------
 
+async function createSessionForUser(userId: string): Promise<Session> {
+  const db = await getDb();
+  const now = Date.now();
+  const token =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : generateSalt();
+  const session: Session = {
+    token,
+    userId,
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + SESSION_TTL_MS).toISOString(),
+  };
+  await db.put('sessions', session);
+  return session;
+}
+
 export async function login(
   email: string,
   password: string,
 ): Promise<AuthResponse> {
-  await simulateNetwork();
+  await simulateNetwork(false);
   const db = await getDb();
-  const user = await db.getFromIndex(
-    'users',
-    'by-email',
-    email.trim().toLowerCase(),
-  );
-  if (!user || user.passwordHash !== password) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await db.getFromIndex('users', 'by-email', normalizedEmail);
+
+  if (!user) {
+    await sleep(300);
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
+
+  const computedHash = await hashPassword(password, user.passwordSalt ?? '');
+  const isValid = timingSafeEqual(computedHash, user.passwordHash ?? '');
+
+  if (!isValid) {
+    await sleep(300);
+    throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+  }
+
+  if (user.blocked) {
+    throw new ApiError(403, 'USER_BLOCKED', 'Account is blocked');
+  }
+
+  const session = await createSessionForUser(user.id);
   const safeUser = stripPassword(user);
-  const token = `mock-token-${safeUser.id}-${Date.now()}`;
-  return { user: safeUser, token };
+  return { user: safeUser, token: session.token };
 }
 
 export async function register(payload: RegisterPayload): Promise<AuthResponse> {
-  await simulateNetwork();
+  await simulateNetwork(false);
   const db = await getDb();
   const email = payload.email.trim().toLowerCase();
-  const existing = await db.getFromIndex('users', 'by-email', email);
-  if (existing) {
-    throw new ApiError(409, 'EMAIL_EXISTS', 'Email is already registered');
+  const existingEmail = await db.getFromIndex('users', 'by-email', email);
+  if (existingEmail) {
+    throw new ApiError(409, 'EMAIL_TAKEN', 'Email is already registered');
   }
 
+  const normalizedPhone = normalizeArmenianPhone(payload.phone);
+  const normalizedDigits = normalizePhoneDigits(normalizedPhone);
+  const allUsers = await db.getAll('users');
+  const existingPhone = allUsers.find(
+    (u) => normalizePhoneDigits(u.phone) === normalizedDigits,
+  );
+  if (existingPhone) {
+    throw new ApiError(
+      409,
+      'PHONE_TAKEN',
+      'Phone number is already registered',
+    );
+  }
+
+  const salt = generateSalt();
+  const passwordHash = await hashPassword(payload.password, salt);
+
   const newUser: StoredUser = {
-    id: `user-${Date.now()}`,
+    id: `user-${generateSalt().slice(0, 8)}`,
     name: payload.name.trim(),
     email,
-    phone: payload.phone.trim(),
+    phone: normalizedPhone,
     role: 'customer',
-    passwordHash: payload.password,
+    passwordSalt: salt,
+    passwordHash,
     createdAt: new Date().toISOString(),
   };
 
   await db.put('users', newUser);
+  const session = await createSessionForUser(newUser.id);
   const safeUser = stripPassword(newUser);
-  const token = `mock-token-${safeUser.id}-${Date.now()}`;
-  return { user: safeUser, token };
+  return { user: safeUser, token: session.token };
 }
 
 export async function me(): Promise<User | null> {
-  await simulateNetwork(false);
-  const { user, token } = useAuthStore.getState();
-  if (!user || !token) return null;
+  const { ensureSeeded } = await import('./seed');
+  await ensureSeeded();
+  const { token } = useAuthStore.getState();
+  if (!token) return null;
+
+  await sleep(120);
   const db = await getDb();
-  const stored = await db.get('users', user.id);
-  return stored ? stripPassword(stored) : null;
+  const session = await db.get('sessions', token);
+  if (!session) {
+    return null;
+  }
+  if (new Date(session.expiresAt).getTime() <= Date.now()) {
+    await db.delete('sessions', token);
+    return null;
+  }
+  const stored = await db.get('users', session.userId);
+  if (!stored || stored.blocked) {
+    await db.delete('sessions', token);
+    return null;
+  }
+  return stripPassword(stored);
 }
 
 export async function logout(): Promise<void> {
   await simulateNetwork(false);
+  const { token } = useAuthStore.getState();
+  if (token) {
+    const db = await getDb();
+    await db.delete('sessions', token);
+  }
   useAuthStore.getState().logout();
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ ok: true }> {
+  await simulateNetwork(false);
+  const { db, user, session } = await requireSession();
+
+  const currentHash = await hashPassword(
+    currentPassword,
+    user.passwordSalt ?? '',
+  );
+  if (!timingSafeEqual(currentHash, user.passwordHash ?? '')) {
+    throw new ApiError(400, 'WRONG_PASSWORD', 'Current password is incorrect');
+  }
+
+  const parsed = passwordSchema.safeParse(newPassword);
+  if (!parsed.success) {
+    throw new ApiError(
+      400,
+      'INVALID_PASSWORD',
+      'New password does not meet requirements',
+    );
+  }
+
+  const newSalt = generateSalt();
+  const newHash = await hashPassword(parsed.data, newSalt);
+
+  const updatedUser: StoredUser = {
+    ...user,
+    passwordSalt: newSalt,
+    passwordHash: newHash,
+  };
+
+  const userSessions = await db.getAllFromIndex('sessions', 'by-user', user.id);
+  const tx = db.transaction(['users', 'sessions'], 'readwrite');
+  await tx.objectStore('users').put(updatedUser);
+  for (const s of userSessions) {
+    if (s.token !== session.token) {
+      await tx.objectStore('sessions').delete(s.token);
+    }
+  }
+  await tx.done;
+
+  return { ok: true };
+}
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<{ ok: true }> {
+  await simulateNetwork(false);
+  if (import.meta.env.DEV) {
+    console.info(
+      '[mock] password reset requested for',
+      email.trim().toLowerCase(),
+    );
+  }
+  return { ok: true };
+}
+
+export async function updateProfile(
+  payload: UpdateProfilePayload,
+): Promise<User> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+
+  const normalizedPhone = normalizeArmenianPhone(payload.phone);
+  const normalizedDigits = normalizePhoneDigits(normalizedPhone);
+  const allUsers = await db.getAll('users');
+  const conflict = allUsers.find(
+    (u) =>
+      u.id !== user.id && normalizePhoneDigits(u.phone) === normalizedDigits,
+  );
+  if (conflict) {
+    throw new ApiError(
+      409,
+      'PHONE_TAKEN',
+      'Phone number is already registered',
+    );
+  }
+
+  const updated: StoredUser = {
+    ...user,
+    name: payload.name.trim(),
+    phone: normalizedPhone,
+  };
+  await db.put('users', updated);
+  return stripPassword(updated);
 }
 
 // ---------------- CUSTOMER ACCOUNT ----------------
 
 export async function getMyOrders(): Promise<Order[]> {
-  await simulateNetwork();
-  const { user } = useAuthStore.getState();
-  if (!user) {
-    throw new ApiError(401, 'UNAUTHORIZED', 'Please log in to view orders');
-  }
-  const db = await getDb();
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
   const allOrders = await db.getAll('orders');
-  const userDigits = normalizePhoneDigits(user.phone);
   return allOrders
-    .filter(
-      (o) =>
-        o.customer.email?.toLowerCase() === user.email.toLowerCase() ||
-        normalizePhoneDigits(o.customer.phone) === userDigits,
-    )
+    .filter((o) => isOrderOwnedByUser(o, user))
     .sort(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
 }
 
+export async function getMyOrder(id: string): Promise<Order> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  const order = await db.get('orders', id.trim());
+  if (!order || !isOrderOwnedByUser(order, user)) {
+    throw new ApiError(404, 'NOT_FOUND', 'Order not found');
+  }
+  return order;
+}
+
+export async function cancelMyOrder(id: string): Promise<Order> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  const order = await db.get('orders', id.trim());
+  if (!order || !isOrderOwnedByUser(order, user)) {
+    throw new ApiError(404, 'NOT_FOUND', 'Order not found');
+  }
+
+  const ageMs = Date.now() - new Date(order.createdAt).getTime();
+  if (order.status !== 'new' || ageMs > CANCEL_WINDOW_MS) {
+    throw new ApiError(
+      400,
+      'CANNOT_CANCEL',
+      'Order can only be cancelled within 1 hour while status is new',
+    );
+  }
+
+  const updatedOrder: Order = {
+    ...order,
+    status: 'cancelled',
+  };
+
+  const tx = db.transaction(['orders', 'products'], 'readwrite');
+  await tx.objectStore('orders').put(updatedOrder);
+  for (const item of order.items) {
+    const product = await tx.objectStore('products').get(item.productId);
+    if (product) {
+      await tx.objectStore('products').put({
+        ...product,
+        stock: product.stock + item.qty,
+      });
+    }
+  }
+  await tx.done;
+
+  return updatedOrder;
+}
+
+export async function getMyAddresses(): Promise<Address[]> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  const items = await db.getAllFromIndex('addresses', 'by-user', user.id);
+  return items.sort((a, b) => {
+    if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+}
+
+export async function createAddress(
+  payload: AddressPayload,
+): Promise<Address> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  const existing = await db.getAllFromIndex('addresses', 'by-user', user.id);
+
+  const newAddress: Address = {
+    id: `addr-${generateSalt().slice(0, 8)}`,
+    userId: user.id,
+    label: payload.label.trim(),
+    recipientName: payload.recipientName.trim(),
+    phone: normalizeArmenianPhone(payload.phone),
+    region: payload.region,
+    city: payload.city.trim(),
+    address: payload.address.trim(),
+    isDefault: Boolean(payload.isDefault),
+    createdAt: new Date().toISOString(),
+  };
+
+  const tx = db.transaction('addresses', 'readwrite');
+  if (newAddress.isDefault) {
+    for (const addr of existing) {
+      if (addr.isDefault) {
+        await tx.store.put({ ...addr, isDefault: false });
+      }
+    }
+  }
+  await tx.store.put(newAddress);
+  await tx.done;
+
+  return newAddress;
+}
+
+export async function updateAddress(
+  id: string,
+  payload: Partial<AddressPayload>,
+): Promise<Address> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  const target = await db.get('addresses', id);
+  if (!target || target.userId !== user.id) {
+    throw new ApiError(404, 'NOT_FOUND', 'Address not found');
+  }
+
+  const updated: Address = {
+    ...target,
+    label: payload.label !== undefined ? payload.label.trim() : target.label,
+    recipientName:
+      payload.recipientName !== undefined
+        ? payload.recipientName.trim()
+        : target.recipientName,
+    phone:
+      payload.phone !== undefined
+        ? normalizeArmenianPhone(payload.phone)
+        : target.phone,
+    region: payload.region !== undefined ? payload.region : target.region,
+    city: payload.city !== undefined ? payload.city.trim() : target.city,
+    address:
+      payload.address !== undefined ? payload.address.trim() : target.address,
+    isDefault:
+      payload.isDefault !== undefined ? Boolean(payload.isDefault) : target.isDefault,
+  };
+
+  const existing = await db.getAllFromIndex('addresses', 'by-user', user.id);
+  const tx = db.transaction('addresses', 'readwrite');
+  if (updated.isDefault) {
+    for (const addr of existing) {
+      if (addr.id !== id && addr.isDefault) {
+        await tx.store.put({ ...addr, isDefault: false });
+      }
+    }
+  }
+  await tx.store.put(updated);
+  await tx.done;
+
+  return updated;
+}
+
+export async function deleteAddress(id: string): Promise<void> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  const target = await db.get('addresses', id);
+  if (!target || target.userId !== user.id) {
+    throw new ApiError(404, 'NOT_FOUND', 'Address not found');
+  }
+  await db.delete('addresses', id);
+}
+
+export async function setDefaultAddress(id: string): Promise<Address> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  const target = await db.get('addresses', id);
+  if (!target || target.userId !== user.id) {
+    throw new ApiError(404, 'NOT_FOUND', 'Address not found');
+  }
+
+  const existing = await db.getAllFromIndex('addresses', 'by-user', user.id);
+  let updatedTarget: Address = { ...target, isDefault: true };
+
+  const tx = db.transaction('addresses', 'readwrite');
+  for (const addr of existing) {
+    const nextIsDefault = addr.id === id;
+    if (addr.isDefault !== nextIsDefault) {
+      const next = { ...addr, isDefault: nextIsDefault };
+      await tx.store.put(next);
+      if (addr.id === id) updatedTarget = next;
+    }
+  }
+  await tx.done;
+
+  return updatedTarget;
+}
+
+// ---------------- SETTINGS ----------------
+
+async function getOrInitSettings(): Promise<StoreSettings> {
+  const db = await getDb();
+  const stored = await db.get('settings', 'default');
+  if (stored) {
+    const { id: _ignored, ...rest } = stored;
+    return rest;
+  }
+  const { buildDefaultStoreSettings } = await import('./seed');
+  const defaults = buildDefaultStoreSettings();
+  await db.put('settings', { id: 'default', ...defaults });
+  return defaults;
+}
+
+export async function adminGetSettings(): Promise<StoreSettings> {
+  await simulateNetwork(false);
+  return getOrInitSettings();
+}
+
+export async function adminUpdateSettings(
+  payload: StoreSettings,
+): Promise<StoreSettings> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin']);
+  const db = await getDb();
+  const next: StoreSettings = {
+    ...payload,
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('settings', { id: 'default', ...next });
+  return next;
+}
+
 // ---------------- ADMIN ----------------
+
+const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  new: ['confirmed', 'cancelled'],
+  confirmed: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
 
 export async function adminGetProducts(
   params: GetProductsParams = {},
 ): Promise<Paginated<Product>> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const all = await db.getAll('products');
@@ -488,20 +936,54 @@ export async function adminGetProducts(
   return paginate(filtered, params.page ?? 1, params.pageSize ?? 20);
 }
 
+export async function adminGetProduct(id: string): Promise<Product> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const product = await db.get('products', id);
+  if (!product) {
+    throw new ApiError(404, 'NOT_FOUND', 'Product not found');
+  }
+  return product;
+}
+
 export async function adminCreateProduct(
   payload: ProductPayload,
 ): Promise<Product> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
-  const existingSlug = await db.getFromIndex('products', 'by-slug', payload.slug);
+  const cleanSlug = payload.slug.trim().toLowerCase();
+  const cleanSku = payload.sku.trim();
+
+  const existingSlug = await db.getFromIndex('products', 'by-slug', cleanSlug);
   if (existingSlug) {
-    throw new ApiError(409, 'SLUG_EXISTS', 'Product slug already exists');
+    throw new ApiError(409, 'SLUG_TAKEN', 'Product slug already exists');
+  }
+
+  const allProducts = await db.getAll('products');
+  const existingSku = allProducts.find(
+    (p) => p.sku.trim().toLowerCase() === cleanSku.toLowerCase(),
+  );
+  if (existingSku) {
+    throw new ApiError(409, 'SKU_TAKEN', 'Product SKU already exists');
+  }
+
+  if (payload.oldPrice !== undefined && payload.oldPrice <= payload.price) {
+    throw new ApiError(
+      400,
+      'INVALID_OLD_PRICE',
+      'Old price must be greater than price',
+    );
   }
 
   const product: Product = {
     ...payload,
-    id: `prod-${Date.now()}`,
+    slug: cleanSlug,
+    sku: cleanSku,
+    id: `prod-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     createdAt: new Date().toISOString(),
   };
   await db.put('products', product);
@@ -512,16 +994,57 @@ export async function adminUpdateProduct(
   id: string,
   payload: Partial<ProductPayload>,
 ): Promise<Product> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('products', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
+
+  const nextSlug =
+    payload.slug !== undefined ? payload.slug.trim().toLowerCase() : existing.slug;
+  const nextSku =
+    payload.sku !== undefined ? payload.sku.trim() : existing.sku;
+  const nextPrice =
+    payload.price !== undefined ? payload.price : existing.price;
+  const nextOldPrice =
+    'oldPrice' in payload ? payload.oldPrice : existing.oldPrice;
+
+  if (nextSlug !== existing.slug) {
+    const slugConflict = await db.getFromIndex('products', 'by-slug', nextSlug);
+    if (slugConflict && slugConflict.id !== id) {
+      throw new ApiError(409, 'SLUG_TAKEN', 'Product slug already exists');
+    }
+  }
+
+  if (nextSku.toLowerCase() !== existing.sku.trim().toLowerCase()) {
+    const allProducts = await db.getAll('products');
+    const skuConflict = allProducts.find(
+      (p) =>
+        p.id !== id &&
+        p.sku.trim().toLowerCase() === nextSku.toLowerCase(),
+    );
+    if (skuConflict) {
+      throw new ApiError(409, 'SKU_TAKEN', 'Product SKU already exists');
+    }
+  }
+
+  if (nextOldPrice !== undefined && nextOldPrice <= nextPrice) {
+    throw new ApiError(
+      400,
+      'INVALID_OLD_PRICE',
+      'Old price must be greater than price',
+    );
+  }
+
   const updated: Product = {
     ...existing,
     ...payload,
+    slug: nextSlug,
+    sku: nextSku,
+    oldPrice: nextOldPrice,
     id: existing.id,
     createdAt: existing.createdAt,
   };
@@ -530,7 +1053,8 @@ export async function adminUpdateProduct(
 }
 
 export async function adminDeleteProduct(id: string): Promise<void> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('products', id);
@@ -541,7 +1065,8 @@ export async function adminDeleteProduct(id: string): Promise<void> {
 }
 
 export async function adminToggleProduct(id: string): Promise<Product> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('products', id);
@@ -553,18 +1078,283 @@ export async function adminToggleProduct(id: string): Promise<Product> {
   return updated;
 }
 
+export async function adminBulkToggleProducts(
+  ids: string[],
+  active: boolean,
+): Promise<Product[]> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const tx = db.transaction('products', 'readwrite');
+  const updated: Product[] = [];
+  for (const id of ids) {
+    const prod = await tx.store.get(id);
+    if (prod) {
+      const next = { ...prod, active };
+      await tx.store.put(next);
+      updated.push(next);
+    }
+  }
+  await tx.done;
+  return updated;
+}
+
+export async function adminBulkDeleteProducts(ids: string[]): Promise<void> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const tx = db.transaction('products', 'readwrite');
+  for (const id of ids) {
+    await tx.store.delete(id);
+  }
+  await tx.done;
+}
+
+export async function adminGetOrderProductIds(): Promise<string[]> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const orders = await db.getAll('orders');
+  const set = new Set<string>();
+  for (const order of orders) {
+    for (const item of order.items) {
+      set.add(item.productId);
+    }
+  }
+  return Array.from(set);
+}
+
+// ---------------- ADMIN CATEGORIES ----------------
+
+export async function adminCreateCategory(
+  payload: CategoryPayload,
+): Promise<Category> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const cleanSlug = payload.slug.trim().toLowerCase();
+  const existing = await db.getFromIndex('categories', 'by-slug', cleanSlug);
+  if (existing) {
+    throw new ApiError(409, 'SLUG_TAKEN', 'Category slug already exists');
+  }
+  if (payload.parentId) {
+    const parent = await db.get('categories', payload.parentId);
+    if (!parent) {
+      throw new ApiError(404, 'NOT_FOUND', 'Parent category not found');
+    }
+    if (parent.parentId !== null) {
+      throw new ApiError(400, 'MAX_DEPTH', 'Max category depth is 2');
+    }
+  }
+  const all = await db.getAll('categories');
+  const siblings = all.filter((c) => c.parentId === (payload.parentId ?? null));
+  const category: Category = {
+    id: `cat-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    slug: cleanSlug,
+    name: { hy: payload.name.hy.trim(), ru: payload.name.ru.trim() },
+    parentId: payload.parentId ?? null,
+    image: payload.image || undefined,
+    order: siblings.length,
+  };
+  await db.put('categories', category);
+  return category;
+}
+
+export async function adminUpdateCategory(
+  id: string,
+  payload: Partial<CategoryPayload>,
+): Promise<Category> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const existing = await db.get('categories', id);
+  if (!existing) {
+    throw new ApiError(404, 'NOT_FOUND', 'Category not found');
+  }
+  const nextSlug =
+    payload.slug !== undefined ? payload.slug.trim().toLowerCase() : existing.slug;
+  if (nextSlug !== existing.slug) {
+    const conflict = await db.getFromIndex('categories', 'by-slug', nextSlug);
+    if (conflict && conflict.id !== id) {
+      throw new ApiError(409, 'SLUG_TAKEN', 'Category slug already exists');
+    }
+  }
+  const nextParentId =
+    payload.parentId !== undefined ? payload.parentId : existing.parentId;
+  if (nextParentId) {
+    if (nextParentId === id) {
+      throw new ApiError(400, 'INVALID_PARENT', 'Category cannot be its own parent');
+    }
+    const parent = await db.get('categories', nextParentId);
+    if (!parent) {
+      throw new ApiError(404, 'NOT_FOUND', 'Parent category not found');
+    }
+    if (parent.parentId !== null) {
+      throw new ApiError(400, 'MAX_DEPTH', 'Max category depth is 2');
+    }
+    const all = await db.getAll('categories');
+    if (all.some((c) => c.parentId === id)) {
+      throw new ApiError(400, 'MAX_DEPTH', 'Category with children cannot become a subcategory');
+    }
+  }
+  const updated: Category = {
+    ...existing,
+    ...payload,
+    slug: nextSlug,
+    parentId: nextParentId ?? null,
+    id: existing.id,
+  };
+  await db.put('categories', updated);
+  return updated;
+}
+
+export async function adminDeleteCategory(id: string): Promise<void> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const existing = await db.get('categories', id);
+  if (!existing) {
+    throw new ApiError(404, 'NOT_FOUND', 'Category not found');
+  }
+  const [allCategories, products] = await Promise.all([
+    db.getAll('categories'),
+    db.getAllFromIndex('products', 'by-category', id),
+  ]);
+  if (allCategories.some((c) => c.parentId === id) || products.length > 0) {
+    throw new ApiError(
+      400,
+      'CATEGORY_IN_USE',
+      'Cannot delete category with children or products',
+    );
+  }
+  await db.delete('categories', id);
+}
+
+export async function adminReorderCategories(
+  parentId: string | null,
+  orderedIds: string[],
+): Promise<Category[]> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const tx = db.transaction('categories', 'readwrite');
+  for (const [idx, id] of orderedIds.entries()) {
+    const cat = await tx.store.get(id);
+    if (cat && cat.parentId === parentId) {
+      await tx.store.put({ ...cat, order: idx });
+    }
+  }
+  await tx.done;
+  const all = await db.getAll('categories');
+  return all.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+// ---------------- ADMIN BRANDS ----------------
+
+export async function adminCreateBrand(payload: BrandPayload): Promise<Brand> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const cleanSlug = payload.slug.trim().toLowerCase();
+  const existing = await db.getFromIndex('brands', 'by-slug', cleanSlug);
+  if (existing) {
+    throw new ApiError(409, 'SLUG_TAKEN', 'Brand slug already exists');
+  }
+  const brand: Brand = {
+    id: `brand-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    name: payload.name.trim(),
+    slug: cleanSlug,
+    logo: payload.logo || undefined,
+  };
+  await db.put('brands', brand);
+  return brand;
+}
+
+export async function adminUpdateBrand(
+  id: string,
+  payload: Partial<BrandPayload>,
+): Promise<Brand> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const existing = await db.get('brands', id);
+  if (!existing) {
+    throw new ApiError(404, 'NOT_FOUND', 'Brand not found');
+  }
+  const nextSlug =
+    payload.slug !== undefined ? payload.slug.trim().toLowerCase() : existing.slug;
+  if (nextSlug !== existing.slug) {
+    const conflict = await db.getFromIndex('brands', 'by-slug', nextSlug);
+    if (conflict && conflict.id !== id) {
+      throw new ApiError(409, 'SLUG_TAKEN', 'Brand slug already exists');
+    }
+  }
+  const updated: Brand = {
+    ...existing,
+    ...payload,
+    name: payload.name !== undefined ? payload.name.trim() : existing.name,
+    slug: nextSlug,
+    id: existing.id,
+  };
+  await db.put('brands', updated);
+  return updated;
+}
+
+export async function adminDeleteBrand(id: string): Promise<void> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const existing = await db.get('brands', id);
+  if (!existing) {
+    throw new ApiError(404, 'NOT_FOUND', 'Brand not found');
+  }
+  const products = await db.getAllFromIndex('products', 'by-brand', id);
+  if (products.length > 0) {
+    throw new ApiError(
+      400,
+      'BRAND_IN_USE',
+      'Cannot delete brand with products',
+    );
+  }
+  await db.delete('brands', id);
+}
+
+// ---------------- ADMIN ORDERS ----------------
+
 export async function adminGetOrders(
   params: AdminOrdersParams = {},
 ): Promise<Paginated<Order>> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const all = await db.getAll('orders');
   const q = params.q?.trim().toLowerCase();
+  const fromMs = params.from ? new Date(params.from).getTime() : null;
+  const toMs = params.to
+    ? new Date(`${params.to.slice(0, 10)}T23:59:59.999Z`).getTime()
+    : null;
 
   const filtered = all
     .filter((order) => {
       if (params.status && order.status !== params.status) return false;
+      const createdMs = new Date(order.createdAt).getTime();
+      if (fromMs !== null && !Number.isNaN(fromMs) && createdMs < fromMs) {
+        return false;
+      }
+      if (toMs !== null && !Number.isNaN(toMs) && createdMs > toMs) {
+        return false;
+      }
       if (q) {
         const hay = [
           order.id,
@@ -578,16 +1368,30 @@ export async function adminGetOrders(
       }
       return true;
     })
-    .sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
+    .sort((a, b) => {
+      switch (params.sort) {
+        case 'createdAt_asc':
+          return (
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          );
+        case 'total_asc':
+          return a.total - b.total;
+        case 'total_desc':
+          return b.total - a.total;
+        case 'createdAt_desc':
+        default:
+          return (
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+      }
+    });
 
   return paginate(filtered, params.page ?? 1, params.pageSize ?? 20);
 }
 
 export async function adminGetOrder(id: string): Promise<Order> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const order = await db.get('orders', id);
@@ -602,13 +1406,53 @@ export async function adminUpdateOrderStatus(
   status: OrderStatus,
   note?: string,
 ): Promise<Order> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
   requireRole(['admin', 'manager']);
-  const db = await getDb();
   const order = await db.get('orders', id);
   if (!order) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
   }
+
+  if (order.status !== status) {
+    const allowed = ALLOWED_ORDER_TRANSITIONS[order.status] ?? [];
+    if (!allowed.includes(status)) {
+      throw new ApiError(
+        400,
+        'INVALID_STATUS_TRANSITION',
+        `Cannot transition order from ${order.status} to ${status}`,
+      );
+    }
+  }
+
+  if (status === 'cancelled' && order.status !== 'cancelled') {
+    const cancelLine = `Cancelled by ${user.name} at ${new Date().toISOString()}`;
+    const mergedNote =
+      note !== undefined
+        ? note
+        : order.note
+          ? `${order.note}\n${cancelLine}`
+          : cancelLine;
+    const updatedOrder: Order = {
+      ...order,
+      status: 'cancelled',
+      note: mergedNote,
+    };
+    const tx = db.transaction(['orders', 'products'], 'readwrite');
+    await tx.objectStore('orders').put(updatedOrder);
+    for (const item of order.items) {
+      const product = await tx.objectStore('products').get(item.productId);
+      if (product) {
+        await tx.objectStore('products').put({
+          ...product,
+          stock: product.stock + item.qty,
+        });
+      }
+    }
+    await tx.done;
+    return updatedOrder;
+  }
+
   const updated: Order = {
     ...order,
     status,
@@ -618,10 +1462,128 @@ export async function adminUpdateOrderStatus(
   return updated;
 }
 
+export async function adminUpdateOrderNote(
+  id: string,
+  note: string,
+): Promise<Order> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const order = await db.get('orders', id);
+  if (!order) {
+    throw new ApiError(404, 'NOT_FOUND', 'Order not found');
+  }
+  const updated: Order = {
+    ...order,
+    note: note.trim() || undefined,
+  };
+  await db.put('orders', updated);
+  return updated;
+}
+
+export async function adminCancelOrder(id: string): Promise<Order> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  requireRole(['admin', 'manager']);
+  const order = await db.get('orders', id);
+  if (!order) {
+    throw new ApiError(404, 'NOT_FOUND', 'Order not found');
+  }
+  if (order.status === 'cancelled' || order.status === 'delivered') {
+    throw new ApiError(
+      400,
+      'INVALID_STATUS_TRANSITION',
+      `Cannot cancel order with status ${order.status}`,
+    );
+  }
+
+  const cancelLine = `Cancelled by ${user.name} at ${new Date().toISOString()}`;
+  const updatedOrder: Order = {
+    ...order,
+    status: 'cancelled',
+    note: order.note ? `${order.note}\n${cancelLine}` : cancelLine,
+  };
+
+  const tx = db.transaction(['orders', 'products'], 'readwrite');
+  await tx.objectStore('orders').put(updatedOrder);
+  for (const item of order.items) {
+    const product = await tx.objectStore('products').get(item.productId);
+    if (product) {
+      await tx.objectStore('products').put({
+        ...product,
+        stock: product.stock + item.qty,
+      });
+    }
+  }
+  await tx.done;
+
+  return updatedOrder;
+}
+
+export async function adminBulkUpdateOrderStatus(
+  ids: string[],
+  status: OrderStatus,
+): Promise<Order[]> {
+  await simulateNetwork(false);
+  const { db, user } = await requireSession();
+  requireRole(['admin', 'manager']);
+
+  const orders: Order[] = [];
+  for (const id of ids) {
+    const order = await db.get('orders', id);
+    if (!order) continue;
+    if (order.status !== status) {
+      const allowed = ALLOWED_ORDER_TRANSITIONS[order.status] ?? [];
+      if (!allowed.includes(status)) {
+        throw new ApiError(
+          400,
+          'INVALID_STATUS_TRANSITION',
+          `Cannot transition order ${order.id} from ${order.status} to ${status}`,
+        );
+      }
+    }
+    orders.push(order);
+  }
+
+  const tx = db.transaction(['orders', 'products'], 'readwrite');
+  const updated: Order[] = [];
+  for (const order of orders) {
+    if (status === 'cancelled' && order.status !== 'cancelled') {
+      const cancelLine = `Cancelled by ${user.name} at ${new Date().toISOString()}`;
+      const next: Order = {
+        ...order,
+        status: 'cancelled',
+        note: order.note ? `${order.note}\n${cancelLine}` : cancelLine,
+      };
+      await tx.objectStore('orders').put(next);
+      for (const item of order.items) {
+        const product = await tx.objectStore('products').get(item.productId);
+        if (product) {
+          await tx.objectStore('products').put({
+            ...product,
+            stock: product.stock + item.qty,
+          });
+        }
+      }
+      updated.push(next);
+    } else {
+      const next: Order = { ...order, status };
+      await tx.objectStore('orders').put(next);
+      updated.push(next);
+    }
+  }
+  await tx.done;
+  return updated;
+}
+
+// ---------------- ADMIN USERS ----------------
+
 export async function adminGetUsers(
   params: AdminUsersParams = {},
 ): Promise<Paginated<User>> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin']);
   const db = await getDb();
   const all = await db.getAll('users');
@@ -631,6 +1593,8 @@ export async function adminGetUsers(
     .map(stripPassword)
     .filter((u) => {
       if (params.role && u.role !== params.role) return false;
+      if (params.status === 'active' && u.blocked) return false;
+      if (params.status === 'blocked' && !u.blocked) return false;
       if (q) {
         const hay = `${u.name} ${u.email} ${u.phone}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -645,17 +1609,167 @@ export async function adminGetUsers(
   return paginate(filtered, params.page ?? 1, params.pageSize ?? 20);
 }
 
+export async function adminGetUserOrderCounts(): Promise<Record<string, number>> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin']);
+  const db = await getDb();
+  const [users, orders] = await Promise.all([
+    db.getAll('users'),
+    db.getAll('orders'),
+  ]);
+  const counts: Record<string, number> = {};
+  for (const user of users) {
+    counts[user.id] = orders.filter((o) => isOrderOwnedByUser(o, user)).length;
+  }
+  return counts;
+}
+
+export async function adminUpdateUserRole(
+  id: string,
+  role: UserRole,
+): Promise<User> {
+  await simulateNetwork(false);
+  const { db, user: currentUser } = await requireSession();
+  requireRole(['admin']);
+
+  if (id === currentUser.id) {
+    throw new ApiError(400, 'SELF_ACTION', 'Cannot change your own role');
+  }
+
+  const target = await db.get('users', id);
+  if (!target) {
+    throw new ApiError(404, 'NOT_FOUND', 'User not found');
+  }
+
+  if (target.role === 'admin' && role !== 'admin') {
+    const allUsers = await db.getAll('users');
+    const otherActiveAdmins = allUsers.filter(
+      (u) => u.id !== id && u.role === 'admin' && !u.blocked,
+    );
+    if (otherActiveAdmins.length === 0) {
+      throw new ApiError(400, 'LAST_ADMIN', 'Cannot demote the last active admin');
+    }
+  }
+
+  const updated: StoredUser = { ...target, role };
+  await db.put('users', updated);
+  return stripPassword(updated);
+}
+
+export async function adminToggleUserBlock(
+  id: string,
+  blocked: boolean,
+): Promise<User> {
+  await simulateNetwork(false);
+  const { db, user: currentUser } = await requireSession();
+  requireRole(['admin']);
+
+  if (id === currentUser.id) {
+    throw new ApiError(400, 'SELF_ACTION', 'Cannot block yourself');
+  }
+
+  const target = await db.get('users', id);
+  if (!target) {
+    throw new ApiError(404, 'NOT_FOUND', 'User not found');
+  }
+
+  if (blocked && target.role === 'admin') {
+    const allUsers = await db.getAll('users');
+    const otherActiveAdmins = allUsers.filter(
+      (u) => u.id !== id && u.role === 'admin' && !u.blocked,
+    );
+    if (otherActiveAdmins.length === 0) {
+      throw new ApiError(400, 'LAST_ADMIN', 'Cannot block the last active admin');
+    }
+  }
+
+  const updated: StoredUser = { ...target, blocked };
+  const userSessions = blocked
+    ? await db.getAllFromIndex('sessions', 'by-user', id)
+    : [];
+
+  const tx = db.transaction(['users', 'sessions'], 'readwrite');
+  await tx.objectStore('users').put(updated);
+  for (const s of userSessions) {
+    await tx.objectStore('sessions').delete(s.token);
+  }
+  await tx.done;
+
+  return stripPassword(updated);
+}
+
+export async function adminDeleteUser(id: string): Promise<void> {
+  await simulateNetwork(false);
+  const { db, user: currentUser } = await requireSession();
+  requireRole(['admin']);
+
+  if (id === currentUser.id) {
+    throw new ApiError(400, 'SELF_ACTION', 'Cannot delete yourself');
+  }
+
+  const target = await db.get('users', id);
+  if (!target) {
+    throw new ApiError(404, 'NOT_FOUND', 'User not found');
+  }
+
+  if (target.role === 'admin') {
+    const allUsers = await db.getAll('users');
+    const otherActiveAdmins = allUsers.filter(
+      (u) => u.id !== id && u.role === 'admin' && !u.blocked,
+    );
+    if (otherActiveAdmins.length === 0) {
+      throw new ApiError(400, 'LAST_ADMIN', 'Cannot delete the last active admin');
+    }
+  }
+
+  const [sessions, addresses] = await Promise.all([
+    db.getAllFromIndex('sessions', 'by-user', id),
+    db.getAllFromIndex('addresses', 'by-user', id),
+  ]);
+
+  const tx = db.transaction(['users', 'sessions', 'addresses'], 'readwrite');
+  await tx.objectStore('users').delete(id);
+  for (const s of sessions) {
+    await tx.objectStore('sessions').delete(s.token);
+  }
+  for (const a of addresses) {
+    await tx.objectStore('addresses').delete(a.id);
+  }
+  await tx.done;
+}
+
+// ---------------- ADMIN COUPONS ----------------
+
 export async function adminGetCoupons(): Promise<Coupon[]> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   return db.getAll('coupons');
 }
 
+export async function adminGetCouponUsage(): Promise<Record<string, number>> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const orders = await db.getAll('orders');
+  const counts: Record<string, number> = {};
+  for (const order of orders) {
+    if (order.couponCode) {
+      const code = order.couponCode.trim().toUpperCase();
+      counts[code] = (counts[code] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
 export async function adminCreateCoupon(
   payload: CouponPayload,
 ): Promise<Coupon> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const code = payload.code.trim().toUpperCase();
@@ -676,17 +1790,27 @@ export async function adminUpdateCoupon(
   id: string,
   payload: Partial<CouponPayload>,
 ): Promise<Coupon> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('coupons', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Coupon not found');
   }
+  const nextCode = payload.code
+    ? payload.code.trim().toUpperCase()
+    : existing.code;
+  if (nextCode !== existing.code) {
+    const conflict = await db.getFromIndex('coupons', 'by-code', nextCode);
+    if (conflict && conflict.id !== id) {
+      throw new ApiError(409, 'COUPON_EXISTS', 'Coupon code already exists');
+    }
+  }
   const updated: Coupon = {
     ...existing,
     ...payload,
-    code: payload.code ? payload.code.trim().toUpperCase() : existing.code,
+    code: nextCode,
     id: existing.id,
   };
   await db.put('coupons', updated);
@@ -694,31 +1818,42 @@ export async function adminUpdateCoupon(
 }
 
 export async function adminDeleteCoupon(id: string): Promise<void> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   await db.delete('coupons', id);
 }
 
+// ---------------- ADMIN STATS ----------------
+
 export async function adminGetStats(): Promise<AdminStats> {
-  await simulateNetwork();
+  await simulateNetwork(false);
+  await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
-  const [orders, productsCount, usersCount] = await Promise.all([
+  const [orders, products, users] = await Promise.all([
     db.getAll('orders'),
-    db.count('products'),
-    db.count('users'),
+    db.getAll('products'),
+    db.getAll('users'),
   ]);
 
   const now = Date.now();
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-  const recentOrders = orders.filter(
-    (o) =>
-      o.status !== 'cancelled' &&
-      now - new Date(o.createdAt).getTime() <= thirtyDaysMs,
-  );
+  const sixtyDaysMs = 60 * 24 * 60 * 60 * 1000;
 
-  const revenue30d = recentOrders.reduce((sum, o) => sum + o.total, 0);
+  const currentOrders = orders.filter((o) => {
+    const age = now - new Date(o.createdAt).getTime();
+    return o.status !== 'cancelled' && age >= 0 && age <= thirtyDaysMs;
+  });
+
+  const prevOrders = orders.filter((o) => {
+    const age = now - new Date(o.createdAt).getTime();
+    return o.status !== 'cancelled' && age > thirtyDaysMs && age <= sixtyDaysMs;
+  });
+
+  const revenue30d = currentOrders.reduce((sum, o) => sum + o.total, 0);
+  const revenue30dPrev = prevOrders.reduce((sum, o) => sum + o.total, 0);
 
   const dailyBuckets = new Map<string, number>();
   for (let d = 29; d >= 0; d--) {
@@ -728,7 +1863,7 @@ export async function adminGetStats(): Promise<AdminStats> {
     dailyBuckets.set(day, 0);
   }
 
-  for (const order of recentOrders) {
+  for (const order of currentOrders) {
     const dayKey = order.createdAt.slice(0, 10);
     if (dailyBuckets.has(dayKey)) {
       dailyBuckets.set(dayKey, (dailyBuckets.get(dayKey) ?? 0) + order.total);
@@ -740,11 +1875,29 @@ export async function adminGetStats(): Promise<AdminStats> {
     revenue,
   }));
 
+  const activeProducts = products.filter((p) => p.active).length;
+  const inactiveProducts = products.length - activeProducts;
+  const lowStockProducts = products.filter((p) => p.stock <= 3).length;
+
+  const newUsersThisMonth = users.filter(
+    (u) => now - new Date(u.createdAt).getTime() <= thirtyDaysMs,
+  ).length;
+
   return {
     revenue30d,
-    orders30d: recentOrders.length,
-    products: productsCount,
-    users: usersCount,
+    revenue30dPrev,
+    orders30d: currentOrders.length,
+    orders30dPrev: prevOrders.length,
+    products: {
+      total: products.length,
+      active: activeProducts,
+      inactive: inactiveProducts,
+      lowStock: lowStockProducts,
+    },
+    users: {
+      total: users.length,
+      newThisMonth: newUsersThisMonth,
+    },
     chart,
   };
 }

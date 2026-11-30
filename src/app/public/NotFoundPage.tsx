@@ -1,32 +1,100 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Logo } from '../../components/layout/Logo';
+import { ArrowRight, Home } from 'lucide-react';
+import { PageTransition } from '../../components/common/PageTransition';
 import { Button } from '../../components/ui/button';
+import { useFocusHeading } from '../../hooks/useFocusHeading';
 import { usePageSeo } from '../../lib/seo';
 
 export function NotFoundPage() {
   const { t } = useTranslation();
+  const headingRef = useFocusHeading();
 
   usePageSeo({
-    title: `404 — ${t('pages.notFoundTitle')} — LUMEX`,
-    description: t('pages.notFoundDesc'),
+    title: `404 — ${t('notFound.title')} — LUMEX`,
+    description: t('pages.notFoundSeoDesc'),
+    canonical: null,
+    robots: 'noindex,nofollow',
   });
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col items-center justify-center py-20 text-center">
-      <Logo size="md" className="mb-6" />
-      <p className="font-heading text-display text-lumex-graphite tabular-nums">
+    <PageTransition className="mx-auto flex max-w-xl flex-col items-center justify-center px-4 py-16 text-center sm:py-24">
+      <div className="relative mb-8 flex items-center justify-center">
+        <svg
+          viewBox="0 0 240 160"
+          fill="none"
+          aria-hidden="true"
+          className="h-40 w-60"
+        >
+          {/* Soft ambient sand backdrop */}
+          <rect
+            x="16"
+            y="18"
+            width="208"
+            height="124"
+            rx="20"
+            fill="#F4F1EC"
+            stroke="#E8E4DD"
+            strokeWidth="1.5"
+          />
+          {/* Amber light ray cone */}
+          <path
+            d="M120 26L68 134H172L120 26Z"
+            fill="#FBEFD9"
+            opacity="0.9"
+          />
+          {/* Light spark */}
+          <path
+            d="M120 18L124.2 29.8L136 34L124.2 38.2L120 50L115.8 38.2L104 34L115.8 29.8L120 18Z"
+            fill="#E8A33D"
+          />
+          {/* Wrench silhouette inside beam */}
+          <g transform="translate(88, 62)">
+            <path
+              d="M52.5 11.2a13 13 0 0 0-17.2 17.2L13.6 50.1a4.5 4.5 0 0 0 6.4 6.4l21.7-21.7a13 13 0 0 0 17.2-17.2l-6.8 6.8-6.4-6.4 6.8-6.8Z"
+              fill="#1F1F1D"
+            />
+            <circle cx="17.5" cy="52.6" r="2.2" fill="#E8A33D" />
+          </g>
+          {/* Subtle grid/ruler tick marks */}
+          <path
+            d="M44 134H196"
+            stroke="#A8A8A2"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+
+      <p className="font-mono text-4xl font-bold tracking-tight text-lumex-graphite tabular-nums sm:text-5xl">
         404
       </p>
-      <h1 className="mt-2 font-heading text-h2 text-lumex-graphite">
-        {t('pages.notFoundTitle')}
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        className="mt-3 font-heading text-2xl font-bold text-lumex-graphite outline-none sm:text-h2"
+      >
+        {t('notFound.title')}
       </h1>
-      <p className="mt-2 text-body text-lumex-stone">
-        {t('pages.notFoundDesc')}
+      <p className="mt-2 max-w-md text-body text-lumex-stone">
+        {t('notFound.desc')}
       </p>
-      <Button className="mt-6" nativeButton={false} render={<Link to="/" />}>
-        {t('common.backHome')}
-      </Button>
-    </div>
+
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <Button size="lg" nativeButton={false} render={<Link to="/" />}>
+          <Home className="size-4" aria-hidden="true" />
+          <span>{t('notFound.ctaHome')}</span>
+        </Button>
+        <Button
+          size="lg"
+          variant="ghost"
+          nativeButton={false}
+          render={<Link to="/catalog" />}
+        >
+          <span>{t('notFound.ctaCatalog')}</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+    </PageTransition>
   );
 }

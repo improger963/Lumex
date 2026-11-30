@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,9 @@ import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
+import { useMyAddresses } from '../../hooks/useAddresses';
 import { useProducts } from '../../hooks/useProducts';
+import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { api } from '../../services/apiClient';
 import { REGIONS, PAYMENT_METHODS, SHIPPING_METHODS } from '../../lib/constants';
 import { orderFormSchema, type OrderFormValues } from '../../lib/validation';
@@ -34,6 +36,8 @@ export function CheckoutPage() {
   usePageSeo({
     title: `${t('checkout.title')} — LUMEX`,
     description: t('pages.homeSeoDesc'),
+    canonical: null,
+    robots: 'noindex,nofollow',
   });
 
   const items = useCartStore((s) => s.items);
@@ -46,7 +50,12 @@ export function CheckoutPage() {
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
 
+  const addressesQuery = useMyAddresses();
+  const savedAddresses = addressesQuery.data ?? [];
+  const { data: settings } = useStoreSettings();
+  const regions = settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
   const productsQuery = useProducts({ pageSize: 300 });
   const allProducts = productsQuery.data?.items ?? [];
   const productsById = Object.fromEntries(allProducts.map((p) => [p.id, p]));
@@ -96,6 +105,20 @@ export function CheckoutPage() {
   const watchedValues = watch();
 
   useEffect(() => {
+    if (user) {
+      if (!watchedValues.customer?.name) {
+        setValue('customer.name', user.name);
+      }
+      if (!watchedValues.customer?.phone) {
+        setValue('customer.phone', user.phone);
+      }
+      if (!watchedValues.customer?.email) {
+        setValue('customer.email', user.email);
+      }
+    }
+  }, [user, setValue]);
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify(watchedValues));
     }
@@ -108,7 +131,7 @@ export function CheckoutPage() {
 
   const selectedRegionId = watchedValues.shipping?.region || 'yerevan';
   const selectedMethod = watchedValues.shipping?.method || 'courier';
-  const regionObj = REGIONS.find((r) => r.id === selectedRegionId);
+  const regionObj = regions.find((r) => r.id === selectedRegionId);
 
   const shippingCost =
     selectedMethod === 'pickup'
@@ -148,6 +171,7 @@ export function CheckoutPage() {
     setServerError(null);
     try {
       const payload = {
+        ...(user?.id ? { userId: user.id } : {}),
         items: validItems.map((i) => ({ productId: i.productId, qty: i.qty })),
         customer: values.customer,
         shipping: {
@@ -235,6 +259,20 @@ export function CheckoutPage() {
 
               {activeStep === 1 && (
                 <div className="border-t border-lumex-mist p-6 space-y-4">
+                  {user && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-lumex-mist bg-lumex-sand/60 px-3.5 py-2.5 text-small">
+                      <span className="text-lumex-graphite">
+                        {t('checkout.loggedInAs', { email: user.email })}
+                      </span>
+                      <Link
+                        to="/login?next=/checkout"
+                        className="font-medium text-lumex-graphite underline decoration-lumex-amber underline-offset-4 hover:text-lumex-stone"
+                      >
+                        {t('checkout.changeAccount')}
+                      </Link>
+                    </div>
+                  )}
+
                   <div className="space-y-1.5">
                     <Label htmlFor="checkout-name">{t('checkout.fields.name')}</Label>
                     <Input id="checkout-name" {...register('customer.name')} placeholder={t('checkout.fields.name')} />
@@ -318,6 +356,55 @@ export function CheckoutPage() {
                     </div>
                   </div>
 
+                  {user && savedAddresses.length > 0 && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="checkout-saved-address">
+                        {t('checkout.pickAddress')}
+                      </Label>
+                      <select
+                        id="checkout-saved-address"
+                        value={selectedAddressId}
+                        onChange={(e) => {
+                          const addrId = e.target.value;
+                          setSelectedAddressId(addrId);
+                          const chosen = savedAddresses.find(
+                            (a) => a.id === addrId,
+                          );
+                          if (chosen) {
+                            setValue('shipping.region', chosen.region, {
+                              shouldValidate: true,
+                            });
+                            setValue('shipping.city', chosen.city, {
+                              shouldValidate: true,
+                            });
+                            setValue('shipping.address', chosen.address, {
+                              shouldValidate: true,
+                            });
+                          }
+                        }}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-small ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <option value="">
+                          {t('checkout.pickAddressPlaceholder')}
+                        </option>
+                        {savedAddresses.map((addr) => {
+                          const regObj = regions.find(
+                            (r) => r.id === addr.region,
+                          );
+                          const regLabel = regObj
+                            ? getLocalized(regObj.name, lang)
+                            : addr.region;
+                          return (
+                            <option key={addr.id} value={addr.id}>
+                              {addr.label} — {regLabel}, {addr.city},{' '}
+                              {addr.address}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+
                   <div className="space-y-1.5">
                     <Label htmlFor="checkout-region">{t('checkout.fields.region')}</Label>
                     <select
@@ -325,10 +412,10 @@ export function CheckoutPage() {
                       {...register('shipping.region')}
                       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-small ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {REGIONS.map((reg) => (
+                      {regions.map((reg) => (
                         <option key={reg.id} value={reg.id}>
-                          {getLocalized(reg.name, lang)} ({reg.shippingCost} ֏
-                          {reg.freeAbove ? `, անվճար >${reg.freeAbove}֏` : ''})
+                          {getLocalized(reg.name, lang)} ({formatAmd(reg.shippingCost)}
+                          {reg.freeAbove ? `, ${t('checkout.summary.free')} > ${formatAmd(reg.freeAbove)}` : ''})
                         </option>
                       ))}
                     </select>
@@ -411,7 +498,7 @@ export function CheckoutPage() {
                             {getLocalized(p.description, lang)}
                           </p>
                           {p.id === 'bank_transfer' && watchedValues.payment === 'bank_transfer' && (
-                            <p className="pt-2 text-small text-lumex-amber-hover font-medium">
+                            <p className="pt-2 text-small text-lumex-graphite font-medium">
                               {t('checkout.payment.transferNote')}
                             </p>
                           )}
@@ -441,7 +528,7 @@ export function CheckoutPage() {
                 className="w-full bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover font-bold text-base h-14 shadow-hover"
               >
                 {submitting && <Loader2 className="size-5 animate-spin mr-2" />}
-                {t('checkout.submit')} (<Money amount={total} /> {t('common.currency')})
+                {t('checkout.submit')} (<Money amount={total} />)
               </Button>
             </div>
           </form>
@@ -449,9 +536,9 @@ export function CheckoutPage() {
 
         {/* Right Summary Column */}
         <div className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 shadow-soft space-y-6 lg:sticky lg:top-24">
-          <h3 className="font-heading text-lg font-bold text-lumex-graphite">
+          <h2 className="font-heading text-lg font-bold text-lumex-graphite">
             {t('checkout.summary.subtotal')}
-          </h3>
+          </h2>
 
           <div className="max-h-72 overflow-y-auto space-y-3 pr-1 divide-y divide-lumex-mist/50">
             {validItems.map((item) => {
@@ -477,15 +564,15 @@ export function CheckoutPage() {
             <div className="flex items-center justify-between text-lumex-stone">
               <span>{t('checkout.summary.subtotal')}</span>
               <span className="font-mono font-medium text-lumex-graphite">
-                <Money amount={subtotal} /> {t('common.currency')}
+                <Money amount={subtotal} />
               </span>
             </div>
 
             {coupon && (
-              <div className="flex items-center justify-between text-lumex-success">
+              <div className="flex items-center justify-between text-lumex-graphite">
                 <span>{t('checkout.summary.discount')} ({coupon.code})</span>
                 <span className="font-mono font-medium">
-                  - <Money amount={discount} /> {t('common.currency')}
+                  - <Money amount={discount} />
                 </span>
               </div>
             )}
@@ -493,14 +580,14 @@ export function CheckoutPage() {
             <div className="flex items-center justify-between text-lumex-stone">
               <span>{t('checkout.summary.shipping')}</span>
               <span className="font-mono font-medium text-lumex-graphite">
-                {shippingCost === 0 ? t('checkout.summary.free') : `${formatAmd(shippingCost)} ֏`}
+                {shippingCost === 0 ? t('checkout.summary.free') : <Money amount={shippingCost} />}
               </span>
             </div>
 
             <div className="flex items-center justify-between border-t border-lumex-mist pt-3 font-heading text-xl font-bold text-lumex-graphite">
               <span>{t('checkout.summary.total')}</span>
-              <span className="font-mono text-2xl text-lumex-amber-hover">
-                <Money amount={total} /> {t('common.currency')}
+              <span className="font-mono text-2xl text-lumex-graphite">
+                <Money amount={total} />
               </span>
             </div>
           </div>

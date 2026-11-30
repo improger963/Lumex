@@ -1,0 +1,270 @@
+import { useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2, Upload } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { cn } from '../../lib/utils';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+
+type ImageUploaderProps = {
+  images: string[];
+  onChange: (next: string[]) => void;
+  maxImages?: number;
+  error?: string;
+};
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+export function ImageUploader({
+  images,
+  onChange,
+  maxImages = 6,
+  error,
+}: ImageUploaderProps) {
+  const { t } = useTranslation();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [draggingOver, setDraggingOver] = useState(false);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [urlInput, setUrlInput] = useState('');
+
+  const handleFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const remaining = maxImages - images.length;
+    if (remaining <= 0) {
+      toast.warning(t('admin.products.form.maxImagesWarning'));
+      return;
+    }
+
+    const picked = Array.from(fileList).slice(0, remaining);
+    if (fileList.length > remaining) {
+      toast.warning(t('admin.products.form.maxImagesWarning'));
+    }
+
+    const nextUrls: string[] = [];
+    for (const file of picked) {
+      if (!file.type.startsWith('image/')) continue;
+      if (file.size > 1024 * 1024) {
+        toast.warning(t('admin.products.form.largeFileWarning'));
+      }
+      const dataUrl = await readFileAsDataUrl(file);
+      nextUrls.push(dataUrl);
+    }
+
+    if (nextUrls.length > 0) {
+      onChange([...images, ...nextUrls]);
+    }
+  };
+
+  const handleAddUrl = () => {
+    const clean = urlInput.trim();
+    if (!clean) return;
+    if (images.length >= maxImages) {
+      toast.warning(t('admin.products.form.maxImagesWarning'));
+      return;
+    }
+    if (!clean.startsWith('data:image/') && !/^https?:\/\/.+/.test(clean)) {
+      toast.error(t('validation.urlInvalid'));
+      return;
+    }
+    onChange([...images, clean]);
+    setUrlInput('');
+  };
+
+  const handleSetPrimary = (idx: number) => {
+    if (idx === 0) return;
+    const next = [...images];
+    const [picked] = next.splice(idx, 1);
+    next.unshift(picked);
+    onChange(next);
+  };
+
+  const handleMove = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= images.length) return;
+    const next = [...images];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    onChange(next);
+  };
+
+  const handleRemove = (idx: number) => {
+    onChange(images.filter((_, i) => i !== idx));
+  };
+
+  const handleItemDrop = (targetIdx: number) => {
+    if (dragIdx === null || dragIdx === targetIdx) return;
+    const next = [...images];
+    const [moved] = next.splice(dragIdx, 1);
+    next.splice(targetIdx, 0, moved);
+    onChange(next);
+    setDragIdx(null);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDraggingOver(true);
+        }}
+        onDragLeave={() => setDraggingOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDraggingOver(false);
+          void handleFiles(e.dataTransfer.files);
+        }}
+        onClick={() => fileInputRef.current?.click()}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
+        className={cn(
+          'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-5 text-center transition-colors',
+          draggingOver
+            ? 'border-lumex-amber bg-lumex-amber-soft/40'
+            : 'border-lumex-mist bg-lumex-sand/40 hover:border-lumex-amber',
+        )}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="sr-only"
+          onChange={(e) => {
+            void handleFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <Upload className="mb-2 size-6 text-lumex-amber-hover" />
+        <p className="text-small font-medium text-lumex-graphite">
+          {t('admin.products.form.dropImages')}
+        </p>
+        <p className="mt-1 text-caption text-lumex-stone">
+          {t('admin.products.form.imageLimitHint')}
+        </p>
+      </div>
+
+      <div className="flex gap-2">
+        <Input
+          type="url"
+          value={urlInput}
+          onChange={(e) => setUrlInput(e.target.value)}
+          placeholder={t('admin.products.form.imageUrlPlaceholder')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleAddUrl();
+            }
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleAddUrl}
+          disabled={images.length >= maxImages}
+          className="shrink-0"
+        >
+          <ImagePlus className="size-4" />
+          <span className="hidden sm:inline">
+            {t('admin.products.form.addImageUrl')}
+          </span>
+        </Button>
+      </div>
+
+      {images.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {images.map((src, idx) => (
+            <div
+              key={`${idx}-${src.slice(0, 32)}`}
+              draggable
+              onDragStart={() => setDragIdx(idx)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => handleItemDrop(idx)}
+              className={cn(
+                'group relative overflow-hidden rounded-lg border bg-white',
+                idx === 0 ? 'border-lumex-amber ring-1 ring-lumex-amber' : 'border-lumex-mist',
+              )}
+            >
+              <div className="aspect-square w-full bg-lumex-sand">
+                <img
+                  src={src}
+                  alt={`#${idx + 1}`}
+                  className="size-full object-cover"
+                />
+              </div>
+
+              {idx === 0 && (
+                <Badge className="absolute top-1.5 left-1.5 bg-lumex-amber text-lumex-graphite">
+                  {t('admin.products.form.primaryBadge')}
+                </Badge>
+              )}
+
+              <div className="flex items-center justify-between gap-1 border-t border-lumex-mist bg-white p-1">
+                <div className="flex items-center gap-0.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={idx === 0}
+                    onClick={() => handleMove(idx, -1)}
+                    aria-label="Move left"
+                  >
+                    <ArrowLeft className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={idx === images.length - 1}
+                    onClick={() => handleMove(idx, 1)}
+                    aria-label="Move right"
+                  >
+                    <ArrowRight className="size-3.5" />
+                  </Button>
+                  {idx !== 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => handleSetPrimary(idx)}
+                      title={t('admin.products.form.setPrimary')}
+                      aria-label={t('admin.products.form.setPrimary')}
+                    >
+                      <Star className="size-3.5 text-lumex-amber-hover" />
+                    </Button>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => handleRemove(idx)}
+                  aria-label={t('admin.common.delete')}
+                  className="text-lumex-error hover:bg-lumex-error/10"
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="text-caption text-lumex-error">{error}</p>}
+    </div>
+  );
+}

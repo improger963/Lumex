@@ -1,3 +1,4 @@
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
@@ -7,22 +8,90 @@ import { StaggerItem, StaggerList } from '../../components/common/StaggerList';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useBrands } from '../../hooks/useBrands';
-import { usePageSeo } from '../../lib/seo';
+import {
+  buildBreadcrumbJsonLd,
+  buildItemListJsonLd,
+  usePageSeo,
+} from '../../lib/seo';
+import { getLocalized } from '../../lib/utils';
+import type { Locale, Product } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
 import { NotFoundPage } from './NotFoundPage';
 
 export function BrandPage() {
   const { t } = useTranslation();
   const { slug } = useParams();
   const location = useLocation();
+  const lang = useUiStore((s) => s.lang) as Locale;
   const brandsQuery = useBrands();
+  const [seoMeta, setSeoMeta] = useState<{
+    products: Product[];
+    page: number;
+    activeFilterCount: number;
+  }>({ products: [], page: 1, activeFilterCount: 0 });
+
+  const handleSeoDataChange = useCallback(
+    (meta: { products: Product[]; page: number; activeFilterCount: number }) => {
+      setSeoMeta(meta);
+    },
+    [],
+  );
 
   const brands = brandsQuery.data ?? [];
   const brand = slug ? brands.find((b) => b.slug === slug) : undefined;
 
-  const canonical =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${location.pathname}${location.search}`
-      : undefined;
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
+  const canonical = !slug
+    ? `${origin}/brands`
+    : brand
+      ? `${origin}/brand/${brand.slug}`
+      : null;
+  const hasFilters = seoMeta.activeFilterCount > 0 || Boolean(location.search);
+
+  const jsonLd = useMemo(() => {
+    if (!canonical) return undefined;
+    if (!slug) {
+      return [
+        buildBreadcrumbJsonLd([
+          { name: t('common.breadcrumbHome'), url: `${origin}/` },
+          { name: t('nav.brands'), url: canonical },
+        ]),
+        ...(brands.length > 0
+          ? [
+              buildItemListJsonLd(
+                brands.map((b, idx) => ({
+                  position: idx + 1,
+                  name: b.name,
+                  url: `${origin}/brand/${b.slug}`,
+                })),
+              ),
+            ]
+          : []),
+      ];
+    }
+    if (!brand) return undefined;
+    const schemas = [
+      buildBreadcrumbJsonLd([
+        { name: t('common.breadcrumbHome'), url: `${origin}/` },
+        { name: t('nav.brands'), url: `${origin}/brands` },
+        { name: brand.name, url: canonical },
+      ]),
+    ];
+    if (seoMeta.page === 1 && seoMeta.products.length > 0) {
+      schemas.push(
+        buildItemListJsonLd(
+          seoMeta.products.slice(0, 24).map((p, idx) => ({
+            position: idx + 1,
+            name: getLocalized(p.name, lang),
+            url: `${origin}/product/${p.slug}`,
+            image: p.images[0],
+          })),
+        ),
+      );
+    }
+    return schemas;
+  }, [canonical, slug, brands, brand, origin, seoMeta.page, seoMeta.products, lang, t]);
 
   usePageSeo({
     title: slug
@@ -34,6 +103,13 @@ export function BrandPage() {
       ? t('brandPage.seoDescription', { brand: brand.name })
       : t('brandPage.directorySubtitle'),
     canonical,
+    robots:
+      slug && !brandsQuery.isLoading && !brand
+        ? 'noindex,nofollow'
+        : slug && hasFilters
+          ? 'noindex,follow'
+          : 'index,follow',
+    jsonLd,
   });
 
   if (brandsQuery.isError) {
@@ -78,7 +154,10 @@ export function BrandPage() {
                   <span className="font-heading text-base font-bold tracking-tight text-lumex-graphite">
                     {item.name}
                   </span>
-                  <ArrowRight className="size-4 shrink-0 text-lumex-stone transition-transform group-hover/brand:translate-x-0.5 group-hover/brand:text-lumex-amber-hover" />
+                  <ArrowRight
+                    className="size-4 shrink-0 text-lumex-stone transition-transform group-hover/brand:translate-x-0.5 group-hover/brand:text-lumex-graphite"
+                    aria-hidden="true"
+                  />
                 </Link>
               </StaggerItem>
             ))}
@@ -121,7 +200,10 @@ export function BrandPage() {
         </>
       ) : null}
 
-      <CatalogBrowser lockedBrandSlug={slug} />
+      <CatalogBrowser
+        lockedBrandSlug={slug}
+        onSeoDataChange={handleSeoDataChange}
+      />
     </div>
   );
 }

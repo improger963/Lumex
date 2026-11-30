@@ -1,14 +1,68 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { I18nextProvider, useTranslation } from 'react-i18next';
+import { WifiOff, X } from 'lucide-react';
 import { ErrorState } from './components/common/ErrorState';
 import { PageLoader } from './components/common/PageLoader';
+import { Button } from './components/ui/button';
 import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
 import i18n from './lib/i18n';
-import { ensureSeeded } from './services/seed';
+import { useLumexReducedMotion } from './lib/motion';
+import { cn } from './lib/utils';
+import { api } from './services/apiClient';
+import { ApiError } from './services/types';
+import { useAuthStore } from './store/authStore';
+
+let networkFailureCount = 0;
+const failureListeners = new Set<(hasIssue: boolean) => void>();
+
+function notifyFailureListeners(hasIssue: boolean) {
+  for (const listener of failureListeners) {
+    listener(hasIssue);
+  }
+}
+
+function isExpectedClientError(error: unknown): boolean {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500;
+}
 
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error) => {
+      if (isExpectedClientError(error)) return;
+      networkFailureCount += 1;
+      if (networkFailureCount >= 2 || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        notifyFailureListeners(true);
+      }
+    },
+    onSuccess: () => {
+      if (networkFailureCount > 0) {
+        networkFailureCount = 0;
+        notifyFailureListeners(false);
+      }
+    },
+  }),
+  mutationCache: new MutationCache({
+    onError: (error) => {
+      if (isExpectedClientError(error)) return;
+      networkFailureCount += 1;
+      if (networkFailureCount >= 2 || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        notifyFailureListeners(true);
+      }
+    },
+    onSuccess: () => {
+      if (networkFailureCount > 0) {
+        networkFailureCount = 0;
+        notifyFailureListeners(false);
+      }
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 5 * 60 * 1000,
@@ -18,6 +72,123 @@ const queryClient = new QueryClient({
   },
 });
 
+function OfflineBanner() {
+  const { t } = useTranslation();
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  );
+  const [hasApiIssue, setHasApiIssue] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOffline(false);
+      networkFailureCount = 0;
+      setHasApiIssue(false);
+      setDismissed(false);
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+      setDismissed(false);
+    };
+    const listener = (hasIssue: boolean) => {
+      setHasApiIssue(hasIssue);
+      if (hasIssue) setDismissed(false);
+    };
+
+    failureListeners.add(listener);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      failureListeners.delete(listener);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  if (dismissed || (!isOffline && !hasApiIssue)) {
+    return null;
+  }
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="no-print sticky top-0 z-50 border-b border-lumex-warning/35 bg-lumex-amber-soft px-4 py-2 text-lumex-graphite"
+    >
+      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-small font-medium">
+          <WifiOff className="size-4 shrink-0 text-lumex-graphite" aria-hidden="true" />
+          <span>{t('offline.banner')}</span>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          onClick={() => setDismissed(true)}
+          aria-label={t('offline.dismiss')}
+          className="text-lumex-graphite hover:bg-lumex-amber/25"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function AuthHydrator() {
+  const [hydrating, setHydrating] = useState(false);
+  const prefersReduced = useLumexReducedMotion();
+
+  useEffect(() => {
+    let active = true;
+    const token = useAuthStore.getState().token;
+    if (token) {
+      setHydrating(true);
+    }
+
+    void api
+      .me()
+      .then((user) => {
+        if (!active) return;
+        const currentToken = useAuthStore.getState().token;
+        if (user && currentToken) {
+          useAuthStore.getState().setAuth(user, currentToken);
+        } else {
+          useAuthStore.getState().logout();
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        useAuthStore.getState().logout();
+      })
+      .finally(() => {
+        if (active) setHydrating(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!hydrating) return null;
+
+  return (
+    <div
+      role="progressbar"
+      aria-label="Session verification"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-lumex-amber/20"
+    >
+      <div
+        className={cn(
+          'h-full w-1/2 bg-lumex-amber',
+          !prefersReduced && 'animate-pulse',
+        )}
+      />
+    </div>
+  );
+}
+
 function SeedGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [ready, setReady] = useState(false);
@@ -25,7 +196,8 @@ function SeedGate({ children }: { children: ReactNode }) {
 
   const runSeed = () => {
     setSeedError(false);
-    void ensureSeeded()
+    void import('./services/seed')
+      .then(({ ensureSeeded }) => ensureSeeded())
       .then(() => {
         setReady(true);
       })
@@ -57,7 +229,13 @@ function SeedGate({ children }: { children: ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      <OfflineBanner />
+      <AuthHydrator />
+      {children}
+    </>
+  );
 }
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -66,7 +244,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <I18nextProvider i18n={i18n}>
         <TooltipProvider>
           <SeedGate>{children}</SeedGate>
-          <Toaster position="bottom-right" />
+          <Toaster position="top-center" duration={4000} visibleToasts={3} />
         </TooltipProvider>
       </I18nextProvider>
     </QueryClientProvider>

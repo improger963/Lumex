@@ -1,16 +1,23 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type {
+  Address,
   Brand,
   Category,
   Coupon,
   Order,
   Product,
+  Session,
+  StoreSettings,
   StoredUser,
 } from './types';
 
 export type MetaEntry = {
   key: string;
   value: boolean | string | number;
+};
+
+export type StoredSettingsEntry = StoreSettings & {
+  id: string;
 };
 
 export interface LumexDB extends DBSchema {
@@ -52,12 +59,30 @@ export interface LumexDB extends DBSchema {
       'by-email': string;
     };
   };
+  sessions: {
+    key: string;
+    value: Session;
+    indexes: {
+      'by-user': string;
+    };
+  };
+  addresses: {
+    key: string;
+    value: Address;
+    indexes: {
+      'by-user': string;
+    };
+  };
   coupons: {
     key: string;
     value: Coupon;
     indexes: {
       'by-code': string;
     };
+  };
+  settings: {
+    key: string;
+    value: StoredSettingsEntry;
   };
   meta: {
     key: string;
@@ -66,7 +91,7 @@ export interface LumexDB extends DBSchema {
 }
 
 const DB_NAME = 'lumex_db';
-const DB_VERSION = 1;
+const DB_VERSION = 3;
 
 let dbPromise: Promise<IDBPDatabase<LumexDB>> | null = null;
 
@@ -112,11 +137,29 @@ export function getDb(): Promise<IDBPDatabase<LumexDB>> {
           userStore.createIndex('by-email', 'email', { unique: true });
         }
 
+        if (!db.objectStoreNames.contains('sessions')) {
+          const sessionStore = db.createObjectStore('sessions', {
+            keyPath: 'token',
+          });
+          sessionStore.createIndex('by-user', 'userId');
+        }
+
+        if (!db.objectStoreNames.contains('addresses')) {
+          const addressStore = db.createObjectStore('addresses', {
+            keyPath: 'id',
+          });
+          addressStore.createIndex('by-user', 'userId');
+        }
+
         if (!db.objectStoreNames.contains('coupons')) {
           const couponStore = db.createObjectStore('coupons', {
             keyPath: 'id',
           });
           couponStore.createIndex('by-code', 'code', { unique: true });
+        }
+
+        if (!db.objectStoreNames.contains('settings')) {
+          db.createObjectStore('settings', { keyPath: 'id' });
         }
 
         if (!db.objectStoreNames.contains('meta')) {

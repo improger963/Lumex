@@ -1,59 +1,290 @@
 import { useEffect } from 'react';
 
+export type RobotsDirective = 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
+
+export type JsonLdSchema = Record<string, unknown> & {
+  '@context'?: string;
+  '@type'?: string;
+};
+
 export type PageSeoOptions = {
   title: string;
   description?: string;
-  canonical?: string;
-  jsonLd?: Record<string, unknown>;
+  canonical?: string | null;
+  robots?: RobotsDirective;
+  ogType?: 'website' | 'product';
+  ogImage?: string;
+  productPriceAmount?: number;
+  productPriceCurrency?: string;
+  jsonLd?: JsonLdSchema | JsonLdSchema[];
 };
+
+const MAX_TITLE_LEN = 60;
+const MAX_DESCRIPTION_LEN = 155;
+
+export function truncateSeoText(text: string, maxLength: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  return `${clean.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
+export function safeJsonLdStringify(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+export function buildOrganizationJsonLd(params: {
+  name: string;
+  url: string;
+  logo: string;
+  telephone?: string;
+  email?: string;
+  sameAs?: string[];
+}): JsonLdSchema {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: params.name,
+    url: params.url,
+    logo: params.logo,
+    ...(params.telephone || params.email
+      ? {
+          contactPoint: {
+            '@type': 'ContactPoint',
+            contactType: 'customer service',
+            ...(params.telephone ? { telephone: params.telephone } : {}),
+            ...(params.email ? { email: params.email } : {}),
+            availableLanguage: ['hy', 'ru'],
+          },
+        }
+      : {}),
+    ...(params.sameAs && params.sameAs.length > 0 ? { sameAs: params.sameAs } : {}),
+  };
+}
+
+export function buildWebSiteJsonLd(params: {
+  name: string;
+  url: string;
+  searchUrlTemplate: string;
+}): JsonLdSchema {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: params.name,
+    url: params.url,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: params.searchUrlTemplate,
+      },
+      'query-input': 'required name=search_term_string',
+    },
+  };
+}
+
+export function buildBreadcrumbJsonLd(
+  items: { name: string; url: string }[],
+): JsonLdSchema {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: item.url,
+    })),
+  };
+}
+
+export function buildProductJsonLd(params: {
+  name: string;
+  description: string;
+  images: string[];
+  sku: string;
+  brandName?: string;
+  price: number;
+  priceCurrency?: string;
+  inStock: boolean;
+  url: string;
+}): JsonLdSchema {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: params.name,
+    description: params.description,
+    image: params.images,
+    sku: params.sku,
+    ...(params.brandName
+      ? {
+          brand: {
+            '@type': 'Brand',
+            name: params.brandName,
+          },
+        }
+      : {}),
+    offers: {
+      '@type': 'Offer',
+      price: params.price,
+      priceCurrency: params.priceCurrency ?? 'AMD',
+      availability: params.inStock
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+      url: params.url,
+    },
+  };
+}
+
+export function buildItemListJsonLd(
+  items: { name: string; url: string; image?: string; position: number }[],
+): JsonLdSchema {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    numberOfItems: items.length,
+    itemListElement: items.map((item) => ({
+      '@type': 'ListItem',
+      position: item.position,
+      name: item.name,
+      url: item.url,
+      ...(item.image ? { image: item.image } : {}),
+    })),
+  };
+}
+
+function upsertMeta(
+  attr: 'name' | 'property',
+  key: string,
+  content?: string,
+) {
+  const selector = `meta[${attr}="${key}"]`;
+  const existing = document.head.querySelector<HTMLMetaElement>(selector);
+  if (!content) {
+    existing?.remove();
+    return;
+  }
+  const el = existing ?? document.createElement('meta');
+  el.setAttribute(attr, key);
+  el.content = content;
+  if (!existing) {
+    document.head.appendChild(el);
+  }
+}
 
 export function usePageSeo({
   title,
   description,
   canonical,
+  robots = 'index,follow',
+  ogType = 'website',
+  ogImage,
+  productPriceAmount,
+  productPriceCurrency,
   jsonLd,
 }: PageSeoOptions) {
-  useEffect(() => {
-    document.title = title;
-
-    if (description) {
-      let meta = document.querySelector<HTMLMetaElement>(
-        'meta[name="description"]',
-      );
-      if (!meta) {
-        meta = document.createElement('meta');
-        meta.name = 'description';
-        document.head.appendChild(meta);
-      }
-      meta.content = description;
+  const serializedSchemas = (() => {
+    if (!jsonLd) return [];
+    const list = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
+    const seenTypes = new Set<string>();
+    const deduped: JsonLdSchema[] = [];
+    for (const schema of list) {
+      const schemaType = typeof schema['@type'] === 'string' ? schema['@type'] : '';
+      if (schemaType && seenTypes.has(schemaType)) continue;
+      if (schemaType) seenTypes.add(schemaType);
+      deduped.push(schema);
     }
+    return deduped.map((schema) => ({
+      type: typeof schema['@type'] === 'string' ? schema['@type'] : 'Schema',
+      json: safeJsonLdStringify(schema),
+    }));
+  })();
+  const schemaKey = serializedSchemas.map((s) => `${s.type}:${s.json}`).join('|');
 
+  useEffect(() => {
+    const safeTitle = truncateSeoText(title, MAX_TITLE_LEN);
+    const safeDesc = description
+      ? truncateSeoText(description, MAX_DESCRIPTION_LEN)
+      : undefined;
+
+    document.title = safeTitle;
+
+    upsertMeta('name', 'description', safeDesc);
+    upsertMeta('name', 'robots', robots);
+
+    const existingCanonical = document.head.querySelector<HTMLLinkElement>(
+      'link[rel="canonical"]',
+    );
     if (canonical) {
-      let link = document.querySelector<HTMLLinkElement>(
-        'link[rel="canonical"]',
-      );
-      if (!link) {
-        link = document.createElement('link');
-        link.rel = 'canonical';
+      const link = existingCanonical ?? document.createElement('link');
+      link.rel = 'canonical';
+      link.href = canonical;
+      if (!existingCanonical) {
         document.head.appendChild(link);
       }
-      link.href = canonical;
+    } else if (existingCanonical) {
+      existingCanonical.remove();
     }
 
-    const scriptId = 'page-jsonld-schema';
-    const existingScript = document.getElementById(scriptId);
-    if (jsonLd) {
-      const script =
-        (existingScript as HTMLScriptElement | null) ??
-        document.createElement('script');
-      script.id = scriptId;
-      script.type = 'application/ld+json';
-      script.textContent = JSON.stringify(jsonLd);
-      if (!existingScript) {
-        document.head.appendChild(script);
-      }
-    } else if (existingScript) {
-      existingScript.remove();
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const resolvedOgImage = ogImage
+      ? ogImage.startsWith('http')
+        ? ogImage
+        : `${origin}${ogImage}`
+      : origin
+        ? `${origin}/src/assets/images/hero_lumex_tools_1796067151938.jpg`
+        : undefined;
+
+    upsertMeta('property', 'og:site_name', 'LUMEX');
+    upsertMeta('property', 'og:type', ogType);
+    upsertMeta('property', 'og:title', safeTitle);
+    upsertMeta('property', 'og:description', safeDesc);
+    upsertMeta('property', 'og:url', canonical ?? undefined);
+    upsertMeta('property', 'og:image', resolvedOgImage);
+
+    upsertMeta('name', 'twitter:card', 'summary_large_image');
+    upsertMeta('name', 'twitter:title', safeTitle);
+    upsertMeta('name', 'twitter:description', safeDesc);
+    upsertMeta('name', 'twitter:image', resolvedOgImage);
+
+    if (ogType === 'product' && productPriceAmount !== undefined) {
+      upsertMeta('property', 'product:price:amount', String(productPriceAmount));
+      upsertMeta(
+        'property',
+        'product:price:currency',
+        productPriceCurrency ?? 'AMD',
+      );
+    } else {
+      upsertMeta('property', 'product:price:amount', undefined);
+      upsertMeta('property', 'product:price:currency', undefined);
     }
-  }, [title, description, canonical, jsonLd]);
+
+    // Remove any previously injected JSON-LD tags (including legacy id)
+    document.getElementById('page-jsonld-schema')?.remove();
+    document.head
+      .querySelectorAll('script[data-lumex-jsonld]')
+      .forEach((node) => node.remove());
+
+    for (const item of serializedSchemas) {
+      const script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.setAttribute('data-lumex-jsonld', item.type);
+      script.textContent = item.json;
+      document.head.appendChild(script);
+    }
+  }, [
+    title,
+    description,
+    canonical,
+    robots,
+    ogType,
+    ogImage,
+    productPriceAmount,
+    productPriceCurrency,
+    schemaKey,
+  ]);
 }

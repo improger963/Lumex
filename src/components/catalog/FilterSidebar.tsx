@@ -69,7 +69,7 @@ export function FilterSidebar({
             variant="ghost"
             size="xs"
             onClick={onClearAll}
-            className="text-lumex-amber-hover hover:text-lumex-graphite"
+            className="text-lumex-graphite underline underline-offset-4 hover:text-lumex-stone"
           >
             {t('catalog.clearAll')}
           </Button>

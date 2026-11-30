@@ -8,13 +8,13 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-lumex-amber-soft text-lumex-amber-hover',
+        default: 'border-lumex-amber/40 bg-lumex-amber-soft text-lumex-graphite',
         secondary: 'bg-lumex-sand text-lumex-graphite border-lumex-mist',
         status: 'bg-lumex-amber text-lumex-graphite font-semibold',
-        success: 'bg-lumex-success/15 text-lumex-success',
-        warning: 'bg-lumex-warning/15 text-lumex-warning',
-        destructive: 'bg-lumex-error/15 text-lumex-error',
-        info: 'bg-lumex-info/15 text-lumex-info',
+        success: 'border-lumex-success/35 bg-lumex-success/15 text-lumex-graphite',
+        warning: 'border-lumex-warning/35 bg-lumex-warning/15 text-lumex-graphite',
+        destructive: 'border-lumex-error/30 bg-lumex-error/15 text-[#8A2B22]',
+        info: 'border-lumex-info/35 bg-lumex-info/15 text-lumex-graphite',
         outline: 'border-lumex-mist bg-white text-lumex-graphite',
       },
     },

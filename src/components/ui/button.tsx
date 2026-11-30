@@ -1,56 +1,65 @@
-import { Button as ButtonPrimitive } from '@base-ui/react/button';
+import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '@/src/lib/utils';
+import { cn } from '../../lib/utils';
+import { SparkSpinner } from '../common/SparkSpinner';
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-small font-medium whitespace-nowrap transition-all duration-200 outline-none select-none focus-visible:border-lumex-amber focus-visible:ring-3 focus-visible:ring-lumex-amber/30 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-lumex-error aria-invalid:ring-3 aria-invalid:ring-lumex-error/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-small font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         default:
-          'bg-lumex-amber text-lumex-graphite font-semibold shadow-soft hover:bg-lumex-amber-hover hover:-translate-y-0.5 hover:shadow-card',
-        outline:
-          'border-lumex-mist bg-white text-lumex-graphite hover:bg-lumex-sand hover:border-lumex-silver aria-expanded:bg-lumex-sand',
+          'bg-lumex-amber-grad text-lumex-graphite font-heading font-semibold shadow-soft hover:shadow-card hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98]',
         secondary:
-          'bg-lumex-sand text-lumex-graphite hover:bg-lumex-mist aria-expanded:bg-lumex-mist',
+          'bg-white border border-lumex-mist text-lumex-graphite hover:bg-lumex-sand hover:border-lumex-silver shadow-soft',
         ghost:
-          'text-lumex-graphite hover:bg-lumex-sand aria-expanded:bg-lumex-sand',
+          'text-lumex-graphite hover:bg-lumex-sand',
         destructive:
-          'bg-lumex-error/10 text-lumex-error hover:bg-lumex-error/15 focus-visible:border-lumex-error focus-visible:ring-lumex-error/20',
-        link: 'text-lumex-graphite underline-offset-4 hover:underline',
+          'bg-lumex-error text-white shadow-soft hover:opacity-90 active:scale-[0.98]',
+        outline:
+          'border border-lumex-mist bg-transparent text-lumex-graphite hover:bg-lumex-sand',
       },
       size: {
-        default:
-          'h-10 gap-2 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3',
-        xs: "h-7 gap-1 rounded-sm px-2.5 text-caption [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 rounded-sm px-3 text-small [&_svg:not([class*='size-'])]:size-3.5",
-        lg: 'h-11 gap-2 px-6 text-body',
-        icon: 'size-10',
-        'icon-xs': "size-7 rounded-sm [&_svg:not([class*='size-'])]:size-3",
-        'icon-sm': 'size-8 rounded-sm',
-        'icon-lg': 'size-11',
+        default: 'h-11 px-6 text-base',
+        sm: 'h-9 px-3.5 text-small',
+        md: 'h-11 px-6 text-base',
+        lg: 'h-12 px-7 text-base',
+        xs: 'h-8 px-2.5 text-caption',
+        icon: 'h-10 w-10',
+        'icon-sm': 'h-9 w-9',
+        'icon-xs': 'h-8 w-8',
       },
     },
     defaultVariants: {
       variant: 'default',
-      size: 'default',
+      size: 'md',
     },
   },
 );
 
-function Button({
-  className,
-  variant = 'default',
-  size = 'default',
-  ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return (
-    <ButtonPrimitive
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
-  );
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {
+  asChild?: boolean;
+  loading?: boolean;
+  nativeButton?: boolean;
+  render?: React.ReactNode;
 }
 
-export { Button, buttonVariants };
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, loading, children, disabled, nativeButton: _, render: __, ...props }, ref) => {
+    return (
+      <button
+        ref={ref}
+        className={cn(buttonVariants({ variant, size: size ?? 'md', className }))}
+        disabled={disabled || loading}
+        aria-busy={loading}
+        {...props}
+      >
+        {loading && <SparkSpinner size={16} />}
+        {children}
+      </button>
+    );
+  },
+);
+Button.displayName = 'Button';

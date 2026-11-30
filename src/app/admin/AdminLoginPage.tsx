@@ -17,6 +17,7 @@ import {
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { useLogin } from '../../hooks/useAuth';
+import { usePageSeo } from '../../lib/seo';
 import { loginFormSchema, type LoginFormValues } from '../../lib/validation';
 import { ApiError } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
@@ -27,6 +28,12 @@ export function AdminLoginPage() {
   const role = useAuthStore((s) => s.role);
   const logout = useAuthStore((s) => s.logout);
   const loginMutation = useLogin();
+
+  usePageSeo({
+    title: `${t('auth.adminLoginTitle')} — LUMEX`,
+    canonical: null,
+    robots: 'noindex,nofollow',
+  });
 
   useEffect(() => {
     if (role === 'admin' || role === 'manager') {
@@ -56,9 +63,11 @@ export function AdminLoginPage() {
       navigate('/admin', { replace: true });
     } catch (err) {
       const msg =
-        err instanceof ApiError && err.status === 401
-          ? t('auth.invalidCredentials')
-          : t('common.errorDescription');
+        err instanceof ApiError && err.code === 'USER_BLOCKED'
+          ? t('admin.common.blocked')
+          : err instanceof ApiError && err.status === 401
+            ? t('auth.invalidCredentials')
+            : t('common.errorDescription');
       setError('root', { message: msg });
     }
   };
@@ -128,9 +137,10 @@ export function AdminLoginPage() {
               {t('auth.submitLogin')}
             </Button>
 
-            <p className="font-mono text-caption text-lumex-stone">
-              {t('auth.demoHint')}
-            </p>
+            <div className="space-y-1 font-mono text-caption text-lumex-stone">
+              <p>{t('auth.demoHint')}</p>
+              <p>{t('admin.login.managerHint')}</p>
+            </div>
           </form>
         </CardContent>
       </Card>

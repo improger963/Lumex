@@ -1,0 +1,101 @@
+import type { UseFormRegisterReturn } from 'react-hook-form';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Textarea } from '../ui/textarea';
+
+type BilingualInputProps = {
+  idPrefix: string;
+  labelHy: string;
+  labelRu: string;
+  registerHy: UseFormRegisterReturn;
+  registerRu: UseFormRegisterReturn;
+  errorHy?: string;
+  errorRu?: string;
+  multiline?: boolean;
+  rows?: number;
+  required?: boolean;
+  placeholderHy?: string;
+  placeholderRu?: string;
+};
+
+export function BilingualInput({
+  idPrefix,
+  labelHy,
+  labelRu,
+  registerHy,
+  registerRu,
+  errorHy,
+  errorRu,
+  multiline = false,
+  rows = 4,
+  required = false,
+  placeholderHy,
+  placeholderRu,
+}: BilingualInputProps) {
+  const hyId = `${idPrefix}-hy`;
+  const ruId = `${idPrefix}-ru`;
+
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="space-y-1.5">
+        <Label htmlFor={hyId}>
+          {labelHy}
+          {required && <span className="ml-0.5 text-lumex-error">*</span>}
+        </Label>
+        {multiline ? (
+          <Textarea
+            id={hyId}
+            rows={rows}
+            placeholder={placeholderHy}
+            aria-invalid={Boolean(errorHy)}
+            aria-describedby={errorHy ? `${hyId}-error` : undefined}
+            {...registerHy}
+          />
+        ) : (
+          <Input
+            id={hyId}
+            placeholder={placeholderHy}
+            aria-invalid={Boolean(errorHy)}
+            aria-describedby={errorHy ? `${hyId}-error` : undefined}
+            {...registerHy}
+          />
+        )}
+        {errorHy && (
+          <p id={`${hyId}-error`} className="text-caption text-lumex-error">
+            {errorHy}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor={ruId}>
+          {labelRu}
+          {required && <span className="ml-0.5 text-lumex-error">*</span>}
+        </Label>
+        {multiline ? (
+          <Textarea
+            id={ruId}
+            rows={rows}
+            placeholder={placeholderRu}
+            aria-invalid={Boolean(errorRu)}
+            aria-describedby={errorRu ? `${ruId}-error` : undefined}
+            {...registerRu}
+          />
+        ) : (
+          <Input
+            id={ruId}
+            placeholder={placeholderRu}
+            aria-invalid={Boolean(errorRu)}
+            aria-describedby={errorRu ? `${ruId}-error` : undefined}
+            {...registerRu}
+          />
+        )}
+        {errorRu && (
+          <p id={`${ruId}-error`} className="text-caption text-lumex-error">
+            {errorRu}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

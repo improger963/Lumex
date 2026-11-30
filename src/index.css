@@ -60,11 +60,13 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 24px;
+  --radius-2xl: 32px;
   --radius-pill: 999px;
 
   --shadow-soft: 0 1px 2px rgba(31, 31, 29, 0.04);
-  --shadow-card: 0 4px 16px rgba(31, 31, 29, 0.06);
-  --shadow-hover: 0 8px 24px rgba(31, 31, 29, 0.08);
+  --shadow-card: 0 4px 16px rgba(31, 31, 29, 0.06), 0 1px 2px rgba(31, 31, 29, 0.04);
+  --shadow-hover: 0 12px 32px rgba(31, 31, 29, 0.10), 0 2px 4px rgba(31, 31, 29, 0.04);
+  --shadow-float: 0 24px 48px rgba(31, 31, 29, 0.12);
 }
 
 :root {
@@ -107,7 +109,7 @@
   --chart-4: #A8A8A2;
   --chart-5: #E8E4DD;
 
-  --radius: 12px;
+  --radius: 16px;
 
   --sidebar: #FFFFFF;
   --sidebar-foreground: #1F1F1D;
@@ -140,7 +142,7 @@
   body {
     @apply bg-lumex-white text-lumex-graphite antialiased;
     font-size: 16px;
-    line-height: 1.6;
+    line-height: 1.65;
   }
   h1, h2, h3, h4 {
     font-family: var(--font-heading);
@@ -165,8 +167,41 @@
   animation: lumex-shimmer 1.6s ease-in-out infinite;
 }
 
+.lumex-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.03'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+.lumex-mask {
+  border-radius: 32px;
+}
+
+.lumex-mask-lg {
+  border-radius: 48px;
+}
+
+.focus-ring {
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber focus-visible:ring-offset-2 focus-visible:ring-offset-lumex-white;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lumex-shimmer {
     animation: none;
+  }
+}
+
+@media print {
+  [data-admin-chrome],
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #1f1f1d !important;
+  }
+
+  main {
+    padding: 0 !important;
   }
 }

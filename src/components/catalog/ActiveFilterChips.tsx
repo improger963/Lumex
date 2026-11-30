@@ -49,7 +49,7 @@ export function ActiveFilterChips({
     >
       {lockedCategorySlug && (
         <span className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-3 text-caption font-medium text-lumex-graphite">
-          <Lock className="size-3 text-lumex-amber-hover" />
+          <Lock className="size-3 text-lumex-graphite" />
           <span>
             {t('catalog.filters.lockedCategory', {
               name: categoriesBySlug[lockedCategorySlug]
@@ -62,7 +62,7 @@ export function ActiveFilterChips({
 
       {lockedBrandSlug && (
         <span className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-3 text-caption font-medium text-lumex-graphite">
-          <Lock className="size-3 text-lumex-amber-hover" />
+          <Lock className="size-3 text-lumex-graphite" />
           <span>
             {t('catalog.filters.lockedBrand', {
               name: brandsBySlug[lockedBrandSlug]?.name ?? lockedBrandSlug,

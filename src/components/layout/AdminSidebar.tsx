@@ -15,9 +15,18 @@ import {
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
+import { Sheet, SheetContent } from '../ui/sheet';
 import { Logo } from './Logo';
 
-export function AdminSidebar() {
+type AdminSidebarProps = {
+  mobileOpen: boolean;
+  onMobileOpenChange: (open: boolean) => void;
+};
+
+export function AdminSidebar({
+  mobileOpen,
+  onMobileOpenChange,
+}: AdminSidebarProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const role = useAuthStore((s) => s.role);
@@ -89,10 +98,15 @@ export function AdminSidebar() {
   const isItemActive = (to: string, end: boolean) =>
     end ? location.pathname === to : location.pathname.startsWith(to);
 
-  return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-lumex-mist bg-white">
+  const renderSidebarContent = (isMobile: boolean) => (
+    <div className="flex h-full flex-col bg-white">
       <div className="flex h-16 items-center justify-between border-b border-lumex-mist px-5">
-        <Link to="/admin">
+        <Link
+          to="/admin"
+          onClick={() => {
+            if (isMobile) onMobileOpenChange(false);
+          }}
+        >
           <Logo size="sm" />
         </Link>
         <span className="text-caption font-medium text-lumex-stone">
@@ -100,7 +114,7 @@ export function AdminSidebar() {
         </span>
       </div>
 
-      <nav className="flex-1 space-y-1 p-3">
+      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
         {visibleLinks.map((item) => {
           const Icon = item.icon;
           const active = isItemActive(item.to, item.end);
@@ -109,6 +123,9 @@ export function AdminSidebar() {
               key={item.to}
               to={item.to}
               end={item.end}
+              onClick={() => {
+                if (isMobile) onMobileOpenChange(false);
+              }}
               className={cn(
                 'relative flex items-center gap-3 rounded-md px-3 py-2.5 text-small font-medium transition-colors whitespace-nowrap',
                 active
@@ -116,7 +133,7 @@ export function AdminSidebar() {
                   : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
               )}
             >
-              {active && (
+              {active && !isMobile && (
                 <motion.span
                   layoutId="admin-sidebar-active"
                   transition={
@@ -127,10 +144,13 @@ export function AdminSidebar() {
                   className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-amber"
                 />
               )}
+              {active && isMobile && (
+                <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-amber" />
+              )}
               <Icon
                 className={cn(
                   'size-4 shrink-0',
-                  active ? 'text-lumex-amber-hover' : 'text-lumex-stone',
+                  active ? 'text-lumex-graphite' : 'text-lumex-stone',
                 )}
               />
               <span>{item.label}</span>
@@ -142,12 +162,32 @@ export function AdminSidebar() {
       <div className="border-t border-lumex-mist p-3">
         <Link
           to="/"
+          onClick={() => {
+            if (isMobile) onMobileOpenChange(false);
+          }}
           className="flex items-center gap-2.5 rounded-md px-3 py-2 text-small font-medium text-lumex-stone transition-colors hover:bg-lumex-sand hover:text-lumex-graphite"
         >
           <Store className="size-4 shrink-0" />
           <span>{t('admin.backToStore')}</span>
         </Link>
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <>
+      <aside
+        data-admin-chrome
+        className="hidden w-60 shrink-0 flex-col border-r border-lumex-mist bg-white lg:flex"
+      >
+        {renderSidebarContent(false)}
+      </aside>
+
+      <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
+        <SheetContent side="left" className="w-64 p-0 sm:max-w-64" showCloseButton={false}>
+          {renderSidebarContent(true)}
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

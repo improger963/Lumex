@@ -8,6 +8,8 @@ type LumexImageProps = {
   className?: string;
   imgClassName?: string;
   priority?: boolean;
+  width?: number;
+  height?: number;
 };
 
 export function LumexImage({
@@ -16,6 +18,8 @@ export function LumexImage({
   className,
   imgClassName,
   priority = false,
+  width = 800,
+  height = 800,
 }: LumexImageProps) {
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
@@ -40,8 +44,8 @@ export function LumexImage({
           aria-label={alt}
           className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-lumex-sand via-lumex-white to-lumex-mist/60 p-4 text-center"
         >
-          <div className="flex size-10 items-center justify-center rounded-pill bg-lumex-amber-soft text-lumex-amber-hover">
-            <Wrench className="size-5" />
+          <div className="flex size-10 items-center justify-center rounded-pill bg-lumex-amber-soft text-lumex-graphite">
+            <Wrench className="size-5" aria-hidden="true" />
           </div>
           <span className="line-clamp-2 max-w-[16ch] text-caption font-medium text-lumex-stone">
             {alt}
@@ -51,7 +55,10 @@ export function LumexImage({
         <img
           src={src}
           alt={alt}
+          width={width}
+          height={height}
           loading={priority ? 'eager' : 'lazy'}
+          decoding={priority ? 'sync' : 'async'}
           fetchPriority={priority ? 'high' : undefined}
           referrerPolicy="no-referrer"
           onLoad={() => setLoaded(true)}

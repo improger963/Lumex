@@ -8,17 +8,19 @@ import {
   LogOut,
   Menu,
   Search,
+  ShoppingBag,
   ShoppingCart,
   User,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLogout } from '../../hooks/useAuth';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
-import { cn } from '../../lib/utils';
+import { cn, formatPhone } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
 import { LanguageSwitch } from '../common/LanguageSwitch';
+import { Spark } from '../common/Spark';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -60,7 +62,7 @@ export function Header() {
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 4);
+      setScrolled(window.scrollY > 8);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -107,12 +109,18 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 border-b border-lumex-mist bg-lumex-white/95 backdrop-blur-sm transition-shadow duration-200',
-        scrolled && 'shadow-soft',
+        'no-print sticky top-0 z-40 border-b border-lumex-mist bg-lumex-white/95 backdrop-blur-md transition-all duration-200',
+        scrolled && 'shadow-soft bg-lumex-white/98',
       )}
     >
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8">
-        <Link to="/" className="flex flex-col shrink-0">
+        <Link
+          to="/"
+          className={cn(
+            'flex flex-col shrink-0 transition-transform duration-200',
+            scrolled && 'scale-95',
+          )}
+        >
           <Logo size="md" />
           <span className="hidden lg:block text-caption text-lumex-stone leading-tight">
             «{t('brand.tagline')}»
@@ -128,12 +136,13 @@ export function Header() {
                 to={item.to}
                 end={item.end}
                 className={cn(
-                  'group relative py-2 text-small font-medium whitespace-nowrap shrink-0 transition-colors',
+                  'group relative py-2 text-small font-medium whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5',
                   active
                     ? 'text-lumex-graphite'
                     : 'text-lumex-stone hover:text-lumex-graphite',
                 )}
               >
+                {active && <Spark size={10} animated />}
                 {item.label}
                 {!active && (
                   <span className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 w-0 rounded-pill bg-lumex-amber/70 transition-all duration-200 group-hover:w-full" />
@@ -156,7 +165,7 @@ export function Header() {
 
         <form
           onSubmit={handleSearch}
-          className="hidden lg:flex w-full max-w-xs items-center gap-2"
+          className="hidden lg:flex w-full max-w-xs items-center gap-2 transition-all duration-200 focus-within:w-[350px]"
         >
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
@@ -201,15 +210,24 @@ export function Header() {
                 </span>
                 <ChevronDown className="size-3.5 text-lumex-stone" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="truncate font-medium text-lumex-graphite">
-                    {user.name}
+                  <DropdownMenuLabel className="space-y-0.5">
+                    <p className="truncate font-medium text-lumex-graphite">
+                      {user.name}
+                    </p>
+                    <p className="truncate text-caption font-normal text-lumex-stone">
+                      {user.email}
+                    </p>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => navigate('/account')}>
                     <User className="size-4" />
-                    <span>{t('nav.account')}</span>
+                    <span>{t('account.sidebar.profile')}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/account/orders')}>
+                    <ShoppingBag className="size-4" />
+                    <span>{t('account.sidebar.orders')}</span>
                   </DropdownMenuItem>
                   {(role === 'admin' || role === 'manager') && (
                     <DropdownMenuItem onClick={() => navigate('/admin')}>
@@ -268,7 +286,7 @@ export function Header() {
                 'inline-flex min-w-5 items-center justify-center rounded-pill px-1.5 py-0.5 font-mono text-caption font-medium tabular-nums transition-colors duration-300',
                 cartBump
                   ? 'bg-lumex-amber text-lumex-graphite'
-                  : 'bg-lumex-amber-soft text-lumex-amber-hover',
+                  : 'border border-lumex-amber/40 bg-lumex-amber-soft text-lumex-graphite',
               )}
             >
               {cartCount}
@@ -316,13 +334,14 @@ export function Header() {
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'rounded-md px-3 py-2 text-small font-medium transition-colors',
+                          'rounded-md px-3 py-2 text-small font-medium transition-colors flex items-center gap-2',
                           isActive
-                            ? 'bg-lumex-amber-soft text-lumex-graphite'
+                            ? 'bg-lumex-amber-soft text-lumex-graphite font-semibold'
                             : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
                         )
                       }
                     >
+                      {isNavActive(item.to, item.end) && <Spark size={12} />}
                       {item.label}
                     </NavLink>
                   ))}
@@ -333,7 +352,7 @@ export function Header() {
                       cn(
                         'rounded-md px-3 py-2 text-small font-medium transition-colors',
                         isActive
-                          ? 'bg-lumex-amber-soft text-lumex-graphite'
+                          ? 'bg-lumex-amber-soft text-lumex-graphite font-semibold'
                           : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
                       )
                     }
@@ -346,12 +365,27 @@ export function Header() {
                   <LanguageSwitch />
                   {user ? (
                     <div className="flex flex-col gap-1.5">
+                      <div className="px-3 py-1">
+                        <p className="truncate text-small font-medium text-lumex-graphite">
+                          {user.name}
+                        </p>
+                        <p className="truncate text-caption text-lumex-stone">
+                          {user.email}
+                        </p>
+                      </div>
                       <Link
                         to="/account"
                         onClick={() => setMobileMenuOpen(false)}
                         className="rounded-md px-3 py-2 text-small font-medium text-lumex-graphite hover:bg-lumex-sand"
                       >
-                        {t('nav.account')} ({user.name})
+                        {t('account.sidebar.profile')}
+                      </Link>
+                      <Link
+                        to="/account/orders"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="rounded-md px-3 py-2 text-small font-medium text-lumex-graphite hover:bg-lumex-sand"
+                      >
+                        {t('account.sidebar.orders')}
                       </Link>
                       <Button
                         variant="outline"
@@ -376,7 +410,7 @@ export function Header() {
                 </div>
 
                 <div className="mt-auto border-t border-lumex-mist pt-4 text-caption text-lumex-stone space-y-1">
-                  <p className="font-mono">{t('footer.phone')}</p>
+                  <p className="font-mono text-lumex-graphite">{formatPhone(t('footer.phone'))}</p>
                   <p>{t('footer.hours')}</p>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -5,9 +6,13 @@ import { ErrorState } from '../../components/common/ErrorState';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useCategories } from '../../hooks/useCategories';
-import { usePageSeo } from '../../lib/seo';
+import {
+  buildBreadcrumbJsonLd,
+  buildItemListJsonLd,
+  usePageSeo,
+} from '../../lib/seo';
 import { getLocalized } from '../../lib/utils';
-import type { Locale } from '../../services/types';
+import type { Locale, Product } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -16,6 +21,18 @@ export function CategoryPage() {
   const { slug = '' } = useParams();
   const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const [seoMeta, setSeoMeta] = useState<{
+    products: Product[];
+    page: number;
+    activeFilterCount: number;
+  }>({ products: [], page: 1, activeFilterCount: 0 });
+
+  const handleSeoDataChange = useCallback(
+    (meta: { products: Product[]; page: number; activeFilterCount: number }) => {
+      setSeoMeta(meta);
+    },
+    [],
+  );
 
   const categoriesQuery = useCategories();
   const categories = categoriesQuery.data ?? [];
@@ -25,19 +42,55 @@ export function CategoryPage() {
     : [];
 
   const categoryName = category ? getLocalized(category.name, lang) : '';
-  const canonical =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${location.pathname}${location.search}`
-      : undefined;
+  const categoryDescription =
+    category?.description && getLocalized(category.description, lang)
+      ? getLocalized(category.description, lang)
+      : categoryName
+        ? t('categoryPage.seoDescription', { name: categoryName })
+        : t('catalog.seoDescription');
+
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
+  const canonical = category ? `${origin}/category/${category.slug}` : null;
+  const hasFilters = seoMeta.activeFilterCount > 0 || Boolean(location.search);
+
+  const jsonLd = useMemo(() => {
+    if (!category || !canonical) return undefined;
+    const schemas = [
+      buildBreadcrumbJsonLd([
+        { name: t('common.breadcrumbHome'), url: `${origin}/` },
+        { name: t('nav.catalog'), url: `${origin}/catalog` },
+        { name: categoryName, url: canonical },
+      ]),
+    ];
+    if (seoMeta.page === 1 && seoMeta.products.length > 0) {
+      schemas.push(
+        buildItemListJsonLd(
+          seoMeta.products.slice(0, 24).map((p, idx) => ({
+            position: idx + 1,
+            name: getLocalized(p.name, lang),
+            url: `${origin}/product/${p.slug}`,
+            image: p.images[0],
+          })),
+        ),
+      );
+    }
+    return schemas;
+  }, [category, canonical, categoryName, origin, seoMeta.page, seoMeta.products, lang, t]);
 
   usePageSeo({
     title: categoryName
       ? `${categoryName} — LUMEX`
       : `${t('pages.categoryTitle')} — LUMEX`,
-    description: categoryName
-      ? t('categoryPage.seoDescription', { name: categoryName })
-      : t('catalog.seoDescription'),
+    description: categoryDescription,
     canonical,
+    robots:
+      !categoriesQuery.isLoading && !category
+        ? 'noindex,nofollow'
+        : hasFilters
+          ? 'noindex,follow'
+          : 'index,follow',
+    jsonLd,
   });
 
   if (categoriesQuery.isError) {
@@ -71,7 +124,7 @@ export function CategoryPage() {
               {categoryName}
             </h1>
             <p className="mt-2 max-w-2xl text-body text-lumex-stone">
-              {t('categoryPage.subtitle', { name: categoryName })}
+              {categoryDescription}
             </p>
           </section>
 
@@ -96,7 +149,10 @@ export function CategoryPage() {
         </>
       ) : null}
 
-      <CatalogBrowser lockedCategorySlug={slug} />
+      <CatalogBrowser
+        lockedCategorySlug={slug}
+        onSeoDataChange={handleSeoDataChange}
+      />
     </div>
   );
 }

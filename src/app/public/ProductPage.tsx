@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   GitCompareArrows,
@@ -19,20 +19,16 @@ import { ProductGallery } from '../../components/product/ProductGallery';
 import { ProductGrid } from '../../components/product/ProductGrid';
 import { QuickOrderModal } from '../../components/product/QuickOrderModal';
 import { Button } from '../../components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import { useProduct, useRelatedProducts } from '../../hooks/useProduct';
-import { usePageSeo } from '../../lib/seo';
+import {
+  buildBreadcrumbJsonLd,
+  buildProductJsonLd,
+  usePageSeo,
+} from '../../lib/seo';
 import { cn, getLocalized } from '../../lib/utils';
 import { ApiError, type Brand, type Locale } from '../../services/types';
 import { useCartStore } from '../../store/cartStore';
@@ -42,7 +38,6 @@ import { NotFoundPage } from './NotFoundPage';
 export function ProductPage() {
   const { t } = useTranslation();
   const { slug = '' } = useParams();
-  const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const addToCart = useCartStore((s) => s.add);
 
@@ -81,38 +76,50 @@ export function ProductPage() {
     ? getLocalized(product.description, lang)
     : '';
 
-  const canonical =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${location.pathname}`
-      : undefined;
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
+  const canonical = product ? `${origin}/product/${product.slug}` : null;
 
   const jsonLd = useMemo(() => {
-    if (!product) return undefined;
-    return {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: productName,
-      description: productDescription,
-      image: product.images,
-      sku: product.sku,
-      brand: brand
-        ? {
-            '@type': 'Brand',
-            name: brand.name,
-          }
-        : undefined,
-      offers: {
-        '@type': 'Offer',
-        priceCurrency: 'AMD',
+    if (!product || !canonical) return undefined;
+    const breadcrumbItems = [
+      { name: t('common.breadcrumbHome'), url: `${origin}/` },
+      { name: t('nav.catalog'), url: `${origin}/catalog` },
+      ...(category
+        ? [
+            {
+              name: getLocalized(category.name, lang),
+              url: `${origin}/category/${category.slug}`,
+            },
+          ]
+        : []),
+      { name: productName, url: canonical },
+    ];
+    return [
+      buildProductJsonLd({
+        name: productName,
+        description: productDescription,
+        images: product.images,
+        sku: product.sku,
+        brandName: brand?.name,
         price: product.price,
-        availability:
-          product.stock > 0
-            ? 'https://schema.org/InStock'
-            : 'https://schema.org/OutOfStock',
+        priceCurrency: 'AMD',
+        inStock: product.stock > 0,
         url: canonical,
-      },
-    };
-  }, [product, productName, productDescription, brand, canonical]);
+      }),
+      buildBreadcrumbJsonLd(breadcrumbItems),
+    ];
+  }, [
+    product,
+    canonical,
+    productName,
+    productDescription,
+    brand,
+    category,
+    lang,
+    origin,
+    t,
+  ]);
 
   usePageSeo({
     title: productName
@@ -120,6 +127,16 @@ export function ProductPage() {
       : `${t('pages.productTitle')} — LUMEX`,
     description: productDescription || t('catalog.seoDescription'),
     canonical,
+    ogType: product ? 'product' : 'website',
+    ogImage: product?.images[0],
+    productPriceAmount: product?.price,
+    productPriceCurrency: 'AMD',
+    robots:
+      productQuery.isError &&
+      productQuery.error instanceof ApiError &&
+      productQuery.error.status === 404
+        ? 'noindex,nofollow'
+        : 'index,follow',
     jsonLd,
   });
 
@@ -208,7 +225,7 @@ export function ProductPage() {
               {brand && (
                 <Link
                   to={`/brand/${brand.slug}`}
-                  className="inline-block text-small font-semibold tracking-wide text-lumex-amber-hover uppercase hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber rounded-sm"
+                  className="inline-block rounded-sm text-small font-semibold tracking-wide text-lumex-graphite underline decoration-lumex-amber underline-offset-4 uppercase hover:text-lumex-stone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
                 >
                   {brand.name}
                 </Link>
@@ -235,7 +252,7 @@ export function ProductPage() {
                 />
               )}
               {discountPercent > 0 && (
-                <span className="rounded-pill bg-lumex-amber-soft px-2.5 py-0.5 font-mono text-caption font-semibold text-lumex-amber-hover tabular-nums">
+                <span className="rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-2.5 py-0.5 font-mono text-caption font-semibold text-lumex-graphite tabular-nums">
                   -{discountPercent}%
                 </span>
               )}
@@ -258,7 +275,7 @@ export function ProductPage() {
                     aria-label={t('product.decreaseQty')}
                     className="inline-flex h-full w-10 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
                   >
-                    <Minus className="size-4" />
+                    <Minus className="size-4" aria-hidden="true" />
                   </button>
                   <span
                     data-testid="product-qty-value"
@@ -275,7 +292,7 @@ export function ProductPage() {
                     aria-label={t('product.increaseQty')}
                     className="inline-flex h-full w-10 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
                   >
-                    <Plus className="size-4" />
+                    <Plus className="size-4" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -286,7 +303,7 @@ export function ProductPage() {
                   onClick={handleAddToCart}
                   className="flex-1 min-w-[200px]"
                 >
-                  <ShoppingCart className="size-4" />
+                  <ShoppingCart className="size-4" aria-hidden="true" />
                   <span>{t('product.addToCart')}</span>
                 </Button>
               </div>
@@ -298,7 +315,7 @@ export function ProductPage() {
                   onClick={() => setQuickOrderOpen(true)}
                   disabled={isOutOfStock}
                 >
-                  <Zap className="size-4" />
+                  <Zap className="size-4" aria-hidden="true" />
                   <span>{t('product.quickOrder')}</span>
                 </Button>
                 <Button
@@ -306,7 +323,7 @@ export function ProductPage() {
                   variant="ghost"
                   onClick={() => toast.info(t('toast.compareSoon'))}
                 >
-                  <GitCompareArrows className="size-4" />
+                  <GitCompareArrows className="size-4" aria-hidden="true" />
                   <span>{t('product.compare')}</span>
                 </Button>
               </div>
@@ -337,7 +354,7 @@ export function ProductPage() {
             )}
 
             <div className="flex items-center gap-2.5 rounded-md border border-lumex-mist bg-white px-4 py-3 text-small text-lumex-stone">
-              <Truck className="size-4 shrink-0 text-lumex-amber-hover" />
+              <Truck className="size-4 shrink-0 text-lumex-graphite" aria-hidden="true" />
               <span>{t('product.deliveryLine')}</span>
             </div>
           </div>

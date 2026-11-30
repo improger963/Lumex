@@ -91,7 +91,7 @@ function ProductCardInner({
             />
           </Link>
           {discountPercent > 0 && (
-            <span className="pointer-events-none absolute top-2 left-2 rounded-pill bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-semibold text-lumex-amber-hover tabular-nums">
+            <span className="pointer-events-none absolute top-2 left-2 rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-semibold text-lumex-graphite tabular-nums">
               -{discountPercent}%
             </span>
           )}
@@ -110,7 +110,7 @@ function ProductCardInner({
           )}
           <Link
             to={productUrl}
-            className="font-heading text-base font-semibold text-lumex-graphite transition-colors hover:text-lumex-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber rounded-sm line-clamp-2"
+            className="font-heading text-base font-semibold text-lumex-graphite transition-colors hover:underline decoration-lumex-amber underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber rounded-sm line-clamp-2"
           >
             {name}
           </Link>
@@ -143,7 +143,7 @@ function ProductCardInner({
             className={cn(
               'inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber',
               isOutOfStock
-                ? 'cursor-not-allowed bg-lumex-sand text-lumex-silver'
+                ? 'cursor-not-allowed bg-lumex-sand text-lumex-stone'
                 : 'bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover',
             )}
           >
@@ -176,7 +176,7 @@ function ProductCardInner({
         </Link>
 
         {discountPercent > 0 && (
-          <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-pill bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-semibold text-lumex-amber-hover tabular-nums">
+          <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-semibold text-lumex-graphite tabular-nums">
             -{discountPercent}%
           </span>
         )}
@@ -212,7 +212,7 @@ function ProductCardInner({
           )}
           <Link
             to={productUrl}
-            className="block font-heading text-[15px] leading-snug font-semibold text-lumex-graphite transition-colors hover:text-lumex-amber-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber rounded-sm line-clamp-2 sm:text-base"
+            className="block font-heading text-[15px] leading-snug font-semibold text-lumex-graphite transition-colors hover:underline decoration-lumex-amber underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber rounded-sm line-clamp-2 sm:text-base"
           >
             {name}
           </Link>

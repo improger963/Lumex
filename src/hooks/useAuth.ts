@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/apiClient';
-import type { RegisterPayload } from '../services/types';
+import type { RegisterPayload, UpdateProfilePayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
 
 export function useMe() {
@@ -22,6 +22,8 @@ export function useLogin() {
     onSuccess: ({ user, token }) => {
       setAuth(user, token);
       void queryClient.invalidateQueries({ queryKey: ['me'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-addresses'] });
     },
   });
 }
@@ -35,6 +37,8 @@ export function useRegister() {
     onSuccess: ({ user, token }) => {
       setAuth(user, token);
       void queryClient.invalidateQueries({ queryKey: ['me'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-addresses'] });
     },
   });
 }
@@ -49,5 +53,40 @@ export function useLogout() {
       clearAuth();
       queryClient.clear();
     },
+  });
+}
+
+export function useUpdateProfile() {
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateProfilePayload) => api.updateProfile(payload),
+    onSuccess: (updatedUser) => {
+      const currentToken = useAuthStore.getState().token;
+      if (currentToken) {
+        setAuth(updatedUser, currentToken);
+      }
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+    },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: ({
+      currentPassword,
+      newPassword,
+    }: {
+      currentPassword: string;
+      newPassword: string;
+    }) => api.changePassword(currentPassword, newPassword),
+  });
+}
+
+export function useRequestPasswordReset() {
+  return useMutation({
+    mutationFn: (email: string) => api.requestPasswordReset(email),
   });
 }

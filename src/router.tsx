@@ -1,6 +1,9 @@
 import { lazy } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
+import { RequireAdminRole } from './components/admin/RequireAdminRole';
+import { RequireAuth } from './components/auth/RequireAuth';
 import { PageLoader } from './components/common/PageLoader';
+import { RouteErrorFallback } from './components/common/RouteErrorFallback';
 import { PublicLayout } from './app/public/PublicLayout';
 
 const HomePage = lazy(() =>
@@ -37,14 +40,46 @@ const TrackOrderPage = lazy(() =>
     default: m.TrackOrderPage,
   })),
 );
-const AccountPage = lazy(() =>
-  import('./app/public/AccountPage').then((m) => ({ default: m.AccountPage })),
+const AccountLayout = lazy(() =>
+  import('./app/public/account/AccountLayout').then((m) => ({
+    default: m.AccountLayout,
+  })),
+);
+const ProfilePage = lazy(() =>
+  import('./app/public/account/ProfilePage').then((m) => ({
+    default: m.ProfilePage,
+  })),
+);
+const AccountOrdersPage = lazy(() =>
+  import('./app/public/account/OrdersPage').then((m) => ({
+    default: m.OrdersPage,
+  })),
+);
+const AccountOrderDetailPage = lazy(() =>
+  import('./app/public/account/OrderDetailPage').then((m) => ({
+    default: m.OrderDetailPage,
+  })),
+);
+const AddressesPage = lazy(() =>
+  import('./app/public/account/AddressesPage').then((m) => ({
+    default: m.AddressesPage,
+  })),
+);
+const PasswordPage = lazy(() =>
+  import('./app/public/account/PasswordPage').then((m) => ({
+    default: m.PasswordPage,
+  })),
 );
 const LoginPage = lazy(() =>
   import('./app/public/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
 const RegisterPage = lazy(() =>
   import('./app/public/RegisterPage').then((m) => ({ default: m.RegisterPage })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./app/public/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
 );
 const ContactPage = lazy(() =>
   import('./app/public/ContactPage').then((m) => ({ default: m.ContactPage })),
@@ -75,6 +110,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <PublicLayout />,
+    errorElement: <RouteErrorFallback />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'catalog', element: <CatalogPage /> },
@@ -90,9 +126,24 @@ export const router = createBrowserRouter([
       { path: 'order-confirmation/:orderId', element: <OrderConfirmationPage /> },
       { path: 'order-confirmation/:id', element: <OrderConfirmationPage /> },
       { path: 'track-order', element: <TrackOrderPage /> },
-      { path: 'account', element: <AccountPage /> },
+      {
+        path: 'account',
+        element: (
+          <RequireAuth>
+            <AccountLayout />
+          </RequireAuth>
+        ),
+        children: [
+          { index: true, element: <ProfilePage /> },
+          { path: 'orders', element: <AccountOrdersPage /> },
+          { path: 'orders/:id', element: <AccountOrderDetailPage /> },
+          { path: 'addresses', element: <AddressesPage /> },
+          { path: 'password', element: <PasswordPage /> },
+        ],
+      },
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
+      { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'contact', element: <ContactPage /> },
       { path: 'legal/delivery', element: <DeliveryPage /> },
       { path: 'legal/returns', element: <ReturnsPage /> },
@@ -104,6 +155,7 @@ export const router = createBrowserRouter([
   {
     path: '/admin/login',
     HydrateFallback: PageLoader,
+    errorElement: <RouteErrorFallback />,
     lazy: async () => {
       const { AdminLoginPage } = await import('./app/admin/AdminLoginPage');
       return { Component: AdminLoginPage };
@@ -112,6 +164,7 @@ export const router = createBrowserRouter([
   {
     path: '/admin',
     HydrateFallback: PageLoader,
+    errorElement: <RouteErrorFallback />,
     lazy: async () => {
       const { AdminLayout } = await import('./app/admin/AdminLayout');
       return { Component: AdminLayout };
@@ -135,6 +188,15 @@ export const router = createBrowserRouter([
       },
       {
         path: 'products/new',
+        lazy: async () => {
+          const { ProductFormPage } = await import(
+            './app/admin/ProductFormPage'
+          );
+          return { Component: ProductFormPage };
+        },
+      },
+      {
+        path: 'products/:id',
         lazy: async () => {
           const { ProductFormPage } = await import(
             './app/admin/ProductFormPage'
@@ -192,14 +254,24 @@ export const router = createBrowserRouter([
         path: 'users',
         lazy: async () => {
           const { UsersPage } = await import('./app/admin/UsersPage');
-          return { Component: UsersPage };
+          const GuardedUsers = () => (
+            <RequireAdminRole allowed={['admin']}>
+              <UsersPage />
+            </RequireAdminRole>
+          );
+          return { Component: GuardedUsers };
         },
       },
       {
         path: 'settings',
         lazy: async () => {
           const { SettingsPage } = await import('./app/admin/SettingsPage');
-          return { Component: SettingsPage };
+          const GuardedSettings = () => (
+            <RequireAdminRole allowed={['admin']}>
+              <SettingsPage />
+            </RequireAdminRole>
+          );
+          return { Component: GuardedSettings };
         },
       },
     ],

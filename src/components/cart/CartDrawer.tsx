@@ -39,7 +39,7 @@ const CartRow = memo(function CartRow({
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg border border-lumex-error/30 bg-lumex-error/5 p-3 text-small">
         <div className="space-y-0.5">
-          <p className="font-medium text-lumEX-graphite">{t('cart.unavailable')}</p>
+          <p className="font-medium text-lumex-graphite">{t('cart.unavailable')}</p>
           <p className="text-caption text-lumex-stone font-mono">ID: {item.productId}</p>
         </div>
         <Button
@@ -73,7 +73,7 @@ const CartRow = memo(function CartRow({
       <div className="min-w-0 flex-1 space-y-1">
         <Link
           to={`/product/${product.slug}`}
-          className="line-clamp-2 text-small font-semibold text-lumex-graphite hover:text-lumex-amber-hover"
+          className="line-clamp-2 text-small font-semibold text-lumex-graphite hover:underline decoration-lumex-amber underline-offset-4"
         >
           {name}
         </Link>
@@ -107,8 +107,8 @@ const CartRow = memo(function CartRow({
           </div>
         </div>
         <div className="flex items-center justify-between pt-1">
-          <span className="text-caption text-lumex-stone">
-            {t('common.currency')} <Money amount={lineTotal} />
+          <span className="text-caption text-lumex-graphite font-medium">
+            <Money amount={lineTotal} />
           </span>
 
           {confirmingRemove ? (
@@ -195,9 +195,9 @@ export function CartDrawer() {
       <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
         <SheetHeader className="flex flex-row items-center justify-between border-b border-lumex-mist px-5 py-4">
           <SheetTitle className="flex items-center gap-2 font-heading text-lg font-bold text-lumex-graphite">
-            <ShoppingBag className="size-5 text-lumex-amber-hover" />
+            <ShoppingBag className="size-5 text-lumex-graphite" />
             <span>{t('cart.title')}</span>
-            <span className="rounded-pill bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-medium text-lumex-amber-hover">
+            <span className="rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-2 py-0.5 font-mono text-caption font-medium text-lumex-graphite">
               {items.length}
             </span>
           </SheetTitle>
@@ -219,9 +219,9 @@ export function CartDrawer() {
                 <ShoppingBag className="size-8" />
               </div>
               <div className="space-y-1">
-                <h3 className="font-heading text-base font-semibold text-lumex-graphite">
+                <h2 className="font-heading text-base font-semibold text-lumex-graphite">
                   {t('cart.empty')}
-                </h3>
+                </h2>
                 <p className="text-small text-lumex-stone">
                   {t('cart.emptySubtitle')}
                 </p>
@@ -263,7 +263,7 @@ export function CartDrawer() {
                   aria-live="polite"
                   className="font-heading text-lg font-bold text-lumex-graphite"
                 >
-                  <Money amount={subtotal} /> {t('common.currency')}
+                  <Money amount={subtotal} />
                 </span>
               </div>
               <p className="text-caption text-lumex-stone">

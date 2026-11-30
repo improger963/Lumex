@@ -33,27 +33,134 @@ export const productSpecSchema = z.object({
   value: localizedStringSchema,
 });
 
-export const productFormSchema = z.object({
+const imageUrlOrDataSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => val.startsWith('data:image/') || /^https?:\/\/.+/.test(val),
+    { message: 'validation.urlInvalid' },
+  );
+
+const optionalLocalizedSchema = z
+  .object({
+    hy: z.string().trim(),
+    ru: z.string().trim(),
+  })
+  .optional();
+
+export const productFormSchema = z
+  .object({
+    slug: z
+      .string()
+      .trim()
+      .min(2, { message: 'validation.required' })
+      .regex(/^[a-z0-9-]+$/, { message: 'validation.slugFormat' }),
+    name: localizedStringSchema,
+    description: localizedStringSchema,
+    price: z.number().positive({ message: 'validation.pricePositive' }),
+    oldPrice: z
+      .number()
+      .positive({ message: 'validation.pricePositive' })
+      .optional(),
+    categoryId: z.string().min(1, { message: 'validation.required' }),
+    brandId: z.string().min(1, { message: 'validation.required' }),
+    images: z
+      .array(imageUrlOrDataSchema)
+      .min(1, { message: 'validation.minOneImage' })
+      .max(6),
+    specs: z
+      .array(productSpecSchema)
+      .min(1, { message: 'validation.minOneSpec' }),
+    stock: z.number().int().min(0, { message: 'validation.stockNonNegative' }),
+    sku: z.string().trim().min(2, { message: 'validation.required' }),
+    active: z.boolean(),
+    seo: z
+      .object({
+        title: optionalLocalizedSchema,
+        description: optionalLocalizedSchema,
+      })
+      .optional(),
+  })
+  .refine(
+    (data) => data.oldPrice === undefined || data.oldPrice > data.price,
+    {
+      path: ['oldPrice'],
+      message: 'admin.products.errors.oldPriceGtPrice',
+    },
+  );
+
+export const categoryFormSchema = z.object({
+  name: localizedStringSchema,
   slug: z
     .string()
     .trim()
     .min(2, { message: 'validation.required' })
     .regex(/^[a-z0-9-]+$/, { message: 'validation.slugFormat' }),
-  name: localizedStringSchema,
-  description: localizedStringSchema,
-  price: z.number().positive({ message: 'validation.pricePositive' }),
-  oldPrice: z.number().positive().optional(),
-  categoryId: z.string().min(1, { message: 'validation.required' }),
-  brandId: z.string().min(1, { message: 'validation.required' }),
-  images: z
-    .array(z.string().url({ message: 'validation.urlInvalid' }))
-    .min(1, { message: 'validation.minOneImage' }),
-  specs: z
-    .array(productSpecSchema)
-    .min(1, { message: 'validation.minOneSpec' }),
-  stock: z.number().int().min(0, { message: 'validation.stockNonNegative' }),
-  sku: z.string().trim().min(2, { message: 'validation.required' }),
-  active: z.boolean(),
+  parentId: z.string().nullable(),
+  image: imageUrlOrDataSchema.optional().or(z.literal('')),
+});
+
+export const brandFormSchema = z.object({
+  name: z.string().trim().min(2, { message: 'validation.required' }),
+  slug: z
+    .string()
+    .trim()
+    .min(2, { message: 'validation.required' })
+    .regex(/^[a-z0-9-]+$/, { message: 'validation.slugFormat' }),
+  logo: imageUrlOrDataSchema.optional().or(z.literal('')),
+});
+
+export const couponFormSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(3, { message: 'admin.coupons.errors.codeMin' })
+      .transform((v) => v.toUpperCase()),
+    type: z.enum(['percent', 'fixed']),
+    value: z.number().positive({ message: 'validation.pricePositive' }),
+    minSubtotal: z.number().min(0).optional(),
+    expiresAt: z.string().optional(),
+    active: z.boolean(),
+  })
+  .refine(
+    (data) => data.type !== 'percent' || (data.value >= 1 && data.value <= 100),
+    {
+      path: ['value'],
+      message: 'admin.coupons.errors.percentRange',
+    },
+  );
+
+const optionalUrlSchema = z
+  .string()
+  .trim()
+  .refine((val) => val === '' || /^https?:\/\/.+/.test(val), {
+    message: 'validation.urlInvalid',
+  })
+  .optional();
+
+export const settingsFormSchema = z.object({
+  storeName: localizedStringSchema,
+  tagline: localizedStringSchema,
+  contactPhone: phoneSchema,
+  contactEmail: emailSchema,
+  address: localizedStringSchema,
+  workingHours: localizedStringSchema,
+  regions: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: localizedStringSchema,
+        shippingCost: z.number().min(0, { message: 'validation.stockNonNegative' }),
+        freeAbove: z.number().positive().optional(),
+      }),
+    )
+    .min(1),
+  socialLinks: z.object({
+    instagram: optionalUrlSchema,
+    facebook: optionalUrlSchema,
+    telegram: optionalUrlSchema,
+  }),
 });
 
 export const orderFormSchema = z.object({
@@ -83,14 +190,61 @@ export const loginFormSchema = z.object({
   password: z.string().min(1, { message: 'validation.required' }),
 });
 
-export const registerFormSchema = z.object({
-  name: z.string().trim().min(2, { message: 'validation.required' }),
+export const registerFormSchema = z
+  .object({
+    name: z.string().trim().min(2, { message: 'validation.required' }),
+    email: emailSchema,
+    phone: phoneSchema,
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, { message: 'validation.required' }),
+    acceptTerms: z.boolean().refine((val) => val === true, {
+      message: 'auth.register.errors.termsRequired',
+    }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'auth.register.errors.passwordMismatch',
+  });
+
+export const forgotPasswordSchema = z.object({
   email: emailSchema,
-  phone: phoneSchema,
-  password: passwordSchema,
 });
 
+export const profileSchema = z.object({
+  name: z.string().trim().min(2, { message: 'validation.required' }),
+  phone: phoneSchema,
+});
+
+export const addressSchema = z.object({
+  label: z.string().trim().min(1, { message: 'validation.required' }),
+  recipientName: z.string().trim().min(2, { message: 'validation.required' }),
+  phone: phoneSchema,
+  region: z.string().min(1, { message: 'validation.required' }),
+  city: z.string().trim().min(2, { message: 'validation.required' }),
+  address: z.string().trim().min(4, { message: 'validation.required' }),
+  isDefault: z.boolean(),
+});
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, { message: 'validation.required' }),
+    newPassword: passwordSchema,
+    confirmPassword: z.string().min(1, { message: 'validation.required' }),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'auth.register.errors.passwordMismatch',
+  });
+
 export type ProductFormValues = z.infer<typeof productFormSchema>;
+export type CategoryFormValues = z.infer<typeof categoryFormSchema>;
+export type BrandFormValues = z.infer<typeof brandFormSchema>;
+export type CouponFormValues = z.infer<typeof couponFormSchema>;
+export type SettingsFormValues = z.infer<typeof settingsFormSchema>;
 export type OrderFormValues = z.infer<typeof orderFormSchema>;
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
 export type RegisterFormValues = z.infer<typeof registerFormSchema>;
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+export type ProfileFormValues = z.infer<typeof profileSchema>;
+export type AddressFormValues = z.infer<typeof addressSchema>;
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;

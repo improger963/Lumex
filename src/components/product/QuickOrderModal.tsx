@@ -110,17 +110,17 @@ export function QuickOrderModal({
 
         {successOrder ? (
           <div className="space-y-6 py-6 text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-lumex-success/15 text-lumex-success">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-lumex-success/15 text-lumex-graphite">
               <CheckCircle2 className="size-10" />
             </div>
             <div className="space-y-1">
-              <h3 className="font-heading text-xl font-bold text-lumex-graphite">
+              <h2 className="font-heading text-xl font-bold text-lumex-graphite">
                 {t('quickOrder.successTitle')}
-              </h3>
+              </h2>
               <p className="text-small text-lumex-stone">
                 {t('quickOrder.successDesc')}
               </p>
-              <p className="pt-2 font-mono text-base font-semibold text-lumex-amber-hover">
+              <p className="pt-2 font-mono text-base font-semibold text-lumex-graphite">
                 {successOrder.id}
               </p>
             </div>
@@ -145,9 +145,9 @@ export function QuickOrderModal({
                 />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <h4 className="line-clamp-2 text-small font-semibold text-lumex-graphite">
+                <p className="line-clamp-2 text-small font-semibold text-lumex-graphite">
                   {name}
-                </h4>
+                </p>
                 <div className="flex items-center justify-between">
                   <Money amount={product.price} className="font-bold text-lumex-graphite" />
                   <div className="flex items-center gap-1.5 rounded-md border border-lumex-mist bg-white p-0.5">

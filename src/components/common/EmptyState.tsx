@@ -42,9 +42,9 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
           fill="#E8A33D"
         />
       </svg>
-      <h3 className="font-heading text-base font-semibold text-lumex-graphite">
+      <h2 className="font-heading text-base font-semibold text-lumex-graphite">
         {title ?? t('common.emptyTitle')}
-      </h3>
+      </h2>
       <p className="mt-1 max-w-sm text-small text-lumex-stone">
         {description ?? t('common.emptyDescription')}
       </p>

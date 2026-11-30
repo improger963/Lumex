@@ -1,4 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
+import { format } from 'date-fns';
+import { hy, ru } from 'date-fns/locale';
 import { twMerge } from 'tailwind-merge';
 import type { Locale, LocalizedString } from '../services/types';
 
@@ -8,7 +10,29 @@ export function cn(...inputs: ClassValue[]) {
 
 export function formatAmd(amount: number): string {
   const rounded = Math.round(amount);
-  return `${rounded.toLocaleString('en-US')} ֏`;
+  const absFormatted = Math.abs(rounded)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+  return `${rounded < 0 ? '-' : ''}${absFormatted}\u00A0֏`;
+}
+
+export function formatNumber(value: number): string {
+  const rounded = Math.round(value);
+  const absFormatted = Math.abs(rounded)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+  return `${rounded < 0 ? '-' : ''}${absFormatted}`;
+}
+
+export function formatPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('374')) {
+    return `+374 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 11)}`;
+  }
+  if (digits.length === 9 && digits.startsWith('0')) {
+    return `+374 ${digits.slice(1, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 9)}`;
+  }
+  return phone;
 }
 
 export function getLocalized(
@@ -19,12 +43,68 @@ export function getLocalized(
   return value[locale] || value.hy || value.ru;
 }
 
+const HY_MONTHS_GENITIVE: Record<string, string> = {
+  հունվար: 'հունվարի',
+  փետրվար: 'փետրվարի',
+  մարտ: 'մարտի',
+  ապրիլ: 'ապրիլի',
+  մայիս: 'մայիսի',
+  հունիս: 'հունիսի',
+  հուլիս: 'հուլիսի',
+  օգոստոս: 'օգոստոսի',
+  սեպտեմբեր: 'սեպտեմբերի',
+  հոկտեմբեր: 'հոկտեմբերի',
+  նոյեմբեր: 'նոյեմբերի',
+  դեկտեմբեր: 'դեկտեմբերի',
+};
+
+function applyArmenianGenitive(formatted: string): string {
+  return formatted.replace(
+    /հունվար|փետրվար|մարտ|ապրիլ|մայիս|հունիս|հուլիս|օգոստոս|սեպտեմբեր|հոկտեմբեր|նոյեմբեր|դեկտեմբեր/g,
+    (m) => HY_MONTHS_GENITIVE[m] ?? m,
+  );
+}
+
 export function formatShortDate(isoDate: string, locale: Locale): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'hy-AM', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date);
+  if (locale === 'ru') {
+    return format(date, 'd MMMM yyyy', { locale: ru });
+  }
+  return applyArmenianGenitive(format(date, 'd MMMM, yyyy', { locale: hy }));
+}
+
+export function formatDateTime(isoDate: string, locale: Locale): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  const dateStr = formatShortDate(isoDate, locale);
+  const timeStr = format(date, 'HH:mm');
+  return `${dateStr}, ${timeStr}`;
+}
+
+const TRANSLIT_MAP: Record<string, string> = {
+  ա: 'a', բ: 'b', գ: 'g', դ: 'd', ե: 'e', զ: 'z', է: 'e', ը: 'y', թ: 't',
+  ժ: 'zh', ի: 'i', լ: 'l', խ: 'kh', ծ: 'ts', կ: 'k', հ: 'h', ձ: 'dz', ղ: 'gh',
+  ճ: 'ch', մ: 'm', յ: 'y', ն: 'n', շ: 'sh', ո: 'o', չ: 'ch', պ: 'p', ջ: 'j',
+  ռ: 'r', ս: 's', վ: 'v', տ: 't', ր: 'r', ց: 'ts', ու: 'u', փ: 'p', ք: 'k',
+  և: 'ev', օ: 'o', ֆ: 'f',
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'zh', з: 'z',
+  и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
+  с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch',
+  ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
+};
+
+export function slugify(input: string): string {
+  const lower = input.trim().toLowerCase().replace(/ու/g, 'u');
+  let out = '';
+  for (const ch of lower) {
+    if (TRANSLIT_MAP[ch] !== undefined) {
+      out += TRANSLIT_MAP[ch];
+    } else if (/[a-z0-9]/.test(ch)) {
+      out += ch;
+    } else if (/[\s_./\\-]+/.test(ch)) {
+      out += '-';
+    }
+  }
+  return out.replace(/-+/g, '-').replace(/^-|-$/g, '') || 'item';
 }

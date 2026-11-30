@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/apiClient';
-import type { CouponPayload } from '../../services/types';
+import type { Coupon, CouponPayload } from '../../services/types';
 
 export function useAdminCoupons() {
   return useQuery({
     queryKey: ['admin', 'coupons'],
     queryFn: () => api.adminGetCoupons(),
+  });
+}
+
+export function useAdminCouponUsage() {
+  return useQuery({
+    queryKey: ['admin', 'coupon-usage'],
+    queryFn: () => api.adminGetCouponUsage(),
   });
 }
 
@@ -29,7 +36,23 @@ export function useAdminUpdateCoupon() {
       id: string;
       payload: Partial<CouponPayload>;
     }) => api.adminUpdateCoupon(id, payload),
-    onSuccess: () => {
+    onMutate: async ({ id, payload }) => {
+      await queryClient.cancelQueries({ queryKey: ['admin', 'coupons'] });
+      const previous = queryClient.getQueryData<Coupon[]>(['admin', 'coupons']);
+      if (previous) {
+        queryClient.setQueryData<Coupon[]>(
+          ['admin', 'coupons'],
+          previous.map((c) => (c.id === id ? { ...c, ...payload } : c)),
+        );
+      }
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previous) {
+        queryClient.setQueryData(['admin', 'coupons'], ctx.previous);
+      }
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'coupons'] });
     },
   });

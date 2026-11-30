@@ -60,17 +60,13 @@ export function SearchPage() {
     return map;
   }, [brandsQuery.data]);
 
-  const canonical =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${location.pathname}${location.search}`
-      : undefined;
-
   usePageSeo({
     title: hasQuery
-      ? `${trimmedQuery} — ${t('search.title')} — LUMEX`
-      : `${t('search.title')} — LUMEX`,
+      ? t('search.seoTitleQuery', { q: trimmedQuery })
+      : t('search.seoTitle'),
     description: t('catalog.seoDescription'),
-    canonical,
+    canonical: null,
+    robots: 'noindex,follow',
   });
 
   const handleSubmit = (e: FormEvent) => {

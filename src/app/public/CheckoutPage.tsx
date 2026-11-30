@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Check, CheckCircle2, ChevronDown, ChevronUp, Loader2, ShieldCheck } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
@@ -15,13 +15,13 @@ import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { api } from '../../services/apiClient';
 import { REGIONS, PAYMENT_METHODS, SHIPPING_METHODS } from '../../lib/constants';
 import { orderFormSchema, type OrderFormValues } from '../../lib/validation';
-import { getLocalized, formatAmd } from '../../lib/utils';
+import { getLocalized, formatAmd, cn } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
-import type { Locale, Product } from '../../services/types';
+import type { Locale } from '../../services/types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
 
@@ -241,20 +241,44 @@ export function CheckoutPage() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {/* Step 1: Contact */}
-            <div className="rounded-lg border border-lumex-mist bg-white shadow-soft overflow-hidden">
+            <div className="rounded-lg border border-lumex-mist bg-white shadow-card overflow-hidden">
               <button
                 type="button"
                 onClick={() => setActiveStep(1)}
-                className="flex w-full items-center justify-between p-5 text-left font-heading text-lg font-bold text-lumex-graphite bg-white hover:bg-lumex-sand/50 transition-colors"
+                className="flex w-full items-center justify-between gap-4 p-5 text-left font-heading text-lg font-bold text-lumex-graphite bg-white hover:bg-lumex-sand/50 transition-colors"
                 aria-expanded={activeStep === 1}
               >
-                <div className="flex items-center gap-3">
-                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(1) ? 'bg-lumex-success text-white' : activeStep === 1 ? 'bg-lumex-mint text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={cn(
+                      'flex size-7 shrink-0 items-center justify-center rounded-full text-small font-semibold transition-transform duration-200 motion-reduce:transition-none',
+                      completedSteps.includes(1)
+                        ? 'bg-lumex-mint-soft text-lumex-mint-deep'
+                        : activeStep === 1
+                          ? 'bg-lumex-mint text-lumex-graphite scale-110 ring-4 ring-lumex-mint/25 motion-reduce:scale-100'
+                          : 'bg-lumex-mist text-lumex-stone',
+                    )}
+                  >
                     {completedSteps.includes(1) ? <Check className="size-4" /> : '1'}
                   </span>
-                  <span>{t('checkout.steps.contact')}</span>
+                  <div className="min-w-0">
+                    <span className="block">{t('checkout.steps.contact')}</span>
+                    {activeStep !== 1 && completedSteps.includes(1) && (
+                      <span className="block truncate font-sans text-caption font-normal text-lumex-stone">
+                        {[watchedValues.customer?.name, watchedValues.customer?.phone].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {activeStep !== 1 && <ChevronDown className="size-5 text-lumex-stone" />}
+                {activeStep !== 1 && (
+                  completedSteps.includes(1) ? (
+                    <span className="shrink-0 font-sans text-small font-medium text-lumex-mint-deep underline underline-offset-4">
+                      {t('account.addresses.edit')}
+                    </span>
+                  ) : (
+                    <ChevronDown className="size-5 shrink-0 text-lumex-stone" />
+                  )
+                )}
               </button>
 
               {activeStep === 1 && (
@@ -266,36 +290,67 @@ export function CheckoutPage() {
                       </span>
                       <Link
                         to="/login?next=/checkout"
-                        className="font-medium text-lumex-graphite underline decoration-lumex-mint underline-offset-4 hover:text-lumex-stone"
+                        className="font-medium text-lumex-mint-deep underline decoration-lumex-mint underline-offset-4 hover:text-lumex-graphite"
                       >
                         {t('checkout.changeAccount')}
                       </Link>
                     </div>
                   )}
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="checkout-name">{t('checkout.fields.name')}</Label>
-                    <Input id="checkout-name" {...register('customer.name')} placeholder={t('checkout.fields.name')} />
-                    {errors.customer?.name && (
-                      <p className="text-caption text-lumex-error">{t(errors.customer.name.message || 'validation.required')}</p>
-                    )}
-                  </div>
+                  <FieldWrapper
+                    label={t('checkout.fields.name')}
+                    htmlFor="checkout-name"
+                    error={
+                      errors.customer?.name
+                        ? t(errors.customer.name.message || 'validation.required')
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="checkout-name"
+                      error={Boolean(errors.customer?.name)}
+                      {...register('customer.name')}
+                      placeholder={t('checkout.fields.name')}
+                    />
+                  </FieldWrapper>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="checkout-phone">{t('checkout.fields.phone')}</Label>
-                    <Input id="checkout-phone" inputMode="tel" autoComplete="tel" {...register('customer.phone')} placeholder="+374..." />
-                    {errors.customer?.phone && (
-                      <p className="text-caption text-lumex-error">{t(errors.customer.phone.message || 'validation.required')}</p>
-                    )}
-                  </div>
+                  <FieldWrapper
+                    label={t('checkout.fields.phone')}
+                    htmlFor="checkout-phone"
+                    error={
+                      errors.customer?.phone
+                        ? t(errors.customer.phone.message || 'validation.required')
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="checkout-phone"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      error={Boolean(errors.customer?.phone)}
+                      {...register('customer.phone')}
+                      placeholder="+374..."
+                    />
+                  </FieldWrapper>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="checkout-email">{t('checkout.fields.email')}</Label>
-                    <Input id="checkout-email" type="email" autoComplete="email" {...register('customer.email')} placeholder="name@example.com" />
-                    {errors.customer?.email && (
-                      <p className="text-caption text-lumex-error">{t(errors.customer.email.message || 'validation.required')}</p>
-                    )}
-                  </div>
+                  <FieldWrapper
+                    label={t('checkout.fields.email')}
+                    htmlFor="checkout-email"
+                    error={
+                      errors.customer?.email
+                        ? t(errors.customer.email.message || 'validation.required')
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="checkout-email"
+                      type="email"
+                      autoComplete="email"
+                      error={Boolean(errors.customer?.email)}
+                      {...register('customer.email')}
+                      placeholder="name@example.com"
+                    />
+                  </FieldWrapper>
 
                   <div className="flex justify-end pt-2">
                     <Button
@@ -311,37 +366,73 @@ export function CheckoutPage() {
             </div>
 
             {/* Step 2: Shipping */}
-            <div className="rounded-lg border border-lumex-mist bg-white shadow-soft overflow-hidden">
+            <div className="rounded-lg border border-lumex-mist bg-white shadow-card overflow-hidden">
               <button
                 type="button"
                 onClick={() => setActiveStep(2)}
-                className="flex w-full items-center justify-between p-5 text-left font-heading text-lg font-bold text-lumex-graphite bg-white hover:bg-lumex-sand/50 transition-colors"
+                className="flex w-full items-center justify-between gap-4 p-5 text-left font-heading text-lg font-bold text-lumex-graphite bg-white hover:bg-lumex-sand/50 transition-colors"
                 aria-expanded={activeStep === 2}
               >
-                <div className="flex items-center gap-3">
-                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(2) ? 'bg-lumex-success text-white' : activeStep === 2 ? 'bg-lumex-mint text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={cn(
+                      'flex size-7 shrink-0 items-center justify-center rounded-full text-small font-semibold transition-transform duration-200 motion-reduce:transition-none',
+                      completedSteps.includes(2)
+                        ? 'bg-lumex-mint-soft text-lumex-mint-deep'
+                        : activeStep === 2
+                          ? 'bg-lumex-mint text-lumex-graphite scale-110 ring-4 ring-lumex-mint/25 motion-reduce:scale-100'
+                          : 'bg-lumex-mist text-lumex-stone',
+                    )}
+                  >
                     {completedSteps.includes(2) ? <Check className="size-4" /> : '2'}
                   </span>
-                  <span>{t('checkout.steps.shipping')}</span>
+                  <div className="min-w-0">
+                    <span className="block">{t('checkout.steps.shipping')}</span>
+                    {activeStep !== 2 && completedSteps.includes(2) && (
+                      <span className="block truncate font-sans text-caption font-normal text-lumex-stone">
+                        {selectedMethod === 'pickup'
+                          ? t('checkout.delivery.pickup')
+                          : [
+                              regionObj ? getLocalized(regionObj.name, lang) : selectedRegionId,
+                              watchedValues.shipping?.city,
+                              watchedValues.shipping?.address,
+                            ]
+                              .filter(Boolean)
+                              .join(', ')}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {activeStep !== 2 && <ChevronDown className="size-5 text-lumex-stone" />}
+                {activeStep !== 2 && (
+                  completedSteps.includes(2) ? (
+                    <span className="shrink-0 font-sans text-small font-medium text-lumex-mint-deep underline underline-offset-4">
+                      {t('account.addresses.edit')}
+                    </span>
+                  ) : (
+                    <ChevronDown className="size-5 shrink-0 text-lumex-stone" />
+                  )
+                )}
               </button>
 
               {activeStep === 2 && (
                 <div className="border-t border-lumex-mist p-6 space-y-4">
-                  <div className="space-y-1.5">
-                    <Label>{t('checkout.fields.method')}</Label>
+                  <FieldWrapper label={t('checkout.fields.method')}>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {SHIPPING_METHODS.map((m) => (
                         <label
                           key={m.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${selectedMethod === m.id ? 'border-lumex-mint bg-lumex-mint-soft/30' : 'border-lumex-mist bg-white hover:border-lumex-stone'}`}
+                          className={cn(
+                            'flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors',
+                            selectedMethod === m.id
+                              ? 'border-lumex-mint bg-lumex-mint-soft/30'
+                              : 'border-lumex-mist bg-white hover:border-lumex-stone',
+                          )}
                         >
                           <input
                             type="radio"
                             value={m.id}
                             {...register('shipping.method')}
-                            className="mt-1"
+                            className="mt-1 accent-lumex-mint-deep"
                           />
                           <div className="space-y-1">
                             <span className="font-semibold text-lumex-graphite">
@@ -354,13 +445,13 @@ export function CheckoutPage() {
                         </label>
                       ))}
                     </div>
-                  </div>
+                  </FieldWrapper>
 
                   {user && savedAddresses.length > 0 && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="checkout-saved-address">
-                        {t('checkout.pickAddress')}
-                      </Label>
+                    <FieldWrapper
+                      label={t('checkout.pickAddress')}
+                      htmlFor="checkout-saved-address"
+                    >
                       <select
                         id="checkout-saved-address"
                         value={selectedAddressId}
@@ -382,7 +473,7 @@ export function CheckoutPage() {
                             });
                           }
                         }}
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-small ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex h-11 w-full rounded-md border border-lumex-mist bg-white px-3.5 py-2 text-small text-lumex-graphite shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint focus-visible:ring-offset-2"
                       >
                         <option value="">
                           {t('checkout.pickAddressPlaceholder')}
@@ -402,15 +493,17 @@ export function CheckoutPage() {
                           );
                         })}
                       </select>
-                    </div>
+                    </FieldWrapper>
                   )}
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="checkout-region">{t('checkout.fields.region')}</Label>
+                  <FieldWrapper
+                    label={t('checkout.fields.region')}
+                    htmlFor="checkout-region"
+                  >
                     <select
                       id="checkout-region"
                       {...register('shipping.region')}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-small ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex h-11 w-full rounded-md border border-lumex-mist bg-white px-3.5 py-2 text-small text-lumex-graphite shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint focus-visible:ring-offset-2"
                     >
                       {regions.map((reg) => (
                         <option key={reg.id} value={reg.id}>
@@ -419,32 +512,50 @@ export function CheckoutPage() {
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </FieldWrapper>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="checkout-city">{t('checkout.fields.city')}</Label>
-                    <Input id="checkout-city" {...register('shipping.city')} placeholder={t('checkout.fields.city')} />
-                  </div>
+                  <FieldWrapper
+                    label={t('checkout.fields.city')}
+                    htmlFor="checkout-city"
+                  >
+                    <Input
+                      id="checkout-city"
+                      {...register('shipping.city')}
+                      placeholder={t('checkout.fields.city')}
+                    />
+                  </FieldWrapper>
 
                   {selectedMethod === 'courier' ? (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="checkout-address">{t('checkout.fields.address')}</Label>
-                      <Input id="checkout-address" autoComplete="street-address" {...register('shipping.address')} placeholder={t('checkout.fields.address')} />
-                      {errors.shipping?.address && (
-                        <p className="text-caption text-lumex-error">{t(errors.shipping.address.message || 'validation.required')}</p>
-                      )}
-                    </div>
+                    <FieldWrapper
+                      label={t('checkout.fields.address')}
+                      htmlFor="checkout-address"
+                      error={
+                        errors.shipping?.address
+                          ? t(errors.shipping.address.message || 'validation.required')
+                          : undefined
+                      }
+                    >
+                      <Input
+                        id="checkout-address"
+                        autoComplete="street-address"
+                        error={Boolean(errors.shipping?.address)}
+                        {...register('shipping.address')}
+                        placeholder={t('checkout.fields.address')}
+                      />
+                    </FieldWrapper>
                   ) : (
-                    <div className="rounded-md bg-lumex-sand p-4 text-small text-lumex-stone space-y-1">
+                    <div className="rounded-md border border-lumex-mist bg-lumex-sand p-4 text-small text-lumex-stone space-y-1">
                       <p className="font-semibold text-lumex-graphite">{t('checkout.delivery.pickup')}</p>
                       <p>{t('checkout.delivery.pickupAddress')}</p>
                     </div>
                   )}
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="checkout-note">{t('checkout.fields.note')}</Label>
+                  <FieldWrapper
+                    label={t('checkout.fields.note')}
+                    htmlFor="checkout-note"
+                  >
                     <Input id="checkout-note" {...register('note')} placeholder="..." />
-                  </div>
+                  </FieldWrapper>
 
                   <div className="flex justify-end pt-2">
                     <Button
@@ -460,20 +571,49 @@ export function CheckoutPage() {
             </div>
 
             {/* Step 3: Payment */}
-            <div className="rounded-lg border border-lumex-mist bg-white shadow-soft overflow-hidden">
+            <div className="rounded-lg border border-lumex-mist bg-white shadow-card overflow-hidden">
               <button
                 type="button"
                 onClick={() => setActiveStep(3)}
-                className="flex w-full items-center justify-between p-5 text-left font-heading text-lg font-bold text-lumex-graphite bg-white hover:bg-lumex-sand/50 transition-colors"
+                className="flex w-full items-center justify-between gap-4 p-5 text-left font-heading text-lg font-bold text-lumex-graphite bg-white hover:bg-lumex-sand/50 transition-colors"
                 aria-expanded={activeStep === 3}
               >
-                <div className="flex items-center gap-3">
-                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(3) ? 'bg-lumex-success text-white' : activeStep === 3 ? 'bg-lumex-mint text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={cn(
+                      'flex size-7 shrink-0 items-center justify-center rounded-full text-small font-semibold transition-transform duration-200 motion-reduce:transition-none',
+                      completedSteps.includes(3)
+                        ? 'bg-lumex-mint-soft text-lumex-mint-deep'
+                        : activeStep === 3
+                          ? 'bg-lumex-mint text-lumex-graphite scale-110 ring-4 ring-lumex-mint/25 motion-reduce:scale-100'
+                          : 'bg-lumex-mist text-lumex-stone',
+                    )}
+                  >
                     {completedSteps.includes(3) ? <Check className="size-4" /> : '3'}
                   </span>
-                  <span>{t('checkout.steps.payment')}</span>
+                  <div className="min-w-0">
+                    <span className="block">{t('checkout.steps.payment')}</span>
+                    {activeStep !== 3 && completedSteps.includes(3) && (
+                      <span className="block truncate font-sans text-caption font-normal text-lumex-stone">
+                        {PAYMENT_METHODS.find((p) => p.id === watchedValues.payment)
+                          ? getLocalized(
+                              PAYMENT_METHODS.find((p) => p.id === watchedValues.payment)!.label,
+                              lang,
+                            )
+                          : watchedValues.payment}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {activeStep !== 3 && <ChevronDown className="size-5 text-lumex-stone" />}
+                {activeStep !== 3 && (
+                  completedSteps.includes(3) ? (
+                    <span className="shrink-0 font-sans text-small font-medium text-lumex-mint-deep underline underline-offset-4">
+                      {t('account.addresses.edit')}
+                    </span>
+                  ) : (
+                    <ChevronDown className="size-5 shrink-0 text-lumex-stone" />
+                  )
+                )}
               </button>
 
               {activeStep === 3 && (
@@ -482,13 +622,18 @@ export function CheckoutPage() {
                     {PAYMENT_METHODS.map((p) => (
                       <label
                         key={p.id}
-                        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${watchedValues.payment === p.id ? 'border-lumex-mint bg-lumex-mint-soft/30' : 'border-lumex-mist bg-white hover:border-lumex-stone'}`}
+                        className={cn(
+                          'flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors',
+                          watchedValues.payment === p.id
+                            ? 'border-lumex-mint bg-lumex-mint-soft/30'
+                            : 'border-lumex-mist bg-white hover:border-lumex-stone',
+                        )}
                       >
                         <input
                           type="radio"
                           value={p.id}
                           {...register('payment')}
-                          className="mt-1"
+                          className="mt-1 accent-lumex-mint-deep"
                         />
                         <div className="space-y-1">
                           <span className="font-semibold text-lumex-graphite">
@@ -524,18 +669,20 @@ export function CheckoutPage() {
               <Button
                 type="submit"
                 size="lg"
-                disabled={submitting || completedSteps.length < 3}
-                className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-bold text-base h-14 shadow-hover"
+                loading={submitting}
+                disabled={completedSteps.length < 3}
+                className="w-full bg-lumex-mint-grad text-lumex-graphite hover:shadow-card font-bold text-base h-14"
               >
-                {submitting && <Loader2 className="size-5 animate-spin mr-2" />}
-                {t('checkout.submit')} (<Money amount={total} />)
+                <span>
+                  {t('checkout.submit')} (<Money amount={total} />)
+                </span>
               </Button>
             </div>
           </form>
         </div>
 
         {/* Right Summary Column */}
-        <div className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 shadow-soft space-y-6 lg:sticky lg:top-24">
+        <div className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 shadow-card space-y-6 lg:sticky lg:top-24">
           <h2 className="font-heading text-lg font-bold text-lumex-graphite">
             {t('checkout.summary.subtotal')}
           </h2>
@@ -584,9 +731,9 @@ export function CheckoutPage() {
               </span>
             </div>
 
-            <div className="flex items-center justify-between border-t border-lumex-mist pt-3 font-heading text-xl font-bold text-lumex-graphite">
+            <div className="flex items-center justify-between border-t-2 border-lumex-mint/40 pt-3 font-heading text-xl font-bold text-lumex-graphite">
               <span>{t('checkout.summary.total')}</span>
-              <span className="font-mono text-2xl text-lumex-graphite">
+              <span className="font-mono text-price-lg text-lumex-graphite">
                 <Money amount={total} />
               </span>
             </div>

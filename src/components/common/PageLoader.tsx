@@ -1,6 +1,6 @@
-import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '../layout/Logo';
+import { SparkSpinner } from './SparkSpinner';
 
 type PageLoaderProps = {
   fullScreen?: boolean;
@@ -32,7 +32,7 @@ export function PageLoader({
         </div>
       ) : (
         <div className="mb-4 flex size-12 items-center justify-center rounded-md border border-lumex-mist bg-white shadow-soft">
-          <Loader2 className="size-5 animate-spin text-lumex-mint-deep" />
+          <SparkSpinner size={20} />
         </div>
       )}
 

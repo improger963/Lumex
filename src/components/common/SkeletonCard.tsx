@@ -4,11 +4,16 @@ import { Skeleton } from '../ui/skeleton';
 
 export type SkeletonCardProps = {
   className?: string;
+  style?: React.CSSProperties;
 };
 
-export const SkeletonCard: React.FC<SkeletonCardProps> = ({ className }) => {
+export const SkeletonCard: React.FC<SkeletonCardProps> = ({
+  className,
+  style,
+}) => {
   return (
     <div
+      style={style}
       className={cn(
         'rounded-lg border border-lumex-mist bg-white p-4 space-y-4 shadow-card',
         className,

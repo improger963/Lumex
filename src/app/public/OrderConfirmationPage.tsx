@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, ArrowRight, Search, AlertCircle, Loader2, Printer } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer } from 'lucide-react';
 import { api } from '../../services/apiClient';
 import { ORDER_STATUSES, PAYMENT_METHODS, SHIPPING_METHODS, REGIONS } from '../../lib/constants';
+import { scaleIn, useLumexVariants } from '../../lib/motion';
 import { phoneSchema } from '../../lib/validation';
 import { formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
@@ -15,6 +17,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { Money } from '../../components/common/Money';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
 
 export function OrderConfirmationPage() {
   const { t } = useTranslation();
@@ -23,6 +26,7 @@ export function OrderConfirmationPage() {
   const [searchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
+  const checkVariants = useLumexVariants(scaleIn);
 
   const statePhone = (location.state as any)?.phone;
   const queryPhone = searchParams.get('phone');
@@ -123,7 +127,7 @@ export function OrderConfirmationPage() {
   if (loading) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-lumex-mint-deep" />
+        <SparkSpinner size={32} />
       </div>
     );
   }
@@ -147,9 +151,14 @@ export function OrderConfirmationPage() {
       </div>
 
       <div className="rounded-lg border border-lumex-mist bg-white p-8 shadow-soft print:border-none print:p-0 print:shadow-none text-center space-y-6">
-        <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
+        <motion.div
+          variants={checkVariants}
+          initial="hidden"
+          animate="visible"
+          className="mx-auto flex size-20 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep"
+        >
           <CheckCircle2 className="size-12" />
-        </div>
+        </motion.div>
 
         <div className="space-y-2">
           <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">

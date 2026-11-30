@@ -76,6 +76,9 @@ export function OrderTimeline({ status, note }: OrderTimelineProps) {
                   isDone
                     ? 'border-lumex-mint bg-lumex-mint text-lumex-graphite'
                     : 'border-lumex-mist bg-white text-lumex-stone',
+                  isCurrent &&
+                    status !== 'delivered' &&
+                    'ring-4 ring-lumex-mint/25 animate-pulse motion-reduce:animate-none',
                 )}
               >
                 <Icon className="size-5" />

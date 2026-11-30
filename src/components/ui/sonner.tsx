@@ -5,8 +5,8 @@ import {
   InfoIcon,
   TriangleAlertIcon,
   OctagonXIcon,
-  Loader2Icon,
 } from 'lucide-react';
+import { SparkSpinner } from '../common/SparkSpinner';
 
 const Toaster = ({ theme = 'light', ...props }: ToasterProps) => {
   return (
@@ -18,7 +18,7 @@ const Toaster = ({ theme = 'light', ...props }: ToasterProps) => {
         info: <InfoIcon className="size-4 text-lumex-info" />,
         warning: <TriangleAlertIcon className="size-4 text-lumex-warning" />,
         error: <OctagonXIcon className="size-4 text-lumex-error" />,
-        loading: <Loader2Icon className="size-4 animate-spin text-lumex-mint-deep" />,
+        loading: <SparkSpinner size={16} />,
       }}
       style={
         {
@@ -31,7 +31,7 @@ const Toaster = ({ theme = 'light', ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            'cn-toast border border-lumex-mist bg-white text-lumex-graphite shadow-card',
+            'cn-toast border border-lumex-mist bg-white text-lumex-graphite shadow-card animate-in fade-in-0 zoom-in-95 duration-200',
         },
       }}
       {...props}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Loader2, Minus, Plus } from 'lucide-react';
+import { CheckCircle2, Minus, Plus } from 'lucide-react';
 import { z } from 'zod';
 import { phoneSchema } from '../../lib/validation';
 import { api } from '../../services/apiClient';
@@ -236,10 +236,9 @@ export function QuickOrderModal({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={submitting}
+                  loading={submitting}
                   className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
                 >
-                  {submitting && <Loader2 className="size-4 animate-spin mr-2" />}
                   {t('quickOrder.submit')}
                 </Button>
               </div>

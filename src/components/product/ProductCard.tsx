@@ -168,15 +168,27 @@ function ProductCardInner({
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-lumex-sand">
         <Link
           to={productUrl}
-          className="block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint"
+          className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint"
           aria-label={name}
         >
           <LumexImage
             src={product.images[0] ?? ''}
             alt={name}
             className="h-full w-full"
-            imgClassName="transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+            imgClassName={cn(
+              'transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100',
+              product.images[1] &&
+                'transition-[transform,opacity] group-hover/card:opacity-0 motion-reduce:group-hover/card:opacity-100',
+            )}
           />
+          {product.images[1] && (
+            <LumexImage
+              src={product.images[1]}
+              alt={name}
+              className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:opacity-100 motion-reduce:hidden"
+              imgClassName="scale-105"
+            />
+          )}
         </Link>
 
         {discountPercent > 0 && (

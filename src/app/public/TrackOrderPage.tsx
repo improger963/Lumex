@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Search, Loader2, CheckCircle2, Clock, Truck, Home, XCircle } from 'lucide-react';
+import { Search, CheckCircle2, Clock, Truck, Home, XCircle } from 'lucide-react';
 import { api } from '../../services/apiClient';
 import { ORDER_STATUSES } from '../../lib/constants';
+import { useLumexReducedMotion } from '../../lib/motion';
 import { phoneSchema } from '../../lib/validation';
-import { formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
+import { formatDateTime, formatPhone, getLocalized, cn } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale, Order, OrderStatus } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { Money } from '../../components/common/Money';
 
 const STEPS: { status: OrderStatus; labelKey: string; icon: any }[] = [
@@ -26,6 +27,7 @@ export function TrackOrderPage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const prefersReduced = useLumexReducedMotion();
 
   const initialOrderId = searchParams.get('orderId') || '';
   const initialPhone = searchParams.get('phone') || '';
@@ -109,10 +111,9 @@ export function TrackOrderPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-lg border border-lumex-mist bg-white p-6 shadow-soft space-y-4">
+      <form onSubmit={handleSubmit} className="rounded-lg border border-lumex-mist bg-white p-6 shadow-card space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="track-id">{t('order.track.idLabel')}</Label>
+          <FieldWrapper label={t('order.track.idLabel')} htmlFor="track-id">
             <Input
               id="track-id"
               value={orderIdInput}
@@ -121,9 +122,8 @@ export function TrackOrderPage() {
               required
               className="uppercase font-mono"
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="track-phone">{t('checkout.fields.phone')}</Label>
+          </FieldWrapper>
+          <FieldWrapper label={t('checkout.fields.phone')} htmlFor="track-phone">
             <Input
               id="track-phone"
               inputMode="tel"
@@ -132,7 +132,7 @@ export function TrackOrderPage() {
               placeholder="+374..."
               required
             />
-          </div>
+          </FieldWrapper>
         </div>
 
         {error && (
@@ -143,17 +143,16 @@ export function TrackOrderPage() {
 
         <Button
           type="submit"
-          disabled={loading}
+          loading={loading}
           className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
         >
-          {loading && <Loader2 className="size-4 animate-spin mr-2" />}
-          <Search className="size-4 mr-2" />
+          <Search className="size-4" />
           <span>{t('order.track.submit')}</span>
         </Button>
       </form>
 
       {order && (
-        <div className="rounded-lg border border-lumex-mist bg-white p-8 shadow-soft space-y-8">
+        <div className="rounded-lg border border-lumex-mist bg-white p-8 shadow-card space-y-8">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-lumex-mist pb-6">
             <div>
               <p className="font-mono text-xl font-bold text-lumex-graphite">{order.id}</p>
@@ -184,7 +183,7 @@ export function TrackOrderPage() {
             <div className="relative py-4">
               <div className="absolute top-1/2 left-8 right-8 h-1 -translate-y-1/2 bg-lumex-mist hidden sm:block" />
               <div
-                className="absolute top-1/2 left-8 h-1 -translate-y-1/2 bg-lumex-mint transition-all duration-500 hidden sm:block"
+                className={`absolute top-1/2 left-8 h-1 -translate-y-1/2 bg-lumex-mint hidden sm:block ${prefersReduced ? '' : 'transition-all duration-600'}`}
                 style={{ width: `${(currentStepIdx / (STEPS.length - 1)) * 100}%` }}
               />
 
@@ -196,7 +195,17 @@ export function TrackOrderPage() {
 
                   return (
                     <div key={step.status} className="flex sm:flex-col items-center gap-4 sm:gap-2 text-left sm:text-center">
-                      <div className={`flex size-12 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${isDone ? 'border-lumex-mint bg-lumex-mint text-lumex-graphite' : 'border-lumex-mist bg-white text-lumex-stone'}`}>
+                      <div
+                        className={cn(
+                          'flex size-12 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+                          isDone
+                            ? 'border-lumex-mint bg-lumex-mint text-lumex-graphite'
+                            : 'border-lumex-mist bg-white text-lumex-stone',
+                          isCurrent &&
+                            order.status !== 'delivered' &&
+                            'ring-4 ring-lumex-mint/25 animate-pulse motion-reduce:animate-none',
+                        )}
+                      >
                         <Icon className="size-6" />
                       </div>
                       <div className="space-y-0.5">

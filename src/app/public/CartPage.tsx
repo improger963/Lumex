@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Minus, Plus, ShoppingBag, Trash2, ArrowRight, Check, X } from 'lucide-react';
+import { Minus, Plus, Trash2, ArrowRight, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProducts } from '../../hooks/useProducts';
 import { useBrands } from '../../hooks/useBrands';
-import { useCartStore, type CartItem } from '../../store/cartStore';
+import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { useUiStore } from '../../store/uiStore';
 import { api } from '../../services/apiClient';
-import { getLocalized, formatAmd } from '../../lib/utils';
+import { getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale, Product } from '../../services/types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
+import { EmptyState } from '../../components/common/EmptyState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
 
@@ -121,26 +122,20 @@ export function CartPage() {
       </div>
 
       {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-lumex-mist bg-white p-12 text-center shadow-soft space-y-4">
-          <div className="flex size-16 items-center justify-center rounded-full bg-lumex-sand text-lumex-stone">
-            <ShoppingBag className="size-8" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="font-heading text-lg font-semibold text-lumex-graphite">
-              {t('cart.empty')}
-            </h2>
-            <p className="text-small text-lumex-stone">
-              {t('cart.emptySubtitle')}
-            </p>
-          </div>
-          <Link
-            to="/catalog"
-            className="inline-flex items-center justify-center rounded-md bg-lumex-mint px-4 py-2 text-small font-semibold text-lumex-graphite hover:bg-lumex-mint-hover transition-colors"
-          >
-            <span>{t('home.hero.ctaCatalog')}</span>
-            <ArrowRight className="size-4 ml-2" />
-          </Link>
-        </div>
+        <EmptyState
+          title={t('cart.empty')}
+          description={t('cart.emptySubtitle')}
+          action={
+            <Button
+              nativeButton={false}
+              render={<Link to="/catalog" />}
+              className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
+            >
+              <span>{t('home.hero.ctaCatalog')}</span>
+              <ArrowRight className="size-4" />
+            </Button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
           <div className="lg:col-span-2 space-y-4">
@@ -256,7 +251,7 @@ export function CartPage() {
             })}
           </div>
 
-          <div className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 shadow-soft space-y-6 lg:sticky lg:top-24">
+          <div className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 shadow-card space-y-6 lg:sticky lg:top-24">
             <h2 className="font-heading text-lg font-bold text-lumex-graphite">
               {t('checkout.summary.subtotal')}
             </h2>
@@ -340,9 +335,9 @@ export function CartPage() {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between border-t border-lumex-mist pt-3 font-heading text-lg font-bold text-lumex-graphite">
+              <div className="flex items-center justify-between border-t-2 border-lumex-mint/40 pt-3 font-heading text-lg font-bold text-lumex-graphite">
                 <span>{t('checkout.summary.total')}</span>
-                <span className="font-mono text-xl text-lumex-graphite">
+                <span className="font-mono text-price-lg text-lumex-graphite">
                   <Money amount={total} />
                 </span>
               </div>

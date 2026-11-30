@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight } from 'lucide-react';
+import { ChevronDown, ArrowRight } from 'lucide-react';
 import { GrainOverlay } from '../../components/common/GrainOverlay';
 import { LineAccent } from '../../components/common/LineAccent';
 import { LumexImage } from '../../components/common/LumexImage';
@@ -13,6 +13,7 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import {
   fadeUp,
+  imageReveal,
   useLumexReducedMotion,
   useLumexVariants,
 } from '../../lib/motion';
@@ -34,6 +35,7 @@ export function HomePage() {
   const { t } = useTranslation();
   const prefersReduced = useLumexReducedMotion();
   const heroVariants = useLumexVariants(fadeUp);
+  const heroImageVariants = useLumexVariants(imageReveal);
   const { data: settings } = useStoreSettings();
 
   const [parallaxY, setParallaxY] = useState(0);
@@ -135,7 +137,12 @@ export function HomePage() {
               </div>
             </motion.div>
 
-            <div className="lg:col-span-6">
+            <motion.div
+              variants={heroImageVariants}
+              initial="hidden"
+              animate="visible"
+              className="lg:col-span-6"
+            >
               <div
                 style={
                   prefersReduced
@@ -154,9 +161,26 @@ export function HomePage() {
                   imgClassName="transition-transform duration-700 hover:scale-105"
                 />
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
+
+        {/* Scroll indicator */}
+        <motion.div
+          aria-hidden="true"
+          animate={prefersReduced ? undefined : { y: [0, 6, 0] }}
+          transition={
+            prefersReduced
+              ? undefined
+              : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+          }
+          className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1 text-lumex-stone sm:flex"
+        >
+          <span className="flex h-7 w-4 items-start justify-center rounded-pill border border-lumex-silver/80 p-1">
+            <span className="h-1.5 w-1 rounded-pill bg-lumex-mint" />
+          </span>
+          <ChevronDown className="size-3.5 text-lumex-mint-deep" />
+        </motion.div>
       </section>
 
       <Suspense

@@ -1,14 +1,17 @@
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Home } from 'lucide-react';
 import { PageTransition } from '../../components/common/PageTransition';
 import { Button } from '../../components/ui/button';
 import { useFocusHeading } from '../../hooks/useFocusHeading';
+import { useLumexReducedMotion } from '../../lib/motion';
 import { usePageSeo } from '../../lib/seo';
 
 export function NotFoundPage() {
   const { t } = useTranslation();
   const headingRef = useFocusHeading();
+  const prefersReduced = useLumexReducedMotion();
 
   usePageSeo({
     title: `404 — ${t('notFound.title')} — LUMEX`,
@@ -19,7 +22,15 @@ export function NotFoundPage() {
 
   return (
     <PageTransition className="mx-auto flex max-w-xl flex-col items-center justify-center px-4 py-16 text-center sm:py-24">
-      <div className="relative mb-8 flex items-center justify-center">
+      <motion.div
+        animate={prefersReduced ? undefined : { y: [-4, 4, -4] }}
+        transition={
+          prefersReduced
+            ? { duration: 0 }
+            : { duration: 3, repeat: Infinity, ease: 'easeInOut' }
+        }
+        className="relative mb-8 flex items-center justify-center"
+      >
         <svg
           viewBox="0 0 240 160"
           fill="none"
@@ -64,7 +75,7 @@ export function NotFoundPage() {
             strokeLinecap="round"
           />
         </svg>
-      </div>
+      </motion.div>
 
       <p className="font-mono text-4xl font-bold tracking-tight text-lumex-graphite tabular-nums sm:text-5xl">
         404

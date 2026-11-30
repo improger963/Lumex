@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 import type { Brand, Product } from '../../services/types';
 import { EmptyState } from '../common/EmptyState';
+import { SkeletonCard } from '../common/SkeletonCard';
 import { StaggerItem, StaggerList } from '../common/StaggerList';
-import { Skeleton } from '../ui/skeleton';
 import { ProductCard } from './ProductCard';
 
 type ProductGridProps = {
@@ -38,15 +38,10 @@ export function ProductGrid({
     return (
       <div className={cn('grid gap-4 sm:gap-6', gridColsClass)}>
         {Array.from({ length: skeletonCount }).map((_, idx) => (
-          <div
+          <SkeletonCard
             key={idx}
-            className="overflow-hidden rounded-lg border border-lumex-mist bg-white p-3.5 shadow-soft space-y-3"
-          >
-            <Skeleton className="aspect-square w-full rounded-md" />
-            <Skeleton className="h-3 w-1/3" />
-            <Skeleton className="h-4 w-5/6" />
-            <Skeleton className="h-5 w-1/2" />
-          </div>
+            style={{ animationDelay: `${Math.min(idx, 7) * 50}ms` }}
+          />
         ))}
       </div>
     );

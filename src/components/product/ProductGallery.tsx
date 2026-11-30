@@ -46,17 +46,17 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       tabIndex={0}
       aria-label={productName}
     >
-      <div className="group/gallery relative aspect-square w-full overflow-hidden rounded-lg border border-lumex-mist bg-lumex-sand shadow-card">
+      <div className="group/gallery relative aspect-square w-full overflow-hidden rounded-2xl border border-lumex-mist bg-lumex-sand shadow-card">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={currentSrc || currentIndex}
-            initial={prefersReduced ? false : { opacity: 0.4 }}
-            animate={{ opacity: 1 }}
-            exit={prefersReduced ? undefined : { opacity: 0.4 }}
+            initial={prefersReduced ? false : { opacity: 0, scale: 1.02 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={prefersReduced ? undefined : { opacity: 0 }}
             transition={
               prefersReduced
                 ? { duration: 0 }
-                : { duration: 0.2, ease: LUMEX_EASE }
+                : { duration: 0.25, ease: LUMEX_EASE }
             }
             className="h-full w-full"
           >

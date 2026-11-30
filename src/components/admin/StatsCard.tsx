@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { useLumexReducedMotion } from '../../lib/motion';
 import { Badge } from '../ui/badge';
 import { Card, CardContent } from '../ui/card';
 import { cn } from '../../lib/utils';
@@ -12,6 +14,19 @@ type StatsCardProps = {
   sublabel?: string;
 };
 
+function formatAnimatedValue(template: string, target: number, current: number): string {
+  const match = template.match(/[\d\s.,]+/);
+  if (!match || target <= 0) return template;
+  const raw = match[0];
+  const sepMatch = raw.match(/\d([^\d])\d/);
+  const sep = sepMatch ? sepMatch[1] : '';
+  const rounded = Math.round(current);
+  const formattedNum = sep
+    ? rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, sep)
+    : rounded.toString();
+  return template.replace(raw.trim(), formattedNum);
+}
+
 export function StatsCard({
   icon: Icon,
   label,
@@ -20,6 +35,37 @@ export function StatsCard({
   deltaLabel,
   sublabel,
 }: StatsCardProps) {
+  const prefersReduced = useLumexReducedMotion();
+  const [displayValue, setDisplayValue] = useState(value);
+
+  useEffect(() => {
+    const digitsOnly = value.replace(/[^\d]/g, '');
+    const target = digitsOnly ? Number.parseInt(digitsOnly, 10) : NaN;
+    if (prefersReduced || !Number.isFinite(target) || target <= 0) {
+      setDisplayValue(value);
+      return;
+    }
+
+    let rafId = 0;
+    const duration = 800;
+    const start = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const progress = Math.min(1, elapsed / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      if (progress >= 1) {
+        setDisplayValue(value);
+        return;
+      }
+      setDisplayValue(formatAnimatedValue(value, target, target * eased));
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [value, prefersReduced]);
+
   const hasDelta = typeof delta === 'number' && !Number.isNaN(delta);
   const isPositive = (delta ?? 0) >= 0;
 
@@ -32,7 +78,7 @@ export function StatsCard({
               {label}
             </p>
             <p className="font-heading text-2xl font-bold tracking-tight text-lumex-graphite tabular-nums sm:text-h3">
-              {value}
+              {displayValue}
             </p>
           </div>
           <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">

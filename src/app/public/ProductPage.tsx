@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
+import { EditorialHeader } from '../../components/common/EditorialHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Money } from '../../components/common/Money';
@@ -364,28 +365,28 @@ export function ProductPage() {
       {/* Product Tabs */}
       <section className="rounded-lg border border-lumex-mist bg-white p-5 shadow-soft sm:p-6">
         <Tabs defaultValue="description" className="w-full">
-          <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-lumex-sand p-1">
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-6 rounded-none border-b border-lumex-mist bg-transparent p-0">
             <TabsTrigger
               value="description"
-              className="px-3 py-2 text-small data-active:bg-white data-active:text-lumex-graphite"
+              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-mint data-active:bg-transparent data-active:text-lumex-graphite data-active:shadow-none"
             >
               {t('product.tabs.description')}
             </TabsTrigger>
             <TabsTrigger
               value="specs"
-              className="px-3 py-2 text-small data-active:bg-white data-active:text-lumex-graphite"
+              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-mint data-active:bg-transparent data-active:text-lumex-graphite data-active:shadow-none"
             >
               {t('product.tabs.specs')}
             </TabsTrigger>
             <TabsTrigger
               value="delivery"
-              className="px-3 py-2 text-small data-active:bg-white data-active:text-lumex-graphite"
+              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-mint data-active:bg-transparent data-active:text-lumex-graphite data-active:shadow-none"
             >
               {t('product.tabs.delivery')}
             </TabsTrigger>
             <TabsTrigger
               value="reviews"
-              className="px-3 py-2 text-small data-active:bg-white data-active:text-lumex-graphite"
+              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-mint data-active:bg-transparent data-active:text-lumex-graphite data-active:shadow-none"
             >
               {t('product.tabs.reviews')}
             </TabsTrigger>
@@ -442,10 +443,8 @@ export function ProductPage() {
       </section>
 
       {/* Related products */}
-      <section className="space-y-6 border-t border-lumex-mist pt-10">
-        <h2 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h2">
-          {t('product.related')}
-        </h2>
+      <section className="space-y-8 border-t border-lumex-mist pt-10">
+        <EditorialHeader title={t('product.related')} />
 
         {relatedQuery.isError ? (
           <ErrorState onRetry={() => void relatedQuery.refetch()} />

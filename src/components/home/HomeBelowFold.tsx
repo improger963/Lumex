@@ -164,13 +164,14 @@ export function HomeBelowFold() {
                         className="h-full w-full"
                         imgClassName="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:scale-105 motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-lumex-graphite/80 via-lumex-graphite/20 to-transparent" />
-                      <div className="absolute inset-x-0 bottom-0 p-5 z-20">
+                      <div className="absolute inset-0 bg-gradient-to-t from-lumex-graphite/80 via-lumex-graphite/20 to-transparent transition-opacity duration-300 group-hover/cat:opacity-90" />
+                      <div className="absolute inset-0 bg-lumex-graphite/15 opacity-0 transition-opacity duration-300 group-hover/cat:opacity-100 motion-reduce:transition-none" />
+                      <div className="absolute inset-x-0 bottom-0 p-5 z-20 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover/cat:translate-y-0">
                         <h3 className="font-heading text-lg font-bold text-white transition-colors sm:text-xl">
                           {catName}
                         </h3>
-                        <p className="mt-1 text-caption text-lumex-silver flex items-center gap-1 opacity-0 transition-opacity duration-300 group-hover/cat:opacity-100">
-                          <span>Դիտել տեսականին</span>
+                        <p className="mt-1 text-caption text-lumex-silver flex items-center gap-1 opacity-0 transition-opacity duration-300 group-hover/cat:opacity-100 motion-reduce:opacity-100">
+                          <span>{t('common.viewAll')}</span>
                           <ArrowRight className="size-3.5" />
                         </p>
                       </div>

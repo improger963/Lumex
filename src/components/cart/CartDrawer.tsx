@@ -14,6 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../ui/sheet';
+import { EmptyState } from '../common/EmptyState';
 import { LumexImage } from '../common/LumexImage';
 import { Money } from '../common/Money';
 
@@ -213,28 +214,23 @@ export function CartDrawer() {
 
         <div className="flex-1 overflow-y-auto p-5">
           {items.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center text-center space-y-4 py-12">
-              <div className="flex size-16 items-center justify-center rounded-full bg-lumex-sand text-lumex-stone">
-                <ShoppingBag className="size-8" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="font-heading text-base font-semibold text-lumex-graphite">
-                  {t('cart.empty')}
-                </h2>
-                <p className="text-small text-lumex-stone">
-                  {t('cart.emptySubtitle')}
-                </p>
-              </div>
-              <Button
-                type="button"
-                onClick={() => {
-                  setCartOpen(false);
-                  navigate('/catalog');
-                }}
-                className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
-              >
-                {t('home.hero.ctaCatalog')}
-              </Button>
+            <div className="flex h-full items-center justify-center py-8">
+              <EmptyState
+                title={t('cart.empty')}
+                description={t('cart.emptySubtitle')}
+                action={
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setCartOpen(false);
+                      navigate('/catalog');
+                    }}
+                    className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
+                  >
+                    {t('home.hero.ctaCatalog')}
+                  </Button>
+                }
+              />
             </div>
           ) : (
             <div className="space-y-3">

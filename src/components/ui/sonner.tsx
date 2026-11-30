@@ -18,7 +18,7 @@ const Toaster = ({ theme = 'light', ...props }: ToasterProps) => {
         info: <InfoIcon className="size-4 text-lumex-info" />,
         warning: <TriangleAlertIcon className="size-4 text-lumex-warning" />,
         error: <OctagonXIcon className="size-4 text-lumex-error" />,
-        loading: <Loader2Icon className="size-4 animate-spin text-lumex-amber" />,
+        loading: <Loader2Icon className="size-4 animate-spin text-lumex-mint-deep" />,
       }}
       style={
         {

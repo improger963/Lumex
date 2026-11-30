@@ -10,7 +10,6 @@ import {
   ChevronRight,
   FolderTree,
   GripVertical,
-  Loader2,
   Pencil,
   Plus,
   Trash2,
@@ -21,6 +20,8 @@ import { BilingualInput } from '../../components/admin/BilingualInput';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { ErrorState } from '../../components/common/ErrorState';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
@@ -31,7 +32,6 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
 import { Skeleton } from '../../components/ui/skeleton';
 import {
   useAdminCreateCategory,
@@ -41,7 +41,7 @@ import {
   useAdminUpdateCategory,
 } from '../../features/admin';
 import { useCategories } from '../../hooks/useCategories';
-import { getLocalized, slugify } from '../../lib/utils';
+import { cn, getLocalized, slugify } from '../../lib/utils';
 import {
   categoryFormSchema,
   type CategoryFormValues,
@@ -253,6 +253,7 @@ export function CategoriesPage() {
     ? (productCounts.get(deleteTarget.id) ?? 0)
     : 0;
   const deleteBlocked = deleteChildrenCount > 0 || deleteProductsCount > 0;
+  const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   return (
     <div className="space-y-5">
@@ -284,7 +285,7 @@ export function CategoriesPage() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-lumex-mist bg-white shadow-soft">
+        <div className="overflow-hidden rounded-lg border border-lumex-mist bg-white shadow-card">
           <div className="divide-y divide-lumex-mist">
             {roots.map((root, rootIdx) => {
               const children = childrenByParent.get(root.id) ?? [];
@@ -296,9 +297,13 @@ export function CategoriesPage() {
                   <div
                     draggable
                     onDragStart={() => setDragId(root.id)}
+                    onDragEnd={() => setDragId(null)}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => void handleDropReorder(roots, null, root.id)}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-lumex-sand/40"
+                    className={cn(
+                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-lumex-sand/50',
+                      dragId === root.id && 'border-y border-lumex-mint bg-lumex-mint-soft/25',
+                    )}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <GripVertical className="size-4 shrink-0 cursor-grab text-lumex-silver" />
@@ -320,7 +325,7 @@ export function CategoriesPage() {
                           <ChevronRight className="size-4" />
                         )}
                       </button>
-                      <FolderTree className="size-4 shrink-0 text-lumex-amber-hover" />
+                      <FolderTree className="size-4 shrink-0 text-lumex-mint-deep" />
                       <div className="min-w-0">
                         <p className="font-medium text-lumex-graphite">
                           {getLocalized(root.name, lang)}
@@ -332,7 +337,10 @@ export function CategoriesPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary" className="font-mono">
+                      <Badge
+                        variant="secondary"
+                        className="bg-lumex-sand font-mono text-lumex-stone"
+                      >
                         {t('admin.categories.productsCount', {
                           count: rootProducts,
                         })}
@@ -385,7 +393,7 @@ export function CategoriesPage() {
                         size="icon-sm"
                         onClick={() => setDeleteTarget(root)}
                         aria-label={t('admin.common.delete')}
-                        className="text-lumex-error hover:bg-lumex-error/10"
+                        className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -400,11 +408,15 @@ export function CategoriesPage() {
                           key={child.id}
                           draggable
                           onDragStart={() => setDragId(child.id)}
+                          onDragEnd={() => setDragId(null)}
                           onDragOver={(e) => e.preventDefault()}
                           onDrop={() =>
                             void handleDropReorder(children, root.id, child.id)
                           }
-                          className="flex flex-wrap items-center justify-between gap-3 bg-lumex-sand/25 py-2.5 pr-4 pl-12 transition-colors hover:bg-lumex-sand/50"
+                          className={cn(
+                            'flex min-h-12 flex-wrap items-center justify-between gap-3 bg-lumex-sand/25 py-2.5 pr-4 pl-12 transition-colors hover:bg-lumex-sand/55',
+                            dragId === child.id && 'border-y border-lumex-mint bg-lumex-mint-soft/25',
+                          )}
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             <GripVertical className="size-4 shrink-0 cursor-grab text-lumex-silver" />
@@ -419,7 +431,10 @@ export function CategoriesPage() {
                           </div>
 
                           <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="font-mono">
+                            <Badge
+                              variant="secondary"
+                              className="bg-lumex-sand font-mono text-lumex-stone"
+                            >
                               {t('admin.categories.productsCount', {
                                 count: childCount,
                               })}
@@ -468,7 +483,7 @@ export function CategoriesPage() {
                               size="icon-sm"
                               onClick={() => setDeleteTarget(child)}
                               aria-label={t('admin.common.delete')}
-                              className="text-lumex-error hover:bg-lumex-error/10"
+                              className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
                             >
                               <Trash2 className="size-4" />
                             </Button>
@@ -509,25 +524,20 @@ export function CategoriesPage() {
               required
             />
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cat-slug">
-                {t('admin.categories.slug')}
-                <span className="ml-0.5 text-lumex-error">*</span>
-              </Label>
+            <FieldWrapper
+              htmlFor="cat-slug"
+              label={t('admin.categories.slug')}
+              error={errors.slug?.message ? t(errors.slug.message) : undefined}
+              required
+            >
               <Input
                 id="cat-slug"
                 {...register('slug', { onChange: () => setSlugManual(true) })}
                 className="font-mono"
               />
-              {errors.slug?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.slug.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cat-parent">{t('admin.categories.parent')}</Label>
+            <FieldWrapper htmlFor="cat-parent" label={t('admin.categories.parent')}>
               <select
                 id="cat-parent"
                 value={watch('parentId') ?? ''}
@@ -537,7 +547,7 @@ export function CategoriesPage() {
                 disabled={Boolean(
                   editing && (childrenByParent.get(editing.id)?.length ?? 0) > 0,
                 )}
-                className="h-9 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber disabled:opacity-60"
+                className="h-10 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint disabled:opacity-60"
               >
                 <option value="">{t('admin.categories.noParent')}</option>
                 {roots
@@ -548,22 +558,20 @@ export function CategoriesPage() {
                     </option>
                   ))}
               </select>
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="cat-image">{t('admin.categories.image')}</Label>
+            <FieldWrapper
+              htmlFor="cat-image"
+              label={t('admin.categories.image')}
+              error={errors.image?.message ? t(errors.image.message) : undefined}
+            >
               <Input
                 id="cat-image"
                 type="url"
                 placeholder="https://..."
                 {...register('image')}
               />
-              {errors.image?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.image.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
             <DialogFooter>
               <Button
@@ -573,19 +581,8 @@ export function CategoriesPage() {
               >
                 {t('admin.common.cancel')}
               </Button>
-              <Button
-                type="submit"
-                disabled={
-                  isSubmitting ||
-                  createMutation.isPending ||
-                  updateMutation.isPending
-                }
-              >
-                {(isSubmitting ||
-                  createMutation.isPending ||
-                  updateMutation.isPending) && (
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                )}
+              <Button type="submit" disabled={saving}>
+                {saving && <SparkSpinner size={15} />}
                 <span>{t('admin.common.save')}</span>
               </Button>
             </DialogFooter>

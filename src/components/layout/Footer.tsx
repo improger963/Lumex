@@ -21,7 +21,7 @@ export function Footer() {
   const hours = settings ? getLocalized(settings.workingHours, lang) : t('footer.hours');
   const paymentLabels = [t('footer.paymentCashShort'), t('footer.paymentTransferShort')];
 
-  const linkClass = 'relative inline-block text-lumex-stone hover:text-lumex-graphite transition-colors after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-lumex-amber after:transition-all after:duration-200 hover:after:w-full';
+  const linkClass = 'relative inline-block text-lumex-stone hover:text-lumex-graphite transition-colors after:absolute after:bottom-0 after:left-0 after:h-px after:w-0 after:bg-lumex-mint after:transition-all after:duration-200 hover:after:w-full';
 
   return (
     <footer className="no-print relative overflow-hidden border-t border-lumex-mist bg-lumex-sand text-lumex-graphite">

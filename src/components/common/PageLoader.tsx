@@ -32,7 +32,7 @@ export function PageLoader({
         </div>
       ) : (
         <div className="mb-4 flex size-12 items-center justify-center rounded-md border border-lumex-mist bg-white shadow-soft">
-          <Loader2 className="size-5 animate-spin text-lumex-amber" />
+          <Loader2 className="size-5 animate-spin text-lumex-mint-deep" />
         </div>
       )}
 
@@ -45,7 +45,7 @@ export function PageLoader({
 
       {fullScreen && (
         <div className="mt-6 h-1 w-48 overflow-hidden rounded-pill bg-lumex-sand">
-          <div className="lumex-shimmer h-full w-full rounded-pill bg-lumex-amber/60" />
+          <div className="lumex-shimmer h-full w-full rounded-pill bg-lumex-mint/60" />
         </div>
       )}
     </div>

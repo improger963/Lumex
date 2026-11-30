@@ -1,20 +1,25 @@
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   Award,
   FolderTree,
   LayoutDashboard,
+  LogOut,
   Package,
   Settings,
   ShoppingBag,
   Store,
   Ticket,
   Users,
+  type LucideIcon,
 } from 'lucide-react';
+import { useLogout } from '../../hooks/useAuth';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
 import { Sheet, SheetContent } from '../ui/sheet';
 import { Logo } from './Logo';
 
@@ -23,143 +28,228 @@ type AdminSidebarProps = {
   onMobileOpenChange: (open: boolean) => void;
 };
 
+type NavGroup = {
+  id: string;
+  labelKey: string;
+  adminOnly?: boolean;
+  items: {
+    to: string;
+    labelKey: string;
+    icon: LucideIcon;
+    end: boolean;
+    adminOnly?: boolean;
+  }[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'dashboard',
+    labelKey: 'admin.sidebar.groups.dashboard',
+    items: [
+      {
+        to: '/admin',
+        labelKey: 'admin.sidebar.dashboard',
+        icon: LayoutDashboard,
+        end: true,
+      },
+    ],
+  },
+  {
+    id: 'catalog',
+    labelKey: 'admin.sidebar.groups.catalog',
+    items: [
+      {
+        to: '/admin/products',
+        labelKey: 'admin.sidebar.products',
+        icon: Package,
+        end: false,
+      },
+      {
+        to: '/admin/categories',
+        labelKey: 'admin.sidebar.categories',
+        icon: FolderTree,
+        end: false,
+      },
+      {
+        to: '/admin/brands',
+        labelKey: 'admin.sidebar.brands',
+        icon: Award,
+        end: false,
+      },
+    ],
+  },
+  {
+    id: 'orders',
+    labelKey: 'admin.sidebar.groups.orders',
+    items: [
+      {
+        to: '/admin/orders',
+        labelKey: 'admin.sidebar.orders',
+        icon: ShoppingBag,
+        end: false,
+      },
+    ],
+  },
+  {
+    id: 'marketing',
+    labelKey: 'admin.sidebar.groups.marketing',
+    items: [
+      {
+        to: '/admin/coupons',
+        labelKey: 'admin.sidebar.coupons',
+        icon: Ticket,
+        end: false,
+      },
+    ],
+  },
+  {
+    id: 'system',
+    labelKey: 'admin.sidebar.groups.system',
+    adminOnly: true,
+    items: [
+      {
+        to: '/admin/users',
+        labelKey: 'admin.sidebar.users',
+        icon: Users,
+        end: false,
+        adminOnly: true,
+      },
+      {
+        to: '/admin/settings',
+        labelKey: 'admin.sidebar.settings',
+        icon: Settings,
+        end: false,
+        adminOnly: true,
+      },
+    ],
+  },
+];
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'L';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export function AdminSidebar({
   mobileOpen,
   onMobileOpenChange,
 }: AdminSidebarProps) {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
+  const logoutMutation = useLogout();
   const prefersReduced = useLumexReducedMotion();
 
-  const navLinks = [
-    {
-      to: '/admin',
-      label: t('admin.sidebar.dashboard'),
-      icon: LayoutDashboard,
-      end: true,
-      adminOnly: false,
-    },
-    {
-      to: '/admin/products',
-      label: t('admin.sidebar.products'),
-      icon: Package,
-      end: false,
-      adminOnly: false,
-    },
-    {
-      to: '/admin/categories',
-      label: t('admin.sidebar.categories'),
-      icon: FolderTree,
-      end: false,
-      adminOnly: false,
-    },
-    {
-      to: '/admin/brands',
-      label: t('admin.sidebar.brands'),
-      icon: Award,
-      end: false,
-      adminOnly: false,
-    },
-    {
-      to: '/admin/orders',
-      label: t('admin.sidebar.orders'),
-      icon: ShoppingBag,
-      end: false,
-      adminOnly: false,
-    },
-    {
-      to: '/admin/coupons',
-      label: t('admin.sidebar.coupons'),
-      icon: Ticket,
-      end: false,
-      adminOnly: false,
-    },
-    {
-      to: '/admin/users',
-      label: t('admin.sidebar.users'),
-      icon: Users,
-      end: false,
-      adminOnly: true,
-    },
-    {
-      to: '/admin/settings',
-      label: t('admin.sidebar.settings'),
-      icon: Settings,
-      end: false,
-      adminOnly: true,
-    },
-  ];
-
-  const visibleLinks = navLinks.filter(
-    (item) => !item.adminOnly || role === 'admin',
+  const visibleGroups = NAV_GROUPS.filter(
+    (group) => !group.adminOnly || role === 'admin',
   );
 
   const isItemActive = (to: string, end: boolean) =>
     end ? location.pathname === to : location.pathname.startsWith(to);
 
+  const roleLabel =
+    role === 'admin' ? t('admin.roleAdmin') : t('admin.roleManager');
+
+  const handleLogout = async () => {
+    await logoutMutation.mutateAsync();
+    onMobileOpenChange(false);
+    navigate('/admin/login', { replace: true });
+  };
+
   const renderSidebarContent = (isMobile: boolean) => (
-    <div className="flex h-full flex-col bg-white">
-      <div className="flex h-16 items-center justify-between border-b border-lumex-mist px-5">
-        <Link
-          to="/admin"
-          onClick={() => {
-            if (isMobile) onMobileOpenChange(false);
-          }}
-        >
-          <Logo size="sm" />
-        </Link>
-        <span className="text-caption font-medium text-lumex-stone">
-          {t('admin.panelTitle')}
-        </span>
+    <div className="flex h-full flex-col bg-lumex-white">
+      <div className="flex flex-col gap-1.5 border-b border-lumex-mist px-5 py-4">
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            to="/admin"
+            onClick={() => {
+              if (isMobile) onMobileOpenChange(false);
+            }}
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint rounded-sm"
+          >
+            <Logo size="sm" />
+          </Link>
+          <Badge
+            variant={role === 'admin' ? 'default' : 'secondary'}
+            className="text-[11px] h-5 px-2"
+          >
+            {roleLabel}
+          </Badge>
+        </div>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-        {visibleLinks.map((item) => {
-          const Icon = item.icon;
-          const active = isItemActive(item.to, item.end);
+      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t('admin.panelTitle')}>
+        {visibleGroups.map((group, groupIdx) => {
+          const items = group.items.filter(
+            (item) => !item.adminOnly || role === 'admin',
+          );
+          if (items.length === 0) return null;
+
           return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={() => {
-                if (isMobile) onMobileOpenChange(false);
-              }}
+            <div
+              key={group.id}
               className={cn(
-                'relative flex items-center gap-3 rounded-md px-3 py-2.5 text-small font-medium transition-colors whitespace-nowrap',
-                active
-                  ? 'bg-lumex-mint-soft text-lumex-graphite'
-                  : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
+                groupIdx > 0 && 'mt-4 border-t border-lumex-mist/80 pt-4',
               )}
             >
-              {active && !isMobile && (
-                <motion.span
-                  layoutId="admin-sidebar-active"
-                  transition={
-                    prefersReduced
-                      ? { duration: 0 }
-                      : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
-                  }
-                  className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-mint"
-                />
-              )}
-              {active && isMobile && (
-                <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-mint" />
-              )}
-              <Icon
-                className={cn(
-                  'size-4 shrink-0',
-                  active ? 'text-lumex-graphite' : 'text-lumex-stone',
-                )}
-              />
-              <span>{item.label}</span>
-            </NavLink>
+              <p className="mb-1.5 px-3 text-eyebrow uppercase text-lumex-silver">
+                {t(group.labelKey)}
+              </p>
+              <div className="space-y-0.5">
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isItemActive(item.to, item.end);
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => {
+                        if (isMobile) onMobileOpenChange(false);
+                      }}
+                      className={cn(
+                        'relative flex items-center gap-3 rounded-md px-3 py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
+                        active
+                          ? 'bg-lumex-mint-soft text-lumex-graphite'
+                          : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
+                      )}
+                    >
+                      {active && !isMobile && (
+                        <motion.span
+                          layoutId="admin-sidebar-active"
+                          transition={
+                            prefersReduced
+                              ? { duration: 0 }
+                              : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
+                          }
+                          className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-mint"
+                        />
+                      )}
+                      {active && isMobile && (
+                        <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-mint" />
+                      )}
+                      <Icon
+                        className={cn(
+                          'size-[18px] shrink-0',
+                          active ? 'text-lumex-mint-deep' : 'text-lumex-stone',
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span>{t(item.labelKey)}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
           );
         })}
       </nav>
 
-      <div className="border-t border-lumex-mist p-3">
+      <div className="space-y-2 border-t border-lumex-mist p-3">
         <Link
           to="/"
           onClick={() => {
@@ -167,9 +257,37 @@ export function AdminSidebar({
           }}
           className="flex items-center gap-2.5 rounded-md px-3 py-2 text-small font-medium text-lumex-stone transition-colors hover:bg-lumex-sand hover:text-lumex-graphite"
         >
-          <Store className="size-4 shrink-0" />
+          <Store className="size-[18px] shrink-0" aria-hidden="true" />
           <span>{t('admin.backToStore')}</span>
         </Link>
+
+        {user && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-lumex-mist bg-white p-2.5 shadow-soft">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft font-heading text-caption font-bold text-lumex-mint-deep">
+                {getInitials(user.name)}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-caption font-semibold text-lumex-graphite">
+                  {user.name}
+                </p>
+                <p className="truncate text-[11px] text-lumex-stone">{roleLabel}</p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => void handleLogout()}
+              disabled={logoutMutation.isPending}
+              aria-label={t('auth.logout')}
+              title={t('auth.logout')}
+              className="shrink-0 text-lumex-stone hover:text-lumex-error"
+            >
+              <LogOut className="size-4" />
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -178,13 +296,17 @@ export function AdminSidebar({
     <>
       <aside
         data-admin-chrome
-        className="hidden w-60 shrink-0 flex-col border-r border-lumex-mist bg-white lg:flex"
+        className="hidden w-[260px] shrink-0 flex-col border-r border-lumex-mist bg-lumex-white lg:flex"
       >
         {renderSidebarContent(false)}
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
-        <SheetContent side="left" className="w-64 p-0 sm:max-w-64" showCloseButton={false}>
+        <SheetContent
+          side="left"
+          className="w-[270px] p-0 sm:max-w-[270px]"
+          showCloseButton={false}
+        >
           {renderSidebarContent(true)}
         </SheetContent>
       </Sheet>

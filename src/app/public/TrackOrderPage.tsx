@@ -144,7 +144,7 @@ export function TrackOrderPage() {
         <Button
           type="submit"
           disabled={loading}
-          className="w-full bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover font-semibold"
+          className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
         >
           {loading && <Loader2 className="size-4 animate-spin mr-2" />}
           <Search className="size-4 mr-2" />
@@ -162,7 +162,7 @@ export function TrackOrderPage() {
               </p>
             </div>
             <div className="inline-flex items-center gap-2 rounded-full border border-lumex-mist px-4 py-1 text-small font-medium uppercase tracking-wide text-lumex-graphite">
-              <span className={`size-2.5 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-amber'}`} />
+              <span className={`size-2.5 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-mint'}`} />
               <span>
                 {ORDER_STATUSES[order.status]
                   ? getLocalized(ORDER_STATUSES[order.status].label, lang)
@@ -184,7 +184,7 @@ export function TrackOrderPage() {
             <div className="relative py-4">
               <div className="absolute top-1/2 left-8 right-8 h-1 -translate-y-1/2 bg-lumex-mist hidden sm:block" />
               <div
-                className="absolute top-1/2 left-8 h-1 -translate-y-1/2 bg-lumex-amber transition-all duration-500 hidden sm:block"
+                className="absolute top-1/2 left-8 h-1 -translate-y-1/2 bg-lumex-mint transition-all duration-500 hidden sm:block"
                 style={{ width: `${(currentStepIdx / (STEPS.length - 1)) * 100}%` }}
               />
 
@@ -196,7 +196,7 @@ export function TrackOrderPage() {
 
                   return (
                     <div key={step.status} className="flex sm:flex-col items-center gap-4 sm:gap-2 text-left sm:text-center">
-                      <div className={`flex size-12 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${isDone ? 'border-lumex-amber bg-lumex-amber text-lumex-graphite' : 'border-lumex-mist bg-white text-lumex-stone'}`}>
+                      <div className={`flex size-12 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${isDone ? 'border-lumex-mint bg-lumex-mint text-lumex-graphite' : 'border-lumex-mist bg-white text-lumex-stone'}`}>
                         <Icon className="size-6" />
                       </div>
                       <div className="space-y-0.5">

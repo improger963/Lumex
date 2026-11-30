@@ -20,7 +20,7 @@ export const SparkSpinner: React.FC<SparkSpinnerProps> = ({
       viewBox="0 0 24 24"
       fill="currentColor"
       className={cn(
-        'inline-block text-lumex-amber shrink-0',
+        'inline-block text-lumex-mint-deep shrink-0',
         !prefersReduced && 'animate-spin',
         className,
       )}

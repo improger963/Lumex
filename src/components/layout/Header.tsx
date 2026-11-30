@@ -145,7 +145,7 @@ export function Header() {
                 {active && <Spark size={10} animated />}
                 {item.label}
                 {!active && (
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 w-0 rounded-pill bg-lumex-amber/70 transition-all duration-200 group-hover:w-full" />
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 w-0 rounded-pill bg-lumex-mint/70 transition-all duration-200 group-hover:w-full" />
                 )}
                 {active && (
                   <motion.span
@@ -155,7 +155,7 @@ export function Header() {
                         ? { duration: 0 }
                         : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
                     }
-                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-pill bg-lumex-amber"
+                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-pill bg-lumex-mint"
                   />
                 )}
               </NavLink>
@@ -263,7 +263,7 @@ export function Header() {
             aria-label={t('nav.cart')}
             className={cn(
               'relative inline-flex h-9 items-center gap-2 rounded-md border border-lumex-mist bg-white px-3 text-small font-medium text-lumex-graphite shadow-soft transition-colors duration-200 hover:bg-lumex-sand whitespace-nowrap shrink-0',
-              cartBump && 'border-lumex-amber bg-lumex-amber-soft/50',
+              cartBump && 'border-lumex-mint bg-lumex-mint-soft/50',
             )}
           >
             <ShoppingCart className="size-4 text-lumex-graphite" />
@@ -285,8 +285,8 @@ export function Header() {
               className={cn(
                 'inline-flex min-w-5 items-center justify-center rounded-pill px-1.5 py-0.5 font-mono text-caption font-medium tabular-nums transition-colors duration-300',
                 cartBump
-                  ? 'bg-lumex-amber text-lumex-graphite'
-                  : 'border border-lumex-amber/40 bg-lumex-amber-soft text-lumex-graphite',
+                  ? 'bg-lumex-mint text-lumex-graphite'
+                  : 'border border-lumex-mint/40 bg-lumex-mint-soft text-lumex-graphite',
               )}
             >
               {cartCount}
@@ -336,7 +336,7 @@ export function Header() {
                         cn(
                           'rounded-md px-3 py-2 text-small font-medium transition-colors flex items-center gap-2',
                           isActive
-                            ? 'bg-lumex-amber-soft text-lumex-graphite font-semibold'
+                            ? 'bg-lumex-mint-soft text-lumex-graphite font-semibold'
                             : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
                         )
                       }
@@ -352,7 +352,7 @@ export function Header() {
                       cn(
                         'rounded-md px-3 py-2 text-small font-medium transition-colors',
                         isActive
-                          ? 'bg-lumex-amber-soft text-lumex-graphite font-semibold'
+                          ? 'bg-lumex-mint-soft text-lumex-graphite font-semibold'
                           : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
                       )
                     }

@@ -4,13 +4,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { ErrorState } from '../../components/common/ErrorState';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
@@ -21,7 +23,6 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
 import {
   useAdminCreateBrand,
   useAdminDeleteBrand,
@@ -168,12 +169,12 @@ export function BrandsPage() {
           const b = row.original;
           return (
             <div className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-lumex-mist bg-lumex-sand font-heading text-small font-bold text-lumex-stone">
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-lumex-mist bg-lumex-mint-soft font-heading text-small font-bold text-lumex-mint-deep">
                 {b.logo ? (
                   <img
                     src={b.logo}
                     alt={b.name}
-                    className="size-full object-contain p-1"
+                    className="size-full bg-white object-contain p-1"
                   />
                 ) : (
                   b.name.slice(0, 2).toUpperCase()
@@ -198,7 +199,7 @@ export function BrandsPage() {
         header: t('admin.products.title'),
         meta: { align: 'center' },
         cell: ({ row }) => (
-          <Badge variant="secondary" className="font-mono">
+          <Badge variant="secondary" className="bg-lumex-sand font-mono text-lumex-stone">
             {t('admin.brands.productsCount', {
               count: productCounts.get(row.original.id) ?? 0,
             })}
@@ -228,7 +229,7 @@ export function BrandsPage() {
                 size="icon-sm"
                 onClick={() => setDeleteTarget(b)}
                 aria-label={t('admin.common.delete')}
-                className="text-lumex-error hover:bg-lumex-error/10"
+                className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -247,6 +248,7 @@ export function BrandsPage() {
   const deleteProductsCount = deleteTarget
     ? (productCounts.get(deleteTarget.id) ?? 0)
     : 0;
+  const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   return (
     <div className="space-y-5">
@@ -267,7 +269,7 @@ export function BrandsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('admin.brands.searchPlaceholder')}
-          className="bg-white pl-9"
+          className="h-10 bg-white pl-9"
         />
       </div>
 
@@ -299,80 +301,72 @@ export function BrandsPage() {
           </DialogHeader>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="brand-name">
-                {t('admin.brands.name')}
-                <span className="ml-0.5 text-lumex-error">*</span>
-              </Label>
+            <FieldWrapper
+              htmlFor="brand-name"
+              label={t('admin.brands.name')}
+              error={errors.name?.message ? t(errors.name.message) : undefined}
+              required
+            >
               <Input id="brand-name" {...register('name')} />
-              {errors.name?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.name.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="brand-slug">
-                {t('admin.brands.slug')}
-                <span className="ml-0.5 text-lumex-error">*</span>
-              </Label>
+            <FieldWrapper
+              htmlFor="brand-slug"
+              label={t('admin.brands.slug')}
+              error={errors.slug?.message ? t(errors.slug.message) : undefined}
+              required
+            >
               <Input
                 id="brand-slug"
                 {...register('slug', { onChange: () => setSlugManual(true) })}
                 className="font-mono"
               />
-              {errors.slug?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.slug.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-2">
-              <Label htmlFor="brand-logo">{t('admin.brands.logo')}</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="brand-logo"
-                  placeholder="https://..."
-                  {...register('logo')}
-                />
-                <input
-                  ref={logoInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(e) => {
-                    handleLogoFile(e.target.files?.[0]);
-                    e.target.value = '';
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => logoInputRef.current?.click()}
-                  className="shrink-0"
-                >
-                  <Upload className="size-4" />
-                  <span>{t('admin.brands.uploadLogo')}</span>
-                </Button>
-              </div>
-              {logoVal && (
-                <div className="flex size-16 items-center justify-center overflow-hidden rounded-md border border-lumex-mist bg-lumex-sand p-1.5">
-                  <img
-                    src={logoVal}
-                    alt="Brand logo preview"
-                    className="size-full object-contain"
+            <FieldWrapper
+              htmlFor="brand-logo"
+              label={t('admin.brands.logo')}
+              error={errors.logo?.message ? t(errors.logo.message) : undefined}
+            >
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <Input
+                    id="brand-logo"
+                    placeholder="https://..."
+                    {...register('logo')}
                   />
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={(e) => {
+                      handleLogoFile(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => logoInputRef.current?.click()}
+                    className="h-11 shrink-0"
+                  >
+                    <Upload className="size-4" />
+                    <span>{t('admin.brands.uploadLogo')}</span>
+                  </Button>
                 </div>
-              )}
-              {errors.logo?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.logo.message)}
-                </p>
-              )}
-            </div>
+                {logoVal && (
+                  <div className="flex size-16 items-center justify-center overflow-hidden rounded-md border border-lumex-mist bg-lumex-sand p-1.5">
+                    <img
+                      src={logoVal}
+                      alt="Brand logo preview"
+                      className="size-full object-contain"
+                    />
+                  </div>
+                )}
+              </div>
+            </FieldWrapper>
 
             <DialogFooter>
               <Button
@@ -382,19 +376,8 @@ export function BrandsPage() {
               >
                 {t('admin.common.cancel')}
               </Button>
-              <Button
-                type="submit"
-                disabled={
-                  isSubmitting ||
-                  createMutation.isPending ||
-                  updateMutation.isPending
-                }
-              >
-                {(isSubmitting ||
-                  createMutation.isPending ||
-                  updateMutation.isPending) && (
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                )}
+              <Button type="submit" disabled={saving}>
+                {saving && <SparkSpinner size={15} />}
                 <span>{t('admin.common.save')}</span>
               </Button>
             </DialogFooter>

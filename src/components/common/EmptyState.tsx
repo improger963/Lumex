@@ -39,7 +39,7 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
         />
         <path
           d="M40 33L41.8 38.2L47 40L41.8 41.8L40 47L38.2 41.8L33 40L38.2 38.2L40 33Z"
-          fill="#E8A33D"
+          fill="#6BAF6B"
         />
       </svg>
       <h2 className="font-heading text-base font-semibold text-lumex-graphite">

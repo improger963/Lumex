@@ -4,13 +4,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { ErrorState } from '../../components/common/ErrorState';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
@@ -30,7 +32,7 @@ import {
   useAdminDeleteCoupon,
   useAdminUpdateCoupon,
 } from '../../features/admin';
-import { formatAmd, formatShortDate } from '../../lib/utils';
+import { cn, formatAmd, formatShortDate } from '../../lib/utils';
 import { couponFormSchema, type CouponFormValues } from '../../lib/validation';
 import { ApiError, type Coupon, type Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -47,6 +49,7 @@ export function CouponsPage() {
   const deleteMutation = useAdminDeleteCoupon();
 
   const [search, setSearch] = useState('');
+  const [activeOnly, setActiveOnly] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Coupon | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Coupon | null>(null);
@@ -110,10 +113,21 @@ export function CouponsPage() {
 
   const filteredCoupons = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = couponsQuery.data ?? [];
-    if (!q) return list;
-    return list.filter((c) => c.code.toLowerCase().includes(q));
-  }, [couponsQuery.data, search]);
+    return (couponsQuery.data ?? []).filter((c) => {
+      if (activeOnly && !c.active) return false;
+      if (q && !c.code.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [couponsQuery.data, search, activeOnly]);
+
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success(t('admin.coupons.copiedToast', { code }));
+    } catch {
+      toast.success(t('admin.coupons.copiedToast', { code }));
+    }
+  };
 
   const handleToggleActive = async (coupon: Coupon) => {
     try {
@@ -168,6 +182,7 @@ export function CouponsPage() {
   };
 
   const usageMap = usageQuery.data ?? {};
+  const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   const columns = useMemo<ColumnDef<Coupon, unknown>[]>(
     () => [
@@ -175,16 +190,31 @@ export function CouponsPage() {
         id: 'code',
         header: t('admin.coupons.columns.code'),
         cell: ({ row }) => (
-          <span className="font-mono font-bold text-lumex-graphite">
-            {row.original.code}
-          </span>
+          <button
+            type="button"
+            onClick={() => void handleCopyCode(row.original.code)}
+            className="group inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 font-mono font-bold text-lumex-graphite transition-colors hover:bg-lumex-mint-soft hover:text-lumex-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+          >
+            <span>{row.original.code}</span>
+            <Copy
+              className="size-3.5 text-lumex-stone opacity-60 transition-opacity group-hover:text-lumex-mint-deep group-hover:opacity-100"
+              aria-hidden="true"
+            />
+          </button>
         ),
       },
       {
         id: 'type',
         header: t('admin.coupons.columns.type'),
         cell: ({ row }) => (
-          <Badge variant="outline">
+          <Badge
+            variant="secondary"
+            className={cn(
+              row.original.type === 'percent'
+                ? 'bg-lumex-mint-soft text-lumex-mint-deep'
+                : 'bg-lumex-sand text-lumex-stone',
+            )}
+          >
             {row.original.type === 'percent'
               ? t('admin.coupons.types.percent')
               : t('admin.coupons.types.fixed')}
@@ -230,11 +260,18 @@ export function CouponsPage() {
         id: 'usage',
         header: t('admin.coupons.columns.usage'),
         meta: { align: 'center' },
-        cell: ({ row }) => (
-          <Badge variant="secondary" className="font-mono">
-            {usageMap[row.original.code.toUpperCase()] ?? 0}
-          </Badge>
-        ),
+        cell: ({ row }) => {
+          const count = usageMap[row.original.code.toUpperCase()] ?? 0;
+          return (
+            <Badge
+              variant="secondary"
+              title={t('admin.coupons.usageTooltip', { count })}
+              className="bg-lumex-sand font-mono text-lumex-stone"
+            >
+              {count}
+            </Badge>
+          );
+        },
       },
       {
         id: 'active',
@@ -271,7 +308,7 @@ export function CouponsPage() {
               size="icon-sm"
               onClick={() => setDeleteTarget(row.original)}
               aria-label={t('admin.common.delete')}
-              className="text-lumex-error hover:bg-lumex-error/10"
+              className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
             >
               <Trash2 className="size-4" />
             </Button>
@@ -299,14 +336,23 @@ export function CouponsPage() {
         }
       />
 
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('admin.coupons.searchPlaceholder')}
-          className="bg-white pl-9"
-        />
+      <div className="flex flex-col gap-3 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('admin.coupons.searchPlaceholder')}
+            className="h-10 pl-9"
+          />
+        </div>
+        <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-lumex-graphite">
+          <Switch
+            checked={activeOnly}
+            onCheckedChange={(val) => setActiveOnly(Boolean(val))}
+          />
+          <span>{t('admin.coupons.filterActiveOnly')}</span>
+        </label>
       </div>
 
       <DataTable
@@ -336,11 +382,12 @@ export function CouponsPage() {
           </DialogHeader>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="coupon-code">
-                {t('admin.coupons.codeLabel')}
-                <span className="ml-0.5 text-lumex-error">*</span>
-              </Label>
+            <FieldWrapper
+              htmlFor="coupon-code"
+              label={t('admin.coupons.codeLabel')}
+              error={errors.code?.message ? t(errors.code.message) : undefined}
+              required
+            >
               <Input
                 id="coupon-code"
                 {...register('code', {
@@ -350,51 +397,59 @@ export function CouponsPage() {
                 })}
                 className="font-mono uppercase"
               />
-              {errors.code?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.code.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
+
+            <FieldWrapper label={t('admin.coupons.typeLabel')}>
+              <div className="grid grid-cols-2 gap-2">
+                {(['percent', 'fixed'] as const).map((optionType) => {
+                  const selected = watch('type') === optionType;
+                  return (
+                    <label
+                      key={optionType}
+                      className={cn(
+                        'flex cursor-pointer items-center justify-center rounded-md border px-3 py-2 text-small font-medium transition-colors',
+                        selected
+                          ? 'border-lumex-mint bg-lumex-mint-soft text-lumex-mint-deep'
+                          : 'border-lumex-mist bg-white text-lumex-graphite hover:bg-lumex-sand/60',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        value={optionType}
+                        {...register('type')}
+                        className="sr-only"
+                      />
+                      <span>
+                        {optionType === 'percent'
+                          ? t('admin.coupons.types.percent')
+                          : t('admin.coupons.types.fixed')}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </FieldWrapper>
+
+            <FieldWrapper
+              htmlFor="coupon-value"
+              label={t('admin.coupons.valueLabel')}
+              error={errors.value?.message ? t(errors.value.message) : undefined}
+              required
+            >
+              <Input
+                id="coupon-value"
+                type="number"
+                min={1}
+                {...register('value', { valueAsNumber: true })}
+                className="font-mono"
+              />
+            </FieldWrapper>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="coupon-type">{t('admin.coupons.typeLabel')}</Label>
-                <select
-                  id="coupon-type"
-                  {...register('type')}
-                  className="h-9 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
-                >
-                  <option value="percent">{t('admin.coupons.types.percent')}</option>
-                  <option value="fixed">{t('admin.coupons.types.fixed')}</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="coupon-value">
-                  {t('admin.coupons.valueLabel')}
-                  <span className="ml-0.5 text-lumex-error">*</span>
-                </Label>
-                <Input
-                  id="coupon-value"
-                  type="number"
-                  min={1}
-                  {...register('value', { valueAsNumber: true })}
-                  className="font-mono"
-                />
-                {errors.value?.message && (
-                  <p className="text-caption text-lumex-error">
-                    {t(errors.value.message)}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="coupon-min">
-                  {t('admin.coupons.minSubtotalLabel')}
-                </Label>
+              <FieldWrapper
+                htmlFor="coupon-min"
+                label={t('admin.coupons.minSubtotalLabel')}
+              >
                 <Input
                   id="coupon-min"
                   type="number"
@@ -407,18 +462,18 @@ export function CouponsPage() {
                   })}
                   className="font-mono"
                 />
-              </div>
+              </FieldWrapper>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="coupon-expires">
-                  {t('admin.coupons.expiresAtLabel')}
-                </Label>
+              <FieldWrapper
+                htmlFor="coupon-expires"
+                label={t('admin.coupons.expiresAtLabel')}
+              >
                 <Input
                   id="coupon-expires"
                   type="date"
                   {...register('expiresAt')}
                 />
-              </div>
+              </FieldWrapper>
             </div>
 
             <div className="flex items-center justify-between rounded-lg border border-lumex-mist bg-lumex-sand/40 p-3">
@@ -440,19 +495,8 @@ export function CouponsPage() {
               >
                 {t('admin.common.cancel')}
               </Button>
-              <Button
-                type="submit"
-                disabled={
-                  isSubmitting ||
-                  createMutation.isPending ||
-                  updateMutation.isPending
-                }
-              >
-                {(isSubmitting ||
-                  createMutation.isPending ||
-                  updateMutation.isPending) && (
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                )}
+              <Button type="submit" disabled={saving}>
+                {saving && <SparkSpinner size={15} />}
                 <span>{t('admin.common.save')}</span>
               </Button>
             </DialogFooter>

@@ -3,11 +3,12 @@ import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { PasswordStrengthHint } from '../../components/auth/PasswordStrengthHint';
-import { PageTransition } from '../../components/common/PageTransition';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { GrainOverlay } from '../../components/common/GrainOverlay';
 import { Logo } from '../../components/layout/Logo';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -106,135 +107,127 @@ export function RegisterPage() {
   };
 
   return (
-    <PageTransition className="flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center bg-lumex-sand px-4 py-10 sm:px-6">
-      <div className="w-full max-w-md space-y-4">
+    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center bg-lumex-sand px-4 py-12 sm:px-6">
+      <GrainOverlay />
+
+      <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
-          <Link to="/" aria-label={t('common.brandName')}>
+          <Link
+            to="/"
+            aria-label={t('common.brandName')}
+            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+          >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="border-lumex-mist bg-white shadow-card">
-          <CardHeader className="space-y-1 text-center">
+        <Card className="rounded-xl border-lumex-mist bg-white shadow-card">
+          <CardHeader className="space-y-1.5 p-6 pb-2 text-center sm:p-8 sm:pb-2">
             <CardTitle>
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-heading text-2xl font-bold text-lumex-graphite outline-none"
+                className="font-heading text-h2 font-bold text-lumex-graphite outline-none"
               >
                 {t('auth.register.title')}
               </h1>
             </CardTitle>
-            <CardDescription className="text-small text-lumex-stone">
+            <CardDescription className="text-lead text-lumex-stone">
               {t('auth.register.subtitle')}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-6 pt-4 sm:p-8 sm:pt-4">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
               {errors.root?.message && (
                 <Alert
                   variant="destructive"
                   className="border-lumex-error/30 bg-lumex-error/10 text-lumex-error"
                 >
-                  <AlertCircle className="size-4" />
+                  <AlertCircle className="size-4" aria-hidden="true" />
                   <AlertDescription className="text-small text-lumex-error">
                     {errors.root.message}
                   </AlertDescription>
                 </Alert>
               )}
 
-              <div className="space-y-1.5">
-                <Label htmlFor="reg-name">{t('auth.register.name')}</Label>
+              <FieldWrapper
+                htmlFor="reg-name"
+                label={t('auth.register.name')}
+                error={errors.name?.message ? t(errors.name.message) : undefined}
+              >
                 <Input
                   id="reg-name"
                   autoComplete="name"
                   aria-invalid={Boolean(errors.name)}
-                  aria-describedby={errors.name ? 'reg-name-error' : undefined}
                   {...register('name')}
                 />
-                {errors.name?.message && (
-                  <p id="reg-name-error" className="text-caption text-lumex-error">
-                    {t(errors.name.message)}
-                  </p>
-                )}
-              </div>
+              </FieldWrapper>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="reg-email">{t('auth.register.email')}</Label>
+              <FieldWrapper
+                htmlFor="reg-email"
+                label={t('auth.register.email')}
+                error={errors.email?.message ? t(errors.email.message) : undefined}
+              >
                 <Input
                   id="reg-email"
                   type="email"
                   autoComplete="email"
                   aria-invalid={Boolean(errors.email)}
-                  aria-describedby={errors.email ? 'reg-email-error' : undefined}
                   {...register('email')}
                 />
-                {errors.email?.message && (
-                  <p id="reg-email-error" className="text-caption text-lumex-error">
-                    {t(errors.email.message)}
-                  </p>
-                )}
-              </div>
+              </FieldWrapper>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="reg-phone">{t('auth.register.phone')}</Label>
+              <FieldWrapper
+                htmlFor="reg-phone"
+                label={t('auth.register.phone')}
+                error={errors.phone?.message ? t(errors.phone.message) : undefined}
+              >
                 <Input
                   id="reg-phone"
                   inputMode="tel"
                   autoComplete="tel"
                   placeholder="+37493123456"
                   aria-invalid={Boolean(errors.phone)}
-                  aria-describedby={errors.phone ? 'reg-phone-error' : undefined}
                   {...register('phone')}
                 />
-                {errors.phone?.message && (
-                  <p id="reg-phone-error" className="text-caption text-lumex-error">
-                    {t(errors.phone.message)}
-                  </p>
-                )}
-              </div>
+              </FieldWrapper>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="reg-password">{t('auth.register.password')}</Label>
+              <FieldWrapper
+                htmlFor="reg-password"
+                label={t('auth.register.password')}
+                error={
+                  errors.password?.message ? t(errors.password.message) : undefined
+                }
+              >
                 <PasswordInput
                   id="reg-password"
                   autoComplete="new-password"
                   aria-invalid={Boolean(errors.password)}
-                  aria-describedby={
-                    errors.password
-                      ? 'reg-password-error reg-password-hint'
-                      : 'reg-password-hint'
-                  }
+                  aria-describedby="reg-password-hint"
                   {...register('password')}
                 />
                 <PasswordStrengthHint
                   id="reg-password-hint"
                   password={passwordValue}
                 />
-                {errors.password?.message && (
-                  <p id="reg-password-error" className="text-caption text-lumex-error">
-                    {t(errors.password.message)}
-                  </p>
-                )}
-              </div>
+              </FieldWrapper>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="reg-confirm">{t('auth.register.confirm')}</Label>
+              <FieldWrapper
+                htmlFor="reg-confirm"
+                label={t('auth.register.confirm')}
+                error={
+                  errors.confirmPassword?.message
+                    ? t(errors.confirmPassword.message)
+                    : undefined
+                }
+              >
                 <PasswordInput
                   id="reg-confirm"
                   autoComplete="new-password"
                   aria-invalid={Boolean(errors.confirmPassword)}
-                  aria-describedby={
-                    errors.confirmPassword ? 'reg-confirm-error' : undefined
-                  }
                   {...register('confirmPassword')}
                 />
-                {errors.confirmPassword?.message && (
-                  <p id="reg-confirm-error" className="text-caption text-lumex-error">
-                    {t(errors.confirmPassword.message)}
-                  </p>
-                )}
-              </div>
+              </FieldWrapper>
 
               <div className="space-y-1.5">
                 <div className="flex items-start gap-2.5">
@@ -258,19 +251,23 @@ export function RegisterPage() {
                   />
                   <Label
                     htmlFor="reg-terms"
-                    className="text-small font-normal leading-snug text-lumex-stone"
+                    className="text-small leading-snug font-normal text-lumex-stone"
                   >
                     <span>{t('auth.register.terms')} — </span>
                     <Link
                       to="/legal/terms"
-                      className="font-medium text-lumex-graphite underline decoration-lumex-amber underline-offset-4 hover:text-lumex-stone"
+                      className="font-medium text-lumex-mint-deep underline-offset-4 hover:underline"
                     >
                       {t('auth.register.termsLink')}
                     </Link>
                   </Label>
                 </div>
                 {errors.acceptTerms?.message && (
-                  <p id="reg-terms-error" className="text-caption text-lumex-error">
+                  <p
+                    id="reg-terms-error"
+                    role="alert"
+                    className="text-small text-lumex-error"
+                  >
                     {t(errors.acceptTerms.message)}
                   </p>
                 )}
@@ -278,16 +275,14 @@ export function RegisterPage() {
 
               <Button
                 type="submit"
+                size="lg"
                 className="w-full"
-                disabled={registerMutation.isPending}
+                loading={registerMutation.isPending}
               >
-                {registerMutation.isPending && (
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                )}
                 <span>{t('auth.register.submit')}</span>
               </Button>
 
-              <p className="text-center text-small text-lumex-stone">
+              <p className="pt-1 text-center text-small text-lumex-stone">
                 {t('auth.register.haveAccount')}{' '}
                 <Link
                   to={
@@ -295,7 +290,7 @@ export function RegisterPage() {
                       ? `/login?next=${encodeURIComponent(nextPath)}`
                       : '/login'
                   }
-                  className="font-semibold text-lumex-graphite underline decoration-lumex-amber underline-offset-4 hover:text-lumex-stone"
+                  className="font-semibold text-lumex-mint-deep underline-offset-4 hover:underline"
                 >
                   {t('nav.login')}
                 </Link>
@@ -304,6 +299,6 @@ export function RegisterPage() {
           </CardContent>
         </Card>
       </div>
-    </PageTransition>
+    </div>
   );
 }

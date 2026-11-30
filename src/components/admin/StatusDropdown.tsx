@@ -1,0 +1,96 @@
+import { Check, ChevronDown } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { ORDER_STATUSES, ORDER_TRANSITIONS } from '../../lib/constants';
+import { cn, getLocalized } from '../../lib/utils';
+import type { Locale, OrderStatus } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
+import { StatusBadge } from './StatusBadge';
+
+type StatusDropdownProps = {
+  status: OrderStatus;
+  onSelect: (nextStatus: OrderStatus) => void;
+  disabled?: boolean;
+};
+
+const ALL_STATUSES: OrderStatus[] = [
+  'new',
+  'confirmed',
+  'shipped',
+  'delivered',
+  'cancelled',
+];
+
+export function StatusDropdown({
+  status,
+  onSelect,
+  disabled = false,
+}: StatusDropdownProps) {
+  const { t } = useTranslation();
+  const lang = useUiStore((s) => s.lang) as Locale;
+  const allowedNext = ORDER_TRANSITIONS[status] ?? [];
+
+  if (disabled || allowedNext.length === 0) {
+    return <StatusBadge status={status} dot />;
+  }
+
+  return (
+    <div data-stop-row-click>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <button
+              type="button"
+              data-stop-row-click
+              className="group inline-flex items-center gap-1 rounded-pill pr-1 transition-colors hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+              aria-label={t('admin.orders.detail.changeStatus')}
+            />
+          }
+        >
+          <StatusBadge status={status} dot />
+          <ChevronDown className="size-3.5 text-lumex-stone transition-transform group-data-[state=open]:rotate-180" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-48">
+          {ALL_STATUSES.map((candidate) => {
+            const isCurrent = candidate === status;
+            const isAllowed = allowedNext.includes(candidate);
+            const label = getLocalized(ORDER_STATUSES[candidate].label, lang);
+
+            return (
+              <DropdownMenuItem
+                key={candidate}
+                disabled={isCurrent || !isAllowed}
+                title={
+                  isCurrent
+                    ? undefined
+                    : !isAllowed
+                      ? t('admin.orders.invalidTransition')
+                      : undefined
+                }
+                onClick={() => {
+                  if (isAllowed && !isCurrent) {
+                    onSelect(candidate);
+                  }
+                }}
+                className={cn(
+                  'justify-between',
+                  !isAllowed && !isCurrent && 'opacity-45',
+                )}
+              >
+                <span className="truncate">{label}</span>
+                {isCurrent && (
+                  <Check className="size-3.5 shrink-0 text-lumex-mint-deep" />
+                )}
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}

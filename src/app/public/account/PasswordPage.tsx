@@ -1,11 +1,11 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PasswordInput } from '../../../components/auth/PasswordInput';
 import { PasswordStrengthHint } from '../../../components/auth/PasswordStrengthHint';
-import { PageTransition } from '../../../components/common/PageTransition';
+import { FieldWrapper } from '../../../components/common/FieldWrapper';
+import { LineAccent } from '../../../components/common/LineAccent';
 import { Button } from '../../../components/ui/button';
 import {
   Card,
@@ -14,7 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card';
-import { Label } from '../../../components/ui/label';
 import { useChangePassword } from '../../../hooks/useAuth';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { usePageSeo } from '../../../lib/seo';
@@ -74,99 +73,98 @@ export function PasswordPage() {
   };
 
   return (
-    <PageTransition>
-      <Card className="border-lumex-mist bg-white shadow-soft">
-        <CardHeader>
+    <div className="max-w-[560px]">
+      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+        <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
           <CardTitle>
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-heading text-xl font-bold text-lumex-graphite outline-none"
+              className="font-heading text-h3 font-bold text-lumex-graphite outline-none"
             >
               {t('account.password.title')}
             </h1>
           </CardTitle>
+          <LineAccent animate={false} />
           <CardDescription className="text-small text-lumex-stone">
             {t('account.password.subtitle')}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-6 pt-4 md:p-8 md:pt-4">
           <form
             onSubmit={handleSubmit(onSubmit)}
-            className="max-w-md space-y-4"
+            className="space-y-4"
             noValidate
           >
-            <div className="space-y-1.5">
-              <Label htmlFor="pw-current">{t('account.password.current')}</Label>
+            <FieldWrapper
+              htmlFor="pw-current"
+              label={t('account.password.current')}
+              error={
+                errors.currentPassword?.message
+                  ? t(errors.currentPassword.message)
+                  : undefined
+              }
+            >
               <PasswordInput
                 id="pw-current"
                 autoComplete="current-password"
                 aria-invalid={Boolean(errors.currentPassword)}
-                aria-describedby={
-                  errors.currentPassword ? 'pw-current-error' : undefined
-                }
                 {...register('currentPassword')}
               />
-              {errors.currentPassword?.message && (
-                <p id="pw-current-error" className="text-caption text-lumex-error">
-                  {t(errors.currentPassword.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="pw-new">{t('account.password.new')}</Label>
+            <FieldWrapper
+              htmlFor="pw-new"
+              label={t('account.password.new')}
+              error={
+                errors.newPassword?.message
+                  ? t(errors.newPassword.message)
+                  : undefined
+              }
+            >
               <PasswordInput
                 id="pw-new"
                 autoComplete="new-password"
                 aria-invalid={Boolean(errors.newPassword)}
-                aria-describedby={
-                  errors.newPassword
-                    ? 'pw-new-error pw-new-hint'
-                    : 'pw-new-hint'
-                }
+                aria-describedby="pw-new-hint"
                 {...register('newPassword')}
               />
               <PasswordStrengthHint id="pw-new-hint" password={newPasswordValue} />
-              {errors.newPassword?.message && (
-                <p id="pw-new-error" className="text-caption text-lumex-error">
-                  {t(errors.newPassword.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="pw-confirm">{t('account.password.confirm')}</Label>
+            <FieldWrapper
+              htmlFor="pw-confirm"
+              label={t('account.password.confirm')}
+              error={
+                errors.confirmPassword?.message
+                  ? t(errors.confirmPassword.message)
+                  : undefined
+              }
+            >
               <PasswordInput
                 id="pw-confirm"
                 autoComplete="new-password"
                 aria-invalid={Boolean(errors.confirmPassword)}
-                aria-describedby={
-                  errors.confirmPassword ? 'pw-confirm-error' : undefined
-                }
                 {...register('confirmPassword')}
               />
-              {errors.confirmPassword?.message && (
-                <p id="pw-confirm-error" className="text-caption text-lumex-error">
-                  {t(errors.confirmPassword.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
-            <div className="pt-2">
+            <div className="space-y-3 pt-2">
               <Button
                 type="submit"
-                disabled={changePasswordMutation.isPending}
+                size="lg"
+                className="w-full"
+                loading={changePasswordMutation.isPending}
               >
-                {changePasswordMutation.isPending && (
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                )}
                 <span>{t('account.password.submit')}</span>
               </Button>
+              <p className="text-caption text-lumex-stone">
+                {t('account.password.sessionsNote')}
+              </p>
             </div>
           </form>
         </CardContent>
       </Card>
-    </PageTransition>
+    </div>
   );
 }

@@ -81,28 +81,36 @@ export const ORDER_STATUSES: Record<OrderStatus, OrderStatusConfig> = {
   new: {
     value: 'new',
     label: { hy: 'Նոր պատվեր', ru: 'Новый заказ' },
-    colorClass: 'bg-lumex-info/15 text-lumex-graphite border-lumex-info/35',
+    colorClass: 'bg-lumex-mint-soft text-lumex-mint-deep border-lumex-mint/35',
   },
   confirmed: {
     value: 'confirmed',
     label: { hy: 'Հաստատված', ru: 'Подтверждён' },
-    colorClass: 'bg-lumex-amber-soft text-lumex-graphite border-lumex-amber/40',
+    colorClass: 'bg-lumex-info/15 text-[#255975] border-lumex-info/35',
   },
   shipped: {
     value: 'shipped',
     label: { hy: 'Ուղարկված', ru: 'Отправлен' },
-    colorClass: 'bg-lumex-sand text-lumex-graphite border-lumex-mist',
+    colorClass: 'bg-lumex-warning/15 text-[#924D03] border-lumex-warning/35',
   },
   delivered: {
     value: 'delivered',
     label: { hy: 'Առաքված', ru: 'Доставлен' },
-    colorClass: 'bg-lumex-success/15 text-lumex-graphite border-lumex-success/35',
+    colorClass: 'bg-lumex-success/15 text-[#2E6B49] border-lumex-success/35',
   },
   cancelled: {
     value: 'cancelled',
     label: { hy: 'Չեղարկված', ru: 'Отменён' },
     colorClass: 'bg-lumex-error/15 text-[#8A2B22] border-lumex-error/35',
   },
+};
+
+export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  new: ['confirmed', 'cancelled'],
+  confirmed: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
 };
 
 export const PAYMENT_METHODS: {

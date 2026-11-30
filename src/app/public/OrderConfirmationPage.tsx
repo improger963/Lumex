@@ -112,7 +112,7 @@ export function OrderConfirmationPage() {
             />
             {phoneError && <p className="text-caption text-lumex-error">{phoneError}</p>}
           </div>
-          <Button type="submit" className="w-full bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover font-semibold">
+          <Button type="submit" className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold">
             {t('order.confirmation.phoneSubmit')}
           </Button>
         </form>
@@ -123,7 +123,7 @@ export function OrderConfirmationPage() {
   if (loading) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-lumex-amber-hover" />
+        <Loader2 className="size-8 animate-spin text-lumex-mint-deep" />
       </div>
     );
   }
@@ -147,7 +147,7 @@ export function OrderConfirmationPage() {
       </div>
 
       <div className="rounded-lg border border-lumex-mist bg-white p-8 shadow-soft print:border-none print:p-0 print:shadow-none text-center space-y-6">
-        <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-lumex-amber-soft text-lumex-graphite">
+        <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
           <CheckCircle2 className="size-12" />
         </div>
 
@@ -161,18 +161,18 @@ export function OrderConfirmationPage() {
         </div>
 
         <div className="inline-flex items-center gap-2 rounded-full border border-lumex-mist px-4 py-1 text-small font-medium uppercase tracking-wide text-lumex-graphite">
-          <span className={`size-2.5 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-amber'}`} />
+          <span className={`size-2.5 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-mint'}`} />
           <span>{getLocalized(statusConfig.label, lang)}</span>
         </div>
 
         {user && (
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-md border border-lumex-amber/40 bg-lumex-amber-soft/50 px-4 py-3 text-left text-small">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-md border border-lumex-mint/40 bg-lumex-mint-soft/50 px-4 py-3 text-left text-small">
             <span className="font-medium text-lumex-graphite">
               {t('orderConfirmation.inAccount')}
             </span>
             <Link
               to={`/account/orders/${order.id}`}
-              className="inline-flex items-center gap-1 font-semibold text-lumex-graphite underline decoration-lumex-amber underline-offset-4 hover:text-lumex-stone"
+              className="inline-flex items-center gap-1 font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 hover:text-lumex-stone"
             >
               <span>{t('orderConfirmation.viewInAccount')}</span>
               <ArrowRight className="size-3.5" />
@@ -278,7 +278,7 @@ export function OrderConfirmationPage() {
           </Link>
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-lumex-amber px-4 py-2 text-small font-semibold text-lumex-graphite hover:bg-lumex-amber-hover transition-colors shadow-soft"
+            className="inline-flex items-center justify-center rounded-md bg-lumex-mint px-4 py-2 text-small font-semibold text-lumex-graphite hover:bg-lumex-mint-hover transition-colors shadow-soft"
           >
             <span>{t('common.backHome')}</span>
             <ArrowRight className="size-4 ml-2" />

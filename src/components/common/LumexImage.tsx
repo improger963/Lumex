@@ -44,7 +44,7 @@ export function LumexImage({
           aria-label={alt}
           className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-lumex-sand via-lumex-white to-lumex-mist/60 p-4 text-center"
         >
-          <div className="flex size-10 items-center justify-center rounded-pill bg-lumex-amber-soft text-lumex-graphite">
+          <div className="flex size-10 items-center justify-center rounded-pill bg-lumex-mint-soft text-lumex-mint-deep">
             <Wrench className="size-5" aria-hidden="true" />
           </div>
           <span className="line-clamp-2 max-w-[16ch] text-caption font-medium text-lumex-stone">

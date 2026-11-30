@@ -18,7 +18,7 @@ export const LineAccent: React.FC<LineAccentProps> = ({
   if (!shouldAnimate) {
     return (
       <div
-        className={cn('h-[2px] w-6 bg-lumex-amber rounded-pill', className)}
+        className={cn('h-[2px] w-6 bg-lumex-mint rounded-pill', className)}
         aria-hidden="true"
       />
     );
@@ -29,7 +29,7 @@ export const LineAccent: React.FC<LineAccentProps> = ({
       initial={{ width: 0 }}
       animate={{ width: 24 }}
       transition={{ duration: 0.3, ease: LUMEX_EASE }}
-      className={cn('h-[2px] bg-lumex-amber rounded-pill overflow-hidden', className)}
+      className={cn('h-[2px] bg-lumex-mint rounded-pill overflow-hidden', className)}
       aria-hidden="true"
     />
   );

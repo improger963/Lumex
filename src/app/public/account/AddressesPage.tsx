@@ -2,11 +2,11 @@ import { memo, useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Loader2, MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ErrorState } from '../../../components/common/ErrorState';
-import { PageTransition } from '../../../components/common/PageTransition';
+import { FieldWrapper } from '../../../components/common/FieldWrapper';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Checkbox } from '../../../components/ui/checkbox';
@@ -31,7 +31,7 @@ import {
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { REGIONS } from '../../../lib/constants';
 import { usePageSeo } from '../../../lib/seo';
-import { formatPhone, getLocalized } from '../../../lib/utils';
+import { cn, formatPhone, getLocalized } from '../../../lib/utils';
 import { addressSchema, type AddressFormValues } from '../../../lib/validation';
 import type { Address, Locale } from '../../../services/types';
 import { useAuthStore } from '../../../store/authStore';
@@ -124,8 +124,11 @@ const AddressFormDialog = memo(function AddressFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSave)} className="space-y-4" noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="addr-label">{t('account.addresses.label')}</Label>
+          <FieldWrapper
+            htmlFor="addr-label"
+            label={t('account.addresses.label')}
+            error={errors.label?.message ? t(errors.label.message) : undefined}
+          >
             <div className="flex flex-wrap gap-1.5 pb-1">
               {labelPresets.map((preset) => (
                 <button
@@ -134,11 +137,12 @@ const AddressFormDialog = memo(function AddressFormDialog({
                   onClick={() =>
                     setValue('label', preset, { shouldValidate: true })
                   }
-                  className={`rounded-md border px-2.5 py-1 text-caption font-medium transition-colors ${
+                  className={cn(
+                    'rounded-md border px-2.5 py-1 text-caption font-medium transition-colors',
                     currentLabel === preset
-                      ? 'border-lumex-amber bg-lumex-amber-soft text-lumex-graphite'
-                      : 'border-lumex-mist bg-white text-lumex-stone hover:bg-lumex-sand'
-                  }`}
+                      ? 'border-lumex-mint bg-lumex-mint-soft font-semibold text-lumex-graphite'
+                      : 'border-lumex-mist bg-white text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
+                  )}
                 >
                   {preset}
                 </button>
@@ -147,63 +151,50 @@ const AddressFormDialog = memo(function AddressFormDialog({
             <Input
               id="addr-label"
               aria-invalid={Boolean(errors.label)}
-              aria-describedby={errors.label ? 'addr-label-error' : undefined}
               {...register('label')}
             />
-            {errors.label?.message && (
-              <p id="addr-label-error" className="text-caption text-lumex-error">
-                {t(errors.label.message)}
-              </p>
-            )}
-          </div>
+          </FieldWrapper>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="addr-recipient">
-                {t('account.addresses.recipient')}
-              </Label>
+            <FieldWrapper
+              htmlFor="addr-recipient"
+              label={t('account.addresses.recipient')}
+              error={
+                errors.recipientName?.message
+                  ? t(errors.recipientName.message)
+                  : undefined
+              }
+            >
               <Input
                 id="addr-recipient"
                 aria-invalid={Boolean(errors.recipientName)}
-                aria-describedby={
-                  errors.recipientName ? 'addr-recipient-error' : undefined
-                }
                 {...register('recipientName')}
               />
-              {errors.recipientName?.message && (
-                <p
-                  id="addr-recipient-error"
-                  className="text-caption text-lumex-error"
-                >
-                  {t(errors.recipientName.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="addr-phone">{t('account.addresses.phone')}</Label>
+            <FieldWrapper
+              htmlFor="addr-phone"
+              label={t('account.addresses.phone')}
+              error={errors.phone?.message ? t(errors.phone.message) : undefined}
+            >
               <Input
                 id="addr-phone"
                 inputMode="tel"
                 aria-invalid={Boolean(errors.phone)}
-                aria-describedby={errors.phone ? 'addr-phone-error' : undefined}
                 {...register('phone')}
               />
-              {errors.phone?.message && (
-                <p id="addr-phone-error" className="text-caption text-lumex-error">
-                  {t(errors.phone.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="addr-region">{t('account.addresses.region')}</Label>
+            <FieldWrapper
+              htmlFor="addr-region"
+              label={t('account.addresses.region')}
+            >
               <select
                 id="addr-region"
                 {...register('region')}
-                className="flex h-10 w-full rounded-md border border-lumex-mist bg-white px-3 py-2 text-small text-lumex-graphite outline-none focus-visible:border-lumex-amber focus-visible:ring-3 focus-visible:ring-lumex-amber/30"
+                className="flex h-11 w-full rounded-md border border-lumex-mist bg-white px-3.5 py-2 text-small text-lumex-graphite outline-none transition-colors focus-visible:border-lumex-mint focus-visible:ring-2 focus-visible:ring-lumex-mint/30"
               >
                 {REGIONS.map((reg) => (
                   <option key={reg.id} value={reg.id}>
@@ -211,38 +202,32 @@ const AddressFormDialog = memo(function AddressFormDialog({
                   </option>
                 ))}
               </select>
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="addr-city">{t('account.addresses.city')}</Label>
+            <FieldWrapper
+              htmlFor="addr-city"
+              label={t('account.addresses.city')}
+              error={errors.city?.message ? t(errors.city.message) : undefined}
+            >
               <Input
                 id="addr-city"
                 aria-invalid={Boolean(errors.city)}
-                aria-describedby={errors.city ? 'addr-city-error' : undefined}
                 {...register('city')}
               />
-              {errors.city?.message && (
-                <p id="addr-city-error" className="text-caption text-lumex-error">
-                  {t(errors.city.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="addr-street">{t('account.addresses.address')}</Label>
+          <FieldWrapper
+            htmlFor="addr-street"
+            label={t('account.addresses.address')}
+            error={errors.address?.message ? t(errors.address.message) : undefined}
+          >
             <Input
               id="addr-street"
               aria-invalid={Boolean(errors.address)}
-              aria-describedby={errors.address ? 'addr-street-error' : undefined}
               {...register('address')}
             />
-            {errors.address?.message && (
-              <p id="addr-street-error" className="text-caption text-lumex-error">
-                {t(errors.address.message)}
-              </p>
-            )}
-          </div>
+          </FieldWrapper>
 
           <div className="flex items-center gap-2.5 pt-1">
             <Controller
@@ -273,8 +258,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
             >
               {t('common.cancel')}
             </Button>
-            <Button type="submit" disabled={isSaving}>
-              {isSaving && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+            <Button type="submit" loading={isSaving}>
               <span>{t('account.addresses.save')}</span>
             </Button>
           </DialogFooter>
@@ -308,11 +292,7 @@ export function AddressesPage() {
   });
 
   if (addressesQuery.isError) {
-    return (
-      <PageTransition>
-        <ErrorState onRetry={() => void addressesQuery.refetch()} />
-      </PageTransition>
-    );
+    return <ErrorState onRetry={() => void addressesQuery.refetch()} />;
   }
 
   const addresses = addressesQuery.data ?? [];
@@ -362,17 +342,17 @@ export function AddressesPage() {
   };
 
   return (
-    <PageTransition className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="font-heading text-xl font-bold text-lumex-graphite outline-none"
+          className="font-heading text-h2 font-bold text-lumex-graphite outline-none"
         >
           {t('account.addresses.title')}
         </h1>
         <Button type="button" size="sm" onClick={handleOpenAdd}>
-          <Plus className="size-4" />
+          <Plus className="size-4" aria-hidden="true" />
           <span>{t('account.addresses.add')}</span>
         </Button>
       </div>
@@ -389,7 +369,7 @@ export function AddressesPage() {
           description={t('account.addresses.emptyDesc')}
           action={
             <Button type="button" onClick={handleOpenAdd}>
-              <Plus className="size-4" />
+              <Plus className="size-4" aria-hidden="true" />
               <span>{t('account.addresses.add')}</span>
             </Button>
           }
@@ -401,18 +381,18 @@ export function AddressesPage() {
             return (
               <div
                 key={addr.id}
-                className="flex flex-col justify-between rounded-lg border border-lumex-mist bg-white p-5 shadow-soft space-y-4"
+                className="flex flex-col justify-between space-y-4 rounded-lg border border-lumex-mist bg-white p-5 shadow-card"
               >
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <MapPin className="size-4 text-lumex-graphite" />
-                      <span className="font-heading text-base font-semibold text-lumex-graphite">
+                      <MapPin className="size-4 text-lumex-mint-deep" aria-hidden="true" />
+                      <span className="font-heading text-h3 font-semibold text-lumex-graphite">
                         {addr.label}
                       </span>
                     </div>
                     {addr.isDefault && (
-                      <Badge variant="status">
+                      <Badge variant="default">
                         {t('account.addresses.default')}
                       </Badge>
                     )}
@@ -422,7 +402,7 @@ export function AddressesPage() {
                     <p className="font-medium text-lumex-graphite">
                       {addr.recipientName}
                     </p>
-                    <p className="font-mono text-caption text-lumex-graphite">
+                    <p className="font-mono text-caption text-lumex-graphite tabular-nums">
                       {formatPhone(addr.phone)}
                     </p>
                     <p>
@@ -444,7 +424,7 @@ export function AddressesPage() {
                       onClick={() => void handleSetDefault(addr.id)}
                       disabled={setDefaultMutation.isPending}
                     >
-                      <Star className="size-3" />
+                      <Star className="size-3" aria-hidden="true" />
                       <span>{t('account.addresses.setDefault')}</span>
                     </Button>
                   )}
@@ -454,16 +434,17 @@ export function AddressesPage() {
                     size="xs"
                     onClick={() => handleOpenEdit(addr)}
                   >
-                    <Pencil className="size-3" />
+                    <Pencil className="size-3" aria-hidden="true" />
                     <span>{t('account.addresses.edit')}</span>
                   </Button>
                   <Button
                     type="button"
-                    variant="destructive"
+                    variant="ghost"
                     size="xs"
+                    className="text-lumex-error hover:bg-lumex-error/10 hover:text-lumex-error"
                     onClick={() => setDeleting(addr)}
                   >
-                    <Trash2 className="size-3" />
+                    <Trash2 className="size-3" aria-hidden="true" />
                     <span>{t('account.addresses.delete')}</span>
                   </Button>
                 </div>
@@ -508,16 +489,13 @@ export function AddressesPage() {
               type="button"
               variant="destructive"
               onClick={() => void handleDeleteConfirm()}
-              disabled={deleteMutation.isPending}
+              loading={deleteMutation.isPending}
             >
-              {deleteMutation.isPending && (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              )}
               <span>{t('account.addresses.delete')}</span>
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </PageTransition>
+    </div>
   );
 }

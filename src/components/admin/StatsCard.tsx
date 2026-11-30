@@ -24,31 +24,31 @@ export function StatsCard({
   const isPositive = (delta ?? 0) >= 0;
 
   return (
-    <Card className="border-lumex-mist bg-white shadow-soft">
-      <CardContent className="p-4 sm:p-5">
+    <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+      <CardContent className="p-6">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <p className="text-caption font-medium text-lumex-stone truncate">
+          <div className="min-w-0 space-y-1.5">
+            <p className="truncate text-caption font-medium text-lumex-stone">
               {label}
             </p>
-            <p className="font-mono text-2xl font-bold text-lumex-graphite tabular-nums">
+            <p className="font-heading text-2xl font-bold tracking-tight text-lumex-graphite tabular-nums sm:text-h3">
               {value}
             </p>
           </div>
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-graphite">
-            <Icon className="size-5" />
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
+            <Icon className="size-5" aria-hidden="true" />
           </div>
         </div>
 
         {(hasDelta || sublabel) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-caption">
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-caption">
             {hasDelta && (
               <Badge
                 variant="outline"
                 className={cn(
                   'border font-mono tabular-nums',
                   isPositive
-                    ? 'border-lumex-success/35 bg-lumex-success/15 text-lumex-graphite'
+                    ? 'border-lumex-success/35 bg-lumex-success/15 text-[#2E6B49]'
                     : 'border-lumex-error/30 bg-lumex-error/15 text-[#8A2B22]',
                 )}
               >

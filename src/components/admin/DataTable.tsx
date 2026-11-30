@@ -134,7 +134,7 @@ export function DataTable<TData>({
   const colCount = table.getVisibleLeafColumns().length;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-lumex-mist bg-white shadow-soft">
+    <div className="overflow-hidden rounded-lg border border-lumex-mist bg-white shadow-card">
       <div
         ref={scrollRef}
         className={cn(
@@ -143,7 +143,7 @@ export function DataTable<TData>({
         )}
       >
         <table className="w-full border-collapse text-left text-small">
-          <thead className="sticky top-0 z-10 border-b border-lumex-mist bg-lumex-sand text-caption font-semibold text-lumex-stone">
+          <thead className="sticky top-0 z-10 border-b border-lumex-mist bg-lumex-sand text-eyebrow uppercase text-lumex-stone">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -189,9 +189,9 @@ export function DataTable<TData>({
                           </span>
                           {isSorted ? (
                             sort?.dir === 'asc' ? (
-                              <ArrowUp className="size-3.5 text-lumex-amber-hover" />
+                              <ArrowUp className="size-3.5 text-lumex-mint-deep" />
                             ) : (
-                              <ArrowDown className="size-3.5 text-lumex-amber-hover" />
+                              <ArrowDown className="size-3.5 text-lumex-mint-deep" />
                             )
                           ) : (
                             <ArrowUpDown className="size-3.5 opacity-50" />
@@ -232,9 +232,9 @@ export function DataTable<TData>({
                   }
                 }}
                 className={cn(
-                  'transition-colors even:bg-lumex-sand/25 hover:bg-lumex-amber-soft/30',
-                  row.getIsSelected() && 'bg-lumex-amber-soft/45',
-                  onRowClick && 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-lumex-amber',
+                  'transition-colors even:bg-lumex-sand/25 hover:bg-lumex-mint-soft/30',
+                  row.getIsSelected() && 'bg-lumex-mint-soft/45',
+                  onRowClick && 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-lumex-mint',
                 )}
               >
                 {row.getVisibleCells().map((cell) => {

@@ -138,7 +138,7 @@ export function CategoryPage() {
                   <Link
                     key={sub.id}
                     to={`/category/${sub.slug}`}
-                    className="rounded-md border border-lumex-mist bg-white px-4 py-3 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-amber hover:bg-lumex-amber-soft/40"
+                    className="rounded-md border border-lumex-mist bg-white px-4 py-3 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-mint hover:bg-lumex-mint-soft/40"
                   >
                     {getLocalized(sub.name, lang)}
                   </Link>

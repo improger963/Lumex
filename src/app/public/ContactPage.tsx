@@ -52,7 +52,7 @@ export function ContactPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="border-lumex-mist bg-white shadow-soft">
           <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-amber-soft text-lumex-graphite">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
               <Phone className="size-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -68,7 +68,7 @@ export function ContactPage() {
 
         <Card className="border-lumex-mist bg-white shadow-soft">
           <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-amber-soft text-lumex-graphite">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
               <Mail className="size-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -82,7 +82,7 @@ export function ContactPage() {
 
         <Card className="border-lumex-mist bg-white shadow-soft">
           <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-amber-soft text-lumex-graphite">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
               <MapPin className="size-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -96,7 +96,7 @@ export function ContactPage() {
 
         <Card className="border-lumex-mist bg-white shadow-soft">
           <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-amber-soft text-lumex-graphite">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
               <Clock className="size-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">

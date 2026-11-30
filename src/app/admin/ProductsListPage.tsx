@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { MoreHorizontal, Pencil, Plus, Power, Search, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -18,6 +18,12 @@ import { StockBadge } from '../../components/common/StockBadge';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
 import { Switch } from '../../components/ui/switch';
 import {
@@ -285,7 +291,7 @@ export function ProductsListPage() {
               <div className="min-w-0">
                 <Link
                   to={`/admin/products/${p.id}/edit`}
-                  className="block max-w-[240px] truncate font-medium text-lumex-graphite hover:text-lumex-amber-hover"
+                  className="line-clamp-2 max-w-[240px] font-medium text-lumex-graphite transition-colors hover:text-lumex-mint-deep"
                 >
                   {getLocalized(p.name, lang)}
                 </Link>
@@ -388,22 +394,47 @@ export function ProductsListPage() {
               >
                 <Pencil className="size-4" />
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setDeleteTarget(p)}
-                aria-label={t('admin.common.delete')}
-                className="text-lumex-error hover:bg-lumex-error/10"
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t('admin.common.more')}
+                    />
+                  }
+                >
+                  <MoreHorizontal className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => navigate(`/admin/products/${p.id}/edit`)}>
+                    <Pencil className="mr-2 size-4" />
+                    <span>{t('admin.common.edit')}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void handleToggle(p)}>
+                    <Power className="mr-2 size-4" />
+                    <span>
+                      {p.active
+                        ? t('admin.products.bulk.deactivate')
+                        : t('admin.products.bulk.activate')}
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setDeleteTarget(p)}
+                    className="text-lumex-error focus:text-lumex-error"
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    <span>{t('admin.common.delete')}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           );
         },
       },
     ],
-    [lang, t, categoryMap, brandMap, navigate],
+    [lang, t, categoryMap, brandMap, navigate, toggleMutation.isPending, toggleMutation.variables],
   );
 
   const hasFilters = Boolean(
@@ -422,7 +453,11 @@ export function ProductsListPage() {
     <div className="space-y-4 pb-20">
       <AdminPageHeader
         title={t('admin.products.title')}
-        subtitle={t('admin.products.subtitle')}
+        subtitle={
+          productsQuery.data
+            ? t('admin.products.subtitleCount', { count: productsQuery.data.total })
+            : t('admin.products.subtitle')
+        }
         actions={
           <Button
             size="sm"
@@ -435,14 +470,14 @@ export function ProductsListPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-3 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative lg:col-span-4">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('admin.products.searchPlaceholder')}
-            className="pl-9"
+            className="h-10 pl-9"
           />
         </div>
 
@@ -450,7 +485,7 @@ export function ProductsListPage() {
           value={categoryId}
           onChange={(e) => updateParam('categoryId', e.target.value)}
           aria-label={t('admin.products.filters.category')}
-          className="h-9 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber lg:col-span-2"
+          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-2"
         >
           <option value="">{t('admin.products.filters.category')}</option>
           {(categoriesQuery.data ?? []).map((c) => (
@@ -464,7 +499,7 @@ export function ProductsListPage() {
           value={brandId}
           onChange={(e) => updateParam('brandId', e.target.value)}
           aria-label={t('admin.products.filters.brand')}
-          className="h-9 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber lg:col-span-2"
+          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-2"
         >
           <option value="">{t('admin.products.filters.brand')}</option>
           {(brandsQuery.data ?? []).map((b) => (
@@ -478,7 +513,7 @@ export function ProductsListPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.products.filters.status')}
-          className="h-9 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber lg:col-span-2"
+          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-2"
         >
           <option value="all">
             {t('admin.products.filters.status')}: {t('admin.common.all')}
@@ -492,7 +527,7 @@ export function ProductsListPage() {
             value={stockParam}
             onChange={(e) => updateParam('stock', e.target.value)}
             aria-label={t('admin.products.filters.stock')}
-            className="h-9 min-w-0 flex-1 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
+            className="h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
           >
             <option value="all">{t('admin.products.filters.stockAll')}</option>
             <option value="low">{t('admin.products.filters.stockLow')}</option>
@@ -576,16 +611,16 @@ export function ProductsListPage() {
       {selectedIds.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg border border-lumex-amber bg-white px-4 py-3 shadow-hover lg:left-64"
+          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg bg-lumex-graphite px-4 py-3 text-white shadow-float lg:left-[268px]"
         >
-          <span className="text-small font-semibold text-lumex-graphite">
+          <span className="text-small font-semibold text-white">
             {t('admin.common.selected', { count: selectedIds.length })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="default"
               onClick={() => void handleBulkToggle(true)}
               disabled={bulkToggleMutation.isPending}
             >
@@ -594,7 +629,8 @@ export function ProductsListPage() {
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="ghost"
+              className="text-white hover:bg-white/10 hover:text-white"
               onClick={() => void handleBulkToggle(false)}
               disabled={bulkToggleMutation.isPending}
             >
@@ -612,6 +648,7 @@ export function ProductsListPage() {
               type="button"
               size="sm"
               variant="ghost"
+              className="text-lumex-silver hover:bg-white/10 hover:text-white"
               onClick={() => setRowSelection({})}
             >
               {t('admin.common.clearSelection')}
@@ -635,7 +672,7 @@ export function ProductsListPage() {
                 })}
               </p>
               {deleteTargetUsedInOrders && (
-                <p className="rounded-md border border-lumex-warning/30 bg-lumex-amber-soft/60 p-2.5 text-caption font-medium text-lumex-graphite">
+                <p className="rounded-md border border-lumex-warning/30 bg-lumex-warning/10 p-2.5 text-caption font-medium text-lumex-graphite">
                   {t('admin.products.delete.usedInOrdersWarning')}
                 </p>
               )}

@@ -94,7 +94,7 @@ export function CatalogPagination({
                 className={cn(
                   'font-mono tabular-nums',
                   item === page &&
-                    'border-lumex-amber bg-lumex-amber-soft text-lumex-graphite font-semibold',
+                    'border-lumex-mint bg-lumex-mint-soft text-lumex-graphite font-semibold',
                 )}
                 onClick={(e) => {
                   e.preventDefault();

@@ -166,7 +166,7 @@ export function UsersPage() {
           const u = row.original;
           return (
             <div className="flex min-w-[200px] items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-lumex-amber-soft font-heading text-caption font-bold text-lumex-graphite">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft font-heading text-caption font-bold text-lumex-mint-deep">
                 {getInitials(u.name)}
               </div>
               <div className="min-w-0">
@@ -200,7 +200,7 @@ export function UsersPage() {
                 void handleRoleChange(u, e.target.value as UserRole)
               }
               aria-label={t('admin.users.changeRole')}
-              className="h-8 rounded-md border border-lumex-mist bg-white px-2 text-caption font-medium text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber disabled:opacity-60"
+              className="h-9 rounded-md border border-lumex-mist bg-white px-2.5 text-caption font-medium text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint disabled:opacity-60"
             >
               <option value="customer">{t('admin.roleCustomer')}</option>
               <option value="manager">{t('admin.roleManager')}</option>
@@ -273,7 +273,7 @@ export function UsersPage() {
                 disabled={isSelf}
                 onClick={() => setDeleteTarget(u)}
                 aria-label={t('admin.common.delete')}
-                className="text-lumex-error hover:bg-lumex-error/10"
+                className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -298,14 +298,14 @@ export function UsersPage() {
         subtitle={t('admin.users.subtitle')}
       />
 
-      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-3 sm:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft sm:grid-cols-12">
         <div className="relative sm:col-span-6">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('admin.users.searchPlaceholder')}
-            className="pl-9"
+            className="h-10 pl-9"
           />
         </div>
 
@@ -313,7 +313,7 @@ export function UsersPage() {
           value={roleParam}
           onChange={(e) => updateParam('role', e.target.value)}
           aria-label={t('admin.users.columns.role')}
-          className="h-9 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber sm:col-span-3"
+          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint sm:col-span-3"
         >
           <option value="">
             {t('admin.users.columns.role')}: {t('admin.common.all')}
@@ -328,7 +328,7 @@ export function UsersPage() {
             value={statusParam}
             onChange={(e) => updateParam('status', e.target.value)}
             aria-label={t('admin.users.columns.status')}
-            className="h-9 min-w-0 flex-1 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
+            className="h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
           >
             <option value="all">{t('admin.common.all')}</option>
             <option value="active">{t('admin.common.active')}</option>

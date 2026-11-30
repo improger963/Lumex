@@ -3,10 +3,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PasswordInput } from '../../components/auth/PasswordInput';
-import { PageTransition } from '../../components/common/PageTransition';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { GrainOverlay } from '../../components/common/GrainOverlay';
 import { Logo } from '../../components/layout/Logo';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -79,63 +80,71 @@ export function LoginPage() {
   };
 
   return (
-    <PageTransition className="flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center bg-lumex-sand px-4 py-10 sm:px-6">
-      <div className="w-full max-w-md space-y-4">
+    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center bg-lumex-sand px-4 py-12 sm:px-6">
+      <GrainOverlay />
+
+      <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
-          <Link to="/" aria-label={t('common.brandName')}>
+          <Link
+            to="/"
+            aria-label={t('common.brandName')}
+            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+          >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="border-lumex-mist bg-white shadow-card">
-          <CardHeader className="space-y-1 text-center">
+        <Card className="rounded-xl border-lumex-mist bg-white shadow-card">
+          <CardHeader className="space-y-1.5 p-6 pb-2 text-center sm:p-8 sm:pb-2">
             <CardTitle>
-              <h1 className="font-heading text-2xl font-bold text-lumex-graphite">
+              <h1 className="font-heading text-h2 font-bold text-lumex-graphite">
                 {t('auth.login.title')}
               </h1>
             </CardTitle>
-            <CardDescription className="text-small text-lumex-stone">
+            <CardDescription className="text-lead text-lumex-stone">
               {t('auth.loginSubtitle')}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-6 pt-4 sm:p-8 sm:pt-4">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
               {errors.root?.message && (
                 <Alert
                   variant="destructive"
                   className="border-lumex-error/30 bg-lumex-error/10 text-lumex-error"
                 >
-                  <AlertCircle className="size-4" />
+                  <AlertCircle className="size-4" aria-hidden="true" />
                   <AlertDescription className="text-small text-lumex-error">
                     {errors.root.message}
                   </AlertDescription>
                 </Alert>
               )}
 
-              <div className="space-y-1.5">
-                <Label htmlFor="login-email">{t('auth.emailLabel')}</Label>
+              <FieldWrapper
+                htmlFor="login-email"
+                label={t('auth.emailLabel')}
+                error={errors.email?.message ? t(errors.email.message) : undefined}
+              >
                 <Input
                   id="login-email"
                   type="email"
                   autoFocus
                   autoComplete="email"
                   aria-invalid={Boolean(errors.email)}
-                  aria-describedby={errors.email ? 'login-email-error' : undefined}
                   {...register('email')}
                 />
-                {errors.email?.message && (
-                  <p id="login-email-error" className="text-caption text-lumex-error">
-                    {t(errors.email.message)}
-                  </p>
-                )}
-              </div>
+              </FieldWrapper>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="login-password">{t('auth.passwordLabel')}</Label>
+                  <Label
+                    htmlFor="login-password"
+                    className="text-small font-medium text-lumex-graphite"
+                  >
+                    {t('auth.passwordLabel')}
+                  </Label>
                   <Link
                     to="/forgot-password"
-                    className="text-caption font-medium text-lumex-stone transition-colors hover:text-lumex-graphite underline-offset-4 hover:underline"
+                    className="text-caption font-medium text-lumex-mint-deep underline-offset-4 transition-colors hover:underline"
                   >
                     {t('auth.login.forgot')}
                   </Link>
@@ -150,7 +159,11 @@ export function LoginPage() {
                   {...register('password')}
                 />
                 {errors.password?.message && (
-                  <p id="login-password-error" className="text-caption text-lumex-error">
+                  <p
+                    id="login-password-error"
+                    role="alert"
+                    className="text-small text-lumex-error"
+                  >
                     {t(errors.password.message)}
                   </p>
                 )}
@@ -158,16 +171,14 @@ export function LoginPage() {
 
               <Button
                 type="submit"
+                size="lg"
                 className="w-full"
-                disabled={loginMutation.isPending}
+                loading={loginMutation.isPending}
               >
-                {loginMutation.isPending && (
-                  <Loader2 className="mr-1.5 size-4 animate-spin" />
-                )}
                 <span>{t('auth.login.submit')}</span>
               </Button>
 
-              <p className="text-center text-small text-lumex-stone">
+              <p className="pt-1 text-center text-small text-lumex-stone">
                 {t('auth.login.noAccount')}{' '}
                 <Link
                   to={
@@ -175,7 +186,7 @@ export function LoginPage() {
                       ? `/register?next=${encodeURIComponent(nextPath)}`
                       : '/register'
                   }
-                  className="font-semibold text-lumex-graphite underline decoration-lumex-amber underline-offset-4 hover:text-lumex-stone"
+                  className="font-semibold text-lumex-mint-deep underline-offset-4 hover:underline"
                 >
                   {t('nav.register')}
                 </Link>
@@ -185,13 +196,13 @@ export function LoginPage() {
         </Card>
 
         {import.meta.env.DEV && (
-          <div className="rounded-lg border border-lumex-mist bg-white/80 px-4 py-3 text-center">
-            <p className="font-mono text-caption text-lumex-stone">
+          <div className="rounded-lg bg-lumex-mint-soft px-4 py-3 text-center">
+            <p className="font-mono text-caption text-lumex-mint-deep">
               {t('auth.login.demoHint')}
             </p>
           </div>
         )}
       </div>
-    </PageTransition>
+    </div>
   );
 }

@@ -4,6 +4,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { PasswordInput } from '../../components/auth/PasswordInput';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { GrainOverlay } from '../../components/common/GrainOverlay';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { Logo } from '../../components/layout/Logo';
 import { Button } from '../../components/ui/button';
@@ -15,7 +18,6 @@ import {
   CardTitle,
 } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
 import { useLogin } from '../../hooks/useAuth';
 import { usePageSeo } from '../../lib/seo';
 import { loginFormSchema, type LoginFormValues } from '../../lib/validation';
@@ -73,77 +75,85 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-lumex-sand px-4 py-10">
-      <div className="mb-6 flex w-full max-w-sm items-center justify-between">
-        <Link to="/" aria-label={t('common.brandName')}>
-          <Logo size="lg" />
-        </Link>
-        <LanguageSwitch />
-      </div>
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-lumex-sand px-4 py-12">
+      <GrainOverlay />
 
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="font-heading text-h3 text-lumex-graphite">
-            {t('auth.adminLoginTitle')}
-          </CardTitle>
-          <CardDescription>{t('auth.adminLoginSubtitle')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="admin-email">{t('auth.emailLabel')}</Label>
-              <Input
-                id="admin-email"
-                type="email"
-                autoComplete="email"
-                {...register('email')}
-              />
-              {errors.email?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.email.message)}
-                </p>
-              )}
-            </div>
+      <div className="relative z-10 w-full max-w-[440px]">
+        <div className="mb-6 flex items-center justify-between">
+          <Link
+            to="/"
+            aria-label={t('common.brandName')}
+            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+          >
+            <Logo size="lg" />
+          </Link>
+          <LanguageSwitch />
+        </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="admin-password">{t('auth.passwordLabel')}</Label>
-              <Input
-                id="admin-password"
-                type="password"
-                autoComplete="current-password"
-                {...register('password')}
-              />
-              {errors.password?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.password.message)}
-                </p>
-              )}
-            </div>
-
-            {errors.root?.message && (
-              <p
-                className="rounded-sm bg-lumex-error/10 px-3 py-2 text-caption font-medium text-lumex-error"
-                role="alert"
+        <Card className="rounded-xl border-lumex-mist bg-white shadow-card">
+          <CardHeader className="space-y-1.5 p-6 pb-2 sm:p-8 sm:pb-2">
+            <CardTitle className="font-heading text-h2 font-bold text-lumex-graphite">
+              {t('auth.adminLoginTitle')}
+            </CardTitle>
+            <CardDescription className="text-lead text-lumex-stone">
+              {t('auth.adminLoginSubtitle')}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-6 pt-4 sm:p-8 sm:pt-4">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <FieldWrapper
+                htmlFor="admin-email"
+                label={t('auth.emailLabel')}
+                error={errors.email?.message ? t(errors.email.message) : undefined}
               >
-                {errors.root.message}
-              </p>
-            )}
+                <Input
+                  id="admin-email"
+                  type="email"
+                  autoComplete="email"
+                  {...register('email')}
+                />
+              </FieldWrapper>
 
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={loginMutation.isPending}
-            >
-              {t('auth.submitLogin')}
-            </Button>
+              <FieldWrapper
+                htmlFor="admin-password"
+                label={t('auth.passwordLabel')}
+                error={
+                  errors.password?.message ? t(errors.password.message) : undefined
+                }
+              >
+                <PasswordInput
+                  id="admin-password"
+                  autoComplete="current-password"
+                  {...register('password')}
+                />
+              </FieldWrapper>
 
-            <div className="space-y-1 font-mono text-caption text-lumex-stone">
-              <p>{t('auth.demoHint')}</p>
-              <p>{t('admin.login.managerHint')}</p>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+              {errors.root?.message && (
+                <p
+                  className="rounded-md border border-lumex-error/30 bg-lumex-error/10 px-3 py-2 text-caption font-medium text-lumex-error"
+                  role="alert"
+                >
+                  {errors.root.message}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                loading={loginMutation.isPending}
+              >
+                {t('auth.submitLogin')}
+              </Button>
+
+              <div className="space-y-1 rounded-md bg-lumex-mint-soft p-3 font-mono text-caption text-lumex-mint-deep">
+                <p>{t('auth.demoHint')}</p>
+                <p>{t('admin.login.managerHint')}</p>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

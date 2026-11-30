@@ -48,7 +48,7 @@ export function ActiveFilterChips({
       aria-label={t('catalog.activeFilters')}
     >
       {lockedCategorySlug && (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-3 text-caption font-medium text-lumex-graphite">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-3 text-caption font-medium text-lumex-graphite">
           <Lock className="size-3 text-lumex-graphite" />
           <span>
             {t('catalog.filters.lockedCategory', {
@@ -61,7 +61,7 @@ export function ActiveFilterChips({
       )}
 
       {lockedBrandSlug && (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-3 text-caption font-medium text-lumex-graphite">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-3 text-caption font-medium text-lumex-graphite">
           <Lock className="size-3 text-lumex-graphite" />
           <span>
             {t('catalog.filters.lockedBrand', {
@@ -80,7 +80,7 @@ export function ActiveFilterChips({
               key={`cat-${slug}`}
               type="button"
               onClick={() => onRemove('category', slug)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-amber hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+              className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
             >
               <span>{label}</span>
               <X className="size-3.5 text-lumex-stone" />
@@ -96,7 +96,7 @@ export function ActiveFilterChips({
               key={`brand-${slug}`}
               type="button"
               onClick={() => onRemove('brand', slug)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-amber hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+              className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
             >
               <span>{brand?.name ?? slug}</span>
               <X className="size-3.5 text-lumex-stone" />
@@ -108,7 +108,7 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('minPrice')}
-          className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 font-mono text-caption font-medium text-lumex-graphite tabular-nums transition-colors hover:border-lumex-amber hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+          className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 font-mono text-caption font-medium text-lumex-graphite tabular-nums transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
         >
           <span>
             {t('catalog.filters.priceMin')}: {formatAmd(filters.minPrice)}
@@ -121,7 +121,7 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('maxPrice')}
-          className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 font-mono text-caption font-medium text-lumex-graphite tabular-nums transition-colors hover:border-lumex-amber hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+          className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 font-mono text-caption font-medium text-lumex-graphite tabular-nums transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
         >
           <span>
             {t('catalog.filters.priceMax')}: {formatAmd(filters.maxPrice)}
@@ -134,7 +134,7 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('inStock')}
-          className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-amber hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+          className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
         >
           <span>{t('catalog.filters.inStockOnly')}</span>
           <X className="size-3.5 text-lumex-stone" />

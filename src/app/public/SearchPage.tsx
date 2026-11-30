@@ -94,7 +94,7 @@ export function SearchPage() {
           <Link
             key={cat.id}
             to={`/category/${cat.slug}`}
-            className="inline-flex h-10 items-center rounded-pill border border-lumex-mist bg-white px-4 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-amber hover:bg-lumex-amber-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+            className="inline-flex h-10 items-center rounded-pill border border-lumex-mist bg-white px-4 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-mint hover:bg-lumex-mint-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
           >
             {getLocalized(cat.name, lang)}
           </Link>

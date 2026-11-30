@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { SparkSpinner } from '../common/SparkSpinner';
 import { Button } from '../ui/button';
 import {
   Dialog,
@@ -80,7 +80,7 @@ export function ConfirmDialog({
             onClick={onConfirm}
             disabled={loading}
           >
-            {loading && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+            {loading && <SparkSpinner size={16} />}
             <span>{confirmLabel ?? t('admin.common.confirm')}</span>
           </Button>
         </DialogFooter>

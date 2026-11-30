@@ -2,14 +2,14 @@ import { memo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { toast } from 'sonner';
+import { FieldWrapper } from '../../../components/common/FieldWrapper';
+import { LineAccent } from '../../../components/common/LineAccent';
 import { Money } from '../../../components/common/Money';
-import { PageTransition } from '../../../components/common/PageTransition';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
-import { Label } from '../../../components/ui/label';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useUpdateProfile } from '../../../hooks/useAuth';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
@@ -64,62 +64,62 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="profile-name">{t('account.profile.name')}</Label>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <FieldWrapper
+          htmlFor="profile-name"
+          label={t('account.profile.name')}
+          error={errors.name?.message ? t(errors.name.message) : undefined}
+        >
           <Input
             id="profile-name"
             autoComplete="name"
             aria-invalid={Boolean(errors.name)}
-            aria-describedby={errors.name ? 'profile-name-error' : undefined}
             {...register('name')}
           />
-          {errors.name?.message && (
-            <p id="profile-name-error" className="text-caption text-lumex-error">
-              {t(errors.name.message)}
-            </p>
-          )}
-        </div>
+        </FieldWrapper>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="profile-phone">{t('account.profile.phone')}</Label>
+        <FieldWrapper
+          htmlFor="profile-phone"
+          label={t('account.profile.phone')}
+          error={errors.phone?.message ? t(errors.phone.message) : undefined}
+        >
           <Input
             id="profile-phone"
             inputMode="tel"
             autoComplete="tel"
             aria-invalid={Boolean(errors.phone)}
-            aria-describedby={errors.phone ? 'profile-phone-error' : undefined}
             {...register('phone')}
           />
-          {errors.phone?.message && (
-            <p id="profile-phone-error" className="text-caption text-lumex-error">
-              {t(errors.phone.message)}
-            </p>
-          )}
-        </div>
+        </FieldWrapper>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="profile-email">{t('account.profile.email')}</Label>
-        <Input
-          id="profile-email"
-          type="email"
-          value={user.email}
-          readOnly
-          disabled
-          className="bg-lumex-sand/60 text-lumex-stone"
-        />
-        <p className="text-caption text-lumex-stone">
-          {t('account.profile.emailReadonly')}
-        </p>
-      </div>
+      <FieldWrapper
+        htmlFor="profile-email"
+        label={t('account.profile.email')}
+        hint={t('account.profile.emailReadonly')}
+      >
+        <div className="relative">
+          <Lock
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-lumex-stone"
+            aria-hidden="true"
+          />
+          <Input
+            id="profile-email"
+            type="email"
+            value={user.email}
+            readOnly
+            disabled
+            className="bg-lumex-sand/70 pl-10 text-lumex-stone"
+          />
+        </div>
+      </FieldWrapper>
 
       <div className="flex justify-end pt-2">
-        <Button type="submit" disabled={updateProfileMutation.isPending}>
-          {updateProfileMutation.isPending && (
-            <Loader2 className="mr-1.5 size-4 animate-spin" />
-          )}
+        <Button
+          type="submit"
+          loading={updateProfileMutation.isPending}
+        >
           <span>{t('account.profile.save')}</span>
         </Button>
       </div>
@@ -155,65 +155,66 @@ export function ProfilePage() {
   const memberSince = formatShortDate(user.createdAt, lang);
 
   return (
-    <PageTransition className="space-y-6">
-      <Card className="border-lumex-mist bg-white shadow-soft">
-        <CardHeader>
+    <div className="space-y-6">
+      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+        <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
           <CardTitle>
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-heading text-xl font-bold text-lumex-graphite outline-none"
+              className="font-heading text-h3 font-bold text-lumex-graphite outline-none"
             >
               {t('account.profile.title')}
             </h1>
           </CardTitle>
+          <LineAccent animate={false} />
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-6 pt-4 md:p-8 md:pt-4">
           <ProfileForm user={user} />
         </CardContent>
       </Card>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-lg border border-lumex-mist bg-white p-4 shadow-soft space-y-1">
+        <div className="space-y-1.5 rounded-lg border border-lumex-mist bg-lumex-sand p-4">
           <p className="text-caption text-lumex-stone">
             {t('account.stats.totalOrders')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-14" />
           ) : (
-            <p className="font-mono text-xl font-bold text-lumex-graphite tabular-nums">
+            <p className="font-heading text-h3 font-bold text-lumex-graphite tabular-nums">
               {totalOrders}
             </p>
           )}
         </div>
 
-        <div className="rounded-lg border border-lumex-mist bg-white p-4 shadow-soft space-y-1">
+        <div className="space-y-1.5 rounded-lg border border-lumex-mist bg-lumex-sand p-4">
           <p className="text-caption text-lumex-stone">
             {t('account.stats.activeOrders')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-14" />
           ) : (
-            <p className="font-mono text-xl font-bold text-lumex-graphite tabular-nums">
+            <p className="font-heading text-h3 font-bold text-lumex-graphite tabular-nums">
               {activeOrders}
             </p>
           )}
         </div>
 
-        <div className="rounded-lg border border-lumex-mist bg-white p-4 shadow-soft space-y-1">
+        <div className="space-y-1.5 rounded-lg border border-lumex-mist bg-lumex-sand p-4">
           <p className="text-caption text-lumex-stone">
             {t('account.stats.totalSpent')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-24" />
           ) : (
-            <p className="font-mono text-xl font-bold text-lumex-graphite tabular-nums">
+            <p className="font-heading text-h3 font-bold text-lumex-graphite tabular-nums">
               <Money amount={totalSpent} />
             </p>
           )}
         </div>
 
-        <div className="rounded-lg border border-lumex-mist bg-white p-4 shadow-soft space-y-1">
+        <div className="space-y-1.5 rounded-lg border border-lumex-mist bg-lumex-sand p-4">
           <p className="text-caption text-lumex-stone">
             {t('account.stats.memberSince')}
           </p>
@@ -222,6 +223,6 @@ export function ProfilePage() {
           </p>
         </div>
       </div>
-    </PageTransition>
+    </div>
   );
 }

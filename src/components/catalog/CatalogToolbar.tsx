@@ -55,7 +55,7 @@ export function CatalogToolbar({
             <SlidersHorizontal className="size-4" />
             <span>{t('catalog.filters.mobileButton')}</span>
             {activeFilterCount > 0 && (
-              <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-pill border border-lumex-amber/40 bg-lumex-amber-soft px-1.5 font-mono text-caption font-semibold text-lumex-graphite tabular-nums">
+              <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-1.5 font-mono text-caption font-semibold text-lumex-graphite tabular-nums">
                 {activeFilterCount}
               </span>
             )}
@@ -109,7 +109,7 @@ export function CatalogToolbar({
             aria-label={t('common.gridView')}
             aria-pressed={viewMode === 'grid'}
             className={cn(
-              'inline-flex size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber',
+              'inline-flex size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
               viewMode === 'grid'
                 ? 'bg-white text-lumex-graphite shadow-soft'
                 : 'text-lumex-stone hover:text-lumex-graphite',
@@ -123,7 +123,7 @@ export function CatalogToolbar({
             aria-label={t('common.listView')}
             aria-pressed={viewMode === 'list'}
             className={cn(
-              'inline-flex size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber',
+              'inline-flex size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
               viewMode === 'list'
                 ? 'bg-white text-lumex-graphite shadow-soft'
                 : 'text-lumex-stone hover:text-lumex-graphite',

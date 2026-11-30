@@ -249,7 +249,7 @@ export function CheckoutPage() {
                 aria-expanded={activeStep === 1}
               >
                 <div className="flex items-center gap-3">
-                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(1) ? 'bg-lumex-success text-white' : activeStep === 1 ? 'bg-lumex-amber text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
+                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(1) ? 'bg-lumex-success text-white' : activeStep === 1 ? 'bg-lumex-mint text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
                     {completedSteps.includes(1) ? <Check className="size-4" /> : '1'}
                   </span>
                   <span>{t('checkout.steps.contact')}</span>
@@ -266,7 +266,7 @@ export function CheckoutPage() {
                       </span>
                       <Link
                         to="/login?next=/checkout"
-                        className="font-medium text-lumex-graphite underline decoration-lumex-amber underline-offset-4 hover:text-lumex-stone"
+                        className="font-medium text-lumex-graphite underline decoration-lumex-mint underline-offset-4 hover:text-lumex-stone"
                       >
                         {t('checkout.changeAccount')}
                       </Link>
@@ -301,7 +301,7 @@ export function CheckoutPage() {
                     <Button
                       type="button"
                       onClick={() => void handleStepComplete(1)}
-                      className="bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover"
+                      className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
                     >
                       {t('common.next')}
                     </Button>
@@ -319,7 +319,7 @@ export function CheckoutPage() {
                 aria-expanded={activeStep === 2}
               >
                 <div className="flex items-center gap-3">
-                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(2) ? 'bg-lumex-success text-white' : activeStep === 2 ? 'bg-lumex-amber text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
+                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(2) ? 'bg-lumex-success text-white' : activeStep === 2 ? 'bg-lumex-mint text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
                     {completedSteps.includes(2) ? <Check className="size-4" /> : '2'}
                   </span>
                   <span>{t('checkout.steps.shipping')}</span>
@@ -335,7 +335,7 @@ export function CheckoutPage() {
                       {SHIPPING_METHODS.map((m) => (
                         <label
                           key={m.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${selectedMethod === m.id ? 'border-lumex-amber bg-lumex-amber-soft/30' : 'border-lumex-mist bg-white hover:border-lumex-stone'}`}
+                          className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${selectedMethod === m.id ? 'border-lumex-mint bg-lumex-mint-soft/30' : 'border-lumex-mist bg-white hover:border-lumex-stone'}`}
                         >
                           <input
                             type="radio"
@@ -450,7 +450,7 @@ export function CheckoutPage() {
                     <Button
                       type="button"
                       onClick={() => void handleStepComplete(2)}
-                      className="bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover"
+                      className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
                     >
                       {t('common.next')}
                     </Button>
@@ -468,7 +468,7 @@ export function CheckoutPage() {
                 aria-expanded={activeStep === 3}
               >
                 <div className="flex items-center gap-3">
-                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(3) ? 'bg-lumex-success text-white' : activeStep === 3 ? 'bg-lumex-amber text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
+                  <span className={`flex size-7 items-center justify-center rounded-full text-small font-semibold ${completedSteps.includes(3) ? 'bg-lumex-success text-white' : activeStep === 3 ? 'bg-lumex-mint text-lumex-graphite' : 'bg-lumex-mist text-lumex-stone'}`}>
                     {completedSteps.includes(3) ? <Check className="size-4" /> : '3'}
                   </span>
                   <span>{t('checkout.steps.payment')}</span>
@@ -482,7 +482,7 @@ export function CheckoutPage() {
                     {PAYMENT_METHODS.map((p) => (
                       <label
                         key={p.id}
-                        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${watchedValues.payment === p.id ? 'border-lumex-amber bg-lumex-amber-soft/30' : 'border-lumex-mist bg-white hover:border-lumex-stone'}`}
+                        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${watchedValues.payment === p.id ? 'border-lumex-mint bg-lumex-mint-soft/30' : 'border-lumex-mist bg-white hover:border-lumex-stone'}`}
                       >
                         <input
                           type="radio"
@@ -511,7 +511,7 @@ export function CheckoutPage() {
                     <Button
                       type="button"
                       onClick={() => void handleStepComplete(3)}
-                      className="bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover"
+                      className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
                     >
                       {t('common.next')}
                     </Button>
@@ -525,7 +525,7 @@ export function CheckoutPage() {
                 type="submit"
                 size="lg"
                 disabled={submitting || completedSteps.length < 3}
-                className="w-full bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover font-bold text-base h-14 shadow-hover"
+                className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-bold text-base h-14 shadow-hover"
               >
                 {submitting && <Loader2 className="size-5 animate-spin mr-2" />}
                 {t('checkout.submit')} (<Money amount={total} />)

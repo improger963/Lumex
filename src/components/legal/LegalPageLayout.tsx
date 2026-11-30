@@ -60,7 +60,7 @@ export function LegalPageLayout({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="block rounded-sm py-1 text-lumex-stone transition-colors hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-amber"
+                    className="block rounded-sm py-1 text-lumex-stone transition-colors hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
                   >
                     <span className="mr-1.5 font-mono text-caption text-lumex-stone">
                       {idx + 1}.

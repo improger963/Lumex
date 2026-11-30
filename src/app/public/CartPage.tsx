@@ -135,7 +135,7 @@ export function CartPage() {
           </div>
           <Link
             to="/catalog"
-            className="inline-flex items-center justify-center rounded-md bg-lumex-amber px-4 py-2 text-small font-semibold text-lumex-graphite hover:bg-lumex-amber-hover transition-colors"
+            className="inline-flex items-center justify-center rounded-md bg-lumex-mint px-4 py-2 text-small font-semibold text-lumex-graphite hover:bg-lumex-mint-hover transition-colors"
           >
             <span>{t('home.hero.ctaCatalog')}</span>
             <ArrowRight className="size-4 ml-2" />
@@ -200,7 +200,7 @@ export function CartPage() {
                       )}
                       <Link
                         to={`/product/${product.slug}`}
-                        className="line-clamp-2 font-heading text-base font-semibold text-lumex-graphite hover:underline decoration-lumex-amber underline-offset-4"
+                        className="line-clamp-2 font-heading text-base font-semibold text-lumex-graphite hover:underline decoration-lumex-mint underline-offset-4"
                       >
                         {name}
                       </Link>
@@ -353,7 +353,7 @@ export function CartPage() {
               size="lg"
               disabled={validItems.length === 0}
               onClick={() => navigate('/checkout')}
-              className="w-full bg-lumex-amber text-lumex-graphite hover:bg-lumex-amber-hover font-semibold"
+              className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
             >
               <span>{t('cart.checkout')}</span>
               <ArrowRight className="size-4 ml-2" />

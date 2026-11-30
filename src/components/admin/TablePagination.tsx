@@ -34,7 +34,7 @@ export function TablePagination({
   for (let p = start; p <= end; p++) pages.push(p);
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-lumex-mist bg-white px-4 py-3 text-small sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border border-lumex-mist bg-white px-4 py-3 text-small shadow-soft sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap items-center gap-3 text-lumex-stone">
         <span className="tabular-nums">
           {t('admin.common.pagination.showing', { from, to, total })}
@@ -45,7 +45,7 @@ export function TablePagination({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="h-8 rounded-md border border-lumex-mist bg-white px-2 font-mono text-caption text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
+              className="h-8 rounded-md border border-lumex-mist bg-white px-2 font-mono text-caption text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>

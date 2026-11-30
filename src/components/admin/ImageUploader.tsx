@@ -133,8 +133,8 @@ export function ImageUploader({
         className={cn(
           'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-5 text-center transition-colors',
           draggingOver
-            ? 'border-lumex-amber bg-lumex-amber-soft/40'
-            : 'border-lumex-mist bg-lumex-sand/40 hover:border-lumex-amber',
+            ? 'border-lumex-mint bg-lumex-mint-soft/40'
+            : 'border-lumex-mist bg-lumex-sand/40 hover:border-lumex-mint',
         )}
       >
         <input
@@ -148,7 +148,7 @@ export function ImageUploader({
             e.target.value = '';
           }}
         />
-        <Upload className="mb-2 size-6 text-lumex-amber-hover" />
+        <Upload className="mb-2 size-6 text-lumex-mint-deep" />
         <p className="text-small font-medium text-lumex-graphite">
           {t('admin.products.form.dropImages')}
         </p>
@@ -196,7 +196,7 @@ export function ImageUploader({
               onDrop={() => handleItemDrop(idx)}
               className={cn(
                 'group relative overflow-hidden rounded-lg border bg-white',
-                idx === 0 ? 'border-lumex-amber ring-1 ring-lumex-amber' : 'border-lumex-mist',
+                idx === 0 ? 'border-lumex-mint ring-1 ring-lumex-mint' : 'border-lumex-mist',
               )}
             >
               <div className="aspect-square w-full bg-lumex-sand">
@@ -208,7 +208,7 @@ export function ImageUploader({
               </div>
 
               {idx === 0 && (
-                <Badge className="absolute top-1.5 left-1.5 bg-lumex-amber text-lumex-graphite">
+                <Badge className="absolute top-1.5 left-1.5 bg-lumex-mint text-lumex-graphite">
                   {t('admin.products.form.primaryBadge')}
                 </Badge>
               )}
@@ -244,7 +244,7 @@ export function ImageUploader({
                       title={t('admin.products.form.setPrimary')}
                       aria-label={t('admin.products.form.setPrimary')}
                     >
-                      <Star className="size-3.5 text-lumex-amber-hover" />
+                      <Star className="size-3.5 text-lumex-mint-deep" />
                     </Button>
                   )}
                 </div>

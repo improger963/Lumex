@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ProductSpec } from '../../services/types';
 import { Button } from '../ui/button';
@@ -44,6 +44,15 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
     ]);
   };
 
+  const handleMove = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= specs.length) return;
+    const next = [...specs];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    onChange(next);
+  };
+
   const handleRemove = (index: number) => {
     if (specs.length <= 1) return;
     onChange(specs.filter((_, idx) => idx !== index));
@@ -55,51 +64,85 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
         {specs.map((spec, idx) => (
           <div
             key={idx}
-            className="grid grid-cols-1 gap-2 rounded-lg border border-lumex-mist bg-lumex-sand/35 p-3 sm:grid-cols-12 sm:items-end"
+            className="grid grid-cols-1 gap-2 rounded-lg border border-lumex-mist bg-lumex-sand/40 p-3 sm:grid-cols-12 sm:items-end"
           >
             <div className="space-y-1 sm:col-span-3">
-              <Label className="text-caption">{t('admin.products.form.specKeyHy')}</Label>
+              <Label className="text-caption text-lumex-stone">
+                {t('admin.products.form.specKeyHy')}
+              </Label>
               <Input
                 value={spec.key.hy}
                 onChange={(e) => handleFieldChange(idx, 'key', 'hy', e.target.value)}
                 placeholder="Հզորություն"
+                className="h-9"
               />
             </div>
             <div className="space-y-1 sm:col-span-3">
-              <Label className="text-caption">{t('admin.products.form.specKeyRu')}</Label>
+              <Label className="text-caption text-lumex-stone">
+                {t('admin.products.form.specKeyRu')}
+              </Label>
               <Input
                 value={spec.key.ru}
                 onChange={(e) => handleFieldChange(idx, 'key', 'ru', e.target.value)}
                 placeholder="Мощность"
+                className="h-9"
               />
             </div>
-            <div className="space-y-1 sm:col-span-3">
-              <Label className="text-caption">{t('admin.products.form.specValHy')}</Label>
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-caption text-lumex-stone">
+                {t('admin.products.form.specValHy')}
+              </Label>
               <Input
                 value={spec.value.hy}
                 onChange={(e) => handleFieldChange(idx, 'value', 'hy', e.target.value)}
                 placeholder="1200 Վտ"
+                className="h-9"
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label className="text-caption">{t('admin.products.form.specValRu')}</Label>
+              <Label className="text-caption text-lumex-stone">
+                {t('admin.products.form.specValRu')}
+              </Label>
               <Input
                 value={spec.value.ru}
                 onChange={(e) => handleFieldChange(idx, 'value', 'ru', e.target.value)}
                 placeholder="1200 Вт"
+                className="h-9"
               />
             </div>
-            <div className="flex justify-end sm:col-span-1">
+            <div className="flex items-center justify-end gap-0.5 sm:col-span-2">
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="icon-xs"
+                onClick={() => handleMove(idx, -1)}
+                disabled={idx === 0}
+                aria-label={t('admin.products.form.moveUp')}
+                title={t('admin.products.form.moveUp')}
+              >
+                <ArrowUp className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => handleMove(idx, 1)}
+                disabled={idx === specs.length - 1}
+                aria-label={t('admin.products.form.moveDown')}
+                title={t('admin.products.form.moveDown')}
+              >
+                <ArrowDown className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => handleRemove(idx)}
                 disabled={specs.length <= 1}
                 aria-label={t('admin.common.delete')}
                 className="text-lumex-error hover:bg-lumex-error/10"
               >
-                <Trash2 className="size-4" />
+                <Trash2 className="size-3.5" />
               </Button>
             </div>
           </div>

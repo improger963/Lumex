@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
+  ArrowRight,
   Banknote,
   Package,
   Plus,
@@ -80,6 +81,27 @@ export function DashboardPage() {
     ? computePercentDelta(stats.orders30d, stats.orders30dPrev)
     : null;
 
+  const quickActionCards = [
+    {
+      to: '/admin/products/new',
+      icon: Plus,
+      title: t('admin.dashboard.quickActions.addProduct'),
+      desc: t('admin.products.subtitle'),
+    },
+    {
+      to: '/admin/orders',
+      icon: ShoppingBag,
+      title: t('admin.dashboard.quickActions.viewOrders'),
+      desc: t('admin.orders.subtitle'),
+    },
+    {
+      to: '/admin/coupons?new=1',
+      icon: Ticket,
+      title: t('admin.dashboard.quickActions.createCoupon'),
+      desc: t('admin.coupons.subtitle'),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -103,15 +125,6 @@ export function DashboardPage() {
             >
               <ShoppingBag className="size-4" />
               <span>{t('admin.dashboard.quickActions.viewOrders')}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              nativeButton={false}
-              render={<Link to="/admin/coupons?new=1" />}
-            >
-              <Ticket className="size-4" />
-              <span>{t('admin.dashboard.quickActions.createCoupon')}</span>
             </Button>
           </>
         }
@@ -161,10 +174,10 @@ export function DashboardPage() {
       )}
 
       {stats && stats.products.lowStock > 0 && (
-        <div className="flex flex-col gap-3 rounded-lg border border-lumex-warning/30 bg-lumex-amber-soft/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-lg border border-lumex-warning/30 bg-lumex-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-lumex-warning/20 text-lumex-graphite">
-              <AlertTriangle className="size-4" />
+            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-lumex-warning/15 text-lumex-warning">
+              <AlertTriangle className="size-4" aria-hidden="true" />
             </div>
             <div className="space-y-1">
               <p className="font-heading text-small font-semibold text-lumex-graphite">
@@ -181,7 +194,7 @@ export function DashboardPage() {
                     <Link
                       key={p.id}
                       to={`/admin/products/${p.id}/edit`}
-                      className="inline-flex items-center gap-1 rounded-md border border-lumex-mist bg-white px-2 py-0.5 text-caption text-lumex-graphite transition-colors hover:border-lumex-amber"
+                      className="inline-flex items-center gap-1 rounded-md border border-lumex-mist bg-white px-2 py-0.5 text-caption text-lumex-graphite transition-colors hover:border-lumex-mint"
                     >
                       <span className="max-w-[160px] truncate">
                         {getLocalized(p.name, lang)}
@@ -196,31 +209,29 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0 bg-white"
-            nativeButton={false}
-            render={<Link to="/admin/products?stock=low" />}
+          <Link
+            to="/admin/products?stock=low"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-lumex-mist bg-white px-3 py-1.5 text-caption font-semibold text-lumex-mint-deep shadow-soft transition-colors hover:border-lumex-mint hover:bg-lumex-mint-soft/40"
           >
             <span>{t('admin.dashboard.lowStockViewAll')}</span>
-          </Button>
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="border-lumex-mist bg-white shadow-soft xl:col-span-7">
+        <Card className="rounded-lg border-lumex-mist bg-white shadow-card xl:col-span-7">
           <CardHeader className="pb-2">
             <CardTitle className="font-heading text-base font-semibold text-lumex-graphite">
               {t('admin.dashboard.chartTitle')}
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-6 pt-2">
             {statsQuery.isLoading || !stats ? (
-              <Skeleton className="h-[280px] w-full rounded-md" />
+              <Skeleton className="h-[320px] w-full rounded-md" />
             ) : (
               <div
-                className="h-[280px] w-full"
+                className="h-[320px] w-full"
                 role="region"
                 aria-label={t('admin.dashboard.chartAriaLabel')}
               >
@@ -231,8 +242,8 @@ export function DashboardPage() {
                   >
                     <defs>
                       <linearGradient id="lumexRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#E8A33D" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#E8A33D" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor="#6BAF6B" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#6BAF6B" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
@@ -262,15 +273,19 @@ export function DashboardPage() {
                         backgroundColor: '#FFFFFF',
                         borderColor: '#E8E4DD',
                         borderRadius: '10px',
+                        boxShadow: '0 4px 16px rgba(31, 31, 29, 0.06)',
                         fontSize: '12px',
                       }}
-                      formatter={(val) => [formatAmd(Number(val ?? 0)), t('admin.dashboard.stats.revenue30d')]}
+                      formatter={(val) => [
+                        formatAmd(Number(val ?? 0)),
+                        t('admin.dashboard.stats.revenue30d'),
+                      ]}
                       labelFormatter={(label) => String(label)}
                     />
                     <Area
                       type="monotone"
                       dataKey="revenue"
-                      stroke="#E8A33D"
+                      stroke="#5A9A5A"
                       strokeWidth={2}
                       fillOpacity={1}
                       fill="url(#lumexRevenueFill)"
@@ -283,19 +298,17 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-lumex-mist bg-white shadow-soft xl:col-span-5">
+        <Card className="rounded-lg border-lumex-mist bg-white shadow-card xl:col-span-5">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="font-heading text-base font-semibold text-lumex-graphite">
               {t('admin.dashboard.recentOrdersTitle')}
             </CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              nativeButton={false}
-              render={<Link to="/admin/orders" />}
+            <Link
+              to="/admin/orders"
+              className="text-caption font-semibold text-lumex-mint-deep transition-colors hover:underline"
             >
               {t('common.viewAll')}
-            </Button>
+            </Link>
           </CardHeader>
           <CardContent className="p-0">
             {recentOrdersQuery.isLoading ? (
@@ -309,10 +322,10 @@ export function DashboardPage() {
                 <table className="w-full border-collapse text-left text-small">
                   <thead className="border-y border-lumex-mist bg-lumex-sand text-caption font-semibold text-lumex-stone">
                     <tr>
-                      <th scope="col" className="px-4 py-2">{t('admin.orders.columns.id')}</th>
-                      <th scope="col" className="px-3 py-2">{t('admin.orders.columns.customer')}</th>
-                      <th scope="col" className="px-3 py-2 text-right">{t('admin.orders.columns.total')}</th>
-                      <th scope="col" className="px-4 py-2 text-right">{t('admin.orders.columns.status')}</th>
+                      <th scope="col" className="px-4 py-2.5">{t('admin.orders.columns.id')}</th>
+                      <th scope="col" className="px-3 py-2.5">{t('admin.orders.columns.customer')}</th>
+                      <th scope="col" className="px-3 py-2.5 text-right">{t('admin.orders.columns.total')}</th>
+                      <th scope="col" className="px-4 py-2.5 text-right">{t('admin.orders.columns.status')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-lumex-mist">
@@ -320,7 +333,7 @@ export function DashboardPage() {
                       <tr
                         key={order.id}
                         onClick={() => navigate(`/admin/orders/${order.id}`)}
-                        className="cursor-pointer transition-colors hover:bg-lumex-amber-soft/30"
+                        className="cursor-pointer transition-colors hover:bg-lumex-mint-soft/30"
                       >
                         <td className="px-4 py-2.5">
                           <p className="font-mono text-caption font-semibold text-lumex-graphite">
@@ -339,7 +352,7 @@ export function DashboardPage() {
                           {formatAmd(order.total)}
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          <StatusBadge status={order.status} />
+                          <StatusBadge status={order.status} dot />
                         </td>
                       </tr>
                     ))}
@@ -349,6 +362,37 @@ export function DashboardPage() {
             )}
           </CardContent>
         </Card>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {quickActionCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <Link
+              key={card.to}
+              to={card.to}
+              className="group flex items-center justify-between gap-4 rounded-lg border border-lumex-mist bg-white p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-lumex-mint hover:shadow-hover"
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep transition-colors group-hover:bg-lumex-mint group-hover:text-lumex-graphite">
+                  <Icon className="size-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-heading text-small font-semibold text-lumex-graphite">
+                    {card.title}
+                  </p>
+                  <p className="truncate text-caption text-lumex-stone">
+                    {card.desc}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight
+                className="size-4 shrink-0 text-lumex-stone transition-transform group-hover:translate-x-0.5 group-hover:text-lumex-mint-deep"
+                aria-hidden="true"
+              />
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

@@ -4,18 +4,17 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
   ArrowLeft,
-  Loader2,
   Package,
   RotateCcw,
   Search,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { StatusBadge } from '../../../components/admin/StatusBadge';
+import { Breadcrumbs } from '../../../components/common/Breadcrumbs';
 import { LumexImage } from '../../../components/common/LumexImage';
 import { Money } from '../../../components/common/Money';
-import { PageTransition } from '../../../components/common/PageTransition';
 import { OrderTimeline } from '../../../components/order/OrderTimeline';
-import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import {
   Dialog,
@@ -30,13 +29,12 @@ import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useCancelMyOrder, useMyOrder } from '../../../hooks/useOrders';
 import { useProducts } from '../../../hooks/useProducts';
 import {
-  ORDER_STATUSES,
   PAYMENT_METHODS,
   REGIONS,
   SHIPPING_METHODS,
 } from '../../../lib/constants';
 import { usePageSeo } from '../../../lib/seo';
-import { cn, formatDateTime, formatPhone, getLocalized } from '../../../lib/utils';
+import { formatDateTime, formatPhone, getLocalized } from '../../../lib/utils';
 import { api } from '../../../services/apiClient';
 import type { Locale } from '../../../services/types';
 import { useCartStore } from '../../../store/cartStore';
@@ -137,47 +135,44 @@ export function OrderDetailPage() {
 
   if (orderQuery.isLoading) {
     return (
-      <PageTransition className="space-y-4">
+      <div className="space-y-4">
         <Skeleton className="h-24 w-full rounded-lg" />
         <Skeleton className="h-48 w-full rounded-lg" />
         <Skeleton className="h-64 w-full rounded-lg" />
-      </PageTransition>
+      </div>
     );
   }
 
   if (orderQuery.isError || !order) {
     return (
-      <PageTransition>
-        <div className="flex flex-col items-center justify-center rounded-lg border border-lumex-mist bg-white px-6 py-12 text-center shadow-soft space-y-4">
-          <div className="flex size-14 items-center justify-center rounded-full bg-lumex-error/10 text-lumex-error">
-            <AlertCircle className="size-7" />
-          </div>
-          <div className="space-y-1">
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="font-heading text-xl font-bold text-lumex-graphite outline-none"
-            >
-              {t('account.order.notFound')}
-            </h1>
-            <p className="text-small text-lumex-stone">
-              {t('account.order.notFoundDesc')}
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link to="/account/orders" />}
-          >
-            <ArrowLeft className="size-4" />
-            <span>{t('account.order.backToOrders')}</span>
-          </Button>
+      <div className="flex flex-col items-center justify-center space-y-4 rounded-lg border border-lumex-mist bg-white px-6 py-12 text-center shadow-card">
+        <div className="flex size-14 items-center justify-center rounded-full bg-lumex-error/10 text-lumex-error">
+          <AlertCircle className="size-7" aria-hidden="true" />
         </div>
-      </PageTransition>
+        <div className="space-y-1">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-heading text-h3 font-bold text-lumex-graphite outline-none"
+          >
+            {t('account.order.notFound')}
+          </h1>
+          <p className="text-small text-lumex-stone">
+            {t('account.order.notFoundDesc')}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/account/orders" />}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span>{t('account.order.backToOrders')}</span>
+        </Button>
+      </div>
     );
   }
 
-  const statusCfg = ORDER_STATUSES[order.status] ?? ORDER_STATUSES.new;
   const regionObj = REGIONS.find((r) => r.id === order.shipping.region);
   const shippingMethodObj = SHIPPING_METHODS.find(
     (m) => m.id === order.shipping.method,
@@ -186,35 +181,36 @@ export function OrderDetailPage() {
   const formattedDate = formatDateTime(order.createdAt, lang);
 
   return (
-    <PageTransition className="space-y-6">
-      <div>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Breadcrumbs
+          items={[
+            { label: t('account.orders.title'), to: '/account/orders' },
+            { label: `#${order.id}` },
+          ]}
+        />
         <Link
           to="/account/orders"
-          className="inline-flex items-center gap-1.5 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite"
+          className="inline-flex items-center gap-1.5 text-small font-medium text-lumex-mint-deep underline-offset-4 transition-colors hover:underline"
         >
-          <ArrowLeft className="size-4" />
+          <ArrowLeft className="size-4" aria-hidden="true" />
           <span>{t('account.order.backToOrders')}</span>
         </Link>
       </div>
 
-      {/* Header Card */}
-      <div className="rounded-lg border border-lumex-mist bg-white p-6 shadow-soft space-y-5">
+      {/* Header + Timeline Card */}
+      <div className="space-y-6 rounded-lg border border-lumex-mist bg-white p-6 shadow-card">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-mono text-xl font-bold text-lumex-graphite outline-none tabular-nums"
+                className="font-heading text-h2 font-bold text-lumex-graphite outline-none tabular-nums"
               >
                 {order.id}
               </h1>
-              <Badge
-                variant="outline"
-                className={cn('border', statusCfg.colorClass)}
-              >
-                {getLocalized(statusCfg.label, lang)}
-              </Badge>
+              <StatusBadge status={order.status} dot />
             </div>
             <p className="text-caption text-lumex-stone tabular-nums">
               {formattedDate}
@@ -229,7 +225,7 @@ export function OrderDetailPage() {
               onClick={() => void handleRepeatOrder()}
               disabled={productsQuery.isLoading}
             >
-              <RotateCcw className="size-4" />
+              <RotateCcw className="size-4" aria-hidden="true" />
               <span>{t('account.orders.repeat')}</span>
             </Button>
 
@@ -243,25 +239,26 @@ export function OrderDetailPage() {
                 />
               }
             >
-              <Search className="size-4" />
+              <Search className="size-4" aria-hidden="true" />
               <span>{t('account.order.track')}</span>
             </Button>
 
             {canCancel && (
               <Button
                 type="button"
-                variant="destructive"
+                variant="ghost"
                 size="sm"
+                className="text-lumex-error hover:bg-lumex-error/10 hover:text-lumex-error"
                 onClick={() => setCancelDialogOpen(true)}
               >
-                <XCircle className="size-4" />
+                <XCircle className="size-4" aria-hidden="true" />
                 <span>{t('account.orders.cancel')}</span>
               </Button>
             )}
           </div>
         </div>
 
-        <div className="border-t border-lumex-mist pt-4">
+        <div className="border-t border-lumex-mist pt-5">
           <p className="mb-2 text-small font-semibold text-lumex-graphite">
             {t('account.order.timeline')}
           </p>
@@ -270,8 +267,8 @@ export function OrderDetailPage() {
       </div>
 
       {/* Items + Totals */}
-      <div className="rounded-lg border border-lumex-mist bg-white p-6 shadow-soft space-y-5">
-        <h2 className="font-heading text-lg font-semibold text-lumex-graphite">
+      <div className="space-y-5 rounded-lg border border-lumex-mist bg-white p-6 shadow-card">
+        <h2 className="font-heading text-h3 font-semibold text-lumex-graphite">
           {t('account.order.items')}
         </h2>
 
@@ -282,10 +279,10 @@ export function OrderDetailPage() {
             return (
               <div
                 key={item.productId}
-                className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-lumex-mist bg-lumex-sand">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-lumex-mist bg-lumex-sand">
                     {product?.images[0] ? (
                       <LumexImage
                         src={product.images[0]}
@@ -293,14 +290,14 @@ export function OrderDetailPage() {
                         className="size-full object-cover"
                       />
                     ) : (
-                      <Package className="size-5 text-lumex-stone" />
+                      <Package className="size-5 text-lumex-stone" aria-hidden="true" />
                     )}
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 space-y-0.5">
                     {product ? (
                       <Link
                         to={`/product/${product.slug}`}
-                        className="line-clamp-1 text-small font-medium text-lumex-graphite hover:underline decoration-lumex-amber underline-offset-4"
+                        className="line-clamp-1 text-small font-medium text-lumex-graphite decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-mint-deep hover:underline"
                       >
                         {itemName}
                       </Link>
@@ -309,9 +306,14 @@ export function OrderDetailPage() {
                         {itemName}
                       </p>
                     )}
-                    <p className="text-caption text-lumex-stone tabular-nums">
-                      x{item.qty} · <Money amount={item.price} />
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-caption text-lumex-stone tabular-nums">
+                      {product?.sku && (
+                        <span className="font-mono">{product.sku}</span>
+                      )}
+                      <span>
+                        ×{item.qty} · <Money amount={item.price} />
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <span className="shrink-0 font-mono text-small font-semibold text-lumex-graphite tabular-nums">
@@ -330,12 +332,12 @@ export function OrderDetailPage() {
             </span>
           </div>
           {order.discount > 0 && (
-            <div className="flex justify-between text-lumex-graphite">
+            <div className="flex justify-between text-lumex-mint-deep">
               <span>
                 {t('checkout.summary.discount')}
                 {order.couponCode ? ` (${order.couponCode})` : ''}
               </span>
-              <span className="font-mono tabular-nums">
+              <span className="font-mono font-medium tabular-nums">
                 - <Money amount={order.discount} />
               </span>
             </div>
@@ -350,9 +352,9 @@ export function OrderDetailPage() {
               )}
             </span>
           </div>
-          <div className="flex justify-between border-t border-lumex-mist pt-3 font-heading text-lg font-bold text-lumex-graphite">
+          <div className="flex items-baseline justify-between border-t-2 border-lumex-mint/40 pt-3 font-heading text-lg font-bold text-lumex-graphite">
             <span>{t('checkout.summary.total')}</span>
-            <span className="font-mono text-xl text-lumex-graphite tabular-nums">
+            <span className="font-mono text-price-lg font-bold text-lumex-graphite tabular-nums">
               <Money amount={order.total} />
             </span>
           </div>
@@ -361,7 +363,7 @@ export function OrderDetailPage() {
 
       {/* Delivery & Payment */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-lg border border-lumex-mist bg-white p-5 shadow-soft space-y-2">
+        <div className="space-y-2 rounded-lg border border-lumex-mist bg-white p-5 shadow-card">
           <h2 className="font-heading text-base font-semibold text-lumex-graphite">
             {t('account.order.delivery')}
           </h2>
@@ -384,7 +386,7 @@ export function OrderDetailPage() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-lumex-mist bg-white p-5 shadow-soft space-y-2">
+        <div className="space-y-2 rounded-lg border border-lumex-mist bg-white p-5 shadow-card">
           <h2 className="font-heading text-base font-semibold text-lumex-graphite">
             {t('account.order.payment')}
           </h2>
@@ -421,16 +423,13 @@ export function OrderDetailPage() {
               type="button"
               variant="destructive"
               onClick={() => void handleConfirmCancel()}
-              disabled={cancelMutation.isPending}
+              loading={cancelMutation.isPending}
             >
-              {cancelMutation.isPending && (
-                <Loader2 className="mr-1.5 size-4 animate-spin" />
-              )}
               <span>{t('account.orders.cancel')}</span>
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </PageTransition>
+    </div>
   );
 }

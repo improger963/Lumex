@@ -8,8 +8,8 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  Loader2,
   Trash2,
+  Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
@@ -18,6 +18,9 @@ import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ImageUploader } from '../../components/admin/ImageUploader';
 import { SpecEditor } from '../../components/admin/SpecEditor';
 import { ErrorState } from '../../components/common/ErrorState';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { LineAccent } from '../../components/common/LineAccent';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -164,6 +167,7 @@ export function ProductFormPage() {
   const images = watch('images');
   const specs = watch('specs');
   const active = watch('active');
+  const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   const specsError =
     typeof errors.specs?.message === 'string'
@@ -171,6 +175,13 @@ export function ProductFormPage() {
       : Array.isArray(errors.specs)
         ? t('validation.required')
         : undefined;
+
+  const handleAutoSlug = () => {
+    const source = nameHy.trim() || watch('name.ru').trim();
+    if (!source) return;
+    setSlugManual(false);
+    setValue('slug', slugify(source), { shouldDirty: true, shouldValidate: true });
+  };
 
   const onSubmit = async (values: ProductFormValues) => {
     const cleanSeo =
@@ -264,9 +275,9 @@ export function ProductFormPage() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-64" />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <Skeleton className="h-96 lg:col-span-8" />
-          <Skeleton className="h-80 lg:col-span-4" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+          <Skeleton className="h-96" />
+          <Skeleton className="h-80" />
         </div>
       </div>
     );
@@ -277,7 +288,7 @@ export function ProductFormPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
       <AdminPageHeader
         title={
           isEdit
@@ -288,7 +299,7 @@ export function ProductFormPage() {
           <>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               nativeButton={false}
               render={<Link to="/admin/products" />}
@@ -325,17 +336,27 @@ export function ProductFormPage() {
                 </Button>
               </>
             )}
+            <Button
+              type="submit"
+              size="sm"
+              disabled={saving}
+              className="hidden lg:inline-flex"
+            >
+              {saving && <SparkSpinner size={15} />}
+              <span>{t('admin.common.save')}</span>
+            </Button>
           </>
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-8">
-          <Card className="border-lumex-mist bg-white shadow-soft">
-            <CardHeader>
-              <CardTitle className="font-heading text-base font-semibold">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+            <CardHeader className="space-y-2 pb-4">
+              <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
                 {t('admin.products.form.mainInfo')}
               </CardTitle>
+              <LineAccent animate={false} />
             </CardHeader>
             <CardContent className="space-y-4">
               <BilingualInput
@@ -353,28 +374,34 @@ export function ProductFormPage() {
                 required
               />
 
-              <div className="space-y-1.5">
-                <Label htmlFor="product-slug">
-                  {t('admin.products.form.slug')}
-                  <span className="ml-0.5 text-lumex-error">*</span>
-                </Label>
-                <Input
-                  id="product-slug"
-                  {...register('slug', {
-                    onChange: () => setSlugManual(true),
-                  })}
-                  className="font-mono"
-                  aria-invalid={Boolean(errors.slug)}
-                />
-                <p className="text-caption text-lumex-stone">
-                  {t('admin.products.form.slugHint')}
-                </p>
-                {errors.slug?.message && (
-                  <p className="text-caption text-lumex-error">
-                    {t(errors.slug.message)}
-                  </p>
-                )}
-              </div>
+              <FieldWrapper
+                htmlFor="product-slug"
+                label={t('admin.products.form.slug')}
+                hint={t('admin.products.form.slugHint')}
+                error={errors.slug?.message ? t(errors.slug.message) : undefined}
+                required
+              >
+                <div className="flex gap-2">
+                  <Input
+                    id="product-slug"
+                    {...register('slug', {
+                      onChange: () => setSlugManual(true),
+                    })}
+                    className="font-mono"
+                    aria-invalid={Boolean(errors.slug)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAutoSlug}
+                    className="h-11 shrink-0"
+                  >
+                    <Wand2 className="size-3.5 text-lumex-mint-deep" aria-hidden="true" />
+                    <span className="hidden sm:inline">{t('admin.products.form.slugAuto')}</span>
+                  </Button>
+                </div>
+              </FieldWrapper>
 
               <BilingualInput
                 idPrefix="product-desc"
@@ -402,11 +429,12 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-lumex-mist bg-white shadow-soft">
-            <CardHeader>
-              <CardTitle className="font-heading text-base font-semibold">
+          <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+            <CardHeader className="space-y-2 pb-4">
+              <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
                 {t('admin.products.form.imagesTitle')}
               </CardTitle>
+              <LineAccent animate={false} />
             </CardHeader>
             <CardContent>
               <ImageUploader
@@ -421,11 +449,12 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-lumex-mist bg-white shadow-soft">
-            <CardHeader>
-              <CardTitle className="font-heading text-base font-semibold">
+          <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+            <CardHeader className="space-y-2 pb-4">
+              <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
                 {t('admin.products.form.specsTitle')}
               </CardTitle>
+              <LineAccent animate={false} />
             </CardHeader>
             <CardContent>
               <SpecEditor
@@ -438,16 +467,19 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-lumex-mist bg-white shadow-soft">
+          <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
             <CardHeader>
               <button
                 type="button"
                 onClick={() => setSeoOpen((v) => !v)}
                 className="flex w-full items-center justify-between text-left"
               >
-                <CardTitle className="font-heading text-base font-semibold">
-                  {t('admin.products.form.seoTitle')}
-                </CardTitle>
+                <div className="space-y-2">
+                  <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
+                    {t('admin.products.form.seoTitle')}
+                  </CardTitle>
+                  <LineAccent animate={false} />
+                </div>
                 {seoOpen ? (
                   <ChevronUp className="size-4 text-lumex-stone" />
                 ) : (
@@ -478,23 +510,27 @@ export function ProductFormPage() {
           </Card>
         </div>
 
-        <div className="space-y-6 lg:col-span-4">
-          <Card className="border-lumex-mist bg-white shadow-soft">
-            <CardHeader>
-              <CardTitle className="font-heading text-base font-semibold">
+        <div className="space-y-6 lg:sticky lg:top-24">
+          <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+            <CardHeader className="space-y-2 pb-4">
+              <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
                 {t('admin.products.form.pricingInventory')}
               </CardTitle>
+              <LineAccent animate={false} />
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="product-category">
-                  {t('admin.products.form.category')}
-                  <span className="ml-0.5 text-lumex-error">*</span>
-                </Label>
+              <FieldWrapper
+                htmlFor="product-category"
+                label={t('admin.products.form.category')}
+                error={
+                  errors.categoryId?.message ? t(errors.categoryId.message) : undefined
+                }
+                required
+              >
                 <select
                   id="product-category"
                   {...register('categoryId')}
-                  className="h-9 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
+                  className="h-10 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
                 >
                   <option value="">{t('admin.products.filters.category')}</option>
                   {orderedCategories.map((c) => (
@@ -503,22 +539,18 @@ export function ProductFormPage() {
                     </option>
                   ))}
                 </select>
-                {errors.categoryId?.message && (
-                  <p className="text-caption text-lumex-error">
-                    {t(errors.categoryId.message)}
-                  </p>
-                )}
-              </div>
+              </FieldWrapper>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="product-brand">
-                  {t('admin.products.form.brand')}
-                  <span className="ml-0.5 text-lumex-error">*</span>
-                </Label>
+              <FieldWrapper
+                htmlFor="product-brand"
+                label={t('admin.products.form.brand')}
+                error={errors.brandId?.message ? t(errors.brandId.message) : undefined}
+                required
+              >
                 <select
                   id="product-brand"
                   {...register('brandId')}
-                  className="h-9 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
+                  className="h-10 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
                 >
                   <option value="">{t('admin.products.filters.brand')}</option>
                   {(brandsQuery.data ?? []).map((b) => (
@@ -527,19 +559,15 @@ export function ProductFormPage() {
                     </option>
                   ))}
                 </select>
-                {errors.brandId?.message && (
-                  <p className="text-caption text-lumex-error">
-                    {t(errors.brandId.message)}
-                  </p>
-                )}
-              </div>
+              </FieldWrapper>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="product-price">
-                    {t('admin.products.form.price')}
-                    <span className="ml-0.5 text-lumex-error">*</span>
-                  </Label>
+                <FieldWrapper
+                  htmlFor="product-price"
+                  label={t('admin.products.form.price')}
+                  error={errors.price?.message ? t(errors.price.message) : undefined}
+                  required
+                >
                   <Input
                     id="product-price"
                     type="number"
@@ -547,17 +575,15 @@ export function ProductFormPage() {
                     {...register('price', { valueAsNumber: true })}
                     className="font-mono"
                   />
-                  {errors.price?.message && (
-                    <p className="text-caption text-lumex-error">
-                      {t(errors.price.message)}
-                    </p>
-                  )}
-                </div>
+                </FieldWrapper>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="product-old-price">
-                    {t('admin.products.form.oldPrice')}
-                  </Label>
+                <FieldWrapper
+                  htmlFor="product-old-price"
+                  label={t('admin.products.form.oldPrice')}
+                  error={
+                    errors.oldPrice?.message ? t(errors.oldPrice.message) : undefined
+                  }
+                >
                   <Input
                     id="product-old-price"
                     type="number"
@@ -570,20 +596,16 @@ export function ProductFormPage() {
                     })}
                     className="font-mono"
                   />
-                  {errors.oldPrice?.message && (
-                    <p className="text-caption text-lumex-error">
-                      {t(errors.oldPrice.message)}
-                    </p>
-                  )}
-                </div>
+                </FieldWrapper>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="product-stock">
-                    {t('admin.products.form.stock')}
-                    <span className="ml-0.5 text-lumex-error">*</span>
-                  </Label>
+                <FieldWrapper
+                  htmlFor="product-stock"
+                  label={t('admin.products.form.stock')}
+                  error={errors.stock?.message ? t(errors.stock.message) : undefined}
+                  required
+                >
                   <Input
                     id="product-stock"
                     type="number"
@@ -591,29 +613,20 @@ export function ProductFormPage() {
                     {...register('stock', { valueAsNumber: true })}
                     className="font-mono"
                   />
-                  {errors.stock?.message && (
-                    <p className="text-caption text-lumex-error">
-                      {t(errors.stock.message)}
-                    </p>
-                  )}
-                </div>
+                </FieldWrapper>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="product-sku">
-                    {t('admin.products.form.sku')}
-                    <span className="ml-0.5 text-lumex-error">*</span>
-                  </Label>
+                <FieldWrapper
+                  htmlFor="product-sku"
+                  label={t('admin.products.form.sku')}
+                  error={errors.sku?.message ? t(errors.sku.message) : undefined}
+                  required
+                >
                   <Input
                     id="product-sku"
                     {...register('sku')}
                     className="font-mono"
                   />
-                  {errors.sku?.message && (
-                    <p className="text-caption text-lumex-error">
-                      {t(errors.sku.message)}
-                    </p>
-                  )}
-                </div>
+                </FieldWrapper>
               </div>
 
               <div className="flex items-center justify-between rounded-lg border border-lumex-mist bg-lumex-sand/40 p-3">
@@ -633,7 +646,7 @@ export function ProductFormPage() {
         </div>
       </div>
 
-      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-lumex-mist bg-white/95 px-6 py-3 backdrop-blur-xs lg:left-60">
+      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-lumex-mist bg-lumex-white/95 px-6 py-3 backdrop-blur-md lg:hidden">
         <Button
           type="button"
           variant="outline"
@@ -641,17 +654,8 @@ export function ProductFormPage() {
         >
           {t('admin.common.cancel')}
         </Button>
-        <Button
-          type="submit"
-          disabled={
-            isSubmitting || createMutation.isPending || updateMutation.isPending
-          }
-        >
-          {(isSubmitting ||
-            createMutation.isPending ||
-            updateMutation.isPending) && (
-            <Loader2 className="mr-1.5 size-4 animate-spin" />
-          )}
+        <Button type="submit" disabled={saving}>
+          {saving && <SparkSpinner size={15} />}
           <span>{t('admin.common.save')}</span>
         </Button>
       </div>
@@ -684,7 +688,7 @@ export function ProductFormPage() {
                 })}
               </p>
               {usedInOrders && (
-                <p className="rounded-md border border-lumex-warning/30 bg-lumex-amber-soft/60 p-2.5 text-caption font-medium text-lumex-graphite">
+                <p className="rounded-md border border-lumex-warning/30 bg-lumex-warning/10 p-2.5 text-caption font-medium text-lumex-graphite">
                   {t('admin.products.delete.usedInOrdersWarning')}
                 </p>
               )}

@@ -3,12 +3,15 @@ import { useBlocker } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { BilingualInput } from '../../components/admin/BilingualInput';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ErrorState } from '../../components/common/ErrorState';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { LineAccent } from '../../components/common/LineAccent';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -78,6 +81,7 @@ export function SettingsPage() {
   }, [settingsQuery.data, reset]);
 
   const blocker = useBlocker(isDirty && !savedBypass);
+  const saving = isSubmitting || updateMutation.isPending;
 
   const onSubmit = async (values: SettingsFormValues) => {
     try {
@@ -115,22 +119,29 @@ export function SettingsPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
       <AdminPageHeader
         title={t('admin.settings.title')}
         subtitle={t('admin.settings.subtitle')}
+        actions={
+          <Button type="submit" size="sm" disabled={saving} className="hidden lg:inline-flex">
+            {saving && <SparkSpinner size={15} />}
+            <span>{t('admin.settings.save')}</span>
+          </Button>
+        }
       />
 
-      <div className="flex items-center gap-3 rounded-lg border border-lumex-warning/35 bg-lumex-amber-soft/60 px-4 py-3 text-small text-lumex-graphite">
-        <AlertCircle className="size-4 shrink-0 text-lumex-amber-hover" />
+      <div className="flex items-center gap-3 rounded-lg border border-lumex-warning/30 bg-lumex-warning/10 px-4 py-3 text-small text-lumex-graphite">
+        <AlertCircle className="size-4 shrink-0 text-lumex-warning" aria-hidden="true" />
         <span>{t('admin.settings.warning')}</span>
       </div>
 
-      <Card className="border-lumex-mist bg-white shadow-soft">
-        <CardHeader>
-          <CardTitle className="font-heading text-base font-semibold">
+      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+        <CardHeader className="space-y-2 pb-4">
+          <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
             {t('admin.settings.sections.storeInfo')}
           </CardTitle>
+          <LineAccent animate={false} />
         </CardHeader>
         <CardContent className="space-y-4">
           <BilingualInput
@@ -172,35 +183,35 @@ export function SettingsPage() {
           />
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="store-phone">
-                {t('admin.settings.fields.phone')}
-                <span className="ml-0.5 text-lumex-error">*</span>
-              </Label>
+            <FieldWrapper
+              htmlFor="store-phone"
+              label={t('admin.settings.fields.phone')}
+              error={
+                errors.contactPhone?.message
+                  ? t(errors.contactPhone.message)
+                  : undefined
+              }
+              required
+            >
               <Input
                 id="store-phone"
                 {...register('contactPhone')}
                 className="font-mono"
               />
-              {errors.contactPhone?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.contactPhone.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="store-email">
-                {t('admin.settings.fields.email')}
-                <span className="ml-0.5 text-lumex-error">*</span>
-              </Label>
+            <FieldWrapper
+              htmlFor="store-email"
+              label={t('admin.settings.fields.email')}
+              error={
+                errors.contactEmail?.message
+                  ? t(errors.contactEmail.message)
+                  : undefined
+              }
+              required
+            >
               <Input id="store-email" type="email" {...register('contactEmail')} />
-              {errors.contactEmail?.message && (
-                <p className="text-caption text-lumex-error">
-                  {t(errors.contactEmail.message)}
-                </p>
-              )}
-            </div>
+            </FieldWrapper>
           </div>
 
           <BilingualInput
@@ -243,11 +254,14 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-lumex-mist bg-white shadow-soft">
+      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="font-heading text-base font-semibold">
-            {t('admin.settings.sections.shipping')}
-          </CardTitle>
+          <div className="space-y-2">
+            <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
+              {t('admin.settings.sections.shipping')}
+            </CardTitle>
+            <LineAccent animate={false} />
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -269,7 +283,7 @@ export function SettingsPage() {
           {fields.map((field, idx) => (
             <div
               key={field.id}
-              className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-lumex-sand/35 p-3 sm:grid-cols-12 sm:items-end"
+              className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-lumex-sand/40 p-3 sm:grid-cols-12 sm:items-end"
             >
               <div className="space-y-1 sm:col-span-3">
                 <Label className="text-caption">
@@ -320,7 +334,7 @@ export function SettingsPage() {
                   disabled={fields.length <= 1}
                   onClick={() => remove(idx)}
                   aria-label={t('admin.common.delete')}
-                  className="text-lumex-error hover:bg-lumex-error/10"
+                  className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -330,66 +344,68 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-lumex-mist bg-white shadow-soft">
-        <CardHeader>
-          <CardTitle className="font-heading text-base font-semibold">
+      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+        <CardHeader className="space-y-2 pb-4">
+          <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
             {t('admin.settings.sections.social')}
           </CardTitle>
+          <LineAccent animate={false} />
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="social-ig">Instagram</Label>
+          <FieldWrapper
+            htmlFor="social-ig"
+            label="Instagram"
+            error={
+              errors.socialLinks?.instagram?.message
+                ? t(errors.socialLinks.instagram.message)
+                : undefined
+            }
+          >
             <Input
               id="social-ig"
               type="url"
               placeholder="https://instagram.com/..."
               {...register('socialLinks.instagram')}
             />
-            {errors.socialLinks?.instagram?.message && (
-              <p className="text-caption text-lumex-error">
-                {t(errors.socialLinks.instagram.message)}
-              </p>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="social-fb">Facebook</Label>
+          </FieldWrapper>
+          <FieldWrapper
+            htmlFor="social-fb"
+            label="Facebook"
+            error={
+              errors.socialLinks?.facebook?.message
+                ? t(errors.socialLinks.facebook.message)
+                : undefined
+            }
+          >
             <Input
               id="social-fb"
               type="url"
               placeholder="https://facebook.com/..."
               {...register('socialLinks.facebook')}
             />
-            {errors.socialLinks?.facebook?.message && (
-              <p className="text-caption text-lumex-error">
-                {t(errors.socialLinks.facebook.message)}
-              </p>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="social-tg">Telegram</Label>
+          </FieldWrapper>
+          <FieldWrapper
+            htmlFor="social-tg"
+            label="Telegram"
+            error={
+              errors.socialLinks?.telegram?.message
+                ? t(errors.socialLinks.telegram.message)
+                : undefined
+            }
+          >
             <Input
               id="social-tg"
               type="url"
               placeholder="https://t.me/..."
               {...register('socialLinks.telegram')}
             />
-            {errors.socialLinks?.telegram?.message && (
-              <p className="text-caption text-lumex-error">
-                {t(errors.socialLinks.telegram.message)}
-              </p>
-            )}
-          </div>
+          </FieldWrapper>
         </CardContent>
       </Card>
 
-      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-lumex-mist bg-white/95 px-6 py-3 backdrop-blur-xs lg:left-60">
-        <Button
-          type="submit"
-          disabled={isSubmitting || updateMutation.isPending}
-        >
-          {(isSubmitting || updateMutation.isPending) && (
-            <Loader2 className="mr-1.5 size-4 animate-spin" />
-          )}
+      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-lumex-mist bg-lumex-white/95 px-6 py-3 backdrop-blur-md lg:hidden">
+        <Button type="submit" disabled={saving}>
+          {saving && <SparkSpinner size={15} />}
           <span>{t('admin.settings.save')}</span>
         </Button>
       </div>

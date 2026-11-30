@@ -11,7 +11,7 @@ import {
   type DataTableSortState,
 } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
-import { StatusBadge } from '../../components/admin/StatusBadge';
+import { StatusDropdown } from '../../components/admin/StatusDropdown';
 import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Badge } from '../../components/ui/badge';
@@ -24,18 +24,10 @@ import {
   useAdminUpdateOrderStatus,
 } from '../../features/admin';
 import { ORDER_STATUSES } from '../../lib/constants';
-import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
+import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import { ApiError, type Locale, type Order, type OrderStatus } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
-
-const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  new: ['confirmed', 'cancelled'],
-  confirmed: ['shipped', 'cancelled'],
-  shipped: ['delivered', 'cancelled'],
-  delivered: [],
-  cancelled: [],
-};
 
 const ALL_STATUSES: OrderStatus[] = [
   'new',
@@ -149,6 +141,29 @@ export function OrdersListPage() {
     page,
     pageSize,
   });
+
+  const allOrdersForCountsQuery = useAdminOrders({
+    q: qParam || undefined,
+    from: fromParam || undefined,
+    to: toParam || undefined,
+    page: 1,
+    pageSize: 1000,
+  });
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: allOrdersForCountsQuery.data?.total ?? 0,
+      new: 0,
+      confirmed: 0,
+      shipped: 0,
+      delivered: 0,
+      cancelled: 0,
+    };
+    for (const o of allOrdersForCountsQuery.data?.items ?? []) {
+      counts[o.status] = (counts[o.status] ?? 0) + 1;
+    }
+    return counts;
+  }, [allOrdersForCountsQuery.data]);
 
   const updateStatusMutation = useAdminUpdateOrderStatus();
   const bulkUpdateMutation = useAdminBulkUpdateOrderStatus();
@@ -267,7 +282,8 @@ export function OrdersListPage() {
         cell: ({ row }) => (
           <Link
             to={`/admin/orders/${row.original.id}`}
-            className="font-mono font-semibold text-lumex-graphite hover:text-lumex-amber-hover"
+            onClick={(e) => e.stopPropagation()}
+            className="font-mono font-semibold text-lumex-mint-deep hover:underline"
           >
             {row.original.id}
           </Link>
@@ -331,37 +347,14 @@ export function OrdersListPage() {
       {
         id: 'status',
         header: t('admin.orders.columns.status'),
-        cell: ({ row }) => {
-          const order = row.original;
-          const allowed = ALLOWED_TRANSITIONS[order.status] ?? [];
-          if (allowed.length === 0) {
-            return <StatusBadge status={order.status} />;
-          }
-          return (
-            <div className="flex items-center gap-2" data-stop-row-click>
-              <select
-                value={order.status}
-                onChange={(e) => {
-                  const nextStatus = e.target.value as OrderStatus;
-                  if (nextStatus !== order.status) {
-                    setStatusChangeTarget({ order, nextStatus });
-                  }
-                }}
-                aria-label={t('admin.orders.columns.status')}
-                className="h-8 rounded-md border border-lumex-mist bg-white px-2 text-caption font-medium text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
-              >
-                <option value={order.status}>
-                  {getLocalized(ORDER_STATUSES[order.status].label, lang)}
-                </option>
-                {allowed.map((st) => (
-                  <option key={st} value={st}>
-                    → {getLocalized(ORDER_STATUSES[st].label, lang)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          );
-        },
+        cell: ({ row }) => (
+          <StatusDropdown
+            status={row.original.status}
+            onSelect={(nextStatus) =>
+              setStatusChangeTarget({ order: row.original, nextStatus })
+            }
+          />
+        ),
       },
       {
         id: 'actions',
@@ -407,14 +400,50 @@ export function OrdersListPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-3 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="relative lg:col-span-4">
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-lumex-mist">
+        {(['', ...ALL_STATUSES] as const).map((st) => {
+          const active = statusParam === st;
+          const label =
+            st === ''
+              ? t('admin.common.all')
+              : getLocalized(ORDER_STATUSES[st].label, lang);
+          const count = st === '' ? statusCounts.all : statusCounts[st];
+          return (
+            <button
+              key={st || 'all'}
+              type="button"
+              onClick={() => updateParam('status', st)}
+              className={cn(
+                'relative flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
+                active
+                  ? 'border-lumex-mint text-lumex-graphite'
+                  : 'border-transparent text-lumex-stone hover:text-lumex-graphite',
+              )}
+            >
+              <span>{label}</span>
+              <span
+                className={cn(
+                  'rounded-pill px-1.5 py-0.5 font-mono text-[11px] tabular-nums',
+                  active
+                    ? 'bg-lumex-mint-soft text-lumex-mint-deep'
+                    : 'bg-lumex-sand text-lumex-stone',
+                )}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-12">
+        <div className="relative lg:col-span-5">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('admin.orders.searchPlaceholder')}
-            className="pl-9"
+            className="h-10 pl-9"
           />
         </div>
 
@@ -422,7 +451,7 @@ export function OrdersListPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.orders.columns.status')}
-          className="h-9 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber lg:col-span-3"
+          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-3"
         >
           <option value="">
             {t('admin.orders.columns.status')}: {t('admin.common.all')}
@@ -440,17 +469,17 @@ export function OrdersListPage() {
           onChange={(e) => updateParam('from', e.target.value)}
           aria-label={t('admin.orders.fromDate')}
           title={t('admin.orders.fromDate')}
-          className="lg:col-span-2"
+          className="h-10 lg:col-span-2"
         />
 
-        <div className="flex gap-2 lg:col-span-3">
+        <div className="flex gap-2 lg:col-span-2">
           <Input
             type="date"
             value={toParam}
             onChange={(e) => updateParam('to', e.target.value)}
             aria-label={t('admin.orders.toDate')}
             title={t('admin.orders.toDate')}
-            className="min-w-0 flex-1"
+            className="h-10 min-w-0 flex-1"
           />
           {hasFilters && (
             <Button
@@ -511,9 +540,9 @@ export function OrdersListPage() {
       {selectedIds.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg border border-lumex-amber bg-white px-4 py-3 shadow-hover lg:left-64"
+          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg bg-lumex-graphite px-4 py-3 text-white shadow-float lg:left-[268px]"
         >
-          <span className="text-small font-semibold text-lumex-graphite">
+          <span className="text-small font-semibold text-white">
             {t('admin.common.selected', { count: selectedIds.length })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -521,7 +550,7 @@ export function OrdersListPage() {
               value={bulkStatus}
               onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
               aria-label={t('admin.orders.bulkStatus')}
-              className="h-8 rounded-md border border-lumex-mist bg-white px-2 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-amber"
+              className="h-9 rounded-md border border-lumex-silver/30 bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
             >
               {(['confirmed', 'shipped', 'delivered', 'cancelled'] as OrderStatus[]).map(
                 (st) => (
@@ -534,14 +563,16 @@ export function OrdersListPage() {
             <Button
               type="button"
               size="sm"
+              variant="default"
               onClick={() => setBulkConfirmOpen(true)}
             >
-              {t('admin.orders.bulkStatus')}
+              {t('admin.common.apply')}
             </Button>
             <Button
               type="button"
               size="sm"
               variant="ghost"
+              className="text-lumex-silver hover:bg-white/10 hover:text-white"
               onClick={() => setRowSelection({})}
             >
               {t('admin.common.clearSelection')}

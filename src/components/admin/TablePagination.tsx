@@ -40,7 +40,7 @@ export function TablePagination({
           {t('admin.common.pagination.showing', { from, to, total })}
         </span>
         {onPageSizeChange && (
-          <label className="inline-flex items-center gap-1.5 text-caption">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption">
             <span>{t('admin.common.pagination.perPage')}</span>
             <select
               value={pageSize}

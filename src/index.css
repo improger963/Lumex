@@ -151,6 +151,73 @@
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
+
+  button:not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not(.disabled),
+  [role="button"]:not([aria-disabled="true"]):not([data-disabled]):not(.disabled),
+  a[href]:not([aria-disabled="true"]):not([data-disabled]):not(.disabled),
+  label[for],
+  select:not(:disabled),
+  summary,
+  [role="tab"]:not([aria-disabled="true"]):not([data-disabled]),
+  [role="menuitem"]:not([aria-disabled="true"]):not([data-disabled]),
+  [role="option"]:not([aria-disabled="true"]):not([data-disabled]),
+  [role="switch"]:not(:disabled):not([aria-disabled="true"]):not([data-disabled]),
+  [role="checkbox"]:not([aria-disabled="true"]):not([data-disabled]),
+  [role="radio"]:not([aria-disabled="true"]):not([data-disabled]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  [aria-disabled="true"],
+  [data-disabled],
+  [data-disabled="true"],
+  .disabled {
+    cursor: not-allowed;
+  }
+
+  input[type="text"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="password"],
+  input[type="search"],
+  input[type="number"],
+  input[type="date"],
+  input[type="url"],
+  textarea,
+  [contenteditable="true"] {
+    cursor: text;
+  }
+
+  input[type="text"]:disabled,
+  input[type="email"]:disabled,
+  input[type="tel"]:disabled,
+  input[type="password"]:disabled,
+  input[type="search"]:disabled,
+  input[type="number"]:disabled,
+  input[type="date"]:disabled,
+  input[type="url"]:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  input[type="color"],
+  input[type="file"] {
+    cursor: pointer;
+  }
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled,
+  input[type="range"]:disabled,
+  input[type="file"]:disabled {
+    cursor: not-allowed;
+  }
+
+  a:not([href]) {
+    cursor: default;
+  }
 }
 
 .tabular-nums {

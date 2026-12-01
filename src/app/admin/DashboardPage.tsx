@@ -332,8 +332,15 @@ export function DashboardPage() {
                     {(recentOrdersQuery.data?.items ?? []).map((order) => (
                       <tr
                         key={order.id}
+                        tabIndex={0}
                         onClick={() => navigate(`/admin/orders/${order.id}`)}
-                        className="cursor-pointer transition-colors hover:bg-lumex-mint-soft/30"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            navigate(`/admin/orders/${order.id}`);
+                          }
+                        }}
+                        className="cursor-pointer transition-colors hover:bg-lumex-mint-soft/30 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-lumex-mint"
                       >
                         <td className="px-4 py-2.5">
                           <p className="font-mono text-caption font-semibold text-lumex-graphite">

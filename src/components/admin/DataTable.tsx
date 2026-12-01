@@ -225,9 +225,10 @@ export function DataTable<TData>({
                 onKeyDown={(e) => {
                   if (
                     onRowClick &&
-                    e.key === 'Enter' &&
+                    (e.key === 'Enter' || e.key === ' ') &&
                     e.target === e.currentTarget
                   ) {
+                    e.preventDefault();
                     onRowClick(row.original);
                   }
                 }}

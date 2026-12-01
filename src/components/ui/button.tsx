@@ -6,20 +6,20 @@ import { cn } from '../../lib/utils';
 import { SparkSpinner } from '../common/SparkSpinner';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-small font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-small font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         default:
-          'bg-lumex-mint-grad text-lumex-graphite font-heading font-semibold shadow-soft hover:shadow-card hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98]',
+          'bg-lumex-mint-grad text-lumex-graphite font-heading font-semibold shadow-soft hover:shadow-card hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] disabled:hover:shadow-soft aria-disabled:hover:shadow-soft',
         secondary:
-          'bg-white border border-lumex-mist text-lumex-graphite hover:bg-lumex-sand hover:border-lumex-silver shadow-soft',
+          'bg-white border border-lumex-mist text-lumex-graphite hover:bg-lumex-sand hover:border-lumex-silver disabled:hover:bg-white disabled:hover:border-lumex-mist aria-disabled:hover:bg-white aria-disabled:hover:border-lumex-mist shadow-soft',
         ghost:
-          'text-lumex-graphite hover:bg-lumex-sand',
+          'text-lumex-graphite hover:bg-lumex-sand disabled:hover:bg-transparent aria-disabled:hover:bg-transparent',
         destructive:
-          'bg-lumex-error text-white shadow-soft hover:opacity-90 active:scale-[0.98]',
+          'bg-lumex-error text-white shadow-soft hover:opacity-90 active:scale-[0.98] disabled:hover:opacity-50 aria-disabled:hover:opacity-50',
         outline:
-          'border border-lumex-mist bg-transparent text-lumex-graphite hover:bg-lumex-sand',
+          'border border-lumex-mist bg-transparent text-lumex-graphite hover:bg-lumex-sand disabled:hover:bg-transparent aria-disabled:hover:bg-transparent',
       },
       size: {
         default: 'h-11 px-6 text-base',
@@ -83,13 +83,23 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {
           className: cn(
             buttonVariants({ variant, size: size ?? 'md', className }),
-            isDisabled && !isNative && 'pointer-events-none opacity-50',
+            isDisabled &&
+              !isNative &&
+              'cursor-not-allowed opacity-50 hover:translate-y-0 hover:shadow-soft',
           ),
           ...(isNative ? { disabled: isDisabled } : { 'aria-disabled': isDisabled || undefined }),
           ...(loading ? { 'aria-busy': true } : {}),
           ...(content !== undefined ? { children: content } : {}),
         },
-        props,
+        isDisabled && !isNative
+          ? {
+              ...props,
+              onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+                e.preventDefault();
+                e.stopPropagation();
+              },
+            }
+          : props,
       ),
     });
   },

@@ -73,7 +73,7 @@ export function CatalogPagination({
             text={t('common.previous')}
             href={getPageHref(Math.max(1, page - 1))}
             aria-disabled={page <= 1}
-            className={cn(page <= 1 && 'pointer-events-none opacity-45')}
+            className={cn(page <= 1 && 'cursor-not-allowed opacity-45')}
             onClick={(e) => {
               e.preventDefault();
               if (page > 1) onPageChange(page - 1);
@@ -113,7 +113,7 @@ export function CatalogPagination({
             href={getPageHref(Math.min(totalPages, page + 1))}
             aria-disabled={page >= totalPages}
             className={cn(
-              page >= totalPages && 'pointer-events-none opacity-45',
+              page >= totalPages && 'cursor-not-allowed opacity-45',
             )}
             onClick={(e) => {
               e.preventDefault();

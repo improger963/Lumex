@@ -47,7 +47,7 @@ import {
   type UserRole,
 } from './types';
 
-const RANDOM_ERROR_RATE = 0.05;
+const RANDOM_ERROR_RATE = 0;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const CANCEL_WINDOW_MS = 60 * 60 * 1000;
 
@@ -86,6 +86,7 @@ function toPublicProduct(
   const {
     cost: _costIgnored,
     markupPercent: _markupIgnored,
+    internalCode: _internalCodeIgnored,
     discountStatus: _statusIgnored,
     discountPercent: _percentIgnored,
     ...rest
@@ -93,9 +94,11 @@ function toPublicProduct(
   const safe = { ...rest } as PublicProduct & {
     margin?: unknown;
     marginPercent?: unknown;
+    internalCode?: unknown;
   };
   delete safe.margin;
   delete safe.marginPercent;
+  delete safe.internalCode;
   return safe;
 }
 
@@ -180,7 +183,7 @@ function requireRole(allowed: UserRole[]): User {
 }
 
 function paginate<T>(items: T[], page = 1, pageSize = 20): Paginated<T> {
-  const safePageSize = Math.max(1, Math.min(100, pageSize));
+  const safePageSize = Math.max(1, Math.min(1000, pageSize));
   const total = items.length;
   const totalPages = Math.max(1, Math.ceil(total / safePageSize));
   const safePage = Math.max(1, Math.min(totalPages, page));
@@ -198,6 +201,7 @@ function filterAndSortProducts(
   all: Product[],
   params: GetProductsParams = {},
   nowMs = Date.now(),
+  allowInternalCodeSearch = false,
 ): Product[] {
   const {
     q,
@@ -247,6 +251,12 @@ function filterAndSortProducts(
     if (typeof minPrice === 'number' && p.price < minPrice) return false;
     if (typeof maxPrice === 'number' && p.price > maxPrice) return false;
     if (query) {
+      const codeDigits = query.startsWith('#') ? query.slice(1).trim() : query;
+      const matchesInternalCode =
+        allowInternalCodeSearch &&
+        codeDigits.length > 0 &&
+        /^\d+$/.test(codeDigits) &&
+        String(p.internalCode ?? '').startsWith(codeDigits);
       const hay = [
         p.id,
         p.name.hy,
@@ -258,7 +268,7 @@ function filterAndSortProducts(
       ]
         .join(' ')
         .toLowerCase();
-      if (!hay.includes(query)) return false;
+      if (!matchesInternalCode && !hay.includes(query)) return false;
     }
     return true;
   });
@@ -283,6 +293,10 @@ function filterAndSortProducts(
         return a.stock - b.stock;
       case 'stock_desc':
         return b.stock - a.stock;
+      case 'internalCode_asc':
+        return (a.internalCode ?? 0) - (b.internalCode ?? 0);
+      case 'internalCode_desc':
+        return (b.internalCode ?? 0) - (a.internalCode ?? 0);
       case 'createdAt_asc':
         return (
           new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -331,6 +345,21 @@ export async function getProduct(slug: string): Promise<PublicProduct> {
     throw new ApiError(404, 'NOT_FOUND', `Product "${slug}" not found`);
   }
   return toPublicProduct(product);
+}
+
+export async function getProductsByIds(
+  ids: string[],
+  activeOnly = false,
+): Promise<PublicProduct[]> {
+  await simulateNetwork();
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+  const db = await getDb();
+  const nowMs = Date.now();
+  const rows = await Promise.all(uniqueIds.map((id) => db.get('products', id)));
+  return rows
+    .filter((p): p is Product => Boolean(p) && (!activeOnly || Boolean(p?.active)))
+    .map((p) => toPublicProduct(p, nowMs));
 }
 
 export async function getCategories(): Promise<Category[]> {
@@ -482,8 +511,18 @@ export async function createOrder(
   }
 
   const total = Math.max(0, subtotal - discount + shippingCost);
-  const existingOrders = await db.count('orders');
-  const orderId = `ORD-${10001 + existingOrders}`;
+  const existingOrderKeys = await db.getAllKeys('orders');
+  let maxOrderNum = 10000;
+  for (const key of existingOrderKeys) {
+    const match = /^ORD-(\d+)$/.exec(String(key));
+    if (match) {
+      const num = Number(match[1]);
+      if (Number.isFinite(num) && num > maxOrderNum) {
+        maxOrderNum = num;
+      }
+    }
+  }
+  const orderId = `ORD-${maxOrderNum + 1}`;
 
   const activeUserId = payload.userId || useAuthStore.getState().user?.id;
 
@@ -1029,12 +1068,18 @@ export async function adminGetProducts(
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const all = await db.getAll('products');
-  const filtered = filterAndSortProducts(all, {
-    ...params,
-    activeOnly: params.activeOnly ?? false,
-  });
+  const nowMs = Date.now();
+  const filtered = filterAndSortProducts(
+    all,
+    {
+      ...params,
+      activeOnly: params.activeOnly ?? false,
+    },
+    nowMs,
+    true,
+  );
   return paginate(
-    filtered.map(toAdminProduct),
+    filtered.map((p) => toAdminProduct(p, nowMs)),
     params.page ?? 1,
     params.pageSize ?? 20,
   );
@@ -1220,50 +1265,88 @@ export async function adminCreateProduct(
   const cleanSlug = payload.slug.trim().toLowerCase();
   const cleanSku = payload.sku.trim();
 
-  const existingSlug = await db.getFromIndex('products', 'by-slug', cleanSlug);
-  if (existingSlug) {
-    throw new ApiError(409, 'SLUG_TAKEN', 'Product slug already exists');
-  }
-
-  const allProducts = await db.getAll('products');
-  const existingSku = allProducts.find(
-    (p) => p.sku.trim().toLowerCase() === cleanSku.toLowerCase(),
-  );
-  if (existingSku) {
-    throw new ApiError(409, 'SKU_TAKEN', 'Product SKU already exists');
-  }
-
   const {
     price: _ignoredClientPrice,
     originalPrice: _ignoredOrig,
     discount: _ignoredDisc,
     ...restPayload
   } = payload as ProductPayload & {
+    internalCode?: unknown;
     margin?: unknown;
     marginPercent?: unknown;
     discountStatus?: unknown;
     discountPercent?: unknown;
   };
-  delete (restPayload as { margin?: unknown }).margin;
-  delete (restPayload as { marginPercent?: unknown }).marginPercent;
-  delete (restPayload as { discountStatus?: unknown }).discountStatus;
-  delete (restPayload as { discountPercent?: unknown }).discountPercent;
+  delete restPayload.internalCode;
+  delete restPayload.margin;
+  delete restPayload.marginPercent;
+  delete restPayload.discountStatus;
+  delete restPayload.discountPercent;
 
-  const product: Product = {
-    ...restPayload,
-    cost: nextCost,
-    markupPercent: nextMarkupPercent,
-    price: computedPrice,
-    ...(storedOriginalPrice !== undefined
-      ? { originalPrice: storedOriginalPrice }
-      : {}),
-    ...(normalizedDiscount ? { discount: normalizedDiscount } : {}),
-    slug: cleanSlug,
-    sku: cleanSku,
-    id: `prod-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    createdAt: new Date().toISOString(),
-  };
-  await db.put('products', product);
+  const tx = db.transaction(['products', 'meta'], 'readwrite');
+  const productStore = tx.objectStore('products');
+  const metaStore = tx.objectStore('meta');
+
+  let product: Product;
+  try {
+    const existingSlug = await productStore.index('by-slug').get(cleanSlug);
+    if (existingSlug) {
+      throw new ApiError(409, 'SLUG_TAKEN', 'Product slug already exists');
+    }
+
+    const allProducts = await productStore.getAll();
+    const existingSku = allProducts.find(
+      (p) => p.sku.trim().toLowerCase() === cleanSku.toLowerCase(),
+    );
+    if (existingSku) {
+      throw new ApiError(409, 'SKU_TAKEN', 'Product SKU already exists');
+    }
+
+    const counterMeta = await metaStore.get('nextInternalCode');
+    const maxExistingCode = allProducts.reduce(
+      (max, p) =>
+        typeof p.internalCode === 'number' && p.internalCode > max
+          ? p.internalCode
+          : max,
+      999,
+    );
+    const metaNextCode =
+      typeof counterMeta?.value === 'number' && Number.isFinite(counterMeta.value)
+        ? counterMeta.value
+        : 1000;
+    const assignedInternalCode = Math.max(metaNextCode, maxExistingCode + 1);
+
+    product = {
+      ...restPayload,
+      cost: nextCost,
+      markupPercent: nextMarkupPercent,
+      price: computedPrice,
+      ...(storedOriginalPrice !== undefined
+        ? { originalPrice: storedOriginalPrice }
+        : {}),
+      ...(normalizedDiscount ? { discount: normalizedDiscount } : {}),
+      slug: cleanSlug,
+      sku: cleanSku,
+      internalCode: assignedInternalCode,
+      id: `prod-${assignedInternalCode}-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+      createdAt: new Date().toISOString(),
+    };
+
+    await productStore.put(product);
+    await metaStore.put({
+      key: 'nextInternalCode',
+      value: assignedInternalCode + 1,
+    });
+  } catch (err) {
+    try {
+      tx.abort();
+    } catch {
+      // ignore if already aborted
+    }
+    throw err;
+  }
+
+  await tx.done;
   return toAdminProduct(product);
 }
 
@@ -1379,15 +1462,17 @@ export async function adminUpdateProduct(
     discount: _ignoredDisc,
     ...restPayload
   } = payload as Partial<ProductPayload> & {
+    internalCode?: unknown;
     margin?: unknown;
     marginPercent?: unknown;
     discountStatus?: unknown;
     discountPercent?: unknown;
   };
-  delete (restPayload as { margin?: unknown }).margin;
-  delete (restPayload as { marginPercent?: unknown }).marginPercent;
-  delete (restPayload as { discountStatus?: unknown }).discountStatus;
-  delete (restPayload as { discountPercent?: unknown }).discountPercent;
+  delete restPayload.internalCode;
+  delete restPayload.margin;
+  delete restPayload.marginPercent;
+  delete restPayload.discountStatus;
+  delete restPayload.discountPercent;
 
   const updated: Product = {
     ...existing,
@@ -1397,6 +1482,7 @@ export async function adminUpdateProduct(
     price: nextPrice,
     slug: nextSlug,
     sku: nextSku,
+    internalCode: existing.internalCode,
     id: existing.id,
     createdAt: existing.createdAt,
   };
@@ -1594,10 +1680,15 @@ export async function adminGetDiscounts(
         }
       }
       if (q) {
+        const codeDigits = q.startsWith('#') ? q.slice(1).trim() : q;
+        const matchesCode =
+          codeDigits.length > 0 &&
+          /^\d+$/.test(codeDigits) &&
+          String(p.internalCode ?? '').startsWith(codeDigits);
         const hay = [p.id, p.name.hy, p.name.ru, p.sku, p.slug]
           .join(' ')
           .toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!matchesCode && !hay.includes(q)) return false;
       }
       return true;
     })
@@ -1912,6 +2003,18 @@ export async function adminGetOrders(
   const db = await getDb();
   const all = await db.getAll('orders');
   const q = params.q?.trim().toLowerCase();
+  const codeQueryDigits = q ? (q.startsWith('#') ? q.slice(1).trim() : q) : '';
+  const isCodeQuery = codeQueryDigits.length > 0 && /^\d+$/.test(codeQueryDigits);
+  let productCodeById: Map<string, number> | null = null;
+  if (isCodeQuery) {
+    const allProducts = await db.getAll('products');
+    productCodeById = new Map<string, number>();
+    for (const prod of allProducts) {
+      if (typeof prod.internalCode === 'number') {
+        productCodeById.set(prod.id, prod.internalCode);
+      }
+    }
+  }
   const fromMs = params.from ? new Date(params.from).getTime() : null;
   const toMs = params.to
     ? new Date(`${params.to.slice(0, 10)}T23:59:59.999Z`).getTime()
@@ -1936,7 +2039,16 @@ export async function adminGetOrders(
         ]
           .join(' ')
           .toLowerCase();
-        if (!hay.includes(q)) return false;
+        const matchesItemCode =
+          Boolean(productCodeById) &&
+          order.items.some((item) => {
+            const code = productCodeById?.get(item.productId);
+            return (
+              typeof code === 'number' &&
+              String(code).startsWith(codeQueryDigits)
+            );
+          });
+        if (!hay.includes(q) && !matchesItemCode) return false;
       }
       return true;
     })

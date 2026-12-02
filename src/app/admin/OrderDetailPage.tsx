@@ -187,6 +187,9 @@ export function OrderDetailPage() {
                 <table className="w-full border-collapse text-left text-small">
                   <thead className="border-b border-lumex-mist bg-lumex-sand text-caption font-semibold text-lumex-stone">
                     <tr>
+                      <th scope="col" className="px-3 py-2.5">
+                        {t('admin.orders.itemCodeLabel')}
+                      </th>
                       <th scope="col" className="px-3 py-2.5">{t('admin.products.columns.product')}</th>
                       <th scope="col" className="px-3 py-2.5 text-center">{t('admin.orders.columns.items')}</th>
                       <th scope="col" className="px-3 py-2.5 text-right">{t('admin.products.columns.price')}</th>
@@ -198,6 +201,9 @@ export function OrderDetailPage() {
                       const prod = productMap.get(item.productId);
                       return (
                         <tr key={item.productId}>
+                          <td className="px-3 py-3 font-mono text-caption font-medium text-lumex-graphite tabular-nums whitespace-nowrap">
+                            {prod?.internalCode ? `#${prod.internalCode}` : '—'}
+                          </td>
                           <td className="px-3 py-3">
                             <div className="flex items-center gap-3">
                               <div className="size-10 shrink-0 overflow-hidden rounded-md border border-lumex-mist bg-lumex-sand">
@@ -211,9 +217,14 @@ export function OrderDetailPage() {
                                 <p className="font-medium text-lumex-graphite">
                                   {getLocalized(item.name, lang)}
                                 </p>
-                                {prod?.sku && (
+                                {(prod?.internalCode || prod?.sku) && (
                                   <p className="font-mono text-caption text-lumex-stone">
-                                    {prod.sku}
+                                    {[
+                                      prod.internalCode ? `#${prod.internalCode}` : null,
+                                      prod.sku ?? null,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
                                   </p>
                                 )}
                               </div>

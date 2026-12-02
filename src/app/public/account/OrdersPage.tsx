@@ -12,7 +12,7 @@ import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useMyOrders } from '../../../hooks/useOrders';
-import { useProducts } from '../../../hooks/useProducts';
+import { useProductsByIds } from '../../../hooks/useProducts';
 import { usePageSeo } from '../../../lib/seo';
 import { cn, formatShortDate, getLocalized } from '../../../lib/utils';
 import type { Locale, OrderStatus } from '../../../services/types';
@@ -51,10 +51,17 @@ export function OrdersPage() {
   });
 
   const ordersQuery = useMyOrders();
-  const productsQuery = useProducts({ pageSize: 300, activeOnly: false });
+  const orderProductIds = useMemo(
+    () =>
+      (ordersQuery.data ?? []).flatMap((o) =>
+        o.items.map((item) => item.productId),
+      ),
+    [ordersQuery.data],
+  );
+  const productsQuery = useProductsByIds(orderProductIds, false);
 
   const productsById = useMemo(() => {
-    const items = productsQuery.data?.items ?? [];
+    const items = productsQuery.data ?? [];
     return Object.fromEntries(items.map((p) => [p.id, p]));
   }, [productsQuery.data]);
 

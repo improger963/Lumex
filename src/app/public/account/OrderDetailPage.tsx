@@ -27,7 +27,7 @@ import {
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useCancelMyOrder, useMyOrder } from '../../../hooks/useOrders';
-import { useProducts } from '../../../hooks/useProducts';
+import { useProductsByIds } from '../../../hooks/useProducts';
 import {
   PAYMENT_METHODS,
   REGIONS,
@@ -51,7 +51,11 @@ export function OrderDetailPage() {
 
   const orderQuery = useMyOrder(id);
   const cancelMutation = useCancelMyOrder();
-  const productsQuery = useProducts({ pageSize: 300, activeOnly: false });
+  const orderProductIds = useMemo(
+    () => (orderQuery.data?.items ?? []).map((i) => i.productId),
+    [orderQuery.data],
+  );
+  const productsQuery = useProductsByIds(orderProductIds, false);
 
   usePageSeo({
     title: id ? `${t('account.order.title', { id })} — LUMEX` : 'LUMEX',
@@ -61,7 +65,7 @@ export function OrderDetailPage() {
   });
 
   const productsById = useMemo(() => {
-    const items = productsQuery.data?.items ?? [];
+    const items = productsQuery.data ?? [];
     return Object.fromEntries(items.map((p) => [p.id, p]));
   }, [productsQuery.data]);
 
@@ -77,8 +81,11 @@ export function OrderDetailPage() {
     if (!order) return;
     let latestProductsById = productsById;
     try {
-      const fresh = await api.getProducts({ pageSize: 1000, activeOnly: false });
-      latestProductsById = Object.fromEntries(fresh.items.map((p) => [p.id, p]));
+      const fresh = await api.getProductsByIds(
+        order.items.map((i) => i.productId),
+        false,
+      );
+      latestProductsById = Object.fromEntries(fresh.map((p) => [p.id, p]));
     } catch {
       // fall back to cached productsById
     }

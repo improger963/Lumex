@@ -1,8 +1,8 @@
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { useProducts } from '../../hooks/useProducts';
+import { useProductsByIds } from '../../hooks/useProducts';
 import { useCartStore, type CartItem } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
 import { getLocalized } from '../../lib/utils';
@@ -162,8 +162,12 @@ export function CartDrawer() {
   const remove = useCartStore((s) => s.remove);
   const setQty = useCartStore((s) => s.setQty);
 
-  const productsQuery = useProducts({ pageSize: 300 });
-  const allProducts = productsQuery.data?.items ?? [];
+  const cartProductIds = useMemo(
+    () => items.map((i) => i.productId),
+    [items],
+  );
+  const productsQuery = useProductsByIds(cartProductIds);
+  const allProducts = productsQuery.data ?? [];
 
   const productsById: Record<string, PublicProduct> = {};
   for (const p of allProducts) {
@@ -231,6 +235,15 @@ export function CartDrawer() {
                   </Button>
                 }
               />
+            </div>
+          ) : productsQuery.isLoading && allProducts.length === 0 ? (
+            <div className="space-y-3">
+              {items.map((item) => (
+                <div
+                  key={item.productId}
+                  className="h-24 animate-pulse rounded-lg border border-lumex-mist bg-lumex-sand/60"
+                />
+              ))}
             </div>
           ) : (
             <div className="space-y-3">

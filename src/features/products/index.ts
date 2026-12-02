@@ -1,4 +1,4 @@
-export { useProducts, useRelatedProducts } from '../../hooks/useProducts';
+export { useProducts, useProductsByIds, useRelatedProducts } from '../../hooks/useProducts';
 export { useProduct } from '../../hooks/useProduct';
 export { useCategories } from '../../hooks/useCategories';
 export { useBrands } from '../../hooks/useBrands';

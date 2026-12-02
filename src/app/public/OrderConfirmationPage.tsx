@@ -222,7 +222,7 @@ export function OrderConfirmationPage() {
 
           <div className="space-y-2">
             <h2 className="font-heading text-base font-semibold text-lumex-graphite">
-              {t('checkout.payment')}
+              {t('checkout.paymentMethodLabel')}
             </h2>
             <div className="text-small text-lumex-stone space-y-1">
               <p className="font-medium text-lumex-graphite">

@@ -212,10 +212,21 @@ function buildSeedProducts(nowMs: number): Product[] {
       specs,
       stock,
       sku: `PG-${1000 + num}`,
+      internalCode: 0,
       active,
       createdAt,
     });
   }
+
+  const orderedForCode = [...products].sort((a, b) => {
+    const timeDiff =
+      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    if (timeDiff !== 0) return timeDiff;
+    return a.slug.localeCompare(b.slug);
+  });
+  orderedForCode.forEach((product, idx) => {
+    product.internalCode = 1000 + idx;
+  });
 
   return products;
 }
@@ -498,7 +509,7 @@ function buildSeedOrders(
   );
 }
 
-const CURRENT_SEED_VERSION = 6;
+const CURRENT_SEED_VERSION = 7;
 
 let seedingPromise: Promise<void> | null = null;
 
@@ -507,15 +518,32 @@ export async function ensureSeeded(): Promise<void> {
 
   seedingPromise = (async () => {
     const db = await getDb();
-    const [seededMeta, versionMeta] = await Promise.all([
+    const [seededMeta, versionMeta, nextInternalCodeMeta] = await Promise.all([
       db.get('meta', 'seeded'),
       db.get('meta', 'seedVersion'),
+      db.get('meta', 'nextInternalCode'),
     ]);
 
     const storedVersion =
       typeof versionMeta?.value === 'number' ? versionMeta.value : 0;
 
     if (seededMeta?.value === true && storedVersion >= CURRENT_SEED_VERSION) {
+      if (typeof nextInternalCodeMeta?.value !== 'number') {
+        const tx = db.transaction(['products', 'meta'], 'readwrite');
+        const allProducts = await tx.objectStore('products').getAll();
+        const maxCode = allProducts.reduce(
+          (max, p) =>
+            typeof p.internalCode === 'number' && p.internalCode > max
+              ? p.internalCode
+              : max,
+          999,
+        );
+        await tx.objectStore('meta').put({
+          key: 'nextInternalCode',
+          value: Math.max(1000, maxCode + 1),
+        });
+        await tx.done;
+      }
       return;
     }
 
@@ -592,6 +620,12 @@ export async function ensureSeeded(): Promise<void> {
       }),
     );
     ops.push(tx.objectStore('meta').put({ key: 'seededAt', value: nowMs }));
+    ops.push(
+      tx.objectStore('meta').put({
+        key: 'nextInternalCode',
+        value: 1000 + products.length,
+      }),
+    );
 
     await Promise.all(ops);
     await tx.done;

@@ -28,6 +28,7 @@ export interface LumexDB extends DBSchema {
       'by-slug': string;
       'by-category': string;
       'by-brand': string;
+      'by-internal-code': number;
     };
   };
   categories: {
@@ -91,14 +92,14 @@ export interface LumexDB extends DBSchema {
 }
 
 const DB_NAME = 'lumex_db';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let dbPromise: Promise<IDBPDatabase<LumexDB>> | null = null;
 
 export function getDb(): Promise<IDBPDatabase<LumexDB>> {
   if (!dbPromise) {
     dbPromise = openDB<LumexDB>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
+      upgrade(db, _oldVersion, _newVersion, transaction) {
         if (!db.objectStoreNames.contains('products')) {
           const productStore = db.createObjectStore('products', {
             keyPath: 'id',
@@ -106,6 +107,16 @@ export function getDb(): Promise<IDBPDatabase<LumexDB>> {
           productStore.createIndex('by-slug', 'slug', { unique: true });
           productStore.createIndex('by-category', 'categoryId');
           productStore.createIndex('by-brand', 'brandId');
+          productStore.createIndex('by-internal-code', 'internalCode', {
+            unique: false,
+          });
+        } else {
+          const productStore = transaction.objectStore('products');
+          if (!productStore.indexNames.contains('by-internal-code')) {
+            productStore.createIndex('by-internal-code', 'internalCode', {
+              unique: false,
+            });
+          }
         }
 
         if (!db.objectStoreNames.contains('categories')) {

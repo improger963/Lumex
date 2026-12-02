@@ -21,12 +21,19 @@ import { Input } from '../../components/ui/input';
 import {
   useAdminBulkUpdateOrderStatus,
   useAdminOrders,
+  useAdminProducts,
   useAdminUpdateOrderStatus,
 } from '../../features/admin';
 import { ORDER_STATUSES } from '../../lib/constants';
 import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
-import { ApiError, type Locale, type Order, type OrderStatus } from '../../services/types';
+import {
+  ApiError,
+  type AdminProduct,
+  type Locale,
+  type Order,
+  type OrderStatus,
+} from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
 const ALL_STATUSES: OrderStatus[] = [
@@ -164,6 +171,15 @@ export function OrdersListPage() {
     }
     return counts;
   }, [allOrdersForCountsQuery.data]);
+
+  const productsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
+  const productMap = useMemo(() => {
+    const map = new Map<string, AdminProduct>();
+    for (const p of productsQuery.data?.items ?? []) {
+      map.set(p.id, p);
+    }
+    return map;
+  }, [productsQuery.data]);
 
   const updateStatusMutation = useAdminUpdateOrderStatus();
   const bulkUpdateMutation = useAdminBulkUpdateOrderStatus();
@@ -316,12 +332,39 @@ export function OrdersListPage() {
       {
         id: 'items',
         header: t('admin.orders.columns.items'),
-        meta: { align: 'center' },
-        cell: ({ row }) => (
-          <span className="font-mono tabular-nums">
-            {row.original.items.reduce((sum, i) => sum + i.qty, 0)}
-          </span>
-        ),
+        meta: { align: 'left' },
+        cell: ({ row }) => {
+          const orderItems = row.original.items;
+          const totalQty = orderItems.reduce((sum, i) => sum + i.qty, 0);
+          const itemRefs = orderItems
+            .slice(0, 2)
+            .map((item) => {
+              const prod = productMap.get(item.productId);
+              if (!prod) return null;
+              return `#${prod.internalCode} · ${prod.sku}`;
+            })
+            .filter((v): v is string => Boolean(v));
+          const remaining = orderItems.length - itemRefs.length;
+          return (
+            <div className="min-w-[140px]">
+              <span className="font-mono font-medium tabular-nums text-lumex-graphite">
+                {totalQty}
+              </span>
+              {itemRefs.length > 0 && (
+                <div className="mt-0.5 space-y-0.5 font-mono text-caption text-lumex-stone">
+                  {itemRefs.map((refText, idx) => (
+                    <p key={idx} className="truncate max-w-[190px]">
+                      {refText}
+                    </p>
+                  ))}
+                  {remaining > 0 && (
+                    <p className="text-lumex-stone">+{remaining}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        },
       },
       {
         id: 'total',
@@ -373,7 +416,7 @@ export function OrdersListPage() {
         ),
       },
     ],
-    [lang, t, navigate],
+    [lang, t, navigate, productMap],
   );
 
   const hasFilters = Boolean(qParam || statusParam || fromParam || toParam);

@@ -41,12 +41,16 @@ export type Product = {
   specs: ProductSpec[];
   stock: number;
   sku: string;
+  internalCode: number; // unique auto-increment code starting at 1000 — admin only, NEVER exposed publicly
   active: boolean;
   seo?: ProductSeo;
   createdAt: string;
 };
 
-export type PublicProduct = Omit<Product, 'cost' | 'markupPercent'>;
+export type PublicProduct = Omit<
+  Product,
+  'cost' | 'markupPercent' | 'internalCode'
+>;
 
 export type AdminProduct = Product & {
   margin: number;
@@ -220,6 +224,8 @@ export type AdminProductSort =
   | 'name_desc'
   | 'stock_asc'
   | 'stock_desc'
+  | 'internalCode_asc'
+  | 'internalCode_desc'
   | 'createdAt_asc'
   | 'createdAt_desc';
 
@@ -279,7 +285,7 @@ export type RegisterPayload = {
 
 export type ProductPayload = Omit<
   Product,
-  'id' | 'createdAt' | 'price' | 'cost' | 'markupPercent'
+  'id' | 'createdAt' | 'price' | 'cost' | 'markupPercent' | 'internalCode'
 > & {
   cost?: number;
   markupPercent?: number;

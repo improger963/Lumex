@@ -229,7 +229,7 @@ export function TrackOrderPage() {
               <p className="text-lumex-stone">{order.shipping.city}, {order.shipping.address}</p>
             </div>
             <div className="space-y-1">
-              <p className="font-semibold text-lumex-graphite">{t('checkout.payment')}</p>
+              <p className="font-semibold text-lumex-graphite">{t('checkout.paymentMethodLabel')}</p>
               <p className="text-lumex-stone">{order.payment === 'cash_on_delivery' ? t('checkout.payment.cash') : t('checkout.payment.transfer')}</p>
             </div>
           </div>

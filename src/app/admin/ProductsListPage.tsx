@@ -8,6 +8,7 @@ import type {
 import { useTranslation } from 'react-i18next';
 import {
   Columns3,
+  Copy,
   MoreHorizontal,
   Pencil,
   Percent,
@@ -85,6 +86,10 @@ function parseSortState(sortParam: string | null): DataTableSortState | null {
       return { key: 'stock', dir: 'asc' };
     case 'stock_desc':
       return { key: 'stock', dir: 'desc' };
+    case 'internalCode_asc':
+      return { key: 'internalCode', dir: 'asc' };
+    case 'internalCode_desc':
+      return { key: 'internalCode', dir: 'desc' };
     case 'createdAt_asc':
       return { key: 'createdAt', dir: 'asc' };
     case 'createdAt_desc':
@@ -98,6 +103,9 @@ function toApiSort(next: DataTableSortState): AdminProductSort {
   if (next.key === 'name') return next.dir === 'asc' ? 'name' : 'name_desc';
   if (next.key === 'price') return next.dir === 'asc' ? 'price_asc' : 'price_desc';
   if (next.key === 'stock') return next.dir === 'asc' ? 'stock_asc' : 'stock_desc';
+  if (next.key === 'internalCode') {
+    return next.dir === 'asc' ? 'internalCode_asc' : 'internalCode_desc';
+  }
   return next.dir === 'asc' ? 'createdAt_asc' : 'createdAt_desc';
 }
 
@@ -335,6 +343,35 @@ export function ProductsListPage() {
             aria-label={getLocalized(row.original.name, lang)}
           />
         ),
+      },
+      {
+        id: 'internalCode',
+        header: t('admin.products.columns.code'),
+        meta: { sortKey: 'internalCode', align: 'left' },
+        cell: ({ row }) => {
+          const code = row.original.internalCode;
+          return (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void (async () => {
+                  try {
+                    await navigator.clipboard?.writeText(String(code));
+                    toast.success(t('admin.products.codeCopied'));
+                  } catch {
+                    toast.error(t('common.error'));
+                  }
+                })();
+              }}
+              title={t('admin.products.fields.internalCode')}
+              className="group inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-small font-medium text-lumex-graphite tabular-nums transition-colors hover:bg-lumex-sand hover:text-lumex-mint-deep"
+            >
+              <span>{code}</span>
+              <Copy className="size-3 text-lumex-stone opacity-0 transition-opacity group-hover:opacity-100" />
+            </button>
+          );
+        },
       },
       {
         id: 'name',

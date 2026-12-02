@@ -468,10 +468,12 @@ export const resources = {
           subtitleCount: '{{count}} ապրանք',
           add: 'Ավելացնել ապրանք',
           addFirst: 'Ավելացնել առաջինը',
-          searchPlaceholder: 'Որոնել անունով կամ SKU-ով...',
+          searchPlaceholder: 'Փնտրել անուն, SKU կամ կոդ',
+          codeCopied: 'Պատճենվեց',
           empty: 'Դեռ ապրանքներ չկան',
           emptyDesc: 'Սկսեք ավելացնելով ձեր առաջին ապրանքը կատալոգում։',
           columns: {
+            code: 'Կոդ',
             product: 'Ապրանք',
             sku: 'SKU',
             category: 'Կատեգորիա',
@@ -506,6 +508,8 @@ export const resources = {
               'Ավարտի ամսաթիվը պետք է լինի մեկնարկից հետո',
           },
           fields: {
+            internalCode: 'Ներքին կոդ',
+            internalCodeHint: 'Կշնորհվի պահպանելիս',
             originalPrice: 'Հիմնական գին (֏)',
             discountType: 'Զեղչի տեսակ',
             discountValue: 'Զեղչի արժեք',
@@ -649,7 +653,8 @@ export const resources = {
         orders: {
           title: 'Պատվերներ',
           subtitle: 'Պատվերների ընդունում, կարգավիճակներ և առաքում',
-          searchPlaceholder: 'Որոնել ID-ով, անունով կամ հեռախոսով...',
+          searchPlaceholder: 'Որոնել ID-ով, անունով, հեռախոսով կամ կոդով...',
+          itemCodeLabel: 'Կոդ',
           fromDate: 'Սկսած',
           toDate: 'Մինչև',
           exportCsv: 'Արտահանել CSV',
@@ -1058,6 +1063,8 @@ export const resources = {
       toast: {
         addedToCart: 'Ավելացվեց զամբյուղ',
         compareSoon: 'Համեմատությունը շուտով',
+        open: 'Բացել',
+        orderPlaced: 'Պատվերը հաջողությամբ ընդունվեց',
         discountSaved: 'Զեղչը պահպանվեց',
         discountDeleted: 'Զեղչը հեռացվեց',
         couponRejected: 'Կտրոնը չկիրառվեց պատվերի պայմանների պատճառով',
@@ -1524,10 +1531,12 @@ export const resources = {
           subtitleCount: '{{count}} товаров',
           add: 'Добавить товар',
           addFirst: 'Добавить первый',
-          searchPlaceholder: 'Поиск по названию или SKU...',
+          searchPlaceholder: 'Поиск по названию, SKU или коду',
+          codeCopied: 'Скопировано',
           empty: 'Товаров пока нет',
           emptyDesc: 'Добавьте первый товар, чтобы наполнить каталог.',
           columns: {
+            code: 'Код',
             product: 'Товар',
             sku: 'SKU',
             category: 'Категория',
@@ -1563,6 +1572,8 @@ export const resources = {
               'Дата окончания должна быть позже даты начала',
           },
           fields: {
+            internalCode: 'Внутренний код',
+            internalCodeHint: 'Будет присвоен при сохранении',
             originalPrice: 'Исходная цена (֏)',
             discountType: 'Тип скидки',
             discountValue: 'Размер скидки',
@@ -1706,7 +1717,8 @@ export const resources = {
         orders: {
           title: 'Заказы',
           subtitle: 'Обработка заказов, смена статусов и доставка',
-          searchPlaceholder: 'Поиск по ID, имени или телефону...',
+          searchPlaceholder: 'Поиск по ID, имени, телефону или коду...',
+          itemCodeLabel: 'Код',
           fromDate: 'С даты',
           toDate: 'По дату',
           exportCsv: 'Экспорт CSV',
@@ -2115,6 +2127,8 @@ export const resources = {
       toast: {
         addedToCart: 'Добавлено в корзину',
         compareSoon: 'Сравнение скоро будет доступно',
+        open: 'Открыть',
+        orderPlaced: 'Заказ успешно оформлен',
         discountSaved: 'Скидка сохранена',
         discountDeleted: 'Скидка удалена',
         couponRejected: 'Купон не применён из-за условий заказа',

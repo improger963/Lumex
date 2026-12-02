@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -11,7 +11,7 @@ import { useCheckoutStore } from '../../store/checkoutStore';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { useMyAddresses } from '../../hooks/useAddresses';
-import { useProducts } from '../../hooks/useProducts';
+import { useProductsByIds } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { api } from '../../services/apiClient';
 import { REGIONS, PAYMENT_METHODS, SHIPPING_METHODS } from '../../lib/constants';
@@ -58,8 +58,12 @@ export function CheckoutPage() {
   const savedAddresses = addressesQuery.data ?? [];
   const { data: settings } = useStoreSettings();
   const regions = settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
-  const productsQuery = useProducts({ pageSize: 300 });
-  const allProducts = productsQuery.data?.items ?? [];
+  const cartProductIds = useMemo(
+    () => items.map((i) => i.productId),
+    [items],
+  );
+  const productsQuery = useProductsByIds(cartProductIds);
+  const allProducts = productsQuery.data ?? [];
   const productsById = Object.fromEntries(allProducts.map((p) => [p.id, p]));
 
   const validItems = items.filter((i) => {
@@ -144,7 +148,33 @@ export function CheckoutPage() {
           ? 0
           : regionObj.shippingCost;
 
-  const discount = coupon ? coupon.discount : 0;
+  useEffect(() => {
+    if (!coupon || !productsQuery.isSuccess || subtotal <= 0) return;
+    let cancelled = false;
+    void api
+      .validateCoupon(coupon.code, subtotal)
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.valid || res.discount === undefined) {
+          clearCoupon();
+          toast.warning(t('toast.couponRejected'));
+        } else if (res.discount !== coupon.discount) {
+          setCoupon({ ...coupon, discount: res.discount });
+        }
+      })
+      .catch(() => {
+        // ignore transient error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [coupon, subtotal, productsQuery.isSuccess, clearCoupon, setCoupon, t]);
+
+  const discount = coupon
+    ? coupon.type === 'percent'
+      ? Math.round((subtotal * coupon.value) / 100)
+      : Math.min(subtotal, coupon.value)
+    : 0;
   const total = Math.max(0, subtotal - discount + shippingCost);
 
   const handleStepComplete = async (step: 1 | 2 | 3) => {

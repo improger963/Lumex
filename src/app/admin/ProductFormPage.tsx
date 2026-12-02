@@ -12,8 +12,10 @@ import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   Calculator,
+  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   ExternalLink,
   Info,
   Lock,
@@ -144,6 +146,7 @@ export function ProductFormPage() {
   const [reverseOpen, setReverseOpen] = useState(false);
   const [reversePriceInput, setReversePriceInput] = useState('');
   const [reverseCostHint, setReverseCostHint] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -210,6 +213,22 @@ export function ProductFormPage() {
       setSlugManual(true);
     }
   }, [isEdit, productQuery.data, reset]);
+
+  useEffect(() => {
+    if (!copiedCode) return;
+    const timer = window.setTimeout(() => setCopiedCode(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copiedCode]);
+
+  const handleCopyInternalCode = async (code: number) => {
+    try {
+      await navigator.clipboard?.writeText(String(code));
+      setCopiedCode(true);
+      toast.success(t('admin.products.codeCopied'));
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
 
   useEffect(() => {
     if (!focusDiscount || discountScrolledRef.current) return;
@@ -773,6 +792,46 @@ export function ProductFormPage() {
               <LineAccent animate={false} />
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-lumex-mist bg-lumex-sand/40 px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-caption font-medium text-lumex-stone">
+                    {t('admin.products.fields.internalCode')}
+                  </p>
+                  {isEdit && productQuery.data ? (
+                    <p
+                      data-testid="product-internal-code"
+                      className="font-mono text-price font-semibold text-lumex-graphite tabular-nums"
+                    >
+                      #{productQuery.data.internalCode}
+                    </p>
+                  ) : (
+                    <p className="text-caption text-lumex-stone">
+                      {t('admin.products.fields.internalCodeHint')}
+                    </p>
+                  )}
+                </div>
+                {isEdit && productQuery.data && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={() =>
+                      void handleCopyInternalCode(
+                        productQuery.data!.internalCode,
+                      )
+                    }
+                    aria-label={t('admin.products.fields.internalCode')}
+                    title={t('admin.products.fields.internalCode')}
+                  >
+                    {copiedCode ? (
+                      <Check className="size-3.5 text-lumex-success" />
+                    ) : (
+                      <Copy className="size-3.5 text-lumex-stone" />
+                    )}
+                  </Button>
+                )}
+              </div>
+
               <FieldWrapper
                 htmlFor="product-category"
                 label={t('admin.products.form.category')}

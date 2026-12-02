@@ -18,6 +18,7 @@ type FilterSidebarProps = {
   onToggleBrand: (slug: string) => void;
   onPriceChange: (min?: number, max?: number) => void;
   onInStockChange: (val: boolean) => void;
+  onDiscountedChange: (val: boolean) => void;
   onClearAll: () => void;
   activeFilterCount: number;
 };
@@ -32,6 +33,7 @@ export function FilterSidebar({
   onToggleBrand,
   onPriceChange,
   onInStockChange,
+  onDiscountedChange,
   onClearAll,
   activeFilterCount,
 }: FilterSidebarProps) {
@@ -165,7 +167,7 @@ export function FilterSidebar({
 
       <Separator />
 
-      <fieldset className="space-y-2">
+      <fieldset className="space-y-2.5">
         <legend className="sr-only">{t('catalog.filters.inStockOnly')}</legend>
         <label
           htmlFor="filter-in-stock"
@@ -177,6 +179,17 @@ export function FilterSidebar({
             onCheckedChange={(val) => onInStockChange(Boolean(val))}
           />
           <span>{t('catalog.filters.inStockOnly')}</span>
+        </label>
+        <label
+          htmlFor="filter-discounted"
+          className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-lumex-graphite select-none"
+        >
+          <Checkbox
+            id="filter-discounted"
+            checked={filters.discounted}
+            onCheckedChange={(val) => onDiscountedChange(Boolean(val))}
+          />
+          <span>{t('catalog.filterDiscounted')}</span>
         </label>
       </fieldset>
 

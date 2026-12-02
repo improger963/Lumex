@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { computeSellingPrice } from './pricing';
+import { computeRawDiscountedPrice } from './pricing';
 
 /**
  * Armenian phone validation:
@@ -65,6 +65,16 @@ export const productFormSchema = z
       .number({ message: 'admin.products.pricing.invalidMarkup' })
       .min(0, { message: 'admin.products.pricing.invalidMarkup' })
       .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
+    originalPrice: z
+      .number({ message: 'validation.pricePositive' })
+      .positive({ message: 'validation.pricePositive' }),
+    discountType: z.enum(['none', 'percent', 'fixed']),
+    discountValue: z
+      .number({ message: 'admin.products.pricing.invalidDiscountValue' })
+      .optional(),
+    discountStartsAt: z.string().optional(),
+    discountEndsAt: z.string().optional(),
+    discountActive: z.boolean(),
     categoryId: z.string().min(1, { message: 'validation.required' }),
     brandId: z.string().min(1, { message: 'validation.required' }),
     images: z
@@ -84,13 +94,71 @@ export const productFormSchema = z
       })
       .optional(),
   })
-  .refine(
-    (data) => computeSellingPrice(data.cost, data.markupPercent) > 0,
-    {
-      path: ['cost'],
-      message: 'admin.products.pricing.costRequired',
-    },
-  );
+  .superRefine((data, ctx) => {
+    if (!Number.isFinite(data.originalPrice) || data.originalPrice <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['originalPrice'],
+        message: 'validation.pricePositive',
+      });
+    }
+
+    if (data.discountType !== 'none') {
+      if (
+        data.discountValue === undefined ||
+        !Number.isFinite(data.discountValue) ||
+        data.discountValue <= 0
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['discountValue'],
+          message: 'admin.products.pricing.invalidDiscountValue',
+        });
+      } else if (
+        data.discountType === 'percent' &&
+        (data.discountValue < 1 || data.discountValue > 100)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['discountValue'],
+          message: 'admin.products.pricing.discountPercentRange',
+        });
+      } else if (
+        data.discountType === 'fixed' &&
+        data.discountValue >= data.originalPrice
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['discountValue'],
+          message: 'admin.products.pricing.discountFixedMax',
+        });
+      } else if (Number.isFinite(data.originalPrice) && data.originalPrice > 0) {
+        const discounted = computeRawDiscountedPrice(data.originalPrice, {
+          type: data.discountType,
+          value: data.discountValue,
+        });
+        if (discounted <= 0 || discounted >= data.originalPrice) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['discountValue'],
+            message: 'admin.products.pricing.invalidDiscountedPrice',
+          });
+        }
+      }
+
+      if (data.discountStartsAt && data.discountEndsAt) {
+        const s = Date.parse(data.discountStartsAt);
+        const e = Date.parse(data.discountEndsAt);
+        if (Number.isFinite(s) && Number.isFinite(e) && e <= s) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['discountEndsAt'],
+            message: 'admin.products.pricing.discountEndBeforeStart',
+          });
+        }
+      }
+    }
+  });
 
 export const categoryFormSchema = z.object({
   name: localizedStringSchema,

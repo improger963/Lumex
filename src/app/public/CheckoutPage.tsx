@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,7 @@ const DRAFT_KEY = 'lumex_checkout_draft';
 export function CheckoutPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
 
@@ -186,10 +188,16 @@ export function CheckoutPage() {
       };
 
       const order = await api.createOrder(payload);
+      const priceChanged = order.subtotal !== subtotal;
 
+      if (priceChanged) {
+        toast.warning(t('checkout.errors.priceChanged'));
+        void queryClient.invalidateQueries({ queryKey: ['products'] });
+        void queryClient.invalidateQueries({ queryKey: ['product'] });
+      }
       if (order.couponRejected) {
         toast.warning(t('toast.couponRejected'));
-      } else {
+      } else if (!priceChanged) {
         toast.success(t('toast.orderPlaced'));
       }
 
@@ -200,7 +208,7 @@ export function CheckoutPage() {
       }
 
       navigate(`/order-confirmation/${order.id}`, {
-        state: { phone: values.customer.phone },
+        state: { phone: values.customer.phone, priceChanged },
       });
     } catch (err: any) {
       if (err?.code === 'OUT_OF_STOCK') {

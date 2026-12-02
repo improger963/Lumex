@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
+import { resolveProductPricing } from '../../lib/pricing';
 import { cn, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type { Brand, Locale, PublicProduct } from '../../services/types';
@@ -40,12 +41,12 @@ function ProductCardInner({
 
   const name = getLocalized(product.name, lang);
   const isOutOfStock = product.stock <= 0;
-  const discountPercent =
-    product.oldPrice && product.oldPrice > product.price
-      ? Math.round(
-          ((product.oldPrice - product.price) / product.oldPrice) * 100,
-        )
-      : 0;
+  const resolved = resolveProductPricing(product);
+  const hasActiveDiscount =
+    resolved.discountStatus === 'active' &&
+    typeof product.originalPrice === 'number' &&
+    product.originalPrice > resolved.price;
+  const discountPercent = hasActiveDiscount ? resolved.discountPercent : 0;
 
   const handleMouseEnter = () => {
     if (prefetchTimerRef.current) {
@@ -129,13 +130,13 @@ function ProductCardInner({
         <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:justify-center">
           <div className="flex flex-col sm:items-end">
             <Money
-              amount={product.price}
+              amount={resolved.price}
               className="text-lg font-semibold text-lumex-graphite"
             />
-            {product.oldPrice && product.oldPrice > product.price && (
+            {hasActiveDiscount && product.originalPrice && (
               <Money
-                amount={product.oldPrice}
-                className="text-small text-lumex-stone line-through"
+                amount={product.originalPrice}
+                className="text-[14px] text-lumex-stone line-through"
               />
             )}
           </div>
@@ -234,13 +235,13 @@ function ProductCardInner({
 
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-1">
           <Money
-            amount={product.price}
+            amount={resolved.price}
             className="text-base font-semibold text-lumex-graphite sm:text-lg"
           />
-          {product.oldPrice && product.oldPrice > product.price && (
+          {hasActiveDiscount && product.originalPrice && (
             <Money
-              amount={product.oldPrice}
-              className="text-caption text-lumex-stone line-through sm:text-small"
+              amount={product.originalPrice}
+              className="text-[14px] text-lumex-stone line-through"
             />
           )}
         </div>

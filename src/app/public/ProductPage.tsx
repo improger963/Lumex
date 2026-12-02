@@ -15,6 +15,7 @@ import { EditorialHeader } from '../../components/common/EditorialHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Money } from '../../components/common/Money';
+import { Spark } from '../../components/common/Spark';
 import { StockBadge } from '../../components/common/StockBadge';
 import { ProductGallery } from '../../components/product/ProductGallery';
 import { ProductGrid } from '../../components/product/ProductGrid';
@@ -25,12 +26,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import { useProduct, useRelatedProducts } from '../../hooks/useProduct';
+import { resolveProductPricing } from '../../lib/pricing';
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
   usePageSeo,
 } from '../../lib/seo';
-import { cn, getLocalized } from '../../lib/utils';
+import { cn, formatShortDate, getLocalized } from '../../lib/utils';
 import { ApiError, type Brand, type Locale } from '../../services/types';
 import { useCartStore } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
@@ -179,12 +181,12 @@ export function ProductPage() {
 
   const maxStock = Math.max(1, product.stock);
   const isOutOfStock = product.stock <= 0;
-  const discountPercent =
-    product.oldPrice && product.oldPrice > product.price
-      ? Math.round(
-          ((product.oldPrice - product.price) / product.oldPrice) * 100,
-        )
-      : 0;
+  const resolvedPricing = resolveProductPricing(product);
+  const hasActiveDiscount =
+    resolvedPricing.discountStatus === 'active' &&
+    typeof product.originalPrice === 'number' &&
+    product.originalPrice > resolvedPricing.price;
+  const discountPercent = hasActiveDiscount ? resolvedPricing.discountPercent : 0;
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
@@ -241,21 +243,31 @@ export function ProductPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 border-y border-lumex-mist py-4">
-              <Money
-                amount={product.price}
-                className="text-2xl font-bold text-lumex-graphite sm:text-h2"
-              />
-              {product.oldPrice && product.oldPrice > product.price && (
+            <div className="space-y-1.5 border-y border-lumex-mist py-4">
+              <div className="flex flex-wrap items-center gap-3">
                 <Money
-                  amount={product.oldPrice}
-                  className="text-base text-lumex-stone line-through"
+                  amount={resolvedPricing.price}
+                  className="text-2xl font-bold text-lumex-graphite sm:text-h2"
                 />
-              )}
-              {discountPercent > 0 && (
-                <span className="rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-2.5 py-0.5 font-mono text-caption font-semibold text-lumex-mint-deep tabular-nums">
-                  -{discountPercent}%
-                </span>
+                {hasActiveDiscount && product.originalPrice && (
+                  <Money
+                    amount={product.originalPrice}
+                    className="text-base text-lumex-stone line-through"
+                  />
+                )}
+                {discountPercent > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-2.5 py-0.5 font-mono text-caption font-semibold text-lumex-mint-deep tabular-nums">
+                    <Spark size={10} />
+                    <span>-{discountPercent}%</span>
+                  </span>
+                )}
+              </div>
+              {hasActiveDiscount && product.discount?.endsAt && (
+                <p className="text-caption text-lumex-stone">
+                  {t('product.discountUntil', {
+                    date: formatShortDate(product.discount.endsAt, lang),
+                  })}
+                </p>
               )}
             </div>
 

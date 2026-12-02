@@ -13,7 +13,13 @@ type ActiveFilterChipsProps = {
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
   onRemove: (
-    type: 'category' | 'brand' | 'minPrice' | 'maxPrice' | 'inStock',
+    type:
+      | 'category'
+      | 'brand'
+      | 'minPrice'
+      | 'maxPrice'
+      | 'inStock'
+      | 'discounted',
     slug?: string,
   ) => void;
   onClearAll: () => void;
@@ -36,7 +42,8 @@ export function ActiveFilterChips({
     (!lockedBrandSlug && filters.brands.length > 0) ||
     filters.minPrice !== undefined ||
     filters.maxPrice !== undefined ||
-    filters.inStock;
+    filters.inStock ||
+    filters.discounted;
 
   if (!hasRemovable && !lockedCategorySlug && !lockedBrandSlug) {
     return null;
@@ -137,6 +144,17 @@ export function ActiveFilterChips({
           className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
         >
           <span>{t('catalog.filters.inStockOnly')}</span>
+          <X className="size-3.5 text-lumex-stone" />
+        </button>
+      )}
+
+      {filters.discounted && (
+        <button
+          type="button"
+          onClick={() => onRemove('discounted')}
+          className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+        >
+          <span>{t('catalog.filterDiscounted')}</span>
           <X className="size-3.5 text-lumex-stone" />
         </button>
       )}

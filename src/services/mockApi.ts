@@ -1,4 +1,12 @@
-import { computeMargin, computeSellingPrice } from '../lib/pricing';
+import {
+  computeDiscountedPrice,
+  computeMargin,
+  computeMarkupFromPrice,
+  computeRawDiscountedPrice,
+  computeSellingPrice,
+  resolveProductPricing,
+  roundTo10,
+} from '../lib/pricing';
 import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
@@ -7,6 +15,7 @@ import {
   ApiError,
   type Address,
   type AddressPayload,
+  type AdminDiscountsParams,
   type AdminOrdersParams,
   type AdminProduct,
   type AdminStats,
@@ -19,12 +28,14 @@ import {
   type Coupon,
   type CouponPayload,
   type CreateOrderPayload,
+  type DiscountStatus,
   type GetProductsParams,
   type Order,
   type OrderItem,
   type OrderStatus,
   type Paginated,
   type Product,
+  type ProductDiscount,
   type ProductPayload,
   type PublicProduct,
   type RegisterPayload,
@@ -67,12 +78,18 @@ function stripPassword(user: StoredUser): User {
   return safeUser;
 }
 
-function toPublicProduct(product: Product): PublicProduct {
+function toPublicProduct(
+  product: Product,
+  nowMs = Date.now(),
+): PublicProduct {
+  const resolved = resolveProductPricing(product, nowMs);
   const {
     cost: _costIgnored,
     markupPercent: _markupIgnored,
+    discountStatus: _statusIgnored,
+    discountPercent: _percentIgnored,
     ...rest
-  } = product;
+  } = resolved;
   const safe = { ...rest } as PublicProduct & {
     margin?: unknown;
     marginPercent?: unknown;
@@ -82,10 +99,14 @@ function toPublicProduct(product: Product): PublicProduct {
   return safe;
 }
 
-function toAdminProduct(product: Product): AdminProduct {
-  const { margin, marginPercent } = computeMargin(product.price, product.cost);
+function toAdminProduct(
+  product: Product,
+  nowMs = Date.now(),
+): AdminProduct {
+  const resolved = resolveProductPricing(product, nowMs);
+  const { margin, marginPercent } = computeMargin(resolved.price, resolved.cost);
   return {
-    ...product,
+    ...resolved,
     margin,
     marginPercent,
   };
@@ -176,6 +197,7 @@ function paginate<T>(items: T[], page = 1, pageSize = 20): Paginated<T> {
 function filterAndSortProducts(
   all: Product[],
   params: GetProductsParams = {},
+  nowMs = Date.now(),
 ): Product[] {
   const {
     q,
@@ -186,6 +208,7 @@ function filterAndSortProducts(
     minPrice,
     maxPrice,
     inStock,
+    discounted,
     stock,
     status,
     sort = 'new',
@@ -194,7 +217,9 @@ function filterAndSortProducts(
 
   const query = q?.trim().toLowerCase();
 
-  const filtered = all.filter((p) => {
+  const resolvedAll = all.map((p) => resolveProductPricing(p, nowMs));
+
+  const filtered = resolvedAll.filter((p) => {
     if (activeOnly && !p.active) return false;
     if (status === 'active' && !p.active) return false;
     if (status === 'inactive' && p.active) return false;
@@ -207,6 +232,16 @@ function filterAndSortProducts(
       return false;
     }
     if (inStock && p.stock <= 0) return false;
+    if (
+      discounted &&
+      !(
+        p.discountStatus === 'active' &&
+        typeof p.originalPrice === 'number' &&
+        p.originalPrice > p.price
+      )
+    ) {
+      return false;
+    }
     if (stock === 'out' && p.stock !== 0) return false;
     if (stock === 'low' && p.stock > 3) return false;
     if (typeof minPrice === 'number' && p.price < minPrice) return false;
@@ -230,6 +265,12 @@ function filterAndSortProducts(
 
   filtered.sort((a, b) => {
     switch (sort) {
+      case 'featured': {
+        const aDisc = a.discountStatus === 'active' ? a.discountPercent : 0;
+        const bDisc = b.discountStatus === 'active' ? b.discountPercent : 0;
+        if (bDisc !== aDisc) return bDisc - aDisc;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
       case 'price_asc':
         return a.price - b.price;
       case 'price_desc':
@@ -266,12 +307,17 @@ export async function getProducts(
   await simulateNetwork();
   const db = await getDb();
   const all = await db.getAll('products');
-  const filtered = filterAndSortProducts(all, {
-    ...params,
-    activeOnly: params.activeOnly ?? true,
-  });
+  const nowMs = Date.now();
+  const filtered = filterAndSortProducts(
+    all,
+    {
+      ...params,
+      activeOnly: params.activeOnly ?? true,
+    },
+    nowMs,
+  );
   return paginate(
-    filtered.map(toPublicProduct),
+    filtered.map((p) => toPublicProduct(p, nowMs)),
     params.page ?? 1,
     params.pageSize ?? 24,
   );
@@ -390,11 +436,12 @@ export async function createOrder(
         { productId: product.id, available: product.stock },
       );
     }
-    // Always recompute price from stored product
+    // Always recompute discount-aware price from stored product
+    const resolvedProduct = resolveProductPricing(product);
     resolvedItems.push({
       productId: product.id,
       name: product.name,
-      price: product.price,
+      price: resolvedProduct.price,
       qty: reqItem.qty,
     });
     productsToUpdate.push({
@@ -1005,6 +1052,78 @@ export async function adminGetProduct(id: string): Promise<AdminProduct> {
   return toAdminProduct(product);
 }
 
+function normalizeAndValidateDiscount(
+  discount: ProductDiscount,
+  originalPrice: number,
+): ProductDiscount {
+  if (discount.type !== 'percent' && discount.type !== 'fixed') {
+    throw new ApiError(400, 'INVALID_DISCOUNT', 'Invalid discount type');
+  }
+  if (typeof discount.value !== 'number' || !Number.isFinite(discount.value)) {
+    throw new ApiError(400, 'INVALID_DISCOUNT', 'Discount value is required');
+  }
+  if (discount.type === 'percent') {
+    if (discount.value < 1 || discount.value > 100) {
+      throw new ApiError(
+        400,
+        'INVALID_DISCOUNT',
+        'Percent discount must be between 1 and 100',
+      );
+    }
+  } else if (discount.value <= 0 || discount.value >= originalPrice) {
+    throw new ApiError(
+      400,
+      'INVALID_DISCOUNT',
+      'Fixed discount must be positive and less than original price',
+    );
+  }
+
+  const startsAt = discount.startsAt?.trim() || undefined;
+  const endsAt = discount.endsAt?.trim() || undefined;
+
+  let startMs: number | undefined;
+  let endMs: number | undefined;
+
+  if (startsAt) {
+    startMs = Date.parse(startsAt);
+    if (!Number.isFinite(startMs)) {
+      throw new ApiError(400, 'INVALID_DISCOUNT_DATES', 'Invalid start date');
+    }
+  }
+  if (endsAt) {
+    endMs = Date.parse(endsAt);
+    if (!Number.isFinite(endMs)) {
+      throw new ApiError(400, 'INVALID_DISCOUNT_DATES', 'Invalid end date');
+    }
+  }
+  if (startMs !== undefined && endMs !== undefined && endMs <= startMs) {
+    throw new ApiError(
+      400,
+      'INVALID_DISCOUNT_DATES',
+      'End date must be after start date',
+    );
+  }
+
+  const normalized: ProductDiscount = {
+    type: discount.type,
+    value: discount.value,
+    active: Boolean(discount.active),
+    ...(startsAt ? { startsAt: new Date(startMs!).toISOString() } : {}),
+    ...(endsAt ? { endsAt: new Date(endMs!).toISOString() } : {}),
+  };
+
+  const rawDiscounted = computeRawDiscountedPrice(originalPrice, normalized);
+  if (rawDiscounted <= 0 || rawDiscounted >= originalPrice) {
+    throw new ApiError(
+      400,
+      'INVALID_DISCOUNT',
+      'Discounted price must be positive and less than original price',
+    );
+  }
+
+  return normalized;
+}
+
 export async function adminCreateProduct(
   payload: ProductPayload,
 ): Promise<AdminProduct> {
@@ -1013,17 +1132,21 @@ export async function adminCreateProduct(
   requireRole(['admin', 'manager']);
 
   if (
-    typeof payload.cost !== 'number' ||
-    !Number.isFinite(payload.cost) ||
-    payload.cost <= 0
+    'cost' in payload &&
+    payload.cost !== undefined &&
+    (typeof payload.cost !== 'number' ||
+      !Number.isFinite(payload.cost) ||
+      payload.cost <= 0)
   ) {
     throw new ApiError(400, 'INVALID_COST', 'Cost must be greater than 0');
   }
   if (
-    typeof payload.markupPercent !== 'number' ||
-    !Number.isFinite(payload.markupPercent) ||
-    payload.markupPercent < 0 ||
-    payload.markupPercent > 500
+    'markupPercent' in payload &&
+    payload.markupPercent !== undefined &&
+    (typeof payload.markupPercent !== 'number' ||
+      !Number.isFinite(payload.markupPercent) ||
+      payload.markupPercent < 0 ||
+      payload.markupPercent > 500)
   ) {
     throw new ApiError(
       400,
@@ -1032,12 +1155,65 @@ export async function adminCreateProduct(
     );
   }
 
-  const computedPrice = computeSellingPrice(
-    payload.cost,
-    payload.markupPercent,
-  );
-  if (computedPrice <= 0) {
+  const settings = await getOrInitSettings();
+  const defaultMarkup = settings.defaultMarkupPercent ?? 50;
+
+  let nextCost = payload.cost;
+  const nextMarkupPercent =
+    payload.markupPercent !== undefined ? payload.markupPercent : defaultMarkup;
+
+  if (nextCost === undefined) {
+    if (
+      typeof payload.originalPrice === 'number' &&
+      Number.isFinite(payload.originalPrice) &&
+      payload.originalPrice > 0
+    ) {
+      nextCost = Math.max(
+        10,
+        roundTo10(payload.originalPrice / (1 + nextMarkupPercent / 100)),
+      );
+    } else {
+      throw new ApiError(400, 'INVALID_COST', 'Cost must be greater than 0');
+    }
+  }
+
+  const sellingFromCost = computeSellingPrice(nextCost, nextMarkupPercent);
+  let baseOriginalPrice: number;
+  if ('originalPrice' in payload && payload.originalPrice !== undefined) {
+    if (
+      typeof payload.originalPrice !== 'number' ||
+      !Number.isFinite(payload.originalPrice) ||
+      payload.originalPrice <= 0
+    ) {
+      throw new ApiError(
+        400,
+        'INVALID_ORIGINAL_PRICE',
+        'Original price must be greater than 0',
+      );
+    }
+    baseOriginalPrice = payload.originalPrice;
+  } else {
+    baseOriginalPrice = sellingFromCost;
+  }
+
+  if (baseOriginalPrice <= 0) {
     throw new ApiError(400, 'INVALID_COST', 'Computed price must be positive');
+  }
+
+  let normalizedDiscount: ProductDiscount | undefined;
+  let computedPrice = baseOriginalPrice;
+  let storedOriginalPrice: number | undefined;
+
+  if (payload.discount) {
+    normalizedDiscount = normalizeAndValidateDiscount(
+      payload.discount,
+      baseOriginalPrice,
+    );
+    storedOriginalPrice = baseOriginalPrice;
+    computedPrice = computeDiscountedPrice(
+      baseOriginalPrice,
+      normalizedDiscount,
+    ).price;
   }
 
   const db = await getDb();
@@ -1057,26 +1233,31 @@ export async function adminCreateProduct(
     throw new ApiError(409, 'SKU_TAKEN', 'Product SKU already exists');
   }
 
-  if (payload.oldPrice !== undefined && payload.oldPrice <= computedPrice) {
-    throw new ApiError(
-      400,
-      'INVALID_OLD_PRICE',
-      'Old price must be greater than price',
-    );
-  }
-
   const {
     price: _ignoredClientPrice,
+    originalPrice: _ignoredOrig,
+    discount: _ignoredDisc,
     ...restPayload
-  } = payload as ProductPayload & { margin?: unknown; marginPercent?: unknown };
+  } = payload as ProductPayload & {
+    margin?: unknown;
+    marginPercent?: unknown;
+    discountStatus?: unknown;
+    discountPercent?: unknown;
+  };
   delete (restPayload as { margin?: unknown }).margin;
   delete (restPayload as { marginPercent?: unknown }).marginPercent;
+  delete (restPayload as { discountStatus?: unknown }).discountStatus;
+  delete (restPayload as { discountPercent?: unknown }).discountPercent;
 
   const product: Product = {
     ...restPayload,
-    cost: payload.cost,
-    markupPercent: payload.markupPercent,
+    cost: nextCost,
+    markupPercent: nextMarkupPercent,
     price: computedPrice,
+    ...(storedOriginalPrice !== undefined
+      ? { originalPrice: storedOriginalPrice }
+      : {}),
+    ...(normalizedDiscount ? { discount: normalizedDiscount } : {}),
     slug: cleanSlug,
     sku: cleanSku,
     id: `prod-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -1125,17 +1306,53 @@ export async function adminUpdateProduct(
     );
   }
 
-  const nextPrice = computeSellingPrice(nextCost, nextMarkupPercent);
-  if (nextPrice <= 0) {
+  const sellingFromCost = computeSellingPrice(nextCost, nextMarkupPercent);
+
+  let baseOriginalPrice: number;
+  if ('originalPrice' in payload && payload.originalPrice !== undefined) {
+    if (
+      typeof payload.originalPrice !== 'number' ||
+      !Number.isFinite(payload.originalPrice) ||
+      payload.originalPrice <= 0
+    ) {
+      throw new ApiError(
+        400,
+        'INVALID_ORIGINAL_PRICE',
+        'Original price must be greater than 0',
+      );
+    }
+    baseOriginalPrice = payload.originalPrice;
+  } else if (payload.cost !== undefined || payload.markupPercent !== undefined) {
+    baseOriginalPrice = sellingFromCost;
+  } else {
+    baseOriginalPrice = existing.originalPrice ?? existing.price;
+  }
+
+  if (baseOriginalPrice <= 0) {
     throw new ApiError(400, 'INVALID_COST', 'Computed price must be positive');
   }
+
+  let nextDiscount: ProductDiscount | undefined;
+  if ('discount' in payload) {
+    nextDiscount = payload.discount
+      ? normalizeAndValidateDiscount(payload.discount, baseOriginalPrice)
+      : undefined;
+  } else if (existing.discount) {
+    nextDiscount = normalizeAndValidateDiscount(
+      existing.discount,
+      baseOriginalPrice,
+    );
+  }
+
+  const nextOriginalPrice = nextDiscount ? baseOriginalPrice : undefined;
+  const nextPrice = nextDiscount
+    ? computeDiscountedPrice(baseOriginalPrice, nextDiscount).price
+    : baseOriginalPrice;
 
   const nextSlug =
     payload.slug !== undefined ? payload.slug.trim().toLowerCase() : existing.slug;
   const nextSku =
     payload.sku !== undefined ? payload.sku.trim() : existing.sku;
-  let nextOldPrice =
-    'oldPrice' in payload ? payload.oldPrice : existing.oldPrice;
 
   if (nextSlug !== existing.slug) {
     const slugConflict = await db.getFromIndex('products', 'by-slug', nextSlug);
@@ -1156,27 +1373,21 @@ export async function adminUpdateProduct(
     }
   }
 
-  if ('oldPrice' in payload) {
-    if (nextOldPrice !== undefined && nextOldPrice <= nextPrice) {
-      throw new ApiError(
-        400,
-        'INVALID_OLD_PRICE',
-        'Old price must be greater than price',
-      );
-    }
-  } else if (nextOldPrice !== undefined && nextOldPrice <= nextPrice) {
-    nextOldPrice = undefined;
-  }
-
   const {
     price: _ignoredClientPrice,
+    originalPrice: _ignoredOrig,
+    discount: _ignoredDisc,
     ...restPayload
   } = payload as Partial<ProductPayload> & {
     margin?: unknown;
     marginPercent?: unknown;
+    discountStatus?: unknown;
+    discountPercent?: unknown;
   };
   delete (restPayload as { margin?: unknown }).margin;
   delete (restPayload as { marginPercent?: unknown }).marginPercent;
+  delete (restPayload as { discountStatus?: unknown }).discountStatus;
+  delete (restPayload as { discountPercent?: unknown }).discountPercent;
 
   const updated: Product = {
     ...existing,
@@ -1186,10 +1397,20 @@ export async function adminUpdateProduct(
     price: nextPrice,
     slug: nextSlug,
     sku: nextSku,
-    oldPrice: nextOldPrice,
     id: existing.id,
     createdAt: existing.createdAt,
   };
+  if (nextOriginalPrice !== undefined) {
+    updated.originalPrice = nextOriginalPrice;
+  } else {
+    delete updated.originalPrice;
+  }
+  if (nextDiscount) {
+    updated.discount = nextDiscount;
+  } else {
+    delete updated.discount;
+  }
+
   await db.put('products', updated);
   return toAdminProduct(updated);
 }
@@ -1269,15 +1490,37 @@ export async function adminBulkUpdateMarkup(
   for (const id of ids) {
     const prod = await tx.store.get(id);
     if (prod) {
-      const nextPrice = computeSellingPrice(prod.cost, markupPercent);
-      const nextOldPrice =
-        prod.oldPrice && prod.oldPrice > nextPrice ? prod.oldPrice : undefined;
+      const nextBase = computeSellingPrice(prod.cost, markupPercent);
+      let nextDiscount = prod.discount;
+      let nextOriginalPrice: number | undefined;
+      let nextPrice = nextBase;
+
+      if (nextDiscount) {
+        const rawDiscounted = computeRawDiscountedPrice(nextBase, nextDiscount);
+        if (rawDiscounted > 0 && rawDiscounted < nextBase) {
+          nextOriginalPrice = nextBase;
+          nextPrice = computeDiscountedPrice(nextBase, nextDiscount).price;
+        } else {
+          nextDiscount = undefined;
+        }
+      }
+
       const next: Product = {
         ...prod,
         markupPercent,
         price: nextPrice,
-        oldPrice: nextOldPrice,
       };
+      if (nextOriginalPrice !== undefined) {
+        next.originalPrice = nextOriginalPrice;
+      } else {
+        delete next.originalPrice;
+      }
+      if (nextDiscount) {
+        next.discount = nextDiscount;
+      } else {
+        delete next.discount;
+      }
+
       await tx.store.put(next);
       updated.push(toAdminProduct(next));
     }
@@ -1296,6 +1539,149 @@ export async function adminBulkDeleteProducts(ids: string[]): Promise<void> {
     await tx.store.delete(id);
   }
   await tx.done;
+}
+
+// ---------------- ADMIN DISCOUNTS ----------------
+
+const DISCOUNT_STATUS_PRIORITY: Record<DiscountStatus, number> = {
+  active: 0,
+  scheduled: 1,
+  inactive: 2,
+  expired: 3,
+};
+
+export async function adminGetDiscounts(
+  params: AdminDiscountsParams = {},
+): Promise<Paginated<AdminProduct>> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const all = await db.getAll('products');
+  const nowMs = Date.now();
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+  const q = params.q?.trim().toLowerCase();
+
+  const withDiscount = all
+    .filter((p) => Boolean(p.discount))
+    .map((p) => toAdminProduct(p, nowMs));
+
+  const filtered = withDiscount
+    .filter((p) => {
+      if (params.type && params.type !== 'all' && p.discount?.type !== params.type) {
+        return false;
+      }
+      if (
+        params.status &&
+        params.status !== 'all' &&
+        p.discountStatus !== params.status
+      ) {
+        return false;
+      }
+      if (typeof params.active === 'boolean') {
+        if (params.active && p.discountStatus !== 'active') return false;
+        if (!params.active && p.discountStatus === 'active') return false;
+      }
+      if (params.expiringSoon) {
+        const endsAt = p.discount?.endsAt ? Date.parse(p.discount.endsAt) : NaN;
+        if (
+          !Number.isFinite(endsAt) ||
+          endsAt <= nowMs ||
+          endsAt > nowMs + sevenDaysMs ||
+          !p.discount?.active
+        ) {
+          return false;
+        }
+      }
+      if (q) {
+        const hay = [p.id, p.name.hy, p.name.ru, p.sku, p.slug]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const pa = a.discountStatus ? DISCOUNT_STATUS_PRIORITY[a.discountStatus] : 9;
+      const pb = b.discountStatus ? DISCOUNT_STATUS_PRIORITY[b.discountStatus] : 9;
+      if (pa !== pb) return pa - pb;
+      const aEnd = a.discount?.endsAt ? Date.parse(a.discount.endsAt) : Infinity;
+      const bEnd = b.discount?.endsAt ? Date.parse(b.discount.endsAt) : Infinity;
+      if (aEnd !== bEnd) return aEnd - bEnd;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
+  return paginate(filtered, params.page ?? 1, params.pageSize ?? 20);
+}
+
+export async function adminBulkToggleDiscount(
+  ids: string[],
+  active: boolean,
+): Promise<AdminProduct[]> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const tx = db.transaction('products', 'readwrite');
+  const updated: AdminProduct[] = [];
+  const nowMs = Date.now();
+
+  for (const id of ids) {
+    const prod = await tx.store.get(id);
+    if (!prod || !prod.discount) continue;
+    const baseOrig =
+      prod.originalPrice && prod.originalPrice > 0
+        ? prod.originalPrice
+        : computeSellingPrice(prod.cost, prod.markupPercent) || prod.price;
+    const nextDiscount: ProductDiscount = { ...prod.discount, active };
+    const { price: nextPrice } = computeDiscountedPrice(
+      baseOrig,
+      nextDiscount,
+      nowMs,
+    );
+    const next: Product = {
+      ...prod,
+      originalPrice: baseOrig,
+      discount: nextDiscount,
+      price: nextPrice,
+    };
+    await tx.store.put(next);
+    updated.push(toAdminProduct(next, nowMs));
+  }
+
+  await tx.done;
+  return updated;
+}
+
+export async function adminBulkDeleteDiscount(
+  ids: string[],
+): Promise<AdminProduct[]> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+  const db = await getDb();
+  const tx = db.transaction('products', 'readwrite');
+  const updated: AdminProduct[] = [];
+
+  for (const id of ids) {
+    const prod = await tx.store.get(id);
+    if (!prod) continue;
+    const resetPrice =
+      prod.originalPrice && prod.originalPrice > 0
+        ? prod.originalPrice
+        : prod.price;
+    const next: Product = {
+      ...prod,
+      price: resetPrice,
+    };
+    delete next.discount;
+    delete next.originalPrice;
+    await tx.store.put(next);
+    updated.push(toAdminProduct(next));
+  }
+
+  await tx.done;
+  return updated;
 }
 
 export async function adminGetOrderProductIds(): Promise<string[]> {
@@ -2070,7 +2456,8 @@ export async function adminGetStats(): Promise<AdminStats> {
     activeProductList.length > 0
       ? Math.round(
           (activeProductList.reduce((sum, p) => {
-            const { marginPercent } = computeMargin(p.price, p.cost);
+            const resolved = resolveProductPricing(p, now);
+            const { marginPercent } = computeMargin(resolved.price, p.cost);
             return sum + marginPercent;
           }, 0) /
             activeProductList.length) *

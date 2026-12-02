@@ -400,14 +400,16 @@ export function ProductsListPage() {
         meta: { sortKey: 'price', align: 'right' },
         cell: ({ row }) => {
           const p = row.original;
+          const hasDiscount =
+            typeof p.originalPrice === 'number' && p.originalPrice > p.price;
           return (
             <div className="text-right font-mono tabular-nums whitespace-nowrap">
               <span className="font-semibold text-lumex-graphite">
                 {formatAmd(p.price)}
               </span>
-              {p.oldPrice && (
+              {hasDiscount && (
                 <span className="block text-caption text-lumex-stone line-through">
-                  {formatAmd(p.oldPrice)}
+                  {formatAmd(p.originalPrice!)}
                 </span>
               )}
             </div>

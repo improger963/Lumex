@@ -1,6 +1,13 @@
+import type { DiscountStatus, Product, ProductDiscount } from '../services/types';
+
 export function roundTo10(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
   return Math.max(10, Math.round(value / 10) * 10);
+}
+
+export function roundToNearest10(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value / 10) * 10;
 }
 
 export function computeSellingPrice(
@@ -36,4 +43,125 @@ export function computeMarkupFromPrice(
     return 0;
   }
   return Math.round((((sellingPrice / cost) - 1) * 100) * 10) / 10;
+}
+
+export function getDiscountStatus(
+  discount?: ProductDiscount | null,
+  nowMs = Date.now(),
+): DiscountStatus | null {
+  if (!discount) return null;
+  if (!discount.active) return 'inactive';
+  if (discount.startsAt) {
+    const startMs = Date.parse(discount.startsAt);
+    if (Number.isFinite(startMs) && nowMs < startMs) {
+      return 'scheduled';
+    }
+  }
+  if (discount.endsAt) {
+    const endMs = Date.parse(discount.endsAt);
+    if (Number.isFinite(endMs) && nowMs > endMs) {
+      return 'expired';
+    }
+  }
+  return 'active';
+}
+
+export function isDiscountActiveNow(
+  discount?: ProductDiscount | null,
+  nowMs = Date.now(),
+): boolean {
+  return getDiscountStatus(discount, nowMs) === 'active';
+}
+
+export function computeRawDiscountedPrice(
+  originalPrice: number,
+  discount: Pick<ProductDiscount, 'type' | 'value'>,
+): number {
+  if (!Number.isFinite(originalPrice) || originalPrice <= 0) return 0;
+  if (!Number.isFinite(discount.value)) return originalPrice;
+  const raw =
+    discount.type === 'percent'
+      ? originalPrice - (originalPrice * discount.value) / 100
+      : originalPrice - discount.value;
+  return roundToNearest10(raw);
+}
+
+export function computeDiscountedPrice(
+  originalPrice: number,
+  discount?: ProductDiscount | null,
+  nowMs = Date.now(),
+): {
+  price: number;
+  isDiscountActive: boolean;
+  discountPercent: number;
+  status: DiscountStatus | null;
+} {
+  if (!Number.isFinite(originalPrice) || originalPrice <= 0) {
+    return {
+      price: 0,
+      isDiscountActive: false,
+      discountPercent: 0,
+      status: getDiscountStatus(discount, nowMs),
+    };
+  }
+
+  const status = getDiscountStatus(discount, nowMs);
+  if (!discount || status !== 'active') {
+    return {
+      price: originalPrice,
+      isDiscountActive: false,
+      discountPercent: 0,
+      status,
+    };
+  }
+
+  const discounted = computeRawDiscountedPrice(originalPrice, discount);
+  if (discounted <= 0 || discounted >= originalPrice) {
+    return {
+      price: originalPrice,
+      isDiscountActive: false,
+      discountPercent: 0,
+      status,
+    };
+  }
+
+  const discountPercent = Math.max(
+    1,
+    Math.round(((originalPrice - discounted) / originalPrice) * 100),
+  );
+  return {
+    price: discounted,
+    isDiscountActive: true,
+    discountPercent,
+    status,
+  };
+}
+
+export function resolveProductPricing<
+  T extends Pick<Product, 'price' | 'originalPrice' | 'discount'>,
+>(
+  product: T,
+  nowMs = Date.now(),
+): T & {
+  discountStatus: DiscountStatus | null;
+  discountPercent: number;
+} {
+  if (product.discount && product.originalPrice && product.originalPrice > 0) {
+    const { price, discountPercent, status } = computeDiscountedPrice(
+      product.originalPrice,
+      product.discount,
+      nowMs,
+    );
+    return {
+      ...product,
+      price,
+      discountStatus: status,
+      discountPercent,
+    };
+  }
+  return {
+    ...product,
+    discountStatus: null,
+    discountPercent: 0,
+  };
 }

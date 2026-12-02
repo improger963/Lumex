@@ -46,7 +46,7 @@ export function HomeBelowFold() {
   });
 
   const categoriesQuery = useCategories();
-  const featuredQuery = useProducts({ page: 1, pageSize: 8, sort: 'new' });
+  const featuredQuery = useProducts({ page: 1, pageSize: 8, sort: 'featured' });
   const brandsQuery = useBrands();
 
   const categories = (categoriesQuery.data ?? []).slice(0, 8);

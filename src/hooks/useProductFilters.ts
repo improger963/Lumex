@@ -8,6 +8,7 @@ export type ProductFiltersState = {
   minPrice?: number;
   maxPrice?: number;
   inStock: boolean;
+  discounted: boolean;
   q: string;
   sort: ProductSort;
   page: number;
@@ -20,6 +21,7 @@ export type UseProductFiltersOptions = {
 
 const VALID_SORTS: readonly ProductSort[] = [
   'new',
+  'featured',
   'price_asc',
   'price_desc',
   'name',
@@ -64,6 +66,8 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     const maxPrice = parseOptionalNumber(searchParams.get('maxPrice'));
     const inStockRaw = searchParams.get('inStock');
     const inStock = inStockRaw === 'true' || inStockRaw === '1';
+    const discountedRaw = searchParams.get('discounted');
+    const discounted = discountedRaw === 'true' || discountedRaw === '1';
     const q = searchParams.get('q') ?? '';
 
     return {
@@ -72,6 +76,7 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
       minPrice,
       maxPrice,
       inStock,
+      discounted,
       q,
       sort,
       page,
@@ -159,6 +164,19 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     [updateParams],
   );
 
+  const setDiscounted = useCallback(
+    (value: boolean) => {
+      updateParams((next) => {
+        if (value) {
+          next.set('discounted', 'true');
+        } else {
+          next.delete('discounted');
+        }
+      });
+    },
+    [updateParams],
+  );
+
   const setSort = useCallback(
     (sort: ProductSort) => {
       updateParams((next) => {
@@ -201,7 +219,13 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
 
   const removeFilter = useCallback(
     (
-      type: 'category' | 'brand' | 'minPrice' | 'maxPrice' | 'inStock',
+      type:
+        | 'category'
+        | 'brand'
+        | 'minPrice'
+        | 'maxPrice'
+        | 'inStock'
+        | 'discounted',
       slug?: string,
     ) => {
       if (type === 'category') {
@@ -246,7 +270,8 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     (lockedBrandSlug ? 0 : filters.brands.length) +
     (filters.minPrice !== undefined ? 1 : 0) +
     (filters.maxPrice !== undefined ? 1 : 0) +
-    (filters.inStock ? 1 : 0);
+    (filters.inStock ? 1 : 0) +
+    (filters.discounted ? 1 : 0);
 
   return {
     filters,
@@ -256,6 +281,7 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     toggleBrand,
     setPriceRange,
     setInStock,
+    setDiscounted,
     setSort,
     setQuery,
     setPage,

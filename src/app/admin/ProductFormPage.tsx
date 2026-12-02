@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Link,
+  useBlocker,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +15,9 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Info,
   Lock,
+  Sparkles,
   Trash2,
   Wand2,
 } from 'lucide-react';
@@ -23,6 +31,7 @@ import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LineAccent } from '../../components/common/LineAccent';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -46,17 +55,40 @@ import {
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import {
+  computeDiscountedPrice,
   computeMargin,
   computeMarkupFromPrice,
+  computeRawDiscountedPrice,
   computeSellingPrice,
+  roundTo10,
 } from '../../lib/pricing';
-import { formatAmd, getLocalized, slugify } from '../../lib/utils';
+import { cn, formatAmd, getLocalized, slugify } from '../../lib/utils';
 import {
   productFormSchema,
   type ProductFormValues,
 } from '../../lib/validation';
-import { ApiError, type Locale, type ProductPayload } from '../../services/types';
+import {
+  ApiError,
+  type Locale,
+  type ProductDiscount,
+  type ProductPayload,
+} from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
+
+function isoToLocalInput(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function localInputToIso(val?: string): string | undefined {
+  if (!val?.trim()) return undefined;
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return undefined;
+  return d.toISOString();
+}
 
 const EMPTY_DEFAULTS: ProductFormValues = {
   slug: '',
@@ -64,6 +96,12 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   description: { hy: '', ru: '' },
   cost: 0,
   markupPercent: 50,
+  originalPrice: 0,
+  discountType: 'none',
+  discountValue: undefined,
+  discountStartsAt: '',
+  discountEndsAt: '',
+  discountActive: true,
   categoryId: '',
   brandId: '',
   images: [],
@@ -79,10 +117,14 @@ const EMPTY_DEFAULTS: ProductFormValues = {
 
 export function ProductFormPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const focusDiscount = searchParams.get('focus') === 'discount';
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const discountSectionRef = useRef<HTMLDivElement | null>(null);
+  const discountScrolledRef = useRef(false);
 
   const productQuery = useAdminProduct(id ?? '');
   const categoriesQuery = useCategories();
@@ -126,17 +168,30 @@ export function ProductFormPage() {
         });
       }
     }
-  }, [isEdit, settingsQuery.data?.defaultMarkupPercent, dirtyFields.markupPercent, setValue]);
+  }, [
+    isEdit,
+    settingsQuery.data?.defaultMarkupPercent,
+    dirtyFields.markupPercent,
+    setValue,
+  ]);
 
   useEffect(() => {
     if (isEdit && productQuery.data) {
       const p = productQuery.data;
+      const baseOriginal =
+        p.originalPrice && p.originalPrice > 0 ? p.originalPrice : p.price;
       reset({
         slug: p.slug,
         name: p.name,
         description: p.description,
         cost: p.cost,
         markupPercent: p.markupPercent,
+        originalPrice: baseOriginal,
+        discountType: p.discount ? p.discount.type : 'none',
+        discountValue: p.discount?.value,
+        discountStartsAt: isoToLocalInput(p.discount?.startsAt),
+        discountEndsAt: isoToLocalInput(p.discount?.endsAt),
+        discountActive: p.discount ? p.discount.active : true,
         categoryId: p.categoryId,
         brandId: p.brandId,
         images: p.images,
@@ -155,6 +210,22 @@ export function ProductFormPage() {
       setSlugManual(true);
     }
   }, [isEdit, productQuery.data, reset]);
+
+  useEffect(() => {
+    if (!focusDiscount || discountScrolledRef.current) return;
+    if (isEdit && !productQuery.data) return;
+    const timer = window.setTimeout(() => {
+      const el = discountSectionRef.current;
+      if (!el) return;
+      discountScrolledRef.current = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const targetInput = el.querySelector<HTMLElement>(
+        'input:not([type="hidden"]), button',
+      );
+      targetInput?.focus({ preventScroll: true });
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [focusDiscount, isEdit, productQuery.data]);
 
   const nameHy = watch('name.hy');
   useEffect(() => {
@@ -196,18 +267,83 @@ export function ProductFormPage() {
   const active = watch('active');
   const watchedCost = watch('cost');
   const watchedMarkup = watch('markupPercent');
+  const watchedOriginalPrice = watch('originalPrice');
+  const watchedDiscountType = watch('discountType');
+  const watchedDiscountValue = watch('discountValue');
+  const watchedDiscountStartsAt = watch('discountStartsAt');
+  const watchedDiscountEndsAt = watch('discountEndsAt');
+  const watchedDiscountActive = watch('discountActive');
   const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   const hasValidCost = Number.isFinite(watchedCost) && watchedCost > 0;
   const hasValidMarkup =
     Number.isFinite(watchedMarkup) && watchedMarkup >= 0 && watchedMarkup <= 500;
-  const liveSellingPrice =
-    hasValidCost && hasValidMarkup
-      ? computeSellingPrice(watchedCost, watchedMarkup)
-      : 0;
+  const hasValidOriginalPrice =
+    Number.isFinite(watchedOriginalPrice) && watchedOriginalPrice > 0;
+
+  const previewDiscountObj: ProductDiscount | undefined =
+    watchedDiscountType !== 'none' &&
+    typeof watchedDiscountValue === 'number' &&
+    Number.isFinite(watchedDiscountValue) &&
+    watchedDiscountValue > 0
+      ? {
+          type: watchedDiscountType,
+          value: watchedDiscountValue,
+          startsAt: localInputToIso(watchedDiscountStartsAt),
+          endsAt: localInputToIso(watchedDiscountEndsAt),
+          active: watchedDiscountActive,
+        }
+      : undefined;
+
+  const discountedPreview = useMemo(() => {
+    if (!hasValidOriginalPrice) {
+      return { price: 0, discountPercent: 0, isDiscountActive: false, status: null };
+    }
+    if (!previewDiscountObj) {
+      return {
+        price: watchedOriginalPrice,
+        discountPercent: 0,
+        isDiscountActive: false,
+        status: null,
+      };
+    }
+    return computeDiscountedPrice(watchedOriginalPrice, previewDiscountObj);
+  }, [hasValidOriginalPrice, watchedOriginalPrice, previewDiscountObj]);
+
+  const previewTargetPrice = useMemo(() => {
+    if (!hasValidOriginalPrice) return 0;
+    if (!previewDiscountObj) return watchedOriginalPrice;
+    const raw = computeRawDiscountedPrice(watchedOriginalPrice, previewDiscountObj);
+    return raw > 0 ? raw : 0;
+  }, [hasValidOriginalPrice, watchedOriginalPrice, previewDiscountObj]);
+
+  const previewSavingPercent = useMemo(() => {
+    if (
+      !hasValidOriginalPrice ||
+      !previewDiscountObj ||
+      previewTargetPrice <= 0 ||
+      previewTargetPrice >= watchedOriginalPrice
+    ) {
+      return 0;
+    }
+    return Math.max(
+      1,
+      Math.round(
+        ((watchedOriginalPrice - previewTargetPrice) / watchedOriginalPrice) * 100,
+      ),
+    );
+  }, [hasValidOriginalPrice, previewDiscountObj, previewTargetPrice, watchedOriginalPrice]);
+
+  const liveFinalPrice =
+    discountedPreview.isDiscountActive
+      ? discountedPreview.price
+      : hasValidOriginalPrice
+        ? watchedOriginalPrice
+        : 0;
+
   const liveMargin =
-    liveSellingPrice > 0
-      ? computeMargin(liveSellingPrice, watchedCost)
+    liveFinalPrice > 0 && hasValidCost
+      ? computeMargin(liveFinalPrice, watchedCost)
       : { margin: 0, marginPercent: 0 };
 
   useEffect(() => {
@@ -229,6 +365,13 @@ export function ProductFormPage() {
       shouldDirty: true,
       shouldValidate: true,
     });
+    const nextSelling = computeSellingPrice(watchedCost, Math.max(0, nextMarkup));
+    if (nextSelling > 0) {
+      setValue('originalPrice', nextSelling, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
   };
 
   const specsError =
@@ -263,12 +406,27 @@ export function ProductFormPage() {
           }
         : undefined;
 
+    const discountPayload: ProductDiscount | undefined =
+      values.discountType !== 'none' &&
+      typeof values.discountValue === 'number' &&
+      Number.isFinite(values.discountValue)
+        ? {
+            type: values.discountType,
+            value: values.discountValue,
+            startsAt: localInputToIso(values.discountStartsAt),
+            endsAt: localInputToIso(values.discountEndsAt),
+            active: values.discountActive,
+          }
+        : undefined;
+
     const payload: ProductPayload = {
       slug: values.slug,
       name: values.name,
       description: values.description,
       cost: values.cost,
       markupPercent: values.markupPercent,
+      originalPrice: values.originalPrice,
+      discount: discountPayload,
       categoryId: values.categoryId,
       brandId: values.brandId,
       images: values.images,
@@ -283,7 +441,11 @@ export function ProductFormPage() {
       setSavedBypass(true);
       if (isEdit && id) {
         await updateMutation.mutateAsync({ id, payload });
-        toast.success(t('admin.products.form.updatedToast'));
+        toast.success(
+          discountPayload
+            ? t('toast.discountSaved')
+            : t('admin.products.form.updatedToast'),
+        );
       } else {
         await createMutation.mutateAsync(payload);
         toast.success(t('admin.products.form.createdToast'));
@@ -307,6 +469,22 @@ export function ProductFormPage() {
         if (err.code === 'INVALID_MARKUP') {
           setError('markupPercent', {
             message: 'admin.products.pricing.invalidMarkup',
+          });
+          return;
+        }
+        if (err.code === 'INVALID_ORIGINAL_PRICE') {
+          setError('originalPrice', { message: 'validation.pricePositive' });
+          return;
+        }
+        if (err.code === 'INVALID_DISCOUNT') {
+          setError('discountValue', {
+            message: 'admin.products.pricing.invalidDiscountedPrice',
+          });
+          return;
+        }
+        if (err.code === 'INVALID_DISCOUNT_DATES') {
+          setError('discountEndsAt', {
+            message: 'admin.products.pricing.discountEndBeforeStart',
           });
           return;
         }
@@ -674,7 +852,28 @@ export function ProductFormPage() {
                       type="number"
                       min={1}
                       step="1"
-                      {...register('cost', { valueAsNumber: true })}
+                      {...register('cost', {
+                        valueAsNumber: true,
+                        onChange: (e) => {
+                          const nextCost = Number(e.target.value);
+                          if (
+                            Number.isFinite(nextCost) &&
+                            nextCost > 0 &&
+                            hasValidMarkup
+                          ) {
+                            const nextOrig = computeSellingPrice(
+                              nextCost,
+                              watchedMarkup,
+                            );
+                            if (nextOrig > 0) {
+                              setValue('originalPrice', nextOrig, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            }
+                          }
+                        },
+                      })}
                       className="pr-8 font-mono"
                       aria-invalid={Boolean(errors.cost)}
                     />
@@ -707,7 +906,29 @@ export function ProductFormPage() {
                       min={0}
                       max={500}
                       step="0.1"
-                      {...register('markupPercent', { valueAsNumber: true })}
+                      {...register('markupPercent', {
+                        valueAsNumber: true,
+                        onChange: (e) => {
+                          const nextMarkup = Number(e.target.value);
+                          if (
+                            hasValidCost &&
+                            Number.isFinite(nextMarkup) &&
+                            nextMarkup >= 0 &&
+                            nextMarkup <= 500
+                          ) {
+                            const nextOrig = computeSellingPrice(
+                              watchedCost,
+                              nextMarkup,
+                            );
+                            if (nextOrig > 0) {
+                              setValue('originalPrice', nextOrig, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            }
+                          }
+                        },
+                      })}
                       className="pr-8 font-mono"
                       aria-invalid={Boolean(errors.markupPercent)}
                     />
@@ -717,30 +938,62 @@ export function ProductFormPage() {
                   </div>
                 </FieldWrapper>
 
-                <div className="rounded-md border border-lumex-mist bg-white p-3 space-y-1">
-                  <p className="text-caption font-medium text-lumex-stone">
-                    {t('admin.products.pricing.sellingPrice')}
-                  </p>
-                  <p
-                    data-testid="computed-selling-price"
-                    className="font-mono text-price-lg text-lumex-graphite tabular-nums"
-                  >
-                    {liveSellingPrice > 0 ? formatAmd(liveSellingPrice) : '—'}
-                  </p>
-                  <p className="text-caption text-lumex-stone">
-                    <span>{t('admin.products.pricing.profit')}: </span>
-                    {liveSellingPrice > 0 ? (
-                      <span
-                        data-testid="computed-profit"
-                        className="font-mono font-semibold text-lumex-success tabular-nums"
-                      >
-                        +{formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
-                      </span>
-                    ) : (
-                      <span className="font-mono">—</span>
-                    )}
-                  </p>
-                </div>
+                <FieldWrapper
+                  htmlFor="product-original-price"
+                  label={t('admin.products.fields.originalPrice')}
+                  error={
+                    errors.originalPrice?.message
+                      ? t(errors.originalPrice.message)
+                      : undefined
+                  }
+                  required
+                >
+                  <div className="relative">
+                    <Input
+                      id="product-original-price"
+                      type="number"
+                      min={1}
+                      step="10"
+                      {...register('originalPrice', {
+                        valueAsNumber: true,
+                        onChange: (e) => {
+                          const nextOrig = Number(e.target.value);
+                          if (!Number.isFinite(nextOrig) || nextOrig <= 0) return;
+                          if (hasValidCost) {
+                            const computedMarkup = Math.min(
+                              500,
+                              Math.max(
+                                0,
+                                computeMarkupFromPrice(nextOrig, watchedCost),
+                              ),
+                            );
+                            setValue('markupPercent', computedMarkup, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                          } else if (!isEdit && !dirtyFields.cost) {
+                            const activeMarkup = hasValidMarkup
+                              ? watchedMarkup
+                              : 50;
+                            const autoCost = Math.max(
+                              10,
+                              roundTo10(nextOrig / (1 + activeMarkup / 100)),
+                            );
+                            setValue('cost', autoCost, {
+                              shouldDirty: false,
+                              shouldValidate: true,
+                            });
+                          }
+                        },
+                      })}
+                      className="pr-8 font-mono"
+                      aria-invalid={Boolean(errors.originalPrice)}
+                    />
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-lumex-stone">
+                      ֏
+                    </span>
+                  </div>
+                </FieldWrapper>
 
                 <div className="space-y-2">
                   <button
@@ -794,6 +1047,208 @@ export function ProductFormPage() {
                       )}
                     </div>
                   )}
+                </div>
+
+                <div
+                  ref={discountSectionRef}
+                  id="discount-section"
+                  className="space-y-3 border-t border-lumex-mist pt-3.5"
+                >
+                  <FieldWrapper label={t('admin.products.fields.discountType')}>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(['none', 'percent', 'fixed'] as const).map((optionType) => {
+                        const selected = watchedDiscountType === optionType;
+                        return (
+                          <label
+                            key={optionType}
+                            className={cn(
+                              'flex cursor-pointer items-center justify-center rounded-md border px-2 py-2 text-center text-caption font-medium transition-colors',
+                              selected
+                                ? 'border-lumex-mint bg-lumex-mint-soft text-lumex-mint-deep'
+                                : 'border-lumex-mist bg-white text-lumex-graphite hover:bg-lumex-sand/60',
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              value={optionType}
+                              {...register('discountType')}
+                              className="sr-only"
+                            />
+                            <span>{t(`discount.${optionType}`)}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </FieldWrapper>
+
+                  {watchedDiscountType !== 'none' && (
+                    <div className="space-y-3 rounded-md border border-lumex-mist bg-white p-3">
+                      <FieldWrapper
+                        htmlFor="product-discount-value"
+                        label={t('admin.products.fields.discountValue')}
+                        error={
+                          errors.discountValue?.message
+                            ? t(errors.discountValue.message)
+                            : undefined
+                        }
+                        required
+                      >
+                        <div className="relative">
+                          <Input
+                            id="product-discount-value"
+                            type="number"
+                            min={1}
+                            max={
+                              watchedDiscountType === 'percent' ? 100 : undefined
+                            }
+                            step={watchedDiscountType === 'percent' ? '1' : '10'}
+                            {...register('discountValue', {
+                              setValueAs: (v) =>
+                                v === '' || v === null || v === undefined
+                                  ? undefined
+                                  : Number(v),
+                            })}
+                            className="pr-8 font-mono"
+                            aria-invalid={Boolean(errors.discountValue)}
+                          />
+                          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-lumex-stone">
+                            {watchedDiscountType === 'percent' ? '%' : '֏'}
+                          </span>
+                        </div>
+                      </FieldWrapper>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <FieldWrapper
+                          htmlFor="product-discount-starts"
+                          label={t('admin.products.fields.discountStartsAt')}
+                          error={
+                            errors.discountStartsAt?.message
+                              ? t(errors.discountStartsAt.message)
+                              : undefined
+                          }
+                        >
+                          <Input
+                            id="product-discount-starts"
+                            type="datetime-local"
+                            {...register('discountStartsAt')}
+                            className="font-mono text-caption"
+                          />
+                        </FieldWrapper>
+
+                        <FieldWrapper
+                          htmlFor="product-discount-ends"
+                          label={t('admin.products.fields.discountEndsAt')}
+                          error={
+                            errors.discountEndsAt?.message
+                              ? t(errors.discountEndsAt.message)
+                              : undefined
+                          }
+                        >
+                          <Input
+                            id="product-discount-ends"
+                            type="datetime-local"
+                            {...register('discountEndsAt')}
+                            className="font-mono text-caption"
+                            aria-invalid={Boolean(errors.discountEndsAt)}
+                          />
+                        </FieldWrapper>
+                      </div>
+
+                      <div className="flex items-center justify-between rounded-md border border-lumex-mist bg-lumex-sand/30 px-3 py-2">
+                        <Label
+                          htmlFor="product-discount-active"
+                          className="cursor-pointer text-caption font-medium text-lumex-graphite"
+                        >
+                          {t('admin.discounts.discountActiveLabel')}
+                        </Label>
+                        <Switch
+                          id="product-discount-active"
+                          checked={watchedDiscountActive}
+                          onCheckedChange={(val) =>
+                            setValue('discountActive', Boolean(val), {
+                              shouldDirty: true,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 rounded-md border border-lumex-mist bg-white p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-caption font-medium text-lumex-stone">
+                      {t('admin.products.fields.finalPrice')}
+                    </p>
+                    {previewSavingPercent > 0 && (
+                      <Badge
+                        variant="default"
+                        data-testid="computed-discount-badge"
+                        className="gap-1 font-mono"
+                      >
+                        <Sparkles className="size-3" aria-hidden="true" />
+                        <span>-{previewSavingPercent}%</span>
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <p
+                      data-testid="computed-selling-price"
+                      className="font-mono text-price-lg text-lumex-graphite tabular-nums"
+                    >
+                      {previewTargetPrice > 0
+                        ? formatAmd(
+                            discountedPreview.isDiscountActive
+                              ? discountedPreview.price
+                              : previewTargetPrice,
+                          )
+                        : liveFinalPrice > 0
+                          ? formatAmd(liveFinalPrice)
+                          : '—'}
+                    </p>
+                    {previewSavingPercent > 0 && hasValidOriginalPrice && (
+                      <span className="font-mono text-small text-lumex-stone line-through tabular-nums">
+                        {formatAmd(watchedOriginalPrice)}
+                      </span>
+                    )}
+                  </div>
+
+                  {discountedPreview.status &&
+                    discountedPreview.status !== 'active' &&
+                    previewSavingPercent > 0 && (
+                      <p className="text-caption font-medium text-lumex-warning">
+                        {t(
+                          `admin.discounts.status.${discountedPreview.status}`,
+                        )}{' '}
+                        — {formatAmd(watchedOriginalPrice)}
+                      </p>
+                    )}
+
+                  <p className="text-caption text-lumex-stone">
+                    <span>{t('admin.products.pricing.profit')}: </span>
+                    {liveFinalPrice > 0 && hasValidCost ? (
+                      <span
+                        data-testid="computed-profit"
+                        className={cn(
+                          'font-mono font-semibold tabular-nums',
+                          liveMargin.margin >= 0
+                            ? 'text-lumex-success'
+                            : 'text-lumex-error',
+                        )}
+                      >
+                        {liveMargin.margin >= 0 ? '+' : ''}
+                        {formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
+                      </span>
+                    ) : (
+                      <span className="font-mono">—</span>
+                    )}
+                  </p>
+
+                  <p className="flex items-center gap-1.5 pt-0.5 text-caption text-lumex-stone">
+                    <Info className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t('admin.products.fields.finalPriceHint')}</span>
+                  </p>
                 </div>
               </div>
 

@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  Percent,
   Settings,
   ShoppingBag,
   Store,
@@ -94,6 +95,12 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'marketing',
     labelKey: 'admin.sidebar.groups.marketing',
     items: [
+      {
+        to: '/admin/discounts',
+        labelKey: 'admin.sidebar.discounts',
+        icon: Percent,
+        end: false,
+      },
       {
         to: '/admin/coupons',
         labelKey: 'admin.sidebar.coupons',

@@ -1,5 +1,10 @@
 import { REGIONS } from '../lib/constants';
-import { computeMarkupFromPrice, computeSellingPrice, roundTo10 } from '../lib/pricing';
+import {
+  computeDiscountedPrice,
+  computeMarkupFromPrice,
+  computeSellingPrice,
+  roundTo10,
+} from '../lib/pricing';
 import {
   CATEGORY_TOOL_TEMPLATES,
   SEED_BRANDS,
@@ -15,6 +20,7 @@ import type {
   Order,
   OrderStatus,
   Product,
+  ProductDiscount,
   ProductSpec,
   StoreSettings,
   StoredUser,
@@ -79,11 +85,61 @@ function buildSeedProducts(nowMs: number): Product[] {
     const costRatio = 0.3 + pseudoRandom(num * 13) * 0.4; // 30%–70% of target price
     const cost = Math.max(100, roundTo10(targetPrice * costRatio));
     const markupPercent = computeMarkupFromPrice(targetPrice, cost);
-    const price = computeSellingPrice(cost, markupPercent);
-    const hasDiscount = i % 4 === 0;
-    const oldPrice = hasDiscount
-      ? Math.max(price + 500, Math.round((price * 1.18) / 500) * 500)
-      : undefined;
+    const basePrice = computeSellingPrice(cost, markupPercent);
+    const dayMs = 24 * 60 * 60 * 1000;
+    const percentOptions = [10, 15, 20, 25, 30];
+    let discount: ProductDiscount | undefined;
+
+    // Seed ~15% active percent discounts (45 items), ~5% scheduled (15 items), ~5% expired (15 items)
+    if (i >= 20 && i < 290) {
+      const slot = (i - 20) % 20;
+      if (slot === 0 || slot === 6 || slot === 12) {
+        // ~41–45 active percent discounts (10–30%), several expiring within 7 days
+        const pct = percentOptions[(i + slot) % percentOptions.length];
+        const expiresInDays =
+          slot === 0 ? 2 + (i % 5) : 8 + ((i * 3) % 22); // within 7d or 8–29d
+        discount = {
+          type: 'percent',
+          value: pct,
+          startsAt: new Date(nowMs - (2 + (i % 10)) * dayMs).toISOString(),
+          endsAt: new Date(nowMs + expiresInDays * dayMs).toISOString(),
+          active: true,
+        };
+      } else if (slot === 16 && i < 260) {
+        // ~12–15 scheduled discounts (future startsAt)
+        const isFixed = i % 3 === 0;
+        const fixedValue = Math.max(
+          500,
+          Math.min(Math.round((basePrice * 0.15) / 500) * 500, 15000),
+        );
+        discount = {
+          type: isFixed ? 'fixed' : 'percent',
+          value: isFixed ? fixedValue : percentOptions[i % percentOptions.length],
+          startsAt: new Date(nowMs + (3 + (i % 10)) * dayMs).toISOString(),
+          endsAt: new Date(nowMs + (18 + (i % 20)) * dayMs).toISOString(),
+          active: true,
+        };
+      } else if (slot === 19 && i < 260) {
+        // ~12–15 expired discounts (past endsAt)
+        const isFixed = i % 4 === 0;
+        const fixedValue = Math.max(
+          500,
+          Math.min(Math.round((basePrice * 0.12) / 500) * 500, 12000),
+        );
+        discount = {
+          type: isFixed ? 'fixed' : 'percent',
+          value: isFixed ? fixedValue : percentOptions[i % percentOptions.length],
+          startsAt: new Date(nowMs - (30 + (i % 10)) * dayMs).toISOString(),
+          endsAt: new Date(nowMs - (1 + (i % 9)) * dayMs).toISOString(),
+          active: true,
+        };
+      }
+    }
+
+    const originalPrice = discount ? basePrice : undefined;
+    const price = discount
+      ? computeDiscountedPrice(basePrice, discount, nowMs).price
+      : basePrice;
 
     const imageCount = 2 + (i % 3); // 2 to 4 images
     const images = Array.from({ length: imageCount }, (_, idx) => {
@@ -148,7 +204,8 @@ function buildSeedProducts(nowMs: number): Product[] {
       cost,
       price,
       markupPercent,
-      oldPrice,
+      ...(originalPrice !== undefined ? { originalPrice } : {}),
+      ...(discount ? { discount } : {}),
       categoryId: category.id,
       brandId: brand.id,
       images,
@@ -441,7 +498,7 @@ function buildSeedOrders(
   );
 }
 
-const CURRENT_SEED_VERSION = 5;
+const CURRENT_SEED_VERSION = 6;
 
 let seedingPromise: Promise<void> | null = null;
 

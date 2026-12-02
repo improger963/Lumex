@@ -36,6 +36,7 @@ export function CatalogToolbar({
 
   const sortLabels: Record<ProductSort, string> = {
     new: t('catalog.sort.new'),
+    featured: t('catalog.sort.featured'),
     price_asc: t('catalog.sort.price_asc'),
     price_desc: t('catalog.sort.price_desc'),
     name: t('catalog.sort.name'),
@@ -89,6 +90,7 @@ export function CatalogToolbar({
             </SelectTrigger>
             <SelectContent align="end">
               <SelectItem value="new">{sortLabels.new}</SelectItem>
+              <SelectItem value="featured">{sortLabels.featured}</SelectItem>
               <SelectItem value="price_asc">{sortLabels.price_asc}</SelectItem>
               <SelectItem value="price_desc">
                 {sortLabels.price_desc}

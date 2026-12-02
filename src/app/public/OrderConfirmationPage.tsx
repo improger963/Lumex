@@ -28,7 +28,9 @@ export function OrderConfirmationPage() {
   const user = useAuthStore((s) => s.user);
   const checkVariants = useLumexVariants(scaleIn);
 
-  const statePhone = (location.state as any)?.phone;
+  const routeState = location.state as { phone?: string; priceChanged?: boolean } | null;
+  const statePhone = routeState?.phone;
+  const priceChanged = Boolean(routeState?.priceChanged);
   const queryPhone = searchParams.get('phone');
   const [phoneInput, setPhoneInput] = useState(statePhone || queryPhone || '');
   const [verifiedPhone, setVerifiedPhone] = useState(statePhone || queryPhone || '');
@@ -186,6 +188,12 @@ export function OrderConfirmationPage() {
               <span>{t('orderConfirmation.viewInAccount')}</span>
               <ArrowRight className="size-3.5" />
             </Link>
+          </div>
+        )}
+
+        {priceChanged && (
+          <div className="rounded-md bg-lumex-warning/15 p-3 text-small text-lumex-graphite border border-lumex-warning/35 text-left">
+            {t('checkout.errors.priceChanged')}
           </div>
         )}
 

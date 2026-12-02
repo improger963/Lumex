@@ -72,6 +72,7 @@ export function CatalogBrowser({
     toggleBrand,
     setPriceRange,
     setInStock,
+    setDiscounted,
     setSort,
     setPage,
     removeFilter,
@@ -109,6 +110,7 @@ export function CatalogBrowser({
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
     inStock: filters.inStock || undefined,
+    discounted: filters.discounted || undefined,
     sort: filters.sort,
   });
 
@@ -147,6 +149,7 @@ export function CatalogBrowser({
       onToggleBrand={toggleBrand}
       onPriceChange={setPriceRange}
       onInStockChange={setInStock}
+      onDiscountedChange={setDiscounted}
       onClearAll={clearAll}
       activeFilterCount={activeFilterCount}
     />
@@ -189,7 +192,7 @@ export function CatalogBrowser({
             cols={3}
             viewMode={viewMode}
             brandsById={brandsById}
-            staggerKey={`${filters.page}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.inStock}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`}
+            staggerKey={`${filters.page}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.inStock}-${filters.discounted}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`}
             emptyState={
               <EmptyState
                 title={t('catalog.empty.title')}

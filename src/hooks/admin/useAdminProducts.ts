@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { api } from '../../services/apiClient';
 import type {
+  AdminDiscountsParams,
   AdminProduct,
   GetProductsParams,
   Paginated,
@@ -42,6 +43,7 @@ export function useAdminCreateProduct() {
     mutationFn: (payload: ProductPayload) => api.adminCreateProduct(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
     },
@@ -61,6 +63,7 @@ export function useAdminUpdateProduct() {
     onSuccess: (updated, vars) => {
       queryClient.setQueryData(['admin', 'product', vars.id], updated);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['product'] });
@@ -74,6 +77,7 @@ export function useAdminDeleteProduct() {
     mutationFn: (id: string) => api.adminDeleteProduct(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
     },
@@ -154,6 +158,46 @@ export function useAdminBulkUpdateMarkup() {
       markupPercent: number;
     }) => api.adminBulkUpdateMarkup(ids, markupPercent),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'product'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['product'] });
+    },
+  });
+}
+
+export function useAdminDiscounts(params: AdminDiscountsParams = {}) {
+  return useQuery({
+    queryKey: ['admin', 'discounts', params],
+    queryFn: () => api.adminGetDiscounts(params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAdminBulkToggleDiscount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ids, active }: { ids: string[]; active: boolean }) =>
+      api.adminBulkToggleDiscount(ids, active),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'product'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['product'] });
+    },
+  });
+}
+
+export function useAdminBulkDeleteDiscount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api.adminBulkDeleteDiscount(ids),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'product'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });

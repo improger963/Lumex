@@ -40,6 +40,7 @@ export function AdminLayout() {
     if (pathname.startsWith('/admin/brands')) return t('admin.sidebar.brands');
     if (pathname.startsWith('/admin/orders/')) return t('admin.orderDetail');
     if (pathname.startsWith('/admin/orders')) return t('admin.sidebar.orders');
+    if (pathname.startsWith('/admin/discounts')) return t('admin.sidebar.discounts');
     if (pathname.startsWith('/admin/coupons')) return t('admin.sidebar.coupons');
     if (pathname.startsWith('/admin/users')) return t('admin.sidebar.users');
     if (pathname.startsWith('/admin/settings')) return t('admin.sidebar.settings');

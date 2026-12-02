@@ -15,15 +15,26 @@ export type ProductSeo = {
   description?: LocalizedString;
 };
 
+export type ProductDiscount = {
+  type: 'percent' | 'fixed';
+  value: number; // percent (1–100) or fixed AMD amount
+  startsAt?: string; // ISO timestamp
+  endsAt?: string; // ISO timestamp
+  active: boolean;
+};
+
+export type DiscountStatus = 'active' | 'scheduled' | 'expired' | 'inactive';
+
 export type Product = {
   id: string;
   slug: string;
   name: LocalizedString;
   description: LocalizedString;
   cost: number; // internal cost price (AMD) — admin only, NEVER exposed to public API responses
-  price: number; // selling price (AMD) — computed from cost + markup, what customers pay
+  price: number; // final price (AMD) — computed from originalPrice + discount (or cost + markup), what customers pay
   markupPercent: number; // e.g. 80 means +80% over cost
-  oldPrice?: number;
+  originalPrice?: number; // price before discount
+  discount?: ProductDiscount;
   categoryId: string;
   brandId: string;
   images: string[]; // URLs or base64 data URLs
@@ -40,6 +51,8 @@ export type PublicProduct = Omit<Product, 'cost' | 'markupPercent'>;
 export type AdminProduct = Product & {
   margin: number;
   marginPercent: number;
+  discountStatus?: DiscountStatus | null;
+  discountPercent?: number;
 };
 
 export type Category = {
@@ -201,7 +214,7 @@ export type Paginated<T> = {
   totalPages: number;
 };
 
-export type ProductSort = 'new' | 'price_asc' | 'price_desc' | 'name';
+export type ProductSort = 'new' | 'featured' | 'price_asc' | 'price_desc' | 'name';
 export type AdminProductSort =
   | ProductSort
   | 'name_desc'
@@ -221,10 +234,21 @@ export type GetProductsParams = {
   minPrice?: number;
   maxPrice?: number;
   inStock?: boolean;
+  discounted?: boolean;
   stock?: 'low' | 'out';
   status?: 'all' | 'active' | 'inactive';
   sort?: AdminProductSort;
   activeOnly?: boolean;
+};
+
+export type AdminDiscountsParams = {
+  page?: number;
+  pageSize?: number;
+  q?: string;
+  active?: boolean;
+  status?: DiscountStatus | 'all';
+  type?: 'percent' | 'fixed' | 'all';
+  expiringSoon?: boolean;
 };
 
 export type CreateOrderPayload = {
@@ -253,8 +277,15 @@ export type RegisterPayload = {
   password: string;
 };
 
-export type ProductPayload = Omit<Product, 'id' | 'createdAt' | 'price'> & {
+export type ProductPayload = Omit<
+  Product,
+  'id' | 'createdAt' | 'price' | 'cost' | 'markupPercent'
+> & {
+  cost?: number;
+  markupPercent?: number;
   price?: number;
+  originalPrice?: number;
+  discount?: ProductDiscount;
 };
 export type CategoryPayload = Omit<Category, 'id'>;
 export type BrandPayload = Omit<Brand, 'id'>;

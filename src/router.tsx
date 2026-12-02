@@ -244,6 +244,13 @@ export const router = createBrowserRouter([
         },
       },
       {
+        path: 'discounts',
+        lazy: async () => {
+          const { DiscountsPage } = await import('./app/admin/DiscountsPage');
+          return { Component: DiscountsPage };
+        },
+      },
+      {
         path: 'coupons',
         lazy: async () => {
           const { CouponsPage } = await import('./app/admin/CouponsPage');

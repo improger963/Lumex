@@ -8,6 +8,7 @@ export {
   useAdminToggleProduct,
   useAdminBulkToggleProducts,
   useAdminBulkDeleteProducts,
+  useAdminBulkUpdateMarkup,
 } from '../../hooks/admin/useAdminProducts';
 export {
   useAdminCreateCategory,

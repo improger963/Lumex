@@ -1,8 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
+import type {
+  ColumnDef,
+  RowSelectionState,
+  VisibilityState,
+} from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { MoreHorizontal, Pencil, Plus, Power, Search, Trash2, X } from 'lucide-react';
+import {
+  Columns3,
+  MoreHorizontal,
+  Pencil,
+  Percent,
+  Plus,
+  Power,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -15,20 +29,33 @@ import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { StockBadge } from '../../components/common/StockBadge';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog';
+import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
 import { Switch } from '../../components/ui/switch';
 import {
   useAdminBulkDeleteProducts,
   useAdminBulkToggleProducts,
+  useAdminBulkUpdateMarkup,
   useAdminDeleteProduct,
   useAdminOrderProductIds,
   useAdminProducts,
@@ -36,8 +63,12 @@ import {
 } from '../../features/admin';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
-import { formatAmd, getLocalized } from '../../lib/utils';
-import type { AdminProductSort, Locale, Product } from '../../services/types';
+import { cn, formatAmd, getLocalized } from '../../lib/utils';
+import type {
+  AdminProduct,
+  AdminProductSort,
+  Locale,
+} from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
 function parseSortState(sortParam: string | null): DataTableSortState | null {
@@ -97,8 +128,15 @@ export function ProductsListPage() {
   const [searchInput, setSearchInput] = useState(qParam);
   const prevQRef = useRef(qParam);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({
+    cost: true,
+    margin: true,
+  });
+  const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkMarkupOpen, setBulkMarkupOpen] = useState(false);
+  const [bulkMarkupInput, setBulkMarkupInput] = useState('50');
+  const [bulkMarkupError, setBulkMarkupError] = useState<string | null>(null);
 
   useEffect(() => {
     if (prevQRef.current !== qParam) {
@@ -165,6 +203,7 @@ export function ProductsListPage() {
   const deleteMutation = useAdminDeleteProduct();
   const bulkToggleMutation = useAdminBulkToggleProducts();
   const bulkDeleteMutation = useAdminBulkDeleteProducts();
+  const bulkMarkupMutation = useAdminBulkUpdateMarkup();
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -194,7 +233,7 @@ export function ProductsListPage() {
 
   const products = productsQuery.data?.items ?? [];
 
-  const handleToggle = async (product: Product) => {
+  const handleToggle = async (product: AdminProduct) => {
     try {
       await toggleMutation.mutateAsync(product.id);
       toast.success(t('admin.products.toggleToast'));
@@ -254,7 +293,31 @@ export function ProductsListPage() {
     }
   };
 
-  const columns = useMemo<ColumnDef<Product, unknown>[]>(
+  const handleBulkMarkupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.length === 0) return;
+    const numeric = Number(bulkMarkupInput);
+    if (!Number.isFinite(numeric) || numeric < 0 || numeric > 500) {
+      setBulkMarkupError(t('admin.products.pricing.invalidMarkup'));
+      return;
+    }
+    setBulkMarkupError(null);
+    try {
+      const updated = await bulkMarkupMutation.mutateAsync({
+        ids: selectedIds,
+        markupPercent: numeric,
+      });
+      toast.success(
+        t('admin.products.bulk.markupUpdated', { count: updated.length }),
+      );
+      setBulkMarkupOpen(false);
+      setRowSelection({});
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const columns = useMemo<ColumnDef<AdminProduct, unknown>[]>(
     () => [
       {
         id: 'select',
@@ -322,6 +385,16 @@ export function ProductsListPage() {
         ),
       },
       {
+        id: 'cost',
+        header: t('admin.products.columns.cost'),
+        meta: { align: 'right' },
+        cell: ({ row }) => (
+          <span className="block text-right font-mono text-lumex-stone tabular-nums whitespace-nowrap">
+            {formatAmd(row.original.cost)}
+          </span>
+        ),
+      },
+      {
         id: 'price',
         header: t('admin.products.columns.price'),
         meta: { sortKey: 'price', align: 'right' },
@@ -338,6 +411,25 @@ export function ProductsListPage() {
                 </span>
               )}
             </div>
+          );
+        },
+      },
+      {
+        id: 'margin',
+        header: t('admin.products.columns.margin'),
+        meta: { align: 'right' },
+        cell: ({ row }) => {
+          const pct = row.original.marginPercent;
+          const formatted = `${pct.toFixed(1).replace(/\.0$/, '')}%`;
+          return (
+            <span
+              className={cn(
+                'block text-right font-mono font-medium tabular-nums whitespace-nowrap',
+                pct >= 30 ? 'text-lumex-success' : 'text-lumex-stone',
+              )}
+            >
+              {formatted}
+            </span>
           );
         },
       },
@@ -459,14 +551,57 @@ export function ProductsListPage() {
             : t('admin.products.subtitle')
         }
         actions={
-          <Button
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/admin/products/new" />}
-          >
-            <Plus className="size-4" />
-            <span>{t('admin.products.add')}</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button type="button" variant="outline" size="sm" />
+                }
+              >
+                <Columns3 className="size-4" />
+                <span className="hidden sm:inline">
+                  {t('admin.products.columns.visibility')}
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuLabel>
+                  {t('admin.products.columns.visibility')}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                  checked={columnVisibility.cost !== false}
+                  onCheckedChange={(checked) =>
+                    setColumnVisibility((prev) => ({
+                      ...prev,
+                      cost: Boolean(checked),
+                    }))
+                  }
+                >
+                  {t('admin.products.columns.cost')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={columnVisibility.margin !== false}
+                  onCheckedChange={(checked) =>
+                    setColumnVisibility((prev) => ({
+                      ...prev,
+                      margin: Boolean(checked),
+                    }))
+                  }
+                >
+                  {t('admin.products.columns.margin')}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Button
+              size="sm"
+              nativeButton={false}
+              render={<Link to="/admin/products/new" />}
+            >
+              <Plus className="size-4" />
+              <span>{t('admin.products.add')}</span>
+            </Button>
+          </div>
         }
       />
 
@@ -556,6 +691,8 @@ export function ProductsListPage() {
         isLoading={productsQuery.isLoading}
         rowSelection={rowSelection}
         onRowSelectionChange={setRowSelection}
+        columnVisibility={columnVisibility}
+        onColumnVisibilityChange={setColumnVisibility}
         sort={parseSortState(sortParam)}
         onSortChange={(next) => updateParam('sort', toApiSort(next), false)}
         virtualize={products.length > 25}
@@ -617,6 +754,20 @@ export function ProductsListPage() {
             {t('admin.common.selected', { count: selectedIds.length })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              onClick={() => {
+                setBulkMarkupError(null);
+                setBulkMarkupOpen(true);
+              }}
+              disabled={bulkMarkupMutation.isPending}
+            >
+              <Percent className="size-3.5" aria-hidden="true" />
+              <span>{t('admin.products.bulk.changeMarkup')}</span>
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -703,6 +854,61 @@ export function ProductsListPage() {
         loading={bulkDeleteMutation.isPending}
         onConfirm={() => void handleBulkDelete()}
       />
+
+      <Dialog open={bulkMarkupOpen} onOpenChange={setBulkMarkupOpen}>
+        <DialogContent>
+          <form noValidate onSubmit={handleBulkMarkupSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>{t('admin.products.bulk.changeMarkup')}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="bulk-markup-input">
+                {t('admin.products.pricing.markup')}
+              </Label>
+              <div className="relative">
+                <Input
+                  id="bulk-markup-input"
+                  type="number"
+                  min={0}
+                  max={500}
+                  step="0.1"
+                  value={bulkMarkupInput}
+                  onChange={(e) => {
+                    setBulkMarkupInput(e.target.value);
+                    if (bulkMarkupError) setBulkMarkupError(null);
+                  }}
+                  className="pr-8 font-mono"
+                />
+                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-lumex-stone">
+                  %
+                </span>
+              </div>
+              <p className="text-caption text-lumex-stone">
+                {t('admin.products.pricing.markupHint')}
+              </p>
+              {bulkMarkupError && (
+                <p className="text-small text-lumex-error" role="alert">
+                  {bulkMarkupError}
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBulkMarkupOpen(false)}
+                disabled={bulkMarkupMutation.isPending}
+              >
+                {t('admin.common.cancel')}
+              </Button>
+              <Button type="submit" disabled={bulkMarkupMutation.isPending}>
+                {bulkMarkupMutation.isPending && <SparkSpinner size={16} />}
+                <span>{t('admin.common.apply')}</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

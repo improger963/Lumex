@@ -6,9 +6,9 @@ import {
 } from '@tanstack/react-query';
 import { api } from '../../services/apiClient';
 import type {
+  AdminProduct,
   GetProductsParams,
   Paginated,
-  Product,
   ProductPayload,
 } from '../../services/types';
 
@@ -86,10 +86,10 @@ export function useAdminToggleProduct() {
     mutationFn: (id: string) => api.adminToggleProduct(id),
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: ['admin', 'products'] });
-      const previous = queryClient.getQueriesData<Paginated<Product>>({
+      const previous = queryClient.getQueriesData<Paginated<AdminProduct>>({
         queryKey: ['admin', 'products'],
       });
-      queryClient.setQueriesData<Paginated<Product>>(
+      queryClient.setQueriesData<Paginated<AdminProduct>>(
         { queryKey: ['admin', 'products'] },
         (old) => {
           if (!old) return old;
@@ -139,6 +139,26 @@ export function useAdminBulkDeleteProducts() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+    },
+  });
+}
+
+export function useAdminBulkUpdateMarkup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      ids,
+      markupPercent,
+    }: {
+      ids: string[];
+      markupPercent: number;
+    }) => api.adminBulkUpdateMarkup(ids, markupPercent),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'product'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['product'] });
     },
   });
 }

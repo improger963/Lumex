@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/utils';
-import type { Brand, Product } from '../../services/types';
+import type { Brand, PublicProduct } from '../../services/types';
 import { EmptyState } from '../common/EmptyState';
 import { SkeletonCard } from '../common/SkeletonCard';
 import { StaggerItem, StaggerList } from '../common/StaggerList';
 import { ProductCard } from './ProductCard';
 
 type ProductGridProps = {
-  products: Product[];
+  products: PublicProduct[];
   loading?: boolean;
   skeletonCount?: number;
   emptyState?: ReactNode;

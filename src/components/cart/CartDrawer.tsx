@@ -6,7 +6,7 @@ import { useProducts } from '../../hooks/useProducts';
 import { useCartStore, type CartItem } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
 import { getLocalized } from '../../lib/utils';
-import type { Locale, Product } from '../../services/types';
+import type { Locale, PublicProduct } from '../../services/types';
 import { Button } from '../ui/button';
 import {
   Sheet,
@@ -20,7 +20,7 @@ import { Money } from '../common/Money';
 
 type CartRowProps = {
   item: CartItem;
-  product?: Product;
+  product?: PublicProduct;
   lang: Locale;
   onSetQty: (productId: string, qty: number) => void;
   onRemove: (productId: string) => void;
@@ -165,7 +165,7 @@ export function CartDrawer() {
   const productsQuery = useProducts({ pageSize: 300 });
   const allProducts = productsQuery.data?.items ?? [];
 
-  const productsById: Record<string, Product> = {};
+  const productsById: Record<string, PublicProduct> = {};
   for (const p of allProducts) {
     productsById[p.id] = p;
   }

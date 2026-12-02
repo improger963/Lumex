@@ -14,10 +14,19 @@ type StatsCardProps = {
   sublabel?: string;
 };
 
-function formatAnimatedValue(template: string, target: number, current: number): string {
+function formatAnimatedValue(
+  template: string,
+  target: number,
+  current: number,
+  decimals: number,
+): string {
   const match = template.match(/[\d\s.,]+/);
   if (!match || target <= 0) return template;
   const raw = match[0];
+  if (decimals > 0) {
+    const formattedDecimal = current.toFixed(decimals);
+    return template.replace(raw.trim(), formattedDecimal);
+  }
   const sepMatch = raw.match(/\d([^\d])\d/);
   const sep = sepMatch ? sepMatch[1] : '';
   const rounded = Math.round(current);
@@ -39,8 +48,11 @@ export function StatsCard({
   const [displayValue, setDisplayValue] = useState(value);
 
   useEffect(() => {
-    const digitsOnly = value.replace(/[^\d]/g, '');
-    const target = digitsOnly ? Number.parseInt(digitsOnly, 10) : NaN;
+    const cleanNumeric = value.replace(/[^\d.]/g, '');
+    const target = cleanNumeric ? Number.parseFloat(cleanNumeric) : NaN;
+    const decimals = cleanNumeric.includes('.')
+      ? cleanNumeric.split('.')[1]?.length ?? 0
+      : 0;
     if (prefersReduced || !Number.isFinite(target) || target <= 0) {
       setDisplayValue(value);
       return;
@@ -58,7 +70,9 @@ export function StatsCard({
         setDisplayValue(value);
         return;
       }
-      setDisplayValue(formatAnimatedValue(value, target, target * eased));
+      setDisplayValue(
+        formatAnimatedValue(value, target, target * eased, decimals),
+      );
       rafId = requestAnimationFrame(tick);
     };
 

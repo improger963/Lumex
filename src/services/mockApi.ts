@@ -1,3 +1,4 @@
+import { computeMargin, computeSellingPrice } from '../lib/pricing';
 import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
@@ -7,6 +8,7 @@ import {
   type Address,
   type AddressPayload,
   type AdminOrdersParams,
+  type AdminProduct,
   type AdminStats,
   type AdminUsersParams,
   type AuthResponse,
@@ -24,6 +26,7 @@ import {
   type Paginated,
   type Product,
   type ProductPayload,
+  type PublicProduct,
   type RegisterPayload,
   type Session,
   type StoreSettings,
@@ -62,6 +65,30 @@ function stripPassword(user: StoredUser): User {
     ...safeUser
   } = user;
   return safeUser;
+}
+
+function toPublicProduct(product: Product): PublicProduct {
+  const {
+    cost: _costIgnored,
+    markupPercent: _markupIgnored,
+    ...rest
+  } = product;
+  const safe = { ...rest } as PublicProduct & {
+    margin?: unknown;
+    marginPercent?: unknown;
+  };
+  delete safe.margin;
+  delete safe.marginPercent;
+  return safe;
+}
+
+function toAdminProduct(product: Product): AdminProduct {
+  const { margin, marginPercent } = computeMargin(product.price, product.cost);
+  return {
+    ...product,
+    margin,
+    marginPercent,
+  };
 }
 
 function normalizePhoneDigits(phone: string): string {
@@ -235,7 +262,7 @@ function filterAndSortProducts(
 
 export async function getProducts(
   params: GetProductsParams = {},
-): Promise<Paginated<Product>> {
+): Promise<Paginated<PublicProduct>> {
   await simulateNetwork();
   const db = await getDb();
   const all = await db.getAll('products');
@@ -243,17 +270,21 @@ export async function getProducts(
     ...params,
     activeOnly: params.activeOnly ?? true,
   });
-  return paginate(filtered, params.page ?? 1, params.pageSize ?? 24);
+  return paginate(
+    filtered.map(toPublicProduct),
+    params.page ?? 1,
+    params.pageSize ?? 24,
+  );
 }
 
-export async function getProduct(slug: string): Promise<Product> {
+export async function getProduct(slug: string): Promise<PublicProduct> {
   await simulateNetwork();
   const db = await getDb();
   const product = await db.getFromIndex('products', 'by-slug', slug);
   if (!product) {
     throw new ApiError(404, 'NOT_FOUND', `Product "${slug}" not found`);
   }
-  return product;
+  return toPublicProduct(product);
 }
 
 export async function getCategories(): Promise<Category[]> {
@@ -272,7 +303,7 @@ export async function getBrands(): Promise<Brand[]> {
 export async function getRelatedProducts(
   productId: string,
   limit = 4,
-): Promise<Product[]> {
+): Promise<PublicProduct[]> {
   await simulateNetwork();
   const db = await getDb();
   const target = await db.get('products', productId);
@@ -286,7 +317,7 @@ export async function getRelatedProducts(
   const fallback = all.filter(
     (p) => p.active && p.id !== productId && p.categoryId !== target.categoryId,
   );
-  return [...candidates, ...fallback].slice(0, limit);
+  return [...candidates, ...fallback].slice(0, limit).map(toPublicProduct);
 }
 
 // ---------------- PUBLIC ORDERS ----------------
@@ -883,7 +914,10 @@ async function getOrInitSettings(): Promise<StoreSettings> {
   const stored = await db.get('settings', 'default');
   if (stored) {
     const { id: _ignored, ...rest } = stored;
-    return rest;
+    return {
+      ...rest,
+      defaultMarkupPercent: rest.defaultMarkupPercent ?? 50,
+    };
   }
   const { buildDefaultStoreSettings } = await import('./seed');
   const defaults = buildDefaultStoreSettings();
@@ -893,7 +927,13 @@ async function getOrInitSettings(): Promise<StoreSettings> {
 
 export async function adminGetSettings(): Promise<StoreSettings> {
   await simulateNetwork(false);
-  return getOrInitSettings();
+  const settings = await getOrInitSettings();
+  const { role } = useAuthStore.getState();
+  if (role === 'admin' || role === 'manager') {
+    return settings;
+  }
+  const { defaultMarkupPercent: _ignored, ...publicSettings } = settings;
+  return publicSettings;
 }
 
 export async function adminUpdateSettings(
@@ -902,9 +942,22 @@ export async function adminUpdateSettings(
   await simulateNetwork(false);
   await requireSession();
   requireRole(['admin']);
+  if (
+    payload.defaultMarkupPercent !== undefined &&
+    (!Number.isFinite(payload.defaultMarkupPercent) ||
+      payload.defaultMarkupPercent < 0 ||
+      payload.defaultMarkupPercent > 500)
+  ) {
+    throw new ApiError(
+      400,
+      'INVALID_MARKUP',
+      'Default markup must be between 0 and 500',
+    );
+  }
   const db = await getDb();
   const next: StoreSettings = {
     ...payload,
+    defaultMarkupPercent: payload.defaultMarkupPercent ?? 50,
     updatedAt: new Date().toISOString(),
   };
   await db.put('settings', { id: 'default', ...next });
@@ -923,7 +976,7 @@ const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 
 export async function adminGetProducts(
   params: GetProductsParams = {},
-): Promise<Paginated<Product>> {
+): Promise<Paginated<AdminProduct>> {
   await simulateNetwork(false);
   await requireSession();
   requireRole(['admin', 'manager']);
@@ -933,10 +986,14 @@ export async function adminGetProducts(
     ...params,
     activeOnly: params.activeOnly ?? false,
   });
-  return paginate(filtered, params.page ?? 1, params.pageSize ?? 20);
+  return paginate(
+    filtered.map(toAdminProduct),
+    params.page ?? 1,
+    params.pageSize ?? 20,
+  );
 }
 
-export async function adminGetProduct(id: string): Promise<Product> {
+export async function adminGetProduct(id: string): Promise<AdminProduct> {
   await simulateNetwork(false);
   await requireSession();
   requireRole(['admin', 'manager']);
@@ -945,15 +1002,44 @@ export async function adminGetProduct(id: string): Promise<Product> {
   if (!product) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
-  return product;
+  return toAdminProduct(product);
 }
 
 export async function adminCreateProduct(
   payload: ProductPayload,
-): Promise<Product> {
+): Promise<AdminProduct> {
   await simulateNetwork(false);
   await requireSession();
   requireRole(['admin', 'manager']);
+
+  if (
+    typeof payload.cost !== 'number' ||
+    !Number.isFinite(payload.cost) ||
+    payload.cost <= 0
+  ) {
+    throw new ApiError(400, 'INVALID_COST', 'Cost must be greater than 0');
+  }
+  if (
+    typeof payload.markupPercent !== 'number' ||
+    !Number.isFinite(payload.markupPercent) ||
+    payload.markupPercent < 0 ||
+    payload.markupPercent > 500
+  ) {
+    throw new ApiError(
+      400,
+      'INVALID_MARKUP',
+      'Markup must be between 0 and 500',
+    );
+  }
+
+  const computedPrice = computeSellingPrice(
+    payload.cost,
+    payload.markupPercent,
+  );
+  if (computedPrice <= 0) {
+    throw new ApiError(400, 'INVALID_COST', 'Computed price must be positive');
+  }
+
   const db = await getDb();
   const cleanSlug = payload.slug.trim().toLowerCase();
   const cleanSku = payload.sku.trim();
@@ -971,7 +1057,7 @@ export async function adminCreateProduct(
     throw new ApiError(409, 'SKU_TAKEN', 'Product SKU already exists');
   }
 
-  if (payload.oldPrice !== undefined && payload.oldPrice <= payload.price) {
+  if (payload.oldPrice !== undefined && payload.oldPrice <= computedPrice) {
     throw new ApiError(
       400,
       'INVALID_OLD_PRICE',
@@ -979,21 +1065,31 @@ export async function adminCreateProduct(
     );
   }
 
+  const {
+    price: _ignoredClientPrice,
+    ...restPayload
+  } = payload as ProductPayload & { margin?: unknown; marginPercent?: unknown };
+  delete (restPayload as { margin?: unknown }).margin;
+  delete (restPayload as { marginPercent?: unknown }).marginPercent;
+
   const product: Product = {
-    ...payload,
+    ...restPayload,
+    cost: payload.cost,
+    markupPercent: payload.markupPercent,
+    price: computedPrice,
     slug: cleanSlug,
     sku: cleanSku,
     id: `prod-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     createdAt: new Date().toISOString(),
   };
   await db.put('products', product);
-  return product;
+  return toAdminProduct(product);
 }
 
 export async function adminUpdateProduct(
   id: string,
   payload: Partial<ProductPayload>,
-): Promise<Product> {
+): Promise<AdminProduct> {
   await simulateNetwork(false);
   await requireSession();
   requireRole(['admin', 'manager']);
@@ -1003,13 +1099,42 @@ export async function adminUpdateProduct(
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
 
+  const nextCost = payload.cost !== undefined ? payload.cost : existing.cost;
+  const nextMarkupPercent =
+    payload.markupPercent !== undefined
+      ? payload.markupPercent
+      : existing.markupPercent;
+
+  if (
+    typeof nextCost !== 'number' ||
+    !Number.isFinite(nextCost) ||
+    nextCost <= 0
+  ) {
+    throw new ApiError(400, 'INVALID_COST', 'Cost must be greater than 0');
+  }
+  if (
+    typeof nextMarkupPercent !== 'number' ||
+    !Number.isFinite(nextMarkupPercent) ||
+    nextMarkupPercent < 0 ||
+    nextMarkupPercent > 500
+  ) {
+    throw new ApiError(
+      400,
+      'INVALID_MARKUP',
+      'Markup must be between 0 and 500',
+    );
+  }
+
+  const nextPrice = computeSellingPrice(nextCost, nextMarkupPercent);
+  if (nextPrice <= 0) {
+    throw new ApiError(400, 'INVALID_COST', 'Computed price must be positive');
+  }
+
   const nextSlug =
     payload.slug !== undefined ? payload.slug.trim().toLowerCase() : existing.slug;
   const nextSku =
     payload.sku !== undefined ? payload.sku.trim() : existing.sku;
-  const nextPrice =
-    payload.price !== undefined ? payload.price : existing.price;
-  const nextOldPrice =
+  let nextOldPrice =
     'oldPrice' in payload ? payload.oldPrice : existing.oldPrice;
 
   if (nextSlug !== existing.slug) {
@@ -1031,17 +1156,34 @@ export async function adminUpdateProduct(
     }
   }
 
-  if (nextOldPrice !== undefined && nextOldPrice <= nextPrice) {
-    throw new ApiError(
-      400,
-      'INVALID_OLD_PRICE',
-      'Old price must be greater than price',
-    );
+  if ('oldPrice' in payload) {
+    if (nextOldPrice !== undefined && nextOldPrice <= nextPrice) {
+      throw new ApiError(
+        400,
+        'INVALID_OLD_PRICE',
+        'Old price must be greater than price',
+      );
+    }
+  } else if (nextOldPrice !== undefined && nextOldPrice <= nextPrice) {
+    nextOldPrice = undefined;
   }
+
+  const {
+    price: _ignoredClientPrice,
+    ...restPayload
+  } = payload as Partial<ProductPayload> & {
+    margin?: unknown;
+    marginPercent?: unknown;
+  };
+  delete (restPayload as { margin?: unknown }).margin;
+  delete (restPayload as { marginPercent?: unknown }).marginPercent;
 
   const updated: Product = {
     ...existing,
-    ...payload,
+    ...restPayload,
+    cost: nextCost,
+    markupPercent: nextMarkupPercent,
+    price: nextPrice,
     slug: nextSlug,
     sku: nextSku,
     oldPrice: nextOldPrice,
@@ -1049,7 +1191,7 @@ export async function adminUpdateProduct(
     createdAt: existing.createdAt,
   };
   await db.put('products', updated);
-  return updated;
+  return toAdminProduct(updated);
 }
 
 export async function adminDeleteProduct(id: string): Promise<void> {
@@ -1064,7 +1206,7 @@ export async function adminDeleteProduct(id: string): Promise<void> {
   await db.delete('products', id);
 }
 
-export async function adminToggleProduct(id: string): Promise<Product> {
+export async function adminToggleProduct(id: string): Promise<AdminProduct> {
   await simulateNetwork(false);
   await requireSession();
   requireRole(['admin', 'manager']);
@@ -1075,25 +1217,69 @@ export async function adminToggleProduct(id: string): Promise<Product> {
   }
   const updated: Product = { ...existing, active: !existing.active };
   await db.put('products', updated);
-  return updated;
+  return toAdminProduct(updated);
 }
 
 export async function adminBulkToggleProducts(
   ids: string[],
   active: boolean,
-): Promise<Product[]> {
+): Promise<AdminProduct[]> {
   await simulateNetwork(false);
   await requireSession();
   requireRole(['admin', 'manager']);
   const db = await getDb();
   const tx = db.transaction('products', 'readwrite');
-  const updated: Product[] = [];
+  const updated: AdminProduct[] = [];
   for (const id of ids) {
     const prod = await tx.store.get(id);
     if (prod) {
       const next = { ...prod, active };
       await tx.store.put(next);
-      updated.push(next);
+      updated.push(toAdminProduct(next));
+    }
+  }
+  await tx.done;
+  return updated;
+}
+
+export async function adminBulkUpdateMarkup(
+  ids: string[],
+  markupPercent: number,
+): Promise<AdminProduct[]> {
+  await simulateNetwork(false);
+  await requireSession();
+  requireRole(['admin', 'manager']);
+
+  if (
+    typeof markupPercent !== 'number' ||
+    !Number.isFinite(markupPercent) ||
+    markupPercent < 0 ||
+    markupPercent > 500
+  ) {
+    throw new ApiError(
+      400,
+      'INVALID_MARKUP',
+      'Markup must be between 0 and 500',
+    );
+  }
+
+  const db = await getDb();
+  const tx = db.transaction('products', 'readwrite');
+  const updated: AdminProduct[] = [];
+  for (const id of ids) {
+    const prod = await tx.store.get(id);
+    if (prod) {
+      const nextPrice = computeSellingPrice(prod.cost, markupPercent);
+      const nextOldPrice =
+        prod.oldPrice && prod.oldPrice > nextPrice ? prod.oldPrice : undefined;
+      const next: Product = {
+        ...prod,
+        markupPercent,
+        price: nextPrice,
+        oldPrice: nextOldPrice,
+      };
+      await tx.store.put(next);
+      updated.push(toAdminProduct(next));
     }
   }
   await tx.done;
@@ -1875,9 +2061,22 @@ export async function adminGetStats(): Promise<AdminStats> {
     revenue,
   }));
 
-  const activeProducts = products.filter((p) => p.active).length;
+  const activeProductList = products.filter((p) => p.active);
+  const activeProducts = activeProductList.length;
   const inactiveProducts = products.length - activeProducts;
   const lowStockProducts = products.filter((p) => p.stock <= 3).length;
+
+  const avgMarginPercent =
+    activeProductList.length > 0
+      ? Math.round(
+          (activeProductList.reduce((sum, p) => {
+            const { marginPercent } = computeMargin(p.price, p.cost);
+            return sum + marginPercent;
+          }, 0) /
+            activeProductList.length) *
+            10,
+        ) / 10
+      : 0;
 
   const newUsersThisMonth = users.filter(
     (u) => now - new Date(u.createdAt).getTime() <= thirtyDaysMs,
@@ -1898,6 +2097,7 @@ export async function adminGetStats(): Promise<AdminStats> {
       total: users.length,
       newThisMonth: newUsersThisMonth,
     },
+    avgMarginPercent,
     chart,
   };
 }

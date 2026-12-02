@@ -5,7 +5,7 @@ import { useCategories } from '../../hooks/useCategories';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import { useProducts } from '../../hooks/useProducts';
 import { useLumexReducedMotion } from '../../lib/motion';
-import type { Brand, Category, Product } from '../../services/types';
+import type { Brand, Category, PublicProduct } from '../../services/types';
 import { EmptyState } from '../common/EmptyState';
 import { ErrorState } from '../common/ErrorState';
 import { ProductGrid } from '../product/ProductGrid';
@@ -25,7 +25,7 @@ type CatalogBrowserProps = {
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
   onSeoDataChange?: (meta: {
-    products: Product[];
+    products: PublicProduct[];
     page: number;
     activeFilterCount: number;
   }) => void;

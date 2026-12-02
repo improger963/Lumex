@@ -6,6 +6,7 @@ import {
   type ColumnDef,
   type RowSelectionState,
   type Updater,
+  type VisibilityState,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
@@ -25,6 +26,8 @@ type DataTableProps<TData> = {
   emptyState?: ReactNode;
   rowSelection?: RowSelectionState;
   onRowSelectionChange?: (next: RowSelectionState) => void;
+  columnVisibility?: VisibilityState;
+  onColumnVisibilityChange?: (next: VisibilityState) => void;
   sort?: DataTableSortState | null;
   onSortChange?: (next: DataTableSortState) => void;
   onRowClick?: (row: TData) => void;
@@ -41,6 +44,8 @@ export function DataTable<TData>({
   emptyState,
   rowSelection,
   onRowSelectionChange,
+  columnVisibility,
+  onColumnVisibilityChange,
   sort,
   onSortChange,
   onRowClick,
@@ -57,6 +62,13 @@ export function DataTable<TData>({
     onRowSelectionChange(next);
   };
 
+  const handleColumnVisibilityChange = (updater: Updater<VisibilityState>) => {
+    if (!onColumnVisibilityChange) return;
+    const current = columnVisibility ?? {};
+    const next = typeof updater === 'function' ? updater(current) : updater;
+    onColumnVisibilityChange(next);
+  };
+
   const table = useReactTable({
     data,
     columns,
@@ -65,8 +77,10 @@ export function DataTable<TData>({
     enableRowSelection: Boolean(onRowSelectionChange),
     state: {
       ...(rowSelection ? { rowSelection } : {}),
+      ...(columnVisibility ? { columnVisibility } : {}),
     },
     onRowSelectionChange: handleRowSelectionChange,
+    onColumnVisibilityChange: handleColumnVisibilityChange,
   });
 
   const rows = table.getRowModel().rows;

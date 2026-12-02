@@ -44,6 +44,7 @@ export function SettingsPage() {
         facebook: '',
         telegram: '',
       },
+      defaultMarkupPercent: 50,
     },
   });
 
@@ -76,6 +77,7 @@ export function SettingsPage() {
           facebook: s.socialLinks.facebook ?? '',
           telegram: s.socialLinks.telegram ?? '',
         },
+        defaultMarkupPercent: s.defaultMarkupPercent ?? 50,
       });
     }
   }, [settingsQuery.data, reset]);
@@ -119,7 +121,7 @@ export function SettingsPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
+    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
       <AdminPageHeader
         title={t('admin.settings.title')}
         subtitle={t('admin.settings.subtitle')}
@@ -399,6 +401,43 @@ export function SettingsPage() {
               placeholder="https://t.me/..."
               {...register('socialLinks.telegram')}
             />
+          </FieldWrapper>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+        <CardHeader className="space-y-2 pb-4">
+          <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
+            {t('admin.settings.pricing.title')}
+          </CardTitle>
+          <LineAccent animate={false} />
+        </CardHeader>
+        <CardContent className="max-w-sm">
+          <FieldWrapper
+            htmlFor="settings-default-markup"
+            label={t('admin.settings.pricing.defaultMarkup')}
+            hint={t('admin.settings.pricing.defaultMarkupHint')}
+            error={
+              errors.defaultMarkupPercent?.message
+                ? t(errors.defaultMarkupPercent.message)
+                : undefined
+            }
+            required
+          >
+            <div className="relative">
+              <Input
+                id="settings-default-markup"
+                type="number"
+                min={0}
+                max={500}
+                step="0.1"
+                {...register('defaultMarkupPercent', { valueAsNumber: true })}
+                className="pr-8 font-mono"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-lumex-stone">
+                %
+              </span>
+            </div>
           </FieldWrapper>
         </CardContent>
       </Card>

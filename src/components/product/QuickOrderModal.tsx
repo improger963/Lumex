@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { phoneSchema } from '../../lib/validation';
 import { api } from '../../services/apiClient';
 import { getLocalized } from '../../lib/utils';
-import type { Locale, Product, Order } from '../../services/types';
+import type { Locale, PublicProduct, Order } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { Button } from '../ui/button';
 import {
@@ -22,7 +22,7 @@ import { LumexImage } from '../common/LumexImage';
 import { Money } from '../common/Money';
 
 type QuickOrderModalProps = {
-  product: Product;
+  product: PublicProduct;
   isOpen: boolean;
   onClose: () => void;
 };

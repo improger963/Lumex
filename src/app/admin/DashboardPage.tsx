@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Banknote,
   Package,
+  Percent,
   Plus,
   ShoppingBag,
   Ticket,
@@ -131,14 +132,14 @@ export function DashboardPage() {
       />
 
       {statsQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
             <Skeleton key={i} className="h-32 rounded-lg" />
           ))}
         </div>
       ) : (
         stats && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <StatsCard
               icon={Banknote}
               label={t('admin.dashboard.stats.revenue30d')}
@@ -160,6 +161,12 @@ export function DashboardPage() {
               sublabel={t('admin.dashboard.stats.inactiveCount', {
                 count: stats.products.inactive,
               })}
+            />
+            <StatsCard
+              icon={Percent}
+              label={t('admin.dashboard.avgMargin')}
+              value={`${stats.avgMarginPercent.toFixed(1).replace(/\.0$/, '')}%`}
+              sublabel={t('admin.dashboard.stats.products')}
             />
             <StatsCard
               icon={Users}

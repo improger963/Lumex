@@ -1,4 +1,5 @@
 import { REGIONS } from '../lib/constants';
+import { computeMarkupFromPrice, computeSellingPrice, roundTo10 } from '../lib/pricing';
 import {
   CATEGORY_TOOL_TEMPLATES,
   SEED_BRANDS,
@@ -42,6 +43,7 @@ export function buildDefaultStoreSettings(nowIso = new Date().toISOString()): St
       facebook: 'https://facebook.com/lumex.armenia',
       telegram: 'https://t.me/lumex_am',
     },
+    defaultMarkupPercent: 50,
     updatedAt: nowIso,
   };
 }
@@ -73,10 +75,14 @@ function buildSeedProducts(nowMs: number): Product[] {
 
     const variance = 0.55 + pseudoRandom(num * 7) * 1.1;
     const rawPrice = Math.round((tpl.basePrice * variance) / 500) * 500;
-    const price = Math.max(3000, Math.min(250000, rawPrice));
+    const targetPrice = Math.max(3000, Math.min(250000, rawPrice));
+    const costRatio = 0.3 + pseudoRandom(num * 13) * 0.4; // 30%–70% of target price
+    const cost = Math.max(100, roundTo10(targetPrice * costRatio));
+    const markupPercent = computeMarkupFromPrice(targetPrice, cost);
+    const price = computeSellingPrice(cost, markupPercent);
     const hasDiscount = i % 4 === 0;
     const oldPrice = hasDiscount
-      ? Math.round((price * 1.18) / 500) * 500
+      ? Math.max(price + 500, Math.round((price * 1.18) / 500) * 500)
       : undefined;
 
     const imageCount = 2 + (i % 3); // 2 to 4 images
@@ -139,7 +145,9 @@ function buildSeedProducts(nowMs: number): Product[] {
         hy: `Պրոֆեսիոնալ ${brand.name} ${tpl.hy.toLowerCase()} (${modelCode}) ինտենսիվ շինարարական և արհեստանոցային աշխատանքների համար։ Հագեցած է գերտաքացումից պաշտպանությամբ և էրգոնոմիկ բռնակով։`,
         ru: `Профессиональный инструмент ${brand.name} ${tpl.ru.toLowerCase()} (${modelCode}) для интенсивных строительных и монтажных работ. Оснащён защитой от перегрузки и эргономичной рукояткой.`,
       },
+      cost,
       price,
+      markupPercent,
       oldPrice,
       categoryId: category.id,
       brandId: brand.id,
@@ -433,7 +441,7 @@ function buildSeedOrders(
   );
 }
 
-const CURRENT_SEED_VERSION = 4;
+const CURRENT_SEED_VERSION = 5;
 
 let seedingPromise: Promise<void> | null = null;
 

@@ -20,7 +20,9 @@ export type Product = {
   slug: string;
   name: LocalizedString;
   description: LocalizedString;
-  price: number; // AMD, includes VAT
+  cost: number; // internal cost price (AMD) — admin only, NEVER exposed to public API responses
+  price: number; // selling price (AMD) — computed from cost + markup, what customers pay
+  markupPercent: number; // e.g. 80 means +80% over cost
   oldPrice?: number;
   categoryId: string;
   brandId: string;
@@ -31,6 +33,13 @@ export type Product = {
   active: boolean;
   seo?: ProductSeo;
   createdAt: string;
+};
+
+export type PublicProduct = Omit<Product, 'cost' | 'markupPercent'>;
+
+export type AdminProduct = Product & {
+  margin: number;
+  marginPercent: number;
 };
 
 export type Category = {
@@ -180,6 +189,7 @@ export type StoreSettings = {
     facebook?: string;
     telegram?: string;
   };
+  defaultMarkupPercent?: number;
   updatedAt: string;
 };
 
@@ -243,7 +253,9 @@ export type RegisterPayload = {
   password: string;
 };
 
-export type ProductPayload = Omit<Product, 'id' | 'createdAt'>;
+export type ProductPayload = Omit<Product, 'id' | 'createdAt' | 'price'> & {
+  price?: number;
+};
 export type CategoryPayload = Omit<Category, 'id'>;
 export type BrandPayload = Omit<Brand, 'id'>;
 export type CouponPayload = Omit<Coupon, 'id'>;
@@ -281,6 +293,7 @@ export type AdminStats = {
     total: number;
     newThisMonth: number;
   };
+  avgMarginPercent: number;
   chart: { date: string; revenue: number }[];
 };
 

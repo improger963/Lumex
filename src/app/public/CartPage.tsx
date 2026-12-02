@@ -11,7 +11,7 @@ import { useUiStore } from '../../store/uiStore';
 import { api } from '../../services/apiClient';
 import { getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
-import type { Locale, Product } from '../../services/types';
+import type { Locale, PublicProduct } from '../../services/types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -49,7 +49,7 @@ export function CartPage() {
   const brands = brandsQuery.data ?? [];
   const brandsById = Object.fromEntries(brands.map((b) => [b.id, b]));
 
-  const productsById: Record<string, Product> = {};
+  const productsById: Record<string, PublicProduct> = {};
   for (const p of allProducts) {
     productsById[p.id] = p;
   }

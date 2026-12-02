@@ -12,7 +12,7 @@ import {
   usePageSeo,
 } from '../../lib/seo';
 import { getLocalized } from '../../lib/utils';
-import type { Locale, Product } from '../../services/types';
+import type { Locale, PublicProduct } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -22,13 +22,13 @@ export function CategoryPage() {
   const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const [seoMeta, setSeoMeta] = useState<{
-    products: Product[];
+    products: PublicProduct[];
     page: number;
     activeFilterCount: number;
   }>({ products: [], page: 1, activeFilterCount: 0 });
 
   const handleSeoDataChange = useCallback(
-    (meta: { products: Product[]; page: number; activeFilterCount: number }) => {
+    (meta: { products: PublicProduct[]; page: number; activeFilterCount: number }) => {
       setSeoMeta(meta);
     },
     [],

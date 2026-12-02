@@ -5,9 +5,11 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
+  Calculator,
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Lock,
   Trash2,
   Wand2,
 } from 'lucide-react';
@@ -28,29 +30,40 @@ import { Label } from '../../components/ui/label';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Switch } from '../../components/ui/switch';
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../components/ui/tooltip';
+import {
   useAdminCreateProduct,
   useAdminDeleteProduct,
   useAdminOrderProductIds,
   useAdminProduct,
   useAdminToggleProduct,
   useAdminUpdateProduct,
+  useStoreSettings,
 } from '../../features/admin';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
-import { getLocalized, slugify } from '../../lib/utils';
+import {
+  computeMargin,
+  computeMarkupFromPrice,
+  computeSellingPrice,
+} from '../../lib/pricing';
+import { formatAmd, getLocalized, slugify } from '../../lib/utils';
 import {
   productFormSchema,
   type ProductFormValues,
 } from '../../lib/validation';
-import { ApiError, type Locale } from '../../services/types';
+import { ApiError, type Locale, type ProductPayload } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
 const EMPTY_DEFAULTS: ProductFormValues = {
   slug: '',
   name: { hy: '', ru: '' },
   description: { hy: '', ru: '' },
-  price: 0,
-  oldPrice: undefined,
+  cost: 0,
+  markupPercent: 50,
   categoryId: '',
   brandId: '',
   images: [],
@@ -75,6 +88,7 @@ export function ProductFormPage() {
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
   const orderProductIdsQuery = useAdminOrderProductIds();
+  const settingsQuery = useStoreSettings();
 
   const createMutation = useAdminCreateProduct();
   const updateMutation = useAdminUpdateProduct();
@@ -85,6 +99,9 @@ export function ProductFormPage() {
   const [seoOpen, setSeoOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [savedBypass, setSavedBypass] = useState(false);
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [reversePriceInput, setReversePriceInput] = useState('');
+  const [reverseCostHint, setReverseCostHint] = useState(false);
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -98,8 +115,18 @@ export function ProductFormPage() {
     setValue,
     setError,
     reset,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = form;
+
+  useEffect(() => {
+    if (!isEdit && settingsQuery.data?.defaultMarkupPercent !== undefined) {
+      if (!dirtyFields.markupPercent) {
+        setValue('markupPercent', settingsQuery.data.defaultMarkupPercent, {
+          shouldDirty: false,
+        });
+      }
+    }
+  }, [isEdit, settingsQuery.data?.defaultMarkupPercent, dirtyFields.markupPercent, setValue]);
 
   useEffect(() => {
     if (isEdit && productQuery.data) {
@@ -108,8 +135,8 @@ export function ProductFormPage() {
         slug: p.slug,
         name: p.name,
         description: p.description,
-        price: p.price,
-        oldPrice: p.oldPrice,
+        cost: p.cost,
+        markupPercent: p.markupPercent,
         categoryId: p.categoryId,
         brandId: p.brandId,
         images: p.images,
@@ -167,7 +194,42 @@ export function ProductFormPage() {
   const images = watch('images');
   const specs = watch('specs');
   const active = watch('active');
+  const watchedCost = watch('cost');
+  const watchedMarkup = watch('markupPercent');
   const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
+
+  const hasValidCost = Number.isFinite(watchedCost) && watchedCost > 0;
+  const hasValidMarkup =
+    Number.isFinite(watchedMarkup) && watchedMarkup >= 0 && watchedMarkup <= 500;
+  const liveSellingPrice =
+    hasValidCost && hasValidMarkup
+      ? computeSellingPrice(watchedCost, watchedMarkup)
+      : 0;
+  const liveMargin =
+    liveSellingPrice > 0
+      ? computeMargin(liveSellingPrice, watchedCost)
+      : { margin: 0, marginPercent: 0 };
+
+  useEffect(() => {
+    if (hasValidCost && reverseCostHint) {
+      setReverseCostHint(false);
+    }
+  }, [hasValidCost, reverseCostHint]);
+
+  const applyReversePrice = () => {
+    if (!hasValidCost) {
+      setReverseCostHint(true);
+      return;
+    }
+    setReverseCostHint(false);
+    const numeric = Number(reversePriceInput);
+    if (!Number.isFinite(numeric) || numeric <= 0) return;
+    const nextMarkup = computeMarkupFromPrice(numeric, watchedCost);
+    setValue('markupPercent', nextMarkup, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
 
   const specsError =
     typeof errors.specs?.message === 'string'
@@ -201,9 +263,19 @@ export function ProductFormPage() {
           }
         : undefined;
 
-    const payload = {
-      ...values,
-      oldPrice: values.oldPrice || undefined,
+    const payload: ProductPayload = {
+      slug: values.slug,
+      name: values.name,
+      description: values.description,
+      cost: values.cost,
+      markupPercent: values.markupPercent,
+      categoryId: values.categoryId,
+      brandId: values.brandId,
+      images: values.images,
+      specs: values.specs,
+      stock: values.stock,
+      sku: values.sku,
+      active: values.active,
       seo: cleanSeo,
     };
 
@@ -228,9 +300,13 @@ export function ProductFormPage() {
           setError('sku', { message: 'admin.products.errors.skuTaken' });
           return;
         }
-        if (err.code === 'INVALID_OLD_PRICE') {
-          setError('oldPrice', {
-            message: 'admin.products.errors.oldPriceGtPrice',
+        if (err.code === 'INVALID_COST') {
+          setError('cost', { message: 'admin.products.pricing.costRequired' });
+          return;
+        }
+        if (err.code === 'INVALID_MARKUP') {
+          setError('markupPercent', {
+            message: 'admin.products.pricing.invalidMarkup',
           });
           return;
         }
@@ -288,7 +364,7 @@ export function ProductFormPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
+    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
       <AdminPageHeader
         title={
           isEdit
@@ -561,42 +637,164 @@ export function ProductFormPage() {
                 </select>
               </FieldWrapper>
 
-              <div className="grid grid-cols-2 gap-3">
-                <FieldWrapper
-                  htmlFor="product-price"
-                  label={t('admin.products.form.price')}
-                  error={errors.price?.message ? t(errors.price.message) : undefined}
-                  required
-                >
-                  <Input
-                    id="product-price"
-                    type="number"
-                    min={1}
-                    {...register('price', { valueAsNumber: true })}
-                    className="font-mono"
-                  />
-                </FieldWrapper>
+              <div className="space-y-4 rounded-lg border border-lumex-mist bg-lumex-sand/30 p-3.5">
+                <p className="text-small font-semibold text-lumex-graphite">
+                  {t('admin.products.pricing.title')}
+                </p>
+
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <Label
+                      htmlFor="product-cost"
+                      className="text-small font-medium text-lumex-graphite"
+                    >
+                      {t('admin.products.pricing.cost')}
+                      <span className="ml-1 text-lumex-error">*</span>
+                    </Label>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <span
+                            tabIndex={0}
+                            className="inline-flex cursor-help items-center text-lumex-stone hover:text-lumex-graphite focus:outline-none"
+                            aria-label={t('admin.products.pricing.costHint')}
+                          />
+                        }
+                      >
+                        <Lock className="size-3.5" aria-hidden="true" />
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        {t('admin.products.pricing.costHint')}
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id="product-cost"
+                      type="number"
+                      min={1}
+                      step="1"
+                      {...register('cost', { valueAsNumber: true })}
+                      className="pr-8 font-mono"
+                      aria-invalid={Boolean(errors.cost)}
+                    />
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-lumex-stone">
+                      ֏
+                    </span>
+                  </div>
+                  {errors.cost?.message && (
+                    <p className="text-small text-lumex-error" role="alert">
+                      {t(errors.cost.message)}
+                    </p>
+                  )}
+                </div>
 
                 <FieldWrapper
-                  htmlFor="product-old-price"
-                  label={t('admin.products.form.oldPrice')}
+                  htmlFor="product-markup"
+                  label={t('admin.products.pricing.markup')}
+                  hint={t('admin.products.pricing.markupHint')}
                   error={
-                    errors.oldPrice?.message ? t(errors.oldPrice.message) : undefined
+                    errors.markupPercent?.message
+                      ? t(errors.markupPercent.message)
+                      : undefined
                   }
+                  required
                 >
-                  <Input
-                    id="product-old-price"
-                    type="number"
-                    min={1}
-                    {...register('oldPrice', {
-                      setValueAs: (v) =>
-                        v === '' || v === null || Number.isNaN(Number(v))
-                          ? undefined
-                          : Number(v),
-                    })}
-                    className="font-mono"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="product-markup"
+                      type="number"
+                      min={0}
+                      max={500}
+                      step="0.1"
+                      {...register('markupPercent', { valueAsNumber: true })}
+                      className="pr-8 font-mono"
+                      aria-invalid={Boolean(errors.markupPercent)}
+                    />
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-lumex-stone">
+                      %
+                    </span>
+                  </div>
                 </FieldWrapper>
+
+                <div className="rounded-md border border-lumex-mist bg-white p-3 space-y-1">
+                  <p className="text-caption font-medium text-lumex-stone">
+                    {t('admin.products.pricing.sellingPrice')}
+                  </p>
+                  <p
+                    data-testid="computed-selling-price"
+                    className="font-mono text-price-lg text-lumex-graphite tabular-nums"
+                  >
+                    {liveSellingPrice > 0 ? formatAmd(liveSellingPrice) : '—'}
+                  </p>
+                  <p className="text-caption text-lumex-stone">
+                    <span>{t('admin.products.pricing.profit')}: </span>
+                    {liveSellingPrice > 0 ? (
+                      <span
+                        data-testid="computed-profit"
+                        className="font-mono font-semibold text-lumex-success tabular-nums"
+                      >
+                        +{formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
+                      </span>
+                    ) : (
+                      <span className="font-mono">—</span>
+                    )}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !reverseOpen;
+                      setReverseOpen(next);
+                      if (next && !hasValidCost) {
+                        setReverseCostHint(true);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 text-caption font-semibold text-lumex-mint-deep transition-colors hover:underline"
+                  >
+                    <Calculator className="size-3.5" aria-hidden="true" />
+                    <span>{t('admin.products.pricing.reverseMode')}</span>
+                  </button>
+
+                  {reverseOpen && (
+                    <div className="space-y-1.5 rounded-md border border-lumex-mist bg-white p-3">
+                      <Label
+                        htmlFor="product-reverse-price"
+                        className="text-caption font-medium text-lumex-graphite"
+                      >
+                        {t('admin.products.pricing.reversePrice')}
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="product-reverse-price"
+                          type="number"
+                          min={1}
+                          step="10"
+                          value={reversePriceInput}
+                          onChange={(e) => setReversePriceInput(e.target.value)}
+                          onBlur={applyReversePrice}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              applyReversePrice();
+                            }
+                          }}
+                          className="pr-8 font-mono"
+                        />
+                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-lumex-stone">
+                          ֏
+                        </span>
+                      </div>
+                      {(reverseCostHint || !hasValidCost) && (
+                        <p className="text-caption text-lumex-warning" role="status">
+                          {t('admin.products.pricing.costFirst')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { computeSellingPrice } from './pricing';
 
 /**
  * Armenian phone validation:
@@ -57,11 +58,13 @@ export const productFormSchema = z
       .regex(/^[a-z0-9-]+$/, { message: 'validation.slugFormat' }),
     name: localizedStringSchema,
     description: localizedStringSchema,
-    price: z.number().positive({ message: 'validation.pricePositive' }),
-    oldPrice: z
-      .number()
-      .positive({ message: 'validation.pricePositive' })
-      .optional(),
+    cost: z
+      .number({ message: 'admin.products.pricing.costRequired' })
+      .positive({ message: 'admin.products.pricing.costRequired' }),
+    markupPercent: z
+      .number({ message: 'admin.products.pricing.invalidMarkup' })
+      .min(0, { message: 'admin.products.pricing.invalidMarkup' })
+      .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
     categoryId: z.string().min(1, { message: 'validation.required' }),
     brandId: z.string().min(1, { message: 'validation.required' }),
     images: z
@@ -82,10 +85,10 @@ export const productFormSchema = z
       .optional(),
   })
   .refine(
-    (data) => data.oldPrice === undefined || data.oldPrice > data.price,
+    (data) => computeSellingPrice(data.cost, data.markupPercent) > 0,
     {
-      path: ['oldPrice'],
-      message: 'admin.products.errors.oldPriceGtPrice',
+      path: ['cost'],
+      message: 'admin.products.pricing.costRequired',
     },
   );
 
@@ -161,6 +164,10 @@ export const settingsFormSchema = z.object({
     facebook: optionalUrlSchema,
     telegram: optionalUrlSchema,
   }),
+  defaultMarkupPercent: z
+    .number({ message: 'admin.products.pricing.invalidMarkup' })
+    .min(0, { message: 'admin.products.pricing.invalidMarkup' })
+    .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
 });
 
 export const orderFormSchema = z.object({

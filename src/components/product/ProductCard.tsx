@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
-import type { Brand, Locale, Product } from '../../services/types';
+import type { Brand, Locale, PublicProduct } from '../../services/types';
 import { useCartStore } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
 import { LumexImage } from '../common/LumexImage';
@@ -14,7 +14,7 @@ import { Money } from '../common/Money';
 import { Spark } from '../common/Spark';
 
 type ProductCardProps = {
-  product: Product;
+  product: PublicProduct;
   brand?: Brand;
   variant?: 'grid' | 'list';
 };

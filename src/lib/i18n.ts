@@ -280,6 +280,8 @@ export const resources = {
           success: 'Կուպոնը կիրառվեց',
           invalid: 'Կուպոնը վավեր չէ կամ ժամկետանց է',
           minSubtotal: 'Նվազագույն գումարը չի բավարարում',
+          autoRemovedMinSubtotal:
+            '«{{code}}» կտրոնը հեռացվեց, քանի որ զամբյուղի գումարը {{amount}}-ից պակաս է',
           removed: 'Կտրոնը հեռացվեց',
         },
       },
@@ -1354,6 +1356,8 @@ export const resources = {
           success: 'Купон применён',
           invalid: 'Купон недействителен или истёк',
           minSubtotal: 'Минимальная сумма заказа не достигнута',
+          autoRemovedMinSubtotal:
+            'Купон «{{code}}» снят, так как сумма заказа ниже {{amount}}',
           removed: 'Купон удалён',
         },
       },
@@ -2172,6 +2176,18 @@ void i18n.use(initReactI18next).init({
   interpolation: {
     escapeValue: false,
   },
+  ...(import.meta.env?.DEV
+    ? {
+        saveMissing: true,
+        missingKeyHandler: (
+          _lngs: readonly string[],
+          _ns: string,
+          key: string,
+        ) => {
+          console.warn(`[i18n] Missing translation key: "${key}"`);
+        },
+      }
+    : {}),
 });
 
 export function persistLanguage(lang: Locale) {

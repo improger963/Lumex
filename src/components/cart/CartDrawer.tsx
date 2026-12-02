@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useProductsByIds } from '../../hooks/useProducts';
+import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useCartStore, type CartItem } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
 import { getLocalized } from '../../lib/utils';
@@ -184,6 +185,12 @@ export function CartDrawer() {
     return p ? sum + p.price * item.qty : sum;
   }, 0);
 
+  const { coupon, discount } = useCartCouponSync({
+    subtotal,
+    productsReady: productsQuery.isSuccess,
+  });
+  const total = Math.max(0, subtotal - discount);
+
   const handleCheckout = () => {
     setCartOpen(false);
     navigate('/checkout');
@@ -275,6 +282,29 @@ export function CartDrawer() {
                   <Money amount={subtotal} />
                 </span>
               </div>
+              {coupon && discount > 0 && (
+                <>
+                  <div className="flex items-center justify-between text-small text-lumex-mint-deep">
+                    <span>
+                      {t('checkout.summary.discount')} ({coupon.code})
+                    </span>
+                    <span className="font-mono font-medium">
+                      - <Money amount={discount} />
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-lumex-mist pt-1.5">
+                    <span className="text-small font-semibold text-lumex-graphite">
+                      {t('checkout.summary.total')}
+                    </span>
+                    <span
+                      aria-live="polite"
+                      className="font-heading text-lg font-bold text-lumex-graphite"
+                    >
+                      <Money amount={total} />
+                    </span>
+                  </div>
+                </>
+              )}
               <p className="text-caption text-lumex-stone">
                 {t('cart.shippingNote')}
               </p>

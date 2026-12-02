@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
+import {
+  Pagination,
+  buildPaginationHref,
+} from '../../components/common/Pagination';
 import { CatalogToolbar } from '../../components/catalog/CatalogToolbar';
-import { CatalogPagination } from '../../components/catalog/Pagination';
 import { ProductGrid } from '../../components/product/ProductGrid';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -22,6 +25,7 @@ import { useUiStore } from '../../store/uiStore';
 
 export function SearchPage() {
   const { t } = useTranslation();
+  const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const prefersReduced = useLumexReducedMotion();
 
@@ -178,10 +182,13 @@ export function SearchPage() {
           )}
 
           {!productsQuery.isError && (
-            <CatalogPagination
+            <Pagination
               page={filters.page}
               totalPages={productsQuery.data?.totalPages ?? 1}
               onPageChange={handlePageChange}
+              getPageHref={(p) =>
+                buildPaginationHref(location.pathname, location.search, p)
+              }
             />
           )}
         </div>

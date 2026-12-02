@@ -8,7 +8,7 @@ import { FieldWrapper } from '../../../components/common/FieldWrapper';
 import { LineAccent } from '../../../components/common/LineAccent';
 import { Money } from '../../../components/common/Money';
 import { Button } from '../../../components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
+import { Card, CardContent, CardHeader } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useUpdateProfile } from '../../../hooks/useAuth';
@@ -159,15 +159,13 @@ export function ProfilePage() {
     <div className="space-y-6">
       <Card className="rounded-xl border-lumex-mist/85 bg-white">
         <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
-          <CardTitle>
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="font-serif text-2xl font-semibold text-lumex-graphite outline-none sm:text-3xl"
-            >
-              {t('account.profile.title')}
-            </h1>
-          </CardTitle>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-serif text-2xl font-semibold text-lumex-graphite outline-none sm:text-3xl"
+          >
+            {t('account.profile.title')}
+          </h1>
           <LineAccent animate={false} />
         </CardHeader>
         <CardContent className="p-6 pt-4 md:p-8 md:pt-4">

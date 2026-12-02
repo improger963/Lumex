@@ -181,3 +181,15 @@ export function getDb(): Promise<IDBPDatabase<LumexDB>> {
   }
   return dbPromise;
 }
+
+export async function resetDbInstance(): Promise<void> {
+  if (dbPromise) {
+    try {
+      const db = await dbPromise;
+      db.close();
+    } catch {
+      // ignore close errors during teardown
+    }
+    dbPromise = null;
+  }
+}

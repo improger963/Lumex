@@ -211,7 +211,7 @@ function buildSeedProducts(nowMs: number): Product[] {
       images,
       specs,
       stock,
-      sku: `PG-${1000 + num}`,
+      sku: `LX-${1000 + num}`,
       internalCode: 0,
       active,
       createdAt,
@@ -509,28 +509,98 @@ function buildSeedOrders(
   );
 }
 
-const CURRENT_SEED_VERSION = 7;
+const CURRENT_SEED_VERSION = 8;
 
 let seedingPromise: Promise<void> | null = null;
+
+function computeMaxOrderNum(keys: IDBValidKey[]): number {
+  let maxOrderNum = 10000;
+  for (const key of keys) {
+    const match = /^ORD-(\d+)$/.exec(String(key));
+    if (match) {
+      const num = Number(match[1]);
+      if (Number.isFinite(num) && num > maxOrderNum) {
+        maxOrderNum = num;
+      }
+    }
+  }
+  return maxOrderNum;
+}
 
 export async function ensureSeeded(): Promise<void> {
   if (seedingPromise) return seedingPromise;
 
   seedingPromise = (async () => {
     const db = await getDb();
-    const [seededMeta, versionMeta, nextInternalCodeMeta] = await Promise.all([
-      db.get('meta', 'seeded'),
-      db.get('meta', 'seedVersion'),
-      db.get('meta', 'nextInternalCode'),
-    ]);
+    const [seededMeta, versionMeta, nextInternalCodeMeta, nextOrderNumberMeta] =
+      await Promise.all([
+        db.get('meta', 'seeded'),
+        db.get('meta', 'seedVersion'),
+        db.get('meta', 'nextInternalCode'),
+        db.get('meta', 'nextOrderNumber'),
+      ]);
 
     const storedVersion =
       typeof versionMeta?.value === 'number' ? versionMeta.value : 0;
 
     if (seededMeta?.value === true && storedVersion >= CURRENT_SEED_VERSION) {
+      if (
+        typeof nextInternalCodeMeta?.value !== 'number' ||
+        typeof nextOrderNumberMeta?.value !== 'number'
+      ) {
+        const tx = db.transaction(['products', 'orders', 'meta'], 'readwrite');
+        const metaStore = tx.objectStore('meta');
+        if (typeof nextInternalCodeMeta?.value !== 'number') {
+          const allProducts = await tx.objectStore('products').getAll();
+          const maxCode = allProducts.reduce(
+            (max, p) =>
+              typeof p.internalCode === 'number' && p.internalCode > max
+                ? p.internalCode
+                : max,
+            999,
+          );
+          await metaStore.put({
+            key: 'nextInternalCode',
+            value: Math.max(1000, maxCode + 1),
+          });
+        }
+        if (typeof nextOrderNumberMeta?.value !== 'number') {
+          const orderKeys = await tx.objectStore('orders').getAllKeys();
+          await metaStore.put({
+            key: 'nextOrderNumber',
+            value: Math.max(10001, computeMaxOrderNum(orderKeys) + 1),
+          });
+        }
+        await tx.done;
+      }
+      return;
+    }
+
+    // Non-destructive in-place upgrade from earlier seeded DBs:
+    // migrates PG- SKUs -> LX-, backfills counters, preserves sessions/users/orders/carts.
+    if (
+      seededMeta?.value === true &&
+      storedVersion > 0 &&
+      storedVersion < CURRENT_SEED_VERSION
+    ) {
+      const tx = db.transaction(['products', 'orders', 'meta'], 'readwrite');
+      const productStore = tx.objectStore('products');
+      const metaStore = tx.objectStore('meta');
+      const [allProducts, orderKeys] = await Promise.all([
+        productStore.getAll(),
+        tx.objectStore('orders').getAllKeys(),
+      ]);
+
+      for (const product of allProducts) {
+        if (product.sku.startsWith('PG-')) {
+          await productStore.put({
+            ...product,
+            sku: `LX-${product.sku.slice(3)}`,
+          });
+        }
+      }
+
       if (typeof nextInternalCodeMeta?.value !== 'number') {
-        const tx = db.transaction(['products', 'meta'], 'readwrite');
-        const allProducts = await tx.objectStore('products').getAll();
         const maxCode = allProducts.reduce(
           (max, p) =>
             typeof p.internalCode === 'number' && p.internalCode > max
@@ -538,12 +608,24 @@ export async function ensureSeeded(): Promise<void> {
               : max,
           999,
         );
-        await tx.objectStore('meta').put({
+        await metaStore.put({
           key: 'nextInternalCode',
           value: Math.max(1000, maxCode + 1),
         });
-        await tx.done;
       }
+
+      if (typeof nextOrderNumberMeta?.value !== 'number') {
+        await metaStore.put({
+          key: 'nextOrderNumber',
+          value: Math.max(10001, computeMaxOrderNum(orderKeys) + 1),
+        });
+      }
+
+      await metaStore.put({
+        key: 'seedVersion',
+        value: CURRENT_SEED_VERSION,
+      });
+      await tx.done;
       return;
     }
 
@@ -624,6 +706,12 @@ export async function ensureSeeded(): Promise<void> {
       tx.objectStore('meta').put({
         key: 'nextInternalCode',
         value: 1000 + products.length,
+      }),
+    );
+    ops.push(
+      tx.objectStore('meta').put({
+        key: 'nextOrderNumber',
+        value: 10001 + orders.length,
       }),
     );
 

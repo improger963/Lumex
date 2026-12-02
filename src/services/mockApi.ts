@@ -1,4 +1,5 @@
 import {
+  computeCouponDiscount,
   computeDiscountedPrice,
   computeMargin,
   computeMarkupFromPrice,
@@ -47,7 +48,8 @@ import {
   type UserRole,
 } from './types';
 
-const RANDOM_ERROR_RATE = 0;
+const RANDOM_ERROR_RATE =
+  import.meta.env.DEV && import.meta.env.VITE_MOCK_ERRORS === 'true' ? 0.05 : 0;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const CANCEL_WINDOW_MS = 60 * 60 * 1000;
 
@@ -403,6 +405,8 @@ export async function validateCoupon(
   type?: 'percent' | 'fixed';
   value?: number;
   discount?: number;
+  minSubtotal?: number;
+  expiresAt?: string;
   reason?: 'invalid' | 'expired' | 'min_subtotal';
 }> {
   await simulateNetwork();
@@ -412,22 +416,23 @@ export async function validateCoupon(
   if (!coupon || !coupon.active) {
     return { valid: false, reason: 'invalid' };
   }
-  const now = Date.now();
-  if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < now) {
-    return { valid: false, reason: 'expired' };
+  const evalResult = computeCouponDiscount(coupon, subtotal);
+  if (!evalResult.valid) {
+    return {
+      valid: false,
+      reason: evalResult.reason,
+      ...(evalResult.reason === 'min_subtotal' && coupon.minSubtotal !== undefined
+        ? { minSubtotal: coupon.minSubtotal }
+        : {}),
+    };
   }
-  if (coupon.minSubtotal && subtotal < coupon.minSubtotal) {
-    return { valid: false, reason: 'min_subtotal' };
-  }
-  const discount =
-    coupon.type === 'percent'
-      ? Math.round((subtotal * coupon.value) / 100)
-      : Math.min(subtotal, coupon.value);
   return {
     valid: true,
     type: coupon.type,
     value: coupon.value,
-    discount,
+    discount: evalResult.discount,
+    ...(coupon.minSubtotal !== undefined ? { minSubtotal: coupon.minSubtotal } : {}),
+    ...(coupon.expiresAt ? { expiresAt: coupon.expiresAt } : {}),
   };
 }
 
@@ -453,8 +458,12 @@ export async function createOrder(
 
   const db = await getDb();
   const settings = await getOrInitSettings();
-  const tx = db.transaction(['orders', 'products', 'coupons'], 'readwrite');
+  const tx = db.transaction(
+    ['orders', 'products', 'coupons', 'meta'],
+    'readwrite',
+  );
   const productsStore = tx.objectStore('products');
+  const metaStore = tx.objectStore('meta');
 
   const resolvedItems: OrderItem[] = [];
   const productsToUpdate: Product[] = [];
@@ -512,15 +521,9 @@ export async function createOrder(
   if (payload.couponCode?.trim()) {
     const code = payload.couponCode.trim().toUpperCase();
     const coupon = await tx.objectStore('coupons').index('by-code').get(code);
-    const couponValid =
-      Boolean(coupon && coupon.active) &&
-      !(coupon?.expiresAt && new Date(coupon.expiresAt).getTime() <= Date.now()) &&
-      !(coupon?.minSubtotal && subtotal < coupon.minSubtotal);
-    if (coupon && couponValid) {
-      discount =
-        coupon.type === 'percent'
-          ? Math.round((subtotal * coupon.value) / 100)
-          : Math.min(subtotal, coupon.value);
+    const couponEval = computeCouponDiscount(coupon, subtotal);
+    if (coupon && couponEval.valid) {
+      discount = couponEval.discount;
       appliedCoupon = code;
     } else {
       couponRejected = true;
@@ -528,7 +531,10 @@ export async function createOrder(
   }
 
   const total = Math.max(0, subtotal - discount + shippingCost);
-  const existingOrderKeys = await tx.objectStore('orders').getAllKeys();
+  const [existingOrderKeys, nextOrderMeta] = await Promise.all([
+    tx.objectStore('orders').getAllKeys(),
+    metaStore.get('nextOrderNumber'),
+  ]);
   let maxOrderNum = 10000;
   for (const key of existingOrderKeys) {
     const match = /^ORD-(\d+)$/.exec(String(key));
@@ -539,7 +545,13 @@ export async function createOrder(
       }
     }
   }
-  const orderId = `ORD-${maxOrderNum + 1}`;
+  const metaNextOrderNum =
+    typeof nextOrderMeta?.value === 'number' &&
+    Number.isFinite(nextOrderMeta.value)
+      ? nextOrderMeta.value
+      : 10001;
+  const assignedOrderNum = Math.max(metaNextOrderNum, maxOrderNum + 1);
+  const orderId = `ORD-${assignedOrderNum}`;
 
   const activeUserId = payload.userId || useAuthStore.getState().user?.id;
 
@@ -571,6 +583,10 @@ export async function createOrder(
   };
 
   await tx.objectStore('orders').put(order);
+  await metaStore.put({
+    key: 'nextOrderNumber',
+    value: assignedOrderNum + 1,
+  });
   for (const updatedProduct of productsToUpdate) {
     await productsStore.put(updatedProduct);
   }

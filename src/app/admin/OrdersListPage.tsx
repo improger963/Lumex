@@ -228,7 +228,7 @@ export function OrdersListPage() {
 
   const handleExportCsv = async () => {
     try {
-      const res = await api.adminGetOrders({
+      const firstPage = await api.adminGetOrders({
         q: qParam || undefined,
         status: statusParam || undefined,
         from: fromParam || undefined,
@@ -237,6 +237,19 @@ export function OrdersListPage() {
         page: 1,
         pageSize: 1000,
       });
+      const allOrders: Order[] = [...firstPage.items];
+      for (let p = 2; p <= firstPage.totalPages; p++) {
+        const nextPage = await api.adminGetOrders({
+          q: qParam || undefined,
+          status: statusParam || undefined,
+          from: fromParam || undefined,
+          to: toParam || undefined,
+          sort: sortParam,
+          page: p,
+          pageSize: 1000,
+        });
+        allOrders.push(...nextPage.items);
+      }
       const headers = [
         'Order ID',
         'Date',
@@ -247,7 +260,7 @@ export function OrdersListPage() {
         'Payment',
         'Status',
       ];
-      const rows = res.items.map((o) => [
+      const rows = allOrders.map((o) => [
         escapeCsvCell(o.id),
         escapeCsvCell(o.createdAt),
         escapeCsvCell(o.customer.name),

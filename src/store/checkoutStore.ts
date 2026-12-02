@@ -6,6 +6,8 @@ export type AppliedCoupon = {
   type: 'percent' | 'fixed';
   value: number;
   discount: number;
+  minSubtotal?: number;
+  expiresAt?: string;
 };
 
 type CheckoutState = {

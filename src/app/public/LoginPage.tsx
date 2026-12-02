@@ -16,7 +16,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
@@ -96,11 +95,9 @@ export function LoginPage() {
 
         <Card className="rounded-xl border-lumex-mist/90 bg-white shadow-float">
           <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
-            <CardTitle>
-              <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-4xl">
-                {t('auth.login.title')}
-              </h1>
-            </CardTitle>
+            <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-4xl">
+              {t('auth.login.title')}
+            </h1>
             <CardDescription className="text-lead text-lumex-stone">
               {t('auth.loginSubtitle')}
             </CardDescription>

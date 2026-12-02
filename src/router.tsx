@@ -138,7 +138,6 @@ export const router = createBrowserRouter([
       { path: 'checkout', element: <CheckoutPage /> },
       { path: 'order-confirmation', element: <OrderConfirmationPage /> },
       { path: 'order-confirmation/:orderId', element: <OrderConfirmationPage /> },
-      { path: 'order-confirmation/:id', element: <OrderConfirmationPage /> },
       { path: 'track-order', element: <TrackOrderPage /> },
       {
         path: 'account',

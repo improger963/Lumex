@@ -11,6 +11,7 @@ import { useCheckoutStore } from '../../store/checkoutStore';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { useMyAddresses } from '../../hooks/useAddresses';
+import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { api } from '../../services/apiClient';
@@ -44,8 +45,7 @@ export function CheckoutPage() {
 
   const items = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clear);
-  const coupon = useCheckoutStore((s) => s.coupon);
-  const setCoupon = useCheckoutStore((s) => s.setCoupon);
+  const storedCoupon = useCheckoutStore((s) => s.coupon);
   const clearCoupon = useCheckoutStore((s) => s.clearCoupon);
 
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
@@ -116,7 +116,7 @@ export function CheckoutPage() {
         method: 'courier',
       },
       payment: 'cash_on_delivery',
-      couponCode: coupon?.code || '',
+      couponCode: storedCoupon?.code || '',
       note: '',
     },
   });
@@ -162,37 +162,10 @@ export function CheckoutPage() {
           ? 0
           : regionObj.shippingCost;
 
-  useEffect(() => {
-    if (!coupon || !productsQuery.isSuccess) return;
-    if (subtotal <= 0) {
-      clearCoupon();
-      return;
-    }
-    let cancelled = false;
-    void api
-      .validateCoupon(coupon.code, subtotal)
-      .then((res) => {
-        if (cancelled) return;
-        if (!res.valid || res.discount === undefined) {
-          clearCoupon();
-          toast.warning(t('toast.couponRejected'));
-        } else if (res.discount !== coupon.discount) {
-          setCoupon({ ...coupon, discount: res.discount });
-        }
-      })
-      .catch(() => {
-        // ignore transient error
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [coupon, subtotal, productsQuery.isSuccess, clearCoupon, setCoupon, t]);
-
-  const discount = coupon
-    ? coupon.type === 'percent'
-      ? Math.round((subtotal * coupon.value) / 100)
-      : Math.min(subtotal, coupon.value)
-    : 0;
+  const { coupon, discount } = useCartCouponSync({
+    subtotal,
+    productsReady: productsQuery.isSuccess,
+  });
   const total = Math.max(0, subtotal - discount + shippingCost);
 
   const handleStepComplete = async (step: 1 | 2 | 3) => {

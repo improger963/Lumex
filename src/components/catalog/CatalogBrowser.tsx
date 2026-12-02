@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
@@ -8,6 +9,7 @@ import { useLumexReducedMotion } from '../../lib/motion';
 import type { Brand, Category, PublicProduct } from '../../services/types';
 import { EmptyState } from '../common/EmptyState';
 import { ErrorState } from '../common/ErrorState';
+import { Pagination, buildPaginationHref } from '../common/Pagination';
 import { ProductGrid } from '../product/ProductGrid';
 import { Button } from '../ui/button';
 import {
@@ -19,7 +21,6 @@ import {
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { CatalogToolbar } from './CatalogToolbar';
 import { FilterSidebar } from './FilterSidebar';
-import { CatalogPagination } from './Pagination';
 
 type CatalogBrowserProps = {
   lockedCategorySlug?: string;
@@ -37,6 +38,7 @@ export function CatalogBrowser({
   onSeoDataChange,
 }: CatalogBrowserProps) {
   const { t } = useTranslation();
+  const location = useLocation();
   const prefersReduced = useLumexReducedMotion();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -217,10 +219,13 @@ export function CatalogBrowser({
         )}
 
         {!productsQuery.isError && (
-          <CatalogPagination
+          <Pagination
             page={filters.page}
             totalPages={totalPages}
             onPageChange={handlePageChange}
+            getPageHref={(p) =>
+              buildPaginationHref(location.pathname, location.search, p)
+            }
           />
         )}
       </div>

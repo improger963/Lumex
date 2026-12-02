@@ -12,7 +12,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from '../../../components/ui/card';
 import { useChangePassword } from '../../../hooks/useAuth';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
@@ -76,15 +75,13 @@ export function PasswordPage() {
     <div className="max-w-[560px]">
       <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
         <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
-          <CardTitle>
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="font-heading text-h3 font-bold text-lumex-graphite outline-none"
-            >
-              {t('account.password.title')}
-            </h1>
-          </CardTitle>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-heading text-h3 font-bold text-lumex-graphite outline-none"
+          >
+            {t('account.password.title')}
+          </h1>
           <LineAccent animate={false} />
           <CardDescription className="text-small text-lumex-stone">
             {t('account.password.subtitle')}

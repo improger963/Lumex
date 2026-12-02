@@ -165,3 +165,51 @@ export function resolveProductPricing<
     discountPercent: 0,
   };
 }
+
+export type CouponEvaluationInput = {
+  type: 'percent' | 'fixed';
+  value: number;
+  active?: boolean;
+  expiresAt?: string;
+  minSubtotal?: number;
+};
+
+export type CouponEvaluationResult = {
+  valid: boolean;
+  discount: number;
+  reason?: 'invalid' | 'expired' | 'min_subtotal';
+};
+
+export function computeCouponDiscount(
+  coupon: CouponEvaluationInput | null | undefined,
+  subtotal: number,
+  nowMs = Date.now(),
+): CouponEvaluationResult {
+  if (!coupon || coupon.active === false) {
+    return { valid: false, discount: 0, reason: 'invalid' };
+  }
+  if (coupon.expiresAt) {
+    const expiresMs = Date.parse(coupon.expiresAt);
+    if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
+      return { valid: false, discount: 0, reason: 'expired' };
+    }
+  }
+  if (
+    typeof coupon.minSubtotal === 'number' &&
+    coupon.minSubtotal > 0 &&
+    subtotal < coupon.minSubtotal
+  ) {
+    return { valid: false, discount: 0, reason: 'min_subtotal' };
+  }
+  if (!Number.isFinite(subtotal) || subtotal <= 0) {
+    return { valid: true, discount: 0 };
+  }
+  const raw =
+    coupon.type === 'percent'
+      ? Math.round((subtotal * coupon.value) / 100)
+      : Math.min(subtotal, coupon.value);
+  return {
+    valid: true,
+    discount: Math.max(0, Math.min(subtotal, raw)),
+  };
+}

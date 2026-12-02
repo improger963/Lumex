@@ -27,6 +27,21 @@ export type PaginationProps = {
   className?: string;
 };
 
+export function buildPaginationHref(
+  pathname: string,
+  search: string,
+  targetPage: number,
+): string {
+  const params = new URLSearchParams(search);
+  if (targetPage <= 1) {
+    params.delete('page');
+  } else {
+    params.set('page', String(targetPage));
+  }
+  const qs = params.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
+
 function buildPageList(
   current: number,
   total: number,

@@ -148,7 +148,7 @@ export function DataTable<TData>({
   const colCount = table.getVisibleLeafColumns().length;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-lumex-mist bg-white shadow-card">
+    <div className="overflow-hidden rounded-xl border border-lumex-mist/85 bg-white lumex-specular">
       <div
         ref={scrollRef}
         className={cn(
@@ -157,7 +157,7 @@ export function DataTable<TData>({
         )}
       >
         <table className="w-full border-collapse text-left text-small">
-          <thead className="sticky top-0 z-10 border-b border-lumex-mist bg-lumex-sand text-eyebrow uppercase text-lumex-stone">
+          <thead className="sticky top-0 z-10 border-b border-lumex-mist bg-lumex-sand/75 text-eyebrow uppercase text-lumex-stone">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {

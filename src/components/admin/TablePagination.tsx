@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLumexReducedMotion } from '../../lib/motion';
 import { Button } from '../ui/button';
 
 type TablePaginationProps = {
@@ -22,8 +23,20 @@ export function TablePagination({
   onPageSizeChange,
 }: TablePaginationProps) {
   const { t } = useTranslation();
+  const prefersReduced = useLumexReducedMotion();
 
   if (total === 0) return null;
+
+  const handlePageSelect = (nextPage: number) => {
+    onPageChange(nextPage);
+    if (typeof window !== 'undefined' && window.scrollY > 120) {
+      window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: prefersReduced ? 'auto' : 'smooth',
+      });
+    }
+  };
 
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
@@ -62,7 +75,7 @@ export function TablePagination({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => onPageChange(page - 1)}
+          onClick={() => handlePageSelect(page - 1)}
           disabled={page <= 1}
         >
           <ChevronLeft className="size-4" />
@@ -75,7 +88,7 @@ export function TablePagination({
             type="button"
             variant={p === page ? 'default' : 'outline'}
             size="sm"
-            onClick={() => onPageChange(p)}
+            onClick={() => handlePageSelect(p)}
             className="min-w-8 px-2 font-mono tabular-nums"
           >
             {p}
@@ -86,7 +99,7 @@ export function TablePagination({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => onPageChange(page + 1)}
+          onClick={() => handlePageSelect(page + 1)}
           disabled={page >= totalPages}
         >
           <span className="hidden sm:inline">{t('admin.common.pagination.next')}</span>

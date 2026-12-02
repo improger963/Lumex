@@ -166,7 +166,7 @@ export function CatalogBrowser({
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-      <aside className="hidden w-64 shrink-0 rounded-lg border border-lumex-mist bg-white p-5 shadow-soft lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+      <aside className="hidden w-64 shrink-0 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain">
         {sidebarContent}
       </aside>
 

@@ -6,8 +6,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
+  --font-serif: 'Cormorant Garamond', 'Noto Serif Armenian', Georgia, serif;
   --font-heading: 'Manrope', 'Noto Sans Armenian', sans-serif;
-  --font-sans: 'Inter', 'Noto Sans Armenian', sans-serif;
+  --font-sans: 'Manrope', 'Noto Sans Armenian', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
   --color-lumex-white: var(--lumex-white);
@@ -20,6 +21,7 @@
   --color-lumex-mint-hover: var(--lumex-mint-hover);
   --color-lumex-mint-soft: var(--lumex-mint-soft);
   --color-lumex-mint-deep: var(--lumex-mint-deep);
+  --color-lumex-brass: var(--lumex-brass);
   --color-lumex-success: var(--lumex-success);
   --color-lumex-warning: var(--lumex-warning);
   --color-lumex-error: var(--lumex-error);
@@ -57,70 +59,71 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --radius-2xl: 32px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
   --radius-pill: 999px;
 
-  --shadow-soft: 0 1px 2px rgba(31, 31, 29, 0.04);
-  --shadow-card: 0 4px 16px rgba(31, 31, 29, 0.06), 0 1px 2px rgba(31, 31, 29, 0.04);
-  --shadow-hover: 0 12px 32px rgba(31, 31, 29, 0.10), 0 2px 4px rgba(31, 31, 29, 0.04);
-  --shadow-float: 0 24px 48px rgba(31, 31, 29, 0.12);
+  --shadow-soft: 0 1px 2px rgba(21, 21, 19, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --shadow-card: 0 8px 24px -6px rgba(21, 21, 19, 0.06), 0 1px 3px rgba(21, 21, 19, 0.04);
+  --shadow-hover: 0 18px 40px -10px rgba(21, 21, 19, 0.12), 0 2px 6px rgba(21, 21, 19, 0.05);
+  --shadow-float: 0 28px 60px -12px rgba(21, 21, 19, 0.18);
 }
 
 :root {
-  --lumex-white: #FAFAF8;
-  --lumex-sand: #F4F1EC;
-  --lumex-mist: #E8E4DD;
-  --lumex-graphite: #1F1F1D;
-  --lumex-stone: #6B6B66;
-  --lumex-silver: #A8A8A2;
-  --lumex-mint: #6BAF6B;
-  --lumex-mint-hover: #5A9A5A;
-  --lumex-mint-soft: #D4E8D4;
-  --lumex-mint-deep: #3F7A3F;
-  --lumex-success: #4A9B6E;
-  --lumex-warning: #D97706;
-  --lumex-error: #C4453A;
-  --lumex-info: #3B7EA1;
+  --lumex-white: #FAF9F6;
+  --lumex-sand: #F2EFE8;
+  --lumex-mist: #E3DFD6;
+  --lumex-graphite: #151513;
+  --lumex-stone: #5E5E57;
+  --lumex-silver: #9A9A91;
+  --lumex-mint: #63A668;
+  --lumex-mint-hover: #4F8F54;
+  --lumex-mint-soft: #E3EFE4;
+  --lumex-mint-deep: #2D6332;
+  --lumex-brass: #B89B64;
+  --lumex-success: #3F8E63;
+  --lumex-warning: #C97214;
+  --lumex-error: #B83D32;
+  --lumex-info: #367494;
 
-  --background: #FAFAF8;
-  --foreground: #1F1F1D;
+  --background: #FAF9F6;
+  --foreground: #151513;
   --card: #FFFFFF;
-  --card-foreground: #1F1F1D;
+  --card-foreground: #151513;
   --popover: #FFFFFF;
-  --popover-foreground: #1F1F1D;
-  --primary: #6BAF6B;
-  --primary-foreground: #1F1F1D;
-  --secondary: #F4F1EC;
-  --secondary-foreground: #1F1F1D;
-  --muted: #F4F1EC;
-  --muted-foreground: #6B6B66;
-  --accent: #D4E8D4;
-  --accent-foreground: #1F1F1D;
-  --destructive: #C4453A;
-  --border: #E8E4DD;
-  --input: #E8E4DD;
-  --ring: #6BAF6B;
+  --popover-foreground: #151513;
+  --primary: #63A668;
+  --primary-foreground: #151513;
+  --secondary: #F2EFE8;
+  --secondary-foreground: #151513;
+  --muted: #F2EFE8;
+  --muted-foreground: #5E5E57;
+  --accent: #E3EFE4;
+  --accent-foreground: #151513;
+  --destructive: #B83D32;
+  --border: #E3DFD6;
+  --input: #E3DFD6;
+  --ring: #63A668;
 
-  --chart-1: #6BAF6B;
-  --chart-2: #1F1F1D;
-  --chart-3: #6B6B66;
-  --chart-4: #A8A8A2;
-  --chart-5: #E8E4DD;
+  --chart-1: #63A668;
+  --chart-2: #151513;
+  --chart-3: #5E5E57;
+  --chart-4: #9A9A91;
+  --chart-5: #E3DFD6;
 
-  --radius: 16px;
+  --radius: 14px;
 
   --sidebar: #FFFFFF;
-  --sidebar-foreground: #1F1F1D;
-  --sidebar-primary: #6BAF6B;
-  --sidebar-primary-foreground: #1F1F1D;
-  --sidebar-accent: #D4E8D4;
-  --sidebar-accent-foreground: #1F1F1D;
-  --sidebar-border: #E8E4DD;
-  --sidebar-ring: #6BAF6B;
+  --sidebar-foreground: #151513;
+  --sidebar-primary: #63A668;
+  --sidebar-primary-foreground: #151513;
+  --sidebar-accent: #E3EFE4;
+  --sidebar-accent-foreground: #151513;
+  --sidebar-border: #E3DFD6;
+  --sidebar-ring: #63A668;
 }
 
 @keyframes lumex-shimmer {
@@ -140,16 +143,29 @@
     font-family: var(--font-sans);
     background-color: var(--lumex-white);
     color: var(--lumex-graphite);
+    scroll-padding-top: 90px;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(154, 154, 145, 0.5) transparent;
   }
   body {
     @apply bg-lumex-white text-lumex-graphite antialiased;
     font-size: 16px;
     line-height: 1.65;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    font-feature-settings: "ss01" on, "cv02" on;
   }
   h1, h2, h3, h4 {
     font-family: var(--font-heading);
     letter-spacing: -0.02em;
     text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--lumex-mint-soft);
+    color: var(--lumex-graphite);
   }
 
   button:not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not(.disabled),
@@ -224,12 +240,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+.lumex-editorial-serif {
+  font-family: var(--font-serif);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lumex-specular {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), var(--shadow-card);
+}
+
 .lumex-shimmer {
   background-color: var(--lumex-sand);
   background-image: linear-gradient(
     90deg,
     var(--lumex-sand) 25%,
-    #EBF3EB 50%,
+    #E9F0E9 50%,
     var(--lumex-sand) 75%
   );
   background-size: 200% 100%;
@@ -242,11 +268,20 @@
 }
 
 .lumex-mask {
-  border-radius: 32px;
+  border-radius: 24px;
 }
 
 .lumex-mask-lg {
-  border-radius: 48px;
+  border-radius: 36px;
+}
+
+.lumex-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.lumex-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .focus-ring {
@@ -267,7 +302,7 @@
 
   body {
     background: #ffffff !important;
-    color: #1f1f1d !important;
+    color: #151513 !important;
   }
 
   main {

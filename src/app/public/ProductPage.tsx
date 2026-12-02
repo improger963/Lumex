@@ -163,9 +163,9 @@ export function ProductPage() {
     return (
       <div className="space-y-10">
         <Skeleton className="h-4 w-72" />
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="space-y-4 lg:col-span-6">
-            <Skeleton className="aspect-square w-full rounded-lg" />
+            <Skeleton className="aspect-square w-full rounded-xl" />
             <div className="grid grid-cols-4 gap-3">
               {[0, 1, 2, 3].map((i) => (
                 <Skeleton key={i} className="aspect-square w-full rounded-md" />
@@ -174,11 +174,11 @@ export function ProductPage() {
           </div>
           <div className="space-y-5 lg:col-span-6">
             <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-10 w-3/4" />
+            <Skeleton className="h-12 w-3/4" />
             <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-9 w-40" />
-            <Skeleton className="h-11 w-full" />
-            <Skeleton className="h-28 w-full rounded-lg" />
+            <Skeleton className="h-10 w-44" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-32 w-full rounded-xl" />
           </div>
         </div>
       </div>
@@ -220,204 +220,208 @@ export function ProductPage() {
   ];
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-14">
       <div>
         <Breadcrumbs items={breadcrumbItems} />
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-6">
             <ProductGallery images={product.images} productName={productName} />
           </div>
 
-          <div className="space-y-6 lg:col-span-6">
-            <div className="space-y-2">
-              {brand && (
-                <Link
-                  to={`/brand/${brand.slug}`}
-                  className="inline-block rounded-sm text-small font-semibold tracking-wide text-lumex-graphite underline decoration-lumex-mint underline-offset-4 uppercase hover:text-lumex-stone focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
-                >
-                  {brand.name}
-                </Link>
-              )}
-
-              <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
-                {productName}
-              </h1>
-
-              <p className="font-mono text-caption text-lumex-stone">
-                {t('product.sku')}: {product.sku}
-              </p>
-            </div>
-
-            <div className="space-y-1.5 border-y border-lumex-mist py-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <Money
-                  amount={resolvedPricing.price}
-                  className="text-2xl font-bold text-lumex-graphite sm:text-h2"
-                />
-                {hasActiveDiscount && product.originalPrice && (
-                  <Money
-                    amount={product.originalPrice}
-                    className="text-base text-lumex-stone line-through"
-                  />
+          <div className="lg:col-span-6">
+            {/* Contiguous Architectural Buy Box */}
+            <div className="rounded-xl border border-lumex-mist/90 bg-white p-6 lumex-specular sm:p-8 space-y-6">
+              <div className="space-y-2.5">
+                {brand && (
+                  <Link
+                    to={`/brand/${brand.slug}`}
+                    className="inline-block rounded-sm text-eyebrow uppercase text-lumex-mint-deep underline decoration-lumex-mint/70 underline-offset-4 hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                  >
+                    {brand.name}
+                  </Link>
                 )}
-                {discountPercent > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-2.5 py-0.5 font-mono text-caption font-semibold text-lumex-mint-deep tabular-nums">
-                    <Spark size={10} />
-                    <span>-{discountPercent}%</span>
-                  </span>
+
+                <h1 className="font-serif text-3xl leading-[1.12] font-semibold text-lumex-graphite sm:text-4xl">
+                  {productName}
+                </h1>
+
+                <p className="font-mono text-caption text-lumex-stone">
+                  {t('product.sku')}: {product.sku}
+                </p>
+              </div>
+
+              <div className="space-y-1.5 border-y border-lumex-mist py-4">
+                <div className="flex flex-wrap items-baseline gap-3">
+                  <Money
+                    amount={resolvedPricing.price}
+                    className="text-2xl font-bold text-lumex-graphite sm:text-h2"
+                  />
+                  {hasActiveDiscount && product.originalPrice && (
+                    <Money
+                      amount={product.originalPrice}
+                      className="text-base text-lumex-silver line-through"
+                    />
+                  )}
+                  {discountPercent > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-lumex-graphite px-2 py-0.5 font-mono text-[11px] font-semibold text-white tabular-nums">
+                      <Spark size={9} />
+                      <span>-{discountPercent}%</span>
+                    </span>
+                  )}
+                </div>
+                {hasActiveDiscount && product.discount?.endsAt && (
+                  <p className="text-caption text-lumex-stone">
+                    {t('product.discountUntil', {
+                      date: formatShortDate(product.discount.endsAt, lang),
+                    })}
+                  </p>
                 )}
               </div>
-              {hasActiveDiscount && product.discount?.endsAt && (
-                <p className="text-caption text-lumex-stone">
-                  {t('product.discountUntil', {
-                    date: formatShortDate(product.discount.endsAt, lang),
-                  })}
-                </p>
-              )}
-            </div>
 
-            <StockBadge stock={product.stock} />
+              <StockBadge stock={product.stock} />
 
-            {/* Quantity + Actions */}
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <div
-                  className="inline-flex h-11 items-center rounded-md border border-lumex-mist bg-white"
-                  role="group"
-                  aria-label={t('product.qty')}
-                >
-                  <button
+              {/* Quantity + Primary Actions */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div
+                    className="inline-flex h-12 items-center rounded-md border border-lumex-mist bg-lumex-sand/40"
+                    role="group"
+                    aria-label={t('product.qty')}
+                  >
+                    <button
+                      type="button"
+                      disabled={isOutOfStock || qty <= 1}
+                      onClick={() => setQty((prev) => Math.max(1, prev - 1))}
+                      aria-label={t('product.decreaseQty')}
+                      className="inline-flex h-full w-10 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                    >
+                      <Minus className="size-4" aria-hidden="true" />
+                    </button>
+                    <span
+                      data-testid="product-qty-value"
+                      className="min-w-10 px-2 text-center font-mono text-small font-semibold text-lumex-graphite tabular-nums"
+                    >
+                      {qty}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isOutOfStock || qty >= maxStock}
+                      onClick={() =>
+                        setQty((prev) => Math.min(maxStock, prev + 1))
+                      }
+                      aria-label={t('product.increaseQty')}
+                      className="inline-flex h-full w-10 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <Button
                     type="button"
-                    disabled={isOutOfStock || qty <= 1}
-                    onClick={() => setQty((prev) => Math.max(1, prev - 1))}
-                    aria-label={t('product.decreaseQty')}
-                    className="inline-flex h-full w-10 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                    size="lg"
+                    variant="obsidian"
+                    disabled={isOutOfStock}
+                    onClick={handleAddToCart}
+                    className="flex-1 min-w-[200px]"
                   >
-                    <Minus className="size-4" aria-hidden="true" />
-                  </button>
-                  <span
-                    data-testid="product-qty-value"
-                    className="min-w-10 px-2 text-center font-mono text-small font-semibold text-lumex-graphite tabular-nums"
-                  >
-                    {qty}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={isOutOfStock || qty >= maxStock}
-                    onClick={() =>
-                      setQty((prev) => Math.min(maxStock, prev + 1))
-                    }
-                    aria-label={t('product.increaseQty')}
-                    className="inline-flex h-full w-10 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
-                  >
-                    <Plus className="size-4" aria-hidden="true" />
-                  </button>
+                    <ShoppingCart className="size-4 text-lumex-mint" aria-hidden="true" />
+                    <span>{t('product.addToCart')}</span>
+                  </Button>
                 </div>
 
-                <Button
-                  type="button"
-                  size="lg"
-                  disabled={isOutOfStock}
-                  onClick={handleAddToCart}
-                  className="flex-1 min-w-[200px]"
-                >
-                  <ShoppingCart className="size-4" aria-hidden="true" />
-                  <span>{t('product.addToCart')}</span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setQuickOrderOpen(true)}
+                    disabled={isOutOfStock}
+                  >
+                    <Zap className="size-4 text-lumex-mint-deep" aria-hidden="true" />
+                    <span>{t('product.quickOrder')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => toast.info(t('toast.compareSoon'))}
+                  >
+                    <GitCompareArrows className="size-4" aria-hidden="true" />
+                    <span>{t('product.compare')}</span>
+                  </Button>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setQuickOrderOpen(true)}
-                  disabled={isOutOfStock}
-                >
-                  <Zap className="size-4" aria-hidden="true" />
-                  <span>{t('product.quickOrder')}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => toast.info(t('toast.compareSoon'))}
-                >
-                  <GitCompareArrows className="size-4" aria-hidden="true" />
-                  <span>{t('product.compare')}</span>
-                </Button>
-              </div>
-            </div>
+              {/* Integrated Key Specs & Delivery Ledger (unboxed inside buy box) */}
+              {product.specs.length > 0 && (
+                <div className="border-t border-lumex-mist pt-5 space-y-2.5">
+                  <p className="text-eyebrow uppercase text-lumex-stone">
+                    {t('product.keySpecs')}
+                  </p>
+                  <dl className="divide-y divide-lumex-mist/70 text-small">
+                    {product.specs.slice(0, 3).map((spec, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between gap-4 py-2"
+                      >
+                        <dt className="text-lumex-stone">
+                          {getLocalized(spec.key, lang)}
+                        </dt>
+                        <dd className="font-mono font-medium text-lumex-graphite tabular-nums text-right">
+                          {getLocalized(spec.value, lang)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
 
-            {/* Key specs preview (3 specs) */}
-            {product.specs.length > 0 && (
-              <div className="rounded-lg border border-lumex-mist bg-lumex-sand/60 p-4 space-y-2.5">
-                <p className="text-small font-semibold text-lumex-graphite">
-                  {t('product.keySpecs')}
-                </p>
-                <dl className="divide-y divide-lumex-mist text-small">
-                  {product.specs.slice(0, 3).map((spec, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between gap-4 py-1.5"
-                    >
-                      <dt className="text-lumex-stone">
-                        {getLocalized(spec.key, lang)}
-                      </dt>
-                      <dd className="font-medium text-lumex-graphite tabular-nums text-right">
-                        {getLocalized(spec.value, lang)}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+              <div className="flex items-center gap-2.5 border-t border-lumex-mist pt-4 text-small text-lumex-stone">
+                <Truck className="size-4 shrink-0 text-lumex-mint-deep" aria-hidden="true" />
+                <span>{t('product.deliveryLine')}</span>
               </div>
-            )}
-
-            <div className="flex items-center gap-2.5 rounded-md border border-lumex-mist bg-white px-4 py-3 text-small text-lumex-stone">
-              <Truck className="size-4 shrink-0 text-lumex-graphite" aria-hidden="true" />
-              <span>{t('product.deliveryLine')}</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Product Tabs */}
-      <section className="rounded-lg border border-lumex-mist bg-white p-5 shadow-soft sm:p-6">
+      {/* Product Details Ledger */}
+      <section className="rounded-xl border border-lumex-mist/85 bg-white p-6 lumex-specular sm:p-8">
         <Tabs defaultValue="description" className="w-full">
           <TabsList className="h-auto w-full flex-wrap justify-start gap-6 rounded-none border-b border-lumex-mist bg-transparent p-0">
             <TabsTrigger
               value="description"
-              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-mint data-active:bg-transparent data-active:text-lumex-graphite data-active:shadow-none"
+              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-graphite data-active:bg-transparent data-active:font-semibold data-active:text-lumex-graphite data-active:shadow-none"
             >
               {t('product.tabs.description')}
             </TabsTrigger>
             <TabsTrigger
               value="specs"
-              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-mint data-active:bg-transparent data-active:text-lumex-graphite data-active:shadow-none"
+              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-graphite data-active:bg-transparent data-active:font-semibold data-active:text-lumex-graphite data-active:shadow-none"
             >
               {t('product.tabs.specs')}
             </TabsTrigger>
             <TabsTrigger
               value="delivery"
-              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-mint data-active:bg-transparent data-active:text-lumex-graphite data-active:shadow-none"
+              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-graphite data-active:bg-transparent data-active:font-semibold data-active:text-lumex-graphite data-active:shadow-none"
             >
               {t('product.tabs.delivery')}
             </TabsTrigger>
             <TabsTrigger
               value="reviews"
-              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-mint data-active:bg-transparent data-active:text-lumex-graphite data-active:shadow-none"
+              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-lumex-stone transition-colors hover:text-lumex-graphite data-active:border-lumex-graphite data-active:bg-transparent data-active:font-semibold data-active:text-lumex-graphite data-active:shadow-none"
             >
               {t('product.tabs.reviews')}
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="description" className="pt-5">
+          <TabsContent value="description" className="pt-6">
             <p className="max-w-3xl text-body leading-relaxed text-lumex-graphite">
               {productDescription}
             </p>
           </TabsContent>
 
-          <TabsContent value="specs" className="pt-5">
-            <div className="overflow-hidden rounded-md border border-lumex-mist">
+          <TabsContent value="specs" className="pt-6">
+            <div className="overflow-hidden rounded-lg border border-lumex-mist">
               <table className="w-full border-collapse text-small">
                 <tbody>
                   {product.specs.map((spec, idx) => (
@@ -425,7 +429,7 @@ export function ProductPage() {
                       key={idx}
                       className={cn(
                         'border-b border-lumex-mist last:border-b-0',
-                        idx % 2 === 1 ? 'bg-lumex-sand/50' : 'bg-white',
+                        idx % 2 === 1 ? 'bg-lumex-sand/45' : 'bg-white',
                       )}
                     >
                       <th
@@ -434,7 +438,7 @@ export function ProductPage() {
                       >
                         {getLocalized(spec.key, lang)}
                       </th>
-                      <td className="w-1/2 px-4 py-3 font-medium text-lumex-graphite tabular-nums">
+                      <td className="w-1/2 px-4 py-3 font-mono font-medium text-lumex-graphite tabular-nums">
                         {getLocalized(spec.value, lang)}
                       </td>
                     </tr>
@@ -444,14 +448,14 @@ export function ProductPage() {
             </div>
           </TabsContent>
 
-          <TabsContent value="delivery" className="space-y-3 pt-5 text-body text-lumex-graphite">
+          <TabsContent value="delivery" className="space-y-3 pt-6 text-body text-lumex-graphite">
             <p className="max-w-3xl">{t('product.tabs.deliveryText')}</p>
             <p className="max-w-3xl text-lumex-stone">
               {t('product.tabs.returnsText')}
             </p>
           </TabsContent>
 
-          <TabsContent value="reviews" className="pt-5">
+          <TabsContent value="reviews" className="pt-6">
             <EmptyState
               title={t('product.tabs.noReviewsTitle')}
               description={t('product.tabs.noReviewsDesc')}
@@ -460,8 +464,8 @@ export function ProductPage() {
         </Tabs>
       </section>
 
-      {/* Related products */}
-      <section className="space-y-8 border-t border-lumex-mist pt-10">
+      {/* Related pieces */}
+      <section className="space-y-8 border-t border-lumex-mist pt-12">
         <EditorialHeader title={t('product.related')} />
 
         {relatedQuery.isError ? (

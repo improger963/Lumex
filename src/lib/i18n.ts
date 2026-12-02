@@ -68,6 +68,7 @@ export const resources = {
       },
       accessibility: {
         skipToContent: 'Անցնել բովանդակությանը',
+        backToTop: 'Վերադառնալ վերև',
       },
       offline: {
         banner: 'Կապի խնդիր: Փորձեք թարմացնել էջը',
@@ -1142,6 +1143,7 @@ export const resources = {
       },
       accessibility: {
         skipToContent: 'Перейти к содержимому',
+        backToTop: 'Наверх',
       },
       offline: {
         banner: 'Проблема со связью. Попробуйте обновить страницу',

@@ -121,13 +121,13 @@ export function RegisterPage() {
           </Link>
         </div>
 
-        <Card className="rounded-xl border-lumex-mist bg-white shadow-card">
-          <CardHeader className="space-y-1.5 p-6 pb-2 text-center sm:p-8 sm:pb-2">
+        <Card className="rounded-xl border-lumex-mist/90 bg-white shadow-float">
+          <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
             <CardTitle>
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-heading text-h2 font-bold text-lumex-graphite outline-none"
+                className="font-serif text-3xl font-semibold text-lumex-graphite outline-none sm:text-4xl"
               >
                 {t('auth.register.title')}
               </h1>
@@ -276,6 +276,7 @@ export function RegisterPage() {
               <Button
                 type="submit"
                 size="lg"
+                variant="obsidian"
                 className="w-full"
                 loading={registerMutation.isPending}
               >

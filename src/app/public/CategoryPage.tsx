@@ -119,18 +119,21 @@ export function CategoryPage() {
             ]}
           />
 
-          <section className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 sm:p-8">
-            <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
-              {categoryName}
-            </h1>
-            <p className="mt-2 max-w-2xl text-body text-lumex-stone">
-              {categoryDescription}
-            </p>
+          <section className="relative overflow-hidden rounded-xl border border-lumex-mist/85 bg-white p-6 lumex-specular sm:p-8">
+            <div className="space-y-2.5">
+              <div className="h-[2px] w-7 bg-lumex-mint" aria-hidden="true" />
+              <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+                {categoryName}
+              </h1>
+              <p className="max-w-2xl text-lead text-lumex-stone">
+                {categoryDescription}
+              </p>
+            </div>
           </section>
 
           {subcategories.length > 0 && (
             <section className="space-y-3">
-              <h2 className="font-heading text-base font-semibold text-lumex-graphite">
+              <h2 className="text-eyebrow uppercase text-lumex-stone">
                 {t('categoryPage.subcategories')}
               </h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -138,7 +141,7 @@ export function CategoryPage() {
                   <Link
                     key={sub.id}
                     to={`/category/${sub.slug}`}
-                    className="rounded-md border border-lumex-mist bg-white px-4 py-3 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-mint hover:bg-lumex-mint-soft/40"
+                    className="rounded-md border border-lumex-mist/85 bg-white px-4 py-3 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-silver hover:bg-lumex-sand/60"
                   >
                     {getLocalized(sub.name, lang)}
                   </Link>

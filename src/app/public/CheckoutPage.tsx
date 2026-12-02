@@ -293,8 +293,8 @@ export function CheckoutPage() {
         ]}
       />
 
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
+      <div className="border-b border-lumex-mist pb-5">
+        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
           {t('checkout.title')}
         </h1>
       </div>
@@ -737,13 +737,14 @@ export function CheckoutPage() {
               <Button
                 type="submit"
                 size="lg"
+                variant="obsidian"
                 loading={submitting}
                 disabled={
                   completedSteps.length < 3 ||
                   productsQuery.isLoading ||
                   validItems.length === 0
                 }
-                className="w-full bg-lumex-mint-grad text-lumex-graphite hover:shadow-card font-bold text-base h-14"
+                className="w-full font-semibold text-base h-14"
               >
                 <span>
                   {t('checkout.submit')} (<Money amount={total} />)
@@ -754,12 +755,12 @@ export function CheckoutPage() {
         </div>
 
         {/* Right Summary Column */}
-        <div className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 shadow-card space-y-6 lg:sticky lg:top-24">
-          <h2 className="font-heading text-lg font-bold text-lumex-graphite">
+        <div className="rounded-xl border border-lumex-mist/90 bg-white p-6 lumex-specular space-y-6 lg:sticky lg:top-24">
+          <h2 className="font-serif text-2xl font-semibold text-lumex-graphite">
             {t('checkout.summary.subtotal')}
           </h2>
 
-          <div className="max-h-72 overflow-y-auto space-y-3 pr-1 divide-y divide-lumex-mist/50">
+          <div className="max-h-72 overflow-y-auto overscroll-contain space-y-3 pr-1 divide-y divide-lumex-mist/50">
             {validItems.map((item) => {
               const p = productsById[item.productId];
               if (!p) return null;

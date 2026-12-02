@@ -15,18 +15,17 @@ export const SkeletonCard: React.FC<SkeletonCardProps> = ({
     <div
       style={style}
       className={cn(
-        'rounded-lg border border-lumex-mist bg-white p-4 space-y-4 shadow-card',
+        'rounded-lg border border-lumex-mist/85 bg-white p-3.5 space-y-4 shadow-card',
         className,
       )}
     >
-      <Skeleton className="aspect-[4/5] w-full rounded-md lumex-shimmer" />
+      <Skeleton className="aspect-[4/5] w-full rounded-sm lumex-shimmer" />
       <div className="space-y-2">
-        <Skeleton className="h-4 w-3/4 lumex-shimmer" />
-        <Skeleton className="h-4 w-1/2 lumex-shimmer" />
+        <Skeleton className="h-3 w-1/3 lumex-shimmer" />
+        <Skeleton className="h-4 w-5/6 lumex-shimmer" />
       </div>
-      <div className="flex items-center justify-between pt-2">
-        <Skeleton className="h-6 w-24 lumex-shimmer" />
-        <Skeleton className="h-9 w-28 rounded-md lumex-shimmer" />
+      <div className="flex items-center justify-between pt-1">
+        <Skeleton className="h-5 w-24 lumex-shimmer" />
       </div>
     </div>
   );

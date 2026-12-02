@@ -31,22 +31,28 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
         className,
       )}
     >
-      {accent && (
-        <div className={cn('flex', isCenter ? 'justify-center' : 'justify-start')}>
-          <LineAccent />
+      {(accent || eyebrow) && (
+        <div
+          className={cn(
+            'flex items-center gap-3',
+            isCenter ? 'justify-center' : 'justify-start',
+          )}
+        >
+          {accent && <LineAccent />}
+          {eyebrow && (
+            <p className="text-eyebrow uppercase text-lumex-mint-deep">
+              {eyebrow}
+            </p>
+          )}
         </div>
-      )}
-
-      {eyebrow && (
-        <p className="text-eyebrow uppercase text-lumex-mint-deep">
-          {eyebrow}
-        </p>
       )}
 
       <h2
         className={cn(
-          'font-heading font-bold text-lumex-graphite tracking-tight',
-          size === 'lg' ? 'text-h1 md:text-display' : 'text-h2 md:text-h1',
+          'font-serif font-semibold text-lumex-graphite tracking-[-0.02em]',
+          size === 'lg'
+            ? 'text-4xl sm:text-5xl md:text-display'
+            : 'text-3xl sm:text-4xl md:text-h1',
         )}
       >
         {title}

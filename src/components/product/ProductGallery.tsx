@@ -46,50 +46,52 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       tabIndex={0}
       aria-label={productName}
     >
-      <div className="group/gallery relative aspect-square w-full overflow-hidden rounded-2xl border border-lumex-mist bg-lumex-sand shadow-card">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={currentSrc || currentIndex}
-            initial={prefersReduced ? false : { opacity: 0, scale: 1.02 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={prefersReduced ? undefined : { opacity: 0 }}
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : { duration: 0.25, ease: LUMEX_EASE }
-            }
-            className="h-full w-full"
-          >
-            <LumexImage
-              src={currentSrc}
-              alt={`${productName} (${currentIndex + 1})`}
-              priority
+      <div className="group/gallery relative overflow-hidden rounded-xl border border-lumex-mist/90 bg-white p-2 lumex-specular">
+        <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-lumex-sand">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentSrc || currentIndex}
+              initial={prefersReduced ? false : { opacity: 0, scale: 1.02 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={prefersReduced ? undefined : { opacity: 0 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { duration: 0.25, ease: LUMEX_EASE }
+              }
               className="h-full w-full"
-              imgClassName="transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/gallery:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/gallery:scale-100"
-            />
-          </motion.div>
-        </AnimatePresence>
+            >
+              <LumexImage
+                src={currentSrc}
+                alt={`${productName} (${currentIndex + 1})`}
+                priority
+                className="h-full w-full"
+                imgClassName="transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/gallery:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/gallery:scale-100"
+              />
+            </motion.div>
+          </AnimatePresence>
 
-        {safeImages.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label={t('product.prevImage')}
-              className="absolute top-1/2 left-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-pill border border-lumex-mist bg-white/90 text-lumex-graphite shadow-soft transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label={t('product.nextImage')}
-              className="absolute top-1/2 right-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-pill border border-lumex-mist bg-white/90 text-lumex-graphite shadow-soft transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </>
-        )}
+          {safeImages.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label={t('product.prevImage')}
+                className="absolute top-1/2 left-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-md border border-lumex-mist bg-white/92 text-lumex-graphite shadow-soft backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label={t('product.nextImage')}
+                className="absolute top-1/2 right-3 flex size-9 -translate-y-1/2 items-center justify-center rounded-md border border-lumex-mist bg-white/92 text-lumex-graphite shadow-soft backdrop-blur-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {safeImages.length > 1 && (
@@ -111,8 +113,8 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 className={cn(
                   'relative aspect-square overflow-hidden rounded-md border bg-lumex-sand transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
                   isSelected
-                    ? 'border-lumex-mint ring-2 ring-lumex-mint/40'
-                    : 'border-lumex-mist opacity-80 hover:opacity-100',
+                    ? 'border-lumex-graphite ring-1 ring-lumex-graphite/30'
+                    : 'border-lumex-mist opacity-75 hover:opacity-100',
                 )}
               >
                 <LumexImage

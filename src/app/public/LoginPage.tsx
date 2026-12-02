@@ -94,10 +94,10 @@ export function LoginPage() {
           </Link>
         </div>
 
-        <Card className="rounded-xl border-lumex-mist bg-white shadow-card">
-          <CardHeader className="space-y-1.5 p-6 pb-2 text-center sm:p-8 sm:pb-2">
+        <Card className="rounded-xl border-lumex-mist/90 bg-white shadow-float">
+          <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
             <CardTitle>
-              <h1 className="font-heading text-h2 font-bold text-lumex-graphite">
+              <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-4xl">
                 {t('auth.login.title')}
               </h1>
             </CardTitle>
@@ -172,6 +172,7 @@ export function LoginPage() {
               <Button
                 type="submit"
                 size="lg"
+                variant="obsidian"
                 className="w-full"
                 loading={loginMutation.isPending}
               >

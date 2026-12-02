@@ -112,10 +112,11 @@ export function DashboardPage() {
           <>
             <Button
               size="sm"
+              variant="obsidian"
               nativeButton={false}
               render={<Link to="/admin/products/new" />}
             >
-              <Plus className="size-4" />
+              <Plus className="size-4 text-lumex-mint" />
               <span>{t('admin.dashboard.quickActions.addProduct')}</span>
             </Button>
             <Button
@@ -227,9 +228,9 @@ export function DashboardPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="rounded-lg border-lumex-mist bg-white shadow-card xl:col-span-7">
+        <Card className="rounded-xl border-lumex-mist/85 bg-white xl:col-span-7">
           <CardHeader className="pb-2">
-            <CardTitle className="font-heading text-base font-semibold text-lumex-graphite">
+            <CardTitle className="font-serif text-xl font-semibold text-lumex-graphite">
               {t('admin.dashboard.chartTitle')}
             </CardTitle>
           </CardHeader>
@@ -249,20 +250,20 @@ export function DashboardPage() {
                   >
                     <defs>
                       <linearGradient id="lumexRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#6BAF6B" stopOpacity={0.32} />
-                        <stop offset="95%" stopColor="#6BAF6B" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor="#63A668" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#63A668" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
-                      stroke="#E8E4DD"
+                      stroke="#E3DFD6"
                       strokeDasharray="3 3"
                       vertical={false}
                     />
                     <XAxis
                       dataKey="date"
                       tickFormatter={(val: string) => val.slice(5)}
-                      tick={{ fill: '#6B6B66', fontSize: 11 }}
-                      axisLine={{ stroke: '#E8E4DD' }}
+                      tick={{ fill: '#5E5E57', fontSize: 11 }}
+                      axisLine={{ stroke: '#E3DFD6' }}
                       tickLine={false}
                       minTickGap={24}
                     />
@@ -270,7 +271,7 @@ export function DashboardPage() {
                       tickFormatter={(val: number) =>
                         val >= 1000 ? `${Math.round(val / 1000)}k` : String(val)
                       }
-                      tick={{ fill: '#6B6B66', fontSize: 11 }}
+                      tick={{ fill: '#5E5E57', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                       width={44}
@@ -278,9 +279,9 @@ export function DashboardPage() {
                     <Tooltip
                       contentStyle={{
                         backgroundColor: '#FFFFFF',
-                        borderColor: '#E8E4DD',
+                        borderColor: '#E3DFD6',
                         borderRadius: '10px',
-                        boxShadow: '0 4px 16px rgba(31, 31, 29, 0.06)',
+                        boxShadow: '0 8px 24px -6px rgba(21, 21, 19, 0.12)',
                         fontSize: '12px',
                       }}
                       formatter={(val) => [
@@ -292,7 +293,7 @@ export function DashboardPage() {
                     <Area
                       type="monotone"
                       dataKey="revenue"
-                      stroke="#5A9A5A"
+                      stroke="#2D6332"
                       strokeWidth={2}
                       fillOpacity={1}
                       fill="url(#lumexRevenueFill)"
@@ -305,7 +306,7 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-lg border-lumex-mist bg-white shadow-card xl:col-span-5">
+        <Card className="rounded-xl border-lumex-mist/85 bg-white xl:col-span-5">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="font-heading text-base font-semibold text-lumex-graphite">
               {t('admin.dashboard.recentOrdersTitle')}

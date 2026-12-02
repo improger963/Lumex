@@ -75,8 +75,8 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-lumex-sand px-4 py-12">
-      <GrainOverlay />
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-lumex-dark-grad px-4 py-12">
+      <GrainOverlay opacity={0.04} />
 
       <div className="relative z-10 w-full max-w-[440px]">
         <div className="mb-6 flex items-center justify-between">
@@ -85,14 +85,14 @@ export function AdminLoginPage() {
             aria-label={t('common.brandName')}
             className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
           >
-            <Logo size="lg" />
+            <Logo size="lg" variant="light" />
           </Link>
           <LanguageSwitch />
         </div>
 
-        <Card className="rounded-xl border-lumex-mist bg-white shadow-card">
-          <CardHeader className="space-y-1.5 p-6 pb-2 sm:p-8 sm:pb-2">
-            <CardTitle className="font-heading text-h2 font-bold text-lumex-graphite">
+        <Card className="rounded-xl border-white/10 bg-white shadow-float">
+          <CardHeader className="space-y-2 p-6 pb-2 sm:p-8 sm:pb-2">
+            <CardTitle className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-4xl">
               {t('auth.adminLoginTitle')}
             </CardTitle>
             <CardDescription className="text-lead text-lumex-stone">
@@ -140,13 +140,14 @@ export function AdminLoginPage() {
               <Button
                 type="submit"
                 size="lg"
+                variant="obsidian"
                 className="w-full"
                 loading={loginMutation.isPending}
               >
                 {t('auth.submitLogin')}
               </Button>
 
-              <div className="space-y-1 rounded-md bg-lumex-mint-soft p-3 font-mono text-caption text-lumex-mint-deep">
+              <div className="space-y-1 rounded-md border border-lumex-mint/30 bg-lumex-mint-soft/70 p-3 font-mono text-caption text-lumex-mint-deep">
                 <p>{t('auth.demoHint')}</p>
                 <p>{t('admin.login.managerHint')}</p>
               </div>

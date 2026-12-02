@@ -99,7 +99,7 @@ export function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-admin-chrome
-          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-lumex-mist bg-lumex-white/80 px-4 backdrop-blur-md sm:px-6"
+          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-lumex-mist/85 bg-lumex-white/85 px-4 backdrop-blur-xl sm:px-6"
         >
           <div className="flex min-w-0 items-center gap-3">
             <Button
@@ -113,7 +113,7 @@ export function AdminLayout() {
               <Menu className="size-5" />
             </Button>
             <div className="min-w-0">
-              <p className="truncate font-heading text-base font-semibold text-lumex-graphite sm:text-lg">
+              <p className="truncate font-serif text-xl font-medium tracking-[-0.015em] text-lumex-graphite sm:text-2xl">
                 {getPageTitle(location.pathname)}
               </p>
               {breadcrumbs.length > 0 && (

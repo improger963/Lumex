@@ -84,18 +84,18 @@ export function StatsCard({
   const isPositive = (delta ?? 0) >= 0;
 
   return (
-    <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
-      <CardContent className="p-6">
+    <Card className="rounded-xl border-lumex-mist/85 bg-white">
+      <CardContent className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
-            <p className="truncate text-caption font-medium text-lumex-stone">
+            <p className="truncate text-eyebrow uppercase text-lumex-stone">
               {label}
             </p>
             <p className="font-heading text-2xl font-bold tracking-tight text-lumex-graphite tabular-nums sm:text-h3">
               {displayValue}
             </p>
           </div>
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-lumex-mint/30 bg-lumex-mint-soft/75 text-lumex-mint-deep">
             <Icon className="size-5" aria-hidden="true" />
           </div>
         </div>
@@ -108,8 +108,8 @@ export function StatsCard({
                 className={cn(
                   'border font-mono tabular-nums',
                   isPositive
-                    ? 'border-lumex-success/35 bg-lumex-success/15 text-[#2E6B49]'
-                    : 'border-lumex-error/30 bg-lumex-error/15 text-[#8A2B22]',
+                    ? 'border-lumex-success/35 bg-lumex-success/12 text-[#235A3C]'
+                    : 'border-lumex-error/30 bg-lumex-error/12 text-[#8A2B22]',
                 )}
               >
                 {isPositive ? '+' : ''}

@@ -466,7 +466,7 @@ export function OrdersListPage() {
               <span>{label}</span>
               <span
                 className={cn(
-                  'rounded-pill px-1.5 py-0.5 font-mono text-[11px] tabular-nums',
+                  'rounded-sm px-1.5 py-0.5 font-mono text-[11px] tabular-nums',
                   active
                     ? 'bg-lumex-mint-soft text-lumex-mint-deep'
                     : 'bg-lumex-sand text-lumex-stone',

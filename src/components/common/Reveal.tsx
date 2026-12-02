@@ -14,8 +14,8 @@ export const Reveal: React.FC<RevealProps> = ({
   children,
   className,
   delay = 0,
-  duration = 0.4,
-  yOffset = 16,
+  duration = 0.32,
+  yOffset = 12,
 }) => {
   const prefersReduced = useLumexReducedMotion();
 
@@ -27,7 +27,7 @@ export const Reveal: React.FC<RevealProps> = ({
     <motion.div
       initial={{ opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-15% 0px' }}
+      viewport={{ once: true, amount: 0.08 }}
       transition={{ duration, delay, ease: LUMEX_EASE }}
       className={className}
     >

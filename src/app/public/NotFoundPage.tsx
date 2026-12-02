@@ -83,7 +83,7 @@ export function NotFoundPage() {
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mt-3 font-heading text-2xl font-bold text-lumex-graphite outline-none sm:text-h2"
+        className="mt-3 font-serif text-3xl font-semibold text-lumex-graphite outline-none sm:text-h2"
       >
         {t('notFound.title')}
       </h1>
@@ -92,13 +92,13 @@ export function NotFoundPage() {
       </p>
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <Button size="lg" nativeButton={false} render={<Link to="/" />}>
+        <Button size="lg" variant="obsidian" nativeButton={false} render={<Link to="/" />}>
           <Home className="size-4" aria-hidden="true" />
           <span>{t('notFound.ctaHome')}</span>
         </Button>
         <Button
           size="lg"
-          variant="ghost"
+          variant="secondary"
           nativeButton={false}
           render={<Link to="/catalog" />}
         >

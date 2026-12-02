@@ -150,11 +150,11 @@ export function CartPage() {
         ]}
       />
 
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
+      <div className="space-y-1.5 border-b border-lumex-mist pb-5">
+        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
           {t('cart.title')}
         </h1>
-        <p className="mt-1 text-body text-lumex-stone">
+        <p className="text-body text-lumex-stone">
           {t('cart.itemsCount', { count: items.length })}
         </p>
       </div>
@@ -296,8 +296,8 @@ export function CartPage() {
             })}
           </div>
 
-          <div className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 shadow-card space-y-6 lg:sticky lg:top-24">
-            <h2 className="font-heading text-lg font-bold text-lumex-graphite">
+          <div className="rounded-xl border border-lumex-mist/90 bg-white p-6 lumex-specular space-y-6 lg:sticky lg:top-24">
+            <h2 className="font-serif text-2xl font-semibold text-lumex-graphite">
               {t('checkout.summary.subtotal')}
             </h2>
 
@@ -391,9 +391,10 @@ export function CartPage() {
             <Button
               type="button"
               size="lg"
+              variant="obsidian"
               disabled={validItems.length === 0}
               onClick={() => navigate('/checkout')}
-              className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
+              className="w-full font-semibold"
             >
               <span>{t('cart.checkout')}</span>
               <ArrowRight className="size-4 ml-2" />

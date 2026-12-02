@@ -1,8 +1,8 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { GrainOverlay } from '../../components/common/GrainOverlay';
 import { LineAccent } from '../../components/common/LineAccent';
 import { LumexImage } from '../../components/common/LumexImage';
@@ -22,6 +22,7 @@ import {
   buildWebSiteJsonLd,
   usePageSeo,
 } from '../../lib/seo';
+import { STUDIO_HERO_IMAGE } from '../../lib/studioImages';
 
 const HomeBelowFold = lazy(() =>
   import('../../components/home/HomeBelowFold').then((m) => ({
@@ -29,9 +30,7 @@ const HomeBelowFold = lazy(() =>
   })),
 );
 
-import heroToolsImg from '../../assets/images/hero_lumex_tools_1796067151938.jpg';
-
-const HERO_IMAGE_SRC = heroToolsImg;
+const HERO_IMAGE_SRC = STUDIO_HERO_IMAGE;
 
 export function HomePage() {
   const { t } = useTranslation();
@@ -40,7 +39,7 @@ export function HomePage() {
   const heroImageVariants = useLumexVariants(imageReveal);
   const { data: settings } = useStoreSettings();
 
-  const [parallaxY, setParallaxY] = useState(0);
+  const heroParallaxRef = useRef<HTMLDivElement | null>(null);
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
@@ -79,52 +78,86 @@ export function HomePage() {
   });
 
   useEffect(() => {
+    const el = heroParallaxRef.current;
+    if (!el) return;
     if (prefersReduced) {
-      setParallaxY(0);
+      el.style.transform = '';
       return;
     }
-    const onScroll = () => {
-      const offset = Math.min(window.scrollY, 600) * 0.05;
-      setParallaxY(Math.round(offset * 10) / 10);
+
+    let rafId = 0;
+    const updateParallax = () => {
+      rafId = 0;
+      const target = heroParallaxRef.current;
+      if (!target) return;
+      const offset = Math.round(Math.min(window.scrollY, 560) * 0.04 * 10) / 10;
+      target.style.transform = `translate3d(0, ${offset}px, 0)`;
     };
-    onScroll();
+
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(updateParallax);
+    };
+
+    updateParallax();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [prefersReduced]);
+
+  const handleScrollToCategories = () => {
+    const target = document.getElementById('home-categories');
+    if (target) {
+      target.scrollIntoView({
+        behavior: prefersReduced ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+  };
 
   return (
     <div className="w-full">
-      {/* 1. Hero */}
-      <section className="relative min-h-[80vh] w-full overflow-hidden border-b border-lumex-mist bg-lumex-white-grad flex items-center">
+      {/* 1. Architectural Flagship Hero */}
+      <section className="relative min-h-[82vh] w-full overflow-hidden border-b border-lumex-mist bg-lumex-white-grad flex items-center">
         <GrainOverlay opacity={0.03} />
-        <div className="relative z-20 mx-auto max-w-[1280px] px-4 py-20 sm:px-6 lg:py-28 w-full">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 right-[-10%] h-[520px] w-[520px] rounded-full bg-lumex-mint-soft/45 blur-3xl"
+        />
+        <div className="relative z-20 mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 lg:py-24">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
             <motion.div
               variants={heroVariants}
               initial="hidden"
               animate="visible"
-              className="space-y-6 lg:col-span-6"
+              className="space-y-7 lg:col-span-6"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <LineAccent />
-                <span className="text-eyebrow uppercase text-lumex-mint-deep font-semibold">
+                <span className="text-eyebrow uppercase text-lumex-mint-deep">
                   {t('home.hero.eyebrow')}
                 </span>
               </div>
-              <h1 className="font-heading text-4xl font-bold tracking-tight text-lumex-graphite sm:text-6xl lg:text-display-xl">
+
+              <h1 className="font-serif text-5xl leading-[1.02] font-semibold tracking-[-0.025em] text-lumex-graphite sm:text-6xl lg:text-[4.85rem]">
                 {t('home.hero.title')}
               </h1>
-              <p className="max-w-xl text-lead text-lumex-stone">
+
+              <p className="max-w-lg text-lead leading-relaxed text-lumex-stone">
                 {t('home.hero.subtitle')}
               </p>
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+
+              <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <Button
                   size="lg"
+                  variant="obsidian"
                   nativeButton={false}
                   render={<Link to="/catalog" />}
-                  className="bg-lumex-mint-grad text-lumex-graphite font-heading font-bold hover:shadow-card"
+                  className="px-8"
                 >
-                  <Spark size={16} />
+                  <Spark size={14} />
                   <span>{t('home.hero.ctaCatalog')}</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
@@ -133,6 +166,7 @@ export function HomePage() {
                   variant="secondary"
                   nativeButton={false}
                   render={<Link to="/brands" />}
+                  className="px-7"
                 >
                   {t('home.hero.ctaBrands')}
                 </Button>
@@ -146,43 +180,41 @@ export function HomePage() {
               className="lg:col-span-6"
             >
               <div
-                style={
-                  prefersReduced
-                    ? undefined
-                    : { transform: `translate3d(0, ${parallaxY}px, 0)` }
-                }
-                className="lumex-mask-lg overflow-hidden border border-lumex-mist bg-white shadow-float will-change-transform"
+                ref={heroParallaxRef}
+                className="lumex-mask-lg border border-lumex-mist/90 bg-white p-2.5 shadow-float will-change-transform"
               >
-                <LumexImage
-                  src={HERO_IMAGE_SRC}
-                  alt={t('home.hero.imageAlt')}
-                  width={960}
-                  height={720}
-                  priority
-                  className="aspect-[4/3] w-full"
-                  imgClassName="transition-transform duration-700 hover:scale-105"
-                />
+                <div className="overflow-hidden rounded-[28px] bg-lumex-sand">
+                  <LumexImage
+                    src={HERO_IMAGE_SRC}
+                    alt={t('home.hero.imageAlt')}
+                    width={960}
+                    height={720}
+                    priority
+                    className="aspect-[4/3] w-full"
+                    imgClassName="transition-transform duration-700 hover:scale-[1.03]"
+                  />
+                </div>
               </div>
             </motion.div>
           </div>
         </div>
 
-        {/* Scroll indicator */}
-        <motion.div
-          aria-hidden="true"
-          animate={prefersReduced ? undefined : { y: [0, 6, 0] }}
+        {/* Minimal architectural scroll cue */}
+        <motion.button
+          type="button"
+          onClick={handleScrollToCategories}
+          aria-label={t('home.categories.title')}
+          animate={prefersReduced ? undefined : { y: [0, 5, 0] }}
           transition={
             prefersReduced
               ? undefined
-              : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+              : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }
           }
-          className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1 text-lumex-stone sm:flex"
+          className="absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 rounded-sm p-2 text-lumex-stone transition-colors hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint sm:flex"
         >
-          <span className="flex h-7 w-4 items-start justify-center rounded-pill border border-lumex-silver/80 p-1">
-            <span className="h-1.5 w-1 rounded-pill bg-lumex-mint" />
-          </span>
+          <span className="h-6 w-px bg-gradient-to-b from-lumex-silver to-lumex-mint" />
           <ChevronDown className="size-3.5 text-lumex-mint-deep" />
-        </motion.div>
+        </motion.button>
       </section>
 
       <Suspense
@@ -190,7 +222,7 @@ export function HomePage() {
           <Section>
             <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
               {Array.from({ length: 4 }).map((_, idx) => (
-                <Skeleton key={idx} className="aspect-[4/3] w-full rounded-2xl lumex-shimmer" />
+                <Skeleton key={idx} className="aspect-[4/5] w-full rounded-xl lumex-shimmer" />
               ))}
             </div>
           </Section>

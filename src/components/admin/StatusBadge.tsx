@@ -26,7 +26,7 @@ export function StatusBadge({ status, dot = false, className }: StatusBadgeProps
     <Badge
       variant="outline"
       className={cn(
-        'gap-1.5 rounded-pill border text-caption font-medium whitespace-nowrap',
+        'gap-1.5 rounded-sm border text-caption font-medium whitespace-nowrap',
         cfg.colorClass,
         className,
       )}

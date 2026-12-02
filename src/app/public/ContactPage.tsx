@@ -42,21 +42,22 @@ export function ContactPage() {
         ]}
       />
 
-      <div className="space-y-2">
-        <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
+      <div className="space-y-2.5 border-b border-lumex-mist pb-6">
+        <div className="h-[2px] w-7 bg-lumex-mint" aria-hidden="true" />
+        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
           {t('pages.contactTitle')}
         </h1>
-        <p className="text-small text-lumex-stone">{t('brand.about')}</p>
+        <p className="max-w-2xl text-lead text-lumex-stone">{t('brand.about')}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-lumex-mist bg-white shadow-soft">
-          <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="border-lumex-mist/85 bg-white">
+          <CardContent className="flex items-start gap-3.5 p-6">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-lumex-mint/30 bg-lumex-mint-soft/75 text-lumex-mint-deep">
               <Phone className="size-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-caption font-medium text-lumex-stone">
+              <p className="text-eyebrow uppercase text-lumex-stone">
                 {t('auth.phoneLabel')}
               </p>
               <p className="font-mono text-small font-semibold text-lumex-graphite tabular-nums">
@@ -66,13 +67,13 @@ export function ContactPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-lumex-mist bg-white shadow-soft">
-          <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
+        <Card className="border-lumex-mist/85 bg-white">
+          <CardContent className="flex items-start gap-3.5 p-6">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-lumex-mint/30 bg-lumex-mint-soft/75 text-lumex-mint-deep">
               <Mail className="size-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-caption font-medium text-lumex-stone">
+              <p className="text-eyebrow uppercase text-lumex-stone">
                 {t('auth.emailLabel')}
               </p>
               <p className="text-small font-semibold text-lumex-graphite">{email}</p>
@@ -80,13 +81,13 @@ export function ContactPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-lumex-mist bg-white shadow-soft">
-          <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
+        <Card className="border-lumex-mist/85 bg-white">
+          <CardContent className="flex items-start gap-3.5 p-6">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-lumex-mint/30 bg-lumex-mint-soft/75 text-lumex-mint-deep">
               <MapPin className="size-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-caption font-medium text-lumex-stone">
+              <p className="text-eyebrow uppercase text-lumex-stone">
                 {t('checkout.fields.address')}
               </p>
               <p className="text-small font-semibold text-lumex-graphite">{address}</p>
@@ -94,13 +95,13 @@ export function ContactPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-lumex-mist bg-white shadow-soft">
-          <CardContent className="flex items-start gap-3 p-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep">
+        <Card className="border-lumex-mist/85 bg-white">
+          <CardContent className="flex items-start gap-3.5 p-6">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-lumex-mint/30 bg-lumex-mint-soft/75 text-lumex-mint-deep">
               <Clock className="size-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-caption font-medium text-lumex-stone">
+              <p className="text-eyebrow uppercase text-lumex-stone">
                 {t('pages.workingHours')}
               </p>
               <p className="text-small font-semibold text-lumex-graphite">{hours}</p>

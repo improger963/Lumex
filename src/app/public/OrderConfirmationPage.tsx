@@ -159,18 +159,18 @@ export function OrderConfirmationPage() {
         />
       </div>
 
-      <div className="rounded-lg border border-lumex-mist bg-white p-8 shadow-soft print:border-none print:p-0 print:shadow-none text-center space-y-6">
+      <div className="rounded-xl border border-lumex-mist/90 bg-white p-8 lumex-specular print:border-none print:p-0 print:shadow-none text-center space-y-6">
         <motion.div
           variants={checkVariants}
           initial="hidden"
           animate="visible"
-          className="mx-auto flex size-20 items-center justify-center rounded-full bg-lumex-mint-soft text-lumex-mint-deep"
+          className="mx-auto flex size-18 items-center justify-center rounded-xl border border-lumex-mint/30 bg-lumex-mint-soft text-lumex-mint-deep"
         >
-          <CheckCircle2 className="size-12" />
+          <CheckCircle2 className="size-10" />
         </motion.div>
 
         <div className="space-y-2">
-          <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
+          <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
             {t('order.confirmation.title')}
           </h1>
           <p className="font-mono text-lg font-semibold text-lumex-graphite">
@@ -178,8 +178,8 @@ export function OrderConfirmationPage() {
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-lumex-mist px-4 py-1 text-small font-medium uppercase tracking-wide text-lumex-graphite">
-          <span className={`size-2.5 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-mint'}`} />
+        <div className="inline-flex items-center gap-2 rounded-sm border border-lumex-mist bg-lumex-sand/60 px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.08em] text-lumex-graphite">
+          <span className={`size-2 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-mint'}`} />
           <span>{getLocalized(statusConfig.label, lang)}</span>
         </div>
 
@@ -302,7 +302,7 @@ export function OrderConfirmationPage() {
           </Link>
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-lumex-mint px-4 py-2 text-small font-semibold text-lumex-graphite hover:bg-lumex-mint-hover transition-colors shadow-soft"
+            className="inline-flex items-center justify-center rounded-md bg-lumex-dark-grad px-5 py-2.5 text-small font-semibold text-white hover:opacity-92 transition-opacity shadow-soft"
           >
             <span>{t('common.backHome')}</span>
             <ArrowRight className="size-4 ml-2" />

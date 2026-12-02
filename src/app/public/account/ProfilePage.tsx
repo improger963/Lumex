@@ -118,6 +118,7 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
       <div className="flex justify-end pt-2">
         <Button
           type="submit"
+          variant="obsidian"
           loading={updateProfileMutation.isPending}
         >
           <span>{t('account.profile.save')}</span>
@@ -156,13 +157,13 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+      <Card className="rounded-xl border-lumex-mist/85 bg-white">
         <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
           <CardTitle>
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-heading text-h3 font-bold text-lumex-graphite outline-none"
+              className="font-serif text-2xl font-semibold text-lumex-graphite outline-none sm:text-3xl"
             >
               {t('account.profile.title')}
             </h1>
@@ -175,8 +176,8 @@ export function ProfilePage() {
       </Card>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="space-y-1.5 rounded-lg border border-lumex-mist bg-lumex-sand p-4">
-          <p className="text-caption text-lumex-stone">
+        <div className="space-y-1.5 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular">
+          <p className="text-eyebrow uppercase text-lumex-stone">
             {t('account.stats.totalOrders')}
           </p>
           {ordersQuery.isLoading ? (
@@ -188,8 +189,8 @@ export function ProfilePage() {
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-lg border border-lumex-mist bg-lumex-sand p-4">
-          <p className="text-caption text-lumex-stone">
+        <div className="space-y-1.5 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular">
+          <p className="text-eyebrow uppercase text-lumex-stone">
             {t('account.stats.activeOrders')}
           </p>
           {ordersQuery.isLoading ? (
@@ -201,8 +202,8 @@ export function ProfilePage() {
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-lg border border-lumex-mist bg-lumex-sand p-4">
-          <p className="text-caption text-lumex-stone">
+        <div className="space-y-1.5 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular">
+          <p className="text-eyebrow uppercase text-lumex-stone">
             {t('account.stats.totalSpent')}
           </p>
           {ordersQuery.isLoading ? (
@@ -214,8 +215,8 @@ export function ProfilePage() {
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-lg border border-lumex-mist bg-lumex-sand p-4">
-          <p className="text-caption text-lumex-stone">
+        <div className="space-y-1.5 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular">
+          <p className="text-eyebrow uppercase text-lumex-stone">
             {t('account.stats.memberSince')}
           </p>
           <p className="font-mono text-base font-semibold text-lumex-graphite tabular-nums">

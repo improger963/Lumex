@@ -27,6 +27,7 @@ import { Skeleton } from '../ui/skeleton';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import { useProducts } from '../../hooks/useProducts';
+import { getCategoryStudioImage } from '../../lib/studioImages';
 import { getLocalized } from '../../lib/utils';
 import type { Brand, Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -114,9 +115,9 @@ export function HomeBelowFold() {
 
   return (
     <>
-      {/* 2. Categories */}
-      <Section>
-        <div className="mb-12 flex items-end justify-between gap-4">
+      {/* 2. Curated Categories Showcase */}
+      <Section id="home-categories" className="scroll-mt-24">
+        <div className="mb-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.categories.eyebrow')}
             title={t('home.categories.title')}
@@ -124,7 +125,7 @@ export function HomeBelowFold() {
           />
           <Link
             to="/catalog"
-            className="hidden sm:inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-stone whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-mint-deep whitespace-nowrap shrink-0"
           >
             <span>{t('common.viewAll')}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -134,45 +135,51 @@ export function HomeBelowFold() {
         {categoriesQuery.isError ? (
           <ErrorState onRetry={() => void categoriesQuery.refetch()} />
         ) : categoriesQuery.isLoading ? (
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
             {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="overflow-hidden rounded-2xl border border-lumex-mist bg-white p-4 space-y-4 shadow-card"
+                className="overflow-hidden rounded-xl border border-lumex-mist bg-white p-3 space-y-3 shadow-card"
               >
-                <Skeleton className="aspect-[4/3] w-full rounded-2xl lumex-shimmer" />
+                <Skeleton className="aspect-[4/5] w-full rounded-lg lumex-shimmer" />
                 <Skeleton className="h-5 w-3/4 lumex-shimmer" />
               </div>
             ))}
           </div>
         ) : (
-          <StaggerList className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-            {categories.map((cat) => {
+          <StaggerList className="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:gap-6">
+            {categories.map((cat, idx) => {
               const catName = getLocalized(cat.name, lang);
+              const studioSrc = getCategoryStudioImage(cat.slug);
               return (
                 <StaggerItem key={cat.id}>
                   <Link
                     to={`/category/${cat.slug}`}
-                    className="group/cat relative block h-full overflow-hidden lumex-mask border border-lumex-mist bg-white shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    className="group/cat relative block h-full overflow-hidden rounded-xl border border-lumex-mist/90 bg-white p-1.5 shadow-card transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-lumex-silver hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
-                    <div className="aspect-[4/5] w-full overflow-hidden bg-lumex-sand relative">
+                    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-lumex-sand">
                       <LumexImage
-                        src={`https://picsum.photos/seed/${cat.slug}/600/750`}
+                        src={studioSrc}
                         alt={catName}
                         width={600}
                         height={750}
                         className="h-full w-full"
                         imgClassName="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:scale-105 motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-lumex-graphite/80 via-lumex-graphite/20 to-transparent transition-opacity duration-300 group-hover/cat:opacity-90" />
-                      <div className="absolute inset-0 bg-lumex-graphite/15 opacity-0 transition-opacity duration-300 group-hover/cat:opacity-100 motion-reduce:transition-none" />
-                      <div className="absolute inset-x-0 bottom-0 p-5 z-20 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover/cat:translate-y-0">
-                        <h3 className="font-heading text-lg font-bold text-white transition-colors sm:text-xl">
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#121210]/90 via-[#121210]/25 to-transparent transition-opacity duration-300" />
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-3.5 left-4 font-mono text-[11px] font-medium tracking-[0.14em] text-white/75"
+                      >
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <div className="absolute inset-x-0 bottom-0 z-20 p-4 sm:p-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover/cat:translate-y-0">
+                        <h3 className="font-serif text-lg leading-snug font-semibold text-white sm:text-xl">
                           {catName}
                         </h3>
-                        <p className="mt-1 text-caption text-lumex-silver flex items-center gap-1 opacity-0 transition-opacity duration-300 group-hover/cat:opacity-100 motion-reduce:opacity-100">
+                        <p className="mt-1.5 flex items-center gap-1.5 text-[12px] tracking-[0.04em] text-lumex-mint opacity-85 transition-opacity duration-300 group-hover/cat:opacity-100">
                           <span>{t('common.viewAll')}</span>
-                          <ArrowRight className="size-3.5" />
+                          <ArrowRight className="size-3.5 transition-transform duration-200 group-hover/cat:translate-x-0.5" />
                         </p>
                       </div>
                     </div>
@@ -184,16 +191,16 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 3. Featured Products */}
-      <Section className="border-t border-lumex-mist bg-lumex-sand/40">
-        <div className="mb-12 flex items-end justify-between gap-4">
+      {/* 3. Featured Collection */}
+      <Section className="border-t border-lumex-mist bg-lumex-sand/55">
+        <div className="mb-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.featured.eyebrow')}
             title={t('home.featured.title')}
           />
           <Link
             to="/catalog?sort=new"
-            className="hidden sm:inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-stone whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-mint-deep whitespace-nowrap shrink-0"
           >
             <span>{t('home.featured.viewAll')}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -213,16 +220,16 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 4. Brands Strip */}
+      {/* 4. Authorized Houses / Brands Strip */}
       <Section className="border-t border-lumex-mist">
-        <div className="mb-10 flex items-end justify-between gap-4">
+        <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.brands.eyebrow')}
             title={t('home.brands.title')}
           />
           <Link
             to="/brands"
-            className="hidden sm:inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-stone whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-mint-deep whitespace-nowrap shrink-0"
           >
             <span>{t('common.viewAll')}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -232,7 +239,7 @@ export function HomeBelowFold() {
         {brandsQuery.isLoading ? (
           <div className="flex gap-4 overflow-hidden">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-16 w-40 shrink-0 rounded-xl lumex-shimmer" />
+              <Skeleton key={idx} className="h-16 w-44 shrink-0 rounded-lg lumex-shimmer" />
             ))}
           </div>
         ) : (
@@ -242,7 +249,7 @@ export function HomeBelowFold() {
             onMouseMove={handleStripMouseMove}
             onMouseUp={stopStripDrag}
             onMouseLeave={stopStripDrag}
-            className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 select-none cursor-grab active:cursor-grabbing"
+            className="lumex-no-scrollbar flex touch-pan-x snap-x snap-mandatory gap-4 overflow-x-auto pb-4 select-none cursor-grab active:cursor-grabbing"
           >
             {brands.map((brand) => (
               <Link
@@ -254,11 +261,11 @@ export function HomeBelowFold() {
                   }
                 }}
                 draggable={false}
-                className="group/brand flex min-w-[172px] shrink-0 snap-start items-center justify-center rounded-xl border border-lumex-mist bg-white px-6 py-5 shadow-card transition-all duration-200 hover:border-lumex-mint hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                className="group/brand flex min-w-[184px] shrink-0 snap-start items-center justify-center rounded-lg border border-lumex-mist/90 bg-white px-7 py-5 lumex-specular transition-all duration-200 hover:border-lumex-graphite/35 hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
               >
-                <span className="relative font-heading text-base font-bold tracking-tight text-lumex-graphite whitespace-nowrap">
+                <span className="relative font-heading text-sm font-bold tracking-[0.12em] uppercase text-lumex-graphite whitespace-nowrap">
                   {brand.name}
-                  <span className="pointer-events-none absolute inset-x-0 -bottom-1 h-0.5 w-0 rounded-pill bg-lumex-mint transition-all duration-200 group-hover/brand:w-full motion-reduce:transition-none" />
+                  <span className="pointer-events-none absolute inset-x-0 -bottom-1.5 h-px w-0 bg-lumex-mint-deep transition-all duration-200 group-hover/brand:w-full motion-reduce:transition-none" />
                 </span>
               </Link>
             ))}
@@ -266,8 +273,8 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 5. Why LUMEX */}
-      <Section className="border-t border-lumex-mist bg-lumex-sand/40">
+      {/* 5. Atelier Standards (Architectural Hairline Pillars) */}
+      <Section className="border-t border-lumex-mist bg-lumex-sand/50">
         <div className="mb-12">
           <EditorialHeader
             eyebrow={t('home.why.eyebrow')}
@@ -275,46 +282,54 @@ export function HomeBelowFold() {
           />
         </div>
 
-        <StaggerList className="grid grid-cols-1 gap-8 md:grid-cols-3">
-          {whyItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <StaggerItem key={item.key}>
-                <div className="flex h-full flex-col justify-between rounded-2xl border border-lumex-mist bg-white p-8 shadow-card transition-all duration-250 hover:shadow-hover">
-                  <div className="flex items-center justify-between">
-                    <div className="flex size-14 items-center justify-center rounded-pill bg-lumex-mint-soft text-lumex-mint-deep">
-                      <Icon className="size-7" aria-hidden="true" />
+        <div className="overflow-hidden rounded-xl border border-lumex-mist/90 bg-white lumex-specular">
+          <StaggerList className="grid grid-cols-1 divide-y divide-lumex-mist md:grid-cols-3 md:divide-x md:divide-y-0">
+            {whyItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <StaggerItem key={item.key}>
+                  <div className="flex h-full flex-col justify-between p-8 lg:p-10 transition-colors duration-200 hover:bg-lumex-sand/35">
+                    <div className="flex items-center justify-between">
+                      <div className="flex size-11 items-center justify-center rounded-md border border-lumex-mint/30 bg-lumex-mint-soft/75 text-lumex-mint-deep">
+                        <Icon className="size-5" aria-hidden="true" />
+                      </div>
+                      <span className="font-serif text-3xl italic font-semibold text-lumex-mint-deep/55">
+                        {item.num}
+                      </span>
                     </div>
-                    <span className="font-mono text-xl font-bold text-lumex-mint-deep/60">
-                      {item.num}
-                    </span>
+                    <div className="mt-8 space-y-2.5">
+                      <h3 className="font-serif text-2xl font-semibold text-lumex-graphite">
+                        {item.title}
+                      </h3>
+                      <p className="text-body leading-relaxed text-lumex-stone">
+                        {item.desc}
+                      </p>
+                    </div>
                   </div>
-                  <div className="mt-6 space-y-2">
-                    <h3 className="font-heading text-xl font-bold text-lumex-graphite">
-                      {item.title}
-                    </h3>
-                    <p className="text-body text-lumex-stone">{item.desc}</p>
-                  </div>
-                </div>
-              </StaggerItem>
-            );
-          })}
-        </StaggerList>
+                </StaggerItem>
+              );
+            })}
+          </StaggerList>
+        </div>
       </Section>
 
-      {/* 6. CTA Banner */}
+      {/* 6. Obsidian Architectural Concierge Search Banner */}
       <Section className="bg-lumex-white py-16 md:py-24">
-        <div className="relative overflow-hidden rounded-3xl bg-lumex-dark-grad p-8 sm:p-12 lg:p-16 text-white shadow-float">
-          <GrainOverlay opacity={0.04} />
+        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-lumex-dark-grad p-8 sm:p-12 lg:p-16 text-white shadow-float">
+          <GrainOverlay opacity={0.045} />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-lumex-brass/60 to-transparent"
+          />
           <div className="relative z-20 flex flex-col justify-between gap-10 lg:flex-row lg:items-center">
-            <div className="max-w-xl space-y-3">
-              <div className="flex items-center gap-2 text-lumex-mint">
-                <Spark size={16} />
-                <span className="text-eyebrow uppercase tracking-widest text-lumex-mint font-semibold">
+            <div className="max-w-xl space-y-3.5">
+              <div className="flex items-center gap-2.5 text-lumex-mint">
+                <Spark size={14} />
+                <span className="text-eyebrow uppercase text-lumex-mint">
                   {t('home.ctaBanner.eyebrow')}
                 </span>
               </div>
-              <h2 className="font-heading text-3xl font-bold text-white sm:text-h1">
+              <h2 className="font-serif text-3xl font-semibold tracking-tight text-white sm:text-5xl">
                 {t('home.ctaBanner.title')}
               </h2>
               <p className="text-lead text-lumex-silver">
@@ -328,7 +343,7 @@ export function HomeBelowFold() {
             >
               <div className="relative flex-1">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-lumex-stone"
+                  className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-lumex-stone"
                   aria-hidden="true"
                 />
                 <Input
@@ -342,7 +357,7 @@ export function HomeBelowFold() {
               <Button
                 type="submit"
                 size="lg"
-                className="h-12 bg-lumex-mint-grad text-lumex-graphite font-heading font-bold hover:shadow-card shrink-0 px-8"
+                className="h-12 shrink-0 px-8 font-semibold"
               >
                 {t('home.ctaBanner.button')}
               </Button>

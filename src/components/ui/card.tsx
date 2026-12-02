@@ -8,7 +8,7 @@ export const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'rounded-lg bg-white shadow-card shadow-card-highlight border-0 transition-all duration-250 hover:shadow-hover hover:-translate-y-[2px]',
+      'rounded-lg border border-lumex-mist/85 bg-white lumex-specular transition-[transform,box-shadow,border-color] duration-200 hover:shadow-hover',
       className,
     )}
     {...props}

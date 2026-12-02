@@ -127,20 +127,23 @@ export function BrandPage() {
               { label: t('nav.brands') },
             ]}
           />
-          <section className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 sm:p-8">
-            <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
-              {t('brandPage.directoryTitle')}
-            </h1>
-            <p className="mt-2 max-w-2xl text-body text-lumex-stone">
-              {t('brandPage.directorySubtitle')}
-            </p>
+          <section className="rounded-xl border border-lumex-mist/85 bg-white p-6 lumex-specular sm:p-8">
+            <div className="space-y-2.5">
+              <div className="h-[2px] w-7 bg-lumex-mint" aria-hidden="true" />
+              <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+                {t('brandPage.directoryTitle')}
+              </h1>
+              <p className="max-w-2xl text-lead text-lumex-stone">
+                {t('brandPage.directorySubtitle')}
+              </p>
+            </div>
           </section>
         </div>
 
         {brandsQuery.isLoading ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {Array.from({ length: 15 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-24 w-full rounded-lg" />
+              <Skeleton key={idx} className="h-24 w-full rounded-xl" />
             ))}
           </div>
         ) : (
@@ -149,13 +152,13 @@ export function BrandPage() {
               <StaggerItem key={item.id}>
                 <Link
                   to={`/brand/${item.slug}`}
-                  className="group/brand flex h-24 items-center justify-between gap-3 rounded-lg border border-lumex-mist bg-white px-5 shadow-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-lumex-mint hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  className="group/brand flex h-24 items-center justify-between gap-3 rounded-xl border border-lumex-mist/85 bg-white px-5 lumex-specular transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-lumex-graphite/35 hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
-                  <span className="font-heading text-base font-bold tracking-tight text-lumex-graphite">
+                  <span className="font-heading text-sm font-bold tracking-[0.1em] uppercase text-lumex-graphite">
                     {item.name}
                   </span>
                   <ArrowRight
-                    className="size-4 shrink-0 text-lumex-stone transition-transform group-hover/brand:translate-x-0.5 group-hover/brand:text-lumex-graphite"
+                    className="size-4 shrink-0 text-lumex-stone transition-transform group-hover/brand:translate-x-0.5 group-hover/brand:text-lumex-mint-deep"
                     aria-hidden="true"
                   />
                 </Link>
@@ -174,7 +177,7 @@ export function BrandPage() {
   return (
     <div className="space-y-6">
       {brandsQuery.isLoading ? (
-        <div className="space-y-3 rounded-lg border border-lumex-mist bg-lumex-sand p-6 sm:p-8">
+        <div className="space-y-3 rounded-xl border border-lumex-mist bg-white p-6 sm:p-8">
           <Skeleton className="h-4 w-48" />
           <Skeleton className="h-9 w-56" />
           <Skeleton className="h-4 w-80 max-w-full" />
@@ -189,13 +192,16 @@ export function BrandPage() {
             ]}
           />
 
-          <section className="rounded-lg border border-lumex-mist bg-lumex-sand p-6 sm:p-8">
-            <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
-              {brand.name}
-            </h1>
-            <p className="mt-2 max-w-2xl text-body text-lumex-stone">
-              {t('brandPage.subtitle', { brand: brand.name })}
-            </p>
+          <section className="rounded-xl border border-lumex-mist/85 bg-white p-6 lumex-specular sm:p-8">
+            <div className="space-y-2.5">
+              <div className="h-[2px] w-7 bg-lumex-mint" aria-hidden="true" />
+              <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+                {brand.name}
+              </h1>
+              <p className="max-w-2xl text-lead text-lumex-stone">
+                {t('brandPage.subtitle', { brand: brand.name })}
+              </p>
+            </div>
           </section>
         </>
       ) : null}

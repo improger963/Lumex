@@ -62,7 +62,8 @@ export function Header() {
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 8);
+      const next = window.scrollY > 8;
+      setScrolled((prev) => (prev === next ? prev : next));
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -109,25 +110,19 @@ export function Header() {
   return (
     <header
       className={cn(
-        'no-print sticky top-0 z-40 border-b border-lumex-mist bg-lumex-white/95 backdrop-blur-md transition-all duration-200',
-        scrolled && 'shadow-soft bg-lumex-white/98',
+        'no-print sticky top-0 z-40 border-b border-lumex-mist/85 bg-lumex-white/88 backdrop-blur-xl transition-all duration-200',
+        scrolled && 'bg-lumex-white/96 shadow-[0_8px_24px_-12px_rgba(21,21,19,0.12)]',
       )}
     >
-      <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8">
+      <div className="mx-auto flex h-[74px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8">
         <Link
           to="/"
-          className={cn(
-            'flex flex-col shrink-0 transition-transform duration-200',
-            scrolled && 'scale-95',
-          )}
+          className="flex items-center shrink-0 transition-opacity duration-200 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint rounded-sm"
         >
           <Logo size="md" />
-          <span className="hidden lg:block text-caption text-lumex-stone leading-tight">
-            «{t('brand.tagline')}»
-          </span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-3.5 lg:gap-6">
+        <nav className="hidden md:flex items-center gap-5 lg:gap-7">
           {navItems.map((item) => {
             const active = isNavActive(item.to, item.end);
             return (
@@ -136,16 +131,16 @@ export function Header() {
                 to={item.to}
                 end={item.end}
                 className={cn(
-                  'group relative py-2 text-small font-medium whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5',
+                  'group relative py-2 text-[13px] tracking-[0.04em] font-medium whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5',
                   active
-                    ? 'text-lumex-graphite'
+                    ? 'text-lumex-graphite font-semibold'
                     : 'text-lumex-stone hover:text-lumex-graphite',
                 )}
               >
-                {active && <Spark size={10} animated />}
+                {active && <Spark size={9} animated />}
                 {item.label}
                 {!active && (
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 w-0 rounded-pill bg-lumex-mint/70 transition-all duration-200 group-hover:w-full" />
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] w-0 bg-lumex-mint/75 transition-all duration-200 group-hover:w-full" />
                 )}
                 {active && (
                   <motion.span
@@ -155,7 +150,7 @@ export function Header() {
                         ? { duration: 0 }
                         : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
                     }
-                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-pill bg-lumex-mint"
+                    className="absolute inset-x-0 bottom-0 h-[1.5px] bg-lumex-mint-deep"
                   />
                 )}
               </NavLink>
@@ -165,15 +160,15 @@ export function Header() {
 
         <form
           onSubmit={handleSearch}
-          className="hidden lg:flex w-full max-w-xs items-center gap-2 transition-all duration-200 focus-within:w-[350px]"
+          className="hidden lg:flex w-full max-w-[260px] items-center gap-1.5 transition-all duration-200 focus-within:max-w-[310px]"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-lumex-stone" />
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t('nav.searchPlaceholder')}
-              className="h-9 pl-9"
+              className="h-9 border-lumex-mist/90 bg-lumex-sand/45 pl-9 text-small focus-visible:bg-white"
               aria-label={t('nav.searchButton')}
             />
           </div>
@@ -181,7 +176,7 @@ export function Header() {
             type="submit"
             size="sm"
             variant="secondary"
-            className="h-9 shrink-0"
+            className="h-9 px-3 shrink-0"
           >
             {t('nav.searchButton')}
           </Button>
@@ -262,8 +257,8 @@ export function Header() {
             to="/cart"
             aria-label={t('nav.cart')}
             className={cn(
-              'relative inline-flex h-9 items-center gap-2 rounded-md border border-lumex-mist bg-white px-3 text-small font-medium text-lumex-graphite shadow-soft transition-colors duration-200 hover:bg-lumex-sand whitespace-nowrap shrink-0',
-              cartBump && 'border-lumex-mint bg-lumex-mint-soft/50',
+              'relative inline-flex h-9 items-center gap-2 rounded-md border border-lumex-mist bg-white px-3 text-small font-medium text-lumex-graphite shadow-soft transition-colors duration-200 hover:border-lumex-silver hover:bg-lumex-sand/60 whitespace-nowrap shrink-0',
+              cartBump && 'border-lumex-mint bg-lumex-mint-soft/60',
             )}
           >
             <ShoppingCart className="size-4 text-lumex-graphite" />
@@ -283,10 +278,10 @@ export function Header() {
                   : { duration: 0.3, ease: LUMEX_EASE }
               }
               className={cn(
-                'inline-flex min-w-5 items-center justify-center rounded-pill px-1.5 py-0.5 font-mono text-caption font-medium tabular-nums transition-colors duration-300',
+                'inline-flex min-w-5 items-center justify-center rounded-sm px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums transition-colors duration-300',
                 cartBump
                   ? 'bg-lumex-mint text-lumex-graphite'
-                  : 'border border-lumex-mint/40 bg-lumex-mint-soft text-lumex-graphite',
+                  : 'bg-lumex-graphite text-white',
               )}
             >
               {cartCount}

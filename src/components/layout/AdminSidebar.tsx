@@ -19,7 +19,6 @@ import { useLogout } from '../../hooks/useAuth';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
-import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Sheet, SheetContent } from '../ui/sheet';
 import { Logo } from './Logo';
@@ -168,8 +167,8 @@ export function AdminSidebar({
   };
 
   const renderSidebarContent = (isMobile: boolean) => (
-    <div className="flex h-full flex-col bg-lumex-white">
-      <div className="flex flex-col gap-1.5 border-b border-lumex-mist px-5 py-4">
+    <div className="flex h-full flex-col bg-lumex-dark-grad text-white">
+      <div className="flex flex-col gap-1.5 border-b border-white/10 px-5 py-4">
         <div className="flex items-center justify-between gap-2">
           <Link
             to="/admin"
@@ -178,18 +177,15 @@ export function AdminSidebar({
             }}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint rounded-sm"
           >
-            <Logo size="sm" />
+            <Logo size="sm" variant="light" />
           </Link>
-          <Badge
-            variant={role === 'admin' ? 'default' : 'secondary'}
-            className="text-[11px] h-5 px-2"
-          >
+          <span className="inline-flex h-5 items-center rounded-sm border border-white/15 bg-white/10 px-2 font-mono text-[10px] font-semibold tracking-[0.08em] uppercase text-lumex-mint">
             {roleLabel}
-          </Badge>
+          </span>
         </div>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t('admin.panelTitle')}>
+      <nav className="flex-1 overflow-y-auto overscroll-contain px-3 py-4" aria-label={t('admin.panelTitle')}>
         {visibleGroups.map((group, groupIdx) => {
           const items = group.items.filter(
             (item) => !item.adminOnly || role === 'admin',
@@ -200,10 +196,10 @@ export function AdminSidebar({
             <div
               key={group.id}
               className={cn(
-                groupIdx > 0 && 'mt-4 border-t border-lumex-mist/80 pt-4',
+                groupIdx > 0 && 'mt-4 border-t border-white/10 pt-4',
               )}
             >
-              <p className="mb-1.5 px-3 text-eyebrow uppercase text-lumex-silver">
+              <p className="mb-1.5 px-3 text-[10px] font-semibold tracking-[0.16em] uppercase text-lumex-silver">
                 {t(group.labelKey)}
               </p>
               <div className="space-y-0.5">
@@ -221,8 +217,8 @@ export function AdminSidebar({
                       className={cn(
                         'relative flex items-center gap-3 rounded-md px-3 py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
                         active
-                          ? 'bg-lumex-mint-soft text-lumex-graphite'
-                          : 'text-lumex-stone hover:bg-lumex-sand hover:text-lumex-graphite',
+                          ? 'bg-white/12 text-white font-semibold'
+                          : 'text-lumex-silver hover:bg-white/6 hover:text-white',
                       )}
                     >
                       {active && !isMobile && (
@@ -233,16 +229,16 @@ export function AdminSidebar({
                               ? { duration: 0 }
                               : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
                           }
-                          className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-mint"
+                          className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-sm bg-lumex-mint"
                         />
                       )}
                       {active && isMobile && (
-                        <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-pill bg-lumex-mint" />
+                        <span className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-sm bg-lumex-mint" />
                       )}
                       <Icon
                         className={cn(
-                          'size-[18px] shrink-0',
-                          active ? 'text-lumex-mint-deep' : 'text-lumex-stone',
+                          'size-[17px] shrink-0',
+                          active ? 'text-lumex-mint' : 'text-lumex-silver',
                         )}
                         aria-hidden="true"
                       />
@@ -256,29 +252,29 @@ export function AdminSidebar({
         })}
       </nav>
 
-      <div className="space-y-2 border-t border-lumex-mist p-3">
+      <div className="space-y-2 border-t border-white/10 p-3">
         <Link
           to="/"
           onClick={() => {
             if (isMobile) onMobileOpenChange(false);
           }}
-          className="flex items-center gap-2.5 rounded-md px-3 py-2 text-small font-medium text-lumex-stone transition-colors hover:bg-lumex-sand hover:text-lumex-graphite"
+          className="flex items-center gap-2.5 rounded-md px-3 py-2 text-small font-medium text-lumex-silver transition-colors hover:bg-white/8 hover:text-white"
         >
-          <Store className="size-[18px] shrink-0" aria-hidden="true" />
+          <Store className="size-[17px] shrink-0" aria-hidden="true" />
           <span>{t('admin.backToStore')}</span>
         </Link>
 
         {user && (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-lumex-mist bg-white p-2.5 shadow-soft">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/6 p-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft font-heading text-caption font-bold text-lumex-mint-deep">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-lumex-mint/20 font-heading text-caption font-bold text-lumex-mint">
                 {getInitials(user.name)}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-caption font-semibold text-lumex-graphite">
+                <p className="truncate text-caption font-semibold text-white">
                   {user.name}
                 </p>
-                <p className="truncate text-[11px] text-lumex-stone">{roleLabel}</p>
+                <p className="truncate text-[11px] text-lumex-silver">{roleLabel}</p>
               </div>
             </div>
             <Button
@@ -289,7 +285,7 @@ export function AdminSidebar({
               disabled={logoutMutation.isPending}
               aria-label={t('auth.logout')}
               title={t('auth.logout')}
-              className="shrink-0 text-lumex-stone hover:text-lumex-error"
+              className="shrink-0 text-lumex-silver hover:bg-white/10 hover:text-white"
             >
               <LogOut className="size-4" />
             </Button>
@@ -303,7 +299,7 @@ export function AdminSidebar({
     <>
       <aside
         data-admin-chrome
-        className="hidden w-[260px] shrink-0 flex-col border-r border-lumex-mist bg-lumex-white lg:flex"
+        className="hidden w-[260px] shrink-0 flex-col border-r border-lumex-graphite bg-lumex-dark-grad lg:sticky lg:top-0 lg:flex lg:h-screen"
       >
         {renderSidebarContent(false)}
       </aside>
@@ -311,7 +307,7 @@ export function AdminSidebar({
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
         <SheetContent
           side="left"
-          className="w-[270px] p-0 sm:max-w-[270px]"
+          className="w-[270px] border-r-white/10 bg-lumex-graphite p-0 sm:max-w-[270px]"
           showCloseButton={false}
         >
           {renderSidebarContent(true)}

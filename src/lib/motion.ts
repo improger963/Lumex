@@ -122,11 +122,10 @@ export const slideInBottom: Variants = {
 };
 
 export const pageTransition: Variants = {
-  hidden: { opacity: 0, y: 4 },
+  hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    y: 0,
-    transition: { duration: 0.3, ease: LUMEX_EASE },
+    transition: { duration: 0.22, ease: LUMEX_EASE },
   },
 };
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Wrench } from 'lucide-react';
+import { resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
 
 type LumexImageProps = {
@@ -21,13 +21,14 @@ export function LumexImage({
   width = 800,
   height = 800,
 }: LumexImageProps) {
+  const resolvedSrc = resolveStudioImageSrc(src);
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
 
   useEffect(() => {
     setLoaded(false);
-    setErrored(false);
-  }, [src]);
+    setErrored(!resolvedSrc);
+  }, [resolvedSrc]);
 
   return (
     <div className={cn('relative overflow-hidden bg-lumex-sand', className)}>
@@ -42,18 +43,31 @@ export function LumexImage({
         <div
           role="img"
           aria-label={alt}
-          className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-lumex-sand via-lumex-white to-lumex-mist/60 p-4 text-center"
+          className="relative flex h-full w-full flex-col items-center justify-center gap-3 overflow-hidden bg-[radial-gradient(circle_at_50%_35%,#FFFFFF_0%,#F2EFE8_68%,#E3DFD6_100%)] p-5 text-center"
         >
-          <div className="flex size-10 items-center justify-center rounded-pill bg-lumex-mint-soft text-lumex-mint-deep">
-            <Wrench className="size-5" aria-hidden="true" />
-          </div>
-          <span className="line-clamp-2 max-w-[16ch] text-caption font-medium text-lumex-stone">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-3 border border-lumex-mist/80"
+          />
+          <svg
+            viewBox="0 0 48 48"
+            fill="none"
+            aria-hidden="true"
+            className="relative z-10 size-9 text-lumex-graphite/70"
+          >
+            <circle cx="24" cy="24" r="18" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
+            <path
+              d="M24 10L26.7 21.3L38 24L26.7 26.7L24 38L21.3 26.7L10 24L21.3 21.3L24 10Z"
+              fill="#63A668"
+            />
+          </svg>
+          <span className="relative z-10 line-clamp-2 max-w-[18ch] font-serif text-sm font-semibold tracking-tight text-lumex-graphite/80">
             {alt}
           </span>
         </div>
       ) : (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={alt}
           width={width}
           height={height}

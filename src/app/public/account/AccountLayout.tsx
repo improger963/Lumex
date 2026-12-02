@@ -83,7 +83,7 @@ export function AccountLayout() {
             {t('account.eyebrow')}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <p className="truncate font-heading text-h2 font-bold text-lumex-graphite sm:text-h1">
+            <p className="truncate font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
               {t('account.greeting', { name: user.name })}
             </p>
             {role !== 'customer' && (
@@ -142,7 +142,7 @@ export function AccountLayout() {
 
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
         {/* Desktop sidebar */}
-        <aside className="hidden w-[260px] shrink-0 rounded-lg border border-lumex-mist bg-white p-3 shadow-soft lg:sticky lg:top-24 lg:block">
+        <aside className="hidden w-[260px] shrink-0 rounded-xl border border-lumex-mist/85 bg-white p-3 lumex-specular lg:sticky lg:top-24 lg:block">
           <nav aria-label={t('pages.accountTitle')} className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;

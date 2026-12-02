@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
+import { LineAccent } from '../../components/common/LineAccent';
 import { buildItemListJsonLd, usePageSeo } from '../../lib/seo';
 import { getLocalized } from '../../lib/utils';
 import type { Locale, PublicProduct } from '../../services/types';
@@ -51,15 +52,21 @@ export function CatalogPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-8">
+      <div className="space-y-3 border-b border-lumex-mist pb-6">
         <Breadcrumbs
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
             { label: t('catalog.title') },
           ]}
         />
-        <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
+        <div className="flex items-center gap-3">
+          <LineAccent />
+          <span className="text-eyebrow uppercase text-lumex-mint-deep">
+            LUMEX
+          </span>
+        </div>
+        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
           {t('catalog.title')}
         </h1>
       </div>

@@ -14,11 +14,11 @@ export function AdminPageHeader({
   actions,
 }: AdminPageHeaderProps) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 border-b border-lumex-mist pb-5">
       {breadcrumb && <div>{breadcrumb}</div>}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-lumex-graphite sm:text-3xl">
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-lumex-graphite sm:text-4xl">
             {title}
           </h1>
           {subtitle && (

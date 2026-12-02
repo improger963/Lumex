@@ -104,16 +104,16 @@ export function TrackOrderPage() {
         ]}
       />
 
-      <div className="space-y-2">
-        <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
+      <div className="space-y-2 border-b border-lumex-mist pb-5">
+        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
           {t('order.track.title')}
         </h1>
-        <p className="text-body text-lumex-stone">
+        <p className="text-lead text-lumex-stone">
           {t('order.track.subtitle')}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-lg border border-lumex-mist bg-white p-6 shadow-card space-y-4">
+      <form onSubmit={handleSubmit} className="rounded-xl border border-lumex-mist/90 bg-white p-6 lumex-specular space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FieldWrapper label={t('order.track.idLabel')} htmlFor="track-id">
             <Input
@@ -145,16 +145,17 @@ export function TrackOrderPage() {
 
         <Button
           type="submit"
+          variant="obsidian"
           loading={loading}
-          className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
+          className="w-full font-semibold"
         >
-          <Search className="size-4" />
+          <Search className="size-4 text-lumex-mint" />
           <span>{t('order.track.submit')}</span>
         </Button>
       </form>
 
       {order && (
-        <div className="rounded-lg border border-lumex-mist bg-white p-8 shadow-card space-y-8">
+        <div className="rounded-xl border border-lumex-mist/90 bg-white p-8 lumex-specular space-y-8">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-lumex-mist pb-6">
             <div>
               <p className="font-mono text-xl font-bold text-lumex-graphite">{order.id}</p>
@@ -162,8 +163,8 @@ export function TrackOrderPage() {
                 {formatDateTime(order.createdAt, lang)}
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-lumex-mist px-4 py-1 text-small font-medium uppercase tracking-wide text-lumex-graphite">
-              <span className={`size-2.5 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-mint'}`} />
+            <div className="inline-flex items-center gap-2 rounded-sm border border-lumex-mist bg-lumex-sand/60 px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.08em] text-lumex-graphite">
+              <span className={`size-2 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-mint'}`} />
               <span>
                 {ORDER_STATUSES[order.status]
                   ? getLocalized(ORDER_STATUSES[order.status].label, lang)
@@ -206,7 +207,7 @@ export function TrackOrderPage() {
                             : 'border-lumex-mist bg-white text-lumex-stone',
                           isCurrent &&
                             order.status !== 'delivered' &&
-                            'ring-4 ring-lumex-mint/25 animate-pulse motion-reduce:animate-none',
+                            'ring-4 ring-lumex-mint/25',
                         )}
                       >
                         <Icon className="size-6" />

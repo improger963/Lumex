@@ -198,10 +198,10 @@ export function CartDrawer() {
     <Sheet open={cartOpen} onOpenChange={setCartOpen}>
       <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
         <SheetHeader className="flex flex-row items-center justify-between border-b border-lumex-mist px-5 py-4">
-          <SheetTitle className="flex items-center gap-2 font-heading text-lg font-bold text-lumex-graphite">
+          <SheetTitle className="flex items-center gap-2 font-serif text-xl font-semibold text-lumex-graphite">
             <ShoppingBag className="size-5 text-lumex-graphite" />
             <span>{t('cart.title')}</span>
-            <span className="rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-2 py-0.5 font-mono text-caption font-medium text-lumex-mint-deep">
+            <span className="rounded-sm bg-lumex-graphite px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
               {items.length}
             </span>
           </SheetTitle>
@@ -216,7 +216,7 @@ export function CartDrawer() {
           </Button>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5">
           {items.length === 0 ? (
             <div className="flex h-full items-center justify-center py-8">
               <EmptyState
@@ -284,9 +284,10 @@ export function CartDrawer() {
               <Button
                 type="button"
                 size="lg"
+                variant="obsidian"
                 disabled={validItems.length === 0}
                 onClick={handleCheckout}
-                className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
+                className="w-full font-semibold"
               >
                 {t('cart.checkout')}
               </Button>

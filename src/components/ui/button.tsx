@@ -11,22 +11,24 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-lumex-mint-grad text-lumex-graphite font-heading font-semibold shadow-soft hover:shadow-card hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] disabled:hover:shadow-soft aria-disabled:hover:shadow-soft',
+          'bg-lumex-mint-grad text-lumex-graphite font-heading font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_2px_8px_rgba(21,21,19,0.08)] hover:shadow-card hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] disabled:hover:shadow-soft aria-disabled:hover:shadow-soft',
+        obsidian:
+          'bg-lumex-dark-grad text-white font-heading font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_6px_18px_rgba(21,21,19,0.2)] hover:opacity-95 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98]',
         secondary:
-          'bg-white border border-lumex-mist text-lumex-graphite hover:bg-lumex-sand hover:border-lumex-silver disabled:hover:bg-white disabled:hover:border-lumex-mist aria-disabled:hover:bg-white aria-disabled:hover:border-lumex-mist shadow-soft',
+          'bg-white border border-lumex-mist text-lumex-graphite hover:bg-lumex-sand/70 hover:border-lumex-silver disabled:hover:bg-white disabled:hover:border-lumex-mist aria-disabled:hover:bg-white aria-disabled:hover:border-lumex-mist shadow-soft',
         ghost:
-          'text-lumex-graphite hover:bg-lumex-sand disabled:hover:bg-transparent aria-disabled:hover:bg-transparent',
+          'text-lumex-graphite hover:bg-lumex-sand/80 disabled:hover:bg-transparent aria-disabled:hover:bg-transparent',
         destructive:
           'bg-lumex-error text-white shadow-soft hover:opacity-90 active:scale-[0.98] disabled:hover:opacity-50 aria-disabled:hover:opacity-50',
         outline:
-          'border border-lumex-mist bg-transparent text-lumex-graphite hover:bg-lumex-sand disabled:hover:bg-transparent aria-disabled:hover:bg-transparent',
+          'border border-lumex-mist bg-white/60 text-lumex-graphite hover:bg-lumex-sand hover:border-lumex-silver disabled:hover:bg-transparent aria-disabled:hover:bg-transparent',
       },
       size: {
-        default: 'h-11 px-6 text-base',
-        sm: 'h-9 px-3.5 text-small',
-        md: 'h-11 px-6 text-base',
+        default: 'h-11 px-6 text-small',
+        sm: 'h-9 px-4 text-small',
+        md: 'h-11 px-6 text-small',
         lg: 'h-12 px-7 text-base',
-        xs: 'h-8 px-2.5 text-caption',
+        xs: 'h-8 px-3 text-caption',
         icon: 'h-10 w-10',
         'icon-sm': 'h-9 w-9',
         'icon-xs': 'h-8 w-8',

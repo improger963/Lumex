@@ -36,7 +36,7 @@ export function SearchPage() {
 
   useEffect(() => {
     if (!filters.q) {
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
     }
   }, [filters.q]);
 
@@ -88,7 +88,7 @@ export function SearchPage() {
 
   const popularCategoriesSection = (
     <section className="space-y-4">
-      <h2 className="font-heading text-lg font-semibold text-lumex-graphite">
+      <h2 className="text-eyebrow uppercase text-lumex-stone">
         {t('search.popularCategories')}
       </h2>
       <div className="flex flex-wrap gap-2.5">
@@ -96,7 +96,7 @@ export function SearchPage() {
           <Link
             key={cat.id}
             to={`/category/${cat.slug}`}
-            className="inline-flex h-10 items-center rounded-pill border border-lumex-mist bg-white px-4 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-mint hover:bg-lumex-mint-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+            className="inline-flex h-10 items-center rounded-md border border-lumex-mist bg-white px-4 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-silver hover:bg-lumex-sand/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
           >
             {getLocalized(cat.name, lang)}
           </Link>
@@ -106,15 +106,15 @@ export function SearchPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-8">
+      <div className="space-y-3 border-b border-lumex-mist pb-6">
         <Breadcrumbs
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
             { label: t('search.title') },
           ]}
         />
-        <h1 className="font-heading text-2xl font-bold text-lumex-graphite sm:text-h1">
+        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
           {hasQuery
             ? t('search.resultsFor', { q: trimmedQuery })
             : t('search.title')}
@@ -136,7 +136,7 @@ export function SearchPage() {
             className="h-11 pl-10"
           />
         </div>
-        <Button type="submit" size="lg" className="shrink-0">
+        <Button type="submit" variant="obsidian" size="lg" className="shrink-0">
           {t('nav.searchButton')}
         </Button>
       </form>

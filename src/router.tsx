@@ -1,10 +1,20 @@
 import { lazy } from 'react';
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Outlet } from 'react-router-dom';
 import { RequireAdminRole } from './components/admin/RequireAdminRole';
 import { RequireAuth } from './components/auth/RequireAuth';
 import { PageLoader } from './components/common/PageLoader';
 import { RouteErrorFallback } from './components/common/RouteErrorFallback';
+import { RouteScrollManager } from './components/common/RouteScrollManager';
 import { PublicLayout } from './app/public/PublicLayout';
+
+function RootLayout() {
+  return (
+    <>
+      <RouteScrollManager />
+      <Outlet />
+    </>
+  );
+}
 
 const HomePage = lazy(() =>
   import('./app/public/HomePage').then((m) => ({ default: m.HomePage })),
@@ -108,10 +118,14 @@ const NotFoundPage = lazy(() =>
 
 export const router = createBrowserRouter([
   {
-    path: '/',
-    element: <PublicLayout />,
+    element: <RootLayout />,
     errorElement: <RouteErrorFallback />,
     children: [
+      {
+        path: '/',
+        element: <PublicLayout />,
+        errorElement: <RouteErrorFallback />,
+        children: [
       { index: true, element: <HomePage /> },
       { path: 'catalog', element: <CatalogPage /> },
       { path: 'category/:slug', element: <CategoryPage /> },
@@ -281,6 +295,8 @@ export const router = createBrowserRouter([
           return { Component: GuardedSettings };
         },
       },
+    ],
+  },
     ],
   },
 ]);

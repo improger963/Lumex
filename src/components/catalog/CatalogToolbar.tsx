@@ -43,7 +43,7 @@ export function CatalogToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-lumex-mist bg-white px-4 py-3 shadow-soft">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-lumex-mist/85 bg-white px-4 py-3 lumex-specular">
       <div className="flex items-center gap-3">
         {showFilterButton && onOpenMobileFilters && (
           <Button
@@ -56,7 +56,7 @@ export function CatalogToolbar({
             <SlidersHorizontal className="size-4" />
             <span>{t('catalog.filters.mobileButton')}</span>
             {activeFilterCount > 0 && (
-              <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-pill border border-lumex-mint/40 bg-lumex-mint-soft px-1.5 font-mono text-caption font-semibold text-lumex-graphite tabular-nums">
+              <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-sm bg-lumex-graphite px-1.5 font-mono text-[11px] font-semibold text-white tabular-nums">
                 {activeFilterCount}
               </span>
             )}

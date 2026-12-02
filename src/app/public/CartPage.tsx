@@ -177,9 +177,16 @@ export function CartPage() {
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
           <div className="lg:col-span-2 space-y-4">
-            {items.map((item) => {
-              const product = productsById[item.productId];
-              if (!product || !product.active) {
+            {productsQuery.isLoading && allProducts.length === 0
+              ? items.map((item) => (
+                  <div
+                    key={item.productId}
+                    className="h-28 animate-pulse rounded-lg border border-lumex-mist bg-lumex-sand/60"
+                  />
+                ))
+              : items.map((item) => {
+                  const product = productsById[item.productId];
+                  if (!product || !product.active) {
                 return (
                   <div
                     key={item.productId}

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Minus, Plus } from 'lucide-react';
@@ -8,6 +9,7 @@ import { phoneSchema } from '../../lib/validation';
 import { api } from '../../services/apiClient';
 import { getLocalized } from '../../lib/utils';
 import type { Locale, PublicProduct, Order } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { Button } from '../ui/button';
 import {
@@ -41,7 +43,9 @@ export function QuickOrderModal({
   onClose,
 }: QuickOrderModalProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const user = useAuthStore((s) => s.user);
   const [qty, setQty] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -49,6 +53,7 @@ export function QuickOrderModal({
 
   const name = getLocalized(product.name, lang);
   const maxStock = Math.max(1, product.stock);
+  const isOutOfStock = product.stock <= 0;
 
   const {
     register,
@@ -58,32 +63,57 @@ export function QuickOrderModal({
   } = useForm<QuickOrderValues>({
     resolver: zodResolver(quickOrderSchema),
     defaultValues: {
-      name: '',
-      phone: '',
+      name: user?.name || '',
+      phone: user?.phone || '',
       comment: '',
     },
   });
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setQty(1);
+    setServerError(null);
+    setSuccessOrder(null);
+    reset({
+      name: user?.name || '',
+      phone: user?.phone || '',
+      comment: '',
+    });
+  }, [isOpen, product.id, user?.name, user?.phone, reset]);
+
+  useEffect(() => {
+    setQty((prev) => Math.min(prev, maxStock));
+  }, [maxStock]);
+
   const onSubmit = async (values: QuickOrderValues) => {
+    if (isOutOfStock) {
+      setServerError(t('checkout.errors.outOfStock'));
+      return;
+    }
     setSubmitting(true);
     setServerError(null);
     try {
       const order = await api.createOrder({
-        items: [{ productId: product.id, qty }],
+        ...(user?.id ? { userId: user.id } : {}),
+        items: [{ productId: product.id, qty: Math.min(qty, product.stock) }],
         customer: {
           name: values.name,
           phone: values.phone,
         },
         shipping: {
           region: 'yerevan',
-          city: 'Երևան',
-          address: 'Ինքնաառաքում խանութից',
+          city: lang === 'ru' ? 'Ереван' : 'Երևան',
+          address: t('checkout.delivery.pickupAddress'),
           method: 'pickup',
         },
         payment: 'cash_on_delivery',
         note: values.comment,
       });
       setSuccessOrder(order);
+      void queryClient.invalidateQueries({ queryKey: ['product', product.slug] });
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
     } catch (err: any) {
       setServerError(err?.message || t('common.error'));
     } finally {
@@ -95,7 +125,11 @@ export function QuickOrderModal({
     setSuccessOrder(null);
     setServerError(null);
     setQty(1);
-    reset();
+    reset({
+      name: user?.name || '',
+      phone: user?.phone || '',
+      comment: '',
+    });
     onClose();
   };
 

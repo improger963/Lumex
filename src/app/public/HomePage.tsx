@@ -29,7 +29,9 @@ const HomeBelowFold = lazy(() =>
   })),
 );
 
-const HERO_IMAGE_SRC = '/src/assets/images/hero_lumex_tools_1796067151938.jpg';
+import heroToolsImg from '../../assets/images/hero_lumex_tools_1796067151938.jpg';
+
+const HERO_IMAGE_SRC = heroToolsImg;
 
 export function HomePage() {
   const { t } = useTranslation();

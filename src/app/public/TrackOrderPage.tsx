@@ -69,10 +69,12 @@ export function TrackOrderPage() {
   };
 
   useEffect(() => {
+    setOrderIdInput(initialOrderId);
+    setPhoneInput(initialPhone);
     if (initialOrderId && initialPhone) {
       void performSearch(initialOrderId, initialPhone);
     }
-  }, []);
+  }, [initialOrderId, initialPhone]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -181,11 +183,12 @@ export function TrackOrderPage() {
             </div>
           ) : (
             <div className="relative py-4">
-              <div className="absolute top-1/2 left-8 right-8 h-1 -translate-y-1/2 bg-lumex-mist hidden sm:block" />
-              <div
-                className={`absolute top-1/2 left-8 h-1 -translate-y-1/2 bg-lumex-mint hidden sm:block ${prefersReduced ? '' : 'transition-all duration-600'}`}
-                style={{ width: `${(currentStepIdx / (STEPS.length - 1)) * 100}%` }}
-              />
+              <div className="absolute top-1/2 left-8 right-8 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-lumex-mist hidden sm:block">
+                <div
+                  className={`h-full bg-lumex-mint ${prefersReduced ? '' : 'transition-all duration-600'}`}
+                  style={{ width: `${(currentStepIdx / (STEPS.length - 1)) * 100}%` }}
+                />
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 relative z-10">
                 {STEPS.map((step, idx) => {

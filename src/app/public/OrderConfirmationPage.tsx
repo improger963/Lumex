@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer } from 'lucide-react';
 import { api } from '../../services/apiClient';
+import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { ORDER_STATUSES, PAYMENT_METHODS, SHIPPING_METHODS, REGIONS } from '../../lib/constants';
 import { scaleIn, useLumexVariants } from '../../lib/motion';
 import { phoneSchema } from '../../lib/validation';
@@ -40,8 +41,14 @@ export function OrderConfirmationPage() {
   const [error, setError] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
 
+  const { data: settings } = useStoreSettings();
+  const regions =
+    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+
   usePageSeo({
-    title: orderId ? `Պատվեր ${orderId} — LUMEX` : `Պատվեր — LUMEX`,
+    title: orderId
+      ? t('pages.orderSeoTitle', { id: orderId })
+      : t('pages.orderSeoTitleFallback'),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',
@@ -139,7 +146,7 @@ export function OrderConfirmationPage() {
   const statusConfig = ORDER_STATUSES[order.status] || ORDER_STATUSES.new;
   const shippingMethodObj = SHIPPING_METHODS.find((m) => m.id === order.shipping.method);
   const paymentMethodObj = PAYMENT_METHODS.find((p) => p.id === order.payment);
-  const regionObj = REGIONS.find((r) => r.id === order.shipping.region);
+  const regionObj = regions.find((r) => r.id === order.shipping.region);
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 py-6">

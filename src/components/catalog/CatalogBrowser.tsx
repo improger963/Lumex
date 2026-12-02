@@ -82,11 +82,20 @@ export function CatalogBrowser({
   const resolvedCategoryIds = useMemo(() => {
     if (filters.categories.length === 0) return undefined;
     if (categories.length === 0) return undefined;
-    const ids = filters.categories
-      .map((slug) => categoriesBySlug[slug]?.id)
-      .filter((id): id is string => Boolean(id));
-    return ids.length > 0 ? ids : ['__unmatched_category__'];
-  }, [filters.categories, categories.length, categoriesBySlug]);
+    const selectedIds = new Set(
+      filters.categories
+        .map((slug) => categoriesBySlug[slug]?.id)
+        .filter((id): id is string => Boolean(id)),
+    );
+    if (selectedIds.size === 0) return ['__unmatched_category__'];
+    const expanded = new Set<string>(selectedIds);
+    for (const cat of categories) {
+      if (cat.parentId && selectedIds.has(cat.parentId)) {
+        expanded.add(cat.id);
+      }
+    }
+    return Array.from(expanded);
+  }, [filters.categories, categories, categoriesBySlug]);
 
   const resolvedBrandIds = useMemo(() => {
     if (filters.brands.length === 0) return undefined;

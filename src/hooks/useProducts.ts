@@ -3,10 +3,11 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../services/apiClient';
 import type { GetProductsParams } from '../services/types';
 
-export function useProducts(params: GetProductsParams = {}) {
+export function useProducts(params: GetProductsParams = {}, enabled = true) {
   return useQuery({
     queryKey: ['products', params],
     queryFn: () => api.getProducts(params),
+    enabled,
     placeholderData: keepPreviousData,
   });
 }

@@ -29,6 +29,7 @@ import {
   useUpdateAddress,
 } from '../../../hooks/useAddresses';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
+import { useStoreSettings } from '../../../hooks/useStoreSettings';
 import { REGIONS } from '../../../lib/constants';
 import { usePageSeo } from '../../../lib/seo';
 import { cn, formatPhone, getLocalized } from '../../../lib/utils';
@@ -44,6 +45,7 @@ type AddressFormDialogProps = {
   defaultName: string;
   defaultPhone: string;
   lang: Locale;
+  regions: typeof REGIONS;
   isSaving: boolean;
   onSave: (values: AddressFormValues) => Promise<void>;
 };
@@ -55,6 +57,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
   defaultName,
   defaultPhone,
   lang,
+  regions,
   isSaving,
   onSave,
 }: AddressFormDialogProps) {
@@ -74,8 +77,8 @@ const AddressFormDialog = memo(function AddressFormDialog({
       label: t('account.addresses.labelPresets.home'),
       recipientName: defaultName,
       phone: defaultPhone,
-      region: 'yerevan',
-      city: 'Երևան',
+      region: regions[0]?.id ?? 'yerevan',
+      city: '',
       address: '',
       isDefault: false,
     },
@@ -98,13 +101,13 @@ const AddressFormDialog = memo(function AddressFormDialog({
         label: t('account.addresses.labelPresets.home'),
         recipientName: defaultName,
         phone: defaultPhone,
-        region: 'yerevan',
-        city: getLocalized(REGIONS[0].name, lang),
+        region: regions[0]?.id ?? 'yerevan',
+        city: regions[0] ? getLocalized(regions[0].name, lang) : '',
         address: '',
         isDefault: false,
       });
     }
-  }, [open, editing, defaultName, defaultPhone, lang, reset, t]);
+  }, [open, editing, defaultName, defaultPhone, lang, regions, reset, t]);
 
   const currentLabel = watch('label');
 
@@ -196,7 +199,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
                 {...register('region')}
                 className="flex h-11 w-full rounded-md border border-lumex-mist bg-white px-3.5 py-2 text-small text-lumex-graphite outline-none transition-colors focus-visible:border-lumex-mint focus-visible:ring-2 focus-visible:ring-lumex-mint/30"
               >
-                {REGIONS.map((reg) => (
+                {regions.map((reg) => (
                   <option key={reg.id} value={reg.id}>
                     {getLocalized(reg.name, lang)}
                   </option>
@@ -275,6 +278,9 @@ export function AddressesPage() {
   const headingRef = useFocusHeading();
 
   const addressesQuery = useMyAddresses();
+  const { data: settings } = useStoreSettings();
+  const regions =
+    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
   const createMutation = useCreateAddress();
   const updateMutation = useUpdateAddress();
   const deleteMutation = useDeleteAddress();
@@ -377,7 +383,7 @@ export function AddressesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {addresses.map((addr) => {
-            const regionObj = REGIONS.find((r) => r.id === addr.region);
+            const regionObj = regions.find((r) => r.id === addr.region);
             return (
               <div
                 key={addr.id}
@@ -461,6 +467,7 @@ export function AddressesPage() {
         defaultName={user?.name ?? ''}
         defaultPhone={user?.phone ?? ''}
         lang={lang}
+        regions={regions}
         isSaving={createMutation.isPending || updateMutation.isPending}
         onSave={handleSave}
       />

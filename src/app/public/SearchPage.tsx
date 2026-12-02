@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -22,7 +22,6 @@ import { useUiStore } from '../../store/uiStore';
 
 export function SearchPage() {
   const { t } = useTranslation();
-  const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const prefersReduced = useLumexReducedMotion();
 
@@ -46,12 +45,15 @@ export function SearchPage() {
 
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
-  const productsQuery = useProducts({
-    page: filters.page,
-    pageSize: 24,
-    q: trimmedQuery,
-    sort: filters.sort,
-  });
+  const productsQuery = useProducts(
+    {
+      page: filters.page,
+      pageSize: 24,
+      q: trimmedQuery,
+      sort: filters.sort,
+    },
+    hasQuery,
+  );
 
   const popularCategories = (categoriesQuery.data ?? []).slice(0, 8);
   const brandsById = useMemo(() => {

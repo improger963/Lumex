@@ -118,9 +118,9 @@ export function HomeBelowFold() {
       <Section>
         <div className="mb-12 flex items-end justify-between gap-4">
           <EditorialHeader
-            eyebrow="Կատեգորիաներ"
-            title="Ընտրիր քո ուղղությունը"
-            subtitle="Պրոֆեսիոնալ գործիքներ ցանկացած շինարարական և վերանորոգման աշխատանքի համար"
+            eyebrow={t('home.categories.eyebrow')}
+            title={t('home.categories.title')}
+            subtitle={t('home.categories.subtitle')}
           />
           <Link
             to="/catalog"
@@ -188,8 +188,8 @@ export function HomeBelowFold() {
       <Section className="border-t border-lumex-mist bg-lumex-sand/40">
         <div className="mb-12 flex items-end justify-between gap-4">
           <EditorialHeader
-            eyebrow="Առաջարկվող"
-            title="Լավագույն ընտրությունը վարպետների համար"
+            eyebrow={t('home.featured.eyebrow')}
+            title={t('home.featured.title')}
           />
           <Link
             to="/catalog?sort=new"
@@ -217,8 +217,8 @@ export function HomeBelowFold() {
       <Section className="border-t border-lumex-mist">
         <div className="mb-10 flex items-end justify-between gap-4">
           <EditorialHeader
-            eyebrow="Բրենդեր"
-            title="Վստահելի ապրանքանիշեր ամբողջ աշխարհից"
+            eyebrow={t('home.brands.eyebrow')}
+            title={t('home.brands.title')}
           />
           <Link
             to="/brands"
@@ -270,8 +270,8 @@ export function HomeBelowFold() {
       <Section className="border-t border-lumex-mist bg-lumex-sand/40">
         <div className="mb-12">
           <EditorialHeader
-            eyebrow="Ինչու LUMEX"
-            title="Որակ, որ զգացվում է յուրաքանչյուր շրջադարձում"
+            eyebrow={t('home.why.eyebrow')}
+            title={t('home.why.title')}
           />
         </div>
 
@@ -311,7 +311,7 @@ export function HomeBelowFold() {
               <div className="flex items-center gap-2 text-lumex-mint">
                 <Spark size={16} />
                 <span className="text-eyebrow uppercase tracking-widest text-lumex-mint font-semibold">
-                  Արագ որոնում
+                  {t('home.ctaBanner.eyebrow')}
                 </span>
               </div>
               <h2 className="font-heading text-3xl font-bold text-white sm:text-h1">

@@ -78,13 +78,26 @@ export function CheckoutPage() {
     }
   }, [items.length, navigate, t]);
 
-  const savedDraft = typeof window !== 'undefined' ? sessionStorage.getItem(DRAFT_KEY) : null;
-  const initialDraft = savedDraft ? JSON.parse(savedDraft) : null;
+  const initialDraft = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const savedDraft = sessionStorage.getItem(DRAFT_KEY);
+    if (!savedDraft) return null;
+    try {
+      const parsed = JSON.parse(savedDraft);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      sessionStorage.removeItem(DRAFT_KEY);
+      return null;
+    }
+  }, []);
+
+  const defaultCity = lang === 'ru' ? 'Ереван' : 'Երևան';
 
   const {
     register,
     handleSubmit,
     watch,
+    getValues,
     setValue,
     trigger,
     formState: { errors },
@@ -98,7 +111,7 @@ export function CheckoutPage() {
       },
       shipping: {
         region: 'yerevan',
-        city: 'Երևան',
+        city: defaultCity,
         address: '',
         method: 'courier',
       },
@@ -112,17 +125,18 @@ export function CheckoutPage() {
 
   useEffect(() => {
     if (user) {
-      if (!watchedValues.customer?.name) {
+      const current = getValues('customer');
+      if (!current?.name) {
         setValue('customer.name', user.name);
       }
-      if (!watchedValues.customer?.phone) {
+      if (!current?.phone) {
         setValue('customer.phone', user.phone);
       }
-      if (!watchedValues.customer?.email) {
+      if (!current?.email) {
         setValue('customer.email', user.email);
       }
     }
-  }, [user, setValue]);
+  }, [user, getValues, setValue]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -149,7 +163,11 @@ export function CheckoutPage() {
           : regionObj.shippingCost;
 
   useEffect(() => {
-    if (!coupon || !productsQuery.isSuccess || subtotal <= 0) return;
+    if (!coupon || !productsQuery.isSuccess) return;
+    if (subtotal <= 0) {
+      clearCoupon();
+      return;
+    }
     let cancelled = false;
     void api
       .validateCoupon(coupon.code, subtotal)
@@ -182,7 +200,12 @@ export function CheckoutPage() {
     if (step === 1) {
       fieldsToVerify = ['customer.name', 'customer.phone', 'customer.email'];
     } else if (step === 2) {
-      fieldsToVerify = ['shipping.region', 'shipping.city', 'shipping.address', 'shipping.method'];
+      fieldsToVerify = [
+        'shipping.region',
+        'shipping.city',
+        'shipping.method',
+        ...(selectedMethod === 'courier' ? (['shipping.address'] as const) : []),
+      ];
     } else {
       fieldsToVerify = ['payment'];
     }
@@ -199,6 +222,7 @@ export function CheckoutPage() {
   };
 
   const onSubmit = async (values: OrderFormValues) => {
+    if (productsQuery.isLoading || validItems.length === 0) return;
     setSubmitting(true);
     setServerError(null);
     try {
@@ -209,7 +233,10 @@ export function CheckoutPage() {
         shipping: {
           region: values.shipping.region,
           city: values.shipping.city,
-          address: values.shipping.method === 'pickup' ? 'Ինքնաառաքում խանութից' : values.shipping.address,
+          address:
+            values.shipping.method === 'pickup'
+              ? t('checkout.delivery.pickupAddress')
+              : values.shipping.address,
           method: values.shipping.method,
         },
         payment: values.payment,
@@ -220,10 +247,13 @@ export function CheckoutPage() {
       const order = await api.createOrder(payload);
       const priceChanged = order.subtotal !== subtotal;
 
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['product'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+
       if (priceChanged) {
         toast.warning(t('checkout.errors.priceChanged'));
-        void queryClient.invalidateQueries({ queryKey: ['products'] });
-        void queryClient.invalidateQueries({ queryKey: ['product'] });
       }
       if (order.couponRejected) {
         toast.warning(t('toast.couponRejected'));
@@ -708,7 +738,11 @@ export function CheckoutPage() {
                 type="submit"
                 size="lg"
                 loading={submitting}
-                disabled={completedSteps.length < 3}
+                disabled={
+                  completedSteps.length < 3 ||
+                  productsQuery.isLoading ||
+                  validItems.length === 0
+                }
                 className="w-full bg-lumex-mint-grad text-lumex-graphite hover:shadow-card font-bold text-base h-14"
               >
                 <span>

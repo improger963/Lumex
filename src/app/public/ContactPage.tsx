@@ -101,7 +101,7 @@ export function ContactPage() {
             </div>
             <div className="space-y-1">
               <p className="text-caption font-medium text-lumex-stone">
-                {t('admin.settings.fields.hoursHy').replace(' (HY)', '')}
+                {t('pages.workingHours')}
               </p>
               <p className="text-small font-semibold text-lumex-graphite">{hours}</p>
             </div>

@@ -873,6 +873,9 @@ export const resources = {
         accountOrders: 'Իմ պատվերները',
         accountAddresses: 'Հասցեներ',
         contactTitle: 'Կապ մեզ հետ',
+        workingHours: 'Աշխատանքային ժամեր',
+        orderSeoTitle: 'Պատվեր {{id}} — LUMEX',
+        orderSeoTitleFallback: 'Պատվեր — LUMEX',
         deliveryTitle: 'Առաքման պայմաններ',
         returnsTitle: 'Վերադարձ և փոխանակում',
         privacyTitle: 'Գաղտնիության քաղաքականություն',
@@ -928,17 +931,23 @@ export const resources = {
           imageAlt: 'Պրոֆեսիոնալ շինարարական գործիքներ LUMEX',
         },
         categories: {
-          title: 'Կատեգորիաներ',
+          eyebrow: 'Կատեգորիաներ',
+          title: 'Ընտրիր քո ուղղությունը',
+          subtitle:
+            'Պրոֆեսիոնալ գործիքներ ցանկացած շինարարական և վերանորոգման աշխատանքի համար',
         },
         featured: {
-          title: 'Առաջարկվող ապրանքներ',
+          eyebrow: 'Առաջարկվող',
+          title: 'Լավագույն ընտրությունը վարպետների համար',
           viewAll: 'Տեսնել բոլորը',
         },
         brands: {
-          title: 'Բրենդեր',
+          eyebrow: 'Բրենդեր',
+          title: 'Վստահելի ապրանքանիշեր ամբողջ աշխատանքի համար',
         },
         why: {
-          title: 'Ինչու՞ ընտրել LUMEX-ը',
+          eyebrow: 'Ինչու LUMEX',
+          title: 'Որակ, որ զգացվում է յուրաքանչյուր շրջադարձում',
           items: {
             genuine: {
               title: 'Իրական ապրանքներ',
@@ -955,6 +964,7 @@ export const resources = {
           },
         },
         ctaBanner: {
+          eyebrow: 'Արագ որոնում',
           title: 'Գտիր քո գործիքը',
           subtitle:
             'Ավելի քան 300 պրոֆեսիոնալ գործիք և աքսեսուար՝ պատրաստ անմիջական առաքման։',
@@ -1938,6 +1948,9 @@ export const resources = {
         accountOrders: 'Мои заказы',
         accountAddresses: 'Адреса',
         contactTitle: 'Контакты',
+        workingHours: 'Часы работы',
+        orderSeoTitle: 'Заказ {{id}} — LUMEX',
+        orderSeoTitleFallback: 'Заказ — LUMEX',
         deliveryTitle: 'Условия доставки',
         returnsTitle: 'Возврат и обмен',
         privacyTitle: 'Политика конфиденциальности',
@@ -1992,17 +2005,23 @@ export const resources = {
           imageAlt: 'Профессиональный строительный инструмент LUMEX',
         },
         categories: {
-          title: 'Категории',
+          eyebrow: 'Категории',
+          title: 'Выберите направление',
+          subtitle:
+            'Профессиональный инструмент для любых строительных и ремонтных задач',
         },
         featured: {
-          title: 'Рекомендуемые товары',
+          eyebrow: 'Рекомендуем',
+          title: 'Лучший выбор для мастеров',
           viewAll: 'Смотреть все',
         },
         brands: {
-          title: 'Бренды',
+          eyebrow: 'Бренды',
+          title: 'Надёжные производители со всего мира',
         },
         why: {
-          title: 'Почему выбирают LUMEX',
+          eyebrow: 'Почему LUMEX',
+          title: 'Качество, которое чувствуется в каждой детали',
           items: {
             genuine: {
               title: 'Оригинальный товар',
@@ -2019,6 +2038,7 @@ export const resources = {
           },
         },
         ctaBanner: {
+          eyebrow: 'Быстрый поиск',
           title: 'Найди свой инструмент',
           subtitle:
             'Более 300 профессиональных инструментов и оснастки — готовы к быстрой отгрузке.',

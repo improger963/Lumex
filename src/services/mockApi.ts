@@ -165,21 +165,19 @@ async function requireSession() {
     useAuthStore.getState().logout();
     throw new ApiError(403, 'USER_BLOCKED', 'Account is blocked');
   }
+  const authStore = useAuthStore.getState();
+  if (authStore.role !== user.role) {
+    authStore.setAuth(stripPassword(user), session.token);
+  }
   return { db, user, session };
 }
 
-function requireRole(allowed: UserRole[]): User {
-  const { user, role } = useAuthStore.getState();
-  if (!user || !role) {
-    throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
-  }
-  if (user.blocked) {
-    throw new ApiError(403, 'USER_BLOCKED', 'Account is blocked');
-  }
-  if (!allowed.includes(role)) {
+async function requireAuthorizedSession(allowed: UserRole[]) {
+  const ctx = await requireSession();
+  if (!allowed.includes(ctx.user.role)) {
     throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions');
   }
-  return user;
+  return ctx;
 }
 
 function paginate<T>(items: T[], page = 1, pageSize = 20): Paginated<T> {
@@ -441,23 +439,36 @@ export async function createOrder(
     throw new ApiError(400, 'EMPTY_ORDER', 'Order must contain at least 1 item');
   }
 
+  const aggregatedQtyByProduct = new Map<string, number>();
+  for (const reqItem of payload.items) {
+    if (!Number.isFinite(reqItem.qty) || reqItem.qty <= 0) {
+      throw new ApiError(400, 'INVALID_QTY', 'Quantity must be positive');
+    }
+    const qty = Math.floor(reqItem.qty);
+    aggregatedQtyByProduct.set(
+      reqItem.productId,
+      (aggregatedQtyByProduct.get(reqItem.productId) ?? 0) + qty,
+    );
+  }
+
   const db = await getDb();
+  const settings = await getOrInitSettings();
+  const tx = db.transaction(['orders', 'products', 'coupons'], 'readwrite');
+  const productsStore = tx.objectStore('products');
+
   const resolvedItems: OrderItem[] = [];
   const productsToUpdate: Product[] = [];
 
-  for (const reqItem of payload.items) {
-    if (reqItem.qty <= 0) {
-      throw new ApiError(400, 'INVALID_QTY', 'Quantity must be positive');
-    }
-    const product = await db.get('products', reqItem.productId);
+  for (const [productId, totalQty] of aggregatedQtyByProduct.entries()) {
+    const product = await productsStore.get(productId);
     if (!product || !product.active) {
       throw new ApiError(
         400,
         'PRODUCT_UNAVAILABLE',
-        `Product ${reqItem.productId} is unavailable`,
+        `Product ${productId} is unavailable`,
       );
     }
-    if (product.stock < reqItem.qty) {
+    if (product.stock < totalQty) {
       throw new ApiError(
         409,
         'OUT_OF_STOCK',
@@ -471,11 +482,11 @@ export async function createOrder(
       productId: product.id,
       name: product.name,
       price: resolvedProduct.price,
-      qty: reqItem.qty,
+      qty: totalQty,
     });
     productsToUpdate.push({
       ...product,
-      stock: product.stock - reqItem.qty,
+      stock: product.stock - totalQty,
     });
   }
 
@@ -484,7 +495,6 @@ export async function createOrder(
     0,
   );
 
-  const settings = await getOrInitSettings();
   const regionObj = settings.regions.find((r) => r.id === payload.shipping.region);
   const shippingCost =
     payload.shipping.method === 'pickup'
@@ -501,9 +511,16 @@ export async function createOrder(
 
   if (payload.couponCode?.trim()) {
     const code = payload.couponCode.trim().toUpperCase();
-    const validation = await validateCoupon(code, subtotal);
-    if (validation.valid && validation.discount !== undefined) {
-      discount = validation.discount;
+    const coupon = await tx.objectStore('coupons').index('by-code').get(code);
+    const couponValid =
+      Boolean(coupon && coupon.active) &&
+      !(coupon?.expiresAt && new Date(coupon.expiresAt).getTime() <= Date.now()) &&
+      !(coupon?.minSubtotal && subtotal < coupon.minSubtotal);
+    if (coupon && couponValid) {
+      discount =
+        coupon.type === 'percent'
+          ? Math.round((subtotal * coupon.value) / 100)
+          : Math.min(subtotal, coupon.value);
       appliedCoupon = code;
     } else {
       couponRejected = true;
@@ -511,7 +528,7 @@ export async function createOrder(
   }
 
   const total = Math.max(0, subtotal - discount + shippingCost);
-  const existingOrderKeys = await db.getAllKeys('orders');
+  const existingOrderKeys = await tx.objectStore('orders').getAllKeys();
   let maxOrderNum = 10000;
   for (const key of existingOrderKeys) {
     const match = /^ORD-(\d+)$/.exec(String(key));
@@ -553,10 +570,9 @@ export async function createOrder(
     note: payload.note?.trim() || undefined,
   };
 
-  const tx = db.transaction(['orders', 'products'], 'readwrite');
   await tx.objectStore('orders').put(order);
   for (const updatedProduct of productsToUpdate) {
-    await tx.objectStore('products').put(updatedProduct);
+    await productsStore.put(updatedProduct);
   }
   await tx.done;
 
@@ -566,7 +582,7 @@ export async function createOrder(
 /**
  * Retrieves an order by ID and phone verification.
  * Verification rule: matches if the normalized full phone matches OR
- * if at least 4 digits are provided and the stored phone ends with those 4 digits.
+ * if a 4-digit suffix lookup matches the end of the stored phone.
  */
 export async function getOrder(orderId: string, phone: string): Promise<Order> {
   await simulateNetwork();
@@ -581,8 +597,7 @@ export async function getOrder(orderId: string, phone: string): Promise<Order> {
 
   const exactMatch = inputDigits.length > 0 && storedDigits === inputDigits;
   const last4Match =
-    inputDigits.length >= 4 &&
-    storedDigits.endsWith(inputDigits.slice(-4));
+    inputDigits.length === 4 && storedDigits.endsWith(inputDigits);
 
   if (!exactMatch && !last4Match) {
     throw new ApiError(403, 'PHONE_MISMATCH', 'Phone number does not match order');
@@ -1014,8 +1029,16 @@ async function getOrInitSettings(): Promise<StoreSettings> {
 export async function adminGetSettings(): Promise<StoreSettings> {
   await simulateNetwork(false);
   const settings = await getOrInitSettings();
-  const { role } = useAuthStore.getState();
-  if (role === 'admin' || role === 'manager') {
+  let isStaff = false;
+  if (useAuthStore.getState().token) {
+    try {
+      const { user } = await requireSession();
+      isStaff = user.role === 'admin' || user.role === 'manager';
+    } catch {
+      isStaff = false;
+    }
+  }
+  if (isStaff) {
     return settings;
   }
   const { defaultMarkupPercent: _ignored, ...publicSettings } = settings;
@@ -1026,8 +1049,7 @@ export async function adminUpdateSettings(
   payload: StoreSettings,
 ): Promise<StoreSettings> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin']);
+  await requireAuthorizedSession(['admin']);
   if (
     payload.defaultMarkupPercent !== undefined &&
     (!Number.isFinite(payload.defaultMarkupPercent) ||
@@ -1064,8 +1086,7 @@ export async function adminGetProducts(
   params: GetProductsParams = {},
 ): Promise<Paginated<AdminProduct>> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const all = await db.getAll('products');
   const nowMs = Date.now();
@@ -1087,8 +1108,7 @@ export async function adminGetProducts(
 
 export async function adminGetProduct(id: string): Promise<AdminProduct> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const product = await db.get('products', id);
   if (!product) {
@@ -1173,8 +1193,7 @@ export async function adminCreateProduct(
   payload: ProductPayload,
 ): Promise<AdminProduct> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
 
   if (
     'cost' in payload &&
@@ -1355,8 +1374,7 @@ export async function adminUpdateProduct(
   payload: Partial<ProductPayload>,
 ): Promise<AdminProduct> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('products', id);
   if (!existing) {
@@ -1503,8 +1521,7 @@ export async function adminUpdateProduct(
 
 export async function adminDeleteProduct(id: string): Promise<void> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('products', id);
   if (!existing) {
@@ -1515,8 +1532,7 @@ export async function adminDeleteProduct(id: string): Promise<void> {
 
 export async function adminToggleProduct(id: string): Promise<AdminProduct> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('products', id);
   if (!existing) {
@@ -1532,8 +1548,7 @@ export async function adminBulkToggleProducts(
   active: boolean,
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
@@ -1554,8 +1569,7 @@ export async function adminBulkUpdateMarkup(
   markupPercent: number,
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
 
   if (
     typeof markupPercent !== 'number' ||
@@ -1617,8 +1631,7 @@ export async function adminBulkUpdateMarkup(
 
 export async function adminBulkDeleteProducts(ids: string[]): Promise<void> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const tx = db.transaction('products', 'readwrite');
   for (const id of ids) {
@@ -1640,8 +1653,7 @@ export async function adminGetDiscounts(
   params: AdminDiscountsParams = {},
 ): Promise<Paginated<AdminProduct>> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const all = await db.getAll('products');
   const nowMs = Date.now();
@@ -1710,8 +1722,7 @@ export async function adminBulkToggleDiscount(
   active: boolean,
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
@@ -1748,8 +1759,7 @@ export async function adminBulkDeleteDiscount(
   ids: string[],
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
@@ -1777,8 +1787,7 @@ export async function adminBulkDeleteDiscount(
 
 export async function adminGetOrderProductIds(): Promise<string[]> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const orders = await db.getAll('orders');
   const set = new Set<string>();
@@ -1796,8 +1805,7 @@ export async function adminCreateCategory(
   payload: CategoryPayload,
 ): Promise<Category> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const cleanSlug = payload.slug.trim().toLowerCase();
   const existing = await db.getFromIndex('categories', 'by-slug', cleanSlug);
@@ -1832,8 +1840,7 @@ export async function adminUpdateCategory(
   payload: Partial<CategoryPayload>,
 ): Promise<Category> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('categories', id);
   if (!existing) {
@@ -1878,8 +1885,7 @@ export async function adminUpdateCategory(
 
 export async function adminDeleteCategory(id: string): Promise<void> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('categories', id);
   if (!existing) {
@@ -1904,8 +1910,7 @@ export async function adminReorderCategories(
   orderedIds: string[],
 ): Promise<Category[]> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const tx = db.transaction('categories', 'readwrite');
   for (const [idx, id] of orderedIds.entries()) {
@@ -1923,8 +1928,7 @@ export async function adminReorderCategories(
 
 export async function adminCreateBrand(payload: BrandPayload): Promise<Brand> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const cleanSlug = payload.slug.trim().toLowerCase();
   const existing = await db.getFromIndex('brands', 'by-slug', cleanSlug);
@@ -1946,8 +1950,7 @@ export async function adminUpdateBrand(
   payload: Partial<BrandPayload>,
 ): Promise<Brand> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('brands', id);
   if (!existing) {
@@ -1974,8 +1977,7 @@ export async function adminUpdateBrand(
 
 export async function adminDeleteBrand(id: string): Promise<void> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('brands', id);
   if (!existing) {
@@ -1998,8 +2000,7 @@ export async function adminGetOrders(
   params: AdminOrdersParams = {},
 ): Promise<Paginated<Order>> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const all = await db.getAll('orders');
   const q = params.q?.trim().toLowerCase();
@@ -2075,8 +2076,7 @@ export async function adminGetOrders(
 
 export async function adminGetOrder(id: string): Promise<Order> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const order = await db.get('orders', id);
   if (!order) {
@@ -2091,8 +2091,7 @@ export async function adminUpdateOrderStatus(
   note?: string,
 ): Promise<Order> {
   await simulateNetwork(false);
-  const { db, user } = await requireSession();
-  requireRole(['admin', 'manager']);
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const order = await db.get('orders', id);
   if (!order) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
@@ -2151,8 +2150,7 @@ export async function adminUpdateOrderNote(
   note: string,
 ): Promise<Order> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const order = await db.get('orders', id);
   if (!order) {
@@ -2168,8 +2166,7 @@ export async function adminUpdateOrderNote(
 
 export async function adminCancelOrder(id: string): Promise<Order> {
   await simulateNetwork(false);
-  const { db, user } = await requireSession();
-  requireRole(['admin', 'manager']);
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const order = await db.get('orders', id);
   if (!order) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
@@ -2210,8 +2207,7 @@ export async function adminBulkUpdateOrderStatus(
   status: OrderStatus,
 ): Promise<Order[]> {
   await simulateNetwork(false);
-  const { db, user } = await requireSession();
-  requireRole(['admin', 'manager']);
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
 
   const orders: Order[] = [];
   for (const id of ids) {
@@ -2267,8 +2263,7 @@ export async function adminGetUsers(
   params: AdminUsersParams = {},
 ): Promise<Paginated<User>> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin']);
+  await requireAuthorizedSession(['admin']);
   const db = await getDb();
   const all = await db.getAll('users');
   const q = params.q?.trim().toLowerCase();
@@ -2295,8 +2290,7 @@ export async function adminGetUsers(
 
 export async function adminGetUserOrderCounts(): Promise<Record<string, number>> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin']);
+  await requireAuthorizedSession(['admin']);
   const db = await getDb();
   const [users, orders] = await Promise.all([
     db.getAll('users'),
@@ -2314,8 +2308,7 @@ export async function adminUpdateUserRole(
   role: UserRole,
 ): Promise<User> {
   await simulateNetwork(false);
-  const { db, user: currentUser } = await requireSession();
-  requireRole(['admin']);
+  const { db, user: currentUser } = await requireAuthorizedSession(['admin']);
 
   if (id === currentUser.id) {
     throw new ApiError(400, 'SELF_ACTION', 'Cannot change your own role');
@@ -2346,8 +2339,7 @@ export async function adminToggleUserBlock(
   blocked: boolean,
 ): Promise<User> {
   await simulateNetwork(false);
-  const { db, user: currentUser } = await requireSession();
-  requireRole(['admin']);
+  const { db, user: currentUser } = await requireAuthorizedSession(['admin']);
 
   if (id === currentUser.id) {
     throw new ApiError(400, 'SELF_ACTION', 'Cannot block yourself');
@@ -2385,8 +2377,7 @@ export async function adminToggleUserBlock(
 
 export async function adminDeleteUser(id: string): Promise<void> {
   await simulateNetwork(false);
-  const { db, user: currentUser } = await requireSession();
-  requireRole(['admin']);
+  const { db, user: currentUser } = await requireAuthorizedSession(['admin']);
 
   if (id === currentUser.id) {
     throw new ApiError(400, 'SELF_ACTION', 'Cannot delete yourself');
@@ -2427,16 +2418,14 @@ export async function adminDeleteUser(id: string): Promise<void> {
 
 export async function adminGetCoupons(): Promise<Coupon[]> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   return db.getAll('coupons');
 }
 
 export async function adminGetCouponUsage(): Promise<Record<string, number>> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const orders = await db.getAll('orders');
   const counts: Record<string, number> = {};
@@ -2453,8 +2442,7 @@ export async function adminCreateCoupon(
   payload: CouponPayload,
 ): Promise<Coupon> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const code = payload.code.trim().toUpperCase();
   const existing = await db.getFromIndex('coupons', 'by-code', code);
@@ -2464,7 +2452,7 @@ export async function adminCreateCoupon(
   const coupon: Coupon = {
     ...payload,
     code,
-    id: `cpn-${Date.now()}`,
+    id: `cpn-${Date.now()}-${generateSalt().slice(0, 4)}`,
   };
   await db.put('coupons', coupon);
   return coupon;
@@ -2475,8 +2463,7 @@ export async function adminUpdateCoupon(
   payload: Partial<CouponPayload>,
 ): Promise<Coupon> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const existing = await db.get('coupons', id);
   if (!existing) {
@@ -2503,8 +2490,7 @@ export async function adminUpdateCoupon(
 
 export async function adminDeleteCoupon(id: string): Promise<void> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   await db.delete('coupons', id);
 }
@@ -2513,8 +2499,7 @@ export async function adminDeleteCoupon(id: string): Promise<void> {
 
 export async function adminGetStats(): Promise<AdminStats> {
   await simulateNetwork(false);
-  await requireSession();
-  requireRole(['admin', 'manager']);
+  await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const [orders, products, users] = await Promise.all([
     db.getAll('orders'),

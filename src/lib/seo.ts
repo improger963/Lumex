@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import defaultOgHeroImg from '../assets/images/hero_lumex_tools_1796067151938.jpg';
 
 export type RobotsDirective = 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
 
@@ -231,13 +232,16 @@ export function usePageSeo({
     }
 
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const resolvedOgImage = ogImage
-      ? ogImage.startsWith('http')
-        ? ogImage
-        : `${origin}${ogImage}`
+    const fallbackOgImg = defaultOgHeroImg.startsWith('http')
+      ? defaultOgHeroImg
       : origin
-        ? `${origin}/src/assets/images/hero_lumex_tools_1796067151938.jpg`
+        ? `${origin}${defaultOgHeroImg.startsWith('/') ? defaultOgHeroImg : `/${defaultOgHeroImg}`}`
         : undefined;
+    const resolvedOgImage = ogImage
+      ? ogImage.startsWith('http') || ogImage.startsWith('data:')
+        ? ogImage
+        : `${origin}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`
+      : fallbackOgImg;
 
     upsertMeta('property', 'og:site_name', 'LUMEX');
     upsertMeta('property', 'og:type', ogType);

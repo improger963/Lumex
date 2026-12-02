@@ -58,6 +58,12 @@ export function ProductPage() {
   const product = productQuery.data;
   const relatedQuery = useRelatedProducts(product?.id ?? '', 4);
 
+  useEffect(() => {
+    if (product) {
+      setQty((prev) => Math.min(prev, Math.max(1, product.stock)));
+    }
+  }, [product?.stock]);
+
   const categories = categoriesQuery.data ?? [];
   const brands = brandsQuery.data ?? [];
 

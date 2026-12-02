@@ -28,6 +28,7 @@ import { Skeleton } from '../../../components/ui/skeleton';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useCancelMyOrder, useMyOrder } from '../../../hooks/useOrders';
 import { useProductsByIds } from '../../../hooks/useProducts';
+import { useStoreSettings } from '../../../hooks/useStoreSettings';
 import {
   PAYMENT_METHODS,
   REGIONS,
@@ -51,6 +52,9 @@ export function OrderDetailPage() {
 
   const orderQuery = useMyOrder(id);
   const cancelMutation = useCancelMyOrder();
+  const { data: settings } = useStoreSettings();
+  const regions =
+    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
   const orderProductIds = useMemo(
     () => (orderQuery.data?.items ?? []).map((i) => i.productId),
     [orderQuery.data],
@@ -180,7 +184,7 @@ export function OrderDetailPage() {
     );
   }
 
-  const regionObj = REGIONS.find((r) => r.id === order.shipping.region);
+  const regionObj = regions.find((r) => r.id === order.shipping.region);
   const shippingMethodObj = SHIPPING_METHODS.find(
     (m) => m.id === order.shipping.method,
   );

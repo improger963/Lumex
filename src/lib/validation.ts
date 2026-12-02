@@ -238,27 +238,37 @@ export const settingsFormSchema = z.object({
     .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
 });
 
-export const orderFormSchema = z.object({
-  customer: z.object({
-    name: z.string().trim().min(2, { message: 'validation.required' }),
-    phone: phoneSchema,
-    email: z
-      .string()
-      .trim()
-      .email({ message: 'validation.emailInvalid' })
-      .optional()
-      .or(z.literal('')),
-  }),
-  shipping: z.object({
-    region: z.string().min(1, { message: 'validation.required' }),
-    city: z.string().trim().min(2, { message: 'validation.required' }),
-    address: z.string().trim().min(4, { message: 'validation.required' }),
-    method: z.enum(['courier', 'pickup']),
-  }),
-  payment: z.enum(['cash_on_delivery', 'bank_transfer']),
-  couponCode: z.string().trim().optional(),
-  note: z.string().trim().max(500).optional(),
-});
+export const orderFormSchema = z
+  .object({
+    customer: z.object({
+      name: z.string().trim().min(2, { message: 'validation.required' }),
+      phone: phoneSchema,
+      email: z
+        .string()
+        .trim()
+        .email({ message: 'validation.emailInvalid' })
+        .optional()
+        .or(z.literal('')),
+    }),
+    shipping: z.object({
+      region: z.string().min(1, { message: 'validation.required' }),
+      city: z.string().trim().min(2, { message: 'validation.required' }),
+      address: z.string().trim(),
+      method: z.enum(['courier', 'pickup']),
+    }),
+    payment: z.enum(['cash_on_delivery', 'bank_transfer']),
+    couponCode: z.string().trim().optional(),
+    note: z.string().trim().max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.shipping.method === 'courier' && data.shipping.address.length < 4) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['shipping', 'address'],
+        message: 'validation.required',
+      });
+    }
+  });
 
 export const loginFormSchema = z.object({
   email: emailSchema,

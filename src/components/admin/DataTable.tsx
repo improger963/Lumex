@@ -249,7 +249,7 @@ export function DataTable<TData>({
                 className={cn(
                   'transition-colors even:bg-lumex-sand/25 hover:bg-lumex-mint-soft/30',
                   row.getIsSelected() && 'bg-lumex-mint-soft/45',
-                  onRowClick && 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-lumex-mint',
+                  onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint-deep',
                 )}
               >
                 {row.getVisibleCells().map((cell) => {

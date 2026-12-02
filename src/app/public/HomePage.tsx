@@ -126,7 +126,7 @@ export function HomePage() {
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 right-[-10%] h-[520px] w-[520px] rounded-full bg-lumex-mint-soft/45 blur-3xl"
         />
-        <div className="relative z-20 mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 lg:py-24">
+        <div className="relative z-20 mx-auto w-full max-w-[1320px] px-4 py-16 sm:px-6 lg:py-24">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
             <motion.div
               variants={heroVariants}
@@ -183,7 +183,7 @@ export function HomePage() {
                 ref={heroParallaxRef}
                 className="lumex-mask-lg border border-lumex-mist/90 bg-white p-2.5 shadow-float will-change-transform"
               >
-                <div className="overflow-hidden rounded-[28px] bg-lumex-sand">
+                <div className="overflow-hidden rounded-2xl bg-lumex-sand">
                   <LumexImage
                     src={HERO_IMAGE_SRC}
                     alt={t('home.hero.imageAlt')}
@@ -210,7 +210,7 @@ export function HomePage() {
               ? undefined
               : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }
           }
-          className="absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 rounded-sm p-2 text-lumex-stone transition-colors hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint sm:flex"
+          className="absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 rounded-sm p-2 text-lumex-stone transition-colors hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep sm:flex"
         >
           <span className="h-6 w-px bg-gradient-to-b from-lumex-silver to-lumex-mint" />
           <ChevronDown className="size-3.5 text-lumex-mint-deep" />

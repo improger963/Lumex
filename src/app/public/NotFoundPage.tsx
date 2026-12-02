@@ -44,33 +44,32 @@ export function NotFoundPage() {
             width="208"
             height="124"
             rx="20"
-            fill="#F4F1EC"
-            stroke="#E8E4DD"
+            className="fill-lumex-sand stroke-lumex-mist"
             strokeWidth="1.5"
           />
           {/* Mint light ray cone */}
           <path
             d="M120 26L68 134H172L120 26Z"
-            fill="#E8F1E8"
+            className="fill-lumex-mint-soft"
             opacity="0.9"
           />
           {/* Light spark */}
           <path
             d="M120 18L124.2 29.8L136 34L124.2 38.2L120 50L115.8 38.2L104 34L115.8 29.8L120 18Z"
-            fill="#6BAF6B"
+            className="fill-lumex-mint"
           />
           {/* Wrench silhouette inside beam */}
           <g transform="translate(88, 62)">
             <path
               d="M52.5 11.2a13 13 0 0 0-17.2 17.2L13.6 50.1a4.5 4.5 0 0 0 6.4 6.4l21.7-21.7a13 13 0 0 0 17.2-17.2l-6.8 6.8-6.4-6.4 6.8-6.8Z"
-              fill="#1F1F1D"
+              className="fill-lumex-graphite"
             />
-            <circle cx="17.5" cy="52.6" r="2.2" fill="#6BAF6B" />
+            <circle cx="17.5" cy="52.6" r="2.2" className="fill-lumex-mint" />
           </g>
           {/* Subtle grid/ruler tick marks */}
           <path
             d="M44 134H196"
-            stroke="#A8A8A2"
+            className="stroke-lumex-silver"
             strokeWidth="1.5"
             strokeLinecap="round"
           />

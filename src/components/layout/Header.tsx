@@ -110,14 +110,14 @@ export function Header() {
   return (
     <header
       className={cn(
-        'no-print sticky top-0 z-40 border-b border-lumex-mist/85 bg-lumex-white/88 backdrop-blur-xl transition-all duration-200',
-        scrolled && 'bg-lumex-white/96 shadow-[0_8px_24px_-12px_rgba(21,21,19,0.12)]',
+        'no-print sticky top-0 z-40 border-b border-lumex-mist/85 bg-lumex-white/90 backdrop-blur-xl transition-all duration-200',
+        scrolled && 'bg-lumex-white/95 shadow-card',
       )}
     >
-      <div className="mx-auto flex h-[74px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8">
+      <div className="mx-auto flex h-[74px] max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8">
         <Link
           to="/"
-          className="flex items-center shrink-0 transition-opacity duration-200 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint rounded-sm"
+          className="flex items-center shrink-0 transition-opacity duration-200 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep rounded-sm"
         >
           <Logo size="md" />
         </Link>

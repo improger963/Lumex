@@ -31,7 +31,7 @@ export function Footer() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-lumex-brass/50 to-transparent"
       />
-      <div className="relative z-20 mx-auto max-w-[1280px] px-4 py-16 sm:px-6 lg:py-20">
+      <div className="relative z-20 mx-auto max-w-[1320px] px-4 py-16 sm:px-6 lg:py-20">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-4 lg:pr-8">
             <div className="flex items-center gap-2.5">

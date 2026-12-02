@@ -166,7 +166,7 @@ export function HomeBelowFold() {
                         className="h-full w-full"
                         imgClassName="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:scale-105 motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#121210]/90 via-[#121210]/25 to-transparent transition-opacity duration-300" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-lumex-graphite/90 via-lumex-graphite/30 to-transparent transition-opacity duration-300" />
                       <span
                         aria-hidden="true"
                         className="absolute top-3.5 left-4 font-mono text-[11px] font-medium tracking-[0.14em] text-white/75"
@@ -261,7 +261,7 @@ export function HomeBelowFold() {
                   }
                 }}
                 draggable={false}
-                className="group/brand flex min-w-[184px] shrink-0 snap-start items-center justify-center rounded-lg border border-lumex-mist/90 bg-white px-7 py-5 lumex-specular transition-all duration-200 hover:border-lumex-graphite/35 hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                className="group/brand flex min-w-[184px] shrink-0 snap-start items-center justify-center rounded-lg border border-lumex-mist/90 bg-white px-7 py-5 lumex-specular transition-all duration-200 hover:border-lumex-graphite/35 hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
               >
                 <span className="relative font-heading text-sm font-bold tracking-[0.12em] uppercase text-lumex-graphite whitespace-nowrap">
                   {brand.name}

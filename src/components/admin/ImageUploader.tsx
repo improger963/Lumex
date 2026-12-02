@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2, Upload } from 'lucide-r
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { cn } from '../../lib/utils';
+import { LumexImage } from '../common/LumexImage';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -200,10 +201,12 @@ export function ImageUploader({
               )}
             >
               <div className="aspect-square w-full bg-lumex-sand">
-                <img
+                <LumexImage
                   src={src}
                   alt={`#${idx + 1}`}
-                  className="size-full object-cover"
+                  width={400}
+                  height={400}
+                  className="size-full"
                 />
               </div>
 

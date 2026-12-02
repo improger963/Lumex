@@ -425,7 +425,7 @@ export function DiscountsPage() {
           value={typeParam}
           onChange={(e) => updateParam('type', e.target.value)}
           aria-label={t('admin.discounts.filters.type')}
-          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-2"
+          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-2"
         >
           <option value="all">{t('admin.discounts.filters.typeAll')}</option>
           <option value="percent">{t('discount.percent')}</option>
@@ -436,7 +436,7 @@ export function DiscountsPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.discounts.filters.status')}
-          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-2"
+          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-2"
         >
           <option value="all">{t('admin.discounts.filters.statusAll')}</option>
           <option value="active">{t('admin.discounts.status.active')}</option>

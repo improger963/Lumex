@@ -250,20 +250,20 @@ export function DashboardPage() {
                   >
                     <defs>
                       <linearGradient id="lumexRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#63A668" stopOpacity={0.32} />
-                        <stop offset="95%" stopColor="#63A668" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor="var(--lumex-mint)" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="var(--lumex-mint)" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
-                      stroke="#E3DFD6"
+                      stroke="var(--lumex-mist)"
                       strokeDasharray="3 3"
                       vertical={false}
                     />
                     <XAxis
                       dataKey="date"
                       tickFormatter={(val: string) => val.slice(5)}
-                      tick={{ fill: '#5E5E57', fontSize: 11 }}
-                      axisLine={{ stroke: '#E3DFD6' }}
+                      tick={{ fill: 'var(--lumex-stone)', fontSize: 11 }}
+                      axisLine={{ stroke: 'var(--lumex-mist)' }}
                       tickLine={false}
                       minTickGap={24}
                     />
@@ -271,17 +271,17 @@ export function DashboardPage() {
                       tickFormatter={(val: number) =>
                         val >= 1000 ? `${Math.round(val / 1000)}k` : String(val)
                       }
-                      tick={{ fill: '#5E5E57', fontSize: 11 }}
+                      tick={{ fill: 'var(--lumex-stone)', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                       width={44}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#FFFFFF',
-                        borderColor: '#E3DFD6',
-                        borderRadius: '10px',
-                        boxShadow: '0 8px 24px -6px rgba(21, 21, 19, 0.12)',
+                        backgroundColor: 'var(--card)',
+                        borderColor: 'var(--lumex-mist)',
+                        borderRadius: 'var(--radius-md)',
+                        boxShadow: 'var(--shadow-card)',
                         fontSize: '12px',
                       }}
                       formatter={(val) => [
@@ -293,7 +293,7 @@ export function DashboardPage() {
                     <Area
                       type="monotone"
                       dataKey="revenue"
-                      stroke="#2D6332"
+                      stroke="var(--lumex-mint-deep)"
                       strokeWidth={2}
                       fillOpacity={1}
                       fill="url(#lumexRevenueFill)"
@@ -348,7 +348,7 @@ export function DashboardPage() {
                             navigate(`/admin/orders/${order.id}`);
                           }
                         }}
-                        className="cursor-pointer transition-colors hover:bg-lumex-mint-soft/30 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-lumex-mint"
+                        className="cursor-pointer transition-colors hover:bg-lumex-mint-soft/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint-deep"
                       >
                         <td className="px-4 py-2.5">
                           <p className="font-mono text-caption font-semibold text-lumex-graphite">

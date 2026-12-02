@@ -225,7 +225,7 @@ export function ProductPage() {
         <Breadcrumbs items={breadcrumbItems} />
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-6 lg:sticky lg:top-24 lg:self-start">
             <ProductGallery images={product.images} productName={productName} />
           </div>
 
@@ -236,7 +236,7 @@ export function ProductPage() {
                 {brand && (
                   <Link
                     to={`/brand/${brand.slug}`}
-                    className="inline-block rounded-sm text-eyebrow uppercase text-lumex-mint-deep underline decoration-lumex-mint/70 underline-offset-4 hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                    className="inline-block rounded-sm text-eyebrow uppercase text-lumex-mint-deep underline decoration-lumex-mint/70 underline-offset-4 hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
                   >
                     {brand.name}
                   </Link>
@@ -294,7 +294,7 @@ export function ProductPage() {
                       disabled={isOutOfStock || qty <= 1}
                       onClick={() => setQty((prev) => Math.max(1, prev - 1))}
                       aria-label={t('product.decreaseQty')}
-                      className="inline-flex h-full w-10 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                      className="inline-flex h-full w-11 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
                     >
                       <Minus className="size-4" aria-hidden="true" />
                     </button>
@@ -311,7 +311,7 @@ export function ProductPage() {
                         setQty((prev) => Math.min(maxStock, prev + 1))
                       }
                       aria-label={t('product.increaseQty')}
-                      className="inline-flex h-full w-10 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+                      className="inline-flex h-full w-11 items-center justify-center text-lumex-graphite transition-colors hover:bg-lumex-sand disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
                     >
                       <Plus className="size-4" aria-hidden="true" />
                     </button>

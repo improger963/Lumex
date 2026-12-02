@@ -17,7 +17,7 @@ export const Section: React.FC<SectionProps> = ({
       className={cn('py-24 md:py-32', className)}
       {...props}
     >
-      <div className={cn('mx-auto max-w-[1280px] px-4 sm:px-6', containerClassName)}>
+      <div className={cn('mx-auto max-w-[1320px] px-4 sm:px-6', containerClassName)}>
         {children}
       </div>
     </section>

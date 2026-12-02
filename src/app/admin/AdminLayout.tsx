@@ -91,7 +91,7 @@ export function AdminLayout() {
     <div className="flex min-h-screen bg-lumex-white text-lumex-graphite">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-lumex-mint focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-lumex-graphite focus:shadow-card focus:outline-none focus:ring-2 focus:ring-lumex-graphite"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-lumex-graphite focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
       >
         {t('accessibility.skipToContent')}
       </a>

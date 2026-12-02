@@ -23,9 +23,13 @@
   --color-lumex-mint-deep: var(--lumex-mint-deep);
   --color-lumex-brass: var(--lumex-brass);
   --color-lumex-success: var(--lumex-success);
+  --color-lumex-success-text: var(--lumex-success-text);
   --color-lumex-warning: var(--lumex-warning);
+  --color-lumex-warning-text: var(--lumex-warning-text);
   --color-lumex-error: var(--lumex-error);
+  --color-lumex-error-text: var(--lumex-error-text);
   --color-lumex-info: var(--lumex-info);
+  --color-lumex-info-text: var(--lumex-info-text);
 
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -66,64 +70,70 @@
   --radius-2xl: 28px;
   --radius-pill: 999px;
 
-  --shadow-soft: 0 1px 2px rgba(21, 21, 19, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  --shadow-card: 0 8px 24px -6px rgba(21, 21, 19, 0.06), 0 1px 3px rgba(21, 21, 19, 0.04);
-  --shadow-hover: 0 18px 40px -10px rgba(21, 21, 19, 0.12), 0 2px 6px rgba(21, 21, 19, 0.05);
-  --shadow-float: 0 28px 60px -12px rgba(21, 21, 19, 0.18);
+  --shadow-soft: 0 1px 2px rgba(18, 18, 16, 0.04);
+  --shadow-card: 0 8px 24px -6px rgba(18, 18, 16, 0.07), 0 1px 3px rgba(18, 18, 16, 0.04);
+  --shadow-hover: 0 20px 44px -10px rgba(18, 18, 16, 0.14), 0 2px 6px rgba(18, 18, 16, 0.05);
+  --shadow-float: 0 20px 44px -10px rgba(18, 18, 16, 0.14), 0 2px 6px rgba(18, 18, 16, 0.05);
 }
 
 :root {
-  --lumex-white: #FAF9F6;
-  --lumex-sand: #F2EFE8;
-  --lumex-mist: #E3DFD6;
-  --lumex-graphite: #151513;
-  --lumex-stone: #5E5E57;
-  --lumex-silver: #9A9A91;
-  --lumex-mint: #63A668;
-  --lumex-mint-hover: #4F8F54;
+  --lumex-white: #FAF9F5;
+  --lumex-sand: #F1EFE7;
+  --lumex-mist: #E2DED4;
+  --lumex-graphite: #121210;
+  --lumex-stone: #595952;
+  --lumex-silver: #8E8E85;
+  --lumex-mint: #5B9E62;
+  --lumex-mint-hover: #48864E;
   --lumex-mint-soft: #E3EFE4;
-  --lumex-mint-deep: #2D6332;
-  --lumex-brass: #B89B64;
-  --lumex-success: #3F8E63;
-  --lumex-warning: #C97214;
-  --lumex-error: #B83D32;
-  --lumex-info: #367494;
+  --lumex-mint-deep: #24592B;
+  --lumex-brass: #A68B55;
+  --lumex-success: #337D53;
+  --lumex-success-text: #1F5436;
+  --lumex-warning: #B86A11;
+  --lumex-warning-text: #7C4306;
+  --lumex-error: #B3382D;
+  --lumex-error-text: #83241B;
+  --lumex-info: #2E6A87;
+  --lumex-info-text: #1E4B63;
 
-  --background: #FAF9F6;
-  --foreground: #151513;
+  --lumex-container: 1320px;
+
+  --background: #FAF9F5;
+  --foreground: #121210;
   --card: #FFFFFF;
-  --card-foreground: #151513;
+  --card-foreground: #121210;
   --popover: #FFFFFF;
-  --popover-foreground: #151513;
-  --primary: #63A668;
-  --primary-foreground: #151513;
-  --secondary: #F2EFE8;
-  --secondary-foreground: #151513;
-  --muted: #F2EFE8;
-  --muted-foreground: #5E5E57;
+  --popover-foreground: #121210;
+  --primary: #5B9E62;
+  --primary-foreground: #121210;
+  --secondary: #F1EFE7;
+  --secondary-foreground: #121210;
+  --muted: #F1EFE7;
+  --muted-foreground: #595952;
   --accent: #E3EFE4;
-  --accent-foreground: #151513;
-  --destructive: #B83D32;
-  --border: #E3DFD6;
-  --input: #E3DFD6;
-  --ring: #63A668;
+  --accent-foreground: #121210;
+  --destructive: #B3382D;
+  --border: #E2DED4;
+  --input: #E2DED4;
+  --ring: #24592B;
 
-  --chart-1: #63A668;
-  --chart-2: #151513;
-  --chart-3: #5E5E57;
-  --chart-4: #9A9A91;
-  --chart-5: #E3DFD6;
+  --chart-1: #5B9E62;
+  --chart-2: #121210;
+  --chart-3: #595952;
+  --chart-4: #8E8E85;
+  --chart-5: #E2DED4;
 
   --radius: 14px;
 
   --sidebar: #FFFFFF;
-  --sidebar-foreground: #151513;
-  --sidebar-primary: #63A668;
-  --sidebar-primary-foreground: #151513;
+  --sidebar-foreground: #121210;
+  --sidebar-primary: #5B9E62;
+  --sidebar-primary-foreground: #121210;
   --sidebar-accent: #E3EFE4;
-  --sidebar-accent-foreground: #151513;
-  --sidebar-border: #E3DFD6;
-  --sidebar-ring: #63A668;
+  --sidebar-accent-foreground: #121210;
+  --sidebar-border: #E2DED4;
+  --sidebar-ring: #24592B;
 }
 
 @keyframes lumex-shimmer {
@@ -137,7 +147,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring/60;
   }
   html {
     font-family: var(--font-sans);
@@ -147,7 +157,7 @@
     overflow-x: clip;
     overscroll-behavior-x: none;
     scrollbar-width: thin;
-    scrollbar-color: rgba(154, 154, 145, 0.5) transparent;
+    scrollbar-color: rgba(142, 142, 133, 0.5) transparent;
   }
   body {
     @apply bg-lumex-white text-lumex-graphite antialiased;
@@ -157,9 +167,14 @@
     overscroll-behavior-x: none;
     font-feature-settings: "ss01" on, "cv02" on;
   }
-  h1, h2, h3, h4 {
-    font-family: var(--font-heading);
+  h1, h2, h3 {
+    font-family: var(--font-serif);
     letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
 
@@ -247,7 +262,11 @@
 }
 
 .lumex-specular {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), var(--shadow-card);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), var(--shadow-card);
+}
+
+.lumex-fallback-surface {
+  background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, var(--lumex-sand) 68%, var(--lumex-mist) 100%);
 }
 
 .lumex-shimmer {
@@ -255,7 +274,7 @@
   background-image: linear-gradient(
     90deg,
     var(--lumex-sand) 25%,
-    #E9F0E9 50%,
+    var(--lumex-mint-soft) 50%,
     var(--lumex-sand) 75%
   );
   background-size: 200% 100%;
@@ -268,11 +287,11 @@
 }
 
 .lumex-mask {
-  border-radius: 24px;
+  border-radius: 20px;
 }
 
 .lumex-mask-lg {
-  border-radius: 36px;
+  border-radius: 28px;
 }
 
 .lumex-no-scrollbar {
@@ -285,12 +304,18 @@
 }
 
 .focus-ring {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint focus-visible:ring-offset-2 focus-visible:ring-offset-lumex-white;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep focus-visible:ring-offset-2 focus-visible:ring-offset-lumex-white;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .lumex-shimmer {
-    animation: none;
+    animation: none !important;
   }
 }
 
@@ -302,7 +327,7 @@
 
   body {
     background: #ffffff !important;
-    color: #151513 !important;
+    color: #121210 !important;
   }
 
   main {

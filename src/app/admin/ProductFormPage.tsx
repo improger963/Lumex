@@ -843,7 +843,7 @@ export function ProductFormPage() {
                 <select
                   id="product-category"
                   {...register('categoryId')}
-                  className="h-10 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
+                  className="h-11 sm:h-10 w-full rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
                 >
                   <option value="">{t('admin.products.filters.category')}</option>
                   {orderedCategories.map((c) => (
@@ -863,7 +863,7 @@ export function ProductFormPage() {
                 <select
                   id="product-brand"
                   {...register('brandId')}
-                  className="h-10 w-full rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
+                  className="h-11 sm:h-10 w-full rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
                 >
                   <option value="">{t('admin.products.filters.brand')}</option>
                   {(brandsQuery.data ?? []).map((b) => (
@@ -893,7 +893,7 @@ export function ProductFormPage() {
                         render={
                           <span
                             tabIndex={0}
-                            className="inline-flex cursor-help items-center text-lumex-stone hover:text-lumex-graphite focus:outline-none"
+                            className="inline-flex cursor-help items-center rounded-sm text-lumex-stone hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
                             aria-label={t('admin.products.pricing.costHint')}
                           />
                         }

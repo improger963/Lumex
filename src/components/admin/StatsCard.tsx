@@ -108,8 +108,8 @@ export function StatsCard({
                 className={cn(
                   'border font-mono tabular-nums',
                   isPositive
-                    ? 'border-lumex-success/35 bg-lumex-success/12 text-[#235A3C]'
-                    : 'border-lumex-error/30 bg-lumex-error/12 text-[#8A2B22]',
+                    ? 'border-lumex-success/35 bg-lumex-success/12 text-lumex-success-text'
+                    : 'border-lumex-error/30 bg-lumex-error/12 text-lumex-error-text',
                 )}
               >
                 {isPositive ? '+' : ''}

@@ -1,42 +1,187 @@
 import { useTranslation } from 'react-i18next';
-import { Button } from '../ui/button';
+import { useLumexReducedMotion } from '../../lib/motion';
+import { cn } from '../../lib/utils';
+import {
+  Pagination as UiPagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../ui/pagination';
 
-type PaginationProps = {
+export type PaginationProps = {
   page: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  getPageHref?: (page: number) => string;
+  prevLabel?: string;
+  nextLabel?: string;
+  summaryLabel?: string;
+  pageSize?: number;
+  pageSizeOptions?: number[];
+  onPageSizeChange?: (pageSize: number) => void;
+  perPageLabel?: string;
+  scrollToTop?: boolean;
+  className?: string;
 };
+
+function buildPageList(
+  current: number,
+  total: number,
+): (number | 'ellipsis')[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+
+  const pages: (number | 'ellipsis')[] = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+
+  if (left > 2) {
+    pages.push('ellipsis');
+  }
+  for (let i = left; i <= right; i++) {
+    pages.push(i);
+  }
+  if (right < total - 1) {
+    pages.push('ellipsis');
+  }
+  pages.push(total);
+  return pages;
+}
 
 export function Pagination({
   page,
   totalPages,
   onPageChange,
+  getPageHref,
+  prevLabel,
+  nextLabel,
+  summaryLabel,
+  pageSize,
+  pageSizeOptions,
+  onPageSizeChange,
+  perPageLabel,
+  scrollToTop = true,
+  className,
 }: PaginationProps) {
   const { t } = useTranslation();
+  const prefersReduced = useLumexReducedMotion();
 
-  if (totalPages <= 1) return null;
+  const hasMetaControls = Boolean(summaryLabel || onPageSizeChange);
+  if (totalPages <= 1 && !hasMetaControls) return null;
+
+  const safeTotalPages = Math.max(1, totalPages);
+  const pageItems = buildPageList(page, safeTotalPages);
+  const resolvedPrev = prevLabel ?? t('common.previous');
+  const resolvedNext = nextLabel ?? t('common.next');
+
+  const handleSelect = (targetPage: number) => {
+    if (targetPage === page || targetPage < 1 || targetPage > safeTotalPages) {
+      return;
+    }
+    onPageChange(targetPage);
+    if (scrollToTop && typeof window !== 'undefined' && window.scrollY > 120) {
+      window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: prefersReduced ? 'auto' : 'smooth',
+      });
+    }
+  };
+
+  const navBlock =
+    safeTotalPages > 1 ? (
+      <UiPagination
+        className={cn(hasMetaControls ? 'mx-0 w-auto justify-end' : 'pt-4')}
+      >
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationPrevious
+              text={resolvedPrev}
+              href={getPageHref ? getPageHref(Math.max(1, page - 1)) : undefined}
+              disabled={page <= 1}
+              onClick={(e) => {
+                if (getPageHref) e.preventDefault();
+                handleSelect(page - 1);
+              }}
+            />
+          </PaginationItem>
+
+          {pageItems.map((item, idx) =>
+            item === 'ellipsis' ? (
+              <PaginationItem key={`ellipsis-${idx}`}>
+                <PaginationEllipsis />
+              </PaginationItem>
+            ) : (
+              <PaginationItem key={item}>
+                <PaginationLink
+                  href={getPageHref ? getPageHref(item) : undefined}
+                  isActive={item === page}
+                  onClick={(e) => {
+                    if (getPageHref) e.preventDefault();
+                    handleSelect(item);
+                  }}
+                >
+                  {item}
+                </PaginationLink>
+              </PaginationItem>
+            ),
+          )}
+
+          <PaginationItem>
+            <PaginationNext
+              text={resolvedNext}
+              href={
+                getPageHref
+                  ? getPageHref(Math.min(safeTotalPages, page + 1))
+                  : undefined
+              }
+              disabled={page >= safeTotalPages}
+              onClick={(e) => {
+                if (getPageHref) e.preventDefault();
+                handleSelect(page + 1);
+              }}
+            />
+          </PaginationItem>
+        </PaginationContent>
+      </UiPagination>
+    ) : null;
+
+  if (!hasMetaControls) {
+    return navBlock ? <div className={className}>{navBlock}</div> : null;
+  }
 
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={page <= 1}
-        onClick={() => onPageChange(page - 1)}
-      >
-        {t('common.previous')}
-      </Button>
-      <span className="text-xs font-medium text-muted-foreground tabular-nums">
-        {t('common.pageOf', { page, total: totalPages })}
-      </span>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={page >= totalPages}
-        onClick={() => onPageChange(page + 1)}
-      >
-        {t('common.next')}
-      </Button>
+    <div
+      className={cn(
+        'flex flex-col gap-3 rounded-lg border border-lumex-mist bg-card px-4 py-3 text-small shadow-soft sm:flex-row sm:items-center sm:justify-between',
+        className,
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-3 text-lumex-stone">
+        {summaryLabel && <span className="tabular-nums">{summaryLabel}</span>}
+        {onPageSizeChange && pageSizeOptions && pageSize !== undefined && (
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption">
+            {perPageLabel && <span>{perPageLabel}</span>}
+            <select
+              value={pageSize}
+              onChange={(e) => onPageSizeChange(Number(e.target.value))}
+              className="h-11 sm:h-9 rounded-md border border-lumex-mist bg-card px-2 font-mono text-caption text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
+            >
+              {pageSizeOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {navBlock}
     </div>
   );
 }

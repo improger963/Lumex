@@ -115,7 +115,7 @@ function ProductCardInner({
           )}
           <Link
             to={productUrl}
-            className="font-heading text-base font-semibold text-lumex-graphite transition-colors hover:text-lumex-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint rounded-sm line-clamp-2"
+            className="font-heading text-base font-semibold text-lumex-graphite transition-colors hover:text-lumex-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep rounded-sm line-clamp-2"
           >
             {name}
           </Link>
@@ -146,7 +146,7 @@ function ProductCardInner({
             onClick={handleAdd}
             aria-label={t('product.addToCart')}
             className={cn(
-              'inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
+              'inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-md px-4 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep',
               isOutOfStock
                 ? 'cursor-not-allowed bg-lumex-sand text-lumex-stone'
                 : 'bg-lumex-dark-grad text-white hover:opacity-92',
@@ -169,7 +169,7 @@ function ProductCardInner({
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-lumex-sand">
         <Link
           to={productUrl}
-          className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint"
+          className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint-deep"
           aria-label={name}
         >
           <LumexImage
@@ -210,7 +210,7 @@ function ProductCardInner({
             type="button"
             onClick={handleAdd}
             aria-label={t('product.addToCart')}
-            className="absolute inset-x-0 bottom-0 flex h-11 translate-y-full items-center justify-center gap-2 bg-lumex-graphite/95 backdrop-blur-sm text-small font-semibold text-white transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:translate-y-0 focus-visible:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint motion-reduce:translate-y-0 motion-reduce:transition-none"
+            className="absolute inset-x-0 bottom-0 flex h-11 translate-y-0 sm:translate-y-full items-center justify-center gap-2 bg-lumex-graphite/95 backdrop-blur-sm text-small font-semibold text-white transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] sm:group-hover/card:translate-y-0 focus-visible:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint-deep motion-reduce:translate-y-0 motion-reduce:transition-none"
           >
             <Plus className="size-4 text-lumex-mint" />
             <span>{t('product.addToCart')}</span>
@@ -227,7 +227,7 @@ function ProductCardInner({
           )}
           <Link
             to={productUrl}
-            className="block font-heading text-[15px] leading-snug font-semibold text-lumex-graphite transition-colors hover:text-lumex-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint rounded-sm line-clamp-2 sm:text-base"
+            className="block font-heading text-[15px] leading-snug font-semibold text-lumex-graphite transition-colors hover:text-lumex-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep rounded-sm line-clamp-2 sm:text-base"
           >
             {name}
           </Link>

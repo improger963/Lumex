@@ -43,7 +43,7 @@ export function LumexImage({
         <div
           role="img"
           aria-label={alt}
-          className="relative flex h-full w-full flex-col items-center justify-center gap-3 overflow-hidden bg-[radial-gradient(circle_at_50%_35%,#FFFFFF_0%,#F2EFE8_68%,#E3DFD6_100%)] p-5 text-center"
+          className="lumex-fallback-surface relative flex h-full w-full flex-col items-center justify-center gap-3 overflow-hidden p-5 text-center"
         >
           <div
             aria-hidden="true"
@@ -58,7 +58,8 @@ export function LumexImage({
             <circle cx="24" cy="24" r="18" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
             <path
               d="M24 10L26.7 21.3L38 24L26.7 26.7L24 38L21.3 26.7L10 24L21.3 21.3L24 10Z"
-              fill="#63A668"
+              className="text-lumex-mint"
+              fill="currentColor"
             />
           </svg>
           <span className="relative z-10 line-clamp-2 max-w-[18ch] font-serif text-sm font-semibold tracking-tight text-lumex-graphite/80">

@@ -6,6 +6,7 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 import { I18nextProvider, useTranslation } from 'react-i18next';
+import { MotionConfig } from 'motion/react';
 import { WifiOff, X } from 'lucide-react';
 import { ErrorState } from './components/common/ErrorState';
 import { PageLoader } from './components/common/PageLoader';
@@ -240,13 +241,15 @@ function SeedGate({ children }: { children: ReactNode }) {
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <I18nextProvider i18n={i18n}>
-        <TooltipProvider>
-          <SeedGate>{children}</SeedGate>
-          <Toaster position="top-center" duration={4000} visibleToasts={3} />
-        </TooltipProvider>
-      </I18nextProvider>
-    </QueryClientProvider>
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <TooltipProvider>
+            <SeedGate>{children}</SeedGate>
+            <Toaster position="top-center" duration={4000} visibleToasts={3} />
+          </TooltipProvider>
+        </I18nextProvider>
+      </QueryClientProvider>
+    </MotionConfig>
   );
 }

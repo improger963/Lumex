@@ -166,8 +166,10 @@ export function CartPage() {
           action={
             <Button
               nativeButton={false}
+              variant="obsidian"
+              size="lg"
               render={<Link to="/catalog" />}
-              className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold"
+              className="font-semibold"
             >
               <span>{t('home.hero.ctaCatalog')}</span>
               <ArrowRight className="size-4" />
@@ -249,12 +251,12 @@ export function CartPage() {
                   </div>
 
                   <div className="flex w-full sm:w-auto items-center justify-between sm:justify-end gap-6 pt-2 sm:pt-0 border-t sm:border-0 border-lumex-mist">
-                    <div className="flex items-center gap-1.5 rounded-md border border-lumex-mist bg-lumex-sand p-1">
+                    <div className="flex items-center gap-1 rounded-md border border-lumex-mist bg-lumex-sand p-0.5">
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-7 rounded"
+                        className="size-11 sm:size-8 rounded"
                         onClick={() => setQty(item.productId, item.qty - 1)}
                         aria-label={t('product.decreaseQty')}
                       >
@@ -267,7 +269,7 @@ export function CartPage() {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-7 rounded"
+                        className="size-11 sm:size-8 rounded"
                         disabled={item.qty >= maxStock}
                         onClick={() => setQty(item.productId, item.qty + 1)}
                         aria-label={t('product.increaseQty')}
@@ -348,7 +350,7 @@ export function CartPage() {
                     size="icon"
                     onClick={handleRemoveCoupon}
                     aria-label={t('cart.coupon.removeAriaLabel')}
-                    className="size-6 text-lumex-graphite hover:bg-lumex-success/20"
+                    className="size-11 sm:size-7 text-lumex-graphite hover:bg-lumex-success/20"
                   >
                     <X className="size-3.5" />
                   </Button>

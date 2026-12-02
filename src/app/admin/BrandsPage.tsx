@@ -12,6 +12,7 @@ import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -171,10 +172,13 @@ export function BrandsPage() {
             <div className="flex items-center gap-3">
               <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-lumex-mist bg-lumex-mint-soft font-heading text-small font-bold text-lumex-mint-deep">
                 {b.logo ? (
-                  <img
+                  <LumexImage
                     src={b.logo}
                     alt={b.name}
-                    className="size-full bg-white object-contain p-1"
+                    width={96}
+                    height={96}
+                    className="size-full bg-card"
+                    imgClassName="object-contain p-1"
                   />
                 ) : (
                   b.name.slice(0, 2).toUpperCase()
@@ -358,10 +362,13 @@ export function BrandsPage() {
                 </div>
                 {logoVal && (
                   <div className="flex size-16 items-center justify-center overflow-hidden rounded-md border border-lumex-mist bg-lumex-sand p-1.5">
-                    <img
+                    <LumexImage
                       src={logoVal}
                       alt="Brand logo preview"
-                      className="size-full object-contain"
+                      width={128}
+                      height={128}
+                      className="size-full bg-transparent"
+                      imgClassName="object-contain"
                     />
                   </div>
                 )}

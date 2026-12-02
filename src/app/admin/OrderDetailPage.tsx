@@ -374,7 +374,7 @@ export function OrderDetailPage() {
                       onChange={(e) =>
                         setSelectedStatus(e.target.value as OrderStatus)
                       }
-                      className="h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
+                      className="h-11 sm:h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
                     >
                       {allowedNext.map((st) => (
                         <option key={st} value={st}>

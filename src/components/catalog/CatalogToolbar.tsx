@@ -84,7 +84,7 @@ export function CatalogToolbar({
           >
             <SelectTrigger
               aria-label={t('catalog.sort.label')}
-              className="h-9 min-w-[165px] bg-white border-lumex-mist text-lumex-graphite"
+              className="h-11 sm:h-9 min-w-[165px] bg-card border-lumex-mist text-lumex-graphite"
             >
               <SelectValue>{sortLabels[sort]}</SelectValue>
             </SelectTrigger>
@@ -111,9 +111,9 @@ export function CatalogToolbar({
             aria-label={t('common.gridView')}
             aria-pressed={viewMode === 'grid'}
             className={cn(
-              'inline-flex size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
+              'inline-flex size-11 sm:size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep',
               viewMode === 'grid'
-                ? 'bg-white text-lumex-graphite shadow-soft'
+                ? 'bg-card text-lumex-graphite shadow-soft'
                 : 'text-lumex-stone hover:text-lumex-graphite',
             )}
           >
@@ -125,9 +125,9 @@ export function CatalogToolbar({
             aria-label={t('common.listView')}
             aria-pressed={viewMode === 'list'}
             className={cn(
-              'inline-flex size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
+              'inline-flex size-11 sm:size-8 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep',
               viewMode === 'list'
-                ? 'bg-white text-lumex-graphite shadow-soft'
+                ? 'bg-card text-lumex-graphite shadow-soft'
                 : 'text-lumex-stone hover:text-lumex-graphite',
             )}
           >

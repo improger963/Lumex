@@ -494,7 +494,7 @@ export function OrdersListPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.orders.columns.status')}
-          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-3"
+          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-3"
         >
           <option value="">
             {t('admin.orders.columns.status')}: {t('admin.common.all')}
@@ -593,7 +593,7 @@ export function OrdersListPage() {
               value={bulkStatus}
               onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
               aria-label={t('admin.orders.bulkStatus')}
-              className="h-9 rounded-md border border-lumex-silver/30 bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
+              className="h-11 sm:h-9 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
             >
               {(['confirmed', 'shipped', 'delivered', 'cancelled'] as OrderStatus[]).map(
                 (st) => (

@@ -200,7 +200,7 @@ export function UsersPage() {
                 void handleRoleChange(u, e.target.value as UserRole)
               }
               aria-label={t('admin.users.changeRole')}
-              className="h-9 rounded-md border border-lumex-mist bg-white px-2.5 text-caption font-medium text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint disabled:opacity-60"
+              className="h-11 sm:h-9 rounded-md border border-lumex-mist bg-card px-2.5 text-caption font-medium text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep disabled:opacity-60"
             >
               <option value="customer">{t('admin.roleCustomer')}</option>
               <option value="manager">{t('admin.roleManager')}</option>
@@ -313,7 +313,7 @@ export function UsersPage() {
           value={roleParam}
           onChange={(e) => updateParam('role', e.target.value)}
           aria-label={t('admin.users.columns.role')}
-          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint sm:col-span-3"
+          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep sm:col-span-3"
         >
           <option value="">
             {t('admin.users.columns.role')}: {t('admin.common.all')}
@@ -328,7 +328,7 @@ export function UsersPage() {
             value={statusParam}
             onChange={(e) => updateParam('status', e.target.value)}
             aria-label={t('admin.users.columns.status')}
-            className="h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
+            className="h-11 sm:h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
           >
             <option value="all">{t('admin.common.all')}</option>
             <option value="active">{t('admin.common.active')}</option>

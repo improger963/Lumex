@@ -659,7 +659,7 @@ export function ProductsListPage() {
           value={categoryId}
           onChange={(e) => updateParam('categoryId', e.target.value)}
           aria-label={t('admin.products.filters.category')}
-          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-2"
+          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-2"
         >
           <option value="">{t('admin.products.filters.category')}</option>
           {(categoriesQuery.data ?? []).map((c) => (
@@ -673,7 +673,7 @@ export function ProductsListPage() {
           value={brandId}
           onChange={(e) => updateParam('brandId', e.target.value)}
           aria-label={t('admin.products.filters.brand')}
-          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-2"
+          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-2"
         >
           <option value="">{t('admin.products.filters.brand')}</option>
           {(brandsQuery.data ?? []).map((b) => (
@@ -687,7 +687,7 @@ export function ProductsListPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.products.filters.status')}
-          className="h-10 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint lg:col-span-2"
+          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-2"
         >
           <option value="all">
             {t('admin.products.filters.status')}: {t('admin.common.all')}
@@ -701,7 +701,7 @@ export function ProductsListPage() {
             value={stockParam}
             onChange={(e) => updateParam('stock', e.target.value)}
             aria-label={t('admin.products.filters.stock')}
-            className="h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-white px-2.5 text-small text-lumex-graphite focus:outline-none focus:ring-2 focus:ring-lumex-mint"
+            className="h-11 sm:h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
           >
             <option value="all">{t('admin.products.filters.stockAll')}</option>
             <option value="low">{t('admin.products.filters.stockLow')}</option>

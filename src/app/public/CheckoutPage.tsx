@@ -541,7 +541,7 @@ export function CheckoutPage() {
                             });
                           }
                         }}
-                        className="flex h-11 w-full rounded-md border border-lumex-mist bg-white px-3.5 py-2 text-small text-lumex-graphite shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint focus-visible:ring-offset-2"
+                        className="flex h-11 w-full rounded-md border border-lumex-mist bg-card px-3.5 py-2 text-small text-lumex-graphite shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep focus-visible:ring-offset-2"
                       >
                         <option value="">
                           {t('checkout.pickAddressPlaceholder')}
@@ -571,7 +571,7 @@ export function CheckoutPage() {
                     <select
                       id="checkout-region"
                       {...register('shipping.region')}
-                      className="flex h-11 w-full rounded-md border border-lumex-mist bg-white px-3.5 py-2 text-small text-lumex-graphite shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint focus-visible:ring-offset-2"
+                      className="flex h-11 w-full rounded-md border border-lumex-mist bg-card px-3.5 py-2 text-small text-lumex-graphite shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep focus-visible:ring-offset-2"
                     >
                       {regions.map((reg) => (
                         <option key={reg.id} value={reg.id}>

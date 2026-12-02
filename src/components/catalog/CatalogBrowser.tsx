@@ -168,7 +168,7 @@ export function CatalogBrowser({
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-      <aside className="hidden w-64 shrink-0 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain">
+      <aside className="hidden w-64 shrink-0 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:overscroll-contain">
         {sidebarContent}
       </aside>
 
@@ -235,7 +235,7 @@ export function CatalogBrowser({
           side="left"
           className="w-[310px] overflow-y-auto p-0 sm:max-w-xs"
         >
-          <SheetHeader className="border-b border-lumex-mist px-5 py-4">
+          <SheetHeader className="border-b border-alabaster-200 px-5 py-4">
             <SheetTitle>{t('catalog.filters.title')}</SheetTitle>
           </SheetHeader>
           <div className="p-5">{sidebarContent}</div>

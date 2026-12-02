@@ -8,6 +8,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
+  Award,
   Headset,
   Search,
   ShieldCheck,
@@ -74,6 +75,13 @@ export function HomeBelowFold() {
     },
     {
       num: '03',
+      key: 'warranty',
+      icon: Award,
+      title: t('home.why.items.warranty.title'),
+      desc: t('home.why.items.warranty.desc'),
+    },
+    {
+      num: '04',
       key: 'support',
       icon: Headset,
       title: t('home.why.items.support.title'),
@@ -115,8 +123,8 @@ export function HomeBelowFold() {
 
   return (
     <>
-      {/* 2. Curated Categories Showcase */}
-      <Section id="home-categories" className="scroll-mt-24">
+      {/* 2. Curated Categories Showcase (01–08) */}
+      <Section id="home-categories" className="scroll-mt-24 bg-alabaster-50">
         <div className="mb-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.categories.eyebrow')}
@@ -125,7 +133,7 @@ export function HomeBelowFold() {
           />
           <Link
             to="/catalog"
-            className="inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-mint-deep whitespace-nowrap shrink-0"
+            className="inline-flex shrink-0 items-center gap-1.5 text-small font-semibold text-ink underline decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-700 whitespace-nowrap"
           >
             <span>{t('common.viewAll')}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -135,19 +143,19 @@ export function HomeBelowFold() {
         {categoriesQuery.isError ? (
           <ErrorState onRetry={() => void categoriesQuery.refetch()} />
         ) : categoriesQuery.isLoading ? (
-          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="overflow-hidden rounded-xl border border-lumex-mist bg-white p-3 space-y-3 shadow-card"
+                className="space-y-3 overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 p-3 shadow-1"
               >
-                <Skeleton className="aspect-[4/5] w-full rounded-lg lumex-shimmer" />
+                <Skeleton className="aspect-[4/5] w-full rounded-xs lumex-shimmer" />
                 <Skeleton className="h-5 w-3/4 lumex-shimmer" />
               </div>
             ))}
           </div>
         ) : (
-          <StaggerList className="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:gap-6">
+          <StaggerList className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             {categories.map((cat, idx) => {
               const catName = getLocalized(cat.name, lang);
               const studioSrc = getCategoryStudioImage(cat.slug);
@@ -155,9 +163,9 @@ export function HomeBelowFold() {
                 <StaggerItem key={cat.id}>
                   <Link
                     to={`/category/${cat.slug}`}
-                    className="group/cat relative block h-full overflow-hidden rounded-xl border border-lumex-mist/90 bg-white p-1.5 shadow-card transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-lumex-silver hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    className="group/cat relative block h-full overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1 transition-[transform,box-shadow,border-color] duration-250 hover:-translate-y-0.5 hover:border-alabaster-300 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
-                    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-lumex-sand">
+                    <div className="relative aspect-[4/5] w-full overflow-hidden bg-alabaster-100">
                       <LumexImage
                         src={studioSrc}
                         alt={catName}
@@ -166,18 +174,18 @@ export function HomeBelowFold() {
                         className="h-full w-full"
                         imgClassName="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:scale-105 motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-lumex-graphite/90 via-lumex-graphite/30 to-transparent transition-opacity duration-300" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-obsidian-950/92 via-obsidian-950/35 to-transparent transition-opacity duration-300" />
                       <span
                         aria-hidden="true"
-                        className="absolute top-3.5 left-4 font-mono text-[11px] font-medium tracking-[0.14em] text-white/75"
+                        className="absolute top-3.5 left-4 font-mono text-[11px] font-semibold tracking-[0.14em] text-accent-brass"
                       >
                         {String(idx + 1).padStart(2, '0')}
                       </span>
-                      <div className="absolute inset-x-0 bottom-0 z-20 p-4 sm:p-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover/cat:translate-y-0">
-                        <h3 className="font-serif text-lg leading-snug font-semibold text-white sm:text-xl">
+                      <div className="absolute inset-x-0 bottom-0 z-20 p-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:-translate-y-1 sm:p-5 motion-reduce:transition-none motion-reduce:group-hover/cat:translate-y-0">
+                        <h3 className="font-serif text-lg leading-snug font-medium text-alabaster-50 sm:text-xl">
                           {catName}
                         </h3>
-                        <p className="mt-1.5 flex items-center gap-1.5 text-[12px] tracking-[0.04em] text-lumex-mint opacity-85 transition-opacity duration-300 group-hover/cat:opacity-100">
+                        <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-emerald-500 transition-colors group-hover/cat:text-alabaster-50">
                           <span>{t('common.viewAll')}</span>
                           <ArrowRight className="size-3.5 transition-transform duration-200 group-hover/cat:translate-x-0.5" />
                         </p>
@@ -192,7 +200,7 @@ export function HomeBelowFold() {
       </Section>
 
       {/* 3. Featured Collection */}
-      <Section className="border-t border-lumex-mist bg-lumex-sand/55">
+      <Section className="border-t border-alabaster-200 bg-alabaster-100">
         <div className="mb-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.featured.eyebrow')}
@@ -200,7 +208,7 @@ export function HomeBelowFold() {
           />
           <Link
             to="/catalog?sort=new"
-            className="inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-mint-deep whitespace-nowrap shrink-0"
+            className="inline-flex shrink-0 items-center gap-1.5 text-small font-semibold text-ink underline decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-700 whitespace-nowrap"
           >
             <span>{t('home.featured.viewAll')}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -220,8 +228,8 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 4. Authorized Houses / Brands Strip */}
-      <Section className="border-t border-lumex-mist">
+      {/* 4. Authorized Houses / Brands Strip (Grayscale -> Color) */}
+      <Section className="border-t border-alabaster-200 bg-alabaster-50">
         <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.brands.eyebrow')}
@@ -229,7 +237,7 @@ export function HomeBelowFold() {
           />
           <Link
             to="/brands"
-            className="inline-flex items-center gap-1.5 text-small font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 transition-colors hover:text-lumex-mint-deep whitespace-nowrap shrink-0"
+            className="inline-flex shrink-0 items-center gap-1.5 text-small font-semibold text-ink underline decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-700 whitespace-nowrap"
           >
             <span>{t('common.viewAll')}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -239,7 +247,7 @@ export function HomeBelowFold() {
         {brandsQuery.isLoading ? (
           <div className="flex gap-4 overflow-hidden">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-16 w-44 shrink-0 rounded-lg lumex-shimmer" />
+              <Skeleton key={idx} className="h-16 w-44 shrink-0 rounded-md lumex-shimmer" />
             ))}
           </div>
         ) : (
@@ -261,11 +269,11 @@ export function HomeBelowFold() {
                   }
                 }}
                 draggable={false}
-                className="group/brand flex min-w-[184px] shrink-0 snap-start items-center justify-center rounded-lg border border-lumex-mist/90 bg-white px-7 py-5 lumex-specular transition-all duration-200 hover:border-lumex-graphite/35 hover:shadow-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
+                className="group/brand flex min-w-[184px] shrink-0 snap-start items-center justify-center rounded-md border border-alabaster-200 bg-alabaster-50 px-7 py-5 opacity-75 grayscale transition-all duration-200 hover:border-obsidian-950 hover:opacity-100 hover:grayscale-0 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
-                <span className="relative font-heading text-sm font-bold tracking-[0.12em] uppercase text-lumex-graphite whitespace-nowrap">
+                <span className="relative font-heading text-sm font-bold tracking-[0.12em] uppercase text-ink whitespace-nowrap">
                   {brand.name}
-                  <span className="pointer-events-none absolute inset-x-0 -bottom-1.5 h-px w-0 bg-lumex-mint-deep transition-all duration-200 group-hover/brand:w-full motion-reduce:transition-none" />
+                  <span className="pointer-events-none absolute inset-x-0 -bottom-1.5 h-px w-0 bg-emerald-600 transition-all duration-200 group-hover/brand:w-full motion-reduce:transition-none" />
                 </span>
               </Link>
             ))}
@@ -273,8 +281,8 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 5. Atelier Standards (Architectural Hairline Pillars) */}
-      <Section className="border-t border-lumex-mist bg-lumex-sand/50">
+      {/* 5. 4-Item Thin-Line Trust Strip */}
+      <Section className="border-t border-alabaster-200 bg-alabaster-100">
         <div className="mb-12">
           <EditorialHeader
             eyebrow={t('home.why.eyebrow')}
@@ -282,26 +290,26 @@ export function HomeBelowFold() {
           />
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-lumex-mist/90 bg-white lumex-specular">
-          <StaggerList className="grid grid-cols-1 divide-y divide-lumex-mist md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
+          <StaggerList className="grid grid-cols-1 divide-y divide-alabaster-200 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
             {whyItems.map((item) => {
               const Icon = item.icon;
               return (
                 <StaggerItem key={item.key}>
-                  <div className="flex h-full flex-col justify-between p-8 lg:p-10 transition-colors duration-200 hover:bg-lumex-sand/35">
+                  <div className="flex h-full flex-col justify-between p-7 transition-colors duration-200 hover:bg-alabaster-100/60 lg:p-8">
                     <div className="flex items-center justify-between">
-                      <div className="flex size-11 items-center justify-center rounded-md border border-lumex-mint/30 bg-lumex-mint-soft/75 text-lumex-mint-deep">
-                        <Icon className="size-5" aria-hidden="true" />
+                      <div className="flex size-11 items-center justify-center rounded-md border border-alabaster-200 bg-emerald-50 text-emerald-700">
+                        <Icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
                       </div>
-                      <span className="font-serif text-3xl italic font-semibold text-lumex-mint-deep/55">
+                      <span className="font-mono text-caption font-semibold text-accent-brass">
                         {item.num}
                       </span>
                     </div>
-                    <div className="mt-8 space-y-2.5">
-                      <h3 className="font-serif text-2xl font-semibold text-lumex-graphite">
+                    <div className="mt-7 space-y-2">
+                      <h3 className="font-serif text-h4 font-medium text-ink">
                         {item.title}
                       </h3>
-                      <p className="text-body leading-relaxed text-lumex-stone">
+                      <p className="text-small leading-relaxed text-ink-muted">
                         {item.desc}
                       </p>
                     </div>
@@ -313,26 +321,30 @@ export function HomeBelowFold() {
         </div>
       </Section>
 
-      {/* 6. Obsidian Architectural Concierge Search Banner */}
-      <Section className="bg-lumex-white py-16 md:py-24">
-        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-lumex-dark-grad p-8 sm:p-12 lg:p-16 text-white shadow-float">
+      {/* 6. Obsidian Architectural Concierge Search Band */}
+      <Section className="border-t border-alabaster-200 bg-alabaster-50 py-14 md:py-24">
+        <div className="relative overflow-hidden rounded-lg border border-obsidian-800 bg-obsidian-950 p-8 text-alabaster-50 shadow-3 sm:p-12 lg:p-16">
           <GrainOverlay opacity={0.045} />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-lumex-brass/60 to-transparent"
+            className="pointer-events-none absolute inset-0 bg-lumex-emerald-glow"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent-brass/65 to-transparent"
           />
           <div className="relative z-20 flex flex-col justify-between gap-10 lg:flex-row lg:items-center">
             <div className="max-w-xl space-y-3.5">
-              <div className="flex items-center gap-2.5 text-lumex-mint">
-                <Spark size={14} />
-                <span className="text-eyebrow uppercase text-lumex-mint">
+              <div className="flex items-center gap-2.5">
+                <Spark size={14} className="text-emerald-500" />
+                <span className="text-overline uppercase text-accent-brass">
                   {t('home.ctaBanner.eyebrow')}
                 </span>
               </div>
-              <h2 className="font-serif text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+              <h2 className="font-serif text-3xl font-medium tracking-tight text-alabaster-50 sm:text-h2">
                 {t('home.ctaBanner.title')}
               </h2>
-              <p className="text-lead text-lumex-silver">
+              <p className="text-lead text-ink-subtle">
                 {t('home.ctaBanner.subtitle')}
               </p>
             </div>
@@ -343,7 +355,7 @@ export function HomeBelowFold() {
             >
               <div className="relative flex-1">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-lumex-stone"
+                  className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-muted"
                   aria-hidden="true"
                 />
                 <Input
@@ -351,7 +363,7 @@ export function HomeBelowFold() {
                   onChange={(e) => setBannerQuery(e.target.value)}
                   placeholder={t('home.ctaBanner.placeholder')}
                   aria-label={t('home.ctaBanner.button')}
-                  className="h-12 border-transparent bg-white pl-11 text-base text-lumex-graphite focus-visible:ring-lumex-mint"
+                  className="h-12 border-transparent bg-alabaster-50 pl-11 text-body text-ink focus-visible:ring-emerald-500"
                 />
               </div>
               <Button

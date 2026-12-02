@@ -133,14 +133,14 @@ export function SettingsPage() {
         }
       />
 
-      <div className="flex items-center gap-3 rounded-lg border border-lumex-warning/30 bg-lumex-warning/10 px-4 py-3 text-small text-lumex-graphite">
-        <AlertCircle className="size-4 shrink-0 text-lumex-warning" aria-hidden="true" />
+      <div className="flex items-center gap-3 rounded-md border border-accent-brass/35 bg-accent-brass-soft px-4 py-3 text-small text-ink">
+        <AlertCircle className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
         <span>{t('admin.settings.warning')}</span>
       </div>
 
-      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+      <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
         <CardHeader className="space-y-2 pb-4">
-          <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
+          <CardTitle className="font-serif text-xl font-medium text-ink">
             {t('admin.settings.sections.storeInfo')}
           </CardTitle>
           <LineAccent animate={false} />
@@ -256,17 +256,17 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+      <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
         <CardHeader className="flex flex-row items-center justify-between">
           <div className="space-y-2">
-            <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
+            <CardTitle className="font-serif text-xl font-medium text-ink">
               {t('admin.settings.sections.shipping')}
             </CardTitle>
             <LineAccent animate={false} />
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() =>
               append({
@@ -285,7 +285,7 @@ export function SettingsPage() {
           {fields.map((field, idx) => (
             <div
               key={field.id}
-              className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-lumex-sand/40 p-3 sm:grid-cols-12 sm:items-end"
+              className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3 sm:grid-cols-12 sm:items-end"
             >
               <div className="space-y-1 sm:col-span-3">
                 <Label className="text-caption">
@@ -336,7 +336,7 @@ export function SettingsPage() {
                   disabled={fields.length <= 1}
                   onClick={() => remove(idx)}
                   aria-label={t('admin.common.delete')}
-                  className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
+                  className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -346,9 +346,9 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+      <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
         <CardHeader className="space-y-2 pb-4">
-          <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
+          <CardTitle className="font-serif text-xl font-medium text-ink">
             {t('admin.settings.sections.social')}
           </CardTitle>
           <LineAccent animate={false} />
@@ -405,9 +405,9 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+      <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
         <CardHeader className="space-y-2 pb-4">
-          <CardTitle className="font-heading text-h3 font-semibold text-lumex-graphite">
+          <CardTitle className="font-serif text-xl font-medium text-ink">
             {t('admin.settings.pricing.title')}
           </CardTitle>
           <LineAccent animate={false} />
@@ -434,7 +434,7 @@ export function SettingsPage() {
                 {...register('defaultMarkupPercent', { valueAsNumber: true })}
                 className="pr-8 font-mono"
               />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-lumex-stone">
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
                 %
               </span>
             </div>
@@ -442,7 +442,7 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-lumex-mist bg-lumex-white/95 px-6 py-3 backdrop-blur-md lg:hidden">
+      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-alabaster-200 bg-alabaster-50/95 px-6 py-3 backdrop-blur-md lg:hidden">
         <Button type="submit" disabled={saving}>
           {saving && <SparkSpinner size={15} />}
           <span>{t('admin.settings.save')}</span>

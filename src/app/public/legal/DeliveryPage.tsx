@@ -47,12 +47,12 @@ export function DeliveryPage() {
       extraContent={
         <div className="space-y-6">
           <section className="space-y-3">
-            <h2 className="font-heading text-lg font-semibold text-lumex-graphite sm:text-h3">
+            <h2 className="font-serif text-xl font-medium text-ink sm:text-h3">
               {t('legal.delivery.zonesTitle')}
             </h2>
-            <div className="overflow-x-auto rounded-lg border border-lumex-mist bg-white shadow-soft">
+            <div className="overflow-x-auto rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
               <table className="w-full border-collapse text-left text-small">
-                <thead className="border-b border-lumex-mist bg-lumex-sand text-caption font-semibold text-lumex-stone">
+                <thead className="border-b border-alabaster-200 bg-alabaster-100 text-overline uppercase text-ink-muted">
                   <tr>
                     <th scope="col" className="px-4 py-3">
                       {t('legal.delivery.regionCol')}
@@ -68,21 +68,21 @@ export function DeliveryPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-lumex-mist">
+                <tbody className="divide-y divide-alabaster-200">
                   {regions.map((region) => (
-                    <tr key={region.id} className="hover:bg-lumex-sand/30">
-                      <td className="px-4 py-2.5 font-medium text-lumex-graphite">
+                    <tr key={region.id} className="hover:bg-alabaster-100/60">
+                      <td className="px-4 py-2.5 font-medium text-ink">
                         {getLocalized(region.name, lang)}
                       </td>
-                      <td className="px-4 py-2.5 text-lumex-stone">
+                      <td className="px-4 py-2.5 text-ink-muted">
                         {region.id === 'yerevan'
                           ? t('legal.delivery.yerevanTime')
                           : t('legal.delivery.marzTime')}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-lumex-graphite tabular-nums">
+                      <td className="px-4 py-2.5 text-right font-mono text-ink tabular-nums">
                         <Money amount={region.shippingCost} />
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-lumex-graphite tabular-nums">
+                      <td className="px-4 py-2.5 text-right font-mono text-ink tabular-nums">
                         {region.freeAbove ? (
                           <Money amount={region.freeAbove} />
                         ) : (
@@ -96,20 +96,20 @@ export function DeliveryPage() {
             </div>
           </section>
 
-          <section className="rounded-lg border border-lumex-mist bg-lumex-sand/60 p-5 space-y-2.5">
-            <div className="flex items-center gap-2 font-heading text-base font-semibold text-lumex-graphite">
-              <MapPin className="size-4 text-lumex-graphite" aria-hidden="true" />
+          <section className="space-y-2.5 rounded-md border border-alabaster-200 bg-alabaster-100 p-5">
+            <div className="flex items-center gap-2 font-heading text-base font-semibold text-ink">
+              <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.5} />
               <h2>{t('legal.delivery.pickupTitle')}</h2>
             </div>
-            <p className="text-small text-lumex-stone">
+            <p className="text-small text-ink-muted">
               {t('legal.delivery.pickupDesc')}
             </p>
-            <p className="text-small font-medium text-lumex-graphite">
+            <p className="text-small font-medium text-ink">
               {address} · {hours}
             </p>
             <div className="no-print pt-1">
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 nativeButton={false}
                 render={<Link to="/track-order" />}

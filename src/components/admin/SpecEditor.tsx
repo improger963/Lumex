@@ -64,10 +64,10 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
         {specs.map((spec, idx) => (
           <div
             key={idx}
-            className="grid grid-cols-1 gap-2 rounded-lg border border-lumex-mist bg-lumex-sand/40 p-3 sm:grid-cols-12 sm:items-end"
+            className="grid grid-cols-1 gap-2 rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3 sm:grid-cols-12 sm:items-end"
           >
             <div className="space-y-1 sm:col-span-3">
-              <Label className="text-caption text-lumex-stone">
+              <Label className="text-caption text-ink-muted">
                 {t('admin.products.form.specKeyHy')}
               </Label>
               <Input
@@ -78,7 +78,7 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
               />
             </div>
             <div className="space-y-1 sm:col-span-3">
-              <Label className="text-caption text-lumex-stone">
+              <Label className="text-caption text-ink-muted">
                 {t('admin.products.form.specKeyRu')}
               </Label>
               <Input
@@ -89,7 +89,7 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label className="text-caption text-lumex-stone">
+              <Label className="text-caption text-ink-muted">
                 {t('admin.products.form.specValHy')}
               </Label>
               <Input
@@ -100,7 +100,7 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label className="text-caption text-lumex-stone">
+              <Label className="text-caption text-ink-muted">
                 {t('admin.products.form.specValRu')}
               </Label>
               <Input
@@ -140,7 +140,7 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
                 onClick={() => handleRemove(idx)}
                 disabled={specs.length <= 1}
                 aria-label={t('admin.common.delete')}
-                className="text-lumex-error hover:bg-lumex-error/10"
+                className="text-status-danger hover:bg-status-danger/10"
               >
                 <Trash2 className="size-3.5" />
               </Button>
@@ -150,11 +150,11 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={handleAdd}>
+        <Button type="button" variant="secondary" size="sm" onClick={handleAdd}>
           <Plus className="size-4" />
           <span>{t('admin.products.form.addSpec')}</span>
         </Button>
-        {error && <p className="text-caption text-lumex-error">{error}</p>}
+        {error && <p className="text-caption text-status-danger">{error}</p>}
       </div>
     </div>
   );

@@ -271,7 +271,7 @@ export function CategoriesPage() {
       {categoriesQuery.isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-14 w-full rounded-lg" />
+            <Skeleton key={i} className="h-14 w-full rounded-md" />
           ))}
         </div>
       ) : roots.length === 0 ? (
@@ -285,8 +285,8 @@ export function CategoriesPage() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-lumex-mist bg-white shadow-card">
-          <div className="divide-y divide-lumex-mist">
+        <div className="overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
+          <div className="divide-y divide-alabaster-200">
             {roots.map((root, rootIdx) => {
               const children = childrenByParent.get(root.id) ?? [];
               const isExpanded = expanded[root.id] ?? true;
@@ -301,12 +301,12 @@ export function CategoriesPage() {
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => void handleDropReorder(roots, null, root.id)}
                     className={cn(
-                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-lumex-sand/50',
-                      dragId === root.id && 'border-y border-lumex-mint bg-lumex-mint-soft/25',
+                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-alabaster-100/70',
+                      dragId === root.id && 'border-y border-emerald-600 bg-emerald-50/70',
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <GripVertical className="size-4 shrink-0 cursor-grab text-lumex-silver" />
+                      <GripVertical className="size-4 shrink-0 cursor-grab text-ink-subtle" />
                       <button
                         type="button"
                         onClick={() =>
@@ -316,7 +316,7 @@ export function CategoriesPage() {
                           }))
                         }
                         disabled={children.length === 0}
-                        className="flex size-6 items-center justify-center rounded text-lumex-stone hover:bg-lumex-sand disabled:opacity-30"
+                        className="flex size-6 items-center justify-center rounded-xs text-ink-muted hover:bg-alabaster-100 disabled:opacity-30"
                         aria-label="Toggle children"
                       >
                         {isExpanded ? (
@@ -325,12 +325,12 @@ export function CategoriesPage() {
                           <ChevronRight className="size-4" />
                         )}
                       </button>
-                      <FolderTree className="size-4 shrink-0 text-lumex-mint-deep" />
+                      <FolderTree className="size-4 shrink-0 text-emerald-700" />
                       <div className="min-w-0">
-                        <p className="font-medium text-lumex-graphite">
+                        <p className="font-medium text-ink">
                           {getLocalized(root.name, lang)}
                         </p>
-                        <p className="font-mono text-caption text-lumex-stone">
+                        <p className="font-mono text-caption text-ink-muted">
                           /{root.slug}
                         </p>
                       </div>
@@ -339,7 +339,7 @@ export function CategoriesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge
                         variant="secondary"
-                        className="bg-lumex-sand font-mono text-lumex-stone"
+                        className="bg-alabaster-100 font-mono text-ink-muted"
                       >
                         {t('admin.categories.productsCount', {
                           count: rootProducts,
@@ -369,7 +369,7 @@ export function CategoriesPage() {
                       </Button>
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="xs"
                         onClick={() => openCreateModal(root.id)}
                       >
@@ -393,7 +393,7 @@ export function CategoriesPage() {
                         size="icon-sm"
                         onClick={() => setDeleteTarget(root)}
                         aria-label={t('admin.common.delete')}
-                        className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
+                        className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -414,17 +414,17 @@ export function CategoriesPage() {
                             void handleDropReorder(children, root.id, child.id)
                           }
                           className={cn(
-                            'flex min-h-12 flex-wrap items-center justify-between gap-3 bg-lumex-sand/25 py-2.5 pr-4 pl-12 transition-colors hover:bg-lumex-sand/55',
-                            dragId === child.id && 'border-y border-lumex-mint bg-lumex-mint-soft/25',
+                            'flex min-h-12 flex-wrap items-center justify-between gap-3 bg-alabaster-100/45 py-2.5 pr-4 pl-12 transition-colors hover:bg-alabaster-100',
+                            dragId === child.id && 'border-y border-emerald-600 bg-emerald-50/70',
                           )}
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <GripVertical className="size-4 shrink-0 cursor-grab text-lumex-silver" />
+                            <GripVertical className="size-4 shrink-0 cursor-grab text-ink-subtle" />
                             <div className="min-w-0">
-                              <p className="text-small font-medium text-lumex-graphite">
+                              <p className="text-small font-medium text-ink">
                                 {getLocalized(child.name, lang)}
                               </p>
-                              <p className="font-mono text-caption text-lumex-stone">
+                              <p className="font-mono text-caption text-ink-muted">
                                 /{child.slug}
                               </p>
                             </div>
@@ -433,7 +433,7 @@ export function CategoriesPage() {
                           <div className="flex items-center gap-2">
                             <Badge
                               variant="secondary"
-                              className="bg-lumex-sand font-mono text-lumex-stone"
+                              className="bg-alabaster-100 font-mono text-ink-muted"
                             >
                               {t('admin.categories.productsCount', {
                                 count: childCount,
@@ -483,7 +483,7 @@ export function CategoriesPage() {
                               size="icon-sm"
                               onClick={() => setDeleteTarget(child)}
                               aria-label={t('admin.common.delete')}
-                              className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
+                              className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
                             >
                               <Trash2 className="size-4" />
                             </Button>
@@ -547,7 +547,7 @@ export function CategoriesPage() {
                 disabled={Boolean(
                   editing && (childrenByParent.get(editing.id)?.length ?? 0) > 0,
                 )}
-                className="h-11 sm:h-10 w-full rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep disabled:opacity-60"
+                className="h-11 sm:h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
               >
                 <option value="">{t('admin.categories.noParent')}</option>
                 {roots
@@ -576,7 +576,7 @@ export function CategoriesPage() {
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={() => setModalOpen(false)}
               >
                 {t('admin.common.cancel')}
@@ -605,7 +605,7 @@ export function CategoriesPage() {
                 })}
               </p>
               {deleteBlocked && (
-                <div className="space-y-2 rounded-md border border-lumex-error/30 bg-lumex-error/10 p-3 text-caption text-lumex-error">
+                <div className="space-y-2 rounded-md border border-status-danger/30 bg-status-danger/10 p-3 text-caption text-status-danger">
                   <p className="font-medium">{t('admin.categories.cannotDelete')}</p>
                   {deleteProductsCount > 0 && (
                     <Link

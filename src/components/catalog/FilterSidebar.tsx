@@ -62,7 +62,7 @@ export function FilterSidebar({
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-heading text-base font-semibold text-lumex-graphite">
+        <h2 className="font-serif text-h4 font-medium text-ink">
           {t('catalog.filters.title')}
         </h2>
         {activeFilterCount > 0 && (
@@ -71,7 +71,7 @@ export function FilterSidebar({
             variant="ghost"
             size="xs"
             onClick={onClearAll}
-            className="text-lumex-graphite underline underline-offset-4 hover:text-lumex-stone"
+            className="text-ink underline underline-offset-4 hover:text-emerald-700"
           >
             {t('catalog.clearAll')}
           </Button>
@@ -79,7 +79,7 @@ export function FilterSidebar({
       </div>
 
       <fieldset className="space-y-2.5">
-        <legend className="text-small font-semibold text-lumex-graphite">
+        <legend className="text-overline uppercase text-ink-muted">
           {t('catalog.filters.category')}
         </legend>
         <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
@@ -95,10 +95,10 @@ export function FilterSidebar({
                 key={category.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2.5 text-small text-lumex-graphite select-none',
+                  'flex cursor-pointer items-start gap-2.5 text-small leading-snug text-ink select-none',
                   depth > 0 && 'pl-5',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
-                  isLocked && 'font-medium text-lumex-graphite',
+                  isLocked && 'font-medium text-emerald-700',
                 )}
               >
                 <Checkbox
@@ -106,8 +106,9 @@ export function FilterSidebar({
                   checked={checked}
                   disabled={disabled}
                   onCheckedChange={() => onToggleCategory(category.slug)}
+                  className="mt-0.5 shrink-0"
                 />
-                <span className="truncate">
+                <span className="leading-snug">
                   {getLocalized(category.name, lang)}
                 </span>
               </label>
@@ -119,7 +120,7 @@ export function FilterSidebar({
       <Separator />
 
       <fieldset className="space-y-2.5">
-        <legend className="text-small font-semibold text-lumex-graphite">
+        <legend className="text-overline uppercase text-ink-muted">
           {t('catalog.filters.brand')}
         </legend>
         <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
@@ -134,9 +135,9 @@ export function FilterSidebar({
                 key={brand.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2.5 text-small text-lumex-graphite select-none',
+                  'flex cursor-pointer items-center gap-2.5 text-small text-ink select-none',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
-                  isLocked && 'font-medium text-lumex-graphite',
+                  isLocked && 'font-medium text-emerald-700',
                 )}
               >
                 <Checkbox
@@ -155,7 +156,7 @@ export function FilterSidebar({
       <Separator />
 
       <fieldset className="space-y-2.5">
-        <legend className="text-small font-semibold text-lumex-graphite">
+        <legend className="text-overline uppercase text-ink-muted">
           {t('catalog.filters.price')}
         </legend>
         <PriceRange
@@ -171,7 +172,7 @@ export function FilterSidebar({
         <legend className="sr-only">{t('catalog.filters.inStockOnly')}</legend>
         <label
           htmlFor="filter-in-stock"
-          className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-lumex-graphite select-none"
+          className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink select-none"
         >
           <Checkbox
             id="filter-in-stock"
@@ -182,7 +183,7 @@ export function FilterSidebar({
         </label>
         <label
           htmlFor="filter-discounted"
-          className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-lumex-graphite select-none"
+          className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink select-none"
         >
           <Checkbox
             id="filter-discounted"

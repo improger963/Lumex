@@ -95,7 +95,7 @@ export function DataTable<TData>({
 
   if (isLoading) {
     return (
-      <div className="space-y-2 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft">
+      <div className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1">
         <Skeleton className="h-9 w-full rounded-md" />
         {Array.from({ length: 6 }).map((_, idx) => (
           <Skeleton key={idx} className="h-12 w-full rounded-md" />
@@ -148,7 +148,7 @@ export function DataTable<TData>({
   const colCount = table.getVisibleLeafColumns().length;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-lumex-mist/85 bg-white lumex-specular">
+    <div className="overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
       <div
         ref={scrollRef}
         className={cn(
@@ -157,7 +157,7 @@ export function DataTable<TData>({
         )}
       >
         <table className="w-full border-collapse text-left text-small">
-          <thead className="sticky top-0 z-10 border-b border-lumex-mist bg-lumex-sand/75 text-eyebrow uppercase text-lumex-stone">
+          <thead className="sticky top-0 z-10 border-b border-alabaster-200 bg-alabaster-100 text-overline uppercase text-ink-muted">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -191,8 +191,8 @@ export function DataTable<TData>({
                           type="button"
                           onClick={() => handleSortClick(sortKey)}
                           className={cn(
-                            'inline-flex items-center gap-1 font-semibold transition-colors hover:text-lumex-graphite',
-                            isSorted && 'text-lumex-graphite',
+                            'inline-flex items-center gap-1 font-semibold transition-colors hover:text-ink',
+                            isSorted && 'text-ink',
                           )}
                         >
                           <span>
@@ -203,9 +203,9 @@ export function DataTable<TData>({
                           </span>
                           {isSorted ? (
                             sort?.dir === 'asc' ? (
-                              <ArrowUp className="size-3.5 text-lumex-mint-deep" />
+                              <ArrowUp className="size-3.5 text-emerald-700" />
                             ) : (
-                              <ArrowDown className="size-3.5 text-lumex-mint-deep" />
+                              <ArrowDown className="size-3.5 text-emerald-700" />
                             )
                           ) : (
                             <ArrowUpDown className="size-3.5 opacity-50" />
@@ -224,7 +224,7 @@ export function DataTable<TData>({
             ))}
           </thead>
 
-          <tbody className="divide-y divide-lumex-mist">
+          <tbody className="divide-y divide-alabaster-200">
             {paddingTop > 0 && (
               <tr aria-hidden="true">
                 <td colSpan={colCount} style={{ height: `${paddingTop}px` }} />
@@ -247,9 +247,9 @@ export function DataTable<TData>({
                   }
                 }}
                 className={cn(
-                  'transition-colors even:bg-lumex-sand/25 hover:bg-lumex-mint-soft/30',
-                  row.getIsSelected() && 'bg-lumex-mint-soft/45',
-                  onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint-deep',
+                  'transition-colors even:bg-alabaster-100/45 hover:bg-emerald-50/70',
+                  row.getIsSelected() && 'bg-emerald-50',
+                  onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                 )}
               >
                 {row.getVisibleCells().map((cell) => {

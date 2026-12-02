@@ -115,11 +115,11 @@ function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="no-print sticky top-0 z-50 border-b border-lumex-warning/35 bg-lumex-mint-soft px-4 py-2 text-lumex-graphite"
+      className="no-print sticky top-0 z-50 border-b border-status-warning/35 bg-accent-brass-soft px-4 py-2 text-ink"
     >
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3">
+      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-small font-medium">
-          <WifiOff className="size-4 shrink-0 text-lumex-graphite" aria-hidden="true" />
+          <WifiOff className="size-4 shrink-0 text-ink" aria-hidden="true" />
           <span>{t('offline.banner')}</span>
         </div>
         <Button
@@ -128,7 +128,7 @@ function OfflineBanner() {
           size="icon-xs"
           onClick={() => setDismissed(true)}
           aria-label={t('offline.dismiss')}
-          className="text-lumex-graphite hover:bg-lumex-mint/25"
+          className="text-ink hover:bg-alabaster-200"
         >
           <X className="size-4" aria-hidden="true" />
         </Button>
@@ -178,11 +178,11 @@ function AuthHydrator() {
     <div
       role="progressbar"
       aria-label="Session verification"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-lumex-mint/20"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-emerald-500/20"
     >
       <div
         className={cn(
-          'h-full w-1/2 bg-lumex-mint',
+          'h-full w-1/2 bg-emerald-600',
           !prefersReduced && 'animate-pulse',
         )}
       />
@@ -214,7 +214,7 @@ function SeedGate({ children }: { children: ReactNode }) {
 
   if (seedError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-lumex-white p-6">
+      <div className="flex min-h-screen items-center justify-center bg-alabaster-50 p-6">
         <ErrorState onRetry={runSeed} />
       </div>
     );
@@ -246,7 +246,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <I18nextProvider i18n={i18n}>
           <TooltipProvider>
             <SeedGate>{children}</SeedGate>
-            <Toaster position="top-center" duration={4000} visibleToasts={3} />
+            <Toaster position="bottom-right" duration={4000} visibleToasts={3} />
           </TooltipProvider>
         </I18nextProvider>
       </QueryClientProvider>

@@ -172,11 +172,11 @@ export function Pagination({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 rounded-lg border border-lumex-mist bg-card px-4 py-3 text-small shadow-soft sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-3 rounded-md border border-alabaster-200 bg-alabaster-50 px-4 py-3 text-small shadow-1 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-3 text-lumex-stone">
+      <div className="flex flex-wrap items-center gap-3 text-ink-muted">
         {summaryLabel && <span className="tabular-nums">{summaryLabel}</span>}
         {onPageSizeChange && pageSizeOptions && pageSize !== undefined && (
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption">
@@ -184,7 +184,7 @@ export function Pagination({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="h-11 sm:h-9 rounded-md border border-lumex-mist bg-card px-2 font-mono text-caption text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
+              className="h-11 sm:h-9 rounded-xs border border-alabaster-300 bg-alabaster-50 px-2 font-mono text-caption text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>

@@ -73,17 +73,17 @@ export function PasswordPage() {
 
   return (
     <div className="max-w-[560px]">
-      <Card className="rounded-lg border-lumex-mist bg-white shadow-card">
+      <Card>
         <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-heading text-h3 font-bold text-lumex-graphite outline-none"
+            className="font-serif text-2xl font-medium text-ink outline-none sm:text-3xl"
           >
             {t('account.password.title')}
           </h1>
           <LineAccent animate={false} />
-          <CardDescription className="text-small text-lumex-stone">
+          <CardDescription className="text-small text-ink-muted">
             {t('account.password.subtitle')}
           </CardDescription>
         </CardHeader>
@@ -155,7 +155,7 @@ export function PasswordPage() {
               >
                 <span>{t('account.password.submit')}</span>
               </Button>
-              <p className="text-caption text-lumex-stone">
+              <p className="text-caption text-ink-muted">
                 {t('account.password.sessionsNote')}
               </p>
             </div>

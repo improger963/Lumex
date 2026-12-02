@@ -79,7 +79,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center bg-lumex-sand px-4 py-12 sm:px-6">
+    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-lg border border-alabaster-200 bg-alabaster-100 px-4 py-12 sm:px-6">
       <GrainOverlay />
 
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
@@ -87,18 +87,18 @@ export function LoginPage() {
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+            className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="rounded-xl border-lumex-mist/90 bg-white shadow-float">
+        <Card className="rounded-lg border-alabaster-200 bg-alabaster-50 shadow-3">
           <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
-            <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-4xl">
+            <h1 className="font-serif text-3xl font-medium text-ink sm:text-4xl">
               {t('auth.login.title')}
             </h1>
-            <CardDescription className="text-lead text-lumex-stone">
+            <CardDescription className="text-lead text-ink-muted">
               {t('auth.loginSubtitle')}
             </CardDescription>
           </CardHeader>
@@ -107,10 +107,10 @@ export function LoginPage() {
               {errors.root?.message && (
                 <Alert
                   variant="destructive"
-                  className="border-lumex-error/30 bg-lumex-error/10 text-lumex-error"
+                  className="border-status-danger/30 bg-status-danger/10 text-status-danger"
                 >
                   <AlertCircle className="size-4" aria-hidden="true" />
-                  <AlertDescription className="text-small text-lumex-error">
+                  <AlertDescription className="text-small text-status-danger">
                     {errors.root.message}
                   </AlertDescription>
                 </Alert>
@@ -135,13 +135,13 @@ export function LoginPage() {
                 <div className="flex items-center justify-between gap-2">
                   <Label
                     htmlFor="login-password"
-                    className="text-small font-medium text-lumex-graphite"
+                    className="text-small font-medium text-ink"
                   >
                     {t('auth.passwordLabel')}
                   </Label>
                   <Link
                     to="/forgot-password"
-                    className="text-caption font-medium text-lumex-mint-deep underline-offset-4 transition-colors hover:underline"
+                    className="text-caption font-medium text-emerald-700 underline-offset-4 transition-colors hover:underline"
                   >
                     {t('auth.login.forgot')}
                   </Link>
@@ -159,7 +159,7 @@ export function LoginPage() {
                   <p
                     id="login-password-error"
                     role="alert"
-                    className="text-small text-lumex-error"
+                    className="text-small text-status-danger"
                   >
                     {t(errors.password.message)}
                   </p>
@@ -169,14 +169,13 @@ export function LoginPage() {
               <Button
                 type="submit"
                 size="lg"
-                variant="obsidian"
                 className="w-full"
                 loading={loginMutation.isPending}
               >
                 <span>{t('auth.login.submit')}</span>
               </Button>
 
-              <p className="pt-1 text-center text-small text-lumex-stone">
+              <p className="pt-1 text-center text-small text-ink-muted">
                 {t('auth.login.noAccount')}{' '}
                 <Link
                   to={
@@ -184,7 +183,7 @@ export function LoginPage() {
                       ? `/register?next=${encodeURIComponent(nextPath)}`
                       : '/register'
                   }
-                  className="font-semibold text-lumex-mint-deep underline-offset-4 hover:underline"
+                  className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
                 >
                   {t('nav.register')}
                 </Link>
@@ -194,8 +193,8 @@ export function LoginPage() {
         </Card>
 
         {import.meta.env.DEV && (
-          <div className="rounded-lg bg-lumex-mint-soft px-4 py-3 text-center">
-            <p className="font-mono text-caption text-lumex-mint-deep">
+          <div className="rounded-md border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-center">
+            <p className="font-mono text-caption text-emerald-700">
               {t('auth.login.demoHint')}
             </p>
           </div>

@@ -6,29 +6,29 @@ import { cn } from '../../lib/utils';
 import { SparkSpinner } from '../common/SparkSpinner';
 
 const buttonVariants = cva(
-  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-small font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep focus-visible:ring-offset-2 focus-visible:ring-offset-lumex-white disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-small font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-alabaster-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         default:
-          'bg-lumex-mint-grad text-lumex-graphite font-heading font-semibold shadow-soft hover:shadow-card hover:-translate-y-px active:translate-y-0 active:scale-[0.98] disabled:hover:shadow-soft aria-disabled:hover:shadow-soft',
+          'bg-emerald-600 text-alabaster-50 shadow-1 hover:bg-emerald-700 hover:shadow-2 hover:-translate-y-px active:translate-y-0 active:scale-[0.98] disabled:hover:bg-emerald-600 disabled:hover:shadow-1 aria-disabled:hover:bg-emerald-600',
         obsidian:
-          'bg-lumex-dark-grad text-white font-heading font-semibold shadow-card hover:shadow-hover hover:opacity-95 hover:-translate-y-px active:translate-y-0 active:scale-[0.98]',
+          'bg-obsidian-950 text-alabaster-50 shadow-1 hover:bg-obsidian-800 hover:shadow-2 hover:-translate-y-px active:translate-y-0 active:scale-[0.98]',
         secondary:
-          'bg-card border border-lumex-mist text-lumex-graphite shadow-soft hover:bg-lumex-sand/70 hover:border-lumex-silver disabled:hover:bg-card disabled:hover:border-lumex-mist aria-disabled:hover:bg-card aria-disabled:hover:border-lumex-mist',
-        ghost:
-          'text-lumex-graphite hover:bg-lumex-sand/80 disabled:hover:bg-transparent aria-disabled:hover:bg-transparent',
-        destructive:
-          'bg-lumex-error text-white shadow-soft hover:opacity-90 active:scale-[0.98] disabled:hover:opacity-50 aria-disabled:hover:opacity-50',
+          'border border-obsidian-950 bg-transparent text-obsidian-950 hover:bg-obsidian-950 hover:text-alabaster-50 active:scale-[0.98] disabled:hover:bg-transparent disabled:hover:text-obsidian-950',
         outline:
-          'border border-lumex-mist bg-card/70 text-lumex-graphite shadow-soft hover:bg-lumex-sand hover:border-lumex-silver disabled:hover:bg-transparent aria-disabled:hover:bg-transparent',
+          'border border-alabaster-300 bg-alabaster-50 text-ink shadow-1 hover:border-obsidian-950 hover:bg-alabaster-100 active:scale-[0.98]',
+        ghost:
+          'bg-transparent text-ink hover:bg-alabaster-100 hover:underline underline-offset-4 disabled:hover:bg-transparent disabled:hover:no-underline',
+        destructive:
+          'bg-status-danger text-alabaster-50 shadow-1 hover:opacity-90 active:scale-[0.98]',
       },
       size: {
-        default: 'h-11 px-6 text-small',
-        sm: 'h-11 px-4 text-small sm:h-9',
-        md: 'h-11 px-6 text-small',
-        lg: 'h-12 px-7 text-base',
-        xs: 'h-9 px-3 text-caption sm:h-8',
+        default: 'h-12 px-6 text-small',
+        sm: 'h-10 px-4 text-small',
+        md: 'h-11 px-5 text-small',
+        lg: 'h-12 px-7 text-body',
+        xs: 'h-9 px-3 text-caption',
         icon: 'size-11 sm:size-10',
         'icon-sm': 'size-10 sm:size-9',
         'icon-xs': 'size-9 sm:size-8',
@@ -87,7 +87,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             buttonVariants({ variant, size: size ?? 'md', className }),
             isDisabled &&
               !isNative &&
-              'cursor-not-allowed opacity-50 hover:translate-y-0 hover:shadow-soft',
+              'cursor-not-allowed opacity-50 hover:translate-y-0 hover:shadow-1',
           ),
           ...(isNative ? { disabled: isDisabled } : { 'aria-disabled': isDisabled || undefined }),
           ...(loading ? { 'aria-busy': true } : {}),

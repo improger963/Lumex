@@ -104,7 +104,7 @@ export function CategoryPage() {
   return (
     <div className="space-y-6">
       {categoriesQuery.isLoading ? (
-        <div className="space-y-3 rounded-lg border border-lumex-mist bg-lumex-sand p-6 sm:p-8">
+        <div className="space-y-3 rounded-lg border border-alabaster-200 bg-alabaster-100 p-6 sm:p-8">
           <Skeleton className="h-4 w-48" />
           <Skeleton className="h-9 w-72" />
           <Skeleton className="h-4 w-96 max-w-full" />
@@ -119,13 +119,13 @@ export function CategoryPage() {
             ]}
           />
 
-          <section className="relative overflow-hidden rounded-xl border border-lumex-mist/85 bg-white p-6 lumex-specular sm:p-8">
+          <section className="relative overflow-hidden rounded-lg border border-obsidian-700 bg-obsidian-950 bg-lumex-emerald-glow p-6 text-alabaster-50 shadow-2 sm:p-8">
             <div className="space-y-2.5">
-              <div className="h-[2px] w-7 bg-lumex-mint" aria-hidden="true" />
-              <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+              <div className="h-[2px] w-8 bg-accent-brass" aria-hidden="true" />
+              <h1 className="font-serif text-3xl font-medium text-alabaster-50 sm:text-h1">
                 {categoryName}
               </h1>
-              <p className="max-w-2xl text-lead text-lumex-stone">
+              <p className="max-w-2xl text-lead text-alabaster-100/75">
                 {categoryDescription}
               </p>
             </div>
@@ -133,7 +133,7 @@ export function CategoryPage() {
 
           {subcategories.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-eyebrow uppercase text-lumex-stone">
+              <h2 className="text-overline uppercase text-ink-muted">
                 {t('categoryPage.subcategories')}
               </h2>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -141,7 +141,7 @@ export function CategoryPage() {
                   <Link
                     key={sub.id}
                     to={`/category/${sub.slug}`}
-                    className="rounded-md border border-lumex-mist/85 bg-white px-4 py-3 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-silver hover:bg-lumex-sand/60"
+                    className="rounded-md border border-alabaster-200 bg-alabaster-50 px-4 py-3 text-small font-medium text-ink shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:bg-alabaster-100 hover:shadow-2"
                   >
                     {getLocalized(sub.name, lang)}
                   </Link>

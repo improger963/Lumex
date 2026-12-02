@@ -12,7 +12,6 @@ import { useCartStore } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
 import { LumexImage } from '../common/LumexImage';
 import { Money } from '../common/Money';
-import { Spark } from '../common/Spark';
 
 type ProductCardProps = {
   product: PublicProduct;
@@ -83,9 +82,9 @@ function ProductCardInner({
       <article
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className="group/card flex flex-col gap-4 rounded-xl border border-lumex-mist/85 bg-white p-4 lumex-specular transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-lumex-silver hover:shadow-hover motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row sm:items-center"
+        className="group/card flex flex-col gap-4 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-alabaster-300 hover:shadow-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row sm:items-center"
       >
-        <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-md bg-lumex-sand sm:w-36">
+        <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-xs bg-alabaster-100 sm:w-36">
           <Link to={productUrl} className="block h-full w-full">
             <LumexImage
               src={product.images[0] ?? ''}
@@ -95,13 +94,12 @@ function ProductCardInner({
             />
           </Link>
           {discountPercent > 0 && (
-            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center gap-1 rounded-sm bg-lumex-graphite/92 px-2 py-0.5 font-mono text-[11px] font-semibold text-white tabular-nums">
-              <Spark size={9} />
-              <span>-{discountPercent}%</span>
+            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center rounded-xs bg-accent-brass px-2 py-0.5 font-mono text-[11px] font-semibold text-obsidian-950 tabular-nums shadow-1">
+              -{discountPercent}%
             </span>
           )}
           {isOutOfStock && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-lumex-graphite/75 px-2 text-center text-caption font-semibold text-white">
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-obsidian-950/75 px-2 text-center text-caption font-semibold text-alabaster-50">
               {t('product.outOfStock')}
             </div>
           )}
@@ -109,20 +107,20 @@ function ProductCardInner({
 
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           {brand && (
-            <span className="text-[11px] font-semibold tracking-[0.14em] text-lumex-stone uppercase">
+            <span className="font-mono text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
               {brand.name}
             </span>
           )}
           <Link
             to={productUrl}
-            className="font-heading text-base font-semibold text-lumex-graphite transition-colors hover:text-lumex-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep rounded-sm line-clamp-2"
+            className="line-clamp-2 rounded-xs font-heading text-base font-semibold text-ink transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             {name}
           </Link>
-          <p className="line-clamp-2 text-small text-lumex-stone">
+          <p className="line-clamp-2 text-small text-ink-muted">
             {getLocalized(product.description, lang)}
           </p>
-          <span className="font-mono text-caption text-lumex-stone">
+          <span className="font-mono text-caption text-ink-muted">
             {t('product.sku')}: {product.sku}
           </span>
         </div>
@@ -131,12 +129,12 @@ function ProductCardInner({
           <div className="flex flex-col sm:items-end">
             <Money
               amount={resolved.price}
-              className="text-lg font-semibold text-lumex-graphite"
+              className="text-lg font-semibold text-ink"
             />
             {hasActiveDiscount && product.originalPrice && (
               <Money
                 amount={product.originalPrice}
-                className="text-[13px] text-lumex-silver line-through"
+                className="text-[13px] text-ink-subtle line-through"
               />
             )}
           </div>
@@ -146,13 +144,13 @@ function ProductCardInner({
             onClick={handleAdd}
             aria-label={t('product.addToCart')}
             className={cn(
-              'inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-md px-4 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep',
+              'inline-flex h-11 items-center gap-1.5 rounded-md px-4 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:h-10',
               isOutOfStock
-                ? 'cursor-not-allowed bg-lumex-sand text-lumex-stone'
-                : 'bg-lumex-dark-grad text-white hover:opacity-92',
+                ? 'cursor-not-allowed bg-alabaster-100 text-ink-muted'
+                : 'bg-obsidian-950 text-alabaster-50 hover:bg-emerald-600',
             )}
           >
-            <Plus className="size-4 text-lumex-mint" />
+            <Plus className="size-4 text-emerald-500" />
             <span>{t('product.addToCart')}</span>
           </button>
         </div>
@@ -164,12 +162,12 @@ function ProductCardInner({
     <article
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className="group/card flex h-full flex-col overflow-hidden rounded-xl border border-lumex-mist/85 bg-white p-1.5 lumex-specular transition-[transform,box-shadow,border-color] duration-250 hover:-translate-y-0.5 hover:border-lumex-silver hover:shadow-hover motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className="group/card flex h-full flex-col overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1 transition-[transform,box-shadow,border-color] duration-250 hover:-translate-y-0.5 hover:border-alabaster-300 hover:shadow-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-lg bg-lumex-sand">
+      <div className="relative aspect-[4/5] w-full overflow-hidden bg-alabaster-100">
         <Link
           to={productUrl}
-          className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint-deep"
+          className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500"
           aria-label={name}
         >
           <LumexImage
@@ -193,14 +191,13 @@ function ProductCardInner({
         </Link>
 
         {discountPercent > 0 && (
-          <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-sm bg-lumex-graphite/92 px-2 py-0.5 font-mono text-[11px] font-semibold text-white tabular-nums shadow-soft">
-            <Spark size={9} />
-            <span>-{discountPercent}%</span>
+          <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center rounded-xs bg-accent-brass px-2 py-0.5 font-mono text-[11px] font-semibold text-obsidian-950 tabular-nums shadow-1">
+            -{discountPercent}%
           </span>
         )}
 
         {isOutOfStock && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-lumex-graphite/75 px-3 text-center text-small font-semibold text-white">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-obsidian-950/75 px-3 text-center text-small font-semibold text-alabaster-50">
             {t('product.outOfStock')}
           </div>
         )}
@@ -210,38 +207,38 @@ function ProductCardInner({
             type="button"
             onClick={handleAdd}
             aria-label={t('product.addToCart')}
-            className="absolute inset-x-0 bottom-0 flex h-11 translate-y-0 sm:translate-y-full items-center justify-center gap-2 bg-lumex-graphite/95 backdrop-blur-sm text-small font-semibold text-white transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] sm:group-hover/card:translate-y-0 focus-visible:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint-deep motion-reduce:translate-y-0 motion-reduce:transition-none"
+            className="absolute inset-x-0 bottom-0 flex h-10 sm:h-11 translate-y-0 items-center justify-center gap-1.5 bg-obsidian-950/95 px-2 text-center text-[11px] leading-tight font-semibold text-alabaster-50 backdrop-blur-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-emerald-600 focus-visible:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 sm:gap-2 sm:text-small sm:translate-y-full sm:group-hover/card:translate-y-0 motion-reduce:translate-y-0 motion-reduce:transition-none"
           >
-            <Plus className="size-4 text-lumex-mint" />
+            <Plus className="size-3.5 shrink-0 text-emerald-500 sm:size-4" />
             <span>{t('product.addToCart')}</span>
           </button>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-2.5 px-3 py-3.5 sm:px-3.5 sm:py-4">
+      <div className="flex flex-1 flex-col justify-between gap-2.5 px-4 py-4">
         <div className="space-y-1">
           {brand && (
-            <p className="truncate text-[11px] font-semibold tracking-[0.14em] text-lumex-stone uppercase">
+            <p className="truncate font-mono text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
               {brand.name}
             </p>
           )}
           <Link
             to={productUrl}
-            className="block font-heading text-[15px] leading-snug font-semibold text-lumex-graphite transition-colors hover:text-lumex-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep rounded-sm line-clamp-2 sm:text-base"
+            className="line-clamp-2 block rounded-xs font-heading text-[15px] leading-snug font-semibold text-ink transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-base"
           >
             {name}
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-lumex-mist/60 pt-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-alabaster-200 pt-2.5">
           <Money
             amount={resolved.price}
-            className="text-base font-semibold text-lumex-graphite sm:text-lg"
+            className="text-base font-semibold text-ink sm:text-lg"
           />
           {hasActiveDiscount && product.originalPrice && (
             <Money
               amount={product.originalPrice}
-              className="text-[13px] text-lumex-silver line-through"
+              className="text-[13px] text-ink-subtle line-through"
             />
           )}
         </div>

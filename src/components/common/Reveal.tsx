@@ -14,7 +14,7 @@ export const Reveal: React.FC<RevealProps> = ({
   children,
   className,
   delay = 0,
-  duration = 0.32,
+  duration = 0.4,
   yOffset = 12,
 }) => {
   const prefersReduced = useLumexReducedMotion();

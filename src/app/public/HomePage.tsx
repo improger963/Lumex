@@ -119,14 +119,14 @@ export function HomePage() {
 
   return (
     <div className="w-full">
-      {/* 1. Architectural Flagship Hero */}
-      <section className="relative min-h-[82vh] w-full overflow-hidden border-b border-lumex-mist bg-lumex-white-grad flex items-center">
-        <GrainOverlay opacity={0.03} />
+      {/* 1. Full-Bleed Obsidian Atelier Hero */}
+      <section className="relative flex min-h-[78vh] w-full items-center overflow-hidden border-b border-obsidian-800 bg-obsidian-950 text-alabaster-50 lg:min-h-[84vh]">
+        <GrainOverlay opacity={0.045} />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 right-[-10%] h-[520px] w-[520px] rounded-full bg-lumex-mint-soft/45 blur-3xl"
+          className="pointer-events-none absolute inset-0 bg-lumex-emerald-glow"
         />
-        <div className="relative z-20 mx-auto w-full max-w-[1320px] px-4 py-16 sm:px-6 lg:py-24">
+        <div className="relative z-20 mx-auto w-full max-w-[1360px] px-4 py-14 sm:px-6 lg:py-24">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
             <motion.div
               variants={heroVariants}
@@ -136,28 +136,27 @@ export function HomePage() {
             >
               <div className="flex items-center gap-3">
                 <LineAccent />
-                <span className="text-eyebrow uppercase text-lumex-mint-deep">
+                <span className="text-overline uppercase text-accent-brass">
                   {t('home.hero.eyebrow')}
                 </span>
               </div>
 
-              <h1 className="font-serif text-5xl leading-[1.02] font-semibold tracking-[-0.025em] text-lumex-graphite sm:text-6xl lg:text-[4.85rem]">
+              <h1 className="font-serif text-[40px] leading-[1.05] font-medium tracking-[-0.02em] text-alabaster-50 sm:text-5xl lg:text-[64px]">
                 {t('home.hero.title')}
               </h1>
 
-              <p className="max-w-lg text-lead leading-relaxed text-lumex-stone">
+              <p className="max-w-xl text-lead leading-relaxed text-alabaster-200/85">
                 {t('home.hero.subtitle')}
               </p>
 
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Button
                   size="lg"
-                  variant="obsidian"
                   nativeButton={false}
                   render={<Link to="/catalog" />}
                   className="px-8"
                 >
-                  <Spark size={14} />
+                  <Spark size={14} className="text-alabaster-50" />
                   <span>{t('home.hero.ctaCatalog')}</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
@@ -166,7 +165,7 @@ export function HomePage() {
                   variant="secondary"
                   nativeButton={false}
                   render={<Link to="/brands" />}
-                  className="px-7"
+                  className="border-alabaster-300/45 bg-transparent px-7 text-alabaster-50 hover:border-alabaster-50 hover:bg-alabaster-50 hover:text-obsidian-950"
                 >
                   {t('home.hero.ctaBrands')}
                 </Button>
@@ -181,9 +180,9 @@ export function HomePage() {
             >
               <div
                 ref={heroParallaxRef}
-                className="lumex-mask-lg border border-lumex-mist/90 bg-white p-2.5 shadow-float will-change-transform"
+                className="rounded-lg border border-obsidian-700 bg-obsidian-900 p-2.5 shadow-3 will-change-transform"
               >
-                <div className="overflow-hidden rounded-2xl bg-lumex-sand">
+                <div className="overflow-hidden rounded-md bg-obsidian-800">
                   <LumexImage
                     src={HERO_IMAGE_SRC}
                     alt={t('home.hero.imageAlt')}
@@ -199,7 +198,7 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Minimal architectural scroll cue */}
+        {/* Minimal scroll cue */}
         <motion.button
           type="button"
           onClick={handleScrollToCategories}
@@ -210,10 +209,10 @@ export function HomePage() {
               ? undefined
               : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }
           }
-          className="absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 rounded-sm p-2 text-lumex-stone transition-colors hover:text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep sm:flex"
+          className="absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 rounded-xs p-2 text-ink-subtle transition-colors hover:text-alabaster-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:flex"
         >
-          <span className="h-6 w-px bg-gradient-to-b from-lumex-silver to-lumex-mint" />
-          <ChevronDown className="size-3.5 text-lumex-mint-deep" />
+          <span className="h-6 w-px bg-gradient-to-b from-alabaster-300/40 to-emerald-500" />
+          <ChevronDown className="size-3.5 text-emerald-500" />
         </motion.button>
       </section>
 
@@ -222,7 +221,7 @@ export function HomePage() {
           <Section>
             <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
               {Array.from({ length: 4 }).map((_, idx) => (
-                <Skeleton key={idx} className="aspect-[4/5] w-full rounded-xl lumex-shimmer" />
+                <Skeleton key={idx} className="aspect-[4/5] w-full rounded-md lumex-shimmer" />
               ))}
             </div>
           </Section>

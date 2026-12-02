@@ -166,12 +166,12 @@ export function UsersPage() {
           const u = row.original;
           return (
             <div className="flex min-w-[200px] items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-lumex-mint-soft font-heading text-caption font-bold text-lumex-mint-deep">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-emerald-50 font-mono text-caption font-semibold text-emerald-700">
                 {getInitials(u.name)}
               </div>
               <div className="min-w-0">
-                <p className="truncate font-medium text-lumex-graphite">{u.name}</p>
-                <p className="truncate text-caption text-lumex-stone">{u.email}</p>
+                <p className="truncate font-medium text-ink">{u.name}</p>
+                <p className="truncate text-caption text-ink-muted">{u.email}</p>
               </div>
             </div>
           );
@@ -181,7 +181,7 @@ export function UsersPage() {
         id: 'phone',
         header: t('admin.users.columns.phone'),
         cell: ({ row }) => (
-          <span className="font-mono text-caption whitespace-nowrap text-lumex-stone">
+          <span className="font-mono text-caption whitespace-nowrap text-ink-muted">
             {formatPhone(row.original.phone)}
           </span>
         ),
@@ -200,7 +200,7 @@ export function UsersPage() {
                 void handleRoleChange(u, e.target.value as UserRole)
               }
               aria-label={t('admin.users.changeRole')}
-              className="h-11 sm:h-9 rounded-md border border-lumex-mist bg-card px-2.5 text-caption font-medium text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep disabled:opacity-60"
+              className="h-11 sm:h-9 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-caption font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
             >
               <option value="customer">{t('admin.roleCustomer')}</option>
               <option value="manager">{t('admin.roleManager')}</option>
@@ -233,7 +233,7 @@ export function UsersPage() {
         id: 'joined',
         header: t('admin.users.columns.joined'),
         cell: ({ row }) => (
-          <span className="whitespace-nowrap text-lumex-stone">
+          <span className="whitespace-nowrap text-ink-muted">
             {formatShortDate(row.original.createdAt, lang)}
           </span>
         ),
@@ -261,9 +261,9 @@ export function UsersPage() {
                 }
               >
                 {u.blocked ? (
-                  <CheckCircle2 className="size-4 text-lumex-success" />
+                  <CheckCircle2 className="size-4 text-status-success" />
                 ) : (
-                  <Ban className="size-4 text-lumex-warning" />
+                  <Ban className="size-4 text-status-warning" />
                 )}
               </Button>
               <Button
@@ -273,7 +273,7 @@ export function UsersPage() {
                 disabled={isSelf}
                 onClick={() => setDeleteTarget(u)}
                 aria-label={t('admin.common.delete')}
-                className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
+                className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -298,9 +298,9 @@ export function UsersPage() {
         subtitle={t('admin.users.subtitle')}
       />
 
-      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft sm:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:grid-cols-12">
         <div className="relative sm:col-span-6">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -313,7 +313,7 @@ export function UsersPage() {
           value={roleParam}
           onChange={(e) => updateParam('role', e.target.value)}
           aria-label={t('admin.users.columns.role')}
-          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep sm:col-span-3"
+          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:col-span-3"
         >
           <option value="">
             {t('admin.users.columns.role')}: {t('admin.common.all')}
@@ -328,7 +328,7 @@ export function UsersPage() {
             value={statusParam}
             onChange={(e) => updateParam('status', e.target.value)}
             aria-label={t('admin.users.columns.status')}
-            className="h-11 sm:h-10 min-w-0 flex-1 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
+            className="h-11 sm:h-10 min-w-0 flex-1 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             <option value="all">{t('admin.common.all')}</option>
             <option value="active">{t('admin.common.active')}</option>
@@ -360,7 +360,7 @@ export function UsersPage() {
             description={t('admin.common.noResultsDesc')}
             action={
               hasFilters ? (
-                <Button variant="outline" size="sm" onClick={resetFilters}>
+                <Button variant="secondary" size="sm" onClick={resetFilters}>
                   {t('admin.common.reset')}
                 </Button>
               ) : undefined

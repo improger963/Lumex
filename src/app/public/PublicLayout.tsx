@@ -18,10 +18,10 @@ export function PublicLayout() {
     location.pathname === '/forgot-password';
 
   return (
-    <div className="flex min-h-screen flex-col bg-lumex-white text-lumex-graphite">
+    <div className="flex min-h-screen flex-col bg-alabaster-50 text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-lumex-graphite focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-obsidian-950 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-alabaster-50 focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
       >
         {t('accessibility.skipToContent')}
       </a>
@@ -32,7 +32,7 @@ export function PublicLayout() {
         tabIndex={-1}
         className={cn(
           'w-full flex-1 outline-none',
-          !isHome && !isAuthPage && 'mx-auto max-w-[1320px] px-4 py-8 sm:px-6',
+          !isHome && !isAuthPage && 'mx-auto max-w-[1360px] px-4 py-10 sm:px-6',
         )}
       >
         <PageTransition key={location.pathname}>

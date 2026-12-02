@@ -49,14 +49,17 @@ export function ActiveFilterChips({
     return null;
   }
 
+  const chipBtnClass =
+    'inline-flex h-8 items-center gap-1.5 rounded-xs border border-alabaster-200 bg-alabaster-50 px-3 text-caption font-medium text-ink transition-colors hover:border-emerald-600 hover:bg-alabaster-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
+
   return (
     <div
       className="flex flex-wrap items-center gap-2"
       aria-label={t('catalog.activeFilters')}
     >
       {lockedCategorySlug && (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-lumex-mint/40 bg-lumex-mint-soft px-3 text-caption font-medium text-lumex-graphite">
-          <Lock className="size-3 text-lumex-graphite" />
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-xs border border-emerald-500/35 bg-emerald-50 px-3 text-caption font-medium text-emerald-700">
+          <Lock className="size-3" />
           <span>
             {t('catalog.filters.lockedCategory', {
               name: categoriesBySlug[lockedCategorySlug]
@@ -68,8 +71,8 @@ export function ActiveFilterChips({
       )}
 
       {lockedBrandSlug && (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-lumex-mint/40 bg-lumex-mint-soft px-3 text-caption font-medium text-lumex-graphite">
-          <Lock className="size-3 text-lumex-graphite" />
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-xs border border-emerald-500/35 bg-emerald-50 px-3 text-caption font-medium text-emerald-700">
+          <Lock className="size-3" />
           <span>
             {t('catalog.filters.lockedBrand', {
               name: brandsBySlug[lockedBrandSlug]?.name ?? lockedBrandSlug,
@@ -87,10 +90,10 @@ export function ActiveFilterChips({
               key={`cat-${slug}`}
               type="button"
               onClick={() => onRemove('category', slug)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+              className={chipBtnClass}
             >
               <span>{label}</span>
-              <X className="size-3.5 text-lumex-stone" />
+              <X className="size-3.5 text-ink-muted" />
             </button>
           );
         })}
@@ -103,10 +106,10 @@ export function ActiveFilterChips({
               key={`brand-${slug}`}
               type="button"
               onClick={() => onRemove('brand', slug)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+              className={chipBtnClass}
             >
               <span>{brand?.name ?? slug}</span>
-              <X className="size-3.5 text-lumex-stone" />
+              <X className="size-3.5 text-ink-muted" />
             </button>
           );
         })}
@@ -115,12 +118,12 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('minPrice')}
-          className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-lumex-mist bg-white px-3 font-mono text-caption font-medium text-lumex-graphite tabular-nums transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+          className={`${chipBtnClass} font-mono tabular-nums`}
         >
           <span>
             {t('catalog.filters.priceMin')}: {formatAmd(filters.minPrice)}
           </span>
-          <X className="size-3.5 text-lumex-stone" />
+          <X className="size-3.5 text-ink-muted" />
         </button>
       )}
 
@@ -128,12 +131,12 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('maxPrice')}
-          className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-lumex-mist bg-white px-3 font-mono text-caption font-medium text-lumex-graphite tabular-nums transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+          className={`${chipBtnClass} font-mono tabular-nums`}
         >
           <span>
             {t('catalog.filters.priceMax')}: {formatAmd(filters.maxPrice)}
           </span>
-          <X className="size-3.5 text-lumex-stone" />
+          <X className="size-3.5 text-ink-muted" />
         </button>
       )}
 
@@ -141,10 +144,10 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('inStock')}
-          className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+          className={chipBtnClass}
         >
           <span>{t('catalog.filters.inStockOnly')}</span>
-          <X className="size-3.5 text-lumex-stone" />
+          <X className="size-3.5 text-ink-muted" />
         </button>
       )}
 
@@ -152,10 +155,10 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('discounted')}
-          className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-lumex-mist bg-white px-3 text-caption font-medium text-lumex-graphite transition-colors hover:border-lumex-mint hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+          className={chipBtnClass}
         >
           <span>{t('catalog.filterDiscounted')}</span>
-          <X className="size-3.5 text-lumex-stone" />
+          <X className="size-3.5 text-ink-muted" />
         </button>
       )}
 
@@ -165,7 +168,7 @@ export function ActiveFilterChips({
           variant="ghost"
           size="xs"
           onClick={onClearAll}
-          className="text-lumex-stone hover:text-lumex-graphite"
+          className="text-ink-muted hover:text-ink"
         >
           {t('catalog.clearAll')}
         </Button>

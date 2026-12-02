@@ -137,41 +137,37 @@ export function QuickOrderModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg font-bold text-lumex-graphite">
+          <DialogTitle className="font-serif text-xl font-medium text-ink">
             {t('quickOrder.title')}
           </DialogTitle>
         </DialogHeader>
 
         {successOrder ? (
           <div className="space-y-6 py-6 text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-lumex-success/15 text-lumex-graphite">
-              <CheckCircle2 className="size-10" />
+            <div className="mx-auto flex size-16 items-center justify-center rounded-lg border border-emerald-600/25 bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="size-9" strokeWidth={1.5} />
             </div>
-            <div className="space-y-1">
-              <h2 className="font-heading text-xl font-bold text-lumex-graphite">
+            <div className="space-y-1.5">
+              <h2 className="font-serif text-2xl font-medium text-ink">
                 {t('quickOrder.successTitle')}
               </h2>
-              <p className="text-small text-lumex-stone">
+              <p className="text-small text-ink-muted">
                 {t('quickOrder.successDesc')}
               </p>
-              <p className="pt-2 font-mono text-base font-semibold text-lumex-graphite">
+              <p className="pt-2 font-mono text-base font-semibold text-ink tabular-nums">
                 {successOrder.id}
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-              <Button
-                type="button"
-                onClick={handleClose}
-                className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
-              >
+              <Button type="button" onClick={handleClose}>
                 {t('common.close')}
               </Button>
             </div>
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="flex items-center gap-3 rounded-lg border border-lumex-mist bg-lumex-sand p-3">
-              <div className="size-16 shrink-0 overflow-hidden rounded-md bg-white">
+            <div className="flex items-center gap-3 rounded-md border border-alabaster-200 bg-alabaster-100 p-3">
+              <div className="size-16 shrink-0 overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-50">
                 <LumexImage
                   src={product.images[0] || ''}
                   alt={name}
@@ -179,30 +175,30 @@ export function QuickOrderModal({
                 />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="line-clamp-2 text-small font-semibold text-lumex-graphite">
+                <p className="line-clamp-2 text-small font-semibold text-ink">
                   {name}
                 </p>
                 <div className="flex items-center justify-between">
-                  <Money amount={product.price} className="font-bold text-lumex-graphite" />
-                  <div className="flex items-center gap-1.5 rounded-md border border-lumex-mist bg-white p-0.5">
+                  <Money amount={product.price} className="font-bold text-ink" />
+                  <div className="flex items-center gap-1.5 rounded-xs border border-alabaster-300 bg-alabaster-50 p-0.5">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-6 rounded"
+                      className="size-6 rounded-xs no-underline"
                       disabled={qty <= 1}
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
                     >
                       <Minus className="size-3" />
                     </Button>
-                    <span className="w-6 text-center font-mono text-small font-medium">
+                    <span className="w-6 text-center font-mono text-small font-medium tabular-nums">
                       {qty}
                     </span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-6 rounded"
+                      className="size-6 rounded-xs no-underline"
                       disabled={qty >= maxStock}
                       onClick={() => setQty((q) => Math.min(maxStock, q + 1))}
                     >
@@ -222,7 +218,7 @@ export function QuickOrderModal({
                   placeholder={t('quickOrder.name')}
                 />
                 {errors.name && (
-                  <p className="text-caption text-lumex-error">
+                  <p className="text-caption text-status-danger">
                     {t(errors.name.message || 'validation.required')}
                   </p>
                 )}
@@ -238,7 +234,7 @@ export function QuickOrderModal({
                   placeholder="+374..."
                 />
                 {errors.phone && (
-                  <p className="text-caption text-lumex-error">
+                  <p className="text-caption text-status-danger">
                     {t(errors.phone.message || 'validation.required')}
                   </p>
                 )}
@@ -254,7 +250,7 @@ export function QuickOrderModal({
               </div>
 
               {serverError && (
-                <div className="rounded-md bg-lumex-error/10 p-3 text-small text-lumex-error">
+                <div className="rounded-md border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
                   {serverError}
                 </div>
               )}
@@ -262,17 +258,13 @@ export function QuickOrderModal({
               <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={handleClose}
                   disabled={submitting}
                 >
                   {t('common.cancel')}
                 </Button>
-                <Button
-                  type="submit"
-                  loading={submitting}
-                  className="bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover"
-                >
+                <Button type="submit" loading={submitting}>
                   {t('quickOrder.submit')}
                 </Button>
               </div>

@@ -92,7 +92,7 @@ export function SearchPage() {
 
   const popularCategoriesSection = (
     <section className="space-y-4">
-      <h2 className="text-eyebrow uppercase text-lumex-stone">
+      <h2 className="text-overline uppercase text-ink-muted">
         {t('search.popularCategories')}
       </h2>
       <div className="flex flex-wrap gap-2.5">
@@ -100,7 +100,7 @@ export function SearchPage() {
           <Link
             key={cat.id}
             to={`/category/${cat.slug}`}
-            className="inline-flex h-10 items-center rounded-md border border-lumex-mist bg-white px-4 text-small font-medium text-lumex-graphite shadow-soft transition-colors hover:border-lumex-silver hover:bg-lumex-sand/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+            className="inline-flex h-10 items-center rounded-xs border border-alabaster-200 bg-alabaster-50 px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/45 hover:bg-alabaster-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             {getLocalized(cat.name, lang)}
           </Link>
@@ -111,14 +111,14 @@ export function SearchPage() {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-3 border-b border-lumex-mist pb-6">
+      <div className="space-y-3 border-b border-alabaster-200 pb-6">
         <Breadcrumbs
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
             { label: t('search.title') },
           ]}
         />
-        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
           {hasQuery
             ? t('search.resultsFor', { q: trimmedQuery })
             : t('search.title')}
@@ -130,17 +130,17 @@ export function SearchPage() {
         className="flex max-w-2xl flex-col gap-3 sm:flex-row"
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-lumex-stone" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             ref={inputRef}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             placeholder={t('search.placeholder')}
             aria-label={t('nav.searchButton')}
-            className="h-11 pl-10"
+            className="pl-10"
           />
         </div>
-        <Button type="submit" variant="obsidian" size="lg" className="shrink-0">
+        <Button type="submit" size="lg" className="shrink-0">
           {t('nav.searchButton')}
         </Button>
       </form>

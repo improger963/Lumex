@@ -97,20 +97,20 @@ export function OrderConfirmationPage() {
 
   if ((!verifiedPhone && !user) || error || (!loading && !order)) {
     return (
-      <div className="mx-auto max-w-md py-12 space-y-6 text-center">
-        <div className="flex size-16 mx-auto items-center justify-center rounded-full bg-lumex-error/10 text-lumex-error">
-          <AlertCircle className="size-8" />
+      <div className="mx-auto max-w-md space-y-6 py-12 text-center">
+        <div className="mx-auto flex size-16 items-center justify-center rounded-lg border border-status-danger/25 bg-status-danger/10 text-status-danger">
+          <AlertCircle className="size-8" strokeWidth={1.5} />
         </div>
         <div className="space-y-2">
-          <h1 className="font-heading text-2xl font-bold text-lumex-graphite">
+          <h1 className="font-serif text-3xl font-medium text-ink">
             {t('order.notFound')}
           </h1>
-          <p className="text-small text-lumex-stone">
+          <p className="text-small text-ink-muted">
             {t('order.confirmation.phonePrompt')}
           </p>
         </div>
 
-        <form onSubmit={handlePhoneSubmit} className="space-y-4 text-left rounded-lg border border-lumex-mist bg-white p-6 shadow-soft">
+        <form onSubmit={handlePhoneSubmit} className="space-y-4 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 text-left shadow-1">
           <div className="space-y-1.5">
             <Label htmlFor="conf-phone">{t('checkout.fields.phone')}</Label>
             <Input
@@ -123,9 +123,9 @@ export function OrderConfirmationPage() {
               }}
               placeholder="+374..."
             />
-            {phoneError && <p className="text-caption text-lumex-error">{phoneError}</p>}
+            {phoneError && <p className="text-caption text-status-danger">{phoneError}</p>}
           </div>
-          <Button type="submit" className="w-full bg-lumex-mint text-lumex-graphite hover:bg-lumex-mint-hover font-semibold">
+          <Button type="submit" className="w-full font-semibold">
             {t('order.confirmation.phoneSubmit')}
           </Button>
         </form>
@@ -159,38 +159,38 @@ export function OrderConfirmationPage() {
         />
       </div>
 
-      <div className="rounded-xl border border-lumex-mist/90 bg-white p-8 lumex-specular print:border-none print:p-0 print:shadow-none text-center space-y-6">
+      <div className="space-y-6 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 text-center shadow-2 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <motion.div
           variants={checkVariants}
           initial="hidden"
           animate="visible"
-          className="mx-auto flex size-18 items-center justify-center rounded-xl border border-lumex-mint/30 bg-lumex-mint-soft text-lumex-mint-deep"
+          className="mx-auto flex size-16 items-center justify-center rounded-lg border border-emerald-600/30 bg-emerald-50 text-emerald-700"
         >
-          <CheckCircle2 className="size-10" />
+          <CheckCircle2 className="size-9" strokeWidth={1.5} />
         </motion.div>
 
         <div className="space-y-2">
-          <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+          <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
             {t('order.confirmation.title')}
           </h1>
-          <p className="font-mono text-lg font-semibold text-lumex-graphite">
+          <p className="font-mono text-lg font-semibold text-ink tabular-nums">
             {order.id}
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-sm border border-lumex-mist bg-lumex-sand/60 px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.08em] text-lumex-graphite">
-          <span className={`size-2 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-mint'}`} />
+        <div className="inline-flex items-center gap-2 rounded-xs border border-alabaster-200 bg-alabaster-100 px-3.5 py-1 font-mono text-caption font-semibold uppercase tracking-[0.08em] text-ink">
+          <span className={`size-2 rounded-xs ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
           <span>{getLocalized(statusConfig.label, lang)}</span>
         </div>
 
         {user && (
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-md border border-lumex-mint/40 bg-lumex-mint-soft/50 px-4 py-3 text-left text-small">
-            <span className="font-medium text-lumex-graphite">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-600/30 bg-emerald-50 px-4 py-3 text-left text-small">
+            <span className="font-medium text-ink">
               {t('orderConfirmation.inAccount')}
             </span>
             <Link
               to={`/account/orders/${order.id}`}
-              className="inline-flex items-center gap-1 font-semibold text-lumex-graphite underline decoration-lumex-mint underline-offset-4 hover:text-lumex-stone"
+              className="inline-flex items-center gap-1 font-semibold text-emerald-700 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
             >
               <span>{t('orderConfirmation.viewInAccount')}</span>
               <ArrowRight className="size-3.5" />
@@ -199,44 +199,44 @@ export function OrderConfirmationPage() {
         )}
 
         {priceChanged && (
-          <div className="rounded-md bg-lumex-warning/15 p-3 text-small text-lumex-graphite border border-lumex-warning/35 text-left">
+          <div className="rounded-md border border-status-warning/35 bg-status-warning/10 p-3 text-left text-small text-ink">
             {t('checkout.errors.priceChanged')}
           </div>
         )}
 
         {order.couponRejected && (
-          <div className="rounded-md bg-lumex-warning/15 p-3 text-small text-lumex-graphite border border-lumex-warning/35 text-left">
+          <div className="rounded-md border border-status-warning/35 bg-status-warning/10 p-3 text-left text-small text-ink">
             {t('toast.couponRejected')}
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left border-t border-lumex-mist pt-6">
+        <div className="grid grid-cols-1 gap-6 border-t border-alabaster-200 pt-6 text-left md:grid-cols-2">
           <div className="space-y-2">
-            <h2 className="font-heading text-base font-semibold text-lumex-graphite">
+            <h2 className="font-heading text-base font-semibold text-ink">
               {t('checkout.shipping')}
             </h2>
-            <div className="text-small text-lumex-stone space-y-1">
-              <p className="font-medium text-lumex-graphite">
+            <div className="space-y-1 text-small text-ink-muted">
+              <p className="font-medium text-ink">
                 {order.customer.name} ({formatPhone(order.customer.phone)})
               </p>
               <p>{regionObj ? getLocalized(regionObj.name, lang) : order.shipping.region}, {order.shipping.city}</p>
               <p>{order.shipping.address}</p>
-              <p className="font-medium text-lumex-graphite pt-1">
+              <p className="pt-1 font-medium text-ink">
                 {shippingMethodObj ? getLocalized(shippingMethodObj.label, lang) : order.shipping.method}
               </p>
             </div>
           </div>
 
           <div className="space-y-2">
-            <h2 className="font-heading text-base font-semibold text-lumex-graphite">
+            <h2 className="font-heading text-base font-semibold text-ink">
               {t('checkout.paymentMethodLabel')}
             </h2>
-            <div className="text-small text-lumex-stone space-y-1">
-              <p className="font-medium text-lumex-graphite">
+            <div className="space-y-1 text-small text-ink-muted">
+              <p className="font-medium text-ink">
                 {paymentMethodObj ? getLocalized(paymentMethodObj.label, lang) : order.payment}
               </p>
               {order.payment === 'bank_transfer' && (
-                <p className="text-caption text-lumex-graphite">
+                <p className="text-caption text-ink-muted">
                   {t('checkout.payment.transferNote')}
                 </p>
               )}
@@ -244,69 +244,71 @@ export function OrderConfirmationPage() {
           </div>
         </div>
 
-        <div className="border-t border-lumex-mist pt-6 space-y-3 text-left">
-          <h2 className="font-heading text-base font-semibold text-lumex-graphite">
+        <div className="space-y-3 border-t border-alabaster-200 pt-6 text-left">
+          <h2 className="font-heading text-base font-semibold text-ink">
             {t('cart.title')}
           </h2>
-          <div className="divide-y divide-lumex-mist">
+          <div className="divide-y divide-alabaster-200">
             {order.items.map((item) => (
               <div key={item.productId} className="flex items-center justify-between py-3 text-small">
                 <div>
-                  <p className="font-medium text-lumex-graphite">{getLocalized(item.name, lang)}</p>
-                  <p className="text-caption text-lumex-stone">x{item.qty} · <Money amount={item.price} /></p>
+                  <p className="font-medium text-ink">{getLocalized(item.name, lang)}</p>
+                  <p className="text-caption text-ink-muted">x{item.qty} · <Money amount={item.price} /></p>
                 </div>
-                <Money amount={item.price * item.qty} className="font-mono font-semibold text-lumex-graphite" />
+                <Money amount={item.price * item.qty} className="font-mono font-semibold text-ink tabular-nums" />
               </div>
             ))}
           </div>
 
-          <div className="space-y-2 pt-4 border-t border-lumex-mist text-small">
-            <div className="flex justify-between text-lumex-stone">
+          <div className="space-y-2 border-t border-alabaster-200 pt-4 text-small">
+            <div className="flex justify-between text-ink-muted">
               <span>{t('cart.subtotal')}</span>
-              <span className="font-mono text-lumex-graphite"><Money amount={order.subtotal} /></span>
+              <span className="font-mono text-ink tabular-nums"><Money amount={order.subtotal} /></span>
             </div>
             {order.discount > 0 && (
-              <div className="flex justify-between text-lumex-graphite">
+              <div className="flex justify-between text-emerald-700">
                 <span>{t('checkout.summary.discount')}</span>
-                <span className="font-mono">- <Money amount={order.discount} /></span>
+                <span className="font-mono tabular-nums">- <Money amount={order.discount} /></span>
               </div>
             )}
-            <div className="flex justify-between text-lumex-stone">
+            <div className="flex justify-between text-ink-muted">
               <span>{t('checkout.summary.shipping')}</span>
-              <span className="font-mono text-lumex-graphite">
+              <span className="font-mono text-ink tabular-nums">
                 {order.shipping.cost === 0 ? t('checkout.summary.free') : <Money amount={order.shipping.cost} />}
               </span>
             </div>
-            <div className="flex justify-between border-t border-lumex-mist pt-3 font-heading text-lg font-bold text-lumex-graphite">
+            <div className="flex justify-between border-t border-alabaster-300 pt-3 font-heading text-lg font-bold text-ink">
               <span>{t('checkout.summary.total')}</span>
-              <span className="font-mono text-xl text-lumex-graphite"><Money amount={order.total} /></span>
+              <span className="font-mono text-xl text-ink tabular-nums"><Money amount={order.total} /></span>
             </div>
           </div>
         </div>
 
-        <div className="no-print flex flex-col sm:flex-row items-center justify-center gap-3 pt-6 border-t border-lumex-mist">
+        <div className="no-print flex flex-col items-center justify-center gap-3 border-t border-alabaster-200 pt-6 sm:flex-row">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => window.print()}
           >
-            <Printer className="size-4" />
+            <Printer className="size-4" strokeWidth={1.5} />
             <span>{t('admin.orders.detail.print')}</span>
           </Button>
-          <Link
-            to={`/track-order?orderId=${order.id}&phone=${encodeURIComponent(order.customer.phone)}`}
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-small font-medium shadow-soft transition-colors hover:bg-accent hover:text-accent-foreground"
+          <Button
+            variant="secondary"
+            nativeButton={false}
+            render={
+              <Link
+                to={`/track-order?orderId=${order.id}&phone=${encodeURIComponent(order.customer.phone)}`}
+              />
+            }
           >
-            <Search className="size-4 mr-2" />
+            <Search className="size-4" strokeWidth={1.5} />
             <span>{t('order.confirmation.track')}</span>
-          </Link>
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-lumex-dark-grad px-5 py-2.5 text-small font-semibold text-white hover:opacity-92 transition-opacity shadow-soft"
-          >
+          </Button>
+          <Button nativeButton={false} render={<Link to="/" />}>
             <span>{t('common.backHome')}</span>
-            <ArrowRight className="size-4 ml-2" />
-          </Link>
+            <ArrowRight className="size-4" strokeWidth={1.5} />
+          </Button>
         </div>
       </div>
     </div>

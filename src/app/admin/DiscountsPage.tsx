@@ -235,7 +235,7 @@ export function DiscountsPage() {
           const p = row.original;
           return (
             <div className="flex min-w-[210px] items-center gap-3">
-              <div className="size-10 shrink-0 overflow-hidden rounded-md border border-lumex-mist bg-lumex-sand">
+              <div className="size-10 shrink-0 overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-100">
                 <LumexImage
                   src={p.images[0] ?? ''}
                   alt={getLocalized(p.name, lang)}
@@ -243,10 +243,10 @@ export function DiscountsPage() {
                 />
               </div>
               <div className="min-w-0">
-                <p className="line-clamp-1 max-w-[240px] font-medium text-lumex-graphite">
+                <p className="line-clamp-1 max-w-[240px] font-medium text-ink">
                   {getLocalized(p.name, lang)}
                 </p>
-                <span className="font-mono text-caption text-lumex-stone">
+                <span className="font-mono text-caption text-ink-muted">
                   {p.sku}
                 </span>
               </div>
@@ -259,7 +259,7 @@ export function DiscountsPage() {
         header: t('admin.discounts.columns.originalPrice'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="block text-right font-mono text-lumex-stone tabular-nums whitespace-nowrap">
+          <span className="block text-right font-mono text-ink-muted tabular-nums whitespace-nowrap">
             {formatAmd(row.original.originalPrice ?? row.original.price)}
           </span>
         ),
@@ -270,13 +270,13 @@ export function DiscountsPage() {
         meta: { align: 'right' },
         cell: ({ row }) => {
           const d = row.original.discount;
-          if (!d) return <span className="text-lumex-stone">—</span>;
+          if (!d) return <span className="text-ink-muted">—</span>;
           return (
             <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-              <span className="font-mono font-semibold text-lumex-mint-deep tabular-nums">
+              <span className="font-mono font-semibold text-emerald-700 tabular-nums">
                 {d.type === 'percent' ? `-${d.value}%` : `-${formatAmd(d.value)}`}
               </span>
-              <span className="text-caption text-lumex-stone">
+              <span className="text-caption text-ink-muted">
                 ({d.type === 'percent' ? t('discount.percent') : t('discount.fixed')})
               </span>
             </div>
@@ -288,7 +288,7 @@ export function DiscountsPage() {
         header: t('admin.discounts.columns.finalPrice'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="block text-right font-mono font-semibold text-lumex-graphite tabular-nums whitespace-nowrap">
+          <span className="block text-right font-mono font-semibold text-ink tabular-nums whitespace-nowrap">
             {formatAmd(row.original.price)}
           </span>
         ),
@@ -304,8 +304,8 @@ export function DiscountsPage() {
               <Badge
                 variant={getStatusBadgeVariant(status)}
                 className={cn(
-                  status === 'expired' && 'bg-lumex-sand/60 text-lumex-stone',
-                  status === 'inactive' && 'bg-lumex-sand text-lumex-stone',
+                  (status === 'expired' || status === 'inactive') &&
+                    'bg-alabaster-100 text-ink-muted',
                 )}
               >
                 {status === 'active' && (
@@ -324,7 +324,7 @@ export function DiscountsPage() {
           const d = row.original.discount;
           if (!d?.startsAt && !d?.endsAt) {
             return (
-              <span className="text-caption text-lumex-stone">
+              <span className="text-caption text-ink-muted">
                 {t('admin.discounts.noDates')}
               </span>
             );
@@ -332,7 +332,7 @@ export function DiscountsPage() {
           const startLabel = d.startsAt ? formatShortDate(d.startsAt, lang) : '—';
           const endLabel = d.endsAt ? formatShortDate(d.endsAt, lang) : '∞';
           return (
-            <span className="font-mono text-caption text-lumex-stone whitespace-nowrap tabular-nums">
+            <span className="font-mono text-caption text-ink-muted whitespace-nowrap tabular-nums">
               {startLabel} — {endLabel}
             </span>
           );
@@ -367,7 +367,7 @@ export function DiscountsPage() {
                 size="icon-sm"
                 onClick={() => setDeleteTargets([p])}
                 aria-label={t('admin.discounts.deleteDiscount')}
-                className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
+                className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -410,9 +410,9 @@ export function DiscountsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative lg:col-span-4">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -425,7 +425,7 @@ export function DiscountsPage() {
           value={typeParam}
           onChange={(e) => updateParam('type', e.target.value)}
           aria-label={t('admin.discounts.filters.type')}
-          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-2"
+          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
         >
           <option value="all">{t('admin.discounts.filters.typeAll')}</option>
           <option value="percent">{t('discount.percent')}</option>
@@ -436,7 +436,7 @@ export function DiscountsPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.discounts.filters.status')}
-          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-2"
+          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
         >
           <option value="all">{t('admin.discounts.filters.statusAll')}</option>
           <option value="active">{t('admin.discounts.status.active')}</option>
@@ -446,7 +446,7 @@ export function DiscountsPage() {
         </select>
 
         <div className="flex items-center justify-between gap-2 lg:col-span-4">
-          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-lumex-mist bg-lumex-sand/40 px-3 py-2 text-small font-medium text-lumex-graphite">
+          <label className="flex cursor-pointer items-center gap-2 rounded-md border border-alabaster-200 bg-alabaster-100/60 px-3 py-2 text-small font-medium text-ink">
             <Switch
               checked={expiringSoonParam}
               onCheckedChange={(val) =>
@@ -495,7 +495,7 @@ export function DiscountsPage() {
             }
             action={
               hasFilters ? (
-                <Button variant="outline" size="sm" onClick={resetFilters}>
+                <Button variant="secondary" size="sm" onClick={resetFilters}>
                   {t('admin.common.reset')}
                 </Button>
               ) : (
@@ -534,9 +534,9 @@ export function DiscountsPage() {
       {selectedIds.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg bg-lumex-graphite px-4 py-3 text-white shadow-float lg:left-[268px]"
+          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-md border border-obsidian-700 bg-obsidian-950 px-4 py-3 text-alabaster-50 shadow-3 lg:left-[268px]"
         >
-          <span className="text-small font-semibold text-white">
+          <span className="text-small font-semibold text-alabaster-50">
             {t('admin.common.selected', { count: selectedIds.length })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -553,7 +553,7 @@ export function DiscountsPage() {
               type="button"
               size="sm"
               variant="ghost"
-              className="text-white hover:bg-white/10 hover:text-white"
+              className="text-alabaster-50 hover:bg-obsidian-800 hover:text-alabaster-50"
               onClick={() => void handleBulkToggle(false)}
               disabled={bulkToggleMutation.isPending}
             >
@@ -571,7 +571,7 @@ export function DiscountsPage() {
               type="button"
               size="sm"
               variant="ghost"
-              className="text-lumex-silver hover:bg-white/10 hover:text-white"
+              className="text-ink-subtle hover:bg-obsidian-800 hover:text-alabaster-50"
               onClick={() => setRowSelection({})}
             >
               {t('admin.common.clearSelection')}
@@ -591,7 +591,7 @@ export function DiscountsPage() {
 
           <div className="space-y-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
               <Input
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
@@ -601,13 +601,13 @@ export function DiscountsPage() {
               />
             </div>
 
-            <div className="max-h-80 divide-y divide-lumex-mist overflow-y-auto rounded-md border border-lumex-mist">
+            <div className="max-h-80 divide-y divide-alabaster-200 overflow-y-auto rounded-md border border-alabaster-200">
               {pickerProductsQuery.isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <SparkSpinner size={22} />
                 </div>
               ) : (pickerProductsQuery.data?.items ?? []).length === 0 ? (
-                <p className="py-8 text-center text-small text-lumex-stone">
+                <p className="py-8 text-center text-small text-ink-muted">
                   {t('admin.common.noResults')}
                 </p>
               ) : (
@@ -619,10 +619,10 @@ export function DiscountsPage() {
                       setPickerOpen(false);
                       navigate(`/admin/products/${prod.id}?focus=discount`);
                     }}
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-lumex-mint-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lumex-mint"
+                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="size-9 shrink-0 overflow-hidden rounded border border-lumex-mist bg-lumex-sand">
+                      <div className="size-9 shrink-0 overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-100">
                         <LumexImage
                           src={prod.images[0] ?? ''}
                           alt={getLocalized(prod.name, lang)}
@@ -630,20 +630,20 @@ export function DiscountsPage() {
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-small font-medium text-lumex-graphite">
+                        <p className="truncate text-small font-medium text-ink">
                           {getLocalized(prod.name, lang)}
                         </p>
-                        <p className="font-mono text-caption text-lumex-stone">
+                        <p className="font-mono text-caption text-ink-muted">
                           {prod.sku}
                         </p>
                       </div>
                     </div>
                     <div className="shrink-0 text-right font-mono tabular-nums">
-                      <span className="text-small font-semibold text-lumex-graphite">
+                      <span className="text-small font-semibold text-ink">
                         {formatAmd(prod.originalPrice ?? prod.price)}
                       </span>
                       {prod.discount && (
-                        <span className="block text-caption text-lumex-mint-deep">
+                        <span className="block text-caption text-emerald-700">
                           {prod.discount.type === 'percent'
                             ? `-${prod.discount.value}%`
                             : `-${formatAmd(prod.discount.value)}`}

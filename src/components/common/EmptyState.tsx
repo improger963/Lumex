@@ -14,7 +14,7 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
   const prefersReduced = useLumexReducedMotion();
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-lumex-mist bg-lumex-white px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-alabaster-300 bg-alabaster-50 px-6 py-14 text-center">
       <motion.div
         animate={prefersReduced ? undefined : { y: [-3, 3, -3] }}
         transition={
@@ -28,7 +28,7 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
           viewBox="0 0 80 64"
           fill="none"
           aria-hidden="true"
-          className="h-16 w-20 text-lumex-stone"
+          className="h-16 w-20 text-ink-muted"
         >
           <rect
             x="10"
@@ -39,11 +39,7 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
             stroke="currentColor"
             strokeWidth="1.5"
           />
-          <path
-            d="M10 26H70"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
+          <path d="M10 26H70" stroke="currentColor" strokeWidth="1.5" />
           <path
             d="M32 16V11C32 9.34315 33.3431 8 35 8H45C46.6569 8 48 9.34315 48 11V16"
             stroke="currentColor"
@@ -51,14 +47,14 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
           />
           <path
             d="M40 33L41.8 38.2L47 40L41.8 41.8L40 47L38.2 41.8L33 40L38.2 38.2L40 33Z"
-            className="fill-lumex-mint"
+            className="fill-emerald-600"
           />
         </svg>
       </motion.div>
-      <h2 className="font-heading text-base font-semibold text-lumex-graphite">
+      <h2 className="font-serif text-h4 font-medium text-ink">
         {title ?? t('common.emptyTitle')}
       </h2>
-      <p className="mt-1 max-w-sm text-small text-lumex-stone">
+      <p className="mt-1.5 max-w-sm text-small text-ink-muted">
         {description ?? t('common.emptyDescription')}
       </p>
       {action && <div className="mt-5">{action}</div>}

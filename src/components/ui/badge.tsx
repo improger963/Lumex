@@ -4,18 +4,19 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/src/lib/utils';
 
 const badgeVariants = cva(
-  "group/badge inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-sm border border-transparent px-2.5 py-0.5 text-[11px] tracking-[0.04em] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep focus-visible:ring-offset-2 [&>svg]:pointer-events-none [&>svg]:size-3",
+  'group/badge inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-xs border border-transparent px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.06em] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 [&>svg]:pointer-events-none [&>svg]:size-3',
   {
     variants: {
       variant: {
-        default: 'border-lumex-mint/35 bg-lumex-mint-soft text-lumex-mint-deep',
-        secondary: 'border-lumex-mist bg-lumex-sand text-lumex-graphite',
-        status: 'bg-lumex-mint text-lumex-graphite font-semibold',
-        success: 'border-lumex-success/35 bg-lumex-success/12 text-lumex-success-text',
-        warning: 'border-lumex-warning/35 bg-lumex-warning/12 text-lumex-warning-text',
-        destructive: 'border-lumex-error/30 bg-lumex-error/12 text-lumex-error-text',
-        info: 'border-lumex-info/35 bg-lumex-info/12 text-lumex-info-text',
-        outline: 'border-lumex-mist bg-card text-lumex-graphite',
+        default: 'border-emerald-500/35 bg-emerald-50 text-emerald-700',
+        secondary: 'border-alabaster-200 bg-alabaster-100 text-ink',
+        status: 'border-emerald-600 bg-emerald-600 text-alabaster-50',
+        discount: 'border-accent-brass bg-accent-brass text-obsidian-950 font-semibold',
+        success: 'border-emerald-500/35 bg-emerald-100 text-emerald-700',
+        warning: 'border-status-warning/35 bg-accent-brass-soft text-obsidian-900',
+        destructive: 'border-status-danger/30 bg-status-danger/10 text-status-danger',
+        info: 'border-status-info/35 bg-status-info/10 text-status-info',
+        outline: 'border-alabaster-300 bg-alabaster-50 text-ink',
       },
     },
     defaultVariants: {

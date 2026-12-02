@@ -132,10 +132,10 @@ export function ImageUploader({
           }
         }}
         className={cn(
-          'flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-5 text-center transition-colors',
+          'flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed px-4 py-5 text-center transition-colors',
           draggingOver
-            ? 'border-lumex-mint bg-lumex-mint-soft/40'
-            : 'border-lumex-mist bg-lumex-sand/40 hover:border-lumex-mint',
+            ? 'border-emerald-600 bg-emerald-50/70'
+            : 'border-alabaster-300 bg-alabaster-100/50 hover:border-emerald-600',
         )}
       >
         <input
@@ -149,11 +149,11 @@ export function ImageUploader({
             e.target.value = '';
           }}
         />
-        <Upload className="mb-2 size-6 text-lumex-mint-deep" />
-        <p className="text-small font-medium text-lumex-graphite">
+        <Upload className="mb-2 size-6 text-emerald-700" />
+        <p className="text-small font-medium text-ink">
           {t('admin.products.form.dropImages')}
         </p>
-        <p className="mt-1 text-caption text-lumex-stone">
+        <p className="mt-1 text-caption text-ink-muted">
           {t('admin.products.form.imageLimitHint')}
         </p>
       </div>
@@ -173,7 +173,7 @@ export function ImageUploader({
         />
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={handleAddUrl}
           disabled={images.length >= maxImages}
@@ -196,11 +196,11 @@ export function ImageUploader({
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleItemDrop(idx)}
               className={cn(
-                'group relative overflow-hidden rounded-lg border bg-white',
-                idx === 0 ? 'border-lumex-mint ring-1 ring-lumex-mint' : 'border-lumex-mist',
+                'group relative overflow-hidden rounded-md border bg-alabaster-50',
+                idx === 0 ? 'border-emerald-600 ring-1 ring-emerald-600' : 'border-alabaster-200',
               )}
             >
-              <div className="aspect-square w-full bg-lumex-sand">
+              <div className="aspect-square w-full bg-alabaster-100">
                 <LumexImage
                   src={src}
                   alt={`#${idx + 1}`}
@@ -211,12 +211,12 @@ export function ImageUploader({
               </div>
 
               {idx === 0 && (
-                <Badge className="absolute top-1.5 left-1.5 bg-lumex-mint text-lumex-graphite">
+                <Badge className="absolute top-1.5 left-1.5 rounded-xs border-transparent bg-emerald-600 text-alabaster-50">
                   {t('admin.products.form.primaryBadge')}
                 </Badge>
               )}
 
-              <div className="flex items-center justify-between gap-1 border-t border-lumex-mist bg-white p-1">
+              <div className="flex items-center justify-between gap-1 border-t border-alabaster-200 bg-alabaster-50 p-1">
                 <div className="flex items-center gap-0.5">
                   <Button
                     type="button"
@@ -247,7 +247,7 @@ export function ImageUploader({
                       title={t('admin.products.form.setPrimary')}
                       aria-label={t('admin.products.form.setPrimary')}
                     >
-                      <Star className="size-3.5 text-lumex-mint-deep" />
+                      <Star className="size-3.5 text-emerald-700" />
                     </Button>
                   )}
                 </div>
@@ -257,7 +257,7 @@ export function ImageUploader({
                   size="icon-xs"
                   onClick={() => handleRemove(idx)}
                   aria-label={t('admin.common.delete')}
-                  className="text-lumex-error hover:bg-lumex-error/10"
+                  className="text-status-danger hover:bg-status-danger/10"
                 >
                   <Trash2 className="size-3.5" />
                 </Button>
@@ -267,7 +267,7 @@ export function ImageUploader({
         </div>
       )}
 
-      {error && <p className="text-caption text-lumex-error">{error}</p>}
+      {error && <p className="text-caption text-status-danger">{error}</p>}
     </div>
   );
 }

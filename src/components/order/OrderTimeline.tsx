@@ -34,8 +34,8 @@ export function OrderTimeline({ status, note }: OrderTimelineProps) {
 
   if (status === 'cancelled') {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-lumex-error/25 bg-lumex-error/10 p-4 text-lumex-error">
-        <XCircle className="size-6 shrink-0" />
+      <div className="flex items-center gap-3 rounded-md border border-status-danger/25 bg-status-danger/10 p-4 text-status-danger">
+        <XCircle className="size-6 shrink-0" strokeWidth={1.5} />
         <div>
           <p className="font-semibold">{t('order.status.cancelled')}</p>
           {note && <p className="text-small">{note}</p>}
@@ -49,11 +49,11 @@ export function OrderTimeline({ status, note }: OrderTimelineProps) {
 
   return (
     <div className="relative py-4">
-      <div className="absolute top-1/2 right-8 left-8 hidden h-1 -translate-y-1/2 bg-lumex-mist sm:block" />
+      <div className="absolute top-1/2 right-8 left-8 hidden h-[2px] -translate-y-1/2 bg-alabaster-200 sm:block" />
       <div
         className={cn(
-          'absolute top-1/2 left-8 hidden h-1 -translate-y-1/2 bg-lumex-mint sm:block',
-          !prefersReduced && 'transition-all duration-500',
+          'absolute top-1/2 left-8 hidden h-[2px] -translate-y-1/2 bg-emerald-600 sm:block',
+          !prefersReduced && 'transition-all duration-300',
         )}
         style={{ width: `calc(${progressPercent}% - 4rem * ${progressPercent / 100})` }}
       />
@@ -71,22 +71,22 @@ export function OrderTimeline({ status, note }: OrderTimelineProps) {
             >
               <div
                 className={cn(
-                  'flex size-12 shrink-0 items-center justify-center rounded-full border-2',
+                  'flex size-12 shrink-0 items-center justify-center rounded-md border',
                   !prefersReduced && 'transition-colors duration-200',
                   isDone
-                    ? 'border-lumex-mint bg-lumex-mint text-lumex-graphite'
-                    : 'border-lumex-mist bg-white text-lumex-stone',
+                    ? 'border-emerald-600 bg-emerald-600 text-alabaster-50 shadow-1'
+                    : 'border-alabaster-300 bg-alabaster-50 text-ink-muted',
                   isCurrent &&
                     status !== 'delivered' &&
-                    'ring-4 ring-lumex-mint/20',
+                    'ring-4 ring-emerald-500/20',
                 )}
               >
-                <Icon className="size-5" />
+                <Icon className="size-5" strokeWidth={1.5} />
               </div>
               <p
                 className={cn(
                   'text-small font-semibold',
-                  isCurrent || isDone ? 'text-lumex-graphite' : 'text-lumex-stone',
+                  isCurrent || isDone ? 'text-ink' : 'text-ink-muted',
                 )}
               >
                 {t(step.labelKey)}

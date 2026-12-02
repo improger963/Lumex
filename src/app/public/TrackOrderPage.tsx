@@ -104,17 +104,17 @@ export function TrackOrderPage() {
         ]}
       />
 
-      <div className="space-y-2 border-b border-lumex-mist pb-5">
-        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+      <div className="space-y-2 border-b border-alabaster-200 pb-5">
+        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
           {t('order.track.title')}
         </h1>
-        <p className="text-lead text-lumex-stone">
+        <p className="text-lead text-ink-muted">
           {t('order.track.subtitle')}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-xl border border-lumex-mist/90 bg-white p-6 lumex-specular space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 shadow-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FieldWrapper label={t('order.track.idLabel')} htmlFor="track-id">
             <Input
               id="track-id"
@@ -122,7 +122,7 @@ export function TrackOrderPage() {
               onChange={(e) => setOrderIdInput(e.target.value)}
               placeholder="ORD-10001"
               required
-              className="uppercase font-mono"
+              className="font-mono uppercase"
             />
           </FieldWrapper>
           <FieldWrapper label={t('checkout.fields.phone')} htmlFor="track-phone">
@@ -138,33 +138,32 @@ export function TrackOrderPage() {
         </div>
 
         {error && (
-          <div className="rounded-md bg-lumex-error/10 p-3 text-small text-lumex-error border border-lumex-error/30">
+          <div className="rounded-md border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
             {error}
           </div>
         )}
 
         <Button
           type="submit"
-          variant="obsidian"
           loading={loading}
           className="w-full font-semibold"
         >
-          <Search className="size-4 text-lumex-mint" />
+          <Search className="size-4" strokeWidth={1.5} />
           <span>{t('order.track.submit')}</span>
         </Button>
       </form>
 
       {order && (
-        <div className="rounded-xl border border-lumex-mist/90 bg-white p-8 lumex-specular space-y-8">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-lumex-mist pb-6">
+        <div className="space-y-8 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 shadow-2 sm:p-8">
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-alabaster-200 pb-6 sm:flex-row sm:items-center">
             <div>
-              <p className="font-mono text-xl font-bold text-lumex-graphite">{order.id}</p>
-              <p className="text-caption text-lumex-stone">
+              <p className="font-mono text-xl font-bold text-ink tabular-nums">{order.id}</p>
+              <p className="text-caption text-ink-muted tabular-nums">
                 {formatDateTime(order.createdAt, lang)}
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-sm border border-lumex-mist bg-lumex-sand/60 px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.08em] text-lumex-graphite">
-              <span className={`size-2 rounded-full ${order.status === 'delivered' ? 'bg-lumex-success' : 'bg-lumex-mint'}`} />
+            <div className="inline-flex items-center gap-2 rounded-xs border border-alabaster-200 bg-alabaster-100 px-3.5 py-1 font-mono text-caption font-semibold uppercase tracking-[0.08em] text-ink">
+              <span className={`size-2 rounded-xs ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
               <span>
                 {ORDER_STATUSES[order.status]
                   ? getLocalized(ORDER_STATUSES[order.status].label, lang)
@@ -175,8 +174,8 @@ export function TrackOrderPage() {
 
           {/* Timeline */}
           {order.status === 'cancelled' ? (
-            <div className="flex items-center gap-3 rounded-lg bg-lumex-error/10 p-4 text-lumex-error">
-              <XCircle className="size-6 shrink-0" />
+            <div className="flex items-center gap-3 rounded-md border border-status-danger/25 bg-status-danger/10 p-4 text-status-danger">
+              <XCircle className="size-6 shrink-0" strokeWidth={1.5} />
               <div>
                 <p className="font-semibold">{t('order.status.cancelled')}</p>
                 <p className="text-small">{order.note || ''}</p>
@@ -184,36 +183,36 @@ export function TrackOrderPage() {
             </div>
           ) : (
             <div className="relative py-4">
-              <div className="absolute top-1/2 left-8 right-8 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-lumex-mist hidden sm:block">
+              <div className="absolute top-1/2 right-8 left-8 hidden h-[2px] -translate-y-1/2 overflow-hidden bg-alabaster-200 sm:block">
                 <div
-                  className={`h-full bg-lumex-mint ${prefersReduced ? '' : 'transition-all duration-600'}`}
+                  className={`h-full bg-emerald-600 ${prefersReduced ? '' : 'transition-all duration-300'}`}
                   style={{ width: `${(currentStepIdx / (STEPS.length - 1)) * 100}%` }}
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 relative z-10">
+              <div className="relative z-10 grid grid-cols-1 gap-6 sm:grid-cols-4">
                 {STEPS.map((step, idx) => {
                   const isDone = idx <= currentStepIdx;
                   const isCurrent = idx === currentStepIdx;
                   const Icon = step.icon;
 
                   return (
-                    <div key={step.status} className="flex sm:flex-col items-center gap-4 sm:gap-2 text-left sm:text-center">
+                    <div key={step.status} className="flex items-center gap-4 text-left sm:flex-col sm:gap-2 sm:text-center">
                       <div
                         className={cn(
-                          'flex size-12 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+                          'flex size-12 shrink-0 items-center justify-center rounded-md border transition-colors',
                           isDone
-                            ? 'border-lumex-mint bg-lumex-mint text-lumex-graphite'
-                            : 'border-lumex-mist bg-white text-lumex-stone',
+                            ? 'border-emerald-600 bg-emerald-600 text-alabaster-50 shadow-1'
+                            : 'border-alabaster-300 bg-alabaster-50 text-ink-muted',
                           isCurrent &&
                             order.status !== 'delivered' &&
-                            'ring-4 ring-lumex-mint/25',
+                            'ring-4 ring-emerald-500/20',
                         )}
                       >
-                        <Icon className="size-6" />
+                        <Icon className="size-5" strokeWidth={1.5} />
                       </div>
                       <div className="space-y-0.5">
-                        <p className={`font-semibold text-small ${isCurrent ? 'text-lumex-graphite' : isDone ? 'text-lumex-graphite' : 'text-lumex-stone'}`}>
+                        <p className={`text-small font-semibold ${isCurrent || isDone ? 'text-ink' : 'text-ink-muted'}`}>
                           {t(step.labelKey)}
                         </p>
                       </div>
@@ -224,17 +223,17 @@ export function TrackOrderPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-lumex-mist pt-6 text-small">
+          <div className="grid grid-cols-1 gap-6 border-t border-alabaster-200 pt-6 text-small md:grid-cols-2">
             <div className="space-y-1">
-              <p className="font-semibold text-lumex-graphite">{t('checkout.shipping')}</p>
-              <p className="text-lumex-stone">
+              <p className="font-semibold text-ink">{t('checkout.shipping')}</p>
+              <p className="text-ink-muted">
                 {order.customer.name} ({formatPhone(order.customer.phone)})
               </p>
-              <p className="text-lumex-stone">{order.shipping.city}, {order.shipping.address}</p>
+              <p className="text-ink-muted">{order.shipping.city}, {order.shipping.address}</p>
             </div>
             <div className="space-y-1">
-              <p className="font-semibold text-lumex-graphite">{t('checkout.paymentMethodLabel')}</p>
-              <p className="text-lumex-stone">{order.payment === 'cash_on_delivery' ? t('checkout.payment.cash') : t('checkout.payment.transfer')}</p>
+              <p className="font-semibold text-ink">{t('checkout.paymentMethodLabel')}</p>
+              <p className="text-ink-muted">{order.payment === 'cash_on_delivery' ? t('checkout.payment.cash') : t('checkout.payment.transfer')}</p>
             </div>
           </div>
         </div>

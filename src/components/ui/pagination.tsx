@@ -55,7 +55,7 @@ function PaginationLink({
   const sharedClassName = cn(
     'min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 font-mono tabular-nums',
     isActive &&
-      'border-lumex-graphite bg-lumex-graphite text-white hover:bg-lumex-graphite hover:text-white shadow-soft',
+      'border-obsidian-950 bg-obsidian-950 text-alabaster-50 hover:bg-obsidian-900 hover:text-alabaster-50 shadow-1',
     disabled && 'pointer-events-none cursor-not-allowed opacity-45',
     className,
   );
@@ -63,7 +63,7 @@ function PaginationLink({
   if (href) {
     return (
       <Button
-        variant={isActive ? 'default' : 'ghost'}
+        variant={isActive ? 'obsidian' : 'ghost'}
         size={size}
         className={sharedClassName}
         nativeButton={false}
@@ -88,7 +88,7 @@ function PaginationLink({
   return (
     <Button
       type="button"
-      variant={isActive ? 'default' : 'ghost'}
+      variant={isActive ? 'obsidian' : 'ghost'}
       size={size}
       disabled={disabled}
       aria-current={isActive ? 'page' : undefined}
@@ -149,7 +149,7 @@ function PaginationEllipsis({
       aria-hidden
       data-slot="pagination-ellipsis"
       className={cn(
-        "flex size-11 sm:size-9 items-center justify-center text-lumex-stone [&_svg:not([class*='size-'])]:size-4",
+        "flex size-11 sm:size-9 items-center justify-center text-ink-muted [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

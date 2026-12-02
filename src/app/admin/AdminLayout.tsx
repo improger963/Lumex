@@ -88,10 +88,10 @@ export function AdminLayout() {
       : t('admin.notifications.allGood');
 
   return (
-    <div className="flex min-h-screen bg-lumex-white text-lumex-graphite">
+    <div className="flex min-h-screen bg-alabaster-50 text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-lumex-graphite focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-obsidian-950 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-alabaster-50 focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
       >
         {t('accessibility.skipToContent')}
       </a>
@@ -99,7 +99,7 @@ export function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-admin-chrome
-          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-lumex-mist/85 bg-lumex-white/85 px-4 backdrop-blur-xl sm:px-6"
+          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-alabaster-200 bg-alabaster-50/92 px-4 backdrop-blur-md sm:px-6"
         >
           <div className="flex min-w-0 items-center gap-3">
             <Button
@@ -113,7 +113,7 @@ export function AdminLayout() {
               <Menu className="size-5" />
             </Button>
             <div className="min-w-0">
-              <p className="truncate font-serif text-xl font-medium tracking-[-0.015em] text-lumex-graphite sm:text-2xl">
+              <p className="truncate font-serif text-xl font-medium tracking-[-0.015em] text-ink sm:text-2xl">
                 {getPageTitle(location.pathname)}
               </p>
               {breadcrumbs.length > 0 && (
@@ -136,17 +136,17 @@ export function AdminLayout() {
                 />
               }
             >
-              <Bell className="size-4 text-lumex-stone" aria-hidden="true" />
+              <Bell className="size-4 text-ink-muted" aria-hidden="true" />
               {lowStockCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 size-2 rounded-full bg-lumex-mint ring-2 ring-lumex-white"
+                  className="absolute top-1.5 right-1.5 size-2 rounded-xs bg-emerald-600 ring-2 ring-alabaster-50"
                 />
               )}
             </Button>
 
             <div className="hidden items-center gap-2 text-small md:flex">
-              <span className="font-medium text-lumex-graphite">{user.name}</span>
+              <span className="font-medium text-ink">{user.name}</span>
               <Badge variant={role === 'admin' ? 'default' : 'secondary'}>
                 {roleLabel}
               </Badge>

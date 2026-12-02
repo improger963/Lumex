@@ -34,12 +34,12 @@ export function PasswordStrengthHint({
           <div
             key={idx}
             className={cn(
-              'h-1 rounded-pill transition-colors',
+              'h-1 rounded-xs transition-colors',
               idx < score
                 ? score === 3
-                  ? 'bg-lumex-success'
-                  : 'bg-lumex-mint'
-                : 'bg-lumex-mist',
+                  ? 'bg-emerald-700'
+                  : 'bg-emerald-500'
+                : 'bg-alabaster-200',
             )}
           />
         ))}
@@ -50,11 +50,11 @@ export function PasswordStrengthHint({
             key={rule.label}
             className={cn(
               'inline-flex items-center gap-1 transition-colors',
-              rule.ok ? 'font-medium text-lumex-graphite' : 'text-lumex-stone',
+              rule.ok ? 'font-medium text-ink' : 'text-ink-muted',
             )}
           >
             {rule.ok ? (
-              <Check className="size-3 shrink-0" />
+              <Check className="size-3 shrink-0 text-emerald-700" />
             ) : (
               <Circle className="size-2.5 shrink-0" />
             )}

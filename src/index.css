@@ -9,28 +9,59 @@
   --font-serif: 'Cormorant Garamond', 'Noto Serif Armenian', Georgia, serif;
   --font-heading: 'Manrope', 'Noto Sans Armenian', sans-serif;
   --font-sans: 'Manrope', 'Noto Sans Armenian', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-mono: 'JetBrains Mono', 'Noto Sans Armenian', monospace;
 
-  --color-lumex-white: var(--lumex-white);
-  --color-lumex-sand: var(--lumex-sand);
-  --color-lumex-mist: var(--lumex-mist);
-  --color-lumex-graphite: var(--lumex-graphite);
-  --color-lumex-stone: var(--lumex-stone);
-  --color-lumex-silver: var(--lumex-silver);
-  --color-lumex-mint: var(--lumex-mint);
-  --color-lumex-mint-hover: var(--lumex-mint-hover);
-  --color-lumex-mint-soft: var(--lumex-mint-soft);
-  --color-lumex-mint-deep: var(--lumex-mint-deep);
-  --color-lumex-brass: var(--lumex-brass);
-  --color-lumex-success: var(--lumex-success);
-  --color-lumex-success-text: var(--lumex-success-text);
-  --color-lumex-warning: var(--lumex-warning);
-  --color-lumex-warning-text: var(--lumex-warning-text);
-  --color-lumex-error: var(--lumex-error);
-  --color-lumex-error-text: var(--lumex-error-text);
-  --color-lumex-info: var(--lumex-info);
-  --color-lumex-info-text: var(--lumex-info-text);
+  /* Core Obsidian / Alabaster / Emerald / Brass Palette */
+  --color-obsidian-950: var(--obsidian-950);
+  --color-obsidian-900: var(--obsidian-900);
+  --color-obsidian-800: var(--obsidian-800);
+  --color-obsidian-700: var(--obsidian-700);
 
+  --color-alabaster-50: var(--alabaster-50);
+  --color-alabaster-100: var(--alabaster-100);
+  --color-alabaster-200: var(--alabaster-200);
+  --color-alabaster-300: var(--alabaster-300);
+
+  --color-emerald-700: var(--emerald-700);
+  --color-emerald-600: var(--emerald-600);
+  --color-emerald-500: var(--emerald-500);
+  --color-emerald-100: var(--emerald-100);
+  --color-emerald-50: var(--emerald-50);
+
+  --color-accent-brass: var(--accent-brass);
+  --color-accent-brass-soft: var(--accent-brass-soft);
+
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+
+  --color-status-success: var(--status-success);
+  --color-status-warning: var(--status-warning);
+  --color-status-danger: var(--status-danger);
+  --color-status-info: var(--status-info);
+
+  /* Semantic aliases mapped cleanly onto CSS variables */
+  --color-lumex-white: var(--alabaster-50);
+  --color-lumex-sand: var(--alabaster-100);
+  --color-lumex-mist: var(--alabaster-200);
+  --color-lumex-graphite: var(--obsidian-950);
+  --color-lumex-stone: var(--ink-muted);
+  --color-lumex-silver: var(--ink-subtle);
+  --color-lumex-mint: var(--emerald-600);
+  --color-lumex-mint-hover: var(--emerald-700);
+  --color-lumex-mint-soft: var(--emerald-100);
+  --color-lumex-mint-deep: var(--emerald-700);
+  --color-lumex-brass: var(--accent-brass);
+  --color-lumex-success: var(--status-success);
+  --color-lumex-success-text: var(--emerald-700);
+  --color-lumex-warning: var(--status-warning);
+  --color-lumex-warning-text: #855613;
+  --color-lumex-error: var(--status-danger);
+  --color-lumex-error-text: #892214;
+  --color-lumex-info: var(--status-info);
+  --color-lumex-info-text: #1A4356;
+
+  /* Shadcn / Base UI semantic slots */
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -63,77 +94,108 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
+  /* Strict 3-radius set: 2px / 6px / 14px */
+  --radius-xs: 2px;
   --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-md: 6px;
   --radius-lg: 14px;
-  --radius-xl: 20px;
-  --radius-2xl: 28px;
-  --radius-pill: 999px;
 
-  --shadow-soft: 0 1px 2px rgba(18, 18, 16, 0.04);
-  --shadow-card: 0 8px 24px -6px rgba(18, 18, 16, 0.07), 0 1px 3px rgba(18, 18, 16, 0.04);
-  --shadow-hover: 0 20px 44px -10px rgba(18, 18, 16, 0.14), 0 2px 6px rgba(18, 18, 16, 0.05);
-  --shadow-float: 0 20px 44px -10px rgba(18, 18, 16, 0.14), 0 2px 6px rgba(18, 18, 16, 0.05);
+  /* Strict 3-shadow set */
+  --shadow-1: var(--shadow-level-1);
+  --shadow-2: var(--shadow-level-2);
+  --shadow-3: var(--shadow-level-3);
+  --shadow-soft: var(--shadow-level-1);
+  --shadow-card: var(--shadow-level-2);
+  --shadow-hover: var(--shadow-level-2);
+  --shadow-float: var(--shadow-level-3);
 }
 
 :root {
-  --lumex-white: #FAF9F5;
-  --lumex-sand: #F1EFE7;
-  --lumex-mist: #E2DED4;
-  --lumex-graphite: #121210;
-  --lumex-stone: #595952;
-  --lumex-silver: #8E8E85;
-  --lumex-mint: #5B9E62;
-  --lumex-mint-hover: #48864E;
-  --lumex-mint-soft: #E3EFE4;
-  --lumex-mint-deep: #24592B;
-  --lumex-brass: #A68B55;
-  --lumex-success: #337D53;
-  --lumex-success-text: #1F5436;
-  --lumex-warning: #B86A11;
-  --lumex-warning-text: #7C4306;
-  --lumex-error: #B3382D;
-  --lumex-error-text: #83241B;
-  --lumex-info: #2E6A87;
-  --lumex-info-text: #1E4B63;
+  --obsidian-950: #0A0E0D;
+  --obsidian-900: #111716;
+  --obsidian-800: #1A2220;
+  --obsidian-700: #27312E;
 
-  --lumex-container: 1320px;
+  --alabaster-50: #FBF9F4;
+  --alabaster-100: #F4F0E7;
+  --alabaster-200: #E8E2D4;
+  --alabaster-300: #D3CBB8;
 
-  --background: #FAF9F5;
-  --foreground: #121210;
-  --card: #FFFFFF;
-  --card-foreground: #121210;
-  --popover: #FFFFFF;
-  --popover-foreground: #121210;
-  --primary: #5B9E62;
-  --primary-foreground: #121210;
-  --secondary: #F1EFE7;
-  --secondary-foreground: #121210;
-  --muted: #F1EFE7;
-  --muted-foreground: #595952;
-  --accent: #E3EFE4;
-  --accent-foreground: #121210;
-  --destructive: #B3382D;
-  --border: #E2DED4;
-  --input: #E2DED4;
-  --ring: #24592B;
+  --emerald-700: #1F5A42;
+  --emerald-600: #2A7455;
+  --emerald-500: #3F8F6C;
+  --emerald-100: #DCEBE2;
+  --emerald-50: #EEF6F1;
 
-  --chart-1: #5B9E62;
-  --chart-2: #121210;
-  --chart-3: #595952;
-  --chart-4: #8E8E85;
-  --chart-5: #E2DED4;
+  --accent-brass: #B08A4A;
+  --accent-brass-soft: #F3ECDF;
 
-  --radius: 14px;
+  --ink: #0F1513;
+  --ink-muted: #5A645F;
+  --ink-subtle: #8A938E;
 
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #121210;
-  --sidebar-primary: #5B9E62;
-  --sidebar-primary-foreground: #121210;
-  --sidebar-accent: #E3EFE4;
-  --sidebar-accent-foreground: #121210;
-  --sidebar-border: #E2DED4;
-  --sidebar-ring: #24592B;
+  --status-success: #2A7455;
+  --status-warning: #B7791F;
+  --status-danger: #B4321F;
+  --status-info: #245B73;
+
+  --shadow-level-1: 0 1px 2px rgba(10, 14, 13, 0.06);
+  --shadow-level-2: 0 8px 24px -8px rgba(10, 14, 13, 0.14);
+  --shadow-level-3: 0 24px 60px -20px rgba(10, 14, 13, 0.28);
+
+  --lumex-white: var(--alabaster-50);
+  --lumex-sand: var(--alabaster-100);
+  --lumex-mist: var(--alabaster-200);
+  --lumex-graphite: var(--obsidian-950);
+  --lumex-stone: var(--ink-muted);
+  --lumex-silver: var(--ink-subtle);
+  --lumex-mint: var(--emerald-600);
+  --lumex-mint-hover: var(--emerald-700);
+  --lumex-mint-soft: var(--emerald-100);
+  --lumex-mint-deep: var(--emerald-700);
+  --lumex-brass: var(--accent-brass);
+  --lumex-success: var(--status-success);
+  --lumex-warning: var(--status-warning);
+  --lumex-error: var(--status-danger);
+  --lumex-info: var(--status-info);
+
+  --lumex-container: 1360px;
+
+  --background: var(--alabaster-50);
+  --foreground: var(--ink);
+  --card: var(--alabaster-50);
+  --card-foreground: var(--ink);
+  --popover: var(--alabaster-50);
+  --popover-foreground: var(--ink);
+  --primary: var(--emerald-600);
+  --primary-foreground: var(--alabaster-50);
+  --secondary: var(--alabaster-100);
+  --secondary-foreground: var(--ink);
+  --muted: var(--alabaster-100);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--emerald-50);
+  --accent-foreground: var(--ink);
+  --destructive: var(--status-danger);
+  --border: var(--alabaster-200);
+  --input: var(--alabaster-300);
+  --ring: var(--emerald-500);
+
+  --chart-1: var(--emerald-600);
+  --chart-2: var(--obsidian-950);
+  --chart-3: var(--accent-brass);
+  --chart-4: var(--ink-muted);
+  --chart-5: var(--alabaster-200);
+
+  --radius: 6px;
+
+  --sidebar: var(--obsidian-900);
+  --sidebar-foreground: var(--alabaster-50);
+  --sidebar-primary: var(--emerald-600);
+  --sidebar-primary-foreground: var(--alabaster-50);
+  --sidebar-accent: var(--obsidian-800);
+  --sidebar-accent-foreground: var(--alabaster-50);
+  --sidebar-border: var(--obsidian-700);
+  --sidebar-ring: var(--emerald-500);
 }
 
 @keyframes lumex-shimmer {
@@ -151,36 +213,38 @@
   }
   html {
     font-family: var(--font-sans);
-    background-color: var(--lumex-white);
-    color: var(--lumex-graphite);
-    scroll-padding-top: 90px;
+    background-color: var(--alabaster-50);
+    color: var(--ink);
+    scroll-padding-top: 112px;
     overflow-x: clip;
     overscroll-behavior-x: none;
     scrollbar-width: thin;
-    scrollbar-color: rgba(142, 142, 133, 0.5) transparent;
+    scrollbar-color: rgba(90, 100, 95, 0.45) transparent;
   }
   body {
-    @apply bg-lumex-white text-lumex-graphite antialiased;
+    @apply bg-alabaster-50 text-ink antialiased;
     font-size: 16px;
-    line-height: 1.65;
+    line-height: 1.6;
     overflow-x: clip;
     overscroll-behavior-x: none;
     font-feature-settings: "ss01" on, "cv02" on;
   }
   h1, h2, h3 {
     font-family: var(--font-serif);
+    font-weight: 500;
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
   h4 {
     font-family: var(--font-heading);
+    font-weight: 600;
     letter-spacing: -0.01em;
     text-wrap: balance;
   }
 
   ::selection {
-    background-color: var(--lumex-mint-soft);
-    color: var(--lumex-graphite);
+    background-color: var(--emerald-100);
+    color: var(--ink);
   }
 
   button:not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not(.disabled),
@@ -257,25 +321,27 @@
 
 .lumex-editorial-serif {
   font-family: var(--font-serif);
+  font-weight: 500;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
-.lumex-specular {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), var(--shadow-card);
+.lumex-hairline-surface {
+  background-color: var(--alabaster-50);
+  border: 1px solid var(--alabaster-200);
 }
 
 .lumex-fallback-surface {
-  background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, var(--lumex-sand) 68%, var(--lumex-mist) 100%);
+  background: radial-gradient(circle at 50% 35%, var(--alabaster-50) 0%, var(--alabaster-100) 70%, var(--alabaster-200) 100%);
 }
 
 .lumex-shimmer {
-  background-color: var(--lumex-sand);
+  background-color: var(--alabaster-100);
   background-image: linear-gradient(
     90deg,
-    var(--lumex-sand) 25%,
-    var(--lumex-mint-soft) 50%,
-    var(--lumex-sand) 75%
+    var(--alabaster-100) 25%,
+    var(--alabaster-200) 50%,
+    var(--alabaster-100) 75%
   );
   background-size: 200% 100%;
   animation: lumex-shimmer 1.6s ease-in-out infinite;
@@ -287,11 +353,11 @@
 }
 
 .lumex-mask {
-  border-radius: 20px;
+  border-radius: 6px;
 }
 
 .lumex-mask-lg {
-  border-radius: 28px;
+  border-radius: 14px;
 }
 
 .lumex-no-scrollbar {
@@ -304,7 +370,7 @@
 }
 
 .focus-ring {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep focus-visible:ring-offset-2 focus-visible:ring-offset-lumex-white;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-alabaster-50;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -326,8 +392,8 @@
   }
 
   body {
-    background: #ffffff !important;
-    color: #121210 !important;
+    background: var(--alabaster-50) !important;
+    color: var(--ink) !important;
   }
 
   main {

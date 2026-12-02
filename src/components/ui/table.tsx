@@ -11,7 +11,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-small", className)}
         {...props}
       />
     </div>
@@ -22,7 +22,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("sticky top-0 z-10 bg-lumex-sand/75 text-overline uppercase text-lumex-stone [&_tr]:border-b [&_tr]:border-lumex-mist", className)}
+      className={cn("sticky top-0 z-10 bg-alabaster-100 text-overline uppercase text-ink-muted [&_tr]:border-b [&_tr]:border-alabaster-200", className)}
       {...props}
     />
   )
@@ -43,7 +43,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
+        "border-t border-alabaster-200 bg-alabaster-100/70 font-medium [&>tr]:last:border-b-0",
         className
       )}
       {...props}
@@ -56,7 +56,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-lumex-mist/80 transition-colors hover:bg-lumex-sand/40 has-aria-expanded:bg-lumex-sand/40 data-[state=selected]:bg-lumex-mint-soft/40",
+        "border-b border-alabaster-200 transition-colors hover:bg-alabaster-100/60 has-aria-expanded:bg-alabaster-100/60 data-[state=selected]:bg-emerald-50",
         className
       )}
       {...props}
@@ -69,7 +69,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-3 text-left align-middle font-semibold whitespace-nowrap text-lumex-stone [&:has([role=checkbox])]:pr-0",
+        "h-11 px-3.5 text-left align-middle font-semibold whitespace-nowrap text-ink-muted [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -82,7 +82,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-3 py-3 align-middle whitespace-nowrap text-lumex-graphite [&:has([role=checkbox])]:pr-0",
+        "px-3.5 py-3 align-middle whitespace-nowrap text-ink [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -97,7 +97,7 @@ function TableCaption({
   return (
     <caption
       data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
+      className={cn("mt-4 text-small text-ink-muted", className)}
       {...props}
     />
   )

@@ -24,17 +24,17 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   return (
     <div className={cn('space-y-2', className)}>
       {label && (
-        <Label htmlFor={htmlFor} className="text-small font-medium text-lumex-graphite">
+        <Label htmlFor={htmlFor} className="text-small font-medium text-ink">
           {label}
-          {required && <span className="ml-1 text-lumex-error">*</span>}
+          {required && <span className="ml-1 text-status-danger">*</span>}
         </Label>
       )}
       {children}
       {hint && !error && (
-        <p className="text-caption text-lumex-stone">{hint}</p>
+        <p className="text-caption text-ink-muted">{hint}</p>
       )}
       {error && (
-        <p className="text-small text-lumex-error" role="alert">
+        <p className="text-small text-status-danger" role="alert">
           {error}
         </p>
       )}

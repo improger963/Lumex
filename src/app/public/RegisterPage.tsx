@@ -106,7 +106,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center bg-lumex-sand px-4 py-12 sm:px-6">
+    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-lg border border-alabaster-200 bg-alabaster-100 px-4 py-12 sm:px-6">
       <GrainOverlay />
 
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
@@ -114,22 +114,22 @@ export function RegisterPage() {
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+            className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="rounded-xl border-lumex-mist/90 bg-white shadow-float">
+        <Card className="rounded-lg border-alabaster-200 bg-alabaster-50 shadow-3">
           <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-serif text-3xl font-semibold text-lumex-graphite outline-none sm:text-4xl"
+              className="font-serif text-3xl font-medium text-ink outline-none sm:text-4xl"
             >
               {t('auth.register.title')}
             </h1>
-            <CardDescription className="text-lead text-lumex-stone">
+            <CardDescription className="text-lead text-ink-muted">
               {t('auth.register.subtitle')}
             </CardDescription>
           </CardHeader>
@@ -138,10 +138,10 @@ export function RegisterPage() {
               {errors.root?.message && (
                 <Alert
                   variant="destructive"
-                  className="border-lumex-error/30 bg-lumex-error/10 text-lumex-error"
+                  className="border-status-danger/30 bg-status-danger/10 text-status-danger"
                 >
                   <AlertCircle className="size-4" aria-hidden="true" />
-                  <AlertDescription className="text-small text-lumex-error">
+                  <AlertDescription className="text-small text-status-danger">
                     {errors.root.message}
                   </AlertDescription>
                 </Alert>
@@ -248,12 +248,12 @@ export function RegisterPage() {
                   />
                   <Label
                     htmlFor="reg-terms"
-                    className="text-small leading-snug font-normal text-lumex-stone"
+                    className="text-small leading-snug font-normal text-ink-muted"
                   >
                     <span>{t('auth.register.terms')} — </span>
                     <Link
                       to="/legal/terms"
-                      className="font-medium text-lumex-mint-deep underline-offset-4 hover:underline"
+                      className="font-medium text-emerald-700 underline-offset-4 hover:underline"
                     >
                       {t('auth.register.termsLink')}
                     </Link>
@@ -263,7 +263,7 @@ export function RegisterPage() {
                   <p
                     id="reg-terms-error"
                     role="alert"
-                    className="text-small text-lumex-error"
+                    className="text-small text-status-danger"
                   >
                     {t(errors.acceptTerms.message)}
                   </p>
@@ -273,14 +273,13 @@ export function RegisterPage() {
               <Button
                 type="submit"
                 size="lg"
-                variant="obsidian"
                 className="w-full"
                 loading={registerMutation.isPending}
               >
                 <span>{t('auth.register.submit')}</span>
               </Button>
 
-              <p className="pt-1 text-center text-small text-lumex-stone">
+              <p className="pt-1 text-center text-small text-ink-muted">
                 {t('auth.register.haveAccount')}{' '}
                 <Link
                   to={
@@ -288,7 +287,7 @@ export function RegisterPage() {
                       ? `/login?next=${encodeURIComponent(nextPath)}`
                       : '/login'
                   }
-                  className="font-semibold text-lumex-mint-deep underline-offset-4 hover:underline"
+                  className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
                 >
                   {t('nav.login')}
                 </Link>

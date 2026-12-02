@@ -101,8 +101,9 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
       >
         <div className="relative">
           <Lock
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-lumex-stone"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
+            strokeWidth={1.5}
           />
           <Input
             id="profile-email"
@@ -110,7 +111,7 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
             value={user.email}
             readOnly
             disabled
-            className="bg-lumex-sand/70 pl-10 text-lumex-stone"
+            className="bg-alabaster-100 pl-10 text-ink-muted"
           />
         </div>
       </FieldWrapper>
@@ -118,7 +119,6 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
       <div className="flex justify-end pt-2">
         <Button
           type="submit"
-          variant="obsidian"
           loading={updateProfileMutation.isPending}
         >
           <span>{t('account.profile.save')}</span>
@@ -157,12 +157,12 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <Card className="rounded-xl border-lumex-mist/85 bg-white">
+      <Card>
         <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-serif text-2xl font-semibold text-lumex-graphite outline-none sm:text-3xl"
+            className="font-serif text-2xl font-medium text-ink outline-none sm:text-3xl"
           >
             {t('account.profile.title')}
           </h1>
@@ -174,50 +174,50 @@ export function ProfilePage() {
       </Card>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="space-y-1.5 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular">
-          <p className="text-eyebrow uppercase text-lumex-stone">
+        <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
+          <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.totalOrders')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-14" />
           ) : (
-            <p className="font-heading text-h3 font-bold text-lumex-graphite tabular-nums">
+            <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
               {totalOrders}
             </p>
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular">
-          <p className="text-eyebrow uppercase text-lumex-stone">
+        <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
+          <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.activeOrders')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-14" />
           ) : (
-            <p className="font-heading text-h3 font-bold text-lumex-graphite tabular-nums">
+            <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
               {activeOrders}
             </p>
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular">
-          <p className="text-eyebrow uppercase text-lumex-stone">
+        <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
+          <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.totalSpent')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-24" />
           ) : (
-            <p className="font-heading text-h3 font-bold text-lumex-graphite tabular-nums">
+            <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
               <Money amount={totalSpent} />
             </p>
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-xl border border-lumex-mist/85 bg-white p-5 lumex-specular">
-          <p className="text-eyebrow uppercase text-lumex-stone">
+        <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
+          <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.memberSince')}
           </p>
-          <p className="font-mono text-base font-semibold text-lumex-graphite tabular-nums">
+          <p className="font-mono text-base font-semibold text-ink tabular-nums">
             {memberSince}
           </p>
         </div>

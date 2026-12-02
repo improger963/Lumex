@@ -10,12 +10,20 @@ type StatusBadgeProps = {
   className?: string;
 };
 
+const BADGE_CLASSES: Record<OrderStatus, string> = {
+  new: 'border-emerald-600/30 bg-emerald-50 text-emerald-700',
+  confirmed: 'border-status-info/30 bg-status-info/10 text-status-info',
+  shipped: 'border-accent-brass/35 bg-accent-brass-soft text-status-warning',
+  delivered: 'border-status-success/30 bg-status-success/10 text-status-success',
+  cancelled: 'border-status-danger/30 bg-status-danger/10 text-status-danger',
+};
+
 const DOT_COLORS: Record<OrderStatus, string> = {
-  new: 'bg-lumex-mint-deep',
-  confirmed: 'bg-lumex-info',
-  shipped: 'bg-lumex-warning',
-  delivered: 'bg-lumex-success',
-  cancelled: 'bg-lumex-error',
+  new: 'bg-emerald-600',
+  confirmed: 'bg-status-info',
+  shipped: 'bg-status-warning',
+  delivered: 'bg-status-success',
+  cancelled: 'bg-status-danger',
 };
 
 export function StatusBadge({ status, dot = false, className }: StatusBadgeProps) {
@@ -26,15 +34,15 @@ export function StatusBadge({ status, dot = false, className }: StatusBadgeProps
     <Badge
       variant="outline"
       className={cn(
-        'gap-1.5 rounded-sm border text-caption font-medium whitespace-nowrap',
-        cfg.colorClass,
+        'gap-1.5 rounded-xs border text-caption font-medium whitespace-nowrap',
+        BADGE_CLASSES[status] ?? BADGE_CLASSES.new,
         className,
       )}
     >
       {dot && (
         <span
           aria-hidden="true"
-          className={cn('size-1.5 shrink-0 rounded-full', DOT_COLORS[status] ?? 'bg-lumex-mint-deep')}
+          className={cn('size-1.5 shrink-0 rounded-xs', DOT_COLORS[status] ?? 'bg-emerald-600')}
         />
       )}
       <span>{getLocalized(cfg.label, lang)}</span>

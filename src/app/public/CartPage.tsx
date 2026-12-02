@@ -134,11 +134,11 @@ export function CartPage() {
         ]}
       />
 
-      <div className="space-y-1.5 border-b border-lumex-mist pb-5">
-        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+      <div className="space-y-1.5 border-b border-alabaster-200 pb-5">
+        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
           {t('cart.title')}
         </h1>
-        <p className="text-body text-lumex-stone">
+        <p className="text-body text-ink-muted">
           {t('cart.itemsCount', { count: items.length })}
         </p>
       </div>
@@ -150,7 +150,6 @@ export function CartPage() {
           action={
             <Button
               nativeButton={false}
-              variant="obsidian"
               size="lg"
               render={<Link to="/catalog" />}
               className="font-semibold"
@@ -162,132 +161,132 @@ export function CartPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
-          <div className="lg:col-span-2 space-y-4">
+          <div className="space-y-4 lg:col-span-2">
             {productsQuery.isLoading && allProducts.length === 0
               ? items.map((item) => (
                   <div
                     key={item.productId}
-                    className="h-28 animate-pulse rounded-lg border border-lumex-mist bg-lumex-sand/60"
+                    className="h-28 animate-pulse rounded-md border border-alabaster-200 bg-alabaster-100"
                   />
                 ))
               : items.map((item) => {
                   const product = productsById[item.productId];
                   if (!product || !product.active) {
-                return (
-                  <div
-                    key={item.productId}
-                    className="flex items-center justify-between gap-4 rounded-lg border border-lumex-error/30 bg-lumex-error/5 p-4"
-                  >
-                    <div>
-                      <p className="font-medium text-lumex-graphite">
-                        {t('cart.unavailable')}
-                      </p>
-                      <p className="text-caption font-mono text-lumex-stone">
-                        ID: {item.productId}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => remove(item.productId)}
-                      className="text-lumex-error hover:text-lumex-error"
+                    return (
+                      <div
+                        key={item.productId}
+                        className="flex items-center justify-between gap-4 rounded-md border border-status-danger/30 bg-status-danger/5 p-4"
+                      >
+                        <div>
+                          <p className="font-medium text-ink">
+                            {t('cart.unavailable')}
+                          </p>
+                          <p className="font-mono text-caption text-ink-muted">
+                            ID: {item.productId}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => remove(item.productId)}
+                          className="text-status-danger hover:text-status-danger"
+                        >
+                          <Trash2 className="mr-1.5 size-4" />
+                          <span>{t('cart.remove')}</span>
+                        </Button>
+                      </div>
+                    );
+                  }
+
+                  const name = getLocalized(product.name, lang);
+                  const brand = brandsById[product.brandId]?.name;
+                  const maxStock = Math.max(1, product.stock);
+                  const lineTotal = product.price * item.qty;
+
+                  return (
+                    <div
+                      key={item.productId}
+                      className="flex flex-col items-start justify-between gap-4 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:flex-row sm:items-center"
                     >
-                      <Trash2 className="size-4 mr-1.5" />
-                      <span>{t('cart.remove')}</span>
-                    </Button>
-                  </div>
-                );
-              }
+                      <div className="flex min-w-0 items-center gap-4">
+                        <div className="size-20 shrink-0 overflow-hidden rounded-xs bg-alabaster-100">
+                          <LumexImage
+                            src={product.images[0] || ''}
+                            alt={name}
+                            className="size-full object-cover"
+                          />
+                        </div>
+                        <div className="min-w-0 space-y-1">
+                          {brand && (
+                            <span className="font-mono text-caption uppercase tracking-wider text-ink-muted">
+                              {brand}
+                            </span>
+                          )}
+                          <Link
+                            to={`/product/${product.slug}`}
+                            className="line-clamp-2 font-heading text-base font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
+                          >
+                            {name}
+                          </Link>
+                          <Money amount={product.price} className="text-small text-ink-muted" />
+                        </div>
+                      </div>
 
-              const name = getLocalized(product.name, lang);
-              const brand = brandsById[product.brandId]?.name;
-              const maxStock = Math.max(1, product.stock);
-              const lineTotal = product.price * item.qty;
+                      <div className="flex w-full items-center justify-between gap-6 border-t border-alabaster-200 pt-2 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
+                        <div className="flex items-center gap-1 rounded-xs border border-alabaster-200 bg-alabaster-100 p-0.5">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-11 rounded-xs sm:size-8"
+                            onClick={() => setQty(item.productId, item.qty - 1)}
+                            aria-label={t('product.decreaseQty')}
+                          >
+                            <Minus className="size-3.5" />
+                          </Button>
+                          <span className="w-8 text-center font-mono text-small font-semibold tabular-nums">
+                            {item.qty}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-11 rounded-xs sm:size-8"
+                            disabled={item.qty >= maxStock}
+                            onClick={() => setQty(item.productId, item.qty + 1)}
+                            aria-label={t('product.increaseQty')}
+                          >
+                            <Plus className="size-3.5" />
+                          </Button>
+                        </div>
 
-              return (
-                <div
-                  key={item.productId}
-                  className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft"
-                >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="size-20 shrink-0 overflow-hidden rounded-md bg-lumex-sand">
-                      <LumexImage
-                        src={product.images[0] || ''}
-                        alt={name}
-                        className="size-full object-cover"
-                      />
+                        <div className="min-w-[90px] text-right">
+                          <Money amount={lineTotal} className="font-mono text-base font-semibold text-ink" />
+                        </div>
+
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-ink-muted hover:text-status-danger"
+                          onClick={() => remove(item.productId)}
+                          aria-label={t('cart.remove')}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="min-w-0 space-y-1">
-                      {brand && (
-                        <span className="text-caption font-mono uppercase tracking-wider text-lumex-stone">
-                          {brand}
-                        </span>
-                      )}
-                      <Link
-                        to={`/product/${product.slug}`}
-                        className="line-clamp-2 font-heading text-base font-semibold text-lumex-graphite hover:underline decoration-lumex-mint underline-offset-4"
-                      >
-                        {name}
-                      </Link>
-                      <Money amount={product.price} className="text-small text-lumex-stone" />
-                    </div>
-                  </div>
-
-                  <div className="flex w-full sm:w-auto items-center justify-between sm:justify-end gap-6 pt-2 sm:pt-0 border-t sm:border-0 border-lumex-mist">
-                    <div className="flex items-center gap-1 rounded-md border border-lumex-mist bg-lumex-sand p-0.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-11 sm:size-8 rounded"
-                        onClick={() => setQty(item.productId, item.qty - 1)}
-                        aria-label={t('product.decreaseQty')}
-                      >
-                        <Minus className="size-3.5" />
-                      </Button>
-                      <span className="w-8 text-center font-mono text-small font-semibold tabular-nums">
-                        {item.qty}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-11 sm:size-8 rounded"
-                        disabled={item.qty >= maxStock}
-                        onClick={() => setQty(item.productId, item.qty + 1)}
-                        aria-label={t('product.increaseQty')}
-                      >
-                        <Plus className="size-3.5" />
-                      </Button>
-                    </div>
-
-                    <div className="text-right min-w-[90px]">
-                      <Money amount={lineTotal} className="font-heading text-base font-bold text-lumex-graphite" />
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-lumex-stone hover:text-lumex-error"
-                      onClick={() => remove(item.productId)}
-                      aria-label={t('cart.remove')}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
+                  );
+                })}
           </div>
 
-          <div className="rounded-xl border border-lumex-mist/90 bg-white p-6 lumex-specular space-y-6 lg:sticky lg:top-24">
-            <h2 className="font-serif text-2xl font-semibold text-lumex-graphite">
+          <div className="space-y-6 rounded-md border border-alabaster-200 bg-alabaster-100 p-6 shadow-1 lg:sticky lg:top-32">
+            <h2 className="font-serif text-2xl font-medium text-ink">
               {t('checkout.summary.subtotal')}
             </h2>
 
-            <div className="space-y-3 border-b border-lumex-mist pb-4">
+            <div className="space-y-3 border-b border-alabaster-200 pb-4">
               <form onSubmit={handleApplyCoupon} className="flex gap-2">
                 <Input
                   value={couponInput}
@@ -297,27 +296,27 @@ export function CartPage() {
                   }}
                   placeholder={t('cart.coupon.placeholder')}
                   aria-label={t('cart.coupon.inputAriaLabel')}
-                  className="h-9 uppercase"
+                  className="h-10 uppercase"
                 />
                 <Button
                   type="submit"
                   size="sm"
                   variant="secondary"
                   disabled={validatingCoupon || !couponInput.trim()}
-                  className="h-9 shrink-0"
+                  className="h-10 shrink-0"
                 >
                   {t('cart.coupon.apply')}
                 </Button>
               </form>
 
               {couponError && (
-                <p className="text-caption text-lumex-error">{couponError}</p>
+                <p className="text-caption text-status-danger">{couponError}</p>
               )}
 
               {coupon && (
-                <div className="flex items-center justify-between rounded-md border border-lumex-success/35 bg-lumex-success/15 px-3 py-2 text-small text-lumex-graphite">
+                <div className="flex items-center justify-between rounded-xs border border-emerald-500/35 bg-emerald-50 px-3 py-2 text-small text-ink">
                   <div className="flex items-center gap-1.5 font-medium">
-                    <Check className="size-4 text-lumex-graphite" />
+                    <Check className="size-4 text-emerald-700" />
                     <span>
                       {coupon.code} (
                       {coupon.type === 'percent' ? (
@@ -334,7 +333,7 @@ export function CartPage() {
                     size="icon"
                     onClick={handleRemoveCoupon}
                     aria-label={t('cart.coupon.removeAriaLabel')}
-                    className="size-11 sm:size-7 text-lumex-graphite hover:bg-lumex-success/20"
+                    className="size-11 text-ink hover:bg-emerald-100 sm:size-7"
                   >
                     <X className="size-3.5" />
                   </Button>
@@ -343,15 +342,15 @@ export function CartPage() {
             </div>
 
             <div className="space-y-3 text-small">
-              <div className="flex items-center justify-between text-lumex-stone">
+              <div className="flex items-center justify-between text-ink-muted">
                 <span>{t('cart.subtotal')}</span>
-                <span className="font-mono font-medium text-lumex-graphite">
+                <span className="font-mono font-medium text-ink">
                   <Money amount={subtotal} />
                 </span>
               </div>
 
               {coupon && (
-                <div className="flex items-center justify-between text-lumex-graphite">
+                <div className="flex items-center justify-between text-emerald-700">
                   <span>{t('checkout.summary.discount')}</span>
                   <span className="font-mono font-medium">
                     - <Money amount={discount} />
@@ -359,16 +358,16 @@ export function CartPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-lumex-stone">
+              <div className="flex items-center justify-between text-ink-muted">
                 <span>{t('checkout.summary.shipping')}</span>
                 <span className="text-caption italic">
                   {t('cart.shippingNote')}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between border-t-2 border-lumex-mint/40 pt-3 font-heading text-lg font-bold text-lumex-graphite">
+              <div className="flex items-center justify-between border-t border-alabaster-300 pt-3 font-heading text-lg font-semibold text-ink">
                 <span>{t('checkout.summary.total')}</span>
-                <span className="font-mono text-price-lg text-lumex-graphite">
+                <span className="font-mono text-price-lg text-ink">
                   <Money amount={total} />
                 </span>
               </div>
@@ -377,13 +376,12 @@ export function CartPage() {
             <Button
               type="button"
               size="lg"
-              variant="obsidian"
               disabled={validItems.length === 0}
               onClick={() => navigate('/checkout')}
-              className="w-full font-semibold"
+              className="w-full"
             >
               <span>{t('cart.checkout')}</span>
-              <ArrowRight className="size-4 ml-2" />
+              <ArrowRight className="ml-2 size-4" />
             </Button>
           </div>
         </div>

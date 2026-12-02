@@ -40,7 +40,7 @@ export function BilingualInput({
       <div className="space-y-1.5">
         <Label htmlFor={hyId}>
           {labelHy}
-          {required && <span className="ml-0.5 text-lumex-error">*</span>}
+          {required && <span className="ml-0.5 text-status-danger">*</span>}
         </Label>
         {multiline ? (
           <Textarea

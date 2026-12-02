@@ -14,10 +14,10 @@ export const Section: React.FC<SectionProps> = ({
 }) => {
   return (
     <section
-      className={cn('py-24 md:py-32', className)}
+      className={cn('py-14 md:py-24', className)}
       {...props}
     >
-      <div className={cn('mx-auto max-w-[1320px] px-4 sm:px-6', containerClassName)}>
+      <div className={cn('mx-auto max-w-[1360px] px-4 sm:px-6', containerClassName)}>
         {children}
       </div>
     </section>

@@ -52,7 +52,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center bg-lumex-sand px-4 py-12 sm:px-6">
+    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-lg border border-alabaster-200 bg-alabaster-100 px-4 py-12 sm:px-6">
       <GrainOverlay />
 
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
@@ -60,33 +60,33 @@ export function ForgotPasswordPage() {
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+            className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="rounded-xl border-lumex-mist/90 bg-white shadow-float">
+        <Card className="rounded-lg border-alabaster-200 bg-alabaster-50 shadow-3">
           <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-serif text-3xl font-semibold text-lumex-graphite outline-none sm:text-4xl"
+              className="font-serif text-3xl font-medium text-ink outline-none sm:text-4xl"
             >
               {t('auth.forgot.title')}
             </h1>
-            <CardDescription className="text-lead text-lumex-stone">
+            <CardDescription className="text-lead text-ink-muted">
               {t('auth.forgot.subtitle')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 p-6 pt-4 sm:p-8 sm:pt-4">
             {submitted ? (
-              <Alert className="border-lumex-success/30 bg-lumex-success/10 text-lumex-graphite">
+              <Alert className="border-emerald-600/30 bg-emerald-50 text-ink">
                 <CheckCircle2
-                  className="size-4 text-lumex-success"
+                  className="size-4 text-emerald-700"
                   aria-hidden="true"
                 />
-                <AlertDescription className="text-small text-lumex-graphite">
+                <AlertDescription className="text-small text-ink">
                   {t('auth.forgot.success')}
                 </AlertDescription>
               </Alert>
@@ -116,7 +116,6 @@ export function ForgotPasswordPage() {
                 <Button
                   type="submit"
                   size="lg"
-                  variant="obsidian"
                   className="w-full"
                   loading={resetMutation.isPending}
                 >
@@ -128,7 +127,7 @@ export function ForgotPasswordPage() {
             <div className="pt-2 text-center">
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 text-small font-medium text-lumex-mint-deep underline-offset-4 transition-colors hover:underline"
+                className="inline-flex items-center gap-1.5 text-small font-medium text-emerald-700 underline-offset-4 transition-colors hover:underline"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 <span>{t('auth.forgot.backToLogin')}</span>

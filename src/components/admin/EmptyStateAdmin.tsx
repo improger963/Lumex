@@ -12,12 +12,12 @@ export function EmptyStateAdmin({
   action,
 }: EmptyStateAdminProps) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-lumex-mist bg-white px-6 py-12 text-center shadow-soft">
+    <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-alabaster-300 bg-alabaster-50 px-6 py-12 text-center shadow-1">
       <svg
         viewBox="0 0 80 64"
         fill="none"
         aria-hidden="true"
-        className="mb-4 h-14 w-18 text-lumex-stone"
+        className="mb-4 h-14 w-18 text-ink-muted"
       >
         <rect
           x="12"
@@ -36,14 +36,14 @@ export function EmptyStateAdmin({
         />
         <path
           d="M40 33L41.8 38.2L47 40L41.8 41.8L40 47L38.2 41.8L33 40L38.2 38.2L40 33Z"
-          className="fill-lumex-mint"
+          className="fill-emerald-600"
         />
       </svg>
-      <h2 className="font-heading text-base font-semibold text-lumex-graphite">
+      <h2 className="font-serif text-xl font-medium text-ink">
         {title}
       </h2>
       {description && (
-        <p className="mt-1 max-w-sm text-small text-lumex-stone">
+        <p className="mt-1 max-w-sm text-small text-ink-muted">
           {description}
         </p>
       )}

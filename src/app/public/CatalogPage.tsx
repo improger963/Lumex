@@ -53,7 +53,7 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-3 border-b border-lumex-mist pb-6">
+      <div className="space-y-3 border-b border-alabaster-200 pb-6">
         <Breadcrumbs
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
@@ -62,11 +62,11 @@ export function CatalogPage() {
         />
         <div className="flex items-center gap-3">
           <LineAccent />
-          <span className="text-eyebrow uppercase text-lumex-mint-deep">
+          <span className="text-overline uppercase text-emerald-700">
             LUMEX
           </span>
         </div>
-        <h1 className="font-serif text-3xl font-semibold text-lumex-graphite sm:text-h1">
+        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
           {t('catalog.title')}
         </h1>
       </div>

@@ -13,13 +13,13 @@ export function StockBadge({ stock, className }: StockBadgeProps) {
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-2 text-small font-medium text-lumex-stone',
+          'inline-flex items-center gap-2 font-mono text-caption uppercase tracking-wider text-ink-muted',
           className,
         )}
       >
         <span
           aria-hidden="true"
-          className="size-2 shrink-0 rounded-pill bg-lumex-stone"
+          className="size-2 shrink-0 rounded-xs bg-ink-subtle"
         />
         <span>{t('product.outOfStock')}</span>
       </span>
@@ -30,13 +30,13 @@ export function StockBadge({ stock, className }: StockBadgeProps) {
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-2 text-small font-medium text-lumex-graphite',
+          'inline-flex items-center gap-2 font-mono text-caption uppercase tracking-wider text-ink',
           className,
         )}
       >
         <span
           aria-hidden="true"
-          className="size-2 shrink-0 rounded-pill bg-lumex-warning"
+          className="size-2 shrink-0 rounded-xs bg-status-warning"
         />
         <span>{t('product.lowStock', { count: stock })}</span>
       </span>
@@ -46,13 +46,13 @@ export function StockBadge({ stock, className }: StockBadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-2 text-small font-medium text-lumex-graphite',
+        'inline-flex items-center gap-2 font-mono text-caption uppercase tracking-wider text-emerald-700',
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className="size-2 shrink-0 rounded-pill bg-lumex-success"
+        className="size-2 shrink-0 rounded-xs bg-status-success"
       />
       <span>{t('product.inStock')}</span>
     </span>

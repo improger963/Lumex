@@ -1,11 +1,36 @@
 import { clsx, type ClassValue } from 'clsx';
 import { format } from 'date-fns';
 import { hy, ru } from 'date-fns/locale';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
 import type { Locale, LocalizedString } from '../services/types';
 
+const customTwMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      text: [
+        'overline',
+        'eyebrow',
+        'caption',
+        'small',
+        'body',
+        'lead',
+        'h4',
+        'h3',
+        'h2',
+        'h1',
+        'display',
+        'display-xl',
+        'price',
+        'price-lg',
+      ],
+      radius: ['xs', 'sm', 'md', 'lg'],
+      shadow: ['1', '2', '3', 'soft', 'card', 'hover', 'float'],
+    },
+  },
+});
+
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+  return customTwMerge(clsx(inputs));
 }
 
 export function formatAmd(amount: number): string {

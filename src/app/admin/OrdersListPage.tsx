@@ -312,7 +312,7 @@ export function OrdersListPage() {
           <Link
             to={`/admin/orders/${row.original.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="font-mono font-semibold text-lumex-mint-deep hover:underline"
+            className="font-mono font-semibold text-emerald-700 hover:underline"
           >
             {row.original.id}
           </Link>
@@ -323,7 +323,7 @@ export function OrdersListPage() {
         header: t('admin.orders.columns.date'),
         meta: { sortKey: 'createdAt' },
         cell: ({ row }) => (
-          <span className="whitespace-nowrap text-lumex-stone">
+          <span className="whitespace-nowrap text-ink-muted">
             {formatShortDate(row.original.createdAt, lang)}
           </span>
         ),
@@ -333,10 +333,10 @@ export function OrdersListPage() {
         header: t('admin.orders.columns.customer'),
         cell: ({ row }) => (
           <div className="min-w-[140px]">
-            <p className="font-medium text-lumex-graphite">
+            <p className="font-medium text-ink">
               {row.original.customer.name}
             </p>
-            <p className="font-mono text-caption text-lumex-stone">
+            <p className="font-mono text-caption text-ink-muted">
               {formatPhone(row.original.customer.phone)}
             </p>
           </div>
@@ -360,18 +360,18 @@ export function OrdersListPage() {
           const remaining = orderItems.length - itemRefs.length;
           return (
             <div className="min-w-[140px]">
-              <span className="font-mono font-medium tabular-nums text-lumex-graphite">
+              <span className="font-mono font-medium tabular-nums text-ink">
                 {totalQty}
               </span>
               {itemRefs.length > 0 && (
-                <div className="mt-0.5 space-y-0.5 font-mono text-caption text-lumex-stone">
+                <div className="mt-0.5 space-y-0.5 font-mono text-caption text-ink-muted">
                   {itemRefs.map((refText, idx) => (
-                    <p key={idx} className="truncate max-w-[190px]">
+                    <p key={idx} className="max-w-[190px] truncate">
                       {refText}
                     </p>
                   ))}
                   {remaining > 0 && (
-                    <p className="text-lumex-stone">+{remaining}</p>
+                    <p className="text-ink-muted">+{remaining}</p>
                   )}
                 </div>
               )}
@@ -446,7 +446,7 @@ export function OrdersListPage() {
         actions={
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => void handleExportCsv()}
           >
@@ -456,7 +456,7 @@ export function OrdersListPage() {
         }
       />
 
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-lumex-mist">
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-alabaster-200">
         {(['', ...ALL_STATUSES] as const).map((st) => {
           const active = statusParam === st;
           const label =
@@ -470,19 +470,19 @@ export function OrdersListPage() {
               type="button"
               onClick={() => updateParam('status', st)}
               className={cn(
-                'relative flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint',
+                'relative flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                 active
-                  ? 'border-lumex-mint text-lumex-graphite'
-                  : 'border-transparent text-lumex-stone hover:text-lumex-graphite',
+                  ? 'border-emerald-600 text-ink'
+                  : 'border-transparent text-ink-muted hover:text-ink',
               )}
             >
               <span>{label}</span>
               <span
                 className={cn(
-                  'rounded-sm px-1.5 py-0.5 font-mono text-[11px] tabular-nums',
+                  'rounded-xs px-1.5 py-0.5 font-mono text-[11px] tabular-nums',
                   active
-                    ? 'bg-lumex-mint-soft text-lumex-mint-deep'
-                    : 'bg-lumex-sand text-lumex-stone',
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-alabaster-100 text-ink-muted',
                 )}
               >
                 {count}
@@ -492,9 +492,9 @@ export function OrdersListPage() {
         })}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative lg:col-span-5">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -507,7 +507,7 @@ export function OrdersListPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.orders.columns.status')}
-          className="h-11 sm:h-10 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep lg:col-span-3"
+          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-3"
         >
           <option value="">
             {t('admin.orders.columns.status')}: {t('admin.common.all')}
@@ -567,7 +567,7 @@ export function OrdersListPage() {
             description={t('admin.orders.emptyDesc')}
             action={
               hasFilters ? (
-                <Button variant="outline" size="sm" onClick={resetFilters}>
+                <Button variant="secondary" size="sm" onClick={resetFilters}>
                   {t('admin.common.reset')}
                 </Button>
               ) : undefined
@@ -596,9 +596,9 @@ export function OrdersListPage() {
       {selectedIds.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-lg bg-lumex-graphite px-4 py-3 text-white shadow-float lg:left-[268px]"
+          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-md border border-obsidian-700 bg-obsidian-950 px-4 py-3 text-alabaster-50 shadow-3 lg:left-[268px]"
         >
-          <span className="text-small font-semibold text-white">
+          <span className="text-small font-semibold text-alabaster-50">
             {t('admin.common.selected', { count: selectedIds.length })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -606,7 +606,7 @@ export function OrdersListPage() {
               value={bulkStatus}
               onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
               aria-label={t('admin.orders.bulkStatus')}
-              className="h-11 sm:h-9 rounded-md border border-lumex-mist bg-card px-2.5 text-small text-lumex-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint-deep"
+              className="h-11 sm:h-9 rounded-md border border-obsidian-700 bg-obsidian-800 px-2.5 text-small text-alabaster-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               {(['confirmed', 'shipped', 'delivered', 'cancelled'] as OrderStatus[]).map(
                 (st) => (
@@ -628,7 +628,7 @@ export function OrdersListPage() {
               type="button"
               size="sm"
               variant="ghost"
-              className="text-lumex-silver hover:bg-white/10 hover:text-white"
+              className="text-ink-subtle hover:bg-obsidian-800 hover:text-alabaster-50"
               onClick={() => setRowSelection({})}
             >
               {t('admin.common.clearSelection')}

@@ -61,7 +61,7 @@ export function PriceRange({ minPrice, maxPrice, onChange }: PriceRangeProps) {
         <div className="space-y-1">
           <label
             htmlFor="filter-price-min"
-            className="block text-caption text-lumex-stone"
+            className="block text-caption text-ink-muted"
           >
             {t('catalog.filters.priceMin')}
           </label>
@@ -77,13 +77,13 @@ export function PriceRange({ minPrice, maxPrice, onChange }: PriceRangeProps) {
               if (error) setError(false);
             }}
             placeholder="0"
-            className="h-9 font-mono text-small tabular-nums"
+            className="h-10 font-mono text-small tabular-nums"
           />
         </div>
         <div className="space-y-1">
           <label
             htmlFor="filter-price-max"
-            className="block text-caption text-lumex-stone"
+            className="block text-caption text-ink-muted"
           >
             {t('catalog.filters.priceMax')}
           </label>
@@ -99,13 +99,13 @@ export function PriceRange({ minPrice, maxPrice, onChange }: PriceRangeProps) {
               if (error) setError(false);
             }}
             placeholder="250000"
-            className="h-9 font-mono text-small tabular-nums"
+            className="h-10 font-mono text-small tabular-nums"
           />
         </div>
       </div>
 
       {(error || isInvalid) && (
-        <p className="text-caption text-lumex-error">
+        <p className="text-caption text-status-danger">
           {t('catalog.filters.priceRangeError')}
         </p>
       )}

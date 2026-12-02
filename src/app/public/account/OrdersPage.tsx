@@ -120,11 +120,11 @@ export function OrdersPage() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="font-heading text-h2 font-bold text-lumex-graphite outline-none"
+          className="font-serif text-3xl font-medium text-ink outline-none sm:text-h2"
         >
           {t('account.orders.title')}
         </h1>
-        <p className="text-lead text-lumex-stone">
+        <p className="text-lead text-ink-muted">
           {t('account.orders.subtitle')}
         </p>
       </div>
@@ -133,7 +133,7 @@ export function OrdersPage() {
       <div
         role="tablist"
         aria-label={t('account.orders.title')}
-        className="flex items-center gap-1 overflow-x-auto border-b border-lumex-mist"
+        className="flex items-center gap-1 overflow-x-auto border-b border-alabaster-200"
       >
         {FILTER_TABS.map((tab) => {
           const active = filter === tab.key;
@@ -148,18 +148,18 @@ export function OrdersPage() {
               className={cn(
                 '-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-small whitespace-nowrap transition-colors',
                 active
-                  ? 'border-lumex-mint font-semibold text-lumex-graphite'
-                  : 'border-transparent font-medium text-lumex-stone hover:text-lumex-graphite',
+                  ? 'border-emerald-600 font-semibold text-ink'
+                  : 'border-transparent font-medium text-ink-muted hover:text-ink',
               )}
             >
               <span>{t(tab.labelKey)}</span>
               {!ordersQuery.isLoading && (
                 <span
                   className={cn(
-                    'rounded-sm px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums',
+                    'rounded-xs px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums',
                     active
-                      ? 'bg-lumex-mint-soft text-lumex-mint-deep'
-                      : 'bg-lumex-sand text-lumex-stone',
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-alabaster-100 text-ink-muted',
                   )}
                 >
                   {count}
@@ -173,7 +173,7 @@ export function OrdersPage() {
       {ordersQuery.isLoading ? (
         <div className="space-y-4">
           {Array.from({ length: 3 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-24 w-full rounded-lg" />
+            <Skeleton key={idx} className="h-24 w-full rounded-md" />
           ))}
         </div>
       ) : allOrders.length === 0 ? (
@@ -191,7 +191,7 @@ export function OrdersPage() {
           title={t('account.orders.emptyFiltered')}
           description={t('account.orders.emptyDesc')}
           action={
-            <Button variant="outline" onClick={() => handleFilterChange('all')}>
+            <Button variant="secondary" onClick={() => handleFilterChange('all')}>
               {t('account.orders.filters.all')}
             </Button>
           }
@@ -214,10 +214,10 @@ export function OrdersPage() {
               return (
                 <article
                   key={order.id}
-                  className="flex flex-col gap-4 rounded-lg border border-lumex-mist bg-white p-5 shadow-card transition-shadow hover:shadow-hover sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-4 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1 transition-shadow hover:shadow-2 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-center gap-4">
-                    <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-lumex-mist bg-lumex-sand">
+                    <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-100">
                       {firstProduct?.images[0] ? (
                         <LumexImage
                           src={firstProduct.images[0]}
@@ -229,35 +229,35 @@ export function OrdersPage() {
                           className="size-full object-cover"
                         />
                       ) : (
-                        <Package className="size-6 text-lumex-stone" aria-hidden="true" />
+                        <Package className="size-6 text-ink-muted" aria-hidden="true" strokeWidth={1.5} />
                       )}
                     </div>
 
                     <div className="min-w-0 space-y-1">
-                      <p className="font-mono text-base font-semibold text-lumex-graphite tabular-nums">
+                      <p className="font-mono text-base font-semibold text-ink tabular-nums">
                         #{order.id}
                       </p>
-                      <p className="text-caption text-lumex-stone tabular-nums">
+                      <p className="text-caption text-ink-muted tabular-nums">
                         {formattedDate} ·{' '}
                         {t('account.orders.itemsCount', { count: itemsCount })}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-lumex-mist pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-alabaster-200 pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
                     <div className="flex items-center gap-3">
                       <StatusBadge status={order.status} dot />
-                      <span className="font-mono text-price font-bold text-lumex-graphite tabular-nums whitespace-nowrap">
+                      <span className="font-mono text-price font-bold text-ink tabular-nums whitespace-nowrap">
                         <Money amount={order.total} />
                       </span>
                     </div>
 
                     <Link
                       to={`/account/orders/${order.id}`}
-                      className="inline-flex items-center gap-1 text-small font-medium text-lumex-mint-deep underline-offset-4 transition-colors hover:underline whitespace-nowrap"
+                      className="inline-flex items-center gap-1 text-small font-medium text-emerald-700 underline-offset-4 transition-colors hover:underline whitespace-nowrap"
                     >
                       <span>{t('account.orders.view')}</span>
-                      <ArrowRight className="size-4" aria-hidden="true" />
+                      <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.5} />
                     </Link>
                   </div>
                 </article>

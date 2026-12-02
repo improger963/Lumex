@@ -27,7 +27,7 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
     <div
       className={cn(
         'space-y-3',
-        isCenter ? 'mx-auto text-center max-w-3xl' : 'text-left max-w-2xl',
+        isCenter ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl text-left',
         className,
       )}
     >
@@ -40,7 +40,7 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
         >
           {accent && <LineAccent />}
           {eyebrow && (
-            <p className="text-eyebrow uppercase text-lumex-mint-deep">
+            <p className="text-overline uppercase text-emerald-700">
               {eyebrow}
             </p>
           )}
@@ -49,17 +49,17 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
 
       <h2
         className={cn(
-          'font-serif font-semibold text-lumex-graphite tracking-[-0.02em]',
+          'font-serif font-medium tracking-[-0.02em] text-ink',
           size === 'lg'
             ? 'text-4xl sm:text-5xl md:text-display'
-            : 'text-3xl sm:text-4xl md:text-h1',
+            : 'text-3xl sm:text-h2',
         )}
       >
         {title}
       </h2>
 
       {subtitle && (
-        <p className="text-lead text-lumex-stone leading-relaxed">
+        <p className="text-lead leading-relaxed text-ink-muted">
           {subtitle}
         </p>
       )}

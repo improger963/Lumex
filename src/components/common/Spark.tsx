@@ -23,7 +23,7 @@ export const Spark: React.FC<SparkProps> = ({
       viewBox="0 0 24 24"
       fill="currentColor"
       className={cn(
-        'inline-block text-lumex-mint shrink-0',
+        'inline-block shrink-0 text-emerald-500',
         shouldAnimate && 'animate-spin',
         className,
       )}

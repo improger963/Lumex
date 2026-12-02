@@ -47,13 +47,13 @@ export function StatusDropdown({
             <button
               type="button"
               data-stop-row-click
-              className="group inline-flex items-center gap-1 rounded-pill pr-1 transition-colors hover:bg-lumex-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+              className="group inline-flex items-center gap-1 rounded-xs pr-1 transition-colors hover:bg-alabaster-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               aria-label={t('admin.orders.detail.changeStatus')}
             />
           }
         >
           <StatusBadge status={status} dot />
-          <ChevronDown className="size-3.5 text-lumex-stone transition-transform group-data-[state=open]:rotate-180" />
+          <ChevronDown className="size-3.5 text-ink-muted transition-transform group-data-[state=open]:rotate-180" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-48">
           {ALL_STATUSES.map((candidate) => {
@@ -84,7 +84,7 @@ export function StatusDropdown({
               >
                 <span className="truncate">{label}</span>
                 {isCurrent && (
-                  <Check className="size-3.5 shrink-0 text-lumex-mint-deep" />
+                  <Check className="size-3.5 shrink-0 text-emerald-700" />
                 )}
               </DropdownMenuItem>
             );

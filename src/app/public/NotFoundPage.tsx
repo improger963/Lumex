@@ -37,61 +37,61 @@ export function NotFoundPage() {
           aria-hidden="true"
           className="h-40 w-60"
         >
-          {/* Soft ambient sand backdrop */}
+          {/* Soft ambient alabaster backdrop */}
           <rect
             x="16"
             y="18"
             width="208"
             height="124"
-            rx="20"
-            className="fill-lumex-sand stroke-lumex-mist"
+            rx="14"
+            className="fill-alabaster-100 stroke-alabaster-200"
             strokeWidth="1.5"
           />
-          {/* Mint light ray cone */}
+          {/* Emerald light ray cone */}
           <path
             d="M120 26L68 134H172L120 26Z"
-            className="fill-lumex-mint-soft"
+            className="fill-emerald-100"
             opacity="0.9"
           />
-          {/* Light spark */}
+          {/* Brass light spark */}
           <path
             d="M120 18L124.2 29.8L136 34L124.2 38.2L120 50L115.8 38.2L104 34L115.8 29.8L120 18Z"
-            className="fill-lumex-mint"
+            className="fill-emerald-600"
           />
           {/* Wrench silhouette inside beam */}
           <g transform="translate(88, 62)">
             <path
               d="M52.5 11.2a13 13 0 0 0-17.2 17.2L13.6 50.1a4.5 4.5 0 0 0 6.4 6.4l21.7-21.7a13 13 0 0 0 17.2-17.2l-6.8 6.8-6.4-6.4 6.8-6.8Z"
-              className="fill-lumex-graphite"
+              className="fill-obsidian-950"
             />
-            <circle cx="17.5" cy="52.6" r="2.2" className="fill-lumex-mint" />
+            <circle cx="17.5" cy="52.6" r="2.2" className="fill-accent-brass" />
           </g>
           {/* Subtle grid/ruler tick marks */}
           <path
             d="M44 134H196"
-            className="stroke-lumex-silver"
+            className="stroke-ink-subtle"
             strokeWidth="1.5"
             strokeLinecap="round"
           />
         </svg>
       </motion.div>
 
-      <p className="font-mono text-4xl font-bold tracking-tight text-lumex-graphite tabular-nums sm:text-5xl">
+      <p className="font-mono text-4xl font-bold tracking-tight text-ink tabular-nums sm:text-5xl">
         404
       </p>
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mt-3 font-serif text-3xl font-semibold text-lumex-graphite outline-none sm:text-h2"
+        className="mt-3 font-serif text-3xl font-medium text-ink outline-none sm:text-h2"
       >
         {t('notFound.title')}
       </h1>
-      <p className="mt-2 max-w-md text-body text-lumex-stone">
+      <p className="mt-2 max-w-md text-body text-ink-muted">
         {t('notFound.desc')}
       </p>
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <Button size="lg" variant="obsidian" nativeButton={false} render={<Link to="/" />}>
+        <Button size="lg" nativeButton={false} render={<Link to="/" />}>
           <Home className="size-4" aria-hidden="true" />
           <span>{t('notFound.ctaHome')}</span>
         </Button>

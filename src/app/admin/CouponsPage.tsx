@@ -193,11 +193,11 @@ export function CouponsPage() {
           <button
             type="button"
             onClick={() => void handleCopyCode(row.original.code)}
-            className="group inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 font-mono font-bold text-lumex-graphite transition-colors hover:bg-lumex-mint-soft hover:text-lumex-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumex-mint"
+            className="group inline-flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 font-mono font-bold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             <span>{row.original.code}</span>
             <Copy
-              className="size-3.5 text-lumex-stone opacity-60 transition-opacity group-hover:text-lumex-mint-deep group-hover:opacity-100"
+              className="size-3.5 text-ink-muted opacity-60 transition-opacity group-hover:text-emerald-700 group-hover:opacity-100"
               aria-hidden="true"
             />
           </button>
@@ -211,8 +211,8 @@ export function CouponsPage() {
             variant="secondary"
             className={cn(
               row.original.type === 'percent'
-                ? 'bg-lumex-mint-soft text-lumex-mint-deep'
-                : 'bg-lumex-sand text-lumex-stone',
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-alabaster-100 text-ink-muted',
             )}
           >
             {row.original.type === 'percent'
@@ -238,7 +238,7 @@ export function CouponsPage() {
         header: t('admin.coupons.columns.minSubtotal'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-mono text-lumex-stone tabular-nums">
+          <span className="font-mono text-ink-muted tabular-nums">
             {row.original.minSubtotal
               ? formatAmd(row.original.minSubtotal)
               : '—'}
@@ -249,7 +249,7 @@ export function CouponsPage() {
         id: 'expiresAt',
         header: t('admin.coupons.columns.expiresAt'),
         cell: ({ row }) => (
-          <span className="whitespace-nowrap text-lumex-stone">
+          <span className="whitespace-nowrap text-ink-muted">
             {row.original.expiresAt
               ? formatShortDate(row.original.expiresAt, lang)
               : t('admin.coupons.noExpiry')}
@@ -266,7 +266,7 @@ export function CouponsPage() {
             <Badge
               variant="secondary"
               title={t('admin.coupons.usageTooltip', { count })}
-              className="bg-lumex-sand font-mono text-lumex-stone"
+              className="bg-alabaster-100 font-mono text-ink-muted"
             >
               {count}
             </Badge>
@@ -308,7 +308,7 @@ export function CouponsPage() {
               size="icon-sm"
               onClick={() => setDeleteTarget(row.original)}
               aria-label={t('admin.common.delete')}
-              className="text-lumex-stone hover:bg-lumex-error/10 hover:text-lumex-error"
+              className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
             >
               <Trash2 className="size-4" />
             </Button>
@@ -336,9 +336,9 @@ export function CouponsPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 rounded-lg border border-lumex-mist bg-white p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-lumex-stone" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -346,7 +346,7 @@ export function CouponsPage() {
             className="h-10 pl-9"
           />
         </div>
-        <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-lumex-graphite">
+        <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink">
           <Switch
             checked={activeOnly}
             onCheckedChange={(val) => setActiveOnly(Boolean(val))}
@@ -409,8 +409,8 @@ export function CouponsPage() {
                       className={cn(
                         'flex cursor-pointer items-center justify-center rounded-md border px-3 py-2 text-small font-medium transition-colors',
                         selected
-                          ? 'border-lumex-mint bg-lumex-mint-soft text-lumex-mint-deep'
-                          : 'border-lumex-mist bg-white text-lumex-graphite hover:bg-lumex-sand/60',
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                          : 'border-alabaster-200 bg-alabaster-50 text-ink hover:bg-alabaster-100',
                       )}
                     >
                       <input
@@ -476,7 +476,7 @@ export function CouponsPage() {
               </FieldWrapper>
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border border-lumex-mist bg-lumex-sand/40 p-3">
+            <div className="flex items-center justify-between rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3">
               <Label htmlFor="coupon-active" className="cursor-pointer">
                 {t('admin.coupons.activeLabel')}
               </Label>
@@ -490,7 +490,7 @@ export function CouponsPage() {
             <DialogFooter>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={() => setModalOpen(false)}
               >
                 {t('admin.common.cancel')}

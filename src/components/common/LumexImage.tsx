@@ -31,11 +31,11 @@ export function LumexImage({
   }, [resolvedSrc]);
 
   return (
-    <div className={cn('relative overflow-hidden bg-lumex-sand', className)}>
+    <div className={cn('relative overflow-hidden bg-alabaster-100', className)}>
       {!loaded && !errored && (
         <div
           aria-hidden="true"
-          className="lumex-shimmer bg-lumex-sand absolute inset-0"
+          className="lumex-shimmer absolute inset-0 bg-alabaster-100"
         />
       )}
 
@@ -47,22 +47,22 @@ export function LumexImage({
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-3 border border-lumex-mist/80"
+            className="pointer-events-none absolute inset-3 border border-alabaster-200"
           />
           <svg
             viewBox="0 0 48 48"
             fill="none"
             aria-hidden="true"
-            className="relative z-10 size-9 text-lumex-graphite/70"
+            className="relative z-10 size-9 text-ink-muted"
           >
             <circle cx="24" cy="24" r="18" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
             <path
               d="M24 10L26.7 21.3L38 24L26.7 26.7L24 38L21.3 26.7L10 24L21.3 21.3L24 10Z"
-              className="text-lumex-mint"
+              className="text-emerald-600"
               fill="currentColor"
             />
           </svg>
-          <span className="relative z-10 line-clamp-2 max-w-[18ch] font-serif text-sm font-semibold tracking-tight text-lumex-graphite/80">
+          <span className="relative z-10 line-clamp-2 max-w-[18ch] font-serif text-sm font-medium tracking-tight text-ink">
             {alt}
           </span>
         </div>

@@ -152,7 +152,7 @@ export function QuickOrderModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fullScreenMobile className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-heading text-xl font-bold text-ink">
             {t('quickOrder.title')}
@@ -200,18 +200,18 @@ export function QuickOrderModal({
                     {getLocalized(variant.label, lang)}
                   </p>
                 )}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Money amount={unitPrice} className="font-bold text-ink" />
-                  <div className="flex items-center gap-1.5 rounded-full border border-border-strong bg-surface p-0.5">
+                  <div className="flex items-center gap-1 rounded-full border border-border-strong bg-surface p-0.5">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-6 rounded-full no-underline"
+                      className="size-8 rounded-full no-underline sm:size-7 [@media(pointer:coarse)]:size-11"
                       disabled={qty <= 1}
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
                     >
-                      <Minus className="size-3" />
+                      <Minus className="size-3.5" />
                     </Button>
                     <span className="w-6 text-center text-small font-semibold tabular-nums">
                       {qty}
@@ -220,11 +220,11 @@ export function QuickOrderModal({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-6 rounded-full no-underline"
+                      className="size-8 rounded-full no-underline sm:size-7 [@media(pointer:coarse)]:size-11"
                       disabled={qty >= maxStock}
                       onClick={() => setQty((q) => Math.min(maxStock, q + 1))}
                     >
-                      <Plus className="size-3" />
+                      <Plus className="size-3.5" />
                     </Button>
                   </div>
                 </div>
@@ -277,7 +277,7 @@ export function QuickOrderModal({
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="safe-bottom-bar flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
                 <Button
                   type="button"
                   variant="secondary"

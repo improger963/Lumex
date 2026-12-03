@@ -115,9 +115,9 @@ function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="no-print sticky top-0 z-50 border-b border-status-warning/35 bg-accent-brass-soft px-4 py-2 text-ink"
+      className="no-print sticky top-0 z-50 border-b border-status-warning/35 bg-status-warning/15 px-4 py-2 text-ink"
     >
-      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3">
+      <div className="lumex-container flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-small font-medium">
           <WifiOff className="size-4 shrink-0 text-ink" aria-hidden="true" />
           <span>{t('offline.banner')}</span>
@@ -128,7 +128,7 @@ function OfflineBanner() {
           size="icon-xs"
           onClick={() => setDismissed(true)}
           aria-label={t('offline.dismiss')}
-          className="text-ink hover:bg-alabaster-200"
+          className="text-ink hover:bg-surface-muted"
         >
           <X className="size-4" aria-hidden="true" />
         </Button>
@@ -214,7 +214,7 @@ function SeedGate({ children }: { children: ReactNode }) {
 
   if (seedError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-alabaster-50 p-6">
+      <div className="flex min-h-dvh items-center justify-center bg-bg-page p-6">
         <ErrorState onRetry={runSeed} />
       </div>
     );
@@ -239,6 +239,28 @@ function SeedGate({ children }: { children: ReactNode }) {
   );
 }
 
+function ResponsiveToaster() {
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  return (
+    <Toaster
+      position={isMobile ? 'top-center' : 'bottom-right'}
+      duration={4000}
+      visibleToasts={3}
+    />
+  );
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
@@ -246,7 +268,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <I18nextProvider i18n={i18n}>
           <TooltipProvider>
             <SeedGate>{children}</SeedGate>
-            <Toaster position="bottom-right" duration={4000} visibleToasts={3} />
+            <ResponsiveToaster />
           </TooltipProvider>
         </I18nextProvider>
       </QueryClientProvider>

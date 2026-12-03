@@ -140,7 +140,7 @@ export function DashboardPage() {
                   type="button"
                   onClick={() => setPeriod(opt.value)}
                   className={cn(
-                    'rounded-control px-2.5 py-1 text-caption font-semibold transition-colors',
+                    'min-h-9 rounded-control px-2.5 py-1 text-caption font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
                     period === opt.value
                       ? 'bg-emerald-600 text-white shadow-1'
                       : 'text-ink-muted hover:text-ink',
@@ -296,18 +296,18 @@ export function DashboardPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-7">
+        <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-7">
           <CardHeader className="pb-2">
             <CardTitle className="font-heading text-lg font-bold text-ink">
               {t('admin.dashboard.chartTitle')}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-6 pt-2">
+          <CardContent className="p-4 pt-2 sm:p-6 sm:pt-2">
             {statsQuery.isLoading || !stats ? (
-              <Skeleton className="h-[320px] w-full rounded-control" />
+              <Skeleton className="h-[220px] w-full rounded-control sm:h-[280px] lg:h-[320px]" />
             ) : (
               <div
-                className="h-[320px] w-full"
+                className="h-[220px] w-full sm:h-[280px] lg:h-[320px]"
                 role="region"
                 aria-label={t('admin.dashboard.chartAriaLabel')}
               >
@@ -374,14 +374,14 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-5">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-5">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
             <CardTitle className="font-heading text-lg font-bold text-ink">
               {t('admin.dashboard.recentOrdersTitle')}
             </CardTitle>
             <Link
               to="/admin/orders"
-              className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+              className="shrink-0 text-caption font-semibold text-emerald-700 transition-colors hover:underline"
             >
               {t('common.viewAll')}
             </Link>
@@ -394,54 +394,80 @@ export function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-small">
-                  <thead className="border-y border-border-subtle bg-surface-muted/80 text-[11px] font-semibold tracking-wider uppercase text-ink-muted">
-                    <tr>
-                      <th scope="col" className="px-4 py-2.5">{t('admin.orders.columns.id')}</th>
-                      <th scope="col" className="px-3 py-2.5">{t('admin.orders.columns.customer')}</th>
-                      <th scope="col" className="px-3 py-2.5 text-right">{t('admin.orders.columns.total')}</th>
-                      <th scope="col" className="px-4 py-2.5 text-right">{t('admin.orders.columns.status')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-subtle">
-                    {(recentOrdersQuery.data?.items ?? []).map((order) => (
-                      <tr
-                        key={order.id}
-                        tabIndex={0}
-                        onClick={() => navigate(`/admin/orders/${order.id}`)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            navigate(`/admin/orders/${order.id}`);
-                          }
-                        }}
-                        className="cursor-pointer transition-colors hover:bg-emerald-50/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
-                      >
-                        <td className="px-4 py-2.5">
-                          <p className="font-mono text-caption font-semibold text-ink">
-                            {order.id}
-                          </p>
-                          <p className="text-caption text-ink-muted">
-                            {formatShortDate(order.createdAt, lang)}
-                          </p>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <p className="max-w-[130px] truncate font-medium text-ink">
-                            {order.customer.name}
-                          </p>
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-sans font-semibold tabular-nums text-ink">
+              <>
+                <div className="divide-y divide-border-subtle sm:hidden">
+                  {(recentOrdersQuery.data?.items ?? []).map((order) => (
+                    <Link
+                      key={order.id}
+                      to={`/admin/orders/${order.id}`}
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-emerald-50/45"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono text-caption font-semibold text-ink">
+                          {order.id}
+                        </p>
+                        <p className="truncate text-caption text-ink-muted">
+                          {order.customer.name} · {formatShortDate(order.createdAt, lang)}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-sans text-small font-semibold tabular-nums text-ink">
                           {formatAmd(order.total)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <StatusBadge status={order.status} dot />
-                        </td>
+                        </span>
+                        <StatusBadge status={order.status} dot />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className="w-full border-collapse text-left text-small">
+                    <thead className="border-y border-border-subtle bg-surface-muted/80 text-[11px] font-semibold tracking-wider uppercase text-ink-muted">
+                      <tr>
+                        <th scope="col" className="px-4 py-2.5">{t('admin.orders.columns.id')}</th>
+                        <th scope="col" className="px-3 py-2.5">{t('admin.orders.columns.customer')}</th>
+                        <th scope="col" className="px-3 py-2.5 text-right">{t('admin.orders.columns.total')}</th>
+                        <th scope="col" className="px-4 py-2.5 text-right">{t('admin.orders.columns.status')}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {(recentOrdersQuery.data?.items ?? []).map((order) => (
+                        <tr
+                          key={order.id}
+                          tabIndex={0}
+                          onClick={() => navigate(`/admin/orders/${order.id}`)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              navigate(`/admin/orders/${order.id}`);
+                            }
+                          }}
+                          className="cursor-pointer transition-colors hover:bg-emerald-50/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+                        >
+                          <td className="px-4 py-2.5">
+                            <p className="font-mono text-caption font-semibold text-ink">
+                              {order.id}
+                            </p>
+                            <p className="text-caption text-ink-muted">
+                              {formatShortDate(order.createdAt, lang)}
+                            </p>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <p className="max-w-[130px] truncate font-medium text-ink">
+                              {order.customer.name}
+                            </p>
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-sans font-semibold tabular-nums text-ink">
+                            {formatAmd(order.total)}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <StatusBadge status={order.status} dot />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -449,7 +475,7 @@ export function DashboardPage() {
 
       {stats && (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="font-heading text-lg font-bold text-ink">
                 {t('adminExtra.topProductsTitle')}
@@ -497,7 +523,7 @@ export function DashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="font-heading text-lg font-bold text-ink">
                 {t('adminExtra.pendingOrdersTitle')}
@@ -520,7 +546,7 @@ export function DashboardPage() {
                     <Link
                       key={po.id}
                       to={`/admin/orders/${po.id}`}
-                      className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-emerald-50/45"
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-emerald-50/45 sm:flex-nowrap sm:px-5"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-warning/15 text-lumex-warning-text">

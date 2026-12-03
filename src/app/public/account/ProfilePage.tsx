@@ -206,7 +206,7 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader className="space-y-2 p-6 pb-2 md:p-8 md:pb-2">
+        <CardHeader className="space-y-2 p-4 pb-2 sm:p-6 sm:pb-2 md:p-8 md:pb-2">
           <h1
             ref={headingRef}
             tabIndex={-1}
@@ -215,13 +215,13 @@ export function ProfilePage() {
             {t('account.profile.title')}
           </h1>
         </CardHeader>
-        <CardContent className="p-6 pt-4 md:p-8 md:pt-4">
+        <CardContent className="p-4 pt-4 sm:p-6 sm:pt-4 md:p-8 md:pt-4">
           <ProfileForm user={user} />
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.totalOrders')}
           </p>
@@ -234,7 +234,7 @@ export function ProfilePage() {
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
+        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.activeOrders')}
           </p>
@@ -247,7 +247,7 @@ export function ProfilePage() {
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
+        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.totalSpent')}
           </p>
@@ -260,7 +260,7 @@ export function ProfilePage() {
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
+        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.memberSince')}
           </p>
@@ -272,7 +272,7 @@ export function ProfilePage() {
 
       {/* Danger zone: delete account */}
       <Card className="border-status-danger/30">
-        <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="space-y-1">
             <h2 className="flex items-center gap-2 font-heading text-base font-bold text-status-danger">
               <AlertTriangle className="size-4" aria-hidden="true" />
@@ -289,7 +289,7 @@ export function ProfilePage() {
               deleteForm.reset({ password: '' });
               setDeleteDialogOpen(true);
             }}
-            className="shrink-0 border-status-danger/40 text-status-danger hover:bg-status-danger/10"
+            className="w-full shrink-0 border-status-danger/40 text-status-danger hover:bg-status-danger/10 sm:w-auto"
           >
             {t('accountExtra.deleteAccountConfirm')}
           </Button>
@@ -297,7 +297,7 @@ export function ProfilePage() {
       </Card>
 
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-heading text-xl font-bold text-ink">
               {t('accountExtra.deleteAccountTitle')}

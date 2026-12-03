@@ -52,8 +52,20 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 ---
 
 ## 4. Radii, Shadows & Motion
-- **Container**: `max-w-[1320px]`, padding `16px` mobile (`px-4`), `24px` desktop (`sm:px-6`).
+- **Container**: `max-w-[1280px]` centered, fluid side padding `clamp(16px, 2.5vw, 32px)` (`16px` xs, `20px` sm, `24px` md/lg, `32px` xl+).
 - **Radii**: `rounded-control` (`12px`), `rounded-card` (`20px`), `rounded-hero` (`28px`), `rounded-full` (`9999px`).
 - **Shadows**: `shadow-1`, `shadow-2`, `shadow-3`.
 - **Motion (`src/lib/motion.ts`)**: Section fade + `translateY(10px)` (`300ms`, `50ms` stagger), hover lift `2px`, press `scale(0.98)`. Fully disabled under `prefers-reduced-motion: reduce`.
 - **Imagery & Scroll**: Images via `<LumexImage />` + `src/lib/studioImages.ts`; scroll via `RouteScrollManager`.
+
+---
+
+## 5. Breakpoint System (Mobile-First)
+| Token | Range | Target Devices | Key Behavior |
+| :--- | :--- | :--- | :--- |
+| `xs` (base) | `0–479px` | Small/standard phones (`320`–`430px`) | 1-col forms, 2-col product/category grids, bottom mobile nav, bottom-sheet filters, sticky mobile CTAs with `safe-bottom-bar`, 16px min input font |
+| `sm` | `480–767px` | Large phones, landscape phones (`667x375`), foldables (`600px`) | Phone landscape collapses announcement bar + shrinks sticky bar to `48px`; horizontal snap carousels & collapsible drawers |
+| `md` | `768–1023px` | Tablets portrait (`768`, `820`) & compact foldables | 3-col product/category grids, full-width slide-out admin drawer, compact header bar |
+| `lg` | `1024–1279px` | Tablets landscape (`1024+`) & small laptops | 4-col storefront grids, sticky catalog sidebar, collapsible admin icon-rail sidebar |
+| `xl` | `1280–1535px` | Standard desktops & laptops (`1280`, `1366`, `1440`) | Persistent full admin sidebar (`256px`), desktop mega-menu, two-col checkout |
+| `2xl` | `1536px+` | Large desktops & ultrawide (`1920`, `2560`, `3440`) | Centered `1280px` storefront (`1440px` admin) container with generous outer whitespace; no stretched rows; up to 5–6 cols in catalog/category strips |

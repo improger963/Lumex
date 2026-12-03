@@ -49,15 +49,15 @@ export function CatalogToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-4 py-3.5 shadow-1">
-      <div className="flex items-center gap-3">
+    <div className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-card border border-border-subtle bg-surface/95 px-3.5 py-3 shadow-1 backdrop-blur-sm sm:static sm:gap-3 sm:bg-surface sm:px-4 sm:py-3.5 sm:backdrop-blur-none [@media(max-height:460px)]:static">
+      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
         {showFilterButton && onOpenMobileFilters && (
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={onOpenMobileFilters}
-            className="lg:hidden"
+            className="min-h-11 lg:hidden sm:min-h-9"
           >
             <SlidersHorizontal className="size-4" />
             <span>{t('catalog.filters.mobileButton')}</span>
@@ -71,15 +71,15 @@ export function CatalogToolbar({
 
         <p
           aria-live="polite"
-          className="font-sans text-small font-semibold text-ink-muted tabular-nums"
+          className="font-sans text-small font-semibold text-ink-muted tabular-nums whitespace-nowrap"
         >
           {t('catalog.resultCount', { count: total })}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-2.5">
         {pageSize !== undefined && onPageSizeChange && (
-          <div className="flex items-center gap-1.5">
+          <div className="hidden items-center gap-1.5 sm:flex">
             <span className="hidden text-small text-ink-muted md:inline">
               {t('searchExtra.perPage')}
             </span>
@@ -107,7 +107,7 @@ export function CatalogToolbar({
           </div>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
           <span className="hidden text-small text-ink-muted sm:inline">
             {t('catalog.sort.label')}:
           </span>
@@ -119,7 +119,7 @@ export function CatalogToolbar({
           >
             <SelectTrigger
               aria-label={t('catalog.sort.label')}
-              className="h-10 min-w-[165px] text-ink sm:h-9"
+              className="h-11 w-full min-w-[140px] text-ink sm:h-9 sm:w-auto sm:min-w-[165px]"
             >
               <SelectValue>{sortLabels[sort]}</SelectValue>
             </SelectTrigger>
@@ -137,7 +137,7 @@ export function CatalogToolbar({
         </div>
 
         <div
-          className="inline-flex items-center rounded-full border border-border-subtle bg-surface-muted p-0.5"
+          className="inline-flex shrink-0 items-center rounded-full border border-border-subtle bg-surface-muted p-0.5"
           role="group"
           aria-label={t('common.gridView')}
         >
@@ -147,7 +147,7 @@ export function CatalogToolbar({
             aria-label={t('common.gridView')}
             aria-pressed={viewMode === 'grid'}
             className={cn(
-              'inline-flex size-10 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-8',
+              'inline-flex size-10 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-8 [@media(pointer:coarse)]:size-11',
               viewMode === 'grid'
                 ? 'bg-surface text-ink shadow-1'
                 : 'text-ink-muted hover:text-ink',
@@ -161,7 +161,7 @@ export function CatalogToolbar({
             aria-label={t('common.listView')}
             aria-pressed={viewMode === 'list'}
             className={cn(
-              'inline-flex size-10 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-8',
+              'inline-flex size-10 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-8 [@media(pointer:coarse)]:size-11',
               viewMode === 'list'
                 ? 'bg-surface text-ink shadow-1'
                 : 'text-ink-muted hover:text-ink',

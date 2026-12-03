@@ -40,9 +40,11 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  fullScreenMobile = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
+  fullScreenMobile?: boolean;
 }) {
   return (
     <DialogPortal>
@@ -50,7 +52,10 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-hero border border-border-subtle bg-surface p-6 text-small text-ink shadow-3 duration-150 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed z-50 grid gap-4 border border-border-subtle bg-surface p-5 text-small text-ink shadow-3 duration-150 outline-none overscroll-contain overflow-y-auto safe-bottom-bar sm:p-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          fullScreenMobile
+            ? 'inset-0 h-dvh max-h-dvh w-full max-w-none rounded-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-hero'
+            : 'top-1/2 left-1/2 max-h-[calc(100dvh-1.5rem)] w-full max-w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 rounded-hero sm:max-w-md',
           className,
         )}
         {...props}
@@ -98,7 +103,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        '-mx-6 -mb-6 flex flex-col-reverse gap-2 rounded-b-hero border-t border-border-subtle bg-surface-muted p-4 sm:flex-row sm:justify-end',
+        '-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-hero border-t border-border-subtle bg-surface-muted p-4 safe-bottom-bar sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}

@@ -93,7 +93,7 @@ export function AdminLayout() {
       : t('admin.notifications.allGood');
 
   return (
-    <div className="flex min-h-screen bg-bg-page text-ink">
+    <div className="flex min-h-dvh bg-bg-page text-ink">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-control focus:bg-emerald-600 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
@@ -104,14 +104,14 @@ export function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-admin-chrome
-          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/90 px-3.5 backdrop-blur-md sm:gap-3 sm:px-6"
+          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/90 px-3 backdrop-blur-md sm:gap-3 sm:px-6 [@media(max-height:460px)]:h-12"
         >
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="shrink-0 lg:hidden"
+              className="size-11 shrink-0 sm:size-9 lg:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label={t('admin.common.menu')}
             >
@@ -131,7 +131,7 @@ export function AdminLayout() {
             <Button
               variant="ghost"
               size="icon-sm"
-              className="relative"
+              className="relative size-11 sm:size-9"
               nativeButton={false}
               render={
                 <Link
@@ -173,7 +173,7 @@ export function AdminLayout() {
           tabIndex={-1}
           className="min-w-0 flex-1 outline-none"
         >
-          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
             <PageTransition key={location.pathname}>
               <Outlet />
             </PageTransition>

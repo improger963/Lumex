@@ -6,6 +6,12 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
+  --breakpoint-sm: 480px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
   --font-heading: 'Manrope', 'Noto Sans Armenian', sans-serif;
   --font-sans: 'Manrope', 'Noto Sans Armenian', sans-serif;
   --font-mono: 'JetBrains Mono', 'Noto Sans Armenian', monospace;
@@ -140,7 +146,7 @@
   --shadow-level-2: 0 6px 20px -6px rgba(14, 21, 18, 0.10);
   --shadow-level-3: 0 24px 48px -16px rgba(14, 21, 18, 0.18);
 
-  --lumex-container: 1320px;
+  --lumex-container: 1280px;
 
   --background: var(--bg-page);
   --foreground: var(--ink);
@@ -350,6 +356,61 @@
 
 .focus-ring {
   @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-bottom-bar {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.lumex-container {
+  width: 100%;
+  max-width: var(--lumex-container);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 2.5vw, 32px);
+}
+
+.lumex-touch-reveal {
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .lumex-touch-reveal,
+  .group:focus-within .lumex-touch-reveal {
+    opacity: 1;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .lumex-touch-reveal {
+    opacity: 1;
+  }
+
+  button:not([data-allow-compact]),
+  [role="button"]:not([data-allow-compact]),
+  [role="tab"]:not([data-allow-compact]),
+  summary:not([data-allow-compact]),
+  select:not([data-allow-compact]) {
+    min-height: 44px;
+  }
+}
+
+/* Collapse announcement bar and slim sticky header on phone landscape (max-height <= 460px) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .lumex-announcement-bar {
+    display: none !important;
+  }
+  .lumex-header-bar {
+    height: 48px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

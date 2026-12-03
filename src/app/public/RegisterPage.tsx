@@ -105,7 +105,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-4 py-12 sm:px-6">
+    <div className="relative flex min-h-[calc(100dvh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-3 py-8 sm:px-6 sm:py-12">
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
           <Link
@@ -118,7 +118,7 @@ export function RegisterPage() {
         </div>
 
         <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
-          <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
+          <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
               tabIndex={-1}
@@ -130,7 +130,7 @@ export function RegisterPage() {
               {t('auth.register.subtitle')}
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-6 pt-4 sm:p-8 sm:pt-4">
+          <CardContent className="p-5 pt-4 sm:p-8 sm:pt-4">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
               {errors.root?.message && (
                 <Alert
@@ -165,6 +165,7 @@ export function RegisterPage() {
                 <Input
                   id="reg-email"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
                   aria-invalid={Boolean(errors.email)}
                   {...register('email')}
@@ -224,7 +225,7 @@ export function RegisterPage() {
               </FieldWrapper>
 
               <div className="space-y-1.5">
-                <div className="flex items-start gap-2.5">
+                <div className="flex min-h-11 items-center gap-3">
                   <Controller
                     control={control}
                     name="acceptTerms"

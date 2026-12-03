@@ -51,7 +51,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-4 py-12 sm:px-6">
+    <div className="relative flex min-h-[calc(100dvh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-3 py-8 sm:px-6 sm:py-12">
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
           <Link
@@ -64,7 +64,7 @@ export function ForgotPasswordPage() {
         </div>
 
         <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
-          <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
+          <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
               tabIndex={-1}
@@ -76,7 +76,7 @@ export function ForgotPasswordPage() {
               {t('auth.forgot.subtitle')}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 p-6 pt-4 sm:p-8 sm:pt-4">
+          <CardContent className="space-y-4 p-5 pt-4 sm:p-8 sm:pt-4">
             {submitted ? (
               <Alert className="border-emerald-200 bg-emerald-50 text-ink">
                 <CheckCircle2
@@ -103,6 +103,7 @@ export function ForgotPasswordPage() {
                   <Input
                     id="forgot-email"
                     type="email"
+                    inputMode="email"
                     autoFocus
                     autoComplete="email"
                     aria-invalid={Boolean(errors.email)}

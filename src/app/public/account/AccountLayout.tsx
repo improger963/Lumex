@@ -82,8 +82,8 @@ export function AccountLayout() {
           <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
             {t('account.eyebrow')}
           </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="truncate font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <p className="min-w-0 break-words font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
               {t('account.greeting', { name: user.name })}
             </p>
             {role !== 'customer' && (
@@ -109,7 +109,7 @@ export function AccountLayout() {
       {/* Mobile horizontal pill tabs */}
       <nav
         aria-label={t('pages.accountTitle')}
-        className="-mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
+        className="lumex-no-scrollbar -mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -121,7 +121,7 @@ export function AccountLayout() {
               end={item.end}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-small whitespace-nowrap transition-colors',
+                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-small whitespace-nowrap transition-colors',
                 active
                   ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',

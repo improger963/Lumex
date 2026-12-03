@@ -11,6 +11,7 @@ import {
   type DataTableSortState,
 } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
+import { StatusBadge } from '../../components/admin/StatusBadge';
 import { StatusDropdown } from '../../components/admin/StatusDropdown';
 import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -488,7 +489,7 @@ export function OrdersListPage() {
         }
       />
 
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border-subtle pb-1">
+      <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-border-subtle pb-1">
         {(['', ...ALL_STATUSES] as const).map((st) => {
           const active = statusParam === st;
           const label =
@@ -625,6 +626,67 @@ export function OrdersListPage() {
         sort={parseOrderSort(sortParam)}
         onSortChange={(next) => updateParam('sort', toOrderSort(next), false)}
         onRowClick={(order) => navigate(`/admin/orders/${order.id}`)}
+        renderMobileCard={(order, { isSelected, onToggleSelect }) => {
+          const totalQty = order.items.reduce((sum, i) => sum + i.qty, 0);
+          const pm = PAYMENT_METHODS.find((m) => m.id === order.payment);
+          const ps = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
+          return (
+            <div className="space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  {onToggleSelect && (
+                    <Checkbox
+                      checked={isSelected}
+                      onCheckedChange={() => onToggleSelect()}
+                      aria-label={order.id}
+                    />
+                  )}
+                  <div>
+                    <Link
+                      to={`/admin/orders/${order.id}`}
+                      className="font-mono text-small font-bold text-emerald-700 hover:underline"
+                    >
+                      {order.id}
+                    </Link>
+                    <p className="text-caption text-ink-muted">
+                      {formatShortDate(order.createdAt, lang)}
+                    </p>
+                  </div>
+                </div>
+                <StatusBadge status={order.status} dot />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-small">
+                <div>
+                  <p className="font-semibold text-ink">{order.customer.name}</p>
+                  <p className="font-mono text-caption text-ink-muted">
+                    {formatPhone(order.customer.phone)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-sans font-bold tabular-nums text-ink">
+                    {formatAmd(order.total)}
+                  </p>
+                  <p className="text-caption text-ink-muted">
+                    {totalQty} {t('admin.orders.columns.items').toLowerCase()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2">
+                <Badge variant="outline" className="text-[11px]">
+                  {pm ? getLocalized(pm.label, lang) : order.payment}
+                </Badge>
+                <Badge
+                  variant="outline"
+                  className={cn('rounded-full border text-[11px]', ps.colorClass)}
+                >
+                  {getLocalized(ps.label, lang)}
+                </Badge>
+              </div>
+            </div>
+          );
+        }}
         emptyState={
           <EmptyStateAdmin
             title={t('admin.orders.empty')}
@@ -660,7 +722,7 @@ export function OrdersListPage() {
       {selectedIds.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface px-5 py-3 text-ink shadow-3 lg:left-[268px]"
+          className="safe-bottom-bar fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface px-4 py-3 text-ink shadow-3 lg:left-[268px]"
         >
           <span className="inline-flex items-center gap-2 text-small font-semibold text-ink">
             <Badge variant="status" className="tabular-nums">

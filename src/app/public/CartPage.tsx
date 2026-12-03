@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,7 +25,7 @@ import {
   computeFreeShippingProgress,
   computeIncludedVat,
 } from '../../lib/pricing';
-import { formatAmd, getLocalized } from '../../lib/utils';
+import { cn, formatAmd, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale, PublicProduct } from '../../services/types';
 import { Button } from '../../components/ui/button';
@@ -59,6 +59,23 @@ export function CartPage() {
   const [couponInput, setCouponInput] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        setKeyboardOpen(true);
+      }
+    };
+    const onFocusOut = () => setKeyboardOpen(false);
+    window.addEventListener('focusin', onFocusIn);
+    window.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
 
   const cartProductIds = useMemo(
     () => items.map((i) => i.productId),
@@ -188,7 +205,7 @@ export function CartPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className={cn('space-y-8', items.length > 0 && 'pb-36 md:pb-24 lg:pb-0')}>
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -341,13 +358,13 @@ export function CartPage() {
                           </div>
                         </div>
 
-                        <div className="flex w-full items-center justify-between gap-5 border-t border-border-subtle pt-3 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
+                        <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3 sm:w-auto sm:flex-nowrap sm:justify-end sm:gap-5 sm:border-0 sm:pt-0">
                           <div className="flex items-center gap-1 rounded-full border border-border-strong bg-surface-muted p-0.5">
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-9 rounded-full sm:size-8"
+                              className="size-10 rounded-full sm:size-8 [@media(pointer:coarse)]:size-11"
                               onClick={() =>
                                 setQty(item.productId, item.qty - 1, item.variantId)
                               }
@@ -362,7 +379,7 @@ export function CartPage() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-9 rounded-full sm:size-8"
+                              className="size-10 rounded-full sm:size-8 [@media(pointer:coarse)]:size-11"
                               disabled={availableStock <= 0 || item.qty >= maxStock}
                               onClick={() =>
                                 setQty(item.productId, item.qty + 1, item.variantId)
@@ -373,7 +390,7 @@ export function CartPage() {
                             </Button>
                           </div>
 
-                          <div className="min-w-[90px] text-right">
+                          <div className="min-w-0 text-right sm:min-w-[90px]">
                             <Money
                               amount={lineTotal}
                               className="text-base font-bold text-ink"
@@ -384,7 +401,7 @@ export function CartPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="rounded-full text-ink-muted hover:text-status-danger"
+                            className="size-10 rounded-full text-ink-muted hover:text-status-danger sm:size-9 [@media(pointer:coarse)]:size-11"
                             onClick={() => remove(item.productId, item.variantId)}
                             aria-label={t('cart.remove')}
                           >
@@ -518,7 +535,7 @@ export function CartPage() {
                     size="icon"
                     onClick={handleRemoveCoupon}
                     aria-label={t('cart.coupon.removeAriaLabel')}
-                    className="size-8 rounded-full text-emerald-800 hover:bg-emerald-100 sm:size-7"
+                    className="size-9 rounded-full text-emerald-800 hover:bg-emerald-100 sm:size-7 [@media(pointer:coarse)]:size-11"
                   >
                     <X className="size-3.5" />
                   </Button>
@@ -580,6 +597,27 @@ export function CartPage() {
       )}
 
       <RecentlyViewedStrip />
+
+      {items.length > 0 && !keyboardOpen && (
+        <div className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom,0px))] z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-2.5 shadow-2 backdrop-blur-md md:bottom-0 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
+          <div className="min-w-0">
+            <p className="text-caption text-ink-muted">
+              {t('checkout.summary.total')}
+            </p>
+            <Money amount={total} className="text-price font-extrabold text-ink" />
+          </div>
+          <Button
+            type="button"
+            size="md"
+            disabled={validItems.length === 0 || hasBlockingIssues}
+            onClick={() => navigate('/checkout')}
+            className="shrink-0"
+          >
+            <span>{t('cart.checkout')}</span>
+            <ArrowRight className="ml-1.5 size-4" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

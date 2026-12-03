@@ -49,9 +49,9 @@ export class ErrorBoundary extends Component<
     return (
       <div
         role="alert"
-        className="flex min-h-screen flex-col items-center justify-center bg-bg-page px-4 py-12 text-center text-ink"
+        className="flex min-h-dvh flex-col items-center justify-center bg-bg-page px-4 py-12 text-center text-ink"
       >
-        <div className="w-full max-w-md space-y-6 rounded-hero border border-border-subtle bg-surface p-8 shadow-2">
+        <div className="w-full max-w-md space-y-6 rounded-hero border border-border-subtle bg-surface p-6 shadow-2 sm:p-8">
           <div className="flex justify-center">
             <Logo size="md" />
           </div>

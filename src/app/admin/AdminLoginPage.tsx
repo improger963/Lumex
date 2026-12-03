@@ -89,9 +89,9 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-bg-page bg-lumex-hero-soft px-4 py-12">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center bg-bg-page bg-lumex-hero-soft px-4 py-8 sm:py-12">
       <div className="relative z-10 w-full max-w-[440px]">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-2">
           <Link
             to="/"
             aria-label={t('common.brandName')}
@@ -103,15 +103,15 @@ export function AdminLoginPage() {
         </div>
 
         <Card className="rounded-hero border border-border-subtle bg-surface shadow-3 hover:shadow-3">
-          <CardHeader className="space-y-2 p-6 pb-2 sm:p-8 sm:pb-2">
-            <h1 className="font-heading text-3xl font-extrabold tracking-[-0.02em] text-ink">
+          <CardHeader className="space-y-2 p-5 pb-2 sm:p-8 sm:pb-2">
+            <h1 className="font-heading text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-3xl">
               {t('auth.adminLoginTitle')}
             </h1>
-            <CardDescription className="text-base text-ink-muted">
+            <CardDescription className="text-small text-ink-muted sm:text-base">
               {t('auth.adminLoginSubtitle')}
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-6 pt-4 sm:p-8 sm:pt-4">
+          <CardContent className="p-5 pt-4 sm:p-8 sm:pt-4">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <FieldWrapper
                 htmlFor="admin-email"
@@ -121,6 +121,7 @@ export function AdminLoginPage() {
                 <Input
                   id="admin-email"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
                   {...register('email')}
                 />

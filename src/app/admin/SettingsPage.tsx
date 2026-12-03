@@ -664,7 +664,7 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-6 py-3 backdrop-blur-md lg:hidden">
+      <div className="safe-bottom-bar fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 backdrop-blur-md lg:hidden">
         <Button type="submit" disabled={saving}>
           {saving && <SparkSpinner size={15} />}
           <span>{t('admin.settings.save')}</span>

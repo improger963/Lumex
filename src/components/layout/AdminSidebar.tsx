@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
@@ -194,7 +194,21 @@ export function AdminSidebar({
   const logoutMutation = useLogout();
   const statsQuery = useAdminStats();
   const prefersReduced = useLumexReducedMotion();
-  const [collapsed, setCollapsed] = useState(false);
+  const [userCollapsedPref, setUserCollapsedPref] = useState<boolean | null>(null);
+  const [isXlUp, setIsXlUp] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1280px)').matches : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const onChange = (e: MediaQueryListEvent) => setIsXlUp(e.matches);
+    setIsXlUp(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const collapsed = userCollapsedPref !== null ? userCollapsedPref : !isXlUp;
 
   const pendingModerationCount =
     (statsQuery.data?.pendingReviews ?? 0) +
@@ -249,7 +263,7 @@ export function AdminSidebar({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                onClick={() => setCollapsed((c) => !c)}
+                onClick={() => setUserCollapsedPref(!collapsed)}
                 aria-label={isCompact ? t('admin.common.menu') : t('admin.common.close')}
                 className="text-ink-muted hover:bg-surface-muted hover:text-ink"
               >
@@ -302,6 +316,7 @@ export function AdminSidebar({
                         }}
                         className={cn(
                           'relative flex items-center rounded-control py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                          isMobile && 'min-h-11 py-2.5',
                           isCompact ? 'justify-center px-2' : 'gap-3 px-3',
                           active
                             ? 'text-emerald-800 font-semibold'
@@ -360,7 +375,12 @@ export function AdminSidebar({
           })}
         </nav>
 
-        <div className="space-y-2 border-t border-border-subtle p-3">
+        <div
+          className={cn(
+            'space-y-2 border-t border-border-subtle p-3',
+            isMobile && 'safe-bottom-bar',
+          )}
+        >
           <Link
             to="/"
             title={isCompact ? t('admin.backToStore') : undefined}
@@ -369,6 +389,7 @@ export function AdminSidebar({
             }}
             className={cn(
               'flex items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink',
+              isMobile && 'min-h-11',
               isCompact ? 'justify-center px-2' : 'gap-2.5 px-3',
             )}
           >
@@ -430,7 +451,7 @@ export function AdminSidebar({
       <aside
         data-admin-chrome
         className={cn(
-          'hidden shrink-0 flex-col border-r border-border-subtle bg-surface transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen',
+          'hidden shrink-0 flex-col border-r border-border-subtle bg-surface transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-dvh',
           collapsed ? 'w-[76px]' : 'w-[256px]',
         )}
       >
@@ -440,7 +461,7 @@ export function AdminSidebar({
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
         <SheetContent
           side="left"
-          className="w-[272px] border-r border-border-subtle bg-surface p-0 sm:max-w-[272px]"
+          className="w-[min(86vw,280px)] border-r border-border-subtle bg-surface p-0 sm:max-w-[280px]"
           showCloseButton={false}
         >
           {renderSidebarContent(true)}

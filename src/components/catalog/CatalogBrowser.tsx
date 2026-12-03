@@ -270,7 +270,7 @@ export function CatalogBrowser({
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-      <aside className="hidden w-68 shrink-0 rounded-card border border-border-subtle bg-surface p-5 shadow-1 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:overscroll-contain">
+      <aside className="hidden w-68 shrink-0 rounded-card border border-border-subtle bg-surface p-5 shadow-1 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:overscroll-contain">
         {sidebarContent}
       </aside>
 
@@ -338,12 +338,33 @@ export function CatalogBrowser({
       <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
         <SheetContent
           side="bottom"
-          className="max-h-[85vh] overflow-y-auto p-0"
+          className="flex h-[92dvh] max-h-[92dvh] flex-col p-0"
         >
-          <SheetHeader className="sticky top-0 z-10 border-b border-border-subtle bg-surface px-5 py-4">
+          <SheetHeader className="shrink-0 border-b border-border-subtle bg-surface px-5 py-4">
             <SheetTitle>{t('catalog.filters.title')}</SheetTitle>
           </SheetHeader>
-          <div className="p-5">{sidebarContent}</div>
+          <div className="flex-1 overflow-y-auto overscroll-contain p-5">
+            {sidebarContent}
+          </div>
+          <div className="safe-bottom-bar flex shrink-0 items-center gap-3 border-t border-border-subtle bg-surface px-5 pt-3.5">
+            {activeFilterCount > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={clearAll}
+                className="shrink-0"
+              >
+                {t('catalog.clearAll')}
+              </Button>
+            )}
+            <Button
+              type="button"
+              onClick={() => setMobileFiltersOpen(false)}
+              className="flex-1"
+            >
+              {t('catalog.applyFiltersCount', { count: total })}
+            </Button>
+          </div>
         </SheetContent>
       </Sheet>
     </div>

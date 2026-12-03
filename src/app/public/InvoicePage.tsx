@@ -150,7 +150,7 @@ export function InvoicePage() {
         </Button>
       </div>
 
-      <article className="space-y-6 rounded-hero border border-border-subtle bg-surface p-6 shadow-1 sm:p-10 print:border-none print:p-0 print:shadow-none">
+      <article className="space-y-6 rounded-hero border border-border-subtle bg-surface p-4 shadow-1 sm:p-10 print:border-none print:p-0 print:shadow-none">
         <header className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-start">
           <div className="space-y-1">
             <p className="font-heading text-2xl font-extrabold tracking-tight text-ink">
@@ -223,8 +223,8 @@ export function InvoicePage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-small">
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[460px] border-collapse text-left text-small">
             <thead>
               <tr className="border-b border-border-subtle text-caption font-semibold text-ink-muted uppercase">
                 <th className="py-2.5 pr-4">{t('admin.orders.columns.items')}</th>

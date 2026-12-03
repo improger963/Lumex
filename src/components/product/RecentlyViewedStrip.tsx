@@ -52,7 +52,7 @@ export function RecentlyViewedStrip({
           {t('cartExtra.recentlyViewed')}
         </h2>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="max-md:flex max-md:flex-nowrap max-md:overflow-x-auto max-md:snap-x max-md:snap-mandatory max-md:lumex-no-scrollbar max-md:pb-2 max-md:[&>*]:w-[72vw] max-md:[&>*]:max-w-[272px] max-md:[&>*]:shrink-0 max-md:[&>*]:snap-start md:grid md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
         {orderedProducts.map((product) => (
           <ProductCard
             key={product.id}

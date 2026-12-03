@@ -86,6 +86,23 @@ export function ProductPage() {
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
   const [bundleCheckedIds, setBundleCheckedIds] = useState<string[]>([]);
   const [backInStockSubmitted, setBackInStockSubmitted] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        setKeyboardOpen(true);
+      }
+    };
+    const onFocusOut = () => setKeyboardOpen(false);
+    window.addEventListener('focusin', onFocusIn);
+    window.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
 
   const productQuery = useProduct(slug);
   const categoriesQuery = useCategories();
@@ -639,7 +656,7 @@ export function ProductPage() {
               )}
 
               {/* Secondary Actions */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                 {!isOutOfStock && (
                   <Button
                     type="button"
@@ -786,9 +803,9 @@ export function ProductPage() {
       )}
 
       {/* Product Details Tabs */}
-      <section className="rounded-card border border-border-subtle bg-surface p-6 shadow-1 sm:p-8">
-        <Tabs defaultValue="description" className="w-full">
-          <TabsList className="h-auto w-full flex-wrap justify-start gap-1.5 rounded-full border border-border-subtle bg-surface-muted p-1.5 sm:inline-flex sm:w-auto">
+      <section className="rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-8">
+        <Tabs defaultValue="description" className="w-full min-w-0">
+          <TabsList className="h-auto w-full max-w-full flex-nowrap justify-start gap-1.5 overflow-x-auto rounded-full border border-border-subtle bg-surface-muted p-1.5 lumex-no-scrollbar sm:inline-flex sm:w-auto">
             <TabsTrigger value="description">
               {t('product.tabs.description')}
             </TabsTrigger>
@@ -811,7 +828,28 @@ export function ProductPage() {
 
           <TabsContent value="specs" className="pt-6">
             <div className="overflow-hidden rounded-card border border-border-subtle">
-              <table className="w-full border-collapse text-small">
+              {/* Mobile stacked key/value specs */}
+              <dl className="divide-y divide-border-subtle sm:hidden">
+                {product.specs.map((spec, idx) => (
+                  <div
+                    key={idx}
+                    className={cn(
+                      'flex flex-col gap-1 px-4 py-3 text-small',
+                      idx % 2 === 1 ? 'bg-surface-muted/65' : 'bg-surface',
+                    )}
+                  >
+                    <dt className="text-caption font-medium text-ink-muted">
+                      {getLocalized(spec.key, lang)}
+                    </dt>
+                    <dd className="font-semibold text-ink tabular-nums">
+                      {getLocalized(spec.value, lang)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              {/* Tablet / Desktop table */}
+              <table className="hidden w-full border-collapse text-small sm:table">
                 <tbody>
                   {product.specs.map((spec, idx) => (
                     <tr
@@ -1006,6 +1044,7 @@ export function ProductPage() {
             loading={relatedQuery.isLoading}
             skeletonCount={4}
             cols={4}
+            mobileScrollSnap
             brandsById={brandsById}
           />
         )}
@@ -1020,11 +1059,11 @@ export function ProductPage() {
         onClose={() => setQuickOrderOpen(false)}
       />
 
-      {/* Sticky mobile bottom Add-to-Cart bar */}
-      {!isOutOfStock && (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-3 backdrop-blur-md lg:hidden">
+      {/* Sticky mobile bottom Add-to-Cart bar (stacks above MobileBottomNav on < md, sits at bottom on md) */}
+      {!isOutOfStock && !keyboardOpen && (
+        <div className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom,0px))] z-30 flex items-center justify-between gap-2.5 border-t border-border-subtle bg-surface/95 px-4 py-2.5 shadow-2 backdrop-blur-md md:bottom-0 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
           <div className="min-w-0">
-            <Money amount={unitPrice} className="text-lg font-bold text-ink" />
+            <Money amount={unitPrice} className="text-price font-extrabold text-ink" />
             {hasActiveDiscount && originalUnitPrice !== undefined && (
               <Money
                 amount={originalUnitPrice}
@@ -1032,15 +1071,40 @@ export function ProductPage() {
               />
             )}
           </div>
-          <Button
-            type="button"
-            size="md"
-            onClick={handleAddToCart}
-            className="shrink-0"
-          >
-            <ShoppingCart className="size-4" aria-hidden="true" />
-            <span>{t('product.addToCart')}</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex h-11 items-center rounded-full border border-border-strong bg-surface-muted p-0.5">
+              <button
+                type="button"
+                disabled={qty <= 1}
+                onClick={() => setQty((prev) => Math.max(1, prev - 1))}
+                aria-label={t('product.decreaseQty')}
+                className="inline-flex size-10 items-center justify-center rounded-full text-ink disabled:opacity-40"
+              >
+                <Minus className="size-3.5" aria-hidden="true" />
+              </button>
+              <span className="min-w-6 text-center text-small font-bold tabular-nums text-ink">
+                {qty}
+              </span>
+              <button
+                type="button"
+                disabled={qty >= maxStock}
+                onClick={() => setQty((prev) => Math.min(maxStock, prev + 1))}
+                aria-label={t('product.increaseQty')}
+                className="inline-flex size-10 items-center justify-center rounded-full text-ink disabled:opacity-40"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <Button
+              type="button"
+              size="md"
+              onClick={handleAddToCart}
+              className="shrink-0"
+            >
+              <ShoppingCart className="size-4" aria-hidden="true" />
+              <span>{t('product.addToCart')}</span>
+            </Button>
+          </div>
         </div>
       )}
     </div>

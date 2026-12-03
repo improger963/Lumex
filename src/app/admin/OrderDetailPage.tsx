@@ -227,7 +227,7 @@ export function OrderDetailPage() {
             </CardHeader>
             <CardContent className="space-y-4 pt-5">
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-small">
+                <table className="min-w-[520px] w-full border-collapse text-left text-small">
                   <thead className="border-b border-border-subtle bg-surface-muted/80 text-[11px] font-semibold tracking-wider uppercase text-ink-muted">
                     <tr>
                       <th scope="col" className="px-3 py-2.5">

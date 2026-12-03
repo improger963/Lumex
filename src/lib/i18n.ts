@@ -329,6 +329,7 @@ export const resources = {
           total: 'Ընդհանուր',
         },
         submit: 'Հաստատել պատվերը',
+        stepCounter: 'Քայլ {{current}} / {{total}}',
         loggedInAs: 'Մուտք եք գործել որպես {{email}}',
         changeAccount: 'Փոխել',
         pickAddress: 'Ընտրել պահված հասցեից',
@@ -1045,6 +1046,7 @@ export const resources = {
           lockedBrand: 'Բրենդ՝ {{name}}',
         },
         clearAll: 'Մաքրել բոլորը',
+        applyFiltersCount: 'Կիրառել ({{count}})',
         empty: {
           title: 'Ոչինչ չգտնվեց',
           description:
@@ -1734,6 +1736,7 @@ export const resources = {
           total: 'Итого',
         },
         submit: 'Подтвердить заказ',
+        stepCounter: 'Шаг {{current}} из {{total}}',
         loggedInAs: 'Вы вошли как {{email}}',
         changeAccount: 'Сменить',
         pickAddress: 'Выбрать из сохранённых адресов',
@@ -2451,6 +2454,7 @@ export const resources = {
           lockedBrand: 'Бренд: {{name}}',
         },
         clearAll: 'Очистить все',
+        applyFiltersCount: 'Применить ({{count}})',
         empty: {
           title: 'Ничего не найдено',
           description:

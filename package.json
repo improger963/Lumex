@@ -11,7 +11,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node scripts/run-e2e.mjs"
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "test:responsive": "node scripts/test-responsive.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

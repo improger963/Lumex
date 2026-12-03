@@ -97,7 +97,7 @@ export function TrackOrderPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FieldWrapper label={t('order.track.idLabel')} htmlFor="track-id">
             <Input
@@ -138,7 +138,7 @@ export function TrackOrderPage() {
       </form>
 
       {order && (
-        <div className="space-y-8 rounded-hero border border-border-subtle bg-surface p-6 shadow-2 sm:p-8">
+        <div className="space-y-8 rounded-hero border border-border-subtle bg-surface p-4 shadow-2 sm:p-8">
           <div className="flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-center">
             <div>
               <p className="font-mono text-xl font-bold text-ink tabular-nums">{order.id}</p>

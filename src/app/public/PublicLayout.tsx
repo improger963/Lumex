@@ -6,6 +6,7 @@ import { PageLoader } from '../../components/common/PageLoader';
 import { PageTransition } from '../../components/common/PageTransition';
 import { Footer } from '../../components/layout/Footer';
 import { Header } from '../../components/layout/Header';
+import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
 import { CartDrawer } from '../../components/cart/CartDrawer';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
@@ -48,7 +49,7 @@ export function PublicLayout() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg-page text-ink">
+    <div className="flex min-h-dvh flex-col bg-bg-page text-ink">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-control focus:bg-obsidian-900 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
@@ -71,7 +72,7 @@ export function PublicLayout() {
         tabIndex={-1}
         className={cn(
           'w-full flex-1 outline-none',
-          !isHome && !isAuthPage && 'mx-auto max-w-[1320px] px-4 py-8 sm:px-6 sm:py-10',
+          !isHome && !isAuthPage && 'lumex-container py-[clamp(1.5rem,3vw,2.5rem)]',
         )}
       >
         <PageTransition key={location.pathname}>
@@ -81,12 +82,13 @@ export function PublicLayout() {
         </PageTransition>
       </main>
       <Footer />
+      <MobileBottomNav />
 
       {!cookieAccepted && (
         <div
           role="region"
           aria-label={t('trust.cookieDetails')}
-          className="no-print fixed right-4 bottom-4 left-4 z-50 mx-auto flex max-w-2xl flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 text-ink shadow-3 sm:flex-row sm:items-center sm:justify-between"
+          className="no-print fixed right-4 bottom-[74px] left-4 z-30 mx-auto flex max-w-2xl flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 text-ink shadow-3 sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:z-50"
         >
           <p className="text-caption leading-relaxed text-ink-muted">
             {t('trust.cookieText')}{' '}
@@ -101,7 +103,7 @@ export function PublicLayout() {
             type="button"
             size="sm"
             onClick={handleAcceptCookies}
-            className="shrink-0"
+            className="min-h-11 shrink-0 sm:min-h-10"
           >
             {t('trust.cookieAccept')}
           </Button>

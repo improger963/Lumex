@@ -119,7 +119,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fullScreenMobile className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {editing ? t('account.addresses.edit') : t('account.addresses.add')}
@@ -141,7 +141,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
                     setValue('label', preset, { shouldValidate: true })
                   }
                   className={cn(
-                    'rounded-full border px-3 py-1 text-caption font-medium transition-colors',
+                    'min-h-10 rounded-full border px-3 py-1 text-caption font-medium transition-colors sm:min-h-8',
                     currentLabel === preset
                       ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-800'
                       : 'border-border-subtle bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -387,7 +387,7 @@ export function AddressesPage() {
             return (
               <div
                 key={addr.id}
-                className="flex flex-col justify-between space-y-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1"
+                className="flex flex-col justify-between space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">

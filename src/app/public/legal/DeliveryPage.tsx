@@ -50,49 +50,82 @@ export function DeliveryPage() {
             <h2 className="font-heading text-h3 font-bold text-ink">
               {t('legal.delivery.zonesTitle')}
             </h2>
-            <div className="overflow-x-auto rounded-card border border-border-subtle bg-surface shadow-1">
-              <table className="w-full border-collapse text-left text-small">
-                <thead className="border-b border-border-subtle bg-surface-muted text-overline uppercase text-ink-muted">
-                  <tr>
-                    <th scope="col" className="px-4 py-3">
-                      {t('legal.delivery.regionCol')}
-                    </th>
-                    <th scope="col" className="px-4 py-3">
-                      {t('legal.delivery.timeCol')}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-right">
-                      {t('legal.delivery.costCol')}
-                    </th>
-                    <th scope="col" className="px-4 py-3 text-right">
-                      {t('legal.delivery.freeAboveCol')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle">
-                  {regions.map((region) => (
-                    <tr key={region.id} className="hover:bg-surface-muted/60">
-                      <td className="px-4 py-2.5 font-medium text-ink">
+            <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+              {/* Mobile stacked zone cards */}
+              <div className="divide-y divide-border-subtle sm:hidden">
+                {regions.map((region) => (
+                  <div key={region.id} className="space-y-2 p-4 text-small">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-semibold text-ink">
                         {getLocalized(region.name, lang)}
-                      </td>
-                      <td className="px-4 py-2.5 text-ink-muted">
+                      </span>
+                      <span className="font-bold text-ink tabular-nums whitespace-nowrap">
+                        <Money amount={region.shippingCost} />
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-ink-muted">
+                      <span>
                         {region.id === 'yerevan'
                           ? t('legal.delivery.yerevanTime')
                           : t('legal.delivery.marzTime')}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
-                        <Money amount={region.shippingCost} />
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
+                      </span>
+                      <span className="tabular-nums">
+                        {t('legal.delivery.freeAboveCol')}:{' '}
                         {region.freeAbove ? (
-                          <Money amount={region.freeAbove} />
+                          <Money amount={region.freeAbove} className="font-semibold text-ink" />
                         ) : (
                           t('legal.delivery.noFreeThreshold')
                         )}
-                      </td>
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full border-collapse text-left text-small">
+                  <thead className="border-b border-border-subtle bg-surface-muted text-overline uppercase text-ink-muted">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">
+                        {t('legal.delivery.regionCol')}
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        {t('legal.delivery.timeCol')}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right">
+                        {t('legal.delivery.costCol')}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right">
+                        {t('legal.delivery.freeAboveCol')}
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {regions.map((region) => (
+                      <tr key={region.id} className="hover:bg-surface-muted/60">
+                        <td className="px-4 py-2.5 font-medium text-ink">
+                          {getLocalized(region.name, lang)}
+                        </td>
+                        <td className="px-4 py-2.5 text-ink-muted">
+                          {region.id === 'yerevan'
+                            ? t('legal.delivery.yerevanTime')
+                            : t('legal.delivery.marzTime')}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
+                          <Money amount={region.shippingCost} />
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
+                          {region.freeAbove ? (
+                            <Money amount={region.freeAbove} />
+                          ) : (
+                            t('legal.delivery.noFreeThreshold')
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </section>
 

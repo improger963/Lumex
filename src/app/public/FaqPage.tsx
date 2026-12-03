@@ -80,11 +80,11 @@ export function FaqPage() {
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpenIndex(isOpen ? null : idx)}
-                className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
               >
-                <span className="flex items-center gap-3 font-heading text-base font-semibold text-ink">
+                <span className="flex min-w-0 items-center gap-3 font-heading text-base font-semibold text-ink">
                   <HelpCircle className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                  <span>{item.q}</span>
+                  <span className="min-w-0 break-words">{item.q}</span>
                 </span>
                 <ChevronDown
                   className={cn(
@@ -95,7 +95,7 @@ export function FaqPage() {
                 />
               </button>
               {isOpen && (
-                <div className="border-t border-border-subtle bg-surface-muted/45 px-6 py-4 text-body leading-relaxed text-ink-muted">
+                <div className="border-t border-border-subtle bg-surface-muted/45 px-4 py-4 text-body leading-relaxed text-ink-muted sm:px-6">
                   {item.a}
                 </div>
               )}
@@ -104,16 +104,21 @@ export function FaqPage() {
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="min-w-0 space-y-1">
           <p className="font-heading text-base font-bold text-ink">
             {t('trust.callbackTitle')}
           </p>
           <p className="text-small text-ink-muted">{t('trust.callbackDesc')}</p>
         </div>
-        <Link to="/contact">
-          <Button variant="secondary">{t('nav.contact')}</Button>
-        </Link>
+        <Button
+          variant="secondary"
+          nativeButton={false}
+          render={<Link to="/contact" />}
+          className="w-full shrink-0 sm:w-auto"
+        >
+          {t('nav.contact')}
+        </Button>
       </div>
     </div>
   );

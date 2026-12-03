@@ -1259,6 +1259,77 @@ export function ProductsListPage() {
         onSortChange={(next) => updateParam('sort', toApiSort(next), false)}
         virtualize={products.length > 25}
         maxHeightClassName="max-h-[680px]"
+        renderMobileCard={(prod, { isSelected, onToggleSelect }) => {
+          const hasDiscount =
+            typeof prod.originalPrice === 'number' && prod.originalPrice > prod.price;
+          return (
+            <div className="space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  {onToggleSelect && (
+                    <Checkbox
+                      checked={isSelected}
+                      onCheckedChange={() => onToggleSelect()}
+                      aria-label={getLocalized(prod.name, lang)}
+                    />
+                  )}
+                  <div className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                    <LumexImage
+                      src={prod.images[0] ?? ''}
+                      alt={getLocalized(prod.name, lang)}
+                      className="size-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <Link
+                      to={`/admin/products/${prod.id}/edit`}
+                      className="font-medium text-ink hover:text-emerald-700"
+                    >
+                      <p className="line-clamp-1">{getLocalized(prod.name, lang)}</p>
+                    </Link>
+                    <div className="flex items-center gap-2 font-mono text-caption text-ink-muted">
+                      <span>#{prod.internalCode}</span>
+                      <span>·</span>
+                      <span>{prod.sku}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => navigate(`/admin/products/${prod.id}/edit`)}
+                    aria-label={t('admin.common.edit')}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2 text-small">
+                <div>
+                  <span className="font-sans font-bold text-ink tabular-nums">
+                    {formatAmd(prod.price)}
+                  </span>
+                  {hasDiscount && (
+                    <span className="ml-2 font-sans text-caption text-ink-muted line-through tabular-nums">
+                      {formatAmd(prod.originalPrice!)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <StockBadge stock={prod.stock} />
+                  <Switch
+                    checked={prod.active}
+                    onCheckedChange={() => void handleToggle(prod)}
+                    aria-label={t('admin.products.columns.status')}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        }}
         emptyState={
           <EmptyStateAdmin
             title={
@@ -1459,7 +1530,7 @@ export function ProductsListPage() {
       />
 
       <Dialog open={bulkMarkupOpen} onOpenChange={setBulkMarkupOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <form noValidate onSubmit={handleBulkMarkupSubmit} className="space-y-4">
             <DialogHeader>
               <DialogTitle>{t('admin.products.bulk.changeMarkup')}</DialogTitle>
@@ -1556,7 +1627,7 @@ export function ProductsListPage() {
       </Dialog>
 
       <Dialog open={bulkBrandOpen} onOpenChange={setBulkBrandOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <form onSubmit={handleBulkBrandSubmit} className="space-y-4">
             <DialogHeader>
               <DialogTitle>{t('adminExtra.bulkChangeBrand')}</DialogTitle>
@@ -1596,7 +1667,7 @@ export function ProductsListPage() {
       </Dialog>
 
       <Dialog open={bulkDiscountOpen} onOpenChange={setBulkDiscountOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <form onSubmit={handleBulkDiscountSubmit} className="space-y-4">
             <DialogHeader>
               <DialogTitle>{t('adminExtra.bulkApplyDiscount')}</DialogTitle>

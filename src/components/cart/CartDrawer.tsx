@@ -115,25 +115,25 @@ const CartRow = memo(function CartRow({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-6 rounded-full"
+                className="size-9 rounded-full sm:size-7 [@media(pointer:coarse)]:size-11"
                 onClick={() => onSetQty(item.productId, item.qty - 1, item.variantId)}
                 aria-label={t('product.decreaseQty')}
               >
-                <Minus className="size-3" />
+                <Minus className="size-3.5 sm:size-3" />
               </Button>
-              <span className="w-6 text-center text-small font-semibold tabular-nums">
+              <span className="w-7 text-center text-small font-semibold tabular-nums">
                 {item.qty}
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-6 rounded-full"
+                className="size-9 rounded-full sm:size-7 [@media(pointer:coarse)]:size-11"
                 disabled={availableStock <= 0 || item.qty >= maxStock}
                 onClick={() => onSetQty(item.productId, item.qty + 1, item.variantId)}
                 aria-label={t('product.increaseQty')}
               >
-                <Plus className="size-3" />
+                <Plus className="size-3.5 sm:size-3" />
               </Button>
             </div>
           </div>
@@ -143,7 +143,7 @@ const CartRow = memo(function CartRow({
             </span>
 
             {confirmingRemove ? (
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <span className="text-caption font-medium text-status-danger">
                   {t('cart.removeConfirm')}?
                 </span>
@@ -169,10 +169,11 @@ const CartRow = memo(function CartRow({
                 type="button"
                 variant="ghost"
                 size="xs"
-                className="h-7 rounded-full text-ink-muted hover:text-status-danger"
+                aria-label={t('cart.remove')}
+                className="h-9 rounded-full text-ink-muted hover:text-status-danger sm:h-7 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
                 onClick={() => setConfirmingRemove(true)}
               >
-                <Trash2 className="size-3.5" />
+                <Trash2 className="size-4 sm:size-3.5" />
               </Button>
             )}
           </div>
@@ -335,7 +336,7 @@ export function CartDrawer() {
             size="icon"
             onClick={() => setCartOpen(false)}
             aria-label={t('common.close')}
-            className="rounded-full"
+            className="size-11 rounded-full sm:size-9"
           >
             <X className="size-5" />
           </Button>
@@ -417,7 +418,7 @@ export function CartDrawer() {
         </div>
 
         {items.length > 0 && (
-          <div className="space-y-4 border-t border-border-subtle bg-surface-muted/60 p-5">
+          <div className="safe-bottom-bar space-y-4 border-t border-border-subtle bg-surface-muted/60 p-4 sm:p-5">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-small text-ink-muted">

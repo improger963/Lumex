@@ -94,7 +94,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-4 py-12 sm:px-6">
+    <div className="relative flex min-h-[calc(100dvh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-3 py-8 sm:px-6 sm:py-12">
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
           <Link
@@ -107,7 +107,7 @@ export function LoginPage() {
         </div>
 
         <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
-          <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
+          <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
             <h1 className="font-heading text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
               {t('auth.login.title')}
             </h1>
@@ -115,7 +115,7 @@ export function LoginPage() {
               {t('auth.loginSubtitle')}
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-6 pt-4 sm:p-8 sm:pt-4">
+          <CardContent className="p-5 pt-4 sm:p-8 sm:pt-4">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
               {(lockSeconds > 0 || errors.root?.message) && (
                 <Alert
@@ -139,6 +139,7 @@ export function LoginPage() {
                 <Input
                   id="login-email"
                   type="email"
+                  inputMode="email"
                   autoFocus
                   autoComplete="email"
                   aria-invalid={Boolean(errors.email)}

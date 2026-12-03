@@ -57,11 +57,11 @@ export function ActiveFilterChips({
   }
 
   const chipBtnClass =
-    'inline-flex h-8 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 text-caption font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600';
+    'inline-flex shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 text-caption font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 whitespace-nowrap';
 
   return (
     <div
-      className="flex flex-wrap items-center gap-2"
+      className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 lumex-no-scrollbar md:flex-wrap md:overflow-visible md:pb-0"
       aria-label={t('catalog.activeFilters')}
     >
       {trimmedQ && (
@@ -75,7 +75,7 @@ export function ActiveFilterChips({
         </button>
       )}
       {lockedCategorySlug && (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 text-caption font-semibold text-emerald-800">
+        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 text-caption font-semibold text-emerald-800 whitespace-nowrap">
           <Lock className="size-3" />
           <span>
             {t('catalog.filters.lockedCategory', {

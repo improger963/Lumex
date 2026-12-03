@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { newsletterSchema, type NewsletterFormValues } from '../../lib/validation';
-import { formatPhone, getLocalized } from '../../lib/utils';
+import { cn, formatPhone, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type { Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -20,6 +20,7 @@ export function Footer() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
   const [subscribed, setSubscribed] = useState(false);
+  const [openSection, setOpenSection] = useState<'catalog' | 'info' | 'contact' | null>('contact');
   const year = new Date().getFullYear();
 
   const {
@@ -53,13 +54,13 @@ export function Footer() {
   const paymentLabels = [t('footer.paymentCashShort'), t('footer.paymentTransferShort')];
 
   const linkClass =
-    'inline-block text-ink-subtle transition-colors hover:text-white';
+    'inline-flex min-h-11 md:min-h-0 items-center text-ink-subtle transition-colors hover:text-white';
 
   return (
     <footer className="no-print relative mt-8 overflow-hidden rounded-t-hero bg-obsidian-900 text-white">
-      <div className="mx-auto max-w-[1320px] px-4 py-14 sm:px-6 lg:py-16">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-4 lg:pr-6">
+      <div className="lumex-container py-12 pb-24 sm:py-14 md:pb-16 lg:py-16">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12 lg:gap-10">
+          <div className="space-y-4 md:col-span-2 lg:col-span-4 lg:pr-6">
             <Logo size="md" variant="light" />
             <p className="font-heading text-lg font-bold leading-snug text-white">
               «{tagline}»
@@ -78,22 +79,23 @@ export function Footer() {
               </p>
               <form
                 onSubmit={handleSubmit(onSubscribe)}
-                className="flex gap-2"
+                className="flex flex-col gap-2 sm:flex-row"
                 noValidate
               >
                 <Input
                   type="email"
+                  autoComplete="email"
                   placeholder={t('trust.newsletterPlaceholder')}
                   aria-label={t('trust.newsletterPlaceholder')}
                   aria-invalid={Boolean(errors.email)}
                   {...register('email')}
-                  className="h-11 rounded-control border-obsidian-700 bg-obsidian-800 text-small text-white placeholder:text-ink-subtle hover:border-obsidian-700 focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30"
+                  className="h-11 rounded-control border-obsidian-700 bg-obsidian-800 text-white placeholder:text-ink-subtle hover:border-obsidian-700 focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30"
                 />
                 <Button
                   type="submit"
                   size="sm"
                   loading={isSubmitting}
-                  className="h-11 shrink-0 px-5"
+                  className="h-11 min-h-11 shrink-0 px-5"
                 >
                   {t('trust.newsletterBtn')}
                 </Button>
@@ -111,11 +113,32 @@ export function Footer() {
             </div>
           </div>
 
-          <div className="space-y-4 lg:col-span-2 lg:col-start-6">
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-500">
+          <div className="border-t border-obsidian-800 pt-4 md:border-t-0 md:pt-0 lg:col-span-2 lg:col-start-6">
+            <button
+              type="button"
+              onClick={() => setOpenSection(openSection === 'catalog' ? null : 'catalog')}
+              aria-expanded={openSection === 'catalog'}
+              className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
+            >
+              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-500">
+                {t('footer.catalogGroup')}
+              </span>
+              <ChevronDown
+                className={cn(
+                  'size-4 text-ink-subtle transition-transform',
+                  openSection === 'catalog' && 'rotate-180',
+                )}
+              />
+            </button>
+            <p className="hidden text-xs font-semibold uppercase tracking-wider text-emerald-500 md:mb-4 md:block">
               {t('footer.catalogGroup')}
             </p>
-            <ul className="space-y-2.5 text-small">
+            <ul
+              className={cn(
+                'mt-2 space-y-1 text-small md:mt-0 md:block md:space-y-2.5',
+                openSection === 'catalog' ? 'block' : 'hidden',
+              )}
+            >
               <li>
                 <Link to="/" className={linkClass}>
                   {t('nav.home')}
@@ -134,7 +157,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/brands"
-                  className="inline-block font-semibold text-white transition-colors hover:text-emerald-500"
+                  className="inline-flex min-h-11 items-center font-semibold text-white transition-colors hover:text-emerald-500 md:min-h-0"
                 >
                   {t('nav.brands')}
                 </Link>
@@ -152,15 +175,36 @@ export function Footer() {
             </ul>
           </div>
 
-          <div className="space-y-4 lg:col-span-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-500">
+          <div className="border-t border-obsidian-800 pt-4 md:border-t-0 md:pt-0 lg:col-span-2">
+            <button
+              type="button"
+              onClick={() => setOpenSection(openSection === 'info' ? null : 'info')}
+              aria-expanded={openSection === 'info'}
+              className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
+            >
+              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-500">
+                {t('footer.infoGroup')}
+              </span>
+              <ChevronDown
+                className={cn(
+                  'size-4 text-ink-subtle transition-transform',
+                  openSection === 'info' && 'rotate-180',
+                )}
+              />
+            </button>
+            <p className="hidden text-xs font-semibold uppercase tracking-wider text-emerald-500 md:mb-4 md:block">
               {t('footer.infoGroup')}
             </p>
-            <ul className="space-y-2.5 text-small">
+            <ul
+              className={cn(
+                'mt-2 space-y-1 text-small md:mt-0 md:block md:space-y-2.5',
+                openSection === 'info' ? 'block' : 'hidden',
+              )}
+            >
               <li>
                 <Link
                   to="/track-order"
-                  className="inline-block font-semibold text-white transition-colors hover:text-emerald-500"
+                  className="inline-flex min-h-11 items-center font-semibold text-white transition-colors hover:text-emerald-500 md:min-h-0"
                 >
                   {t('nav.trackOrder')}
                 </Link>
@@ -198,15 +242,36 @@ export function Footer() {
             </ul>
           </div>
 
-          <div className="space-y-4 lg:col-span-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-500">
+          <div className="border-t border-obsidian-800 pt-4 md:border-t-0 md:pt-0 lg:col-span-3">
+            <button
+              type="button"
+              onClick={() => setOpenSection(openSection === 'contact' ? null : 'contact')}
+              aria-expanded={openSection === 'contact'}
+              className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
+            >
+              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-500">
+                {t('footer.contactGroup')}
+              </span>
+              <ChevronDown
+                className={cn(
+                  'size-4 text-ink-subtle transition-transform',
+                  openSection === 'contact' && 'rotate-180',
+                )}
+              />
+            </button>
+            <p className="hidden text-xs font-semibold uppercase tracking-wider text-emerald-500 md:mb-4 md:block">
               {t('footer.contactGroup')}
             </p>
-            <ul className="space-y-2.5 text-small text-ink-subtle">
+            <ul
+              className={cn(
+                'mt-2 space-y-2 text-small text-ink-subtle md:mt-0 md:block md:space-y-2.5',
+                openSection === 'contact' ? 'block' : 'hidden',
+              )}
+            >
               <li>
                 <Link
                   to="/contact"
-                  className="inline-flex items-center gap-1.5 font-semibold text-white transition-colors hover:text-emerald-500"
+                  className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-white transition-colors hover:text-emerald-500 md:min-h-0"
                 >
                   <span>{t('nav.contact')}</span>
                   <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -216,13 +281,13 @@ export function Footer() {
               <li>
                 <a
                   href={telHref}
-                  className="inline-block font-semibold text-white tabular-nums transition-colors hover:text-emerald-500"
+                  className="inline-flex min-h-11 items-center font-semibold text-white tabular-nums transition-colors hover:text-emerald-500 md:min-h-0"
                 >
                   {phone}
                 </a>
               </li>
               <li>
-                <a href={`mailto:${email}`} className={linkClass}>
+                <a href={`mailto:${email}`} className={cn(linkClass, 'break-all')}>
                   {email}
                 </a>
               </li>
@@ -236,7 +301,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-4 border-t border-obsidian-800 pt-7 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-4 border-t border-obsidian-800 pt-7 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-caption text-ink-subtle">
             {t('footer.copyright', { year })}
           </p>

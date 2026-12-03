@@ -34,6 +34,10 @@ type DataTableProps<TData> = {
   virtualize?: boolean;
   estimateRowHeight?: number;
   maxHeightClassName?: string;
+  renderMobileCard?: (
+    row: TData,
+    meta: { isSelected: boolean; onToggleSelect?: () => void },
+  ) => ReactNode;
 };
 
 export function DataTable<TData>({
@@ -52,6 +56,7 @@ export function DataTable<TData>({
   virtualize,
   estimateRowHeight = 60,
   maxHeightClassName = 'max-h-[640px]',
+  renderMobileCard,
 }: DataTableProps<TData>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -149,10 +154,120 @@ export function DataTable<TData>({
 
   return (
     <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+      <div className="divide-y divide-border-subtle sm:hidden">
+        {rows.map((row) => {
+          const isSelected = row.getIsSelected();
+          const onToggleSelect = onRowSelectionChange
+            ? () => row.toggleSelected(!isSelected)
+            : undefined;
+          if (renderMobileCard) {
+            return (
+              <div
+                key={row.id}
+                onClick={(e) => {
+                  if (!onRowClick) return;
+                  const target = e.target as HTMLElement;
+                  if (
+                    target.closest(
+                      'button, a, input, select, textarea, [role="checkbox"], [role="switch"], [data-stop-row-click]',
+                    )
+                  ) {
+                    return;
+                  }
+                  onRowClick(row.original);
+                }}
+                className={cn(
+                  'p-3.5 transition-colors',
+                  isSelected && 'bg-emerald-50/80',
+                  onRowClick && 'cursor-pointer active:bg-emerald-50/50',
+                )}
+              >
+                {renderMobileCard(row.original, { isSelected, onToggleSelect })}
+              </div>
+            );
+          }
+
+          const visibleCells = row.getVisibleCells();
+          const selectCell = visibleCells.find((c) => c.column.id === 'select');
+          const actionCell = visibleCells.find((c) => c.column.id === 'actions');
+          const dataCells = visibleCells.filter(
+            (c) => c.column.id !== 'select' && c.column.id !== 'actions',
+          );
+
+          return (
+            <div
+              key={row.id}
+              onClick={(e) => {
+                if (!onRowClick) return;
+                const target = e.target as HTMLElement;
+                if (
+                  target.closest(
+                    'button, a, input, select, textarea, [role="checkbox"], [role="switch"], [data-stop-row-click]',
+                  )
+                ) {
+                  return;
+                }
+                onRowClick(row.original);
+              }}
+              className={cn(
+                'space-y-2.5 p-3.5 transition-colors',
+                isSelected && 'bg-emerald-50/80',
+                onRowClick && 'cursor-pointer active:bg-emerald-50/50',
+              )}
+            >
+              {(selectCell || actionCell) && (
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    {selectCell &&
+                      flexRender(
+                        selectCell.column.columnDef.cell,
+                        selectCell.getContext(),
+                      )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {actionCell &&
+                      flexRender(
+                        actionCell.column.columnDef.cell,
+                        actionCell.getContext(),
+                      )}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                {dataCells.map((cell) => {
+                  const headerDef = cell.column.columnDef.header;
+                  const headerLabel =
+                    typeof headerDef === 'string' ? headerDef : null;
+                  return (
+                    <div
+                      key={cell.id}
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-small"
+                    >
+                      {headerLabel && (
+                        <span className="shrink-0 text-caption font-medium text-ink-muted">
+                          {headerLabel}
+                        </span>
+                      )}
+                      <div className="min-w-0 max-w-full">
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
       <div
         ref={scrollRef}
         className={cn(
-          'w-full overflow-x-auto overflow-y-auto',
+          'hidden w-full overflow-x-auto overflow-y-auto sm:block',
           shouldVirtualize && maxHeightClassName,
         )}
       >

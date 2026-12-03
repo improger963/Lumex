@@ -4,6 +4,13 @@ import tailwindcssAnimate from 'tailwindcss-animate';
 const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
+    screens: {
+      sm: '480px',
+      md: '768px',
+      lg: '1024px',
+      xl: '1280px',
+      '2xl': '1536px',
+    },
     extend: {
       colors: {
         'bg-page': 'var(--bg-page)',

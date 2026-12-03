@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Mail, MapPin, Phone, Printer } from 'lucide-react';
+import { ChevronDown, Mail, MapPin, Phone, Printer } from 'lucide-react';
 import { Breadcrumbs } from '../common/Breadcrumbs';
 import { PageTransition } from '../common/PageTransition';
 import { Button } from '../ui/button';
@@ -45,9 +45,37 @@ export function LegalPageLayout({
         />
       </div>
 
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-12">
+        {/* Mobile collapsible TOC accordion */}
+        <details className="no-print group rounded-card border border-border-subtle bg-surface shadow-1 lg:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-small font-semibold text-ink">
+            <span className="text-overline uppercase">{t('legal.tocTitle')}</span>
+            <ChevronDown
+              className="size-4 shrink-0 text-ink-muted transition-transform duration-200 group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <nav aria-label={t('legal.tocTitle')} className="border-t border-border-subtle px-4 py-3">
+            <ol className="space-y-1 text-small">
+              {sections.map((section, idx) => (
+                <li key={section.id}>
+                  <a
+                    href={`#${section.id}`}
+                    className="flex min-h-11 items-center rounded-control px-2 py-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-emerald-700"
+                  >
+                    <span className="mr-1.5 text-caption font-bold text-emerald-700 tabular-nums">
+                      {String(idx + 1).padStart(2, '0')}.
+                    </span>
+                    <span className="min-w-0 break-words">{section.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </details>
+
         {/* Sticky desktop TOC */}
-        <aside className="no-print lg:sticky lg:top-28 lg:w-64 lg:shrink-0">
+        <aside className="no-print hidden lg:sticky lg:top-28 lg:block lg:w-64 lg:shrink-0">
           <nav
             aria-label={t('legal.tocTitle')}
             className="rounded-card border border-border-subtle bg-surface p-5 shadow-1"
@@ -132,22 +160,22 @@ export function LegalPageLayout({
           {extraContent}
 
           {/* Store contact summary */}
-          <section className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/70 p-5">
+          <section className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/70 p-4 sm:p-5">
             <h2 className="font-heading text-base font-bold text-ink">
               {t('footer.contactGroup')}
             </h2>
-            <div className="grid grid-cols-1 gap-2 text-small text-ink-muted sm:grid-cols-3">
-              <p className="flex items-center gap-2 text-ink">
+            <div className="grid grid-cols-1 gap-2.5 text-small text-ink-muted sm:grid-cols-3">
+              <p className="flex min-w-0 items-center gap-2 text-ink">
                 <Phone className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
                 <span className="tabular-nums">{storePhone}</span>
               </p>
-              <p className="flex items-center gap-2 text-ink">
+              <p className="flex min-w-0 items-center gap-2 text-ink">
                 <Mail className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
-                <span>{storeEmail}</span>
+                <span className="min-w-0 break-all">{storeEmail}</span>
               </p>
-              <p className="flex items-center gap-2 text-ink">
+              <p className="flex min-w-0 items-center gap-2 text-ink">
                 <MapPin className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
-                <span>{storeAddress}</span>
+                <span className="min-w-0 break-words">{storeAddress}</span>
               </p>
             </div>
           </section>

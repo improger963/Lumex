@@ -176,7 +176,7 @@ export function OrderConfirmationPage() {
         />
       </div>
 
-      <div className="space-y-6 rounded-hero border border-border-subtle bg-surface p-6 text-center shadow-2 sm:p-8 print:border-none print:p-0 print:shadow-none">
+      <div className="space-y-6 rounded-hero border border-border-subtle bg-surface p-4 text-center shadow-2 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <motion.div
           variants={checkVariants}
           initial="hidden"
@@ -288,18 +288,18 @@ export function OrderConfirmationPage() {
             {order.items.map((item) => (
               <div
                 key={`${item.productId}::${item.variantId ?? ''}`}
-                className="flex items-center justify-between py-3 text-small"
+                className="flex items-start justify-between gap-3 py-3 text-small"
               >
-                <div>
-                  <p className="font-medium text-ink">{getLocalized(item.name, lang)}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-medium text-ink">{getLocalized(item.name, lang)}</p>
                   {item.variantLabel && (
                     <p className="text-caption text-ink-muted">
                       {getLocalized(item.variantLabel, lang)}
                     </p>
                   )}
-                  <p className="text-caption text-ink-muted">x{item.qty} · <Money amount={item.price} /></p>
+                  <p className="text-caption text-ink-muted tabular-nums">x{item.qty} · <Money amount={item.price} /></p>
                 </div>
-                <Money amount={item.price * item.qty} className="font-semibold text-ink" />
+                <Money amount={item.price * item.qty} className="shrink-0 font-semibold text-ink tabular-nums" />
               </div>
             ))}
           </div>
@@ -334,11 +334,12 @@ export function OrderConfirmationPage() {
           </div>
         </div>
 
-        <div className="no-print flex flex-wrap items-center justify-center gap-3 border-t border-border-subtle pt-6">
+        <div className="no-print flex flex-col gap-2.5 border-t border-border-subtle pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
           <Button
             type="button"
             variant="secondary"
             onClick={() => window.print()}
+            className="w-full sm:w-auto"
           >
             <Printer className="size-4" strokeWidth={1.75} />
             <span>{t('admin.orders.detail.print')}</span>
@@ -346,6 +347,7 @@ export function OrderConfirmationPage() {
           <Button
             variant="secondary"
             nativeButton={false}
+            className="w-full sm:w-auto"
             render={
               <Link
                 to={`/invoice/${order.id}?phone=${encodeURIComponent(order.customer.phone)}`}
@@ -358,6 +360,7 @@ export function OrderConfirmationPage() {
           <Button
             variant="secondary"
             nativeButton={false}
+            className="w-full sm:w-auto"
             render={
               <Link
                 to={`/track-order?orderId=${order.id}&phone=${encodeURIComponent(order.customer.phone)}`}
@@ -367,7 +370,7 @@ export function OrderConfirmationPage() {
             <Search className="size-4" strokeWidth={1.75} />
             <span>{t('order.confirmation.track')}</span>
           </Button>
-          <Button nativeButton={false} render={<Link to="/" />}>
+          <Button nativeButton={false} className="w-full sm:w-auto" render={<Link to="/" />}>
             <span>{t('common.backHome')}</span>
             <ArrowRight className="size-4" strokeWidth={1.75} />
           </Button>

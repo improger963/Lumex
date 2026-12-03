@@ -57,7 +57,7 @@ function CollapsibleFilterGroup({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 text-left text-caption font-bold uppercase tracking-wider text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-caption font-bold uppercase tracking-wider text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9"
       >
         <span>{title}</span>
         <ChevronDown
@@ -147,7 +147,7 @@ export function FilterSidebar({
                 key={category.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex cursor-pointer items-start justify-between gap-2 rounded-control px-1.5 py-1 text-small leading-snug text-ink transition-colors hover:bg-surface-muted select-none',
+                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small leading-snug text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-9 sm:px-1.5 sm:py-1',
                   depth > 0 && 'pl-5',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
                   isLocked && 'font-semibold text-emerald-800',
@@ -192,7 +192,7 @@ export function FilterSidebar({
                 key={brand.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex cursor-pointer items-center justify-between gap-2 rounded-control px-1.5 py-1 text-small text-ink transition-colors hover:bg-surface-muted select-none',
+                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-9 sm:px-1.5 sm:py-1',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
                   isLocked && 'font-semibold text-emerald-800',
                 )}
@@ -245,7 +245,7 @@ export function FilterSidebar({
                         <label
                           key={opt.specKey}
                           htmlFor={checkboxId}
-                          className="flex cursor-pointer items-center justify-between gap-2 rounded-control px-1.5 py-1 text-small text-ink transition-colors hover:bg-surface-muted select-none"
+                          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-9 sm:px-1.5 sm:py-1"
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
                             <Checkbox
@@ -275,7 +275,7 @@ export function FilterSidebar({
         <legend className="sr-only">{t('catalog.filters.inStockOnly')}</legend>
         <label
           htmlFor="filter-in-stock"
-          className="flex cursor-pointer items-center gap-2.5 rounded-control px-1.5 py-1 text-small font-medium text-ink hover:bg-surface-muted select-none"
+          className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control px-2 py-2 text-small font-medium text-ink hover:bg-surface-muted select-none sm:min-h-9 sm:px-1.5 sm:py-1"
         >
           <Checkbox
             id="filter-in-stock"
@@ -286,7 +286,7 @@ export function FilterSidebar({
         </label>
         <label
           htmlFor="filter-discounted"
-          className="flex cursor-pointer items-center gap-2.5 rounded-control px-1.5 py-1 text-small font-medium text-ink hover:bg-surface-muted select-none"
+          className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control px-2 py-2 text-small font-medium text-ink hover:bg-surface-muted select-none sm:min-h-9 sm:px-1.5 sm:py-1"
         >
           <Checkbox
             id="filter-discounted"

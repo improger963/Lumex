@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Home, LayoutGrid, Search, ShoppingCart, User } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { useAuthStore } from '../../store/authStore';
+import { useCartStore } from '../../store/cartStore';
+
+export function MobileBottomNav() {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const cartCount = useCartStore((s) => s.count);
+  const user = useAuthStore((s) => s.user);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  const hideOnRoute =
+    location.pathname.startsWith('/checkout') ||
+    location.pathname.startsWith('/payment-simulator') ||
+    location.pathname.startsWith('/invoice');
+
+  useEffect(() => {
+    const isTextField = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (tag === 'INPUT') {
+        const type = (el as HTMLInputElement).type;
+        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file'].includes(type);
+      }
+      return el.isContentEditable;
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (isTextField(e.target)) {
+        setKeyboardOpen(true);
+      }
+    };
+    const onFocusOut = () => {
+      setTimeout(() => {
+        if (!isTextField(document.activeElement)) {
+          setKeyboardOpen(false);
+        }
+      }, 60);
+    };
+
+    const vv = window.visualViewport;
+    const initialHeight = window.innerHeight;
+    const onViewportResize = () => {
+      if (!vv) return;
+      const dropped = initialHeight - vv.height > 140;
+      if (dropped || isTextField(document.activeElement)) {
+        setKeyboardOpen(dropped || isTextField(document.activeElement));
+      } else {
+        setKeyboardOpen(false);
+      }
+    };
+
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    vv?.addEventListener('resize', onViewportResize);
+
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      vv?.removeEventListener('resize', onViewportResize);
+    };
+  }, []);
+
+  if (hideOnRoute || keyboardOpen) {
+    return null;
+  }
+
+  const isHome = location.pathname === '/';
+  const isCatalog =
+    location.pathname.startsWith('/catalog') ||
+    location.pathname.startsWith('/category') ||
+    location.pathname.startsWith('/brand');
+  const isCart = location.pathname.startsWith('/cart');
+  const isAccount =
+    location.pathname.startsWith('/account') ||
+    location.pathname.startsWith('/login') ||
+    location.pathname.startsWith('/register');
+
+  const itemClass = (active: boolean) =>
+    cn(
+      'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 text-[11px] font-semibold transition-colors',
+      active ? 'text-emerald-700' : 'text-ink-muted hover:text-ink',
+    );
+
+  return (
+    <nav
+      aria-label={t('accessibility.mobileNavigation', { defaultValue: 'Mobile navigation' })}
+      className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 backdrop-blur-lg safe-bottom md:hidden"
+    >
+      <div className="mx-auto flex max-w-md items-stretch justify-around gap-1 px-2 py-1">
+        <Link to="/" className={itemClass(isHome)}>
+          <Home className={cn('size-5', isHome && 'text-emerald-600')} aria-hidden="true" />
+          <span className="max-w-full truncate">{t('nav.home')}</span>
+        </Link>
+
+        <Link to="/catalog" className={itemClass(isCatalog)}>
+          <LayoutGrid className={cn('size-5', isCatalog && 'text-emerald-600')} aria-hidden="true" />
+          <span className="max-w-full truncate">{t('nav.catalog')}</span>
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent('lumex:open-search'))}
+          className={itemClass(false)}
+        >
+          <Search className="size-5" aria-hidden="true" />
+          <span className="max-w-full truncate">{t('nav.searchButton')}</span>
+        </button>
+
+        <Link to="/cart" className={cn(itemClass(isCart), 'relative')}>
+          <span className="relative inline-flex">
+            <ShoppingCart className={cn('size-5', isCart && 'text-emerald-600')} aria-hidden="true" />
+            {cartCount > 0 && (
+              <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
+                {cartCount}
+              </span>
+            )}
+          </span>
+          <span className="max-w-full truncate">{t('nav.cart')}</span>
+        </Link>
+
+        <Link to={user ? '/account' : '/login'} className={itemClass(isAccount)}>
+          <User className={cn('size-5', isAccount && 'text-emerald-600')} aria-hidden="true" />
+          <span className="max-w-full truncate">{t('nav.account')}</span>
+        </Link>
+      </div>
+    </nav>
+  );
+}

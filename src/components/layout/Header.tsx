@@ -157,6 +157,16 @@ export function Header() {
   }, [mobileSearchOpen]);
 
   useEffect(() => {
+    const onOpenSearch = () => {
+      setMobileMenuOpen(false);
+      setMegaOpen(false);
+      setMobileSearchOpen(true);
+    };
+    window.addEventListener('lumex:open-search', onOpenSearch);
+    return () => window.removeEventListener('lumex:open-search', onOpenSearch);
+  }, [setMobileMenuOpen]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         if (searchInputRef.current) {
@@ -267,9 +277,9 @@ export function Header() {
         scrolled && 'shadow-1',
       )}
     >
-      {/* Slim muted announcement bar */}
-      <div className="border-b border-border-subtle bg-surface-muted text-ink-muted">
-        <div className="mx-auto flex h-9 max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-6">
+      {/* Slim muted announcement bar (hidden on xs & phone landscape) */}
+      <div className="lumex-announcement-bar hidden border-b border-border-subtle bg-surface-muted text-ink-muted sm:block">
+        <div className="lumex-container flex h-9 items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3 text-caption">
             <a
               href={telHref}
@@ -278,8 +288,8 @@ export function Header() {
               <Phone className="size-3.5 text-emerald-600" aria-hidden="true" />
               <span>{formattedPhone}</span>
             </a>
-            <span aria-hidden="true" className="hidden h-3.5 w-px bg-border-strong sm:inline-block" />
-            <span className="hidden truncate text-xs text-ink-muted sm:inline">
+            <span aria-hidden="true" className="hidden h-3.5 w-px bg-border-strong md:inline-block" />
+            <span className="hidden truncate text-xs text-ink-muted md:inline">
               {t('nav.deliveryNote')}
             </span>
           </div>
@@ -298,8 +308,13 @@ export function Header() {
           scrolled && 'bg-surface/96',
         )}
       >
-        <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 md:h-[70px] lg:gap-5">
-          <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
+        <div
+          className={cn(
+            'lumex-container lumex-header-bar flex items-center justify-between gap-2 sm:gap-3 lg:gap-5 transition-[height] duration-200',
+            scrolled ? 'h-14 md:h-[62px]' : 'h-[58px] md:h-[70px]',
+          )}
+        >
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <Link
               to="/"
               className="flex shrink-0 items-center rounded-control transition-opacity duration-200 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
@@ -577,7 +592,7 @@ export function Header() {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Prominent, noticeable & crisp Track Order control */}
             <Link
               to="/track-order"
@@ -602,7 +617,7 @@ export function Header() {
               aria-expanded={mobileSearchOpen}
               aria-label={t('nav.searchButton')}
               className={cn(
-                'inline-flex size-9 items-center justify-center rounded-full transition-colors sm:size-10 md:hidden',
+                'inline-flex size-11 items-center justify-center rounded-full transition-colors md:hidden',
                 mobileSearchOpen
                   ? 'bg-emerald-50 text-emerald-700'
                   : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -618,7 +633,7 @@ export function Header() {
             <Link
               to="/compare"
               aria-label={t('compare.title')}
-              className="relative hidden size-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink lg:inline-flex"
+              className="relative hidden size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink lg:inline-flex"
             >
               <GitCompareArrows className="size-4" />
               {compareIds.length > 0 && (
@@ -631,7 +646,7 @@ export function Header() {
             <Link
               to="/wishlist"
               aria-label={t('wishlist.title')}
-              className="relative inline-flex size-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink sm:size-10"
+              className="relative hidden size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink sm:inline-flex"
             >
               <Heart className="size-4" />
               {wishlistItems.length > 0 && (
@@ -648,7 +663,7 @@ export function Header() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-9 gap-1.5 rounded-full px-2.5 text-ink whitespace-nowrap shrink-0 sm:h-10 sm:px-3"
+                      className="hidden h-11 gap-1.5 rounded-full px-2.5 text-ink whitespace-nowrap shrink-0 sm:inline-flex sm:px-3"
                       aria-label={t('nav.account')}
                     />
                   }
@@ -704,7 +719,7 @@ export function Header() {
               <Link
                 to="/login"
                 aria-label={t('nav.login')}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink whitespace-nowrap sm:h-10 sm:px-3"
+                className="hidden h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink whitespace-nowrap sm:inline-flex sm:px-3"
               >
                 <User className="size-4" />
                 <span className="hidden xl:inline">{t('nav.login')}</span>
@@ -715,7 +730,7 @@ export function Header() {
               to="/cart"
               aria-label={t('nav.cart')}
               className={cn(
-                'relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 text-small font-semibold text-ink shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface-muted whitespace-nowrap sm:h-10 sm:gap-2 sm:px-3.5',
+                'relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-small font-semibold text-ink shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface-muted whitespace-nowrap sm:gap-2 sm:px-3.5',
                 cartBump && 'border-emerald-600 bg-emerald-50',
               )}
             >
@@ -747,18 +762,19 @@ export function Header() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-9 rounded-full sm:size-10 md:hidden"
+                    className="size-11 rounded-full md:hidden"
                     aria-label={t('common.openMenu')}
                   />
                 }
               >
                 <Menu className="size-5" />
               </SheetTrigger>
-              <SheetContent side="right" className="w-[320px] p-0">
-                <SheetHeader className="border-b border-border-subtle px-5 py-4">
+              <SheetContent side="right" className="p-0">
+                <SheetHeader className="flex flex-row items-center justify-between border-b border-border-subtle px-5 py-4 pr-14">
                   <SheetTitle>
                     <Logo size="sm" />
                   </SheetTitle>
+                  <LanguageSwitch tone="light" />
                 </SheetHeader>
                 <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
                   <form onSubmit={handleSearch} className="flex gap-2">
@@ -990,7 +1006,7 @@ export function Header() {
         {/* Desktop Catalog Mega-Menu */}
         {megaOpen && (
           <div className="absolute top-full right-0 left-0 z-50 hidden pt-2 md:block">
-            <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
+            <div className="lumex-container">
               <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-3">
                 {/* Mega-Menu Top Action Strip with "All Products" */}
                 <div className="flex items-center justify-between gap-4 border-b border-border-subtle bg-surface-muted/60 px-5 py-3">
@@ -1236,9 +1252,9 @@ export function Header() {
           </div>
         )}
 
-        {/* Expandable sleek search strip on mobile only when activated */}
+        {/* Full-width mobile search sheet with live autocomplete */}
         {mobileSearchOpen && (
-          <div className="border-t border-border-subtle bg-surface px-4 py-2.5 md:hidden">
+          <div className="absolute top-full right-0 left-0 z-50 max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain border-t border-b border-border-subtle bg-surface px-4 py-3 shadow-3 md:hidden">
             <form onSubmit={handleSearch} className="relative flex items-center gap-2">
               <div className="relative flex-1">
                 <Search
@@ -1254,7 +1270,7 @@ export function Header() {
                   }}
                   placeholder={t('nav.searchPlaceholder')}
                   aria-label={t('nav.searchButton')}
-                  className="h-10 rounded-full border-border-strong bg-surface-muted pr-9 pl-10 text-small focus-visible:bg-surface"
+                  className="h-11 rounded-full border-border-strong bg-surface-muted pr-10 pl-10 focus-visible:bg-surface"
                 />
                 {searchTerm.length > 0 && (
                   <button
@@ -1264,16 +1280,95 @@ export function Header() {
                       mobileSearchInputRef.current?.focus();
                     }}
                     aria-label={t('searchExtra.clearQuery')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-ink-muted hover:text-ink"
+                    className="absolute top-1/2 right-1.5 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:text-ink"
                   >
-                    <X className="size-3.5" aria-hidden="true" />
+                    <X className="size-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
-              <Button type="submit" size="sm" className="h-10 shrink-0 rounded-full px-4">
+              <Button type="submit" size="sm" className="h-11 min-h-11 shrink-0 rounded-full px-4">
                 {t('nav.searchButton')}
               </Button>
             </form>
+
+            {debouncedQuery.length < 2 ? (
+              <div className="mt-3 space-y-3 border-t border-border-subtle pt-3">
+                {recentSearches.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {recentSearches.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => {
+                          setSearchTerm(q);
+                          setMobileSearchOpen(false);
+                          navigate(`/catalog?q=${encodeURIComponent(q)}`);
+                        }}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-3.5 py-1.5 text-caption font-medium text-ink"
+                      >
+                        <Clock className="size-3.5 text-ink-muted" />
+                        <span>{q}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {topCategories.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {topCategories.map((cat) => (
+                      <Link
+                        key={cat.id}
+                        to={`/catalog?category=${cat.slug}`}
+                        onClick={() => setMobileSearchOpen(false)}
+                        className="inline-flex min-h-11 items-center rounded-full border border-border-subtle bg-surface-muted px-3.5 py-1.5 text-caption font-medium text-ink"
+                      >
+                        {getLocalized(cat.name, lang)}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              hasSuggestions &&
+              suggestions && (
+                <div className="mt-3 space-y-2 border-t border-border-subtle pt-3">
+                  {suggestions.products.slice(0, 4).map((prod) => (
+                    <Link
+                      key={prod.id}
+                      to={`/product/${prod.slug}`}
+                      onClick={() => setMobileSearchOpen(false)}
+                      className="flex min-h-11 items-center gap-3 rounded-control px-2 py-2 hover:bg-surface-muted"
+                    >
+                      <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                        <LumexImage
+                          src={prod.images[0] ?? ''}
+                          alt={getLocalized(prod.name, lang)}
+                          className="size-full"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-small font-semibold text-ink">
+                          {getLocalized(prod.name, lang)}
+                        </p>
+                      </div>
+                      <Money amount={prod.price} className="shrink-0 text-small font-bold text-ink" />
+                    </Link>
+                  ))}
+                  <Link
+                    to={`/catalog?q=${encodeURIComponent(debouncedQuery)}`}
+                    onClick={() => {
+                      pushRecentSearch(debouncedQuery);
+                      setMobileSearchOpen(false);
+                    }}
+                    className="flex min-h-11 items-center justify-between rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800"
+                  >
+                    <span className="truncate">
+                      {t('searchExtra.viewAllResults', { query: debouncedQuery })}
+                    </span>
+                    <ArrowRight className="size-4 shrink-0" />
+                  </Link>
+                </div>
+              )
+            )}
           </div>
         )}
       </div>

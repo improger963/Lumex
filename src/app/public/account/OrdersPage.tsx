@@ -137,7 +137,7 @@ export function OrdersPage() {
       <div
         role="tablist"
         aria-label={t('account.orders.title')}
-        className="flex items-center gap-1.5 overflow-x-auto pb-1"
+        className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1"
       >
         {FILTER_TABS.map((tab) => {
           const active = filter === tab.key;
@@ -150,7 +150,7 @@ export function OrdersPage() {
               aria-selected={active}
               onClick={() => handleFilterChange(tab.key)}
               className={cn(
-                'inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-small whitespace-nowrap transition-colors',
+                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-small whitespace-nowrap transition-colors sm:min-h-9',
                 active
                   ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -218,7 +218,7 @@ export function OrdersPage() {
               return (
                 <article
                   key={order.id}
-                  className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-shadow hover:shadow-2 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-shadow hover:shadow-2 sm:flex-row sm:items-center sm:justify-between sm:p-5"
                 >
                   <div className="flex min-w-0 items-center gap-4">
                     <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
@@ -258,7 +258,7 @@ export function OrdersPage() {
 
                     <Link
                       to={`/account/orders/${order.id}`}
-                      className="inline-flex items-center gap-1 text-small font-semibold text-emerald-700 underline-offset-4 transition-colors hover:underline whitespace-nowrap"
+                      className="inline-flex min-h-11 items-center gap-1 text-small font-semibold text-emerald-700 underline-offset-4 transition-colors hover:underline whitespace-nowrap sm:min-h-0"
                     >
                       <span>{t('account.orders.view')}</span>
                       <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} />

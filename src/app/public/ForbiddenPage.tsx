@@ -15,8 +15,8 @@ export function ForbiddenPage() {
   });
 
   return (
-    <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 py-16 text-center">
-      <div className="w-full space-y-6 rounded-hero border border-border-subtle bg-surface p-8 shadow-2">
+    <div className="mx-auto flex min-h-[60dvh] max-w-lg flex-col items-center justify-center px-4 py-12 text-center sm:py-16">
+      <div className="w-full space-y-6 rounded-hero border border-border-subtle bg-surface p-5 shadow-2 sm:p-8">
         <div className="mx-auto flex size-14 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
           <ShieldAlert className="size-7" strokeWidth={1.75} aria-hidden="true" />
         </div>

@@ -127,11 +127,11 @@ export function Pagination({
 
           {pageItems.map((item, idx) =>
             item === 'ellipsis' ? (
-              <PaginationItem key={`ellipsis-${idx}`}>
+              <PaginationItem key={`ellipsis-${idx}`} className="hidden sm:list-item">
                 <PaginationEllipsis />
               </PaginationItem>
             ) : (
-              <PaginationItem key={item}>
+              <PaginationItem key={item} className="hidden sm:list-item">
                 <PaginationLink
                   href={getPageHref ? getPageHref(item) : undefined}
                   isActive={item === page}
@@ -145,6 +145,12 @@ export function Pagination({
               </PaginationItem>
             ),
           )}
+
+          <PaginationItem className="sm:hidden">
+            <span className="inline-flex min-h-11 items-center rounded-full border border-border-subtle bg-surface px-4 font-sans text-small font-semibold text-ink tabular-nums">
+              {page} / {safeTotalPages}
+            </span>
+          </PaginationItem>
 
           <PaginationItem>
             <PaginationNext

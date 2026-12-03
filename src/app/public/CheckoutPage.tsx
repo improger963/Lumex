@@ -71,7 +71,25 @@ export function CheckoutPage() {
   const [accountPasswordError, setAccountPasswordError] = useState<string | null>(
     null,
   );
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const orderCompletedRef = useRef(false);
+
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        setKeyboardOpen(true);
+      }
+    };
+    const onFocusOut = () => setKeyboardOpen(false);
+    window.addEventListener('focusin', onFocusIn);
+    window.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
 
   const addressesQuery = useMyAddresses();
   const savedAddresses = addressesQuery.data ?? [];
@@ -411,8 +429,100 @@ export function CheckoutPage() {
     { step: 3 as const, label: t('checkout.steps.payment') },
   ];
 
+  const summaryBody = (
+    <>
+      <div className="max-h-72 space-y-3 divide-y divide-border-subtle overflow-y-auto overscroll-contain pr-1">
+        {validItems.map((item) => {
+          const p = productsById[item.productId];
+          if (!p) return null;
+          const name = getLocalized(p.name, lang);
+          const variant = item.variantId
+            ? p.variants?.find((v) => v.id === item.variantId)
+            : undefined;
+          const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
+          return (
+            <div
+              key={`${item.productId}::${item.variantId ?? ''}`}
+              className="flex items-center gap-3 pt-3 first:pt-0"
+            >
+              <div className="size-12 shrink-0 overflow-hidden rounded-control bg-surface-muted">
+                <LumexImage
+                  src={p.images[0] || ''}
+                  alt={name}
+                  className="size-full object-cover"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-1 text-small font-medium text-ink">
+                  {name}
+                </p>
+                {variant && (
+                  <p className="truncate text-caption text-ink-muted">
+                    {getLocalized(variant.label, lang)}
+                  </p>
+                )}
+                <p className="text-caption text-ink-muted tabular-nums">
+                  x{item.qty}
+                </p>
+              </div>
+              <Money
+                amount={unitPrice * item.qty}
+                className="text-small font-bold text-ink"
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="space-y-3 border-t border-border-subtle pt-4 text-small">
+        <div className="flex items-center justify-between text-ink-muted">
+          <span>{t('checkout.summary.subtotal')}</span>
+          <span className="font-semibold text-ink">
+            <Money amount={subtotal} />
+          </span>
+        </div>
+
+        {coupon && (
+          <div className="flex items-center justify-between text-emerald-700">
+            <span>
+              {t('checkout.summary.discount')} ({coupon.code})
+            </span>
+            <span className="font-semibold">
+              - <Money amount={discount} />
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-ink-muted">
+          <span>{t('checkout.summary.shipping')}</span>
+          <span className="font-semibold text-ink">
+            {shippingCost === 0 ? (
+              t('checkout.summary.free')
+            ) : (
+              <Money amount={shippingCost} />
+            )}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-border-subtle pt-3 font-heading text-xl font-bold text-ink">
+          <span>{t('checkout.summary.total')}</span>
+          <span className="text-price-lg text-ink">
+            <Money amount={total} />
+          </span>
+        </div>
+
+        <p className="text-caption text-ink-muted">
+          {t('cartExtra.vatIncludedNotice', {
+            rate: vatRate,
+            amount: formatAmd(vatAmount),
+          })}
+        </p>
+      </div>
+    </>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24 lg:pb-0">
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -422,24 +532,29 @@ export function CheckoutPage() {
       />
 
       <div className="flex flex-col gap-4 border-b border-border-subtle pb-5 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
-          {t('checkout.title')}
-        </h1>
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
+            {t('checkout.title')}
+          </h1>
+          <span className="text-caption font-semibold text-emerald-700 tabular-nums sm:hidden">
+            {t('checkout.stepCounter', { current: activeStep, total: 3 })}
+          </span>
+        </div>
 
         <nav
           aria-label={t('checkout.title')}
-          className="inline-flex flex-wrap items-center gap-2 rounded-full border border-border-subtle bg-surface p-1.5 shadow-1"
+          className="inline-flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-full border border-border-subtle bg-surface p-1.5 shadow-1 sm:gap-2"
         >
           {stepMeta.map((item, idx) => {
             const done = completedSteps.includes(item.step);
             const active = activeStep === item.step;
             return (
-              <div key={item.step} className="flex items-center gap-2">
+              <div key={item.step} className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveStep(item.step)}
                   className={cn(
-                    'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-caption font-semibold transition-colors',
+                    'inline-flex min-h-9 items-center gap-2 rounded-full px-3 py-1.5 text-caption font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
                     active
                       ? 'bg-emerald-600 text-white shadow-1'
                       : done
@@ -453,12 +568,44 @@ export function CheckoutPage() {
                   <span className="hidden sm:inline">{item.label}</span>
                 </button>
                 {idx < stepMeta.length - 1 && (
-                  <span className="h-px w-4 bg-border-subtle" aria-hidden="true" />
+                  <span className="h-px w-3 bg-border-subtle sm:w-4" aria-hidden="true" />
                 )}
               </div>
             );
           })}
         </nav>
+      </div>
+
+      {/* Mobile / Tablet Collapsible Order Summary Accordion */}
+      <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileSummaryOpen((prev) => !prev)}
+          aria-expanded={mobileSummaryOpen}
+          className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-muted/60"
+        >
+          <span className="flex items-center gap-2 text-small font-semibold text-ink">
+            <span>{t('checkout.summary.subtotal')}</span>
+            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-muted tabular-nums">
+              {validItems.length}
+            </span>
+          </span>
+          <span className="flex items-center gap-2">
+            <Money amount={total} className="text-price font-extrabold text-ink" />
+            <ChevronDown
+              className={cn(
+                'size-4 text-ink-muted transition-transform duration-200',
+                mobileSummaryOpen && 'rotate-180',
+              )}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+        {mobileSummaryOpen && (
+          <div className="space-y-4 border-t border-border-subtle p-4">
+            {summaryBody}
+          </div>
+        )}
       </div>
 
       {hasBlockingIssues && (
@@ -530,7 +677,7 @@ export function CheckoutPage() {
               </button>
 
               {activeStep === 1 && (
-                <div className="space-y-4 border-t border-border-subtle p-6">
+                <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   {user && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted px-3.5 py-2.5 text-small">
                       <span className="text-ink">
@@ -556,6 +703,7 @@ export function CheckoutPage() {
                   >
                     <Input
                       id="checkout-name"
+                      autoComplete="name"
                       error={Boolean(errors.customer?.name)}
                       {...register('customer.name')}
                       placeholder={t('checkout.fields.name')}
@@ -573,6 +721,7 @@ export function CheckoutPage() {
                   >
                     <Input
                       id="checkout-phone"
+                      type="tel"
                       inputMode="tel"
                       autoComplete="tel"
                       error={Boolean(errors.customer?.phone)}
@@ -593,6 +742,7 @@ export function CheckoutPage() {
                     <Input
                       id="checkout-email"
                       type="email"
+                      inputMode="email"
                       autoComplete="email"
                       error={Boolean(errors.customer?.email)}
                       {...register('customer.email')}
@@ -702,7 +852,7 @@ export function CheckoutPage() {
               </button>
 
               {activeStep === 2 && (
-                <div className="space-y-4 border-t border-border-subtle p-6">
+                <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   <FieldWrapper label={t('checkout.fields.method')}>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       {visibleShippingMethods.map((m) => {
@@ -973,7 +1123,7 @@ export function CheckoutPage() {
               </button>
 
               {activeStep === 3 && (
-                <div className="space-y-4 border-t border-border-subtle p-6">
+                <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   <div className="space-y-3">
                     {visiblePaymentMethods.map((p) => (
                       <label
@@ -1042,101 +1192,51 @@ export function CheckoutPage() {
           </form>
         </div>
 
-        {/* Right Summary Column */}
-        <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1 lg:sticky lg:top-28">
+        {/* Right Summary Column (Desktop) */}
+        <div className="hidden space-y-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1 lg:sticky lg:top-28 lg:block">
           <h2 className="font-heading text-h4 font-bold text-ink">
             {t('checkout.summary.subtotal')}
           </h2>
-
-          <div className="max-h-72 space-y-3 divide-y divide-border-subtle overflow-y-auto overscroll-contain pr-1">
-            {validItems.map((item) => {
-              const p = productsById[item.productId];
-              if (!p) return null;
-              const name = getLocalized(p.name, lang);
-              const variant = item.variantId
-                ? p.variants?.find((v) => v.id === item.variantId)
-                : undefined;
-              const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
-              return (
-                <div
-                  key={`${item.productId}::${item.variantId ?? ''}`}
-                  className="flex items-center gap-3 pt-3 first:pt-0"
-                >
-                  <div className="size-12 shrink-0 overflow-hidden rounded-control bg-surface-muted">
-                    <LumexImage
-                      src={p.images[0] || ''}
-                      alt={name}
-                      className="size-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-1 text-small font-medium text-ink">
-                      {name}
-                    </p>
-                    {variant && (
-                      <p className="truncate text-caption text-ink-muted">
-                        {getLocalized(variant.label, lang)}
-                      </p>
-                    )}
-                    <p className="text-caption text-ink-muted tabular-nums">
-                      x{item.qty}
-                    </p>
-                  </div>
-                  <Money
-                    amount={unitPrice * item.qty}
-                    className="text-small font-bold text-ink"
-                  />
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="space-y-3 border-t border-border-subtle pt-4 text-small">
-            <div className="flex items-center justify-between text-ink-muted">
-              <span>{t('checkout.summary.subtotal')}</span>
-              <span className="font-semibold text-ink">
-                <Money amount={subtotal} />
-              </span>
-            </div>
-
-            {coupon && (
-              <div className="flex items-center justify-between text-emerald-700">
-                <span>
-                  {t('checkout.summary.discount')} ({coupon.code})
-                </span>
-                <span className="font-semibold">
-                  - <Money amount={discount} />
-                </span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between text-ink-muted">
-              <span>{t('checkout.summary.shipping')}</span>
-              <span className="font-semibold text-ink">
-                {shippingCost === 0 ? (
-                  t('checkout.summary.free')
-                ) : (
-                  <Money amount={shippingCost} />
-                )}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-border-subtle pt-3 font-heading text-xl font-bold text-ink">
-              <span>{t('checkout.summary.total')}</span>
-              <span className="text-price-lg text-ink">
-                <Money amount={total} />
-              </span>
-            </div>
-
-            <p className="text-caption text-ink-muted">
-              {t('cartExtra.vatIncludedNotice', {
-                rate: vatRate,
-                amount: formatAmd(vatAmount),
-              })}
-            </p>
-          </div>
+          {summaryBody}
         </div>
       </div>
+
+      {/* Sticky mobile bottom Checkout CTA */}
+      {!keyboardOpen && (
+        <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 pt-2.5 shadow-2 backdrop-blur-md lg:hidden [@media(max-height:460px)]:hidden">
+          <div className="min-w-0">
+            <p className="text-caption text-ink-muted">
+              {t('checkout.summary.total')}
+            </p>
+            <Money amount={total} className="text-price font-extrabold text-ink" />
+          </div>
+          {completedSteps.length < 3 ? (
+            <Button
+              type="button"
+              size="md"
+              onClick={() => void handleStepComplete(activeStep)}
+              className="shrink-0"
+            >
+              {t('common.next')}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="md"
+              loading={submitting}
+              disabled={
+                productsQuery.isLoading ||
+                validItems.length === 0 ||
+                hasBlockingIssues
+              }
+              onClick={() => void handleSubmit(onSubmit)()}
+              className="shrink-0"
+            >
+              {t('checkout.submit')}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

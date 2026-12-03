@@ -142,17 +142,17 @@ export function ComparePage() {
         />
       ) : (
         <div className="overflow-x-auto rounded-card border border-border-subtle bg-surface shadow-1">
-          <table className="w-full min-w-[680px] border-collapse text-small">
+          <table className="w-full min-w-[640px] border-collapse text-small">
             <thead>
               <tr className="border-b border-border-subtle align-top">
-                <th className="w-48 bg-surface-muted/70 p-4 text-left text-overline uppercase text-ink-muted">
+                <th className="sticky left-0 z-10 w-36 bg-surface-muted p-3 text-left text-overline uppercase text-ink-muted sm:w-48 sm:p-4">
                   {t('compare.specLabel')}
                 </th>
                 {orderedProducts.map((product) => {
                   const name = getLocalized(product.name, lang);
                   const resolved = resolveProductPricing(product);
                   return (
-                    <th key={product.id} className="min-w-[200px] border-l border-border-subtle p-4 text-left font-normal">
+                    <th key={product.id} className="min-w-[180px] border-l border-border-subtle p-3 text-left font-normal sm:min-w-[200px] sm:p-4">
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <Link
@@ -169,7 +169,7 @@ export function ComparePage() {
                             type="button"
                             onClick={() => removeCompare(product.id)}
                             aria-label={t('compare.remove')}
-                            className="inline-flex size-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+                            className="inline-flex size-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:size-11"
                           >
                             <X className="size-4" />
                           </button>
@@ -201,7 +201,7 @@ export function ComparePage() {
             </thead>
             <tbody className="divide-y divide-border-subtle">
               <tr>
-                <th className="bg-surface-muted/70 px-4 py-3 text-left font-medium text-ink-muted">
+                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
                   {t('compare.priceRow')}
                 </th>
                 {orderedProducts.map((p) => {
@@ -214,7 +214,7 @@ export function ComparePage() {
                 })}
               </tr>
               <tr>
-                <th className="bg-surface-muted/70 px-4 py-3 text-left font-medium text-ink-muted">
+                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
                   {t('compare.brandRow')}
                 </th>
                 {orderedProducts.map((p) => (
@@ -224,7 +224,7 @@ export function ComparePage() {
                 ))}
               </tr>
               <tr>
-                <th className="bg-surface-muted/70 px-4 py-3 text-left font-medium text-ink-muted">
+                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
                   {t('compare.skuRow')}
                 </th>
                 {orderedProducts.map((p) => (
@@ -234,7 +234,7 @@ export function ComparePage() {
                 ))}
               </tr>
               <tr>
-                <th className="bg-surface-muted/70 px-4 py-3 text-left font-medium text-ink-muted">
+                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
                   {t('compare.stockRow')}
                 </th>
                 {orderedProducts.map((p) => (
@@ -244,7 +244,7 @@ export function ComparePage() {
                 ))}
               </tr>
               <tr>
-                <th className="bg-surface-muted/70 px-4 py-3 text-left font-medium text-ink-muted">
+                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
                   {t('compare.ratingRow')}
                 </th>
                 {orderedProducts.map((p) => (
@@ -263,7 +263,7 @@ export function ComparePage() {
               </tr>
               {specRows.map((row) => (
                 <tr key={row.hyKey}>
-                  <th className="bg-surface-muted/70 px-4 py-3 text-left font-medium text-ink-muted">
+                  <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
                     {row.label}
                   </th>
                   {row.values.map((val, idx) => (

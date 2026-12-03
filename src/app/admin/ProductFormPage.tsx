@@ -597,6 +597,23 @@ export function ProductFormPage() {
 
   return (
     <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
+      <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-control border border-border-subtle bg-surface p-2 lg:hidden">
+        <a href="#sec-main" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          {t('admin.products.form.mainInfo')}
+        </a>
+        <a href="#sec-images" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          {t('admin.products.form.imagesTitle')}
+        </a>
+        <a href="#sec-specs" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          {t('admin.products.form.specsTitle')}
+        </a>
+        <a href="#sec-variants" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          {t('adminExtra.variantsTitle')}
+        </a>
+        <a href="#sec-pricing" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          {t('admin.products.form.pricingInventory')}
+        </a>
+      </div>
       <AdminPageHeader
         title={
           isEdit
@@ -659,7 +676,7 @@ export function ProductFormPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
-          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <Card id="sec-main" className="rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="border-b border-border-subtle pb-4">
               <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
                 {t('admin.products.form.mainInfo')}
@@ -736,7 +753,7 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <Card id="sec-images" className="rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="border-b border-border-subtle pb-4">
               <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
                 {t('admin.products.form.imagesTitle')}
@@ -755,7 +772,7 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <Card id="sec-specs" className="rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="border-b border-border-subtle pb-4">
               <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
                 {t('admin.products.form.specsTitle')}
@@ -772,7 +789,7 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <Card id="sec-variants" className="rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border-subtle pb-4">
               <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
                 {t('adminExtra.variantsTitle')}
@@ -1495,7 +1512,7 @@ export function ProductFormPage() {
         </div>
       </div>
 
-      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-6 py-3 backdrop-blur-md lg:hidden">
+      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 backdrop-blur-md lg:hidden safe-bottom-bar">
         <Button
           type="button"
           variant="secondary"

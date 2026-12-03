@@ -235,9 +235,9 @@ export function OrderDetailPage() {
       </div>
 
       {/* Header + Timeline Card */}
-      <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
+      <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
               <h1
                 ref={headingRef}
@@ -258,7 +258,7 @@ export function OrderDetailPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
             <Button
               type="button"
               variant="default"
@@ -322,7 +322,7 @@ export function OrderDetailPage() {
       </div>
 
       {/* Items + Totals */}
-      <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
+      <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
         <h2 className="font-heading text-xl font-bold text-ink">
           {t('account.order.items')}
         </h2>

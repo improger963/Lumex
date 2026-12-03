@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
 import type {
   DatabaseBackupPayload,
@@ -15,7 +16,7 @@ import type {
 
 export function usePromoRules() {
   return useQuery({
-    queryKey: ['admin', 'promo-rules'],
+    queryKey: queryKeys.admin.promoRules,
     queryFn: () => api.getPromoRules(),
   });
 }
@@ -25,10 +26,7 @@ export function useAdminCreatePromoRule() {
   return useMutation({
     mutationFn: (payload: PromoRulePayload) => api.adminCreatePromoRule(payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'promo-rules'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      invalidateDomain(queryClient, 'promoRuleChanged');
     },
   });
 }
@@ -43,11 +41,8 @@ export function useAdminUpdatePromoRule() {
       id: string;
       payload: Partial<PromoRulePayload>;
     }) => api.adminUpdatePromoRule(id, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'promo-rules'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    onSuccess: (_res, vars) => {
+      invalidateDomain(queryClient, 'promoRuleChanged', { entityId: vars.id });
     },
   });
 }
@@ -56,11 +51,8 @@ export function useAdminDeletePromoRule() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.adminDeletePromoRule(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'promo-rules'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    onSuccess: (_res, id) => {
+      invalidateDomain(queryClient, 'promoRuleChanged', { entityId: id });
     },
   });
 }
@@ -69,7 +61,7 @@ export function useAdminDeletePromoRule() {
 
 export function useAdminReviews() {
   return useQuery({
-    queryKey: ['admin', 'reviews'],
+    queryKey: queryKeys.admin.reviews,
     queryFn: () => api.adminGetReviews(),
   });
 }
@@ -84,20 +76,15 @@ export function useAdminModerateReview() {
       id: string;
       status: ProductReviewStatus;
     }) => api.adminModerateReview(id, status),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['product-reviews'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['product'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    onSuccess: (_res, vars) => {
+      invalidateDomain(queryClient, 'reviewChanged', { entityId: vars.id });
     },
   });
 }
 
 export function useAdminCallbacks() {
   return useQuery({
-    queryKey: ['admin', 'callbacks'],
+    queryKey: queryKeys.admin.callbacks,
     queryFn: () => api.adminGetCallbacks(),
   });
 }
@@ -106,17 +93,15 @@ export function useAdminHandleCallback() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.adminHandleCallback(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'callbacks'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    onSuccess: (_res, id) => {
+      invalidateDomain(queryClient, 'moderationChanged', { entityId: id });
     },
   });
 }
 
 export function useAdminBackInStock() {
   return useQuery({
-    queryKey: ['admin', 'back-in-stock'],
+    queryKey: queryKeys.admin.backInStock,
     queryFn: () => api.adminGetBackInStock(),
   });
 }
@@ -125,17 +110,28 @@ export function useAdminMarkBackInStockNotified() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.adminMarkBackInStockNotified(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    onSuccess: (_res, id) => {
+      invalidateDomain(queryClient, 'moderationChanged', { entityId: id });
     },
   });
 }
 
 export function useAdminNewsletterSubscribers() {
   return useQuery({
-    queryKey: ['admin', 'newsletter'],
+    queryKey: queryKeys.admin.newsletter,
     queryFn: () => api.adminGetNewsletterSubscribers(),
+  });
+}
+
+// ---------------- GLOBAL SEARCH ----------------
+
+export function useAdminGlobalSearch(query: string) {
+  const trimmed = query.trim();
+  return useQuery({
+    queryKey: queryKeys.admin.globalSearch(trimmed),
+    queryFn: () => api.adminGlobalSearch(trimmed),
+    enabled: trimmed.length >= 2,
+    staleTime: 10_000,
   });
 }
 
@@ -147,7 +143,7 @@ export function useAdminAuditLogs(params: {
   pageSize?: number;
 } = {}) {
   return useQuery({
-    queryKey: ['admin', 'audit-logs', params],
+    queryKey: queryKeys.admin.auditLogsList(params),
     queryFn: () => api.adminGetAuditLogs(params),
     placeholderData: keepPreviousData,
   });
@@ -158,7 +154,7 @@ export function useAdminExportDatabase() {
   return useMutation({
     mutationFn: () => api.adminExportDatabase(),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.auditLogs });
     },
   });
 }
@@ -169,7 +165,7 @@ export function useAdminImportDatabase() {
     mutationFn: (payload: DatabaseBackupPayload) =>
       api.adminImportDatabase(payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries();
+      invalidateDomain(queryClient, 'backupRestored');
     },
   });
 }

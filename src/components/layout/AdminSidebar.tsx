@@ -50,7 +50,7 @@ type NavGroup = {
     icon: LucideIcon;
     end: boolean;
     adminOnly?: boolean;
-    badgeKey?: 'moderation';
+    badgeKey?: 'moderation' | 'chats' | 'outbox';
   }[];
 };
 
@@ -119,12 +119,14 @@ const NAV_GROUPS: NavGroup[] = [
         labelKey: 'admin.sidebar.chats',
         icon: MessagesSquare,
         end: false,
+        badgeKey: 'chats',
       },
       {
         to: '/admin/outbox',
         labelKey: 'admin.sidebar.outbox',
         icon: Mail,
         end: false,
+        badgeKey: 'outbox',
       },
     ],
   },
@@ -227,6 +229,16 @@ export function AdminSidebar({
   const pendingModerationCount =
     (statsQuery.data?.pendingReviews ?? 0) +
     (statsQuery.data?.pendingCallbacks ?? 0);
+  const unreadChatsCount = statsQuery.data?.unreadChats ?? 0;
+  const outboxAlertCount =
+    (statsQuery.data?.queuedOutbox ?? 0) + (statsQuery.data?.failedOutbox ?? 0);
+
+  const getBadgeCount = (badgeKey?: 'moderation' | 'chats' | 'outbox'): number => {
+    if (badgeKey === 'moderation') return pendingModerationCount;
+    if (badgeKey === 'chats') return unreadChatsCount;
+    if (badgeKey === 'outbox') return outboxAlertCount;
+    return 0;
+  };
 
   const visibleGroups = NAV_GROUPS.filter(
     (group) => !group.adminOnly || role === 'admin',
@@ -365,21 +377,17 @@ export function AdminSidebar({
                         {!isCompact && (
                           <span className="relative z-10 flex-1 truncate">{label}</span>
                         )}
-                        {!isCompact &&
-                          item.badgeKey === 'moderation' &&
-                          pendingModerationCount > 0 && (
-                            <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
-                              {pendingModerationCount}
-                            </span>
-                          )}
-                        {isCompact &&
-                          item.badgeKey === 'moderation' &&
-                          pendingModerationCount > 0 && (
-                            <span
-                              className="absolute top-1.5 right-1.5 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
-                              aria-hidden="true"
-                            />
-                          )}
+                        {!isCompact && getBadgeCount(item.badgeKey) > 0 && (
+                          <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                            {getBadgeCount(item.badgeKey)}
+                          </span>
+                        )}
+                        {isCompact && getBadgeCount(item.badgeKey) > 0 && (
+                          <span
+                            className="absolute top-1.5 right-1.5 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
+                            aria-hidden="true"
+                          />
+                        )}
                       </NavLink>
                     );
                   })}

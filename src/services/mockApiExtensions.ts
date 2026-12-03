@@ -17,24 +17,30 @@ import {
   processBackInStockRestock,
 } from './mockApiCommunication';
 import {
+  assertExpectedVersion,
   buildStockMovementEntry,
   isOrderOwnedByUser,
+  nextVersion,
   normalizePhoneDigits,
   paginate,
   recordAuditLog,
   requireAuthorizedSession,
   requireSession,
   simulateNetwork,
+  stripPassword,
   toAdminProduct,
 } from './mockApiCore';
 import {
   ApiError,
+  type AdminGlobalSearchResult,
   type AdminProduct,
   type AuditLogEntry,
   type BackInStockSubscription,
   type CallbackRequest,
   type CartValidationLineIssue,
   type CreateReviewPayload,
+  type CsvImportRowError,
+  type CsvImportValidationResult,
   type DatabaseBackupPayload,
   type Locale,
   type NewsletterSubscription,
@@ -483,6 +489,7 @@ export async function simulateOrderPayment(
 export async function adminUpdateOrderPaymentStatus(
   id: string,
   paymentStatus: PaymentStatus,
+  options?: { expectedVersion?: number },
 ): Promise<Order> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
@@ -490,7 +497,12 @@ export async function adminUpdateOrderPaymentStatus(
   if (!order) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
   }
-  const updated: Order = { ...order, paymentStatus };
+  assertExpectedVersion(order, options?.expectedVersion);
+  const updated: Order = {
+    ...order,
+    paymentStatus,
+    version: nextVersion(order.version),
+  };
   await db.put('orders', updated);
   await recordAuditLog(db, {
     actor: user,
@@ -768,9 +780,11 @@ export async function adminCreatePromoRule(
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const nowIso = new Date().toISOString();
+  const { expectedVersion: _ev, ...cleanPayload } = payload;
   const rule: PromoRule = {
     id: `promo-${Date.now()}-${generateSalt().slice(0, 5)}`,
-    ...payload,
+    ...cleanPayload,
+    version: 1,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -793,10 +807,13 @@ export async function adminUpdatePromoRule(
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('promoRules', id);
   if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Promo rule not found');
+  assertExpectedVersion(existing, payload.expectedVersion);
+  const { expectedVersion: _ev, ...cleanPayload } = payload;
   const updated: PromoRule = {
     ...existing,
-    ...payload,
-    discount: payload.discount ?? existing.discount,
+    ...cleanPayload,
+    discount: cleanPayload.discount ?? existing.discount,
+    version: nextVersion(existing.version),
     updatedAt: new Date().toISOString(),
   };
   await db.put('promoRules', updated);
@@ -806,6 +823,8 @@ export async function adminUpdatePromoRule(
     entityType: 'promoRule',
     entityId: id,
     summary: `Updated promo rule ${id}`,
+    before: { discount: existing.discount },
+    after: { discount: updated.discount },
   });
   return updated;
 }
@@ -1030,6 +1049,248 @@ export async function adminImportProductsCsv(
   return created;
 }
 
+export async function adminValidateProductsCsv(
+  rawRows: Record<string, string>[],
+): Promise<CsvImportValidationResult> {
+  await simulateNetwork(false);
+  await requireAuthorizedSession(['admin', 'manager']);
+  const db = await getDb();
+  const [products, categories, brands] = await Promise.all([
+    db.getAll('products'),
+    db.getAll('categories'),
+    db.getAll('brands'),
+  ]);
+  const existingSkus = new Set(products.map((p) => p.sku.trim().toLowerCase()));
+  const existingSlugs = new Set(products.map((p) => p.slug.trim().toLowerCase()));
+  const batchSkus = new Set<string>();
+  const validCategoryIds = new Set(categories.map((c) => c.id));
+  const categoryBySlug = new Map(categories.map((c) => [c.slug.toLowerCase(), c.id]));
+  const validBrandIds = new Set(brands.map((b) => b.id));
+  const brandBySlug = new Map(brands.map((b) => [b.slug.toLowerCase(), b.id]));
+
+  const validRows: ProductPayload[] = [];
+  const errors: CsvImportRowError[] = [];
+
+  rawRows.forEach((raw, idx) => {
+    const rowNumber = idx + 2; // 1-based + CSV header
+    const sku = (raw.sku ?? '').trim();
+    const nameHy = (raw.name_hy ?? raw.nameHy ?? '').trim();
+    const nameRu = (raw.name_ru ?? raw.nameRu ?? nameHy).trim();
+    const slugRaw = (
+      raw.slug ||
+      nameHy
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-|-$/g, '') ||
+      `prod-${Date.now()}-${idx}`
+    )
+      .trim()
+      .toLowerCase();
+
+    if (!sku) {
+      errors.push({ rowNumber, messageKey: 'admin.csv.errMissingSku', field: 'sku' });
+      return;
+    }
+    if (!nameHy) {
+      errors.push({ rowNumber, sku, messageKey: 'admin.csv.errMissingName', field: 'name_hy' });
+      return;
+    }
+    const skuLower = sku.toLowerCase();
+    if (existingSkus.has(skuLower) || batchSkus.has(skuLower)) {
+      errors.push({
+        rowNumber,
+        sku,
+        messageKey: 'admin.csv.errDuplicateSku',
+        field: 'sku',
+      });
+      return;
+    }
+
+    const catRaw = (raw.categoryId ?? raw.category ?? '').trim();
+    const resolvedCategoryId =
+      (validCategoryIds.has(catRaw) ? catRaw : categoryBySlug.get(catRaw.toLowerCase())) ??
+      categories[0]?.id;
+    if (catRaw && !validCategoryIds.has(catRaw) && !categoryBySlug.has(catRaw.toLowerCase())) {
+      errors.push({
+        rowNumber,
+        sku,
+        messageKey: 'admin.csv.errInvalidCategory',
+        field: 'categoryId',
+        detail: catRaw,
+      });
+      return;
+    }
+
+    const brandRaw = (raw.brandId ?? raw.brand ?? '').trim();
+    const resolvedBrandId =
+      (validBrandIds.has(brandRaw) ? brandRaw : brandBySlug.get(brandRaw.toLowerCase())) ??
+      brands[0]?.id;
+    if (brandRaw && !validBrandIds.has(brandRaw) && !brandBySlug.has(brandRaw.toLowerCase())) {
+      errors.push({
+        rowNumber,
+        sku,
+        messageKey: 'admin.csv.errInvalidBrand',
+        field: 'brandId',
+        detail: brandRaw,
+      });
+      return;
+    }
+
+    const costRaw = raw.cost !== undefined && raw.cost !== '' ? Number(raw.cost) : undefined;
+    const priceRaw = raw.price !== undefined && raw.price !== '' ? Number(raw.price) : undefined;
+    const markupRaw =
+      raw.markupPercent !== undefined && raw.markupPercent !== ''
+        ? Number(raw.markupPercent)
+        : 50;
+    const stockRaw = raw.stock !== undefined && raw.stock !== '' ? Number(raw.stock) : 0;
+
+    if (costRaw !== undefined && (!Number.isFinite(costRaw) || costRaw <= 0)) {
+      errors.push({ rowNumber, sku, messageKey: 'admin.csv.errInvalidCost', field: 'cost' });
+      return;
+    }
+    if (priceRaw !== undefined && (!Number.isFinite(priceRaw) || priceRaw <= 0)) {
+      errors.push({ rowNumber, sku, messageKey: 'admin.csv.errInvalidPrice', field: 'price' });
+      return;
+    }
+    if (!Number.isFinite(stockRaw) || stockRaw < 0) {
+      errors.push({ rowNumber, sku, messageKey: 'admin.csv.errInvalidStock', field: 'stock' });
+      return;
+    }
+    if (!Number.isFinite(markupRaw) || markupRaw < 0 || markupRaw > 500) {
+      errors.push({
+        rowNumber,
+        sku,
+        messageKey: 'admin.csv.errInvalidMarkup',
+        field: 'markupPercent',
+      });
+      return;
+    }
+
+    if (costRaw === undefined && priceRaw === undefined) {
+      errors.push({ rowNumber, sku, messageKey: 'admin.csv.errMissingPrice', field: 'price' });
+      return;
+    }
+
+    batchSkus.add(skuLower);
+    const uniqueSlug = existingSlugs.has(slugRaw)
+      ? `${slugRaw}-${idx + 1}`
+      : slugRaw;
+    existingSlugs.add(uniqueSlug);
+
+    validRows.push({
+      sku,
+      slug: uniqueSlug,
+      name: { hy: nameHy, ru: nameRu || nameHy },
+      description: {
+        hy: (raw.description_hy ?? '').trim(),
+        ru: (raw.description_ru ?? '').trim(),
+      },
+      cost: costRaw,
+      price: priceRaw,
+      markupPercent: markupRaw,
+      stock: Math.floor(stockRaw),
+      categoryId: resolvedCategoryId ?? 'cat-tools',
+      brandId: resolvedBrandId ?? 'brand-bosch',
+      images: [],
+      specs: [],
+      active: raw.active !== 'false' && raw.active !== '0',
+    });
+  });
+
+  return {
+    validRows,
+    errors,
+    totalRows: rawRows.length,
+  };
+}
+
+export async function adminRestoreProducts(
+  products: Product[],
+): Promise<AdminProduct[]> {
+  await simulateNetwork(false);
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const promoRules = await db.getAll('promoRules');
+  const tx = db.transaction('products', 'readwrite');
+  const restored: AdminProduct[] = [];
+  const nowMs = Date.now();
+  for (const prod of products) {
+    if (!prod || !prod.id) continue;
+    await tx.store.put(prod);
+    restored.push(toAdminProduct(prod, nowMs, promoRules));
+  }
+  await tx.done;
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'restore_products',
+    entityType: 'product',
+    entityId: products.map((p) => p.id).join(','),
+    summary: `Undo delete restored ${restored.length} product(s)`,
+  });
+  return restored;
+}
+
+export async function adminGlobalSearch(
+  query: string,
+): Promise<AdminGlobalSearchResult> {
+  await simulateNetwork(false);
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    return { products: [], orders: [], users: [] };
+  }
+  const codeDigits = q.startsWith('#') ? q.slice(1).trim() : q;
+  const isCodeDigits = codeDigits.length > 0 && /^\d+$/.test(codeDigits);
+  const nowMs = Date.now();
+
+  const [allProducts, allOrders, allUsers, promoRules] = await Promise.all([
+    db.getAll('products'),
+    db.getAll('orders'),
+    user.role === 'admin' ? db.getAll('users') : Promise.resolve([]),
+    db.getAll('promoRules'),
+  ]);
+
+  const products = allProducts
+    .filter((p) => {
+      if (isCodeDigits && String(p.internalCode ?? '').startsWith(codeDigits)) {
+        return true;
+      }
+      const hay = [p.name.hy, p.name.ru, p.sku, p.slug].join(' ').toLowerCase();
+      return hay.includes(q);
+    })
+    .slice(0, 6)
+    .map((p) => toAdminProduct(p, nowMs, promoRules));
+
+  const orders = allOrders
+    .filter((o) => {
+      const hay = [
+        o.id,
+        o.customer.name,
+        o.customer.phone,
+        o.customer.email ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    })
+    .sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .slice(0, 6);
+
+  const users =
+    user.role === 'admin'
+      ? allUsers
+          .filter((u) => {
+            const hay = `${u.name} ${u.email} ${u.phone}`.toLowerCase();
+            return hay.includes(q);
+          })
+          .slice(0, 6)
+          .map(stripPassword)
+      : [];
+
+  return { products, orders, users };
+}
+
 // ---------------- CUSTOMER LTV ----------------
 
 export async function adminGetUserOrderStats(): Promise<
@@ -1136,13 +1397,30 @@ export async function adminImportDatabase(
     !payload.stores ||
     typeof payload.stores !== 'object' ||
     !Array.isArray(payload.stores.products) ||
-    !Array.isArray(payload.stores.users)
+    !Array.isArray(payload.stores.users) ||
+    !Array.isArray(payload.stores.categories) ||
+    !Array.isArray(payload.stores.brands) ||
+    !Array.isArray(payload.stores.orders)
   ) {
     throw new ApiError(
       400,
       'INVALID_BACKUP',
       'Invalid backup format or unsupported schema version',
     );
+  }
+
+  for (const [storeName, rows] of Object.entries(payload.stores)) {
+    if (
+      (BACKUP_STORE_NAMES as readonly string[]).includes(storeName) &&
+      rows !== undefined &&
+      !Array.isArray(rows)
+    ) {
+      throw new ApiError(
+        400,
+        'INVALID_BACKUP',
+        `Store "${storeName}" must be an array`,
+      );
+    }
   }
 
   const tx = db.transaction([...BACKUP_STORE_NAMES], 'readwrite');
@@ -1153,12 +1431,14 @@ export async function adminImportDatabase(
     await store.clear();
     const rows = payload.stores[storeName];
     if (Array.isArray(rows)) {
+      let count = 0;
       for (const row of rows) {
         if (row && typeof row === 'object') {
           await store.put(row as never);
+          count += 1;
         }
       }
-      restoredCounts[storeName] = rows.length;
+      restoredCounts[storeName] = count;
     } else {
       restoredCounts[storeName] = 0;
     }

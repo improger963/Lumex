@@ -54,7 +54,7 @@ All frontend hooks and components consume a single API boundary (`api` exported 
   - `401`: `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_PASSWORD`
   - `403`: `FORBIDDEN`, `USER_BLOCKED`, `PHONE_MISMATCH`, `SELF_ACTION_FORBIDDEN`, `LAST_ADMIN_FORBIDDEN`
   - `404`: `NOT_FOUND`
-  - `409`: `EMAIL_EXISTS`, `PHONE_EXISTS`, `SLUG_EXISTS`, `SKU_EXISTS`, `COUPON_EXISTS`, `REVIEW_EXISTS`, `OUT_OF_STOCK`, `CATEGORY_IN_USE`, `BRAND_IN_USE`
+  - `409`: `EMAIL_EXISTS`, `PHONE_EXISTS`, `SLUG_EXISTS`, `SKU_EXISTS`, `COUPON_EXISTS`, `REVIEW_EXISTS`, `OUT_OF_STOCK`, `CATEGORY_IN_USE`, `BRAND_IN_USE`, `VERSION_CONFLICT` (includes `{ expectedVersion, currentVersion, latest }`)
   - `429`: `RATE_LIMITED` (5 failed logins within 5 minutes -> 60s lockout)
 
 ---
@@ -63,7 +63,8 @@ All frontend hooks and components consume a single API boundary (`api` exported 
 
 ### A. Public Catalog, Search & Storefront
 - `api.getProducts(params?: GetProductsParams): Promise<Paginated<PublicProduct>>` — Strips private wholesale fields (`cost`, `markupPercent`, `marginPercent`, `profit`) and applies active `PromoRule` & `ProductDiscount` pricing.
-- `api.getProduct(slug: string): Promise<PublicProduct>`
+- `api.getProduct(slug: string, options?: { allowInactivePreview?: boolean }): Promise<PublicProduct>` — Throws `404 NOT_FOUND` for inactive/missing products unless `allowInactivePreview` is set AND caller holds an active `admin`/`manager` session.
+- `api.getSitemapEntries(): Promise<SitemapEntry[]>` — Live sitemap source list of public static pages, categories, brands, and active products.
 - `api.getProductsByIds(ids: string[]): Promise<PublicProduct[]>`
 - `api.getCategories(): Promise<Category[]>`
 - `api.getBrands(): Promise<Brand[]>`
@@ -74,7 +75,7 @@ All frontend hooks and components consume a single API boundary (`api` exported 
 
 ### B. Cart Validation, Coupons, Checkout & Orders
 - `api.validateCartLines(lines: Array<{ productId: string; variantId?: string; qty: number; expectedPrice?: number }>): Promise<CartValidationResult>`
-- `api.validateCoupon(code: string, subtotal: number): Promise<CouponValidationResult>` — Validates active status, expiry, `minSubtotal`, `usageLimit`, and `perUserLimit`.
+- `api.validateCoupon(code: string, subtotal: number): Promise<CouponValidationResult>` — Validates active status, `startsAt`, expiry, `minSubtotal`, `usageLimit`, and `perUserLimit`.
 - `api.createOrder(payload: CreateOrderPayload): Promise<Order>` — Atomic IndexedDB read-write transaction: verifies product/variant stock, computes authoritative prices (product discounts + promo rules + coupon + shipping + VAT), decrements stock, increments coupon usage, appends `StockMovement` (`reason: 'order'`), and initializes `statusHistory`.
 - `api.getOrder(orderId: string, phone: string): Promise<Order>` — Guest lookup requiring full normalized phone match or 4-digit suffix match.
 - `api.simulateOrderPayment(orderId: string, params: { outcome: 'paid' | 'failed'; phone?: string }): Promise<Order>` — Online payment simulator (`idram`, `telcell`, `arca_online`).
@@ -108,13 +109,13 @@ All frontend hooks and components consume a single API boundary (`api` exported 
 - `api.subscribeNewsletter(email: string): Promise<{ id: string; email: string; subscribedAt: string }>`
 
 ### E. Admin & Manager Workspace
-- **Products & Bulk Ops**: `adminGetProducts`, `adminGetProduct`, `adminCreateProduct`, `adminUpdateProduct`, `adminDeleteProduct`, `adminToggleProduct`, `adminDuplicateProduct`, `adminBulkToggleProducts`, `adminBulkUpdateMarkup`, `adminBulkUpdateProducts`, `adminBulkDeleteProducts`, `adminImportProductsCsv`, `adminGetOrderProductIds`
-- **Categories & Brands**: `adminCreateCategory`, `adminUpdateCategory`, `adminDeleteCategory`, `adminReorderCategories`, `adminCreateBrand`, `adminUpdateBrand`, `adminDeleteBrand`
-- **Orders & Payments**: `adminGetOrders`, `adminGetOrder`, `adminUpdateOrderStatus`, `adminUpdateOrderNote`, `adminCancelOrder`, `adminBulkUpdateOrderStatus`, `adminUpdateOrderPaymentStatus`
-- **Inventory & Pricing**: `adminAdjustStock`, `adminGetStockMovements`, `adminUpdateLowStockThreshold`, `adminGetDiscounts`, `adminBulkToggleDiscount`, `adminBulkDeleteDiscount`, `adminCreatePromoRule`, `adminUpdatePromoRule`, `adminDeletePromoRule`, `adminGetCoupons`, `adminGetCouponUsage`, `adminCreateCoupon`, `adminUpdateCoupon`, `adminDeleteCoupon`
+- **Products & Bulk Ops**: `adminGetProducts`, `adminGetProduct`, `adminCreateProduct`, `adminUpdateProduct` (supports `expectedVersion`), `adminDeleteProduct`, `adminRestoreProducts`, `adminToggleProduct`, `adminDuplicateProduct`, `adminBulkToggleProducts`, `adminBulkUpdateMarkup`, `adminBulkUpdateProducts`, `adminBulkDeleteProducts`, `adminValidateProductsCsv`, `adminImportProductsCsv`, `adminGetOrderProductIds`
+- **Categories & Brands**: `adminCreateCategory`, `adminUpdateCategory` (`expectedVersion`), `adminDeleteCategory`, `adminReorderCategories` (audited), `adminCreateBrand`, `adminUpdateBrand` (`expectedVersion`), `adminDeleteBrand`
+- **Orders & Payments**: `adminGetOrders`, `adminGetOrder`, `adminUpdateOrderStatus` (`expectedVersion`), `adminUpdateOrderNote` (`expectedVersion`, audited), `adminCancelOrder`, `adminBulkUpdateOrderStatus`, `adminUpdateOrderPaymentStatus` (`expectedVersion`)
+- **Inventory & Pricing**: `adminAdjustStock`, `adminGetStockMovements`, `adminUpdateLowStockThreshold`, `adminGetDiscounts`, `adminBulkToggleDiscount`, `adminBulkDeleteDiscount`, `adminCreatePromoRule`, `adminUpdatePromoRule` (`expectedVersion`), `adminDeletePromoRule`, `adminGetCoupons`, `adminGetCouponUsage`, `adminCreateCoupon`, `adminUpdateCoupon` (`expectedVersion`), `adminDeleteCoupon`
 - **Moderation**: `adminGetReviews`, `adminModerateReview`, `adminGetBackInStock`, `adminMarkBackInStockNotified`, `adminGetCallbacks`, `adminHandleCallback`, `adminGetNewsletterSubscribers`
-- **Analytics**: `adminGetStats({ days?: number })` — Supports `7`, `30`, `90` day periods, returns KPI revenue, AOV, low-stock count, moderation pending counts, daily revenue series, `topProducts`, and `recentPendingOrders`.
-- **Admin-Only Governance**: `adminGetUsers`, `adminGetUserOrderCounts`, `adminGetUserOrderStats`, `adminUpdateUserRole`, `adminToggleUserBlock`, `adminDeleteUser`, `adminUpdateSettings`, `adminUpdateNotificationTemplate`, `adminGetAuditLogs`, `adminExportDatabase`, `adminImportDatabase`.
+- **Analytics & Search**: `adminGetStats(period?: 'today' | 7 | 30 | 90 | { from, to })` — Returns KPIs, `conversionProxy`, `topProducts`, `topCategories`, `unreadChats`, `queuedOutbox`, `failedOutbox`, `recentAuditLogs`, and `lowStockProducts`. `adminGlobalSearch(query)` searches products/orders (and users for `admin` only).
+- **Admin-Only Governance**: `adminGetUsers`, `adminGetUserOrderCounts`, `adminGetUserOrderStats`, `adminUpdateUserRole`, `adminToggleUserBlock`, `adminUpdateUserNote`, `adminDeleteUser`, `adminUpdateSettings` (`expectedVersion`), `adminUpdateNotificationTemplate` (`expectedVersion`), `adminGetAuditLogs`, `adminExportDatabase`, `adminImportDatabase`.
 
 ### F. Communication Pack (Notifications, Outbox, Live Chat, Messengers)
 - **Customer Preferences & History (`customer+`)**:

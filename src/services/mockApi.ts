@@ -22,9 +22,11 @@ import {
   processBackInStockRestock,
 } from './mockApiCommunication';
 import {
+  assertExpectedVersion,
   buildStockMovementEntry,
   CANCEL_WINDOW_MS,
   isOrderOwnedByUser,
+  nextVersion,
   normalizeArmenianPhone,
   normalizePhoneDigits,
   paginate,
@@ -70,6 +72,7 @@ import {
   type PublicProduct,
   type RegisterPayload,
   type Session,
+  type SitemapEntry,
   type StoreSettings,
   type StoredUser,
   type UpdateProfilePayload,
@@ -242,7 +245,10 @@ export async function getProducts(
   );
 }
 
-export async function getProduct(slug: string): Promise<PublicProduct> {
+export async function getProduct(
+  slug: string,
+  options?: { allowInactivePreview?: boolean },
+): Promise<PublicProduct> {
   await simulateNetwork();
   const db = await getDb();
   const [product, promoRules] = await Promise.all([
@@ -252,7 +258,71 @@ export async function getProduct(slug: string): Promise<PublicProduct> {
   if (!product) {
     throw new ApiError(404, 'NOT_FOUND', `Product "${slug}" not found`);
   }
+  if (!product.active) {
+    let canPreview = false;
+    if (options?.allowInactivePreview) {
+      const { token } = useAuthStore.getState();
+      if (token) {
+        const session = await db.get('sessions', token);
+        if (session && new Date(session.expiresAt).getTime() > Date.now()) {
+          const staff = await db.get('users', session.userId);
+          if (
+            staff &&
+            !staff.blocked &&
+            (staff.role === 'admin' || staff.role === 'manager')
+          ) {
+            canPreview = true;
+          }
+        }
+      }
+    }
+    if (!canPreview) {
+      throw new ApiError(404, 'NOT_FOUND', `Product "${slug}" not found`);
+    }
+  }
   return toPublicProduct(product, Date.now(), promoRules);
+}
+
+export async function getSitemapEntries(): Promise<SitemapEntry[]> {
+  await simulateNetwork(false);
+  const db = await getDb();
+  const [products, categories, brands] = await Promise.all([
+    db.getAll('products'),
+    db.getAll('categories'),
+    db.getAll('brands'),
+  ]);
+  const entries: SitemapEntry[] = [
+    { loc: '/', type: 'page' },
+    { loc: '/catalog', type: 'page' },
+    { loc: '/faq', type: 'page' },
+    { loc: '/contact', type: 'page' },
+    { loc: '/track-order', type: 'page' },
+    { loc: '/sitemap', type: 'page' },
+  ];
+  for (const cat of [...categories].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
+    entries.push({
+      loc: `/catalog/${cat.slug}`,
+      type: 'category',
+      label: cat.name,
+    });
+  }
+  for (const brand of brands) {
+    entries.push({
+      loc: `/catalog?brand=${encodeURIComponent(brand.slug)}`,
+      type: 'brand',
+      label: brand.name,
+    });
+  }
+  for (const prod of products) {
+    if (!prod.active) continue;
+    entries.push({
+      loc: `/product/${prod.slug}`,
+      type: 'product',
+      lastmod: prod.createdAt,
+      label: prod.seo?.title ?? prod.name,
+    });
+  }
+  return entries;
 }
 
 export async function getProductsByIds(
@@ -327,6 +397,7 @@ export async function validateCoupon(
   expiresAt?: string;
   reason?:
     | 'invalid'
+    | 'not_started'
     | 'expired'
     | 'min_subtotal'
     | 'usage_limit'
@@ -1193,7 +1264,7 @@ export async function adminGetSettings(): Promise<StoreSettings> {
 }
 
 export async function adminUpdateSettings(
-  payload: StoreSettings,
+  payload: StoreSettings & { expectedVersion?: number },
 ): Promise<StoreSettings> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin']);
@@ -1210,10 +1281,14 @@ export async function adminUpdateSettings(
     );
   }
   const previous = await getOrInitSettings();
+  const { expectedVersion, ...cleanPayload } = payload;
+  assertExpectedVersion(previous, expectedVersion);
+
   const next: StoreSettings = {
-    ...payload,
-    defaultMarkupPercent: payload.defaultMarkupPercent ?? 50,
+    ...cleanPayload,
+    defaultMarkupPercent: cleanPayload.defaultMarkupPercent ?? 50,
     updatedAt: new Date().toISOString(),
+    version: nextVersion(previous.version),
   };
   await db.put('settings', { id: 'default', ...next });
   await recordAuditLog(db, {
@@ -1226,11 +1301,13 @@ export async function adminUpdateSettings(
       defaultMarkupPercent: previous.defaultMarkupPercent,
       vatRate: previous.vatRate,
       freeShippingThreshold: previous.freeShippingThreshold,
+      version: previous.version ?? 1,
     },
     after: {
       defaultMarkupPercent: next.defaultMarkupPercent,
       vatRate: next.vatRate,
       freeShippingThreshold: next.freeShippingThreshold,
+      version: next.version,
     },
   });
   broadcastCommEvent({ type: 'SETTINGS_UPDATED' });
@@ -1462,6 +1539,7 @@ export async function adminCreateProduct(
     price: _ignoredClientPrice,
     originalPrice: _ignoredOrig,
     discount: _ignoredDisc,
+    expectedVersion: _ignoredExpectedVersion,
     ...restPayload
   } = payload as ProductPayload & {
     internalCode?: unknown;
@@ -1521,6 +1599,7 @@ export async function adminCreateProduct(
       slug: cleanSlug,
       sku: cleanSku,
       internalCode: assignedInternalCode,
+      version: 1,
       id: `prod-${assignedInternalCode}-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
       createdAt: new Date().toISOString(),
     };
@@ -1562,6 +1641,7 @@ export async function adminUpdateProduct(
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
+  assertExpectedVersion(existing, payload.expectedVersion);
 
   const nextCost = payload.cost !== undefined ? payload.cost : existing.cost;
   const nextMarkupPercent =
@@ -1660,6 +1740,7 @@ export async function adminUpdateProduct(
     price: _ignoredClientPrice,
     originalPrice: _ignoredOrig,
     discount: _ignoredDisc,
+    expectedVersion: _ignoredExpectedVersion,
     ...restPayload
   } = payload as Partial<ProductPayload> & {
     internalCode?: unknown;
@@ -1683,6 +1764,7 @@ export async function adminUpdateProduct(
     slug: nextSlug,
     sku: nextSku,
     internalCode: existing.internalCode,
+    version: nextVersion(existing.version),
     id: existing.id,
     createdAt: existing.createdAt,
   };
@@ -1697,7 +1779,25 @@ export async function adminUpdateProduct(
     delete updated.discount;
   }
 
-  await db.put('products', updated);
+  if (updated.stock !== existing.stock) {
+    const tx = db.transaction(['products', 'stockMovements'], 'readwrite');
+    await tx.objectStore('products').put(updated);
+    await tx.objectStore('stockMovements').put(
+      buildStockMovementEntry({
+        product: existing,
+        delta: updated.stock - existing.stock,
+        previousStock: existing.stock,
+        nextStock: updated.stock,
+        reason: 'correction',
+        actorId: user.id,
+        actorName: user.name,
+        note: 'Product form update',
+      }),
+    );
+    await tx.done;
+  } else {
+    await db.put('products', updated);
+  }
   await recordAuditLog(db, {
     actor: user,
     action: 'update_product',
@@ -1737,7 +1837,11 @@ export async function adminToggleProduct(id: string): Promise<AdminProduct> {
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
-  const updated: Product = { ...existing, active: !existing.active };
+  const updated: Product = {
+    ...existing,
+    active: !existing.active,
+    version: nextVersion(existing.version),
+  };
   await db.put('products', updated);
   await recordAuditLog(db, {
     actor: user,
@@ -2065,13 +2169,16 @@ export async function adminCreateCategory(
   }
   const all = await db.getAll('categories');
   const siblings = all.filter((c) => c.parentId === (payload.parentId ?? null));
+  const { expectedVersion: _ev, ...cleanPayload } = payload;
   const category: Category = {
+    ...cleanPayload,
     id: `cat-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     slug: cleanSlug,
     name: { hy: payload.name.hy.trim(), ru: payload.name.ru.trim() },
     parentId: payload.parentId ?? null,
     image: payload.image || undefined,
     order: siblings.length,
+    version: 1,
   };
   await db.put('categories', category);
   await recordAuditLog(db, {
@@ -2094,6 +2201,8 @@ export async function adminUpdateCategory(
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Category not found');
   }
+  assertExpectedVersion(existing, payload.expectedVersion);
+
   const nextSlug =
     payload.slug !== undefined ? payload.slug.trim().toLowerCase() : existing.slug;
   if (nextSlug !== existing.slug) {
@@ -2120,12 +2229,14 @@ export async function adminUpdateCategory(
       throw new ApiError(400, 'MAX_DEPTH', 'Category with children cannot become a subcategory');
     }
   }
+  const { expectedVersion: _ev, ...cleanPayload } = payload;
   const updated: Category = {
     ...existing,
-    ...payload,
+    ...cleanPayload,
     slug: nextSlug,
     parentId: nextParentId ?? null,
     id: existing.id,
+    version: nextVersion(existing.version),
   };
   await db.put('categories', updated);
   await recordAuditLog(db, {
@@ -2134,6 +2245,8 @@ export async function adminUpdateCategory(
     entityType: 'category',
     entityId: id,
     summary: `Updated category ${updated.slug}`,
+    before: { slug: existing.slug, name: existing.name },
+    after: { slug: updated.slug, name: updated.name },
   });
   return updated;
 }
@@ -2171,16 +2284,23 @@ export async function adminReorderCategories(
   orderedIds: string[],
 ): Promise<Category[]> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const tx = db.transaction('categories', 'readwrite');
   for (const [idx, id] of orderedIds.entries()) {
     const cat = await tx.store.get(id);
     if (cat && cat.parentId === parentId) {
-      await tx.store.put({ ...cat, order: idx });
+      await tx.store.put({ ...cat, order: idx, version: nextVersion(cat.version) });
     }
   }
   await tx.done;
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'reorder_categories',
+    entityType: 'category',
+    entityId: parentId ?? 'root',
+    summary: `Reordered ${orderedIds.length} categories`,
+    after: { parentId, orderedIds },
+  });
   const all = await db.getAll('categories');
   return all.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 }
@@ -2200,6 +2320,7 @@ export async function adminCreateBrand(payload: BrandPayload): Promise<Brand> {
     name: payload.name.trim(),
     slug: cleanSlug,
     logo: payload.logo || undefined,
+    version: 1,
   };
   await db.put('brands', brand);
   await recordAuditLog(db, {
@@ -2222,6 +2343,8 @@ export async function adminUpdateBrand(
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Brand not found');
   }
+  assertExpectedVersion(existing, payload.expectedVersion);
+
   const nextSlug =
     payload.slug !== undefined ? payload.slug.trim().toLowerCase() : existing.slug;
   if (nextSlug !== existing.slug) {
@@ -2230,12 +2353,14 @@ export async function adminUpdateBrand(
       throw new ApiError(409, 'SLUG_TAKEN', 'Brand slug already exists');
     }
   }
+  const { expectedVersion: _ev, ...cleanPayload } = payload;
   const updated: Brand = {
     ...existing,
-    ...payload,
+    ...cleanPayload,
     name: payload.name !== undefined ? payload.name.trim() : existing.name,
     slug: nextSlug,
     id: existing.id,
+    version: nextVersion(existing.version),
   };
   await db.put('brands', updated);
   await recordAuditLog(db, {
@@ -2244,6 +2369,8 @@ export async function adminUpdateBrand(
     entityType: 'brand',
     entityId: id,
     summary: `Updated brand ${updated.name}`,
+    before: { name: existing.name, slug: existing.slug },
+    after: { name: updated.name, slug: updated.slug },
   });
   return updated;
 }
@@ -2372,6 +2499,7 @@ export async function adminUpdateOrderStatus(
   id: string,
   status: OrderStatus,
   note?: string,
+  options?: { expectedVersion?: number },
 ): Promise<Order> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
@@ -2379,6 +2507,7 @@ export async function adminUpdateOrderStatus(
   if (!order) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
   }
+  assertExpectedVersion(order, options?.expectedVersion);
 
   if (order.status !== status) {
     const allowed = ALLOWED_ORDER_TRANSITIONS[order.status] ?? [];
@@ -2425,6 +2554,7 @@ export async function adminUpdateOrderStatus(
       paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
       statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
       note: mergedNote,
+      version: nextVersion(order.version),
     };
     const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
     await tx.objectStore('orders').put(updatedOrder);
@@ -2436,6 +2566,7 @@ export async function adminUpdateOrderStatus(
         const nextProduct: Product = {
           ...product,
           stock: nextStock,
+          version: nextVersion(product.version),
         };
         await tx.objectStore('products').put(nextProduct);
         restoredProducts.push({ prev: product, next: nextProduct });
@@ -2485,6 +2616,7 @@ export async function adminUpdateOrderStatus(
     status,
     statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
     note: note !== undefined ? note : order.note,
+    version: nextVersion(order.version),
   };
   await db.put('orders', updated);
   await recordAuditLog(db, {
@@ -2509,19 +2641,31 @@ export async function adminUpdateOrderStatus(
 export async function adminUpdateOrderNote(
   id: string,
   note: string,
+  options?: { expectedVersion?: number },
 ): Promise<Order> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const order = await db.get('orders', id);
   if (!order) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
   }
+  assertExpectedVersion(order, options?.expectedVersion);
+  const cleanNote = note.trim() || undefined;
   const updated: Order = {
     ...order,
-    note: note.trim() || undefined,
+    note: cleanNote,
+    version: nextVersion(order.version),
   };
   await db.put('orders', updated);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'update_order_note',
+    entityType: 'order',
+    entityId: id,
+    summary: `Updated internal note on order ${id}`,
+    before: { note: order.note ?? '' },
+    after: { note: cleanNote ?? '' },
+  });
   return updated;
 }
 
@@ -2923,6 +3067,31 @@ export async function adminDeleteUser(id: string): Promise<void> {
   });
 }
 
+export async function adminUpdateUserNote(
+  id: string,
+  adminNote: string,
+): Promise<User> {
+  await simulateNetwork(false);
+  const { db, user: currentUser } = await requireAuthorizedSession(['admin']);
+  const target = await db.get('users', id);
+  if (!target) {
+    throw new ApiError(404, 'NOT_FOUND', 'User not found');
+  }
+  const cleanNote = adminNote.trim() || undefined;
+  const updated: StoredUser = { ...target, adminNote: cleanNote };
+  await db.put('users', updated);
+  await recordAuditLog(db, {
+    actor: currentUser,
+    action: 'update_user_note',
+    entityType: 'user',
+    entityId: id,
+    summary: `Updated internal note for ${target.email}`,
+    before: { adminNote: target.adminNote ?? '' },
+    after: { adminNote: cleanNote ?? '' },
+  });
+  return stripPassword(updated);
+}
+
 // ---------------- ADMIN COUPONS ----------------
 
 export async function adminGetCoupons(): Promise<Coupon[]> {
@@ -2957,9 +3126,22 @@ export async function adminCreateCoupon(
   if (existing) {
     throw new ApiError(409, 'COUPON_EXISTS', 'Coupon code already exists');
   }
+  if (payload.startsAt && payload.expiresAt) {
+    const startMs = Date.parse(payload.startsAt);
+    const endMs = Date.parse(payload.expiresAt);
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs <= startMs) {
+      throw new ApiError(
+        400,
+        'INVALID_COUPON_DATES',
+        'Expiration date must be after start date',
+      );
+    }
+  }
+  const { expectedVersion: _ev, ...cleanPayload } = payload;
   const coupon: Coupon = {
-    ...payload,
+    ...cleanPayload,
     code,
+    version: 1,
     id: `cpn-${Date.now()}-${generateSalt().slice(0, 4)}`,
   };
   await db.put('coupons', coupon);
@@ -2983,6 +3165,8 @@ export async function adminUpdateCoupon(
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Coupon not found');
   }
+  assertExpectedVersion(existing, payload.expectedVersion);
+
   const nextCode = payload.code
     ? payload.code.trim().toUpperCase()
     : existing.code;
@@ -2992,11 +3176,28 @@ export async function adminUpdateCoupon(
       throw new ApiError(409, 'COUPON_EXISTS', 'Coupon code already exists');
     }
   }
+  const nextStartsAt =
+    payload.startsAt !== undefined ? payload.startsAt : existing.startsAt;
+  const nextExpiresAt =
+    payload.expiresAt !== undefined ? payload.expiresAt : existing.expiresAt;
+  if (nextStartsAt && nextExpiresAt) {
+    const startMs = Date.parse(nextStartsAt);
+    const endMs = Date.parse(nextExpiresAt);
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs <= startMs) {
+      throw new ApiError(
+        400,
+        'INVALID_COUPON_DATES',
+        'Expiration date must be after start date',
+      );
+    }
+  }
+  const { expectedVersion: _ev, ...cleanPayload } = payload;
   const updated: Coupon = {
     ...existing,
-    ...payload,
+    ...cleanPayload,
     code: nextCode,
     id: existing.id,
+    version: nextVersion(existing.version),
   };
   await db.put('coupons', updated);
   await recordAuditLog(db, {
@@ -3005,6 +3206,8 @@ export async function adminUpdateCoupon(
     entityType: 'coupon',
     entityId: id,
     summary: `Updated coupon ${updated.code}`,
+    before: { code: existing.code, active: existing.active, value: existing.value },
+    after: { code: updated.code, active: updated.active, value: updated.value },
   });
   return updated;
 }
@@ -3026,46 +3229,86 @@ export async function adminDeleteCoupon(id: string): Promise<void> {
 // ---------------- ADMIN STATS ----------------
 
 export async function adminGetStats(
-  periodDays: AdminStatsPeriod = 30,
+  period: AdminStatsPeriod = 30,
 ): Promise<AdminStats> {
   await simulateNetwork(false);
   await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
-  const [orders, products, users, reviews, callbacks, settings, promoRules] =
-    await Promise.all([
-      db.getAll('orders'),
-      db.getAll('products'),
-      db.getAll('users'),
-      db.getAll('reviews'),
-      db.getAll('callbacks'),
-      getOrInitSettings(),
-      db.getAll('promoRules'),
-    ]);
+  const [
+    orders,
+    products,
+    users,
+    reviews,
+    callbacks,
+    settings,
+    promoRules,
+    categories,
+    outbox,
+    chatConversations,
+    auditLogs,
+  ] = await Promise.all([
+    db.getAll('orders'),
+    db.getAll('products'),
+    db.getAll('users'),
+    db.getAll('reviews'),
+    db.getAll('callbacks'),
+    getOrInitSettings(),
+    db.getAll('promoRules'),
+    db.getAll('categories'),
+    db.getAll('outbox'),
+    db.getAll('chatConversations'),
+    db.getAll('auditLogs'),
+  ]);
 
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
-  const periodMs = periodDays * dayMs;
-  const prevPeriodEndMs = periodMs * 2;
 
-  const currentOrders = orders.filter((o) => {
-    const age = now - new Date(o.createdAt).getTime();
-    return (
+  let rangeStartMs: number;
+  let rangeEndMs: number;
+  let spanMs: number;
+  let bucketCount: number;
+
+  if (period === 'today') {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    rangeStartMs = startOfToday.getTime();
+    rangeEndMs = now;
+    spanMs = dayMs;
+    bucketCount = 1;
+  } else if (typeof period === 'object') {
+    const parsedFrom = Date.parse(`${period.from.slice(0, 10)}T00:00:00.000Z`);
+    const parsedTo = Date.parse(`${period.to.slice(0, 10)}T23:59:59.999Z`);
+    rangeStartMs = Number.isFinite(parsedFrom) ? parsedFrom : now - 30 * dayMs;
+    rangeEndMs = Number.isFinite(parsedTo) ? Math.max(rangeStartMs + dayMs - 1, parsedTo) : now;
+    spanMs = Math.max(dayMs, rangeEndMs - rangeStartMs);
+    bucketCount = Math.max(1, Math.min(90, Math.ceil(spanMs / dayMs)));
+  } else {
+    rangeEndMs = now;
+    rangeStartMs = now - period * dayMs;
+    spanMs = period * dayMs;
+    bucketCount = period;
+  }
+
+  const prevStartMs = rangeStartMs - spanMs;
+
+  const isInRange = (iso: string, start: number, end: number) => {
+    const ms = new Date(iso).getTime();
+    return Number.isFinite(ms) && ms >= start && ms <= end;
+  };
+
+  const currentAllOrders = orders.filter((o) =>
+    isInRange(o.createdAt, rangeStartMs, rangeEndMs),
+  );
+  const currentOrders = currentAllOrders.filter(
+    (o) => o.status !== 'cancelled' && o.status !== 'returned',
+  );
+
+  const prevOrders = orders.filter(
+    (o) =>
       o.status !== 'cancelled' &&
       o.status !== 'returned' &&
-      age >= 0 &&
-      age <= periodMs
-    );
-  });
-
-  const prevOrders = orders.filter((o) => {
-    const age = now - new Date(o.createdAt).getTime();
-    return (
-      o.status !== 'cancelled' &&
-      o.status !== 'returned' &&
-      age > periodMs &&
-      age <= prevPeriodEndMs
-    );
-  });
+      isInRange(o.createdAt, prevStartMs, rangeStartMs - 1),
+  );
 
   const revenue30d = currentOrders.reduce((sum, o) => sum + o.total, 0);
   const revenue30dPrev = prevOrders.reduce((sum, o) => sum + o.total, 0);
@@ -3074,9 +3317,39 @@ export async function adminGetStats(
   const aovPrev =
     prevOrders.length > 0 ? Math.round(revenue30dPrev / prevOrders.length) : 0;
 
+  const paidOrdersRate =
+    currentOrders.length > 0
+      ? Math.round(
+          (currentOrders.filter((o) => o.paymentStatus === 'paid').length /
+            currentOrders.length) *
+            1000,
+        ) / 10
+      : 0;
+  const fulfillmentRate =
+    currentAllOrders.length > 0
+      ? Math.round(
+          (currentAllOrders.filter((o) => o.status === 'delivered').length /
+            currentAllOrders.length) *
+            1000,
+        ) / 10
+      : 0;
+  const customerOrderCounts = new Map<string, number>();
+  for (const o of currentOrders) {
+    const key = o.userId || normalizePhoneDigits(o.customer.phone);
+    if (key) customerOrderCounts.set(key, (customerOrderCounts.get(key) ?? 0) + 1);
+  }
+  const uniqueCustomerCount = customerOrderCounts.size;
+  const repeatCustomersCount = Array.from(customerOrderCounts.values()).filter(
+    (c) => c >= 2,
+  ).length;
+  const repeatCustomersRate =
+    uniqueCustomerCount > 0
+      ? Math.round((repeatCustomersCount / uniqueCustomerCount) * 1000) / 10
+      : 0;
+
   const dailyBuckets = new Map<string, { revenue: number; orders: number }>();
-  for (let d = periodDays - 1; d >= 0; d--) {
-    const day = new Date(now - d * dayMs).toISOString().slice(0, 10);
+  for (let d = bucketCount - 1; d >= 0; d--) {
+    const day = new Date(rangeEndMs - d * dayMs).toISOString().slice(0, 10);
     dailyBuckets.set(day, { revenue: 0, orders: 0 });
   }
 
@@ -3116,11 +3389,12 @@ export async function adminGetStats(
         ) / 10
       : 0;
 
-  const newUsersThisMonth = users.filter(
-    (u) => now - new Date(u.createdAt).getTime() <= periodMs,
+  const newUsersThisMonth = users.filter((u) =>
+    isInRange(u.createdAt, rangeStartMs, rangeEndMs),
   ).length;
 
   const productById = new Map(products.map((p) => [p.id, p]));
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
   const productSalesMap = new Map<
     string,
     {
@@ -3131,27 +3405,57 @@ export async function adminGetStats(
       revenue: number;
     }
   >();
+  const categorySalesMap = new Map<
+    string,
+    {
+      categoryId: string;
+      name: Category['name'];
+      unitsSold: number;
+      revenue: number;
+    }
+  >();
 
   for (const order of currentOrders) {
     for (const item of order.items) {
       const prod = productById.get(item.productId);
+      const lineRev = item.price * item.qty;
       const existing = productSalesMap.get(item.productId);
       if (existing) {
         existing.unitsSold += item.qty;
-        existing.revenue += item.price * item.qty;
+        existing.revenue += lineRev;
       } else {
         productSalesMap.set(item.productId, {
           productId: item.productId,
           name: item.name,
           sku: prod?.sku ?? item.productId,
           unitsSold: item.qty,
-          revenue: item.price * item.qty,
+          revenue: lineRev,
         });
+      }
+      if (prod?.categoryId) {
+        const cat = categoryById.get(prod.categoryId);
+        if (cat) {
+          const existingCat = categorySalesMap.get(cat.id);
+          if (existingCat) {
+            existingCat.unitsSold += item.qty;
+            existingCat.revenue += lineRev;
+          } else {
+            categorySalesMap.set(cat.id, {
+              categoryId: cat.id,
+              name: cat.name,
+              unitsSold: item.qty,
+              revenue: lineRev,
+            });
+          }
+        }
       }
     }
   }
 
   const topProducts = Array.from(productSalesMap.values())
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 5);
+  const topCategories = Array.from(categorySalesMap.values())
     .sort((a, b) => b.revenue - a.revenue)
     .slice(0, 5);
 
@@ -3163,17 +3467,32 @@ export async function adminGetStats(
     )
     .slice(0, 5);
 
+  const recentAuditLogs = [...auditLogs]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .slice(0, 8);
+
   const pendingReviews = reviews.filter((r) => r.status === 'pending').length;
   const pendingCallbacks = callbacks.filter((c) => c.status === 'pending').length;
+  const unreadChats = chatConversations.filter((c) => c.unreadByAdmin > 0).length;
+  const queuedOutbox = outbox.filter((m) => m.status === 'queued').length;
+  const failedOutbox = outbox.filter((m) => m.status === 'failed').length;
 
   return {
-    periodDays,
+    periodDays: period,
     revenue30d,
     revenue30dPrev,
     orders30d: currentOrders.length,
     orders30dPrev: prevOrders.length,
     aov,
     aovPrev,
+    conversionProxy: {
+      paidOrdersRate,
+      repeatCustomersRate,
+      fulfillmentRate,
+    },
     products: {
       total: products.length,
       active: activeProducts,
@@ -3186,10 +3505,15 @@ export async function adminGetStats(
     },
     pendingReviews,
     pendingCallbacks,
+    unreadChats,
+    queuedOutbox,
+    failedOutbox,
     avgMarginPercent,
     chart,
     topProducts,
+    topCategories,
     recentPendingOrders,
+    recentAuditLogs,
     lowStockProducts: lowStockList
       .slice(0, 8)
       .map((p) => toAdminProduct(p, now, promoRules)),

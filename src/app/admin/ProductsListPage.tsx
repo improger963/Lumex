@@ -25,7 +25,9 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminFilters } from '../../components/admin/AdminFilters';
+import { AdminPage } from '../../components/admin/AdminPage';
+import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import {
   DataTable,
@@ -71,55 +73,34 @@ import {
   useAdminImportProductsCsv,
   useAdminOrderProductIds,
   useAdminProducts,
+  useAdminRestoreProducts,
   useAdminToggleProduct,
+  useAdminValidateProductsCsv,
 } from '../../features/admin';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
-import { cn, formatAmd, getLocalized, slugify } from '../../lib/utils';
+import { cn, formatAmd, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type {
   AdminProduct,
   AdminProductSort,
+  CsvImportValidationResult,
   Locale,
   ProductPayload,
 } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
-function escapeCsvCell(val: string | number | boolean): string {
-  const s = String(val);
-  if (/[",\n]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-}
+const PRESETS_STORAGE_KEY = 'lumex_admin_product_filter_presets_v1';
 
-function parseCsvLine(line: string): string[] {
-  const cells: string[] = [];
-  let current = '';
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (inQuotes) {
-      if (ch === '"' && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        current += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      cells.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
-    }
-  }
-  cells.push(current.trim());
-  return cells;
-}
+type FilterPreset = {
+  id: string;
+  name: string;
+  search: string;
+  categoryId: string;
+  brandId: string;
+  status: string;
+  stock: string;
+};
 
 function parseSortState(sortParam: string | null): DataTableSortState | null {
   switch (sortParam) {
@@ -208,6 +189,25 @@ export function ProductsListPage() {
   const [bulkDiscountValue, setBulkDiscountValue] = useState('15');
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
+  const [csvValidationResult, setCsvValidationResult] =
+    useState<CsvImportValidationResult | null>(null);
+  const [validatingCsv, setValidatingCsv] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [savePresetOpen, setSavePresetOpen] = useState(false);
+  const [presets, setPresets] = useState<FilterPreset[]>(() => {
+    try {
+      const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as FilterPreset[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(presets));
+    } catch {}
+  }, [presets]);
 
   useEffect(() => {
     if (prevQRef.current !== qParam) {
@@ -272,12 +272,14 @@ export function ProductsListPage() {
 
   const toggleMutation = useAdminToggleProduct();
   const deleteMutation = useAdminDeleteProduct();
+  const restoreMutation = useAdminRestoreProducts();
   const duplicateMutation = useAdminDuplicateProduct();
   const bulkToggleMutation = useAdminBulkToggleProducts();
   const bulkDeleteMutation = useAdminBulkDeleteProducts();
   const bulkMarkupMutation = useAdminBulkUpdateMarkup();
   const bulkUpdateMutation = useAdminBulkUpdateProducts();
   const adjustStockMutation = useAdminAdjustStock();
+  const validateCsvMutation = useAdminValidateProductsCsv();
   const importCsvMutation = useAdminImportProductsCsv();
 
   const categoryMap = useMemo(() => {
@@ -319,9 +321,20 @@ export function ProductsListPage() {
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
+    const snapshot = [deleteTarget];
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
-      toast.success(t('admin.products.delete.deletedToast'));
+      toast.success(t('admin.products.delete.deletedToast'), {
+        duration: 5000,
+        action: {
+          label: t('admin.perfection.undo'),
+          onClick: () => {
+            void restoreMutation.mutateAsync(snapshot).then(() => {
+              toast.success(t('admin.perfection.restoredToast'));
+            });
+          },
+        },
+      });
       setDeleteTarget(null);
     } catch {
       toast.error(t('common.error'));
@@ -358,9 +371,20 @@ export function ProductsListPage() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
+    const itemsSnapshot = products.filter((p) => rowSelection[p.id]);
     try {
       await bulkDeleteMutation.mutateAsync(selectedIds);
-      toast.success(t('admin.products.bulk.deleteToast'));
+      toast.success(t('admin.products.bulk.deleteToast'), {
+        duration: 5000,
+        action: {
+          label: t('admin.perfection.undo'),
+          onClick: () => {
+            void restoreMutation.mutateAsync(itemsSnapshot).then(() => {
+              toast.success(t('admin.perfection.restoredToast'));
+            });
+          },
+        },
+      });
       setBulkDeleteOpen(false);
       setRowSelection({});
     } catch {
@@ -536,6 +560,10 @@ export function ProductsListPage() {
         });
         all.push(...nextPage.items);
       }
+      const escapeCell = (val: string | number | boolean) => {
+        const s = String(val);
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
       const headers = [
         'internalCode',
         'sku',
@@ -551,18 +579,18 @@ export function ProductsListPage() {
         'active',
       ];
       const rows = all.map((p) => [
-        escapeCsvCell(p.internalCode),
-        escapeCsvCell(p.sku),
-        escapeCsvCell(p.slug),
-        escapeCsvCell(p.name.hy),
-        escapeCsvCell(p.name.ru),
-        escapeCsvCell(p.categoryId),
-        escapeCsvCell(p.brandId),
-        escapeCsvCell(p.cost),
-        escapeCsvCell(p.markupPercent),
-        escapeCsvCell(p.price),
-        escapeCsvCell(p.stock),
-        escapeCsvCell(p.active),
+        escapeCell(p.internalCode),
+        escapeCell(p.sku),
+        escapeCell(p.slug),
+        escapeCell(p.name.hy),
+        escapeCell(p.name.ru),
+        escapeCell(p.categoryId),
+        escapeCell(p.brandId),
+        escapeCell(p.cost),
+        escapeCell(p.markupPercent),
+        escapeCell(p.price),
+        escapeCell(p.stock),
+        escapeCell(p.active),
       ]);
       const csv = `\uFEFF${[headers.join(','), ...rows.map((r) => r.join(','))].join('\n')}`;
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -580,75 +608,6 @@ export function ProductsListPage() {
     }
   };
 
-  const parsedCsv = useMemo(() => {
-    const lines = csvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length < 2) {
-      return { valid: [] as ProductPayload[], errorLines: [] as number[] };
-    }
-    const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
-    const idx = (key: string) => headers.indexOf(key.toLowerCase());
-    const fallbackCategory = categoriesQuery.data?.[0]?.id ?? '';
-    const fallbackBrand = brandsQuery.data?.[0]?.id ?? '';
-    const valid: ProductPayload[] = [];
-    const errorLines: number[] = [];
-
-    for (let i = 1; i < lines.length; i++) {
-      const cells = parseCsvLine(lines[i]);
-      const getVal = (key: string) => {
-        const colIdx = idx(key);
-        return colIdx >= 0 ? (cells[colIdx] ?? '').trim() : '';
-      };
-      const sku = getVal('sku');
-      const nameHy = getVal('name_hy') || getVal('name_ru');
-      const nameRu = getVal('name_ru') || getVal('name_hy');
-      const rawSlug = getVal('slug') || slugify(`${nameHy}-${sku}`);
-      const cost = Number(getVal('cost') || 0);
-      const markupPercent = Number(getVal('markupPercent') || 50);
-      const stock = Number(getVal('stock') || 0);
-      const catId = getVal('categoryId') || fallbackCategory;
-      const brId = getVal('brandId') || fallbackBrand;
-      const activeRaw = getVal('active').toLowerCase();
-      const active = activeRaw === '' ? true : activeRaw !== 'false' && activeRaw !== '0';
-
-      if (
-        !sku ||
-        !nameHy ||
-        !rawSlug ||
-        !catId ||
-        !brId ||
-        !Number.isFinite(cost) ||
-        cost <= 0 ||
-        !Number.isFinite(stock) ||
-        stock < 0
-      ) {
-        errorLines.push(i + 1);
-        continue;
-      }
-
-      valid.push({
-        slug: rawSlug,
-        name: { hy: nameHy, ru: nameRu },
-        description: {
-          hy: getVal('description_hy') || nameHy,
-          ru: getVal('description_ru') || nameRu,
-        },
-        cost,
-        markupPercent: Number.isFinite(markupPercent) ? markupPercent : 50,
-        categoryId: catId,
-        brandId: brId,
-        images: [],
-        specs: [{ key: { hy: 'SKU', ru: 'SKU' }, value: { hy: sku, ru: sku } }],
-        stock: Math.floor(stock),
-        sku,
-        active,
-      });
-    }
-    return { valid, errorLines };
-  }, [csvText, categoriesQuery.data, brandsQuery.data]);
-
   const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -656,10 +615,42 @@ export function ProductsListPage() {
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setCsvText(reader.result);
+        void handleRunCsvValidation(reader.result);
       }
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleRunCsvValidation = async (textToValidate: string) => {
+    const lines = textToValidate
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2) {
+      setCsvValidationResult({ validRows: [], errors: [], totalRows: 0 });
+      return;
+    }
+    const headerLine = lines[0];
+    const headers = headerLine.split(',').map((h) => h.trim().toLowerCase());
+    const rawRows: Record<string, string>[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cells = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+      const obj: Record<string, string> = {};
+      for (let h = 0; h < headers.length; h++) {
+        obj[headers[h]] = cells[h] ?? '';
+      }
+      rawRows.push(obj);
+    }
+    setValidatingCsv(true);
+    try {
+      const res = await validateCsvMutation.mutateAsync(rawRows);
+      setCsvValidationResult(res);
+    } catch {
+      toast.error(t('common.error'));
+    } finally {
+      setValidatingCsv(false);
+    }
   };
 
   const handleDownloadSampleCsv = () => {
@@ -681,12 +672,15 @@ export function ProductsListPage() {
   };
 
   const handleConfirmCsvImport = async () => {
-    if (parsedCsv.valid.length === 0) return;
+    if (!csvValidationResult || csvValidationResult.validRows.length === 0) return;
     try {
-      const created = await importCsvMutation.mutateAsync(parsedCsv.valid);
+      const created = await importCsvMutation.mutateAsync(
+        csvValidationResult.validRows,
+      );
       toast.success(t('adminExtra.csvImportSuccess', { count: created.length }));
       setCsvImportOpen(false);
       setCsvText('');
+      setCsvValidationResult(null);
     } catch {
       toast.error(t('common.error'));
     }
@@ -714,7 +708,7 @@ export function ProductsListPage() {
       {
         id: 'internalCode',
         header: t('admin.products.columns.code'),
-        meta: { sortKey: 'internalCode', align: 'left' },
+        meta: { sortKey: 'internalCode', align: 'left', sticky: true },
         cell: ({ row }) => {
           const code = row.original.internalCode;
           return (
@@ -1073,9 +1067,13 @@ export function ProductsListPage() {
     [lang, t, categoryMap, brandMap, navigate, toggleMutation.isPending, toggleMutation.variables, editingCell],
   );
 
-  const hasFilters = Boolean(
-    qParam || categoryId || brandId || statusParam !== 'all' || stockParam !== 'all',
-  );
+  const activeFiltersCount = [
+    qParam,
+    categoryId,
+    brandId,
+    statusParam !== 'all' ? statusParam : '',
+    stockParam !== 'all' ? stockParam : '',
+  ].filter(Boolean).length;
 
   if (productsQuery.isError) {
     return <ErrorState onRetry={() => void productsQuery.refetch()} />;
@@ -1086,626 +1084,768 @@ export function ProductsListPage() {
   );
 
   return (
-    <div className="space-y-4 pb-20">
-      <AdminPageHeader
-        title={t('admin.products.title')}
-        subtitle={
-          productsQuery.data
-            ? t('admin.products.subtitleCount', { count: productsQuery.data.total })
-            : t('admin.products.subtitle')
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleExportCsv()}
+    <AdminPage
+      title={t('admin.products.title')}
+      subtitle={
+        productsQuery.data
+          ? t('admin.products.subtitleCount', { count: productsQuery.data.total })
+          : t('admin.products.subtitle')
+      }
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleExportCsv()}
+          >
+            <Download className="size-4" />
+            <span className="hidden sm:inline">{t('adminExtra.csvExport')}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setCsvImportOpen(true)}
+          >
+            <Upload className="size-4" />
+            <span className="hidden sm:inline">{t('adminExtra.csvImport')}</span>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button type="button" variant="secondary" size="sm" />
+              }
             >
-              <Download className="size-4" />
-              <span className="hidden sm:inline">{t('adminExtra.csvExport')}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setCsvImportOpen(true)}
-            >
-              <Upload className="size-4" />
-              <span className="hidden sm:inline">{t('adminExtra.csvImport')}</span>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button type="button" variant="secondary" size="sm" />
+              <Columns3 className="size-4" />
+              <span className="hidden sm:inline">
+                {t('admin.products.columns.visibility')}
+              </span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuLabel>
+                {t('admin.products.columns.visibility')}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={columnVisibility.cost !== false}
+                onCheckedChange={(checked) =>
+                  setColumnVisibility((prev) => ({
+                    ...prev,
+                    cost: Boolean(checked),
+                  }))
                 }
               >
-                <Columns3 className="size-4" />
-                <span className="hidden sm:inline">
-                  {t('admin.products.columns.visibility')}
-                </span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuLabel>
-                  {t('admin.products.columns.visibility')}
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem
-                  checked={columnVisibility.cost !== false}
-                  onCheckedChange={(checked) =>
-                    setColumnVisibility((prev) => ({
-                      ...prev,
-                      cost: Boolean(checked),
-                    }))
-                  }
-                >
-                  {t('admin.products.columns.cost')}
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  checked={columnVisibility.margin !== false}
-                  onCheckedChange={(checked) =>
-                    setColumnVisibility((prev) => ({
-                      ...prev,
-                      margin: Boolean(checked),
-                    }))
-                  }
-                >
-                  {t('admin.products.columns.margin')}
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                {t('admin.products.columns.cost')}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={columnVisibility.margin !== false}
+                onCheckedChange={(checked) =>
+                  setColumnVisibility((prev) => ({
+                    ...prev,
+                    margin: Boolean(checked),
+                  }))
+                }
+              >
+                {t('admin.products.columns.margin')}
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-            <Button
-              size="sm"
-              nativeButton={false}
-              render={<Link to="/admin/products/new" />}
-            >
-              <Plus className="size-4" />
-              <span>{t('admin.products.add')}</span>
-            </Button>
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-1 gap-2.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="relative lg:col-span-4">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
-          <Input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t('admin.products.searchPlaceholder')}
-            className="h-10 pl-10"
-          />
-        </div>
-
-        <select
-          value={categoryId}
-          onChange={(e) => updateParam('categoryId', e.target.value)}
-          aria-label={t('admin.products.filters.category')}
-          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
-        >
-          <option value="">{t('admin.products.filters.category')}</option>
-          {(categoriesQuery.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.parentId ? `— ${getLocalized(c.name, lang)}` : getLocalized(c.name, lang)}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={brandId}
-          onChange={(e) => updateParam('brandId', e.target.value)}
-          aria-label={t('admin.products.filters.brand')}
-          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
-        >
-          <option value="">{t('admin.products.filters.brand')}</option>
-          {(brandsQuery.data ?? []).map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusParam}
-          onChange={(e) => updateParam('status', e.target.value)}
-          aria-label={t('admin.products.filters.status')}
-          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
-        >
-          <option value="all">
-            {t('admin.products.filters.status')}: {t('admin.common.all')}
-          </option>
-          <option value="active">{t('admin.common.active')}</option>
-          <option value="inactive">{t('admin.common.inactive')}</option>
-        </select>
-
-        <div className="flex gap-2 lg:col-span-2">
-          <select
-            value={stockParam}
-            onChange={(e) => updateParam('stock', e.target.value)}
-            aria-label={t('admin.products.filters.stock')}
-            className="h-10 min-w-0 flex-1 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+          <Button
+            size="sm"
+            nativeButton={false}
+            render={<Link to="/admin/products/new" />}
           >
-            <option value="all">{t('admin.products.filters.stockAll')}</option>
-            <option value="low">{t('admin.products.filters.stockLow')}</option>
-            <option value="out">{t('admin.products.filters.stockOut')}</option>
-          </select>
-
-          {hasFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={resetFilters}
-              title={t('admin.common.reset')}
-              aria-label={t('admin.common.reset')}
-            >
-              <X className="size-4" />
-            </Button>
-          )}
+            <Plus className="size-4" />
+            <span>{t('admin.products.add')}</span>
+          </Button>
         </div>
-      </div>
-
-      <DataTable
-        data={products}
-        columns={columns}
-        getRowId={(row) => row.id}
-        isLoading={productsQuery.isLoading}
-        rowSelection={rowSelection}
-        onRowSelectionChange={setRowSelection}
-        columnVisibility={columnVisibility}
-        onColumnVisibilityChange={setColumnVisibility}
-        sort={parseSortState(sortParam)}
-        onSortChange={(next) => updateParam('sort', toApiSort(next), false)}
-        virtualize={products.length > 25}
-        maxHeightClassName="max-h-[680px]"
-        renderMobileCard={(prod, { isSelected, onToggleSelect }) => {
-          const hasDiscount =
-            typeof prod.originalPrice === 'number' && prod.originalPrice > prod.price;
-          return (
-            <div className="space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  {onToggleSelect && (
-                    <Checkbox
-                      checked={isSelected}
-                      onCheckedChange={() => onToggleSelect()}
-                      aria-label={getLocalized(prod.name, lang)}
-                    />
-                  )}
-                  <div className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
-                    <LumexImage
-                      src={prod.images[0] ?? ''}
-                      alt={getLocalized(prod.name, lang)}
-                      className="size-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <Link
-                      to={`/admin/products/${prod.id}/edit`}
-                      className="font-medium text-ink hover:text-emerald-700"
-                    >
-                      <p className="line-clamp-1">{getLocalized(prod.name, lang)}</p>
-                    </Link>
-                    <div className="flex items-center gap-2 font-mono text-caption text-ink-muted">
-                      <span>#{prod.internalCode}</span>
-                      <span>·</span>
-                      <span>{prod.sku}</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => navigate(`/admin/products/${prod.id}/edit`)}
-                    aria-label={t('admin.common.edit')}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2 text-small">
-                <div>
-                  <span className="font-sans font-bold text-ink tabular-nums">
-                    {formatAmd(prod.price)}
-                  </span>
-                  {hasDiscount && (
-                    <span className="ml-2 font-sans text-caption text-ink-muted line-through tabular-nums">
-                      {formatAmd(prod.originalPrice!)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <StockBadge stock={prod.stock} />
-                  <Switch
-                    checked={prod.active}
-                    onCheckedChange={() => void handleToggle(prod)}
-                    aria-label={t('admin.products.columns.status')}
-                  />
-                </div>
-              </div>
+      }
+    >
+      <div className="space-y-4 pb-20">
+        <AdminFilters
+          activeCount={activeFiltersCount}
+          onReset={resetFilters}
+          search={
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t('admin.products.searchPlaceholder')}
+                className="h-10 pl-10"
+              />
             </div>
-          );
-        }}
-        emptyState={
-          <EmptyStateAdmin
-            title={
-              hasFilters
-                ? t('admin.common.noResults')
-                : t('admin.products.empty')
-            }
-            description={
-              hasFilters
-                ? t('admin.common.noResultsDesc')
-                : t('admin.products.emptyDesc')
-            }
-            action={
-              hasFilters ? (
-                <Button variant="secondary" size="sm" onClick={resetFilters}>
-                  {t('admin.common.reset')}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  nativeButton={false}
-                  render={<Link to="/admin/products/new" />}
-                >
-                  <Plus className="size-4" />
-                  <span>{t('admin.products.addFirst')}</span>
-                </Button>
-              )
-            }
-          />
-        }
-      />
-
-      {productsQuery.data && (
-        <TablePagination
-          page={productsQuery.data.page}
-          pageSize={productsQuery.data.pageSize}
-          total={productsQuery.data.total}
-          totalPages={productsQuery.data.totalPages}
-          pageSizeOptions={[20, 50, 100]}
-          onPageChange={(p) => updateParam('page', String(p), false)}
-          onPageSizeChange={(ps) => {
-            const next = new URLSearchParams(searchParams);
-            next.set('pageSize', String(ps));
-            next.set('page', '1');
-            setSearchParams(next);
-          }}
-        />
-      )}
-
-      {selectedIds.length > 0 && (
-        <div
-          aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 rounded-card border border-border-strong bg-surface/95 px-4 py-3 text-ink shadow-3 backdrop-blur-md lg:left-[268px]"
-        >
-          <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-700">
-            {t('admin.common.selected', { count: selectedIds.length })}
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => void handleBulkDuplicate()}
-              disabled={duplicateMutation.isPending}
-            >
-              <Copy className="size-3.5" aria-hidden="true" />
-              <span>{t('adminExtra.bulkDuplicate')}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setBulkCategoryId(categoriesQuery.data?.[0]?.id ?? '');
-                setBulkCategoryOpen(true);
-              }}
-            >
-              <FolderTree className="size-3.5" aria-hidden="true" />
-              <span>{t('adminExtra.bulkChangeCategory')}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setBulkBrandId(brandsQuery.data?.[0]?.id ?? '');
-                setBulkBrandOpen(true);
-              }}
-            >
-              <Tag className="size-3.5" aria-hidden="true" />
-              <span>{t('adminExtra.bulkChangeBrand')}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => setBulkDiscountOpen(true)}
-            >
-              <Sparkles className="size-3.5" aria-hidden="true" />
-              <span>{t('adminExtra.bulkApplyDiscount')}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setBulkMarkupError(null);
-                setBulkMarkupOpen(true);
-              }}
-              disabled={bulkMarkupMutation.isPending}
-            >
-              <Percent className="size-3.5" aria-hidden="true" />
-              <span>{t('admin.products.bulk.changeMarkup')}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="default"
-              onClick={() => void handleBulkToggle(true)}
-              disabled={bulkToggleMutation.isPending}
-            >
-              {t('admin.products.bulk.activate')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => void handleBulkToggle(false)}
-              disabled={bulkToggleMutation.isPending}
-            >
-              {t('admin.products.bulk.deactivate')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              onClick={() => setBulkDeleteOpen(true)}
-            >
-              {t('admin.products.bulk.delete')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setRowSelection({})}
-            >
-              {t('admin.common.clearSelection')}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-        title={t('admin.products.delete.title')}
-        description={
-          deleteTarget ? (
-            <div className="space-y-2">
-              <p>
-                {t('admin.products.delete.desc', {
-                  name: getLocalized(deleteTarget.name, lang),
-                })}
-              </p>
-              {deleteTargetUsedInOrders && (
-                <p className="rounded-control border border-status-warning/30 bg-status-warning-soft p-3 text-caption font-medium text-ink">
-                  {t('admin.products.delete.usedInOrdersWarning')}
-                </p>
-              )}
-            </div>
-          ) : null
-        }
-        variant="destructive"
-        confirmLabel={t('admin.common.delete')}
-        loading={deleteMutation.isPending || toggleMutation.isPending}
-        onConfirm={() => void handleConfirmDelete()}
-        secondaryAction={
-          deleteTargetUsedInOrders && deleteTarget?.active
-            ? {
-                label: t('admin.products.delete.deactivateInstead'),
-                onClick: () => void handleDeactivateInstead(),
-              }
-            : undefined
-        }
-      />
-
-      <ConfirmDialog
-        open={bulkDeleteOpen}
-        onOpenChange={setBulkDeleteOpen}
-        title={t('admin.products.bulk.confirmDeleteTitle')}
-        description={t('admin.products.bulk.confirmDeleteDesc')}
-        variant="destructive"
-        confirmLabel={t('admin.common.delete')}
-        loading={bulkDeleteMutation.isPending}
-        onConfirm={() => void handleBulkDelete()}
-      />
-
-      <Dialog open={bulkMarkupOpen} onOpenChange={setBulkMarkupOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <form noValidate onSubmit={handleBulkMarkupSubmit} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>{t('admin.products.bulk.changeMarkup')}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="bulk-markup-input">
-                {t('admin.products.pricing.markup')}
-              </Label>
-              <div className="relative">
-                <Input
-                  id="bulk-markup-input"
-                  type="number"
-                  min={0}
-                  max={500}
-                  step="0.1"
-                  value={bulkMarkupInput}
-                  onChange={(e) => {
-                    setBulkMarkupInput(e.target.value);
-                    if (bulkMarkupError) setBulkMarkupError(null);
-                  }}
-                  className="pr-8 font-mono"
-                />
-                <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                  %
-                </span>
-              </div>
-              <p className="text-caption text-ink-muted">
-                {t('admin.products.pricing.markupHint')}
-              </p>
-              {bulkMarkupError && (
-                <p className="text-small text-status-danger" role="alert">
-                  {bulkMarkupError}
-                </p>
-              )}
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setBulkMarkupOpen(false)}
-                disabled={bulkMarkupMutation.isPending}
-              >
-                {t('admin.common.cancel')}
-              </Button>
-              <Button type="submit" disabled={bulkMarkupMutation.isPending}>
-                {bulkMarkupMutation.isPending && <SparkSpinner size={16} />}
-                <span>{t('admin.common.apply')}</span>
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={bulkCategoryOpen} onOpenChange={setBulkCategoryOpen}>
-        <DialogContent>
-          <form onSubmit={handleBulkCategorySubmit} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>{t('adminExtra.bulkChangeCategory')}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="bulk-category-select">
-                {t('adminExtra.selectCategoryPrompt')}
-              </Label>
+          }
+          filters={
+            <>
               <select
-                id="bulk-category-select"
-                value={bulkCategoryId}
-                onChange={(e) => setBulkCategoryId(e.target.value)}
-                className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                value={categoryId}
+                onChange={(e) => updateParam('categoryId', e.target.value)}
+                aria-label={t('admin.products.filters.category')}
+                className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
+                <option value="">{t('admin.products.filters.category')}</option>
                 {(categoriesQuery.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.parentId
-                      ? `— ${getLocalized(c.name, lang)}`
-                      : getLocalized(c.name, lang)}
+                    {c.parentId ? `— ${getLocalized(c.name, lang)}` : getLocalized(c.name, lang)}
                   </option>
                 ))}
               </select>
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setBulkCategoryOpen(false)}
-              >
-                {t('admin.common.cancel')}
-              </Button>
-              <Button type="submit" disabled={bulkUpdateMutation.isPending}>
-                {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
-                <span>{t('admin.common.apply')}</span>
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
-      <Dialog open={bulkBrandOpen} onOpenChange={setBulkBrandOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <form onSubmit={handleBulkBrandSubmit} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>{t('adminExtra.bulkChangeBrand')}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="bulk-brand-select">
-                {t('adminExtra.selectBrandPrompt')}
-              </Label>
               <select
-                id="bulk-brand-select"
-                value={bulkBrandId}
-                onChange={(e) => setBulkBrandId(e.target.value)}
-                className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                value={brandId}
+                onChange={(e) => updateParam('brandId', e.target.value)}
+                aria-label={t('admin.products.filters.brand')}
+                className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
+                <option value="">{t('admin.products.filters.brand')}</option>
                 {(brandsQuery.data ?? []).map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
                   </option>
                 ))}
               </select>
-            </div>
-            <DialogFooter>
+
+              <select
+                value={statusParam}
+                onChange={(e) => updateParam('status', e.target.value)}
+                aria-label={t('admin.products.filters.status')}
+                className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+              >
+                <option value="all">
+                  {t('admin.products.filters.status')}: {t('admin.common.all')}
+                </option>
+                <option value="active">{t('admin.common.active')}</option>
+                <option value="inactive">{t('admin.common.inactive')}</option>
+              </select>
+
+              <select
+                value={stockParam}
+                onChange={(e) => updateParam('stock', e.target.value)}
+                aria-label={t('admin.products.filters.stock')}
+                className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+              >
+                <option value="all">{t('admin.products.filters.stockAll')}</option>
+                <option value="low">{t('admin.products.filters.stockLow')}</option>
+                <option value="out">{t('admin.products.filters.stockOut')}</option>
+              </select>
+            </>
+          }
+          actions={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setSavePresetOpen(true)}
+            >
+              <span>{t('admin.perfection.savePreset')}</span>
+            </Button>
+          }
+        />
+
+        {presets.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-caption font-semibold text-ink-muted">
+              {t('admin.perfection.savedPresets')}:
+            </span>
+            {presets.map((preset) => (
+              <div
+                key={preset.id}
+                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-caption text-ink shadow-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput(preset.search);
+                    const next = new URLSearchParams();
+                    if (preset.search) next.set('q', preset.search);
+                    if (preset.categoryId) next.set('categoryId', preset.categoryId);
+                    if (preset.brandId) next.set('brandId', preset.brandId);
+                    if (preset.status && preset.status !== 'all')
+                      next.set('status', preset.status);
+                    if (preset.stock && preset.stock !== 'all')
+                      next.set('stock', preset.stock);
+                    setSearchParams(next);
+                  }}
+                  className="font-medium hover:text-emerald-700"
+                >
+                  {preset.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPresets((prev) => prev.filter((p) => p.id !== preset.id))
+                  }
+                  className="text-ink-muted hover:text-status-danger"
+                  aria-label="Delete preset"
+                >
+                  <X className="size-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <AdminTable
+          data={products}
+          columns={columns}
+          getRowId={(row) => row.id}
+          isLoading={productsQuery.isLoading}
+          rowSelection={rowSelection}
+          onRowSelectionChange={setRowSelection}
+          columnVisibility={columnVisibility}
+          onColumnVisibilityChange={setColumnVisibility}
+          sort={parseSortState(sortParam)}
+          onSortChange={(next) => updateParam('sort', toApiSort(next), false)}
+          virtualize={products.length > 25}
+          maxHeightClassName="max-h-[680px]"
+          renderMobileCard={(prod, { isSelected, onToggleSelect }) => {
+            const hasDiscount =
+              typeof prod.originalPrice === 'number' && prod.originalPrice > prod.price;
+            return (
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    {onToggleSelect && (
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => onToggleSelect()}
+                        aria-label={getLocalized(prod.name, lang)}
+                      />
+                    )}
+                    <div className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                      <LumexImage
+                        src={prod.images[0] ?? ''}
+                        alt={getLocalized(prod.name, lang)}
+                        className="size-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <Link
+                        to={`/admin/products/${prod.id}/edit`}
+                        className="font-medium text-ink hover:text-emerald-700"
+                      >
+                        <p className="line-clamp-1">{getLocalized(prod.name, lang)}</p>
+                      </Link>
+                      <div className="flex items-center gap-2 font-mono text-caption text-ink-muted">
+                        <span>#{prod.internalCode}</span>
+                        <span>·</span>
+                        <span>{prod.sku}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => navigate(`/admin/products/${prod.id}/edit`)}
+                      aria-label={t('admin.common.edit')}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2 text-small">
+                  <div>
+                    <span className="font-sans font-bold text-ink tabular-nums">
+                      {formatAmd(prod.price)}
+                    </span>
+                    {hasDiscount && (
+                      <span className="ml-2 font-sans text-caption text-ink-muted line-through tabular-nums">
+                        {formatAmd(prod.originalPrice!)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StockBadge stock={prod.stock} />
+                    <Switch
+                      checked={prod.active}
+                      onCheckedChange={() => void handleToggle(prod)}
+                      aria-label={t('admin.products.columns.status')}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          }}
+          emptyState={
+            <EmptyStateAdmin
+              title={
+                activeFiltersCount > 0
+                  ? t('admin.common.noResults')
+                  : t('admin.products.empty')
+              }
+              description={
+                activeFiltersCount > 0
+                  ? t('admin.common.noResultsDesc')
+                  : t('admin.products.emptyDesc')
+              }
+              action={
+                activeFiltersCount > 0 ? (
+                  <Button variant="secondary" size="sm" onClick={resetFilters}>
+                    {t('admin.common.reset')}
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    nativeButton={false}
+                    render={<Link to="/admin/products/new" />}
+                  >
+                    <Plus className="size-4" />
+                    <span>{t('admin.products.addFirst')}</span>
+                  </Button>
+                )
+              }
+            />
+          }
+          pagination={
+            productsQuery.data
+              ? {
+                  page: productsQuery.data.page,
+                  pageSize: productsQuery.data.pageSize,
+                  total: productsQuery.data.total,
+                  totalPages: productsQuery.data.totalPages,
+                  pageSizeOptions: [20, 50, 100],
+                  onPageChange: (p) => updateParam('page', String(p), false),
+                  onPageSizeChange: (ps) => {
+                    const next = new URLSearchParams(searchParams);
+                    next.set('pageSize', String(ps));
+                    next.set('page', '1');
+                    setSearchParams(next);
+                  },
+                }
+              : undefined
+          }
+        />
+
+        {selectedIds.length > 0 && (
+          <div
+            aria-live="polite"
+            className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 rounded-card border border-border-strong bg-surface/95 px-4 py-3 text-ink shadow-3 backdrop-blur-md lg:left-[268px]"
+          >
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-700">
+              {t('admin.common.selected', { count: selectedIds.length })}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
+                size="sm"
                 variant="secondary"
-                onClick={() => setBulkBrandOpen(false)}
+                onClick={() => void handleBulkDuplicate()}
+                disabled={duplicateMutation.isPending}
               >
-                {t('admin.common.cancel')}
+                <Copy className="size-3.5" aria-hidden="true" />
+                <span>{t('adminExtra.bulkDuplicate')}</span>
               </Button>
-              <Button type="submit" disabled={bulkUpdateMutation.isPending}>
-                {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
-                <span>{t('admin.common.apply')}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setBulkCategoryId(categoriesQuery.data?.[0]?.id ?? '');
+                  setBulkCategoryOpen(true);
+                }}
+              >
+                <FolderTree className="size-3.5" aria-hidden="true" />
+                <span>{t('adminExtra.bulkChangeCategory')}</span>
               </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setBulkBrandId(brandsQuery.data?.[0]?.id ?? '');
+                  setBulkBrandOpen(true);
+                }}
+              >
+                <Tag className="size-3.5" aria-hidden="true" />
+                <span>{t('adminExtra.bulkChangeBrand')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setBulkDiscountOpen(true)}
+              >
+                <Sparkles className="size-3.5" aria-hidden="true" />
+                <span>{t('adminExtra.bulkApplyDiscount')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setBulkMarkupError(null);
+                  setBulkMarkupOpen(true);
+                }}
+                disabled={bulkMarkupMutation.isPending}
+              >
+                <Percent className="size-3.5" aria-hidden="true" />
+                <span>{t('admin.products.bulk.changeMarkup')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="default"
+                onClick={() => void handleBulkToggle(true)}
+                disabled={bulkToggleMutation.isPending}
+              >
+                {t('admin.products.bulk.activate')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => void handleBulkToggle(false)}
+                disabled={bulkToggleMutation.isPending}
+              >
+                {t('admin.products.bulk.deactivate')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                onClick={() => setBulkDeleteOpen(true)}
+              >
+                {t('admin.products.bulk.delete')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setRowSelection({})}
+              >
+                {t('admin.common.clearSelection')}
+              </Button>
+            </div>
+          </div>
+        )}
 
-      <Dialog open={bulkDiscountOpen} onOpenChange={setBulkDiscountOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <form onSubmit={handleBulkDiscountSubmit} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>{t('adminExtra.bulkApplyDiscount')}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="bulk-discount-type">
-                  {t('adminExtra.discountTypeLabel')}
+        <ConfirmDialog
+          open={Boolean(deleteTarget)}
+          onOpenChange={(open) => {
+            if (!open) setDeleteTarget(null);
+          }}
+          title={t('admin.products.delete.title')}
+          description={
+            deleteTarget ? (
+              <div className="space-y-2">
+                <p>
+                  {t('admin.products.delete.desc', {
+                    name: getLocalized(deleteTarget.name, lang),
+                  })}
+                </p>
+                {deleteTargetUsedInOrders && (
+                  <p className="rounded-control border border-status-warning/30 bg-status-warning-soft p-3 text-caption font-medium text-ink">
+                    {t('admin.products.delete.usedInOrdersWarning')}
+                  </p>
+                )}
+              </div>
+            ) : null
+          }
+          variant="destructive"
+          confirmLabel={t('admin.common.delete')}
+          loading={deleteMutation.isPending || toggleMutation.isPending}
+          onConfirm={() => void handleConfirmDelete()}
+          secondaryAction={
+            deleteTargetUsedInOrders && deleteTarget?.active
+              ? {
+                  label: t('admin.products.delete.deactivateInstead'),
+                  onClick: () => void handleDeactivateInstead(),
+                }
+              : undefined
+          }
+        />
+
+        <ConfirmDialog
+          open={bulkDeleteOpen}
+          onOpenChange={setBulkDeleteOpen}
+          title={t('admin.products.bulk.confirmDeleteTitle')}
+          description={t('admin.products.bulk.confirmDeleteDesc')}
+          variant="destructive"
+          confirmLabel={t('admin.common.delete')}
+          loading={bulkDeleteMutation.isPending}
+          onConfirm={() => void handleBulkDelete()}
+        />
+
+        <Dialog open={bulkMarkupOpen} onOpenChange={setBulkMarkupOpen}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
+            <form noValidate onSubmit={handleBulkMarkupSubmit} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>{t('admin.products.bulk.changeMarkup')}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-2">
+                <Label htmlFor="bulk-markup-input">
+                  {t('admin.products.pricing.markup')}
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="bulk-markup-input"
+                    type="number"
+                    min={0}
+                    max={500}
+                    step="0.1"
+                    value={bulkMarkupInput}
+                    onChange={(e) => {
+                      setBulkMarkupInput(e.target.value);
+                      if (bulkMarkupError) setBulkMarkupError(null);
+                    }}
+                    className="pr-8 font-mono"
+                  />
+                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                    %
+                  </span>
+                </div>
+                <p className="text-caption text-ink-muted">
+                  {t('admin.products.pricing.markupHint')}
+                </p>
+                {bulkMarkupError && (
+                  <p className="text-small text-status-danger" role="alert">
+                    {bulkMarkupError}
+                  </p>
+                )}
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setBulkMarkupOpen(false)}
+                  disabled={bulkMarkupMutation.isPending}
+                >
+                  {t('admin.common.cancel')}
+                </Button>
+                <Button type="submit" disabled={bulkMarkupMutation.isPending}>
+                  {bulkMarkupMutation.isPending && <SparkSpinner size={16} />}
+                  <span>{t('admin.common.apply')}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={bulkCategoryOpen} onOpenChange={setBulkCategoryOpen}>
+          <DialogContent>
+            <form onSubmit={handleBulkCategorySubmit} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>{t('adminExtra.bulkChangeCategory')}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-2">
+                <Label htmlFor="bulk-category-select">
+                  {t('adminExtra.selectCategoryPrompt')}
                 </Label>
                 <select
-                  id="bulk-discount-type"
-                  value={bulkDiscountType}
-                  onChange={(e) =>
-                    setBulkDiscountType(
-                      e.target.value as 'percent' | 'fixed' | 'none',
-                    )
-                  }
+                  id="bulk-category-select"
+                  value={bulkCategoryId}
+                  onChange={(e) => setBulkCategoryId(e.target.value)}
                   className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
-                  <option value="percent">{t('discount.percent')}</option>
-                  <option value="fixed">{t('discount.fixed')}</option>
-                  <option value="none">{t('discount.none')}</option>
+                  {(categoriesQuery.data ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.parentId
+                        ? `— ${getLocalized(c.name, lang)}`
+                        : getLocalized(c.name, lang)}
+                    </option>
+                  ))}
                 </select>
               </div>
-              {bulkDiscountType !== 'none' && (
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setBulkCategoryOpen(false)}
+                >
+                  {t('admin.common.cancel')}
+                </Button>
+                <Button type="submit" disabled={bulkUpdateMutation.isPending}>
+                  {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                  <span>{t('admin.common.apply')}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={bulkBrandOpen} onOpenChange={setBulkBrandOpen}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
+            <form onSubmit={handleBulkBrandSubmit} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>{t('adminExtra.bulkChangeBrand')}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-2">
+                <Label htmlFor="bulk-brand-select">
+                  {t('adminExtra.selectBrandPrompt')}
+                </Label>
+                <select
+                  id="bulk-brand-select"
+                  value={bulkBrandId}
+                  onChange={(e) => setBulkBrandId(e.target.value)}
+                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                >
+                  {(brandsQuery.data ?? []).map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setBulkBrandOpen(false)}
+                >
+                  {t('admin.common.cancel')}
+                </Button>
+                <Button type="submit" disabled={bulkUpdateMutation.isPending}>
+                  {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                  <span>{t('admin.common.apply')}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={bulkDiscountOpen} onOpenChange={setBulkDiscountOpen}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
+            <form onSubmit={handleBulkDiscountSubmit} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>{t('adminExtra.bulkApplyDiscount')}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-3">
                 <div className="space-y-1">
-                  <Label htmlFor="bulk-discount-value">
-                    {t('adminExtra.discountValueLabel')}
+                  <Label htmlFor="bulk-discount-type">
+                    {t('adminExtra.discountTypeLabel')}
                   </Label>
-                  <Input
-                    id="bulk-discount-value"
-                    type="number"
-                    min={1}
-                    max={bulkDiscountType === 'percent' ? 100 : undefined}
-                    value={bulkDiscountValue}
-                    onChange={(e) => setBulkDiscountValue(e.target.value)}
-                    className="font-sans tabular-nums"
+                  <select
+                    id="bulk-discount-type"
+                    value={bulkDiscountType}
+                    onChange={(e) =>
+                      setBulkDiscountType(
+                        e.target.value as 'percent' | 'fixed' | 'none',
+                      )
+                    }
+                    className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  >
+                    <option value="percent">{t('discount.percent')}</option>
+                    <option value="fixed">{t('discount.fixed')}</option>
+                    <option value="none">{t('discount.none')}</option>
+                  </select>
+                </div>
+                {bulkDiscountType !== 'none' && (
+                  <div className="space-y-1">
+                    <Label htmlFor="bulk-discount-value">
+                      {t('adminExtra.discountValueLabel')}
+                    </Label>
+                    <Input
+                      id="bulk-discount-value"
+                      type="number"
+                      min={1}
+                      max={bulkDiscountType === 'percent' ? 100 : undefined}
+                      value={bulkDiscountValue}
+                      onChange={(e) => setBulkDiscountValue(e.target.value)}
+                      className="font-sans tabular-nums"
+                    />
+                  </div>
+                )}
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setBulkDiscountOpen(false)}
+                >
+                  {t('admin.common.cancel')}
+                </Button>
+                <Button type="submit" disabled={bulkUpdateMutation.isPending}>
+                  {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                  <span>{t('admin.common.apply')}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={csvImportOpen} onOpenChange={setCsvImportOpen}>
+          <DialogContent fullScreenMobile className="sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>{t('adminExtra.csvImportTitle')}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <p className="text-caption text-ink-muted">
+                {t('adminExtra.csvImportHint')}
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-emerald-600">
+                  <Upload className="size-4 text-emerald-700" />
+                  <span>{t('adminExtra.csvImportPaste')}</span>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleCsvFileUpload}
+                    className="sr-only"
                   />
+                </label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDownloadSampleCsv}
+                >
+                  <Download className="size-3.5" />
+                  <span>{t('adminExtra.csvDownloadSample')}</span>
+                </Button>
+              </div>
+              <Textarea
+                rows={6}
+                value={csvText}
+                onChange={(e) => {
+                  setCsvText(e.target.value);
+                  void handleRunCsvValidation(e.target.value);
+                }}
+                placeholder={t('adminExtra.csvImportPlaceholder')}
+                className="font-mono text-caption"
+              />
+
+              {validatingCsv && (
+                <div className="flex items-center gap-2 text-small text-ink-muted">
+                  <SparkSpinner size={16} />
+                  <span>{t('admin.common.loading')}</span>
+                </div>
+              )}
+
+              {csvValidationResult && (
+                <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-3.5 text-small">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
+                    <span className="text-emerald-800">
+                      {t('admin.perfection.csvValidCount', {
+                        count: csvValidationResult.validRows.length,
+                      })}
+                    </span>
+                    {csvValidationResult.errors.length > 0 && (
+                      <span className="text-status-danger">
+                        {t('admin.perfection.csvErrorCount', {
+                          count: csvValidationResult.errors.length,
+                        })}
+                      </span>
+                    )}
+                  </div>
+
+                  {csvValidationResult.errors.length > 0 && (
+                    <div className="max-h-40 overflow-y-auto space-y-1.5 pt-1 font-mono text-caption">
+                      {csvValidationResult.errors.map((err, idx) => (
+                        <div key={idx} className="flex items-center justify-between rounded bg-surface p-2 text-status-danger">
+                          <span>
+                            Row {err.rowNumber} {err.sku ? `(${err.sku})` : ''}
+                          </span>
+                          <span className="font-sans">{t(err.messageKey)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1713,86 +1853,73 @@ export function ProductsListPage() {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setBulkDiscountOpen(false)}
+                onClick={() => setCsvImportOpen(false)}
               >
                 {t('admin.common.cancel')}
               </Button>
-              <Button type="submit" disabled={bulkUpdateMutation.isPending}>
-                {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
-                <span>{t('admin.common.apply')}</span>
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={csvImportOpen} onOpenChange={setCsvImportOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t('adminExtra.csvImportTitle')}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <p className="text-caption text-ink-muted">
-              {t('adminExtra.csvImportHint')}
-            </p>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-emerald-600">
-                <Upload className="size-4 text-emerald-700" />
-                <span>{t('adminExtra.csvImportPaste')}</span>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={handleCsvFileUpload}
-                  className="sr-only"
-                />
-              </label>
               <Button
                 type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleDownloadSampleCsv}
+                disabled={
+                  !csvValidationResult ||
+                  csvValidationResult.validRows.length === 0 ||
+                  importCsvMutation.isPending
+                }
+                onClick={() => void handleConfirmCsvImport()}
               >
-                <Download className="size-3.5" />
-                <span>{t('adminExtra.csvDownloadSample')}</span>
+                {importCsvMutation.isPending && <SparkSpinner size={16} />}
+                <span>{t('adminExtra.csvImportConfirm')}</span>
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={savePresetOpen} onOpenChange={setSavePresetOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{t('admin.perfection.savePresetTitle')}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              <Label htmlFor="preset-name">{t('admin.perfection.presetNameLabel')}</Label>
+              <Input
+                id="preset-name"
+                value={presetNameInput}
+                onChange={(e) => setPresetNameInput(e.target.value)}
+                placeholder="e.g. Active Low Stock"
+              />
             </div>
-            <Textarea
-              rows={7}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder={t('adminExtra.csvImportPlaceholder')}
-              className="font-mono text-caption"
-            />
-            {csvText.trim() && (
-              <p className="text-caption font-medium text-ink">
-                {t('adminExtra.csvImportPreview', {
-                  valid: parsedCsv.valid.length,
-                  errors: parsedCsv.errorLines.length,
-                })}
-              </p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setCsvImportOpen(false)}
-            >
-              {t('admin.common.cancel')}
-            </Button>
-            <Button
-              type="button"
-              disabled={
-                parsedCsv.valid.length === 0 || importCsvMutation.isPending
-              }
-              onClick={() => void handleConfirmCsvImport()}
-            >
-              {importCsvMutation.isPending && <SparkSpinner size={16} />}
-              <span>{t('adminExtra.csvImportConfirm')}</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setSavePresetOpen(false)}
+              >
+                {t('admin.common.cancel')}
+              </Button>
+              <Button
+                type="button"
+                disabled={!presetNameInput.trim()}
+                onClick={() => {
+                  const newPreset: FilterPreset = {
+                    id: `preset-${Date.now()}`,
+                    name: presetNameInput.trim(),
+                    search: qParam,
+                    categoryId,
+                    brandId,
+                    status: statusParam,
+                    stock: stockParam,
+                  };
+                  setPresets((prev) => [...prev, newPreset]);
+                  setPresetNameInput('');
+                  setSavePresetOpen(false);
+                  toast.success(t('admin.perfection.presetSaved'));
+                }}
+              >
+                {t('admin.common.save')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </AdminPage>
   );
 }

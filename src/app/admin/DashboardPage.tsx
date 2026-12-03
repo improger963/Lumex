@@ -1,30 +1,24 @@
-import { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   ArrowRight,
   Banknote,
+  CheckCircle2,
   Clock,
+  FolderTree,
   MessageSquareWarning,
   Package,
   Percent,
   Plus,
   Receipt,
+  RotateCcw,
   ShoppingBag,
   Ticket,
   Users,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { StatsCard } from '../../components/admin/StatsCard';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -37,11 +31,14 @@ import {
   useAdminProducts,
   useAdminStats,
 } from '../../features/admin';
-import { CHART_COLORS } from '../../lib/chartTheme';
 import { useLumexReducedMotion } from '../../lib/motion';
 import { cn, formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
 import type { AdminStatsPeriod, Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
+
+const DashboardRevenueChart = React.lazy(
+  () => import('../../components/admin/DashboardRevenueChart'),
+);
 
 function computePercentDelta(current: number, previous: number): number | null {
   if (previous === 0) {
@@ -51,6 +48,7 @@ function computePercentDelta(current: number, previous: number): number | null {
 }
 
 const PERIOD_OPTIONS: { value: AdminStatsPeriod; labelKey: string }[] = [
+  { value: 'today', labelKey: 'adminExtra.periodToday' },
   { value: 7, labelKey: 'adminExtra.period7' },
   { value: 30, labelKey: 'adminExtra.period30' },
   { value: 90, labelKey: 'adminExtra.period90' },
@@ -100,6 +98,8 @@ export function DashboardPage() {
   const totalModerationPending = stats
     ? stats.pendingReviews + stats.pendingCallbacks
     : 0;
+  const totalChatsQueued = stats?.unreadChats ?? 0;
+  const totalOutboxQueued = (stats?.queuedOutbox ?? 0) + (stats?.failedOutbox ?? 0);
 
   const quickActionCards = [
     {
@@ -123,55 +123,53 @@ export function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title={t('admin.dashboard.title')}
-        subtitle={t('admin.dashboard.subtitle')}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label={t('admin.dashboard.chartTitle')}
-              className="inline-flex rounded-control border border-border-subtle bg-surface p-1 shadow-1"
-            >
-              {PERIOD_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setPeriod(opt.value)}
-                  className={cn(
-                    'min-h-9 rounded-control px-2.5 py-1 text-caption font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
-                    period === opt.value
-                      ? 'bg-emerald-600 text-white shadow-1'
-                      : 'text-ink-muted hover:text-ink',
-                  )}
-                >
-                  {t(opt.labelKey)}
-                </button>
-              ))}
-            </div>
-            <Button
-              size="sm"
-              variant="default"
-              nativeButton={false}
-              render={<Link to="/admin/products/new" />}
-            >
-              <Plus className="size-4" />
-              <span>{t('admin.dashboard.quickActions.addProduct')}</span>
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              nativeButton={false}
-              render={<Link to="/admin/orders" />}
-            >
-              <ShoppingBag className="size-4" />
-              <span>{t('admin.dashboard.quickActions.viewOrders')}</span>
-            </Button>
+    <AdminPage
+      title={t('admin.dashboard.title')}
+      subtitle={t('admin.dashboard.subtitle')}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={t('admin.dashboard.chartTitle')}
+            className="inline-flex rounded-control border border-border-subtle bg-surface p-1 shadow-1"
+          >
+            {PERIOD_OPTIONS.map((opt) => (
+              <button
+                key={String(opt.value)}
+                type="button"
+                onClick={() => setPeriod(opt.value)}
+                className={cn(
+                  'min-h-9 rounded-control px-2.5 py-1 text-caption font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
+                  period === opt.value
+                    ? 'bg-emerald-600 text-white shadow-1'
+                    : 'text-ink-muted hover:text-ink',
+                )}
+              >
+                {t(opt.labelKey)}
+              </button>
+            ))}
           </div>
-        }
-      />
-
+          <Button
+            size="sm"
+            variant="default"
+            nativeButton={false}
+            render={<Link to="/admin/products/new" />}
+          >
+            <Plus className="size-4" />
+            <span>{t('admin.dashboard.quickActions.addProduct')}</span>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            nativeButton={false}
+            render={<Link to="/admin/orders" />}
+          >
+            <ShoppingBag className="size-4" />
+            <span>{t('admin.dashboard.quickActions.viewOrders')}</span>
+          </Button>
+        </div>
+      }
+    >
       {statsQuery.isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -228,26 +226,68 @@ export function DashboardPage() {
         )
       )}
 
-      {stats && totalModerationPending > 0 && (
-        <Link
-          to="/admin/moderation"
-          className="flex items-center justify-between gap-3 rounded-card border border-emerald-100 bg-emerald-50/75 px-4 py-3 text-small text-ink transition-colors hover:border-emerald-600/40"
-        >
-          <span className="flex items-center gap-2.5 font-medium">
-            <MessageSquareWarning className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+      {stats && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
+            <span className="text-small text-ink-muted">{t('adminExtra.conversionPaidRate')}</span>
+            <span className="font-sans font-bold tabular-nums text-emerald-700">
+              {stats.conversionProxy.paidOrdersRate}%
+            </span>
+          </div>
+          <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
+            <span className="text-small text-ink-muted">{t('adminExtra.conversionRepeatRate')}</span>
+            <span className="font-sans font-bold tabular-nums text-emerald-700">
+              {stats.conversionProxy.repeatCustomersRate}%
+            </span>
+          </div>
+          <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
+            <span className="text-small text-ink-muted">{t('adminExtra.conversionFulfillmentRate')}</span>
+            <span className="font-sans font-bold tabular-nums text-emerald-700">
+              {stats.conversionProxy.fulfillmentRate}%
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        {stats && totalModerationPending > 0 && (
+          <Link
+            to="/admin/moderation"
+            className="inline-flex items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-small font-medium text-emerald-900 transition-colors hover:bg-emerald-100"
+          >
+            <MessageSquareWarning className="size-4 text-emerald-700" />
             <span>
               {t('adminExtra.moderationPendingNotice', {
                 reviews: stats.pendingReviews,
                 callbacks: stats.pendingCallbacks,
               })}
             </span>
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-caption font-semibold text-emerald-700">
-            <span>{t('adminExtra.navModeration')}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </span>
-        </Link>
-      )}
+            <ArrowRight className="size-3.5 text-emerald-700" />
+          </Link>
+        )}
+
+        {totalChatsQueued > 0 && (
+          <Link
+            to="/admin/chats"
+            className="inline-flex items-center gap-2 rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600"
+          >
+            <MessageSquareWarning className="size-4 text-emerald-600" />
+            <span>{t('adminExtra.chatsUnreadCount', { count: totalChatsQueued })}</span>
+            <Badge variant="default" className="ml-1">{totalChatsQueued}</Badge>
+          </Link>
+        )}
+
+        {totalOutboxQueued > 0 && (
+          <Link
+            to="/admin/outbox"
+            className="inline-flex items-center gap-2 rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600"
+          >
+            <Clock className="size-4 text-amber-600" />
+            <span>{t('adminExtra.outboxQueuedCount', { count: totalOutboxQueued })}</span>
+            <Badge variant="secondary" className="ml-1">{totalOutboxQueued}</Badge>
+          </Link>
+        )}
+      </div>
 
       {stats && stats.products.lowStock > 0 && (
         <div className="flex flex-col gap-3 rounded-card border border-status-warning/25 bg-status-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -306,70 +346,12 @@ export function DashboardPage() {
             {statsQuery.isLoading || !stats ? (
               <Skeleton className="h-[220px] w-full rounded-control sm:h-[280px] lg:h-[320px]" />
             ) : (
-              <div
-                className="h-[220px] w-full sm:h-[280px] lg:h-[320px]"
-                role="region"
-                aria-label={t('admin.dashboard.chartAriaLabel')}
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={stats.chart}
-                    margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
-                  >
-                    <defs>
-                      <linearGradient id="lumexRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={CHART_COLORS.emerald600} stopOpacity={0.28} />
-                        <stop offset="95%" stopColor={CHART_COLORS.emerald600} stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid
-                      stroke={CHART_COLORS.borderSubtle}
-                      strokeDasharray="3 3"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="date"
-                      tickFormatter={(val: string) => val.slice(5)}
-                      tick={{ fill: CHART_COLORS.inkMuted, fontSize: 11 }}
-                      axisLine={{ stroke: CHART_COLORS.borderSubtle }}
-                      tickLine={false}
-                      minTickGap={24}
-                    />
-                    <YAxis
-                      tickFormatter={(val: number) =>
-                        val >= 1000 ? `${Math.round(val / 1000)}k` : String(val)
-                      }
-                      tick={{ fill: CHART_COLORS.inkMuted, fontSize: 11 }}
-                      axisLine={false}
-                      tickLine={false}
-                      width={44}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: CHART_COLORS.surface,
-                        borderColor: CHART_COLORS.borderSubtle,
-                        borderRadius: 'var(--radius-control)',
-                        boxShadow: 'var(--shadow-level-2)',
-                        fontSize: '12px',
-                      }}
-                      formatter={(val) => [
-                        formatAmd(Number(val ?? 0)),
-                        t('admin.dashboard.stats.revenue30d'),
-                      ]}
-                      labelFormatter={(label) => String(label)}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="revenue"
-                      stroke={CHART_COLORS.emerald700}
-                      strokeWidth={2.25}
-                      fillOpacity={1}
-                      fill="url(#lumexRevenueFill)"
-                      isAnimationActive={!prefersReduced}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
+              <Suspense fallback={<Skeleton className="h-[220px] w-full rounded-control sm:h-[280px] lg:h-[320px]" />}>
+                <DashboardRevenueChart
+                  data={stats.chart}
+                  prefersReducedMotion={prefersReduced}
+                />
+              </Suspense>
             )}
           </CardContent>
         </Card>
@@ -474,7 +456,7 @@ export function DashboardPage() {
       </div>
 
       {stats && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="font-heading text-lg font-bold text-ink">
@@ -517,6 +499,50 @@ export function DashboardPage() {
                         </Badge>
                       </div>
                     </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="font-heading text-lg font-bold text-ink">
+                {t('adminExtra.topCategoriesTitle')}
+              </CardTitle>
+              <Link
+                to="/admin/categories"
+                className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+              >
+                {t('common.viewAll')}
+              </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              {stats.topCategories.length === 0 ? (
+                <p className="p-6 text-small text-ink-muted">
+                  {t('admin.common.noResults')}
+                </p>
+              ) : (
+                <div className="divide-y divide-border-subtle">
+                  {stats.topCategories.map((tc) => (
+                    <div
+                      key={tc.categoryId}
+                      className="flex items-center justify-between gap-3 px-5 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-small font-semibold text-ink">
+                          {getLocalized(tc.name, lang)}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-sans text-small font-bold tabular-nums text-ink">
+                          {formatAmd(tc.revenue)}
+                        </p>
+                        <span className="text-caption text-ink-muted tabular-nums">
+                          {tc.unitsSold} {t('adminExtra.unitsShort')}
+                        </span>
+                      </div>
+                    </div>
                   ))}
                 </div>
               )}
@@ -576,6 +602,42 @@ export function DashboardPage() {
         </div>
       )}
 
+      {stats && stats.recentAuditLogs.length > 0 && (
+        <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="font-heading text-lg font-bold text-ink">
+              {t('adminExtra.auditFeedTitle')}
+            </CardTitle>
+            <Link
+              to="/admin/audit"
+              className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+            >
+              {t('common.viewAll')}
+            </Link>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="divide-y divide-border-subtle">
+              {stats.recentAuditLogs.slice(0, 5).map((log) => (
+                <div key={log.id} className="flex items-center justify-between gap-3 px-5 py-3 text-small">
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink truncate">
+                      <span className="font-semibold text-emerald-800">{log.actorName}</span>{' '}
+                      <span className="text-ink-muted">({log.actorRole})</span> — {log.summary}
+                    </p>
+                    <p className="font-mono text-caption text-ink-muted">
+                      {formatShortDate(log.createdAt, lang)} · {log.entityType} ({log.entityId})
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
+                    {log.action}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {quickActionCards.map((card) => {
           const Icon = card.icon;
@@ -606,6 +668,6 @@ export function DashboardPage() {
           );
         })}
       </div>
-    </div>
+    </AdminPage>
   );
 }

@@ -12,6 +12,8 @@ import { useUiStore } from '../store/uiStore';
 import { generateSalt } from './crypto';
 import { getDb, type LumexDB } from './db';
 import {
+  assertExpectedVersion,
+  nextVersion,
   normalizePhoneDigits,
   paginate,
   recordAuditLog,
@@ -749,12 +751,14 @@ export async function adminUpdateNotificationTemplate(
     emailSubject: { hy: string; ru: string };
     emailBody: { hy: string; ru: string };
     smsBody: { hy: string; ru: string };
+    expectedVersion?: number;
   },
 ): Promise<NotificationTemplate> {
   await simulateNetwork(false);
   // Strictly admin-only: managers cannot edit notification templates
   const { db, user } = await requireAuthorizedSession(['admin']);
   const existing = await getTemplateOrDefault(db, key);
+  assertExpectedVersion(existing, payload.expectedVersion);
   const updated: NotificationTemplate = {
     ...existing,
     emailSubject: {
@@ -769,6 +773,7 @@ export async function adminUpdateNotificationTemplate(
       hy: payload.smsBody.hy.trim(),
       ru: payload.smsBody.ru.trim(),
     },
+    version: nextVersion(existing.version),
     updatedAt: new Date().toISOString(),
     updatedBy: user.name,
   };

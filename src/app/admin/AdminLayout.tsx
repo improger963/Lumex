@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bell, LogOut, Menu } from 'lucide-react';
+import { Bell, LogOut, Menu, Search } from 'lucide-react';
 import {
   AdminBreadcrumb,
   type AdminBreadcrumbItem,
 } from '../../components/admin/AdminBreadcrumb';
+import { AdminErrorBoundary } from '../../components/admin/AdminErrorBoundary';
+import { GlobalSearchModal } from '../../components/admin/GlobalSearchModal';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { PageTransition } from '../../components/common/PageTransition';
 import { AdminSidebar } from '../../components/layout/AdminSidebar';
@@ -13,6 +15,8 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { useAdminStats } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
+import { useCrossTabSync } from '../../hooks/useCommunication';
+import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { useAuthStore } from '../../store/authStore';
 
@@ -25,6 +29,26 @@ export function AdminLayout() {
   const logoutMutation = useLogout();
   const statsQuery = useAdminStats();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useCrossTabSync();
+
+  useEffect(() => {
+    return subscribeSessionExpired(() => {
+      navigate('/admin/login', { replace: true });
+    });
+  }, [navigate]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   usePageSeo({
     title: t('admin.seoTitle'),
@@ -129,7 +153,21 @@ export function AdminLayout() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setSearchOpen(true)}
+              aria-label={t('admin.perfection.globalSearchTitle')}
+              className="size-11 px-0 sm:h-9 sm:w-auto sm:px-3"
+            >
+              <Search className="size-4 text-ink-muted" aria-hidden="true" />
+              <span className="hidden text-caption text-ink-muted md:inline">
+                {t('admin.perfection.searchShortcut')}
+              </span>
+            </Button>
+
             <Button
               variant="ghost"
               size="icon-sm"
@@ -176,12 +214,15 @@ export function AdminLayout() {
           className="min-w-0 flex-1 outline-none"
         >
           <div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
-            <PageTransition key={location.pathname}>
-              <Outlet />
-            </PageTransition>
+            <AdminErrorBoundary resetKey={location.pathname}>
+              <PageTransition key={location.pathname}>
+                <Outlet />
+              </PageTransition>
+            </AdminErrorBoundary>
           </div>
         </main>
       </div>
+      <GlobalSearchModal open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );
 }

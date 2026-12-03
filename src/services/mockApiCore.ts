@@ -1,4 +1,5 @@
 import { computeMargin, resolveProductPricing } from '../lib/pricing';
+import { notifySessionExpired } from '../lib/queryKeys';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt } from './crypto';
 import { getDb, type LumexDB } from './db';
@@ -125,22 +126,26 @@ export async function requireSession() {
   const session = await db.get('sessions', token);
   if (!session) {
     useAuthStore.getState().logout();
+    notifySessionExpired();
     throw new ApiError(401, 'UNAUTHORIZED', 'Session expired or invalid');
   }
   if (new Date(session.expiresAt).getTime() <= Date.now()) {
     await db.delete('sessions', token);
     useAuthStore.getState().logout();
+    notifySessionExpired();
     throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
   }
   const user = await db.get('users', session.userId);
   if (!user) {
     await db.delete('sessions', token);
     useAuthStore.getState().logout();
+    notifySessionExpired();
     throw new ApiError(401, 'UNAUTHORIZED', 'Account not found');
   }
   if (user.blocked) {
     await db.delete('sessions', token);
     useAuthStore.getState().logout();
+    notifySessionExpired();
     throw new ApiError(403, 'USER_BLOCKED', 'Account is blocked');
   }
   const authStore = useAuthStore.getState();
@@ -156,6 +161,35 @@ export async function requireAuthorizedSession(allowed: UserRole[]) {
     throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions');
   }
   return ctx;
+}
+
+export function nextVersion(current?: number): number {
+  return (typeof current === 'number' && Number.isFinite(current) ? current : 1) + 1;
+}
+
+export function assertExpectedVersion<T extends { version?: number }>(
+  existing: T,
+  expectedVersion?: number,
+): void {
+  if (typeof expectedVersion !== 'number' || !Number.isFinite(expectedVersion)) {
+    return;
+  }
+  const currentVersion =
+    typeof existing.version === 'number' && Number.isFinite(existing.version)
+      ? existing.version
+      : 1;
+  if (currentVersion !== expectedVersion) {
+    throw new ApiError(
+      409,
+      'VERSION_CONFLICT',
+      'This record has been modified in another session',
+      {
+        expectedVersion,
+        currentVersion,
+        latest: existing,
+      },
+    );
+  }
 }
 
 export function paginate<T>(

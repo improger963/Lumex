@@ -1,0 +1,508 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type {
+  AdminChatsParams,
+  AdminDiscountsParams,
+  AdminOrdersParams,
+  AdminStatsPeriod,
+  AdminUsersParams,
+  GetProductsParams,
+  OutboxQueryParams,
+} from '../services/types';
+
+export const LUMEX_SYNC_CHANNEL = 'lumex_sync_v1';
+const SYNC_STORAGE_KEY = 'lumex_sync_v1_event';
+
+const TAB_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export const queryKeys = {
+  me: (token?: string | null) =>
+    token !== undefined ? (['me', token] as const) : (['me'] as const),
+
+  products: {
+    all: ['products'] as const,
+    list: (params: GetProductsParams = {}) => ['products', params] as const,
+    byIds: (ids: string[], activeOnly = false) =>
+      ['products', 'byIds', ids, activeOnly] as const,
+  },
+
+  product: (slug?: string, preview = false) =>
+    slug !== undefined
+      ? preview
+        ? (['product', slug, 'preview'] as const)
+        : (['product', slug] as const)
+      : (['product'] as const),
+
+  relatedProducts: (productId?: string, limit?: number) =>
+    productId !== undefined
+      ? (['related-products', productId, limit] as const)
+      : (['related-products'] as const),
+
+  categories: ['categories'] as const,
+  brands: ['brands'] as const,
+  storeSettings: ['store-settings'] as const,
+  promoRules: ['promo-rules'] as const,
+  sitemap: ['sitemap-entries'] as const,
+
+  searchSuggestions: (query?: string) =>
+    query !== undefined
+      ? (['search-suggestions', query] as const)
+      : (['search-suggestions'] as const),
+
+  cartValidation: (signature?: unknown) =>
+    signature !== undefined
+      ? (['cart-validation', signature] as const)
+      : (['cart-validation'] as const),
+
+  reviews: (productId?: string) =>
+    productId !== undefined
+      ? (['reviews', productId] as const)
+      : (['reviews'] as const),
+
+  myOrders: (userId?: string) =>
+    userId !== undefined
+      ? (['my-orders', userId] as const)
+      : (['my-orders'] as const),
+
+  myOrder: (userId?: string, id?: string) =>
+    userId !== undefined
+      ? (['my-order', userId, id] as const)
+      : (['my-order'] as const),
+
+  trackOrder: (orderId?: string, phone?: string) =>
+    orderId !== undefined
+      ? (['track-order', orderId, phone] as const)
+      : (['track-order'] as const),
+
+  myAddresses: (userId?: string) =>
+    userId !== undefined
+      ? (['my-addresses', userId] as const)
+      : (['my-addresses'] as const),
+
+  myNotificationPreferences: (userId?: string) =>
+    userId !== undefined
+      ? (['my-notification-preferences', userId] as const)
+      : (['my-notification-preferences'] as const),
+
+  myMessageHistory: (userId?: string) =>
+    userId !== undefined
+      ? (['my-message-history', userId] as const)
+      : (['my-message-history'] as const),
+
+  inAppNotifications: (userId?: string | null, visitorId?: string) =>
+    userId !== undefined || visitorId !== undefined
+      ? (['in-app-notifications', userId ?? 'guest', visitorId] as const)
+      : (['in-app-notifications'] as const),
+
+  visitorChat: (visitorId?: string) =>
+    visitorId !== undefined
+      ? (['visitor-chat', visitorId] as const)
+      : (['visitor-chat'] as const),
+
+  admin: {
+    all: ['admin'] as const,
+    products: ['admin', 'products'] as const,
+    productsList: (params: GetProductsParams = {}) =>
+      ['admin', 'products', params] as const,
+    product: (id?: string) =>
+      id !== undefined
+        ? (['admin', 'product', id] as const)
+        : (['admin', 'product'] as const),
+    orderProductIds: ['admin', 'order-product-ids'] as const,
+    discounts: ['admin', 'discounts'] as const,
+    discountsList: (params: AdminDiscountsParams = {}) =>
+      ['admin', 'discounts', params] as const,
+    stockMovements: (productId?: string) =>
+      productId !== undefined
+        ? (['admin', 'stock-movements', productId] as const)
+        : (['admin', 'stock-movements'] as const),
+    orders: ['admin', 'orders'] as const,
+    ordersList: (params: AdminOrdersParams = {}) =>
+      ['admin', 'orders', params] as const,
+    order: (id?: string) =>
+      id !== undefined
+        ? (['admin', 'order', id] as const)
+        : (['admin', 'order'] as const),
+    users: ['admin', 'users'] as const,
+    usersList: (params: AdminUsersParams = {}) =>
+      ['admin', 'users', params] as const,
+    userOrderCounts: ['admin', 'user-order-counts'] as const,
+    userOrderStats: ['admin', 'user-order-stats'] as const,
+    coupons: ['admin', 'coupons'] as const,
+    couponUsage: ['admin', 'coupon-usage'] as const,
+    stats: (period?: AdminStatsPeriod) =>
+      period !== undefined
+        ? (['admin', 'stats', period] as const)
+        : (['admin', 'stats'] as const),
+    promoRules: ['admin', 'promo-rules'] as const,
+    reviews: ['admin', 'reviews'] as const,
+    callbacks: ['admin', 'callbacks'] as const,
+    backInStock: ['admin', 'back-in-stock'] as const,
+    newsletter: ['admin', 'newsletter'] as const,
+    auditLogs: ['admin', 'audit-logs'] as const,
+    auditLogsList: (params: {
+      entityType?: string;
+      page?: number;
+      pageSize?: number;
+    } = {}) => ['admin', 'audit-logs', params] as const,
+    outbox: ['admin', 'outbox'] as const,
+    outboxList: (params: OutboxQueryParams = {}) =>
+      ['admin', 'outbox', params] as const,
+    notificationTemplates: ['admin', 'notification-templates'] as const,
+    chats: ['admin', 'chats'] as const,
+    chatsList: (params: AdminChatsParams = {}) =>
+      ['admin', 'chats', params] as const,
+    chatMessages: (conversationId?: string) =>
+      conversationId !== undefined
+        ? (['admin', 'chat-messages', conversationId] as const)
+        : (['admin', 'chat-messages'] as const),
+    staffUsers: ['admin', 'staff-users'] as const,
+    globalSearch: (query: string) =>
+      ['admin', 'global-search', query] as const,
+  },
+} as const;
+
+export type DomainEvent =
+  | 'productChanged'
+  | 'stockChanged'
+  | 'priceChanged'
+  | 'discountChanged'
+  | 'couponChanged'
+  | 'orderChanged'
+  | 'settingsChanged'
+  | 'reviewChanged'
+  | 'userChanged'
+  | 'categoryChanged'
+  | 'brandChanged'
+  | 'promoRuleChanged'
+  | 'moderationChanged'
+  | 'chatChanged'
+  | 'outboxChanged'
+  | 'backupRestored';
+
+export const DOMAIN_INVALIDATION_MAP: Record<
+  DomainEvent,
+  readonly (readonly unknown[])[]
+> = {
+  productChanged: [
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.relatedProducts(),
+    queryKeys.searchSuggestions(),
+    queryKeys.cartValidation(),
+    queryKeys.sitemap,
+    queryKeys.admin.products,
+    queryKeys.admin.product(),
+    queryKeys.admin.discounts,
+    queryKeys.admin.stats(),
+    queryKeys.admin.backInStock,
+    queryKeys.admin.outbox,
+    queryKeys.inAppNotifications(),
+    queryKeys.admin.auditLogs,
+  ],
+  stockChanged: [
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.relatedProducts(),
+    queryKeys.searchSuggestions(),
+    queryKeys.cartValidation(),
+    queryKeys.admin.products,
+    queryKeys.admin.product(),
+    queryKeys.admin.stockMovements(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.backInStock,
+    queryKeys.admin.outbox,
+    queryKeys.inAppNotifications(),
+    queryKeys.admin.auditLogs,
+  ],
+  priceChanged: [
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.relatedProducts(),
+    queryKeys.searchSuggestions(),
+    queryKeys.cartValidation(),
+    queryKeys.admin.products,
+    queryKeys.admin.product(),
+    queryKeys.admin.discounts,
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  discountChanged: [
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.relatedProducts(),
+    queryKeys.searchSuggestions(),
+    queryKeys.cartValidation(),
+    queryKeys.admin.discounts,
+    queryKeys.admin.products,
+    queryKeys.admin.product(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  promoRuleChanged: [
+    queryKeys.promoRules,
+    queryKeys.admin.promoRules,
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.relatedProducts(),
+    queryKeys.searchSuggestions(),
+    queryKeys.cartValidation(),
+    queryKeys.admin.discounts,
+    queryKeys.admin.products,
+    queryKeys.admin.product(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  couponChanged: [
+    queryKeys.admin.coupons,
+    queryKeys.admin.couponUsage,
+    queryKeys.cartValidation(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  categoryChanged: [
+    queryKeys.categories,
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.searchSuggestions(),
+    queryKeys.sitemap,
+    queryKeys.admin.products,
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  brandChanged: [
+    queryKeys.brands,
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.searchSuggestions(),
+    queryKeys.sitemap,
+    queryKeys.admin.products,
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  orderChanged: [
+    queryKeys.admin.orders,
+    queryKeys.admin.order(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.products,
+    queryKeys.admin.product(),
+    queryKeys.admin.stockMovements(),
+    queryKeys.admin.orderProductIds,
+    queryKeys.admin.couponUsage,
+    queryKeys.admin.userOrderCounts,
+    queryKeys.admin.userOrderStats,
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.cartValidation(),
+    queryKeys.myOrders(),
+    queryKeys.myOrder(),
+    queryKeys.trackOrder(),
+    queryKeys.admin.outbox,
+    queryKeys.admin.backInStock,
+    queryKeys.inAppNotifications(),
+    queryKeys.myMessageHistory(),
+    queryKeys.admin.auditLogs,
+  ],
+  settingsChanged: [
+    queryKeys.storeSettings,
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.cartValidation(),
+    queryKeys.admin.products,
+    queryKeys.admin.stats(),
+    queryKeys.visitorChat(),
+    queryKeys.admin.auditLogs,
+  ],
+  reviewChanged: [
+    queryKeys.reviews(),
+    queryKeys.admin.reviews,
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  moderationChanged: [
+    queryKeys.reviews(),
+    queryKeys.admin.reviews,
+    queryKeys.admin.callbacks,
+    queryKeys.admin.backInStock,
+    queryKeys.admin.stats(),
+    queryKeys.admin.outbox,
+    queryKeys.admin.auditLogs,
+  ],
+  userChanged: [
+    queryKeys.me(),
+    queryKeys.admin.users,
+    queryKeys.admin.userOrderCounts,
+    queryKeys.admin.userOrderStats,
+    queryKeys.admin.staffUsers,
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  chatChanged: [
+    queryKeys.visitorChat(),
+    queryKeys.admin.chats,
+    queryKeys.admin.chatMessages(),
+    queryKeys.inAppNotifications(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  outboxChanged: [
+    queryKeys.admin.outbox,
+    queryKeys.admin.notificationTemplates,
+    queryKeys.myMessageHistory(),
+    queryKeys.myNotificationPreferences(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  backupRestored: [],
+};
+
+export type SyncBroadcastPayload = {
+  event: DomainEvent;
+  tabId: string;
+  ts: number;
+  entityId?: string;
+};
+
+export function broadcastDomainEvent(
+  event: DomainEvent,
+  entityId?: string,
+): void {
+  const payload: SyncBroadcastPayload = {
+    event,
+    tabId: TAB_ID,
+    ts: Date.now(),
+    ...(entityId ? { entityId } : {}),
+  };
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const ch = new BroadcastChannel(LUMEX_SYNC_CHANNEL);
+      ch.postMessage(payload);
+      ch.close();
+    } catch {
+      // Ignore restricted context errors
+    }
+  }
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore quota / privacy mode errors
+    }
+  }
+}
+
+export function applyDomainInvalidation(
+  queryClient: QueryClient,
+  event: DomainEvent,
+): void {
+  if (event === 'backupRestored') {
+    void queryClient.invalidateQueries();
+    return;
+  }
+  const keys = DOMAIN_INVALIDATION_MAP[event];
+  for (const key of keys) {
+    void queryClient.invalidateQueries({ queryKey: [...key] });
+  }
+}
+
+export function invalidateDomain(
+  queryClient: QueryClient,
+  event: DomainEvent,
+  options?: { broadcast?: boolean; entityId?: string },
+): void {
+  applyDomainInvalidation(queryClient, event);
+  if (options?.broadcast !== false) {
+    broadcastDomainEvent(event, options?.entityId);
+  }
+}
+
+export function subscribeCrossTabDomainSync(
+  queryClient: QueryClient,
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  const timers = new Map<DomainEvent, ReturnType<typeof setTimeout>>();
+
+  const schedule = (payload: SyncBroadcastPayload | null | undefined) => {
+    if (!payload || typeof payload.event !== 'string') return;
+    if (payload.tabId === TAB_ID) return;
+    if (
+      payload.event !== 'backupRestored' &&
+      !(payload.event in DOMAIN_INVALIDATION_MAP)
+    ) {
+      return;
+    }
+
+    const prevTimer = timers.get(payload.event);
+    if (prevTimer) clearTimeout(prevTimer);
+    timers.set(
+      payload.event,
+      setTimeout(() => {
+        timers.delete(payload.event);
+        applyDomainInvalidation(queryClient, payload.event);
+      }, 60),
+    );
+  };
+
+  let channel: BroadcastChannel | null = null;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      channel = new BroadcastChannel(LUMEX_SYNC_CHANNEL);
+      channel.addEventListener(
+        'message',
+        (ev: MessageEvent<SyncBroadcastPayload>) => {
+          schedule(ev.data);
+        },
+      );
+    } catch {
+      channel = null;
+    }
+  }
+
+  const onStorage = (ev: StorageEvent) => {
+    if (ev.key !== SYNC_STORAGE_KEY || !ev.newValue) return;
+    try {
+      const parsed = JSON.parse(ev.newValue) as SyncBroadcastPayload;
+      schedule(parsed);
+    } catch {
+      // ignore malformed storage payloads
+    }
+  };
+  window.addEventListener('storage', onStorage);
+
+  return () => {
+    for (const timer of timers.values()) {
+      clearTimeout(timer);
+    }
+    timers.clear();
+    window.removeEventListener('storage', onStorage);
+    if (channel) {
+      try {
+        channel.close();
+      } catch {
+        // ignore close failure
+      }
+    }
+  };
+}
+
+const sessionExpiryListeners = new Set<() => void>();
+
+export function notifySessionExpired(): void {
+  for (const listener of sessionExpiryListeners) {
+    listener();
+  }
+}
+
+export function subscribeSessionExpired(handler: () => void): () => void {
+  sessionExpiryListeners.add(handler);
+  return () => {
+    sessionExpiryListeners.delete(handler);
+  };
+}

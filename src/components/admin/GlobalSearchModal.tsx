@@ -1,0 +1,246 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import {
+  ArrowRight,
+  Package,
+  Search,
+  ShoppingBag,
+  Users,
+} from 'lucide-react';
+import { useAdminGlobalSearch } from '../../features/admin';
+import { formatAmd } from '../../lib/utils';
+import { getLocalized } from '../../lib/utils';
+import type { Locale } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
+import { useUiStore } from '../../store/uiStore';
+import { SparkSpinner } from '../common/SparkSpinner';
+import { Badge } from '../ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/dialog';
+import { Input } from '../ui/input';
+import { StatusBadge } from './StatusBadge';
+
+type GlobalSearchModalProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+export function GlobalSearchModal({
+  open,
+  onOpenChange,
+}: GlobalSearchModalProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const lang = useUiStore((s) => s.lang) as Locale;
+  const role = useAuthStore((s) => s.role);
+  const [rawQuery, setRawQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+
+  useEffect(() => {
+    if (!open) {
+      setRawQuery('');
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedQuery(rawQuery.trim());
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [rawQuery, open]);
+
+  const searchQuery = useAdminGlobalSearch(debouncedQuery);
+  const data = searchQuery.data;
+
+  const go = (to: string) => {
+    onOpenChange(false);
+    navigate(to);
+  };
+
+  const quickShortcuts = [
+    { label: t('admin.sidebar.products'), to: '/admin/products' },
+    { label: t('admin.sidebar.orders'), to: '/admin/orders' },
+    { label: t('adminExtra.navInventory'), to: '/admin/inventory' },
+    { label: t('admin.sidebar.chats'), to: '/admin/chats' },
+    ...(role === 'admin'
+      ? [
+          { label: t('admin.sidebar.users'), to: '/admin/users' },
+          { label: t('admin.sidebar.settings'), to: '/admin/settings' },
+        ]
+      : []),
+  ];
+
+  const hasResults =
+    Boolean(data?.products.length) ||
+    Boolean(data?.orders.length) ||
+    Boolean(data?.users.length);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent fullScreenMobile className="gap-3 p-4 sm:max-w-xl sm:p-5">
+        <DialogHeader>
+          <DialogTitle>{t('admin.perfection.globalSearchTitle')}</DialogTitle>
+          <DialogDescription>
+            {t('admin.perfection.globalSearchHint')}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
+            aria-hidden="true"
+          />
+          <Input
+            autoFocus
+            value={rawQuery}
+            onChange={(e) => setRawQuery(e.target.value)}
+            placeholder={t('admin.perfection.globalSearchPlaceholder')}
+            className="pl-9 pr-9"
+          />
+          {searchQuery.isFetching && (
+            <span className="absolute top-1/2 right-3 -translate-y-1/2">
+              <SparkSpinner size={16} />
+            </span>
+          )}
+        </div>
+
+        <div className="max-h-[55dvh] space-y-4 overflow-y-auto pr-1">
+          {!debouncedQuery ? (
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+                {t('admin.perfection.quickLinks')}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {quickShortcuts.map((item) => (
+                  <button
+                    key={item.to}
+                    type="button"
+                    onClick={() => go(item.to)}
+                    className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-left text-small font-medium text-ink transition-colors hover:border-emerald-200 hover:bg-emerald-50/60"
+                  >
+                    <span className="truncate">{item.label}</span>
+                    <ArrowRight className="size-3.5 shrink-0 text-ink-subtle" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : !searchQuery.isLoading && !hasResults ? (
+            <p className="py-6 text-center text-small text-ink-muted">
+              {t('admin.perfection.globalSearchEmpty')}
+            </p>
+          ) : (
+            <>
+              {data && data.products.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+                    <Package className="size-3.5" />
+                    <span>{t('admin.sidebar.products')}</span>
+                  </p>
+                  <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface">
+                    {data.products.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => go(`/admin/products/${p.id}/edit`)}
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-small font-semibold text-ink">
+                            {getLocalized(p.name, lang)}
+                          </p>
+                          <p className="font-mono text-caption text-ink-muted">
+                            #{p.internalCode} · {p.sku}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-small font-semibold text-ink tabular-nums">
+                            {formatAmd(p.price)}
+                          </span>
+                          <Badge variant={p.active ? 'default' : 'secondary'}>
+                            {p.active
+                              ? t('admin.products.active')
+                              : t('admin.products.inactive')}
+                          </Badge>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {data && data.orders.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+                    <ShoppingBag className="size-3.5" />
+                    <span>{t('admin.sidebar.orders')}</span>
+                  </p>
+                  <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface">
+                    {data.orders.map((o) => (
+                      <button
+                        key={o.id}
+                        type="button"
+                        onClick={() => go(`/admin/orders/${o.id}`)}
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono text-small font-semibold text-ink">
+                            {o.id}
+                          </p>
+                          <p className="truncate text-caption text-ink-muted">
+                            {o.customer.name} · {o.customer.phone}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-small font-semibold text-ink tabular-nums">
+                            {formatAmd(o.total)}
+                          </span>
+                          <StatusBadge status={o.status} />
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {data && data.users.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+                    <Users className="size-3.5" />
+                    <span>{t('admin.sidebar.users')}</span>
+                  </p>
+                  <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface">
+                    {data.users.map((u) => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() =>
+                          go(`/admin/users?q=${encodeURIComponent(u.email)}`)
+                        }
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-small font-semibold text-ink">
+                            {u.name}
+                          </p>
+                          <p className="truncate text-caption text-ink-muted">
+                            {u.email} · {u.phone}
+                          </p>
+                        </div>
+                        <Badge variant="outline">{u.role}</Badge>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

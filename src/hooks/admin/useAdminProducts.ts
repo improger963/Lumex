@@ -4,34 +4,38 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
 import type {
   AdminDiscountsParams,
   AdminProduct,
   GetProductsParams,
   Paginated,
+  Product,
   ProductPayload,
 } from '../../services/types';
 
 export function useAdminProducts(params: GetProductsParams = {}) {
   return useQuery({
-    queryKey: ['admin', 'products', params],
+    queryKey: queryKeys.admin.productsList(params),
     queryFn: () => api.adminGetProducts(params),
+    staleTime: 15_000,
     placeholderData: keepPreviousData,
   });
 }
 
 export function useAdminProduct(id: string) {
   return useQuery({
-    queryKey: ['admin', 'product', id],
+    queryKey: queryKeys.admin.product(id),
     queryFn: () => api.adminGetProduct(id),
     enabled: Boolean(id),
+    staleTime: 10_000,
   });
 }
 
 export function useAdminOrderProductIds() {
   return useQuery({
-    queryKey: ['admin', 'order-product-ids'],
+    queryKey: queryKeys.admin.orderProductIds,
     queryFn: () => api.adminGetOrderProductIds(),
     staleTime: 30_000,
   });
@@ -41,11 +45,8 @@ export function useAdminCreateProduct() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: ProductPayload) => api.adminCreateProduct(payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
+    onSuccess: (created) => {
+      invalidateDomain(queryClient, 'productChanged', { entityId: created.id });
     },
   });
 }
@@ -61,15 +62,8 @@ export function useAdminUpdateProduct() {
       payload: Partial<ProductPayload>;
     }) => api.adminUpdateProduct(id, payload),
     onSuccess: (updated, vars) => {
-      queryClient.setQueryData(['admin', 'product', vars.id], updated);
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['product'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      queryClient.setQueryData(queryKeys.admin.product(vars.id), updated);
+      invalidateDomain(queryClient, 'productChanged', { entityId: vars.id });
     },
   });
 }
@@ -78,11 +72,18 @@ export function useAdminDeleteProduct() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.adminDeleteProduct(id),
+    onSuccess: (_res, id) => {
+      invalidateDomain(queryClient, 'productChanged', { entityId: id });
+    },
+  });
+}
+
+export function useAdminRestoreProducts() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (products: Product[]) => api.adminRestoreProducts(products),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      invalidateDomain(queryClient, 'productChanged');
     },
   });
 }
@@ -92,12 +93,12 @@ export function useAdminToggleProduct() {
   return useMutation({
     mutationFn: (id: string) => api.adminToggleProduct(id),
     onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ['admin', 'products'] });
+      await queryClient.cancelQueries({ queryKey: queryKeys.admin.products });
       const previous = queryClient.getQueriesData<Paginated<AdminProduct>>({
-        queryKey: ['admin', 'products'],
+        queryKey: queryKeys.admin.products,
       });
       queryClient.setQueriesData<Paginated<AdminProduct>>(
-        { queryKey: ['admin', 'products'] },
+        { queryKey: queryKeys.admin.products },
         (old) => {
           if (!old) return old;
           return {
@@ -117,10 +118,10 @@ export function useAdminToggleProduct() {
         }
       }
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
+    onSettled: (_data, err, id) => {
+      if (!err) {
+        invalidateDomain(queryClient, 'productChanged', { entityId: id });
+      }
     },
   });
 }
@@ -131,9 +132,7 @@ export function useAdminBulkToggleProducts() {
     mutationFn: ({ ids, active }: { ids: string[]; active: boolean }) =>
       api.adminBulkToggleProducts(ids, active),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      invalidateDomain(queryClient, 'productChanged');
     },
   });
 }
@@ -143,9 +142,7 @@ export function useAdminBulkDeleteProducts() {
   return useMutation({
     mutationFn: (ids: string[]) => api.adminBulkDeleteProducts(ids),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
+      invalidateDomain(queryClient, 'productChanged');
     },
   });
 }
@@ -161,20 +158,16 @@ export function useAdminBulkUpdateMarkup() {
       markupPercent: number;
     }) => api.adminBulkUpdateMarkup(ids, markupPercent),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'product'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['product'] });
+      invalidateDomain(queryClient, 'priceChanged');
     },
   });
 }
 
 export function useAdminDiscounts(params: AdminDiscountsParams = {}) {
   return useQuery({
-    queryKey: ['admin', 'discounts', params],
+    queryKey: queryKeys.admin.discountsList(params),
     queryFn: () => api.adminGetDiscounts(params),
+    staleTime: 15_000,
     placeholderData: keepPreviousData,
   });
 }
@@ -185,12 +178,7 @@ export function useAdminBulkToggleDiscount() {
     mutationFn: ({ ids, active }: { ids: string[]; active: boolean }) =>
       api.adminBulkToggleDiscount(ids, active),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'product'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['product'] });
+      invalidateDomain(queryClient, 'discountChanged');
     },
   });
 }
@@ -200,12 +188,7 @@ export function useAdminBulkDeleteDiscount() {
   return useMutation({
     mutationFn: (ids: string[]) => api.adminBulkDeleteDiscount(ids),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'product'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['product'] });
+      invalidateDomain(queryClient, 'discountChanged');
     },
   });
 }
@@ -214,10 +197,8 @@ export function useAdminDuplicateProduct() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.adminDuplicateProduct(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    onSuccess: (created) => {
+      invalidateDomain(queryClient, 'productChanged', { entityId: created.id });
     },
   });
 }
@@ -233,17 +214,15 @@ export function useAdminBulkUpdateProducts() {
       patch: Parameters<typeof api.adminBulkUpdateProducts>[1];
     }) => api.adminBulkUpdateProducts(ids, patch),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'product'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'discounts'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['product'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      invalidateDomain(queryClient, 'productChanged');
     },
+  });
+}
+
+export function useAdminValidateProductsCsv() {
+  return useMutation({
+    mutationFn: (rows: Record<string, string>[]) =>
+      api.adminValidateProductsCsv(rows),
   });
 }
 
@@ -252,20 +231,14 @@ export function useAdminImportProductsCsv() {
   return useMutation({
     mutationFn: (rows: ProductPayload[]) => api.adminImportProductsCsv(rows),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      invalidateDomain(queryClient, 'productChanged');
     },
   });
 }
 
 export function useAdminStockMovements(productId?: string) {
   return useQuery({
-    queryKey: ['admin', 'stock-movements', productId ?? 'all'],
+    queryKey: queryKeys.admin.stockMovements(productId ?? 'all'),
     queryFn: () => api.adminGetStockMovements(productId),
   });
 }
@@ -276,16 +249,8 @@ export function useAdminAdjustStock() {
     mutationFn: (params: Parameters<typeof api.adminAdjustStock>[0]) =>
       api.adminAdjustStock(params),
     onSuccess: (updated) => {
-      queryClient.setQueryData(['admin', 'product', updated.id], updated);
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stock-movements'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['product'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      queryClient.setQueryData(queryKeys.admin.product(updated.id), updated);
+      invalidateDomain(queryClient, 'stockChanged', { entityId: updated.id });
     },
   });
 }
@@ -301,11 +266,8 @@ export function useAdminUpdateLowStockThreshold() {
       threshold: number;
     }) => api.adminUpdateLowStockThreshold(productId, threshold),
     onSuccess: (updated) => {
-      queryClient.setQueryData(['admin', 'product', updated.id], updated);
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      queryClient.setQueryData(queryKeys.admin.product(updated.id), updated);
+      invalidateDomain(queryClient, 'stockChanged', { entityId: updated.id });
     },
   });
 }
-

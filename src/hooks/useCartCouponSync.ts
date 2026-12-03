@@ -11,7 +11,8 @@ type CouponRemovalReason =
   | 'expired'
   | 'min_subtotal'
   | 'usage_limit'
-  | 'per_user_limit';
+  | 'per_user_limit'
+  | 'not_started';
 
 type UseCartCouponSyncOptions = {
   subtotal: number;

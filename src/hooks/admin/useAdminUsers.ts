@@ -4,12 +4,13 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
 import type { AdminUsersParams, UserRole } from '../../services/types';
 
 export function useAdminUsers(params: AdminUsersParams = {}) {
   return useQuery({
-    queryKey: ['admin', 'users', params],
+    queryKey: queryKeys.admin.usersList(params),
     queryFn: () => api.adminGetUsers(params),
     placeholderData: keepPreviousData,
   });
@@ -17,14 +18,14 @@ export function useAdminUsers(params: AdminUsersParams = {}) {
 
 export function useAdminUserOrderCounts() {
   return useQuery({
-    queryKey: ['admin', 'user-order-counts'],
+    queryKey: queryKeys.admin.userOrderCounts,
     queryFn: () => api.adminGetUserOrderCounts(),
   });
 }
 
 export function useAdminUserOrderStats() {
   return useQuery({
-    queryKey: ['admin', 'user-order-stats'],
+    queryKey: queryKeys.admin.userOrderStats,
     queryFn: () => api.adminGetUserOrderStats(),
   });
 }
@@ -34,8 +35,8 @@ export function useAdminUpdateUserRole() {
   return useMutation({
     mutationFn: ({ id, role }: { id: string; role: UserRole }) =>
       api.adminUpdateUserRole(id, role),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+    onSuccess: (_res, vars) => {
+      invalidateDomain(queryClient, 'userChanged', { entityId: vars.id });
     },
   });
 }
@@ -45,8 +46,19 @@ export function useAdminToggleUserBlock() {
   return useMutation({
     mutationFn: ({ id, blocked }: { id: string; blocked: boolean }) =>
       api.adminToggleUserBlock(id, blocked),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+    onSuccess: (_res, vars) => {
+      invalidateDomain(queryClient, 'userChanged', { entityId: vars.id });
+    },
+  });
+}
+
+export function useAdminUpdateUserNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note: string }) =>
+      api.adminUpdateUserNote(id, note),
+    onSuccess: (_res, vars) => {
+      invalidateDomain(queryClient, 'userChanged', { entityId: vars.id });
     },
   });
 }
@@ -55,9 +67,8 @@ export function useAdminDeleteUser() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.adminDeleteUser(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+    onSuccess: (_res, id) => {
+      invalidateDomain(queryClient, 'userChanged', { entityId: id });
     },
   });
 }

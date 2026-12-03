@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
 import type { StoreSettings } from '../services/types';
 
 export function useStoreSettings() {
   return useQuery({
-    queryKey: ['store-settings'],
+    queryKey: queryKeys.storeSettings,
     queryFn: () => api.adminGetSettings(),
-    staleTime: 60_000,
+    staleTime: 30_000,
   });
 }
 
@@ -15,9 +16,8 @@ export function useAdminUpdateSettings() {
   return useMutation({
     mutationFn: (payload: StoreSettings) => api.adminUpdateSettings(payload),
     onSuccess: (data) => {
-      queryClient.setQueryData(['store-settings'], data);
-      void queryClient.invalidateQueries({ queryKey: ['store-settings'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      queryClient.setQueryData(queryKeys.storeSettings, data);
+      invalidateDomain(queryClient, 'settingsChanged');
     },
   });
 }

@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
 import type {
   AdminOrdersParams,
@@ -15,17 +16,19 @@ import type {
 
 export function useAdminOrders(params: AdminOrdersParams = {}) {
   return useQuery({
-    queryKey: ['admin', 'orders', params],
+    queryKey: queryKeys.admin.ordersList(params),
     queryFn: () => api.adminGetOrders(params),
+    staleTime: 15_000,
     placeholderData: keepPreviousData,
   });
 }
 
 export function useAdminOrder(id: string) {
   return useQuery({
-    queryKey: ['admin', 'order', id],
+    queryKey: queryKeys.admin.order(id),
     queryFn: () => api.adminGetOrder(id),
     enabled: Boolean(id),
+    staleTime: 10_000,
   });
 }
 
@@ -36,24 +39,24 @@ export function useAdminUpdateOrderStatus() {
       id,
       status,
       note,
+      expectedVersion,
     }: {
       id: string;
       status: OrderStatus;
       note?: string;
-    }) => api.adminUpdateOrderStatus(id, status, note),
+      expectedVersion?: number;
+    }) => api.adminUpdateOrderStatus(id, status, note, { expectedVersion }),
     onMutate: async ({ id, status }) => {
-      await queryClient.cancelQueries({ queryKey: ['admin', 'orders'] });
+      await queryClient.cancelQueries({ queryKey: queryKeys.admin.orders });
       const previousLists = queryClient.getQueriesData<Paginated<Order>>({
-        queryKey: ['admin', 'orders'],
+        queryKey: queryKeys.admin.orders,
       });
-      const previousDetail = queryClient.getQueryData<Order>([
-        'admin',
-        'order',
-        id,
-      ]);
+      const previousDetail = queryClient.getQueryData<Order>(
+        queryKeys.admin.order(id),
+      );
 
       queryClient.setQueriesData<Paginated<Order>>(
-        { queryKey: ['admin', 'orders'] },
+        { queryKey: queryKeys.admin.orders },
         (old) => {
           if (!old) return old;
           return {
@@ -63,7 +66,7 @@ export function useAdminUpdateOrderStatus() {
         },
       );
       if (previousDetail) {
-        queryClient.setQueryData<Order>(['admin', 'order', id], {
+        queryClient.setQueryData<Order>(queryKeys.admin.order(id), {
           ...previousDetail,
           status,
         });
@@ -78,23 +81,14 @@ export function useAdminUpdateOrderStatus() {
       }
       if (ctx?.previousDetail) {
         queryClient.setQueryData(
-          ['admin', 'order', vars.id],
+          queryKeys.admin.order(vars.id),
           ctx.previousDetail,
         );
       }
     },
-    onSettled: (_data, _err, vars) => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
-      void queryClient.invalidateQueries({
-        queryKey: ['admin', 'order', vars.id],
-      });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-order', vars.id] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
+    onSuccess: (updated, vars) => {
+      queryClient.setQueryData(queryKeys.admin.order(vars.id), updated);
+      invalidateDomain(queryClient, 'orderChanged', { entityId: vars.id });
     },
   });
 }
@@ -102,11 +96,18 @@ export function useAdminUpdateOrderStatus() {
 export function useAdminUpdateOrderNote() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, note }: { id: string; note: string }) =>
-      api.adminUpdateOrderNote(id, note),
+    mutationFn: ({
+      id,
+      note,
+      expectedVersion,
+    }: {
+      id: string;
+      note: string;
+      expectedVersion?: number;
+    }) => api.adminUpdateOrderNote(id, note, { expectedVersion }),
     onSuccess: (updated, vars) => {
-      queryClient.setQueryData(['admin', 'order', vars.id], updated);
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
+      queryClient.setQueryData(queryKeys.admin.order(vars.id), updated);
+      invalidateDomain(queryClient, 'orderChanged', { entityId: vars.id });
     },
   });
 }
@@ -116,17 +117,8 @@ export function useAdminCancelOrder() {
   return useMutation({
     mutationFn: (id: string) => api.adminCancelOrder(id),
     onSuccess: (updated, id) => {
-      queryClient.setQueryData(['admin', 'order', id], updated);
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-order', id] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
+      queryClient.setQueryData(queryKeys.admin.order(id), updated);
+      invalidateDomain(queryClient, 'orderChanged', { entityId: id });
     },
   });
 }
@@ -137,16 +129,7 @@ export function useAdminBulkUpdateOrderStatus() {
     mutationFn: ({ ids, status }: { ids: string[]; status: OrderStatus }) =>
       api.adminBulkUpdateOrderStatus(ids, status),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
+      invalidateDomain(queryClient, 'orderChanged');
     },
   });
 }
@@ -157,21 +140,15 @@ export function useAdminUpdateOrderPaymentStatus() {
     mutationFn: ({
       id,
       paymentStatus,
+      expectedVersion,
     }: {
       id: string;
       paymentStatus: PaymentStatus;
-    }) => api.adminUpdateOrderPaymentStatus(id, paymentStatus),
+      expectedVersion?: number;
+    }) => api.adminUpdateOrderPaymentStatus(id, paymentStatus, { expectedVersion }),
     onSuccess: (updated, vars) => {
-      queryClient.setQueryData(['admin', 'order', vars.id], updated);
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-order', vars.id] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
+      queryClient.setQueryData(queryKeys.admin.order(vars.id), updated);
+      invalidateDomain(queryClient, 'orderChanged', { entityId: vars.id });
     },
   });
 }
-

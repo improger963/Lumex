@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
 import type { CreateReviewPayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
@@ -8,7 +9,7 @@ import { useWishlistStore } from '../store/wishlistStore';
 
 export function useCartValidation(items: CartItem[], enabled = true) {
   return useQuery({
-    queryKey: ['cart-validation', items],
+    queryKey: queryKeys.cartValidation(items),
     queryFn: () =>
       api.validateCartLines(
         items.map((i) => ({
@@ -19,7 +20,9 @@ export function useCartValidation(items: CartItem[], enabled = true) {
         })),
       ),
     enabled: enabled && items.length > 0,
-    staleTime: 1000 * 15,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 }
 
@@ -44,9 +47,10 @@ export function useWishlist() {
 
 export function useProductReviews(productId: string) {
   return useQuery({
-    queryKey: ['reviews', productId],
+    queryKey: queryKeys.reviews(productId),
     queryFn: () => api.getProductReviews(productId),
     enabled: Boolean(productId),
+    staleTime: 30_000,
   });
 }
 
@@ -56,27 +60,33 @@ export function useCreateProductReview(productId: string) {
     mutationFn: (payload: CreateReviewPayload) =>
       api.createProductReview(payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['reviews', productId] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      invalidateDomain(queryClient, 'reviewChanged', { entityId: productId });
     },
   });
 }
 
 export function usePromoRules() {
   return useQuery({
-    queryKey: ['promo-rules'],
+    queryKey: queryKeys.promoRules,
     queryFn: () => api.getPromoRules(),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 30_000,
   });
 }
 
 export function useSearchSuggestions(query: string) {
   const trimmed = query.trim();
   return useQuery({
-    queryKey: ['search-suggestions', trimmed],
+    queryKey: queryKeys.searchSuggestions(trimmed),
     queryFn: () => api.getSearchSuggestions(trimmed),
     enabled: trimmed.length >= 2,
-    staleTime: 1000 * 30,
+    staleTime: 15_000,
+  });
+}
+
+export function useSitemapEntries() {
+  return useQuery({
+    queryKey: queryKeys.sitemap,
+    queryFn: () => api.getSitemapEntries(),
+    staleTime: 60_000,
   });
 }

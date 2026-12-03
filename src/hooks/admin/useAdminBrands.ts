@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidateDomain } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
 import type { BrandPayload } from '../../services/types';
 
@@ -7,8 +8,7 @@ export function useAdminCreateBrand() {
   return useMutation({
     mutationFn: (payload: BrandPayload) => api.adminCreateBrand(payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['brands'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+      invalidateDomain(queryClient, 'brandChanged');
     },
   });
 }
@@ -23,9 +23,8 @@ export function useAdminUpdateBrand() {
       id: string;
       payload: Partial<BrandPayload>;
     }) => api.adminUpdateBrand(id, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['brands'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+    onSuccess: (_res, vars) => {
+      invalidateDomain(queryClient, 'brandChanged', { entityId: vars.id });
     },
   });
 }
@@ -34,8 +33,8 @@ export function useAdminDeleteBrand() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.adminDeleteBrand(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['brands'] });
+    onSuccess: (_res, id) => {
+      invalidateDomain(queryClient, 'brandChanged', { entityId: id });
     },
   });
 }

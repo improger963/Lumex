@@ -219,6 +219,7 @@ export type CouponEvaluationInput = {
   type: 'percent' | 'fixed';
   value: number;
   active?: boolean;
+  startsAt?: string;
   expiresAt?: string;
   minSubtotal?: number;
   usageLimit?: number;
@@ -232,6 +233,7 @@ export type CouponEvaluationResult = {
   discount: number;
   reason?:
     | 'invalid'
+    | 'not_started'
     | 'expired'
     | 'min_subtotal'
     | 'usage_limit'
@@ -245,6 +247,12 @@ export function computeCouponDiscount(
 ): CouponEvaluationResult {
   if (!coupon || coupon.active === false) {
     return { valid: false, discount: 0, reason: 'invalid' };
+  }
+  if (coupon.startsAt) {
+    const startsMs = Date.parse(coupon.startsAt);
+    if (Number.isFinite(startsMs) && startsMs > nowMs) {
+      return { valid: false, discount: 0, reason: 'not_started' };
+    }
   }
   if (coupon.expiresAt) {
     const expiresMs = Date.parse(coupon.expiresAt);

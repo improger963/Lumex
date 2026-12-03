@@ -15,6 +15,7 @@ import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
 import i18n from './lib/i18n';
 import { useLumexReducedMotion } from './lib/motion';
+import { notifySessionExpired } from './lib/queryKeys';
 import { cn } from './lib/utils';
 import { api } from './services/apiClient';
 import { ApiError } from './services/types';
@@ -33,9 +34,20 @@ function isExpectedClientError(error: unknown): boolean {
   return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
 
+function handleUnauthorizedError(error: unknown) {
+  if (error instanceof ApiError && error.status === 401) {
+    const auth = useAuthStore.getState();
+    if (auth.token) {
+      auth.logout();
+      notifySessionExpired();
+    }
+  }
+}
+
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error) => {
+      handleUnauthorizedError(error);
       if (isExpectedClientError(error)) return;
       networkFailureCount += 1;
       if (networkFailureCount >= 2 || (typeof navigator !== 'undefined' && !navigator.onLine)) {
@@ -51,6 +63,7 @@ const queryClient = new QueryClient({
   }),
   mutationCache: new MutationCache({
     onError: (error) => {
+      handleUnauthorizedError(error);
       if (isExpectedClientError(error)) return;
       networkFailureCount += 1;
       if (networkFailureCount >= 2 || (typeof navigator !== 'undefined' && !navigator.onLine)) {

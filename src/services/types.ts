@@ -38,11 +38,17 @@ export type PromoRule = {
   targetType: 'category' | 'brand';
   targetId: string;
   discount: ProductDiscount;
+  version?: number;
   createdAt: string;
   updatedAt: string;
 };
 
-export type PromoRulePayload = Omit<PromoRule, 'id' | 'createdAt' | 'updatedAt'>;
+export type PromoRulePayload = Omit<
+  PromoRule,
+  'id' | 'createdAt' | 'updatedAt' | 'version'
+> & {
+  expectedVersion?: number;
+};
 
 export type Product = {
   id: string;
@@ -67,6 +73,7 @@ export type Product = {
   seo?: ProductSeo;
   ratingAvg?: number;
   reviewCount?: number;
+  version?: number;
   createdAt: string;
 };
 
@@ -93,6 +100,7 @@ export type Category = {
   parentId: string | null;
   image?: string;
   order?: number;
+  version?: number;
 };
 
 export type Brand = {
@@ -100,6 +108,7 @@ export type Brand = {
   slug: string;
   name: string;
   logo?: string;
+  version?: number;
 };
 
 export type OrderItem = {
@@ -178,6 +187,7 @@ export type Order = {
   statusHistory: OrderStatusHistoryEntry[];
   createdAt: string;
   note?: string;
+  version?: number;
 };
 
 export type UserRole = 'customer' | 'manager' | 'admin';
@@ -189,6 +199,7 @@ export type User = {
   phone: string;
   role: UserRole;
   blocked?: boolean;
+  adminNote?: string;
   createdAt: string;
   passwordHash?: string;
   passwordSalt?: string;
@@ -248,11 +259,13 @@ export type Coupon = {
   type: CouponType;
   value: number;
   active: boolean;
+  startsAt?: string;
   expiresAt?: string;
   minSubtotal?: number;
   usageLimit?: number;
   perUserLimit?: number;
   usedCount?: number;
+  version?: number;
 };
 
 export type ShippingMethodConfig = {
@@ -317,6 +330,7 @@ export type StoreSettings = {
   communication?: CommunicationChannelSettings;
   defaultMarkupPercent?: number;
   updatedAt: string;
+  version?: number;
 };
 
 export type WishlistEntry = {
@@ -507,7 +521,7 @@ export type RegisterPayload = {
 
 export type ProductPayload = Omit<
   Product,
-  'id' | 'createdAt' | 'price' | 'cost' | 'markupPercent' | 'internalCode'
+  'id' | 'createdAt' | 'price' | 'cost' | 'markupPercent' | 'internalCode' | 'version'
 > & {
   cost?: number;
   markupPercent?: number;
@@ -516,11 +530,18 @@ export type ProductPayload = Omit<
   discount?: ProductDiscount;
   variants?: ProductVariant[];
   lowStockThreshold?: number;
+  expectedVersion?: number;
 };
 
-export type CategoryPayload = Omit<Category, 'id'>;
-export type BrandPayload = Omit<Brand, 'id'>;
-export type CouponPayload = Omit<Coupon, 'id'>;
+export type CategoryPayload = Omit<Category, 'id' | 'version'> & {
+  expectedVersion?: number;
+};
+export type BrandPayload = Omit<Brand, 'id' | 'version'> & {
+  expectedVersion?: number;
+};
+export type CouponPayload = Omit<Coupon, 'id' | 'version'> & {
+  expectedVersion?: number;
+};
 
 export type AdminOrdersParams = {
   status?: OrderStatus;
@@ -542,7 +563,12 @@ export type AdminUsersParams = {
   pageSize?: number;
 };
 
-export type AdminStatsPeriod = 7 | 30 | 90;
+export type AdminStatsPeriod =
+  | 'today'
+  | 7
+  | 30
+  | 90
+  | { from: string; to: string };
 
 export type AdminStats = {
   periodDays: AdminStatsPeriod;
@@ -552,6 +578,11 @@ export type AdminStats = {
   orders30dPrev: number;
   aov: number;
   aovPrev: number;
+  conversionProxy: {
+    paidOrdersRate: number;
+    repeatCustomersRate: number;
+    fulfillmentRate: number;
+  };
   products: {
     total: number;
     active: number;
@@ -564,6 +595,9 @@ export type AdminStats = {
   };
   pendingReviews: number;
   pendingCallbacks: number;
+  unreadChats: number;
+  queuedOutbox: number;
+  failedOutbox: number;
   avgMarginPercent: number;
   chart: { date: string; revenue: number; orders: number }[];
   topProducts: {
@@ -573,8 +607,42 @@ export type AdminStats = {
     unitsSold: number;
     revenue: number;
   }[];
+  topCategories: {
+    categoryId: string;
+    name: LocalizedString;
+    unitsSold: number;
+    revenue: number;
+  }[];
   recentPendingOrders: Order[];
+  recentAuditLogs: AuditLogEntry[];
   lowStockProducts: AdminProduct[];
+};
+
+export type SitemapEntry = {
+  loc: string;
+  type: 'page' | 'product' | 'category' | 'brand';
+  lastmod?: string;
+  label?: LocalizedString | string;
+};
+
+export type AdminGlobalSearchResult = {
+  products: AdminProduct[];
+  orders: Order[];
+  users: User[];
+};
+
+export type CsvImportRowError = {
+  rowNumber: number;
+  sku?: string;
+  messageKey: string;
+  field?: string;
+  detail?: string;
+};
+
+export type CsvImportValidationResult = {
+  validRows: ProductPayload[];
+  errors: CsvImportRowError[];
+  totalRows: number;
 };
 
 export type CartValidationLineIssue = {
@@ -631,6 +699,7 @@ export type NotificationTemplate = {
   smsBody: LocalizedString;
   updatedAt: string;
   updatedBy?: string;
+  version?: number;
 };
 
 export type OutboxMessage = {

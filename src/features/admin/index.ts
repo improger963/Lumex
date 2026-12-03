@@ -5,6 +5,7 @@ export {
   useAdminCreateProduct,
   useAdminUpdateProduct,
   useAdminDeleteProduct,
+  useAdminRestoreProducts,
   useAdminToggleProduct,
   useAdminBulkToggleProducts,
   useAdminBulkDeleteProducts,
@@ -14,6 +15,7 @@ export {
   useAdminBulkDeleteDiscount,
   useAdminDuplicateProduct,
   useAdminBulkUpdateProducts,
+  useAdminValidateProductsCsv,
   useAdminImportProductsCsv,
   useAdminStockMovements,
   useAdminAdjustStock,
@@ -31,6 +33,13 @@ export {
   useAdminDeleteBrand,
 } from '../../hooks/admin/useAdminBrands';
 export {
+  useAdminCoupons,
+  useAdminCreateCoupon,
+  useAdminUpdateCoupon,
+  useAdminDeleteCoupon,
+  useAdminCouponUsage,
+} from '../../hooks/admin/useAdminCoupons';
+export {
   useAdminOrders,
   useAdminOrder,
   useAdminUpdateOrderStatus,
@@ -45,15 +54,9 @@ export {
   useAdminUserOrderStats,
   useAdminUpdateUserRole,
   useAdminToggleUserBlock,
+  useAdminUpdateUserNote,
   useAdminDeleteUser,
 } from '../../hooks/admin/useAdminUsers';
-export {
-  useAdminCoupons,
-  useAdminCouponUsage,
-  useAdminCreateCoupon,
-  useAdminUpdateCoupon,
-  useAdminDeleteCoupon,
-} from '../../hooks/admin/useAdminCoupons';
 export { useAdminStats } from '../../hooks/admin/useAdminStats';
 export {
   useStoreSettings,
@@ -71,6 +74,7 @@ export {
   useAdminBackInStock,
   useAdminMarkBackInStockNotified,
   useAdminNewsletterSubscribers,
+  useAdminGlobalSearch,
   useAdminAuditLogs,
   useAdminExportDatabase,
   useAdminImportDatabase,

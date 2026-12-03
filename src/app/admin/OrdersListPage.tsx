@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { Download, Eye, Search, X } from 'lucide-react';
+import { Download, Eye, FileText, Phone, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminFilters } from '../../components/admin/AdminFilters';
+import { AdminPage } from '../../components/admin/AdminPage';
+import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
+import { ErrorState } from '../../components/common/ErrorState';
 import {
   DataTable,
   type DataTableSortState,
@@ -13,12 +16,16 @@ import {
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { StatusDropdown } from '../../components/admin/StatusDropdown';
-import { TablePagination } from '../../components/admin/TablePagination';
-import { ErrorState } from '../../components/common/ErrorState';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '../../components/ui/sheet';
 import {
   useAdminBulkUpdateOrderStatus,
   useAdminOrders,
@@ -95,7 +102,7 @@ export function OrdersListPage() {
   const toParam = searchParams.get('to') ?? '';
   const sortParam = (searchParams.get('sort') ?? 'createdAt_desc') as OrderSort;
   const page = Math.max(1, Number(searchParams.get('page') ?? 1) || 1);
-  const pageSize = Math.min(50, Math.max(20, Number(searchParams.get('pageSize') ?? 20) || 20));
+  const pageSize = Math.min(100, Math.max(20, Number(searchParams.get('pageSize') ?? 20) || 20));
 
   const [searchInput, setSearchInput] = useState(qParam);
   const prevQRef = useRef(qParam);
@@ -106,6 +113,7 @@ export function OrdersListPage() {
   } | null>(null);
   const [bulkStatus, setBulkStatus] = useState<OrderStatus>('confirmed');
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [quickViewOrder, setQuickViewOrder] = useState<Order | null>(null);
 
   useEffect(() => {
     if (prevQRef.current !== qParam) {
@@ -210,6 +218,7 @@ export function OrdersListPage() {
       await updateStatusMutation.mutateAsync({
         id: statusChangeTarget.order.id,
         status: statusChangeTarget.nextStatus,
+        expectedVersion: statusChangeTarget.order.version,
       });
       toast.success(t('admin.orders.statusUpdatedToast'));
       setStatusChangeTarget(null);
@@ -329,6 +338,7 @@ export function OrdersListPage() {
       {
         id: 'id',
         header: t('admin.orders.columns.id'),
+        meta: { sticky: true },
         cell: ({ row }) => (
           <Link
             to={`/admin/orders/${row.original.id}`}
@@ -370,32 +380,11 @@ export function OrdersListPage() {
         cell: ({ row }) => {
           const orderItems = row.original.items;
           const totalQty = orderItems.reduce((sum, i) => sum + i.qty, 0);
-          const itemRefs = orderItems
-            .slice(0, 2)
-            .map((item) => {
-              const prod = productMap.get(item.productId);
-              if (!prod) return null;
-              return `#${prod.internalCode} · ${prod.sku}`;
-            })
-            .filter((v): v is string => Boolean(v));
-          const remaining = orderItems.length - itemRefs.length;
           return (
-            <div className="min-w-[140px]">
+            <div className="min-w-[120px]">
               <span className="font-sans font-semibold tabular-nums text-ink">
-                {totalQty}
+                {totalQty} items
               </span>
-              {itemRefs.length > 0 && (
-                <div className="mt-0.5 space-y-0.5 font-mono text-caption text-ink-muted">
-                  {itemRefs.map((refText, idx) => (
-                    <p key={idx} className="max-w-[190px] truncate">
-                      {refText}
-                    </p>
-                  ))}
-                  {remaining > 0 && (
-                    <p className="text-ink-muted">+{remaining}</p>
-                  )}
-                </div>
-              )}
             </div>
           );
         },
@@ -448,359 +437,449 @@ export function OrdersListPage() {
         header: t('admin.orders.columns.actions'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => navigate(`/admin/orders/${row.original.id}`)}
-            aria-label={t('admin.common.view')}
-          >
-            <Eye className="size-4" />
-          </Button>
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setQuickViewOrder(row.original)}
+              aria-label={t('admin.perfection.quickView')}
+              title={t('admin.perfection.quickView')}
+            >
+              <Eye className="size-4 text-emerald-700" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => navigate(`/admin/orders/${row.original.id}`)}
+              aria-label={t('admin.common.view')}
+            >
+              <FileText className="size-4" />
+            </Button>
+          </div>
         ),
       },
     ],
-    [lang, t, navigate, productMap],
+    [lang, t, navigate],
   );
 
-  const hasFilters = Boolean(
-    qParam || statusParam || paymentParam || paymentStatusParam || fromParam || toParam,
-  );
+  const activeFiltersCount = [
+    qParam,
+    statusParam,
+    paymentParam,
+    paymentStatusParam,
+    fromParam,
+    toParam,
+  ].filter(Boolean).length;
 
   if (ordersQuery.isError) {
     return <ErrorState onRetry={() => void ordersQuery.refetch()} />;
   }
 
   return (
-    <div className="space-y-4 pb-20">
-      <AdminPageHeader
-        title={t('admin.orders.title')}
-        subtitle={t('admin.orders.subtitle')}
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void handleExportCsv()}
-          >
-            <Download className="size-4" />
-            <span>{t('admin.orders.exportCsv')}</span>
-          </Button>
-        }
-      />
-
-      <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-border-subtle pb-1">
-        {(['', ...ALL_STATUSES] as const).map((st) => {
-          const active = statusParam === st;
-          const label =
-            st === ''
-              ? t('admin.common.all')
-              : getLocalized(ORDER_STATUSES[st].label, lang);
-          const count = st === '' ? statusCounts.all : statusCounts[st];
-          return (
-            <button
-              key={st || 'all'}
-              type="button"
-              onClick={() => updateParam('status', st)}
-              className={cn(
-                'relative flex shrink-0 items-center gap-2 rounded-control px-3.5 py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
-                active
-                  ? 'bg-emerald-50 font-semibold text-emerald-800'
-                  : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
-              )}
-            >
-              <span>{label}</span>
-              <span
+    <AdminPage
+      title={t('admin.orders.title')}
+      subtitle={t('admin.orders.subtitle')}
+      actions={
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => void handleExportCsv()}
+        >
+          <Download className="size-4" />
+          <span>{t('admin.orders.exportCsv')}</span>
+        </Button>
+      }
+    >
+      <div className="space-y-4 pb-20">
+        <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-border-subtle pb-1">
+          {(['', ...ALL_STATUSES] as const).map((st) => {
+            const active = statusParam === st;
+            const label =
+              st === ''
+                ? t('admin.common.all')
+                : getLocalized(ORDER_STATUSES[st].label, lang);
+            const count = st === '' ? statusCounts.all : statusCounts[st];
+            return (
+              <button
+                key={st || 'all'}
+                type="button"
+                onClick={() => updateParam('status', st)}
                 className={cn(
-                  'rounded-full px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums',
+                  'relative flex shrink-0 items-center gap-2 rounded-control px-3.5 py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                   active
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-surface-muted text-ink-muted',
+                    ? 'bg-emerald-50 font-semibold text-emerald-800'
+                    : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                 )}
               >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 gap-2.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="relative lg:col-span-3">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
-          <Input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t('admin.orders.searchPlaceholder')}
-            className="h-10 pl-9"
-          />
-        </div>
-
-        <select
-          value={statusParam}
-          onChange={(e) => updateParam('status', e.target.value)}
-          aria-label={t('admin.orders.columns.status')}
-          className="h-11 sm:h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
-        >
-          <option value="">
-            {t('admin.orders.columns.status')}: {t('admin.common.all')}
-          </option>
-          {ALL_STATUSES.map((st) => (
-            <option key={st} value={st}>
-              {getLocalized(ORDER_STATUSES[st].label, lang)}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={paymentParam}
-          onChange={(e) => updateParam('payment', e.target.value)}
-          aria-label={t('adminExtra.paymentFilter')}
-          className="h-11 sm:h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
-        >
-          <option value="">
-            {t('adminExtra.paymentFilter')}: {t('admin.common.all')}
-          </option>
-          {PAYMENT_METHODS.map((pm) => (
-            <option key={pm.id} value={pm.id}>
-              {getLocalized(pm.label, lang)}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={paymentStatusParam}
-          onChange={(e) => updateParam('paymentStatus', e.target.value)}
-          aria-label={t('adminExtra.paymentStatusFilter')}
-          className="h-11 sm:h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
-        >
-          <option value="">
-            {t('adminExtra.paymentStatusFilter')}: {t('admin.common.all')}
-          </option>
-          {(['unpaid', 'paid', 'refunded'] as PaymentStatus[]).map((ps) => (
-            <option key={ps} value={ps}>
-              {getLocalized(PAYMENT_STATUSES[ps].label, lang)}
-            </option>
-          ))}
-        </select>
-
-        <Input
-          type="date"
-          value={fromParam}
-          onChange={(e) => updateParam('from', e.target.value)}
-          aria-label={t('admin.orders.fromDate')}
-          title={t('admin.orders.fromDate')}
-          className="h-10 lg:col-span-1"
-        />
-
-        <div className="flex gap-2 lg:col-span-2">
-          <Input
-            type="date"
-            value={toParam}
-            onChange={(e) => updateParam('to', e.target.value)}
-            aria-label={t('admin.orders.toDate')}
-            title={t('admin.orders.toDate')}
-            className="h-10 min-w-0 flex-1"
-          />
-          {hasFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={resetFilters}
-              aria-label={t('admin.common.reset')}
-            >
-              <X className="size-4" />
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <DataTable
-        data={ordersQuery.data?.items ?? []}
-        columns={columns}
-        getRowId={(r) => r.id}
-        isLoading={ordersQuery.isLoading}
-        rowSelection={rowSelection}
-        onRowSelectionChange={setRowSelection}
-        sort={parseOrderSort(sortParam)}
-        onSortChange={(next) => updateParam('sort', toOrderSort(next), false)}
-        onRowClick={(order) => navigate(`/admin/orders/${order.id}`)}
-        renderMobileCard={(order, { isSelected, onToggleSelect }) => {
-          const totalQty = order.items.reduce((sum, i) => sum + i.qty, 0);
-          const pm = PAYMENT_METHODS.find((m) => m.id === order.payment);
-          const ps = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
-          return (
-            <div className="space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  {onToggleSelect && (
-                    <Checkbox
-                      checked={isSelected}
-                      onCheckedChange={() => onToggleSelect()}
-                      aria-label={order.id}
-                    />
+                <span>{label}</span>
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums',
+                    active
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-surface-muted text-ink-muted',
                   )}
-                  <div>
-                    <Link
-                      to={`/admin/orders/${order.id}`}
-                      className="font-mono text-small font-bold text-emerald-700 hover:underline"
-                    >
-                      {order.id}
-                    </Link>
-                    <p className="text-caption text-ink-muted">
-                      {formatShortDate(order.createdAt, lang)}
-                    </p>
-                  </div>
-                </div>
-                <StatusBadge status={order.status} dot />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-small">
-                <div>
-                  <p className="font-semibold text-ink">{order.customer.name}</p>
-                  <p className="font-mono text-caption text-ink-muted">
-                    {formatPhone(order.customer.phone)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="font-sans font-bold tabular-nums text-ink">
-                    {formatAmd(order.total)}
-                  </p>
-                  <p className="text-caption text-ink-muted">
-                    {totalQty} {t('admin.orders.columns.items').toLowerCase()}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2">
-                <Badge variant="outline" className="text-[11px]">
-                  {pm ? getLocalized(pm.label, lang) : order.payment}
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className={cn('rounded-full border text-[11px]', ps.colorClass)}
                 >
-                  {getLocalized(ps.label, lang)}
-                </Badge>
-              </div>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <AdminFilters
+          activeCount={activeFiltersCount}
+          onReset={resetFilters}
+          search={
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t('admin.orders.searchPlaceholder')}
+                className="h-10 pl-9"
+              />
             </div>
-          );
-        }}
-        emptyState={
-          <EmptyStateAdmin
-            title={t('admin.orders.empty')}
-            description={t('admin.orders.emptyDesc')}
-            action={
-              hasFilters ? (
-                <Button variant="secondary" size="sm" onClick={resetFilters}>
-                  {t('admin.common.reset')}
-                </Button>
-              ) : undefined
-            }
-          />
-        }
-      />
-
-      {ordersQuery.data && (
-        <TablePagination
-          page={ordersQuery.data.page}
-          pageSize={ordersQuery.data.pageSize}
-          total={ordersQuery.data.total}
-          totalPages={ordersQuery.data.totalPages}
-          pageSizeOptions={[20, 50]}
-          onPageChange={(p) => updateParam('page', String(p), false)}
-          onPageSizeChange={(ps) => {
-            const next = new URLSearchParams(searchParams);
-            next.set('pageSize', String(ps));
-            next.set('page', '1');
-            setSearchParams(next);
-          }}
-        />
-      )}
-
-      {selectedIds.length > 0 && (
-        <div
-          aria-live="polite"
-          className="safe-bottom-bar fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface px-4 py-3 text-ink shadow-3 lg:left-[268px]"
-        >
-          <span className="inline-flex items-center gap-2 text-small font-semibold text-ink">
-            <Badge variant="status" className="tabular-nums">
-              {selectedIds.length}
-            </Badge>
-            <span>{t('admin.common.selected', { count: selectedIds.length })}</span>
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={bulkStatus}
-              onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
-              aria-label={t('admin.orders.bulkStatus')}
-              className="h-11 sm:h-9 rounded-control border border-border-strong bg-surface px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as OrderStatus[]).map(
-                (st) => (
+          }
+          filters={
+            <>
+              <select
+                value={statusParam}
+                onChange={(e) => updateParam('status', e.target.value)}
+                aria-label={t('admin.orders.columns.status')}
+                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                <option value="">
+                  {t('admin.orders.columns.status')}: {t('admin.common.all')}
+                </option>
+                {ALL_STATUSES.map((st) => (
                   <option key={st} value={st}>
                     {getLocalized(ORDER_STATUSES[st].label, lang)}
                   </option>
-                ),
-              )}
-            </select>
-            <Button
-              type="button"
-              size="sm"
-              variant="default"
-              onClick={() => setBulkConfirmOpen(true)}
-            >
-              {t('admin.common.apply')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setRowSelection({})}
-            >
-              {t('admin.common.clearSelection')}
-            </Button>
+                ))}
+              </select>
+
+              <select
+                value={paymentParam}
+                onChange={(e) => updateParam('payment', e.target.value)}
+                aria-label={t('adminExtra.paymentFilter')}
+                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                <option value="">
+                  {t('adminExtra.paymentFilter')}: {t('admin.common.all')}
+                </option>
+                {PAYMENT_METHODS.map((pm) => (
+                  <option key={pm.id} value={pm.id}>
+                    {getLocalized(pm.label, lang)}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={paymentStatusParam}
+                onChange={(e) => updateParam('paymentStatus', e.target.value)}
+                aria-label={t('adminExtra.paymentStatusFilter')}
+                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                <option value="">
+                  {t('adminExtra.paymentStatusFilter')}: {t('admin.common.all')}
+                </option>
+                {(['unpaid', 'paid', 'refunded'] as PaymentStatus[]).map((ps) => (
+                  <option key={ps} value={ps}>
+                    {getLocalized(PAYMENT_STATUSES[ps].label, lang)}
+                  </option>
+                ))}
+              </select>
+
+              <Input
+                type="date"
+                value={fromParam}
+                onChange={(e) => updateParam('from', e.target.value)}
+                aria-label={t('admin.orders.fromDate')}
+                title={t('admin.orders.fromDate')}
+                className="h-10"
+              />
+
+              <Input
+                type="date"
+                value={toParam}
+                onChange={(e) => updateParam('to', e.target.value)}
+                aria-label={t('admin.orders.toDate')}
+                title={t('admin.orders.toDate')}
+                className="h-10"
+              />
+            </>
+          }
+        />
+
+        <AdminTable
+          data={ordersQuery.data?.items ?? []}
+          columns={columns}
+          getRowId={(r) => r.id}
+          isLoading={ordersQuery.isLoading}
+          rowSelection={rowSelection}
+          onRowSelectionChange={setRowSelection}
+          sort={parseOrderSort(sortParam)}
+          onSortChange={(next) => updateParam('sort', toOrderSort(next), false)}
+          onRowClick={(order) => setQuickViewOrder(order)}
+          renderMobileCard={(order, { isSelected, onToggleSelect }) => {
+            const totalQty = order.items.reduce((sum, i) => sum + i.qty, 0);
+            const pm = PAYMENT_METHODS.find((m) => m.id === order.payment);
+            const ps = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
+            return (
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    {onToggleSelect && (
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => onToggleSelect()}
+                        aria-label={order.id}
+                      />
+                    )}
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setQuickViewOrder(order)}
+                        className="font-mono text-small font-bold text-emerald-700 hover:underline"
+                      >
+                        {order.id}
+                      </button>
+                      <p className="text-caption text-ink-muted">
+                        {formatShortDate(order.createdAt, lang)}
+                      </p>
+                    </div>
+                  </div>
+                  <StatusBadge status={order.status} dot />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-small">
+                  <div>
+                    <p className="font-semibold text-ink">{order.customer.name}</p>
+                    <p className="font-mono text-caption text-ink-muted">
+                      {formatPhone(order.customer.phone)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-sans font-bold tabular-nums text-ink">
+                      {formatAmd(order.total)}
+                    </p>
+                    <p className="text-caption text-ink-muted">
+                      {totalQty} items
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2">
+                  <Badge variant="outline" className="text-[11px]">
+                    {pm ? getLocalized(pm.label, lang) : order.payment}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className={cn('rounded-full border text-[11px]', ps.colorClass)}
+                  >
+                    {getLocalized(ps.label, lang)}
+                  </Badge>
+                </div>
+              </div>
+            );
+          }}
+          emptyState={
+            <EmptyStateAdmin
+              title={t('admin.orders.empty')}
+              description={t('admin.orders.emptyDesc')}
+              action={
+                activeFiltersCount > 0 ? (
+                  <Button variant="secondary" size="sm" onClick={resetFilters}>
+                    {t('admin.common.reset')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          }
+          pagination={
+            ordersQuery.data
+              ? {
+                  page: ordersQuery.data.page,
+                  pageSize: ordersQuery.data.pageSize,
+                  total: ordersQuery.data.total,
+                  totalPages: ordersQuery.data.totalPages,
+                  pageSizeOptions: [20, 50, 100],
+                  onPageChange: (p) => updateParam('page', String(p), false),
+                  onPageSizeChange: (ps) => {
+                    const next = new URLSearchParams(searchParams);
+                    next.set('pageSize', String(ps));
+                    next.set('page', '1');
+                    setSearchParams(next);
+                  },
+                }
+              : undefined
+          }
+        />
+
+        {selectedIds.length > 0 && (
+          <div
+            aria-live="polite"
+            className="safe-bottom-bar fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface px-4 py-3 text-ink shadow-3 lg:left-[268px]"
+          >
+            <span className="inline-flex items-center gap-2 text-small font-semibold text-ink">
+              <Badge variant="status" className="tabular-nums">
+                {selectedIds.length}
+              </Badge>
+              <span>{t('admin.common.selected', { count: selectedIds.length })}</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={bulkStatus}
+                onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
+                aria-label={t('admin.orders.bulkStatus')}
+                className="h-11 sm:h-9 rounded-control border border-border-strong bg-surface px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as OrderStatus[]).map(
+                  (st) => (
+                    <option key={st} value={st}>
+                      {getLocalized(ORDER_STATUSES[st].label, lang)}
+                    </option>
+                  ),
+                )}
+              </select>
+              <Button
+                type="button"
+                size="sm"
+                variant="default"
+                onClick={() => setBulkConfirmOpen(true)}
+              >
+                {t('admin.common.apply')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setRowSelection({})}
+              >
+                {t('admin.common.clearSelection')}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <ConfirmDialog
-        open={Boolean(statusChangeTarget)}
-        onOpenChange={(open) => {
-          if (!open) setStatusChangeTarget(null);
-        }}
-        title={t('admin.orders.statusChangeTitle')}
-        description={
-          statusChangeTarget
-            ? t('admin.orders.statusChangeDesc', {
-                id: statusChangeTarget.order.id,
-                status: getLocalized(
-                  ORDER_STATUSES[statusChangeTarget.nextStatus].label,
-                  lang,
-                ),
-              })
-            : undefined
-        }
-        variant={
-          statusChangeTarget?.nextStatus === 'cancelled' ? 'destructive' : 'default'
-        }
-        loading={updateStatusMutation.isPending}
-        onConfirm={() => void handleConfirmSingleStatus()}
-      />
+        <ConfirmDialog
+          open={Boolean(statusChangeTarget)}
+          onOpenChange={(open) => {
+            if (!open) setStatusChangeTarget(null);
+          }}
+          title={t('admin.orders.statusChangeTitle')}
+          description={
+            statusChangeTarget
+              ? t('admin.orders.statusChangeDesc', {
+                  id: statusChangeTarget.order.id,
+                  status: getLocalized(
+                    ORDER_STATUSES[statusChangeTarget.nextStatus].label,
+                    lang,
+                  ),
+                })
+              : undefined
+          }
+          variant={
+            statusChangeTarget?.nextStatus === 'cancelled' ? 'destructive' : 'default'
+          }
+          loading={updateStatusMutation.isPending}
+          onConfirm={() => void handleConfirmSingleStatus()}
+        />
 
-      <ConfirmDialog
-        open={bulkConfirmOpen}
-        onOpenChange={setBulkConfirmOpen}
-        title={t('admin.orders.bulkConfirmTitle')}
-        description={t('admin.orders.bulkConfirmDesc', {
-          count: selectedIds.length,
-          status: getLocalized(ORDER_STATUSES[bulkStatus].label, lang),
-        })}
-        variant={bulkStatus === 'cancelled' ? 'destructive' : 'default'}
-        loading={bulkUpdateMutation.isPending}
-        onConfirm={() => void handleConfirmBulkStatus()}
-      />
-    </div>
+        <ConfirmDialog
+          open={bulkConfirmOpen}
+          onOpenChange={setBulkConfirmOpen}
+          title={t('admin.orders.bulkConfirmTitle')}
+          description={t('admin.orders.bulkConfirmDesc', {
+            count: selectedIds.length,
+            status: getLocalized(ORDER_STATUSES[bulkStatus].label, lang),
+          })}
+          variant={bulkStatus === 'cancelled' ? 'destructive' : 'default'}
+          loading={bulkUpdateMutation.isPending}
+          onConfirm={() => void handleConfirmBulkStatus()}
+        />
+
+        <Sheet
+          open={Boolean(quickViewOrder)}
+          onOpenChange={(open) => {
+            if (!open) setQuickViewOrder(null);
+          }}
+        >
+          <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto p-6 space-y-6">
+            {quickViewOrder && (
+              <>
+                <SheetHeader>
+                  <div className="flex items-center justify-between">
+                    <SheetTitle className="font-mono text-lg font-bold">
+                      {quickViewOrder.id}
+                    </SheetTitle>
+                    <StatusBadge status={quickViewOrder.status} />
+                  </div>
+                  <p className="text-caption text-ink-muted">
+                    {formatShortDate(quickViewOrder.createdAt, lang)}
+                  </p>
+                </SheetHeader>
+
+                <div className="space-y-4 text-small">
+                  <div className="rounded-control border border-border-subtle bg-surface-muted p-3 space-y-1">
+                    <p className="font-semibold text-ink">{quickViewOrder.customer.name}</p>
+                    <p className="font-mono text-caption text-ink-muted">{quickViewOrder.customer.phone}</p>
+                    {quickViewOrder.customer.email && (
+                      <p className="text-caption text-ink-muted">{quickViewOrder.customer.email}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="font-semibold text-ink">{t('admin.orders.detail.itemsTitle')}</p>
+                    <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface p-3">
+                      {quickViewOrder.items.map((it, i) => (
+                        <div key={i} className="flex items-center justify-between py-1.5 text-caption">
+                          <span className="truncate pr-2">
+                            {getLocalized(it.name, lang)} x{it.qty}
+                          </span>
+                          <span className="font-sans font-semibold tabular-nums">
+                            {formatAmd(it.price * it.qty)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between font-bold text-ink border-t border-border-subtle pt-3">
+                    <span>{t('checkout.summary.total')}</span>
+                    <span className="font-sans tabular-nums">{formatAmd(quickViewOrder.total)}</span>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-4">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      nativeButton={false}
+                      render={<Link to={`/admin/orders/${quickViewOrder.id}`} />}
+                    >
+                      <span>{t('admin.perfection.fullDetail')}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      nativeButton={false}
+                      render={<Link to={`/invoice/${quickViewOrder.id}`} />}
+                    >
+                      <FileText className="size-4" />
+                      <span>{t('adminExtra.printInvoice')}</span>
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </SheetContent>
+        </Sheet>
+      </div>
+    </AdminPage>
   );
 }

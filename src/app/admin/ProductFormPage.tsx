@@ -25,11 +25,13 @@ import {
   Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { BilingualInput } from '../../components/admin/BilingualInput';
+import { ConflictDialog, isVersionConflictError } from '../../components/admin/ConflictDialog';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ImageUploader } from '../../components/admin/ImageUploader';
 import { SpecEditor } from '../../components/admin/SpecEditor';
+import { StickySaveBar } from '../../components/admin/StickySaveBar';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
@@ -69,6 +71,7 @@ import {
   productFormSchema,
   type ProductFormValues,
 } from '../../lib/validation';
+import { api } from '../../services/apiClient';
 import {
   ApiError,
   type Locale,
@@ -149,6 +152,9 @@ export function ProductFormPage() {
   const [reversePriceInput, setReversePriceInput] = useState('');
   const [reverseCostHint, setReverseCostHint] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [conflictOpen, setConflictOpen] = useState(false);
+  const [pendingValues, setPendingValues] = useState<ProductFormValues | null>(null);
+  const [slugStatus, setSlugStatus] = useState<'checking' | 'available' | 'taken' | null>(null);
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
@@ -233,6 +239,30 @@ export function ProductFormPage() {
     const timer = window.setTimeout(() => setCopiedCode(false), 1500);
     return () => window.clearTimeout(timer);
   }, [copiedCode]);
+
+  const watchedSlug = watch('slug');
+  useEffect(() => {
+    const trimmed = watchedSlug?.trim();
+    if (!trimmed || trimmed.length < 2) {
+      setSlugStatus(null);
+      return;
+    }
+    setSlugStatus('checking');
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await api.adminGetProducts({ q: trimmed, pageSize: 5 });
+        const match = res.items.find((p) => p.slug === trimmed);
+        if (match && (!isEdit || match.id !== id)) {
+          setSlugStatus('taken');
+        } else {
+          setSlugStatus('available');
+        }
+      } catch {
+        setSlugStatus(null);
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [watchedSlug, isEdit, id]);
 
   const handleCopyInternalCode = async (code: number) => {
     try {
@@ -421,7 +451,7 @@ export function ProductFormPage() {
     setValue('slug', slugify(source), { shouldDirty: true, shouldValidate: true });
   };
 
-  const onSubmit = async (values: ProductFormValues) => {
+  const executeSubmit = async (values: ProductFormValues, bypassVersion = false) => {
     const cleanSeo =
       values.seo?.title?.hy ||
       values.seo?.title?.ru ||
@@ -452,7 +482,7 @@ export function ProductFormPage() {
           }
         : undefined;
 
-    const payload: ProductPayload = {
+    const payload: ProductPayload & { expectedVersion?: number } = {
       slug: values.slug,
       name: values.name,
       description: values.description,
@@ -489,6 +519,10 @@ export function ProductFormPage() {
       sku: values.sku,
       active: values.active,
       seo: cleanSeo,
+      expectedVersion:
+        isEdit && !bypassVersion && productQuery.data?.version !== undefined
+          ? productQuery.data.version
+          : undefined,
     };
 
     try {
@@ -507,6 +541,11 @@ export function ProductFormPage() {
       navigate('/admin/products');
     } catch (err) {
       setSavedBypass(false);
+      if (isVersionConflictError(err)) {
+        setPendingValues(values);
+        setConflictOpen(true);
+        return;
+      }
       if (err instanceof ApiError) {
         if (err.code === 'SLUG_TAKEN') {
           setError('slug', { message: 'admin.products.errors.slugTaken' });
@@ -545,6 +584,10 @@ export function ProductFormPage() {
       }
       toast.error(t('common.error'));
     }
+  };
+
+  const onSubmit = async (values: ProductFormValues) => {
+    await executeSubmit(values, false);
   };
 
   const usedInOrders = Boolean(
@@ -596,984 +639,983 @@ export function ProductFormPage() {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
-      <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-control border border-border-subtle bg-surface p-2 lg:hidden">
-        <a href="#sec-main" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
-          {t('admin.products.form.mainInfo')}
-        </a>
-        <a href="#sec-images" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
-          {t('admin.products.form.imagesTitle')}
-        </a>
-        <a href="#sec-specs" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
-          {t('admin.products.form.specsTitle')}
-        </a>
-        <a href="#sec-variants" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
-          {t('adminExtra.variantsTitle')}
-        </a>
-        <a href="#sec-pricing" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
-          {t('admin.products.form.pricingInventory')}
-        </a>
-      </div>
-      <AdminPageHeader
-        title={
-          isEdit
-            ? t('admin.products.form.editTitle')
-            : t('admin.products.form.newTitle')
-        }
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              nativeButton={false}
-              render={<Link to="/admin/products" />}
-            >
-              <ArrowLeft className="size-4" />
-              <span>{t('admin.common.cancel')}</span>
-            </Button>
-            {isEdit && productQuery.data && (
-              <>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  nativeButton={false}
-                  render={
-                    <Link
-                      to={`/product/${productQuery.data.slug}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    />
-                  }
-                >
-                  <ExternalLink className="size-4" />
-                  <span>{t('admin.products.form.viewOnSite')}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  <Trash2 className="size-4" />
-                  <span>{t('admin.common.delete')}</span>
-                </Button>
-              </>
-            )}
-            <Button
-              type="submit"
-              size="sm"
-              disabled={saving}
-              className="hidden lg:inline-flex"
-            >
-              {saving && <SparkSpinner size={15} />}
-              <span>{t('admin.common.save')}</span>
-            </Button>
-          </>
-        }
-      />
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
-          <Card id="sec-main" className="rounded-card border-border-subtle bg-surface shadow-1">
-            <CardHeader className="border-b border-border-subtle pb-4">
-              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
-                {t('admin.products.form.mainInfo')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-5">
-              <BilingualInput
-                idPrefix="product-name"
-                labelHy={t('admin.products.form.nameHy')}
-                labelRu={t('admin.products.form.nameRu')}
-                registerHy={register('name.hy')}
-                registerRu={register('name.ru')}
-                errorHy={
-                  errors.name?.hy?.message ? t(errors.name.hy.message) : undefined
-                }
-                errorRu={
-                  errors.name?.ru?.message ? t(errors.name.ru.message) : undefined
-                }
-                required
-              />
-
-              <FieldWrapper
-                htmlFor="product-slug"
-                label={t('admin.products.form.slug')}
-                hint={t('admin.products.form.slugHint')}
-                error={errors.slug?.message ? t(errors.slug.message) : undefined}
-                required
-              >
-                <div className="flex gap-2">
-                  <Input
-                    id="product-slug"
-                    {...register('slug', {
-                      onChange: () => setSlugManual(true),
-                    })}
-                    className="font-mono"
-                    aria-invalid={Boolean(errors.slug)}
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleAutoSlug}
-                    className="h-11 shrink-0"
-                  >
-                    <Wand2 className="size-3.5 text-emerald-700" aria-hidden="true" />
-                    <span className="hidden sm:inline">{t('admin.products.form.slugAuto')}</span>
-                  </Button>
-                </div>
-              </FieldWrapper>
-
-              <BilingualInput
-                idPrefix="product-desc"
-                labelHy={t('admin.products.form.descHy')}
-                labelRu={t('admin.products.form.descRu')}
-                registerHy={register('description.hy')}
-                registerRu={register('description.ru')}
-                errorHy={
-                  errors.description?.hy?.message
-                    ? t(errors.description.hy.message)
-                    : undefined
-                }
-                errorRu={
-                  errors.description?.ru?.message
-                    ? t(errors.description.ru.message)
-                    : undefined
-                }
-                multiline
-                rows={4}
-                required
-              />
-              <p className="text-caption text-ink-muted">
-                {t('admin.products.form.markdownHint')}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card id="sec-images" className="rounded-card border-border-subtle bg-surface shadow-1">
-            <CardHeader className="border-b border-border-subtle pb-4">
-              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
-                {t('admin.products.form.imagesTitle')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <ImageUploader
-                images={images}
-                onChange={(next) =>
-                  setValue('images', next, { shouldDirty: true, shouldValidate: true })
-                }
-                error={
-                  errors.images?.message ? t(errors.images.message) : undefined
-                }
-              />
-            </CardContent>
-          </Card>
-
-          <Card id="sec-specs" className="rounded-card border-border-subtle bg-surface shadow-1">
-            <CardHeader className="border-b border-border-subtle pb-4">
-              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
-                {t('admin.products.form.specsTitle')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-5">
-              <SpecEditor
-                specs={specs}
-                onChange={(next) =>
-                  setValue('specs', next, { shouldDirty: true, shouldValidate: true })
-                }
-                error={specsError}
-              />
-            </CardContent>
-          </Card>
-
-          <Card id="sec-variants" className="rounded-card border-border-subtle bg-surface shadow-1">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border-subtle pb-4">
-              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
-                {t('adminExtra.variantsTitle')}
-              </CardTitle>
+    <AdminPage
+      title={
+        isEdit
+          ? t('admin.products.form.editTitle')
+          : t('admin.products.form.newTitle')
+      }
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            nativeButton={false}
+            render={<Link to="/admin/products" />}
+          >
+            <ArrowLeft className="size-4" />
+            <span>{t('admin.common.cancel')}</span>
+          </Button>
+          {isEdit && productQuery.data && (
+            <>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() =>
-                  appendVariant({
-                    id: `var-${Date.now()}-${variantFields.length}`,
-                    label: { hy: '', ru: '' },
-                    priceDelta: 0,
-                    stock: undefined,
-                    skuSuffix: '',
-                  })
+                nativeButton={false}
+                render={
+                  <Link
+                    to={`/product/${productQuery.data.slug}?preview=1`}
+                    target="_blank"
+                    rel="noreferrer"
+                  />
                 }
               >
-                <Plus className="size-4" />
-                <span>{t('adminExtra.addVariant')}</span>
+                <ExternalLink className="size-4" />
+                <span>{t('admin.perfection.previewAsCustomer')}</span>
               </Button>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-5">
-              {variantFields.map((vField, idx) => (
-                <div
-                  key={vField.id}
-                  className="grid grid-cols-1 gap-2.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
-                >
-                  <div className="space-y-1 sm:col-span-3">
-                    <Label className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
-                    <Input {...register(`variants.${idx}.label.hy`)} />
-                  </div>
-                  <div className="space-y-1 sm:col-span-3">
-                    <Label className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
-                    <Input {...register(`variants.${idx}.label.ru`)} />
-                  </div>
-                  <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
-                    <Input
-                      type="number"
-                      step="10"
-                      {...register(`variants.${idx}.priceDelta`, {
-                        setValueAs: (v) =>
-                          v === '' || v === null || Number.isNaN(Number(v))
-                            ? undefined
-                            : Number(v),
-                      })}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-caption">{t('adminExtra.variantStock')}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      {...register(`variants.${idx}.stock`, {
-                        setValueAs: (v) =>
-                          v === '' || v === null || Number.isNaN(Number(v))
-                            ? undefined
-                            : Number(v),
-                      })}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1 sm:col-span-1">
-                    <Label className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
-                    <Input {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
-                  </div>
-                  <div className="flex justify-end sm:col-span-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => removeVariant(idx)}
-                      aria-label={t('admin.common.delete')}
-                      className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-            <CardHeader>
-              <button
+              <Button
                 type="button"
-                onClick={() => setSeoOpen((v) => !v)}
-                className="flex w-full items-center justify-between text-left"
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteOpen(true)}
               >
-                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
-                  {t('admin.products.form.seoTitle')}
-                </CardTitle>
-                {seoOpen ? (
-                  <ChevronUp className="size-4 text-ink-muted" />
-                ) : (
-                  <ChevronDown className="size-4 text-ink-muted" />
-                )}
-              </button>
-            </CardHeader>
-            {seoOpen && (
-              <CardContent className="space-y-4 border-t border-border-subtle pt-5">
-                <BilingualInput
-                  idPrefix="seo-title"
-                  labelHy={t('admin.products.form.metaTitleHy')}
-                  labelRu={t('admin.products.form.metaTitleRu')}
-                  registerHy={register('seo.title.hy')}
-                  registerRu={register('seo.title.ru')}
-                />
-                <BilingualInput
-                  idPrefix="seo-desc"
-                  labelHy={t('admin.products.form.metaDescHy')}
-                  labelRu={t('admin.products.form.metaDescRu')}
-                  registerHy={register('seo.description.hy')}
-                  registerRu={register('seo.description.ru')}
-                  multiline
-                  rows={3}
-                />
-              </CardContent>
-            )}
-          </Card>
+                <Trash2 className="size-4" />
+                <span>{t('admin.common.delete')}</span>
+              </Button>
+            </>
+          )}
+        </div>
+      }
+    >
+      <form noValidate id="product-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
+        <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-control border border-border-subtle bg-surface p-2 lg:hidden">
+          <a href="#sec-main" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+            {t('admin.products.form.mainInfo')}
+          </a>
+          <a href="#sec-images" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+            {t('admin.products.form.imagesTitle')}
+          </a>
+          <a href="#sec-specs" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+            {t('admin.products.form.specsTitle')}
+          </a>
+          <a href="#sec-variants" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+            {t('adminExtra.variantsTitle')}
+          </a>
+          <a href="#sec-pricing" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+            {t('admin.products.form.pricingInventory')}
+          </a>
         </div>
 
-        <div className="space-y-6 lg:sticky lg:top-24">
-          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-            <CardHeader className="border-b border-border-subtle pb-4">
-              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
-                {t('admin.products.form.pricingInventory')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 pt-5">
-              <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/70 px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-caption font-medium text-ink-muted">
-                    {t('admin.products.fields.internalCode')}
-                  </p>
-                  {isEdit && productQuery.data ? (
-                    <p
-                      data-testid="product-internal-code"
-                      className="font-mono text-price font-semibold text-ink tabular-nums"
-                    >
-                      #{productQuery.data.internalCode}
-                    </p>
-                  ) : (
-                    <p className="text-caption text-ink-muted">
-                      {t('admin.products.fields.internalCodeHint')}
-                    </p>
-                  )}
-                </div>
-                {isEdit && productQuery.data && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon-sm"
-                    onClick={() =>
-                      void handleCopyInternalCode(
-                        productQuery.data!.internalCode,
-                      )
-                    }
-                    aria-label={t('admin.products.fields.internalCode')}
-                    title={t('admin.products.fields.internalCode')}
-                  >
-                    {copiedCode ? (
-                      <Check className="size-3.5 text-status-success" />
-                    ) : (
-                      <Copy className="size-3.5 text-ink-muted" />
-                    )}
-                  </Button>
-                )}
-              </div>
-
-              <FieldWrapper
-                htmlFor="product-category"
-                label={t('admin.products.form.category')}
-                error={
-                  errors.categoryId?.message ? t(errors.categoryId.message) : undefined
-                }
-                required
-              >
-                <select
-                  id="product-category"
-                  {...register('categoryId')}
-                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
-                >
-                  <option value="">{t('admin.products.filters.category')}</option>
-                  {orderedCategories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </FieldWrapper>
-
-              <FieldWrapper
-                htmlFor="product-brand"
-                label={t('admin.products.form.brand')}
-                error={errors.brandId?.message ? t(errors.brandId.message) : undefined}
-                required
-              >
-                <select
-                  id="product-brand"
-                  {...register('brandId')}
-                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
-                >
-                  <option value="">{t('admin.products.filters.brand')}</option>
-                  {(brandsQuery.data ?? []).map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </FieldWrapper>
-
-              <div className="space-y-4 rounded-control border border-border-subtle bg-surface-muted/60 p-3.5">
-                <p className="text-small font-semibold text-ink">
-                  {t('admin.products.pricing.title')}
-                </p>
-
-                <div className="space-y-2">
-                  <div className="flex items-center gap-1.5">
-                    <Label
-                      htmlFor="product-cost"
-                      className="text-small font-medium text-ink"
-                    >
-                      {t('admin.products.pricing.cost')}
-                      <span className="ml-1 text-status-danger">*</span>
-                    </Label>
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <span
-                            tabIndex={0}
-                            className="inline-flex cursor-help items-center rounded-full text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-                            aria-label={t('admin.products.pricing.costHint')}
-                          />
-                        }
-                      >
-                        <Lock className="size-3.5" aria-hidden="true" />
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {t('admin.products.pricing.costHint')}
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                  <div className="relative">
-                    <Input
-                      id="product-cost"
-                      type="number"
-                      min={1}
-                      step="1"
-                      {...register('cost', {
-                        valueAsNumber: true,
-                        onChange: (e) => {
-                          const nextCost = Number(e.target.value);
-                          if (
-                            Number.isFinite(nextCost) &&
-                            nextCost > 0 &&
-                            hasValidMarkup
-                          ) {
-                            const nextOrig = computeSellingPrice(
-                              nextCost,
-                              watchedMarkup,
-                            );
-                            if (nextOrig > 0) {
-                              setValue('originalPrice', nextOrig, {
-                                shouldDirty: true,
-                                shouldValidate: true,
-                              });
-                            }
-                          }
-                        },
-                      })}
-                      className="pr-8 font-mono"
-                      aria-invalid={Boolean(errors.cost)}
-                    />
-                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                      ֏
-                    </span>
-                  </div>
-                  {errors.cost?.message && (
-                    <p className="text-small text-status-danger" role="alert">
-                      {t(errors.cost.message)}
-                    </p>
-                  )}
-                </div>
-
-                <FieldWrapper
-                  htmlFor="product-markup"
-                  label={t('admin.products.pricing.markup')}
-                  hint={t('admin.products.pricing.markupHint')}
-                  error={
-                    errors.markupPercent?.message
-                      ? t(errors.markupPercent.message)
-                      : undefined
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="space-y-6">
+            <Card id="sec-main" className="rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader className="border-b border-border-subtle pb-4">
+                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                  {t('admin.products.form.mainInfo')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-5">
+                <BilingualInput
+                  idPrefix="product-name"
+                  labelHy={t('admin.products.form.nameHy')}
+                  labelRu={t('admin.products.form.nameRu')}
+                  registerHy={register('name.hy')}
+                  registerRu={register('name.ru')}
+                  errorHy={
+                    errors.name?.hy?.message ? t(errors.name.hy.message) : undefined
+                  }
+                  errorRu={
+                    errors.name?.ru?.message ? t(errors.name.ru.message) : undefined
                   }
                   required
-                >
-                  <div className="relative">
-                    <Input
-                      id="product-markup"
-                      type="number"
-                      min={0}
-                      max={500}
-                      step="0.1"
-                      {...register('markupPercent', {
-                        valueAsNumber: true,
-                        onChange: (e) => {
-                          const nextMarkup = Number(e.target.value);
-                          if (
-                            hasValidCost &&
-                            Number.isFinite(nextMarkup) &&
-                            nextMarkup >= 0 &&
-                            nextMarkup <= 500
-                          ) {
-                            const nextOrig = computeSellingPrice(
-                              watchedCost,
-                              nextMarkup,
-                            );
-                            if (nextOrig > 0) {
-                              setValue('originalPrice', nextOrig, {
-                                shouldDirty: true,
-                                shouldValidate: true,
-                              });
-                            }
-                          }
-                        },
-                      })}
-                      className="pr-8 font-mono"
-                      aria-invalid={Boolean(errors.markupPercent)}
-                    />
-                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                      %
-                    </span>
-                  </div>
-                </FieldWrapper>
+                />
 
                 <FieldWrapper
-                  htmlFor="product-original-price"
-                  label={t('admin.products.fields.originalPrice')}
-                  error={
-                    errors.originalPrice?.message
-                      ? t(errors.originalPrice.message)
-                      : undefined
-                  }
+                  htmlFor="product-slug"
+                  label={t('admin.products.form.slug')}
+                  hint={t('admin.products.form.slugHint')}
+                  error={errors.slug?.message ? t(errors.slug.message) : undefined}
                   required
                 >
-                  <div className="relative">
-                    <Input
-                      id="product-original-price"
-                      type="number"
-                      min={1}
-                      step="10"
-                      {...register('originalPrice', {
-                        valueAsNumber: true,
-                        onChange: (e) => {
-                          const nextOrig = Number(e.target.value);
-                          if (!Number.isFinite(nextOrig) || nextOrig <= 0) return;
-                          if (hasValidCost) {
-                            const computedMarkup = Math.min(
-                              500,
-                              Math.max(
-                                0,
-                                computeMarkupFromPrice(nextOrig, watchedCost),
-                              ),
-                            );
-                            setValue('markupPercent', computedMarkup, {
-                              shouldDirty: true,
-                              shouldValidate: true,
-                            });
-                          } else if (!isEdit && !dirtyFields.cost) {
-                            const activeMarkup = hasValidMarkup
-                              ? watchedMarkup
-                              : 50;
-                            const autoCost = Math.max(
-                              10,
-                              roundTo10(nextOrig / (1 + activeMarkup / 100)),
-                            );
-                            setValue('cost', autoCost, {
-                              shouldDirty: false,
-                              shouldValidate: true,
-                            });
-                          }
-                        },
-                      })}
-                      className="pr-8 font-mono"
-                      aria-invalid={Boolean(errors.originalPrice)}
-                    />
-                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                      ֏
-                    </span>
-                  </div>
-                </FieldWrapper>
-
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !reverseOpen;
-                      setReverseOpen(next);
-                      if (next && !hasValidCost) {
-                        setReverseCostHint(true);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 text-caption font-semibold text-emerald-700 transition-colors hover:underline"
-                  >
-                    <Calculator className="size-3.5" aria-hidden="true" />
-                    <span>{t('admin.products.pricing.reverseMode')}</span>
-                  </button>
-
-                  {reverseOpen && (
-                    <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface p-3">
-                      <Label
-                        htmlFor="product-reverse-price"
-                        className="text-caption font-medium text-ink"
-                      >
-                        {t('admin.products.pricing.reversePrice')}
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          id="product-reverse-price"
-                          type="number"
-                          min={1}
-                          step="10"
-                          value={reversePriceInput}
-                          onChange={(e) => setReversePriceInput(e.target.value)}
-                          onBlur={applyReversePrice}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              applyReversePrice();
-                            }
-                          }}
-                          className="pr-8 font-sans tabular-nums"
-                        />
-                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans text-small text-ink-muted">
-                          ֏
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Input
+                        id="product-slug"
+                        {...register('slug', {
+                          onChange: () => setSlugManual(true),
+                        })}
+                        className="font-mono pr-20"
+                        aria-invalid={Boolean(errors.slug)}
+                      />
+                      {slugStatus === 'checking' && (
+                        <span className="absolute top-1/2 right-3 -translate-y-1/2">
+                          <SparkSpinner size={14} />
                         </span>
-                      </div>
-                      {(reverseCostHint || !hasValidCost) && (
-                        <p className="text-caption text-status-warning" role="status">
-                          {t('admin.products.pricing.costFirst')}
-                        </p>
+                      )}
+                      {slugStatus === 'available' && (
+                        <span className="absolute top-1/2 right-3 -translate-y-1/2 text-caption font-semibold text-status-success">
+                          {t('admin.perfection.slugAvailable')}
+                        </span>
+                      )}
+                      {slugStatus === 'taken' && (
+                        <span className="absolute top-1/2 right-3 -translate-y-1/2 text-caption font-semibold text-status-danger">
+                          {t('admin.perfection.slugTaken')}
+                        </span>
                       )}
                     </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleAutoSlug}
+                      className="h-11 shrink-0"
+                    >
+                      <Wand2 className="size-3.5 text-emerald-700" aria-hidden="true" />
+                      <span className="hidden sm:inline">{t('admin.products.form.slugAuto')}</span>
+                    </Button>
+                  </div>
+                </FieldWrapper>
+
+                <BilingualInput
+                  idPrefix="product-desc"
+                  labelHy={t('admin.products.form.descHy')}
+                  labelRu={t('admin.products.form.descRu')}
+                  registerHy={register('description.hy')}
+                  registerRu={register('description.ru')}
+                  errorHy={
+                    errors.description?.hy?.message
+                      ? t(errors.description.hy.message)
+                      : undefined
+                  }
+                  errorRu={
+                    errors.description?.ru?.message
+                      ? t(errors.description.ru.message)
+                      : undefined
+                  }
+                  multiline
+                  rows={4}
+                  required
+                />
+                <p className="text-caption text-ink-muted">
+                  {t('admin.products.form.markdownHint')}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card id="sec-images" className="rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader className="border-b border-border-subtle pb-4">
+                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                  {t('admin.products.form.imagesTitle')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-5">
+                <ImageUploader
+                  images={images}
+                  onChange={(next) =>
+                    setValue('images', next, { shouldDirty: true, shouldValidate: true })
+                  }
+                  error={
+                    errors.images?.message ? t(errors.images.message) : undefined
+                  }
+                />
+              </CardContent>
+            </Card>
+
+            <Card id="sec-specs" className="rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader className="border-b border-border-subtle pb-4">
+                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                  {t('admin.products.form.specsTitle')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-5">
+                <SpecEditor
+                  specs={specs}
+                  onChange={(next) =>
+                    setValue('specs', next, { shouldDirty: true, shouldValidate: true })
+                  }
+                  error={specsError}
+                />
+              </CardContent>
+            </Card>
+
+            <Card id="sec-variants" className="rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border-subtle pb-4">
+                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                  {t('adminExtra.variantsTitle')}
+                </CardTitle>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    appendVariant({
+                      id: `var-${Date.now()}-${variantFields.length}`,
+                      label: { hy: '', ru: '' },
+                      priceDelta: 0,
+                      stock: undefined,
+                      skuSuffix: '',
+                    })
+                  }
+                >
+                  <Plus className="size-4" />
+                  <span>{t('adminExtra.addVariant')}</span>
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-5">
+                {variantFields.map((vField, idx) => (
+                  <div
+                    key={vField.id}
+                    className="grid grid-cols-1 gap-2.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
+                  >
+                    <div className="space-y-1 sm:col-span-3">
+                      <Label className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
+                      <Input {...register(`variants.${idx}.label.hy`)} />
+                    </div>
+                    <div className="space-y-1 sm:col-span-3">
+                      <Label className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
+                      <Input {...register(`variants.${idx}.label.ru`)} />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
+                      <Input
+                        type="number"
+                        step="10"
+                        {...register(`variants.${idx}.priceDelta`, {
+                          setValueAs: (v) =>
+                            v === '' || v === null || Number.isNaN(Number(v))
+                              ? undefined
+                              : Number(v),
+                        })}
+                        className="font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-caption">{t('adminExtra.variantStock')}</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        {...register(`variants.${idx}.stock`, {
+                          setValueAs: (v) =>
+                            v === '' || v === null || Number.isNaN(Number(v))
+                              ? undefined
+                              : Number(v),
+                        })}
+                        className="font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-1">
+                      <Label className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
+                      <Input {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
+                    </div>
+                    <div className="flex justify-end sm:col-span-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => removeVariant(idx)}
+                        aria-label={t('admin.common.delete')}
+                        className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader>
+                <button
+                  type="button"
+                  onClick={() => setSeoOpen((v) => !v)}
+                  className="flex w-full items-center justify-between text-left"
+                >
+                  <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                    {t('admin.products.form.seoTitle')}
+                  </CardTitle>
+                  {seoOpen ? (
+                    <ChevronUp className="size-4 text-ink-muted" />
+                  ) : (
+                    <ChevronDown className="size-4 text-ink-muted" />
+                  )}
+                </button>
+              </CardHeader>
+              {seoOpen && (
+                <CardContent className="space-y-4 border-t border-border-subtle pt-5">
+                  <BilingualInput
+                    idPrefix="seo-title"
+                    labelHy={t('admin.products.form.metaTitleHy')}
+                    labelRu={t('admin.products.form.metaTitleRu')}
+                    registerHy={register('seo.title.hy')}
+                    registerRu={register('seo.title.ru')}
+                  />
+                  <BilingualInput
+                    idPrefix="seo-desc"
+                    labelHy={t('admin.products.form.metaDescHy')}
+                    labelRu={t('admin.products.form.metaDescRu')}
+                    registerHy={register('seo.description.hy')}
+                    registerRu={register('seo.description.ru')}
+                    multiline
+                    rows={3}
+                  />
+                </CardContent>
+              )}
+            </Card>
+          </div>
+
+          <div className="space-y-6 lg:sticky lg:top-24">
+            <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader className="border-b border-border-subtle pb-4">
+                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                  {t('admin.products.form.pricingInventory')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-5">
+                <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/70 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-caption font-medium text-ink-muted">
+                      {t('admin.products.fields.internalCode')}
+                    </p>
+                    {isEdit && productQuery.data ? (
+                      <p
+                        data-testid="product-internal-code"
+                        className="font-mono text-price font-semibold text-ink tabular-nums"
+                      >
+                        #{productQuery.data.internalCode}
+                      </p>
+                    ) : (
+                      <p className="text-caption text-ink-muted">
+                        {t('admin.products.fields.internalCodeHint')}
+                      </p>
+                    )}
+                  </div>
+                  {isEdit && productQuery.data && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon-sm"
+                      onClick={() =>
+                        void handleCopyInternalCode(
+                          productQuery.data!.internalCode,
+                        )
+                      }
+                      aria-label={t('admin.products.fields.internalCode')}
+                      title={t('admin.products.fields.internalCode')}
+                    >
+                      {copiedCode ? (
+                        <Check className="size-3.5 text-status-success" />
+                      ) : (
+                        <Copy className="size-3.5 text-ink-muted" />
+                      )}
+                    </Button>
                   )}
                 </div>
 
-                <div
-                  ref={discountSectionRef}
-                  id="discount-section"
-                  className="space-y-3 border-t border-border-subtle pt-3.5"
+                <FieldWrapper
+                  htmlFor="product-category"
+                  label={t('admin.products.form.category')}
+                  error={
+                    errors.categoryId?.message ? t(errors.categoryId.message) : undefined
+                  }
+                  required
                 >
-                  <FieldWrapper label={t('admin.products.fields.discountType')}>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(['none', 'percent', 'fixed'] as const).map((optionType) => {
-                        const selected = watchedDiscountType === optionType;
-                        return (
-                          <label
-                            key={optionType}
-                            className={cn(
-                              'flex cursor-pointer items-center justify-center rounded-control border px-2 py-2 text-center text-caption font-medium transition-colors',
-                              selected
-                                ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                                : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
-                            )}
-                          >
-                            <input
-                              type="radio"
-                              value={optionType}
-                              {...register('discountType')}
-                              className="sr-only"
+                  <select
+                    id="product-category"
+                    {...register('categoryId')}
+                    className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  >
+                    <option value="">{t('admin.products.filters.category')}</option>
+                    {orderedCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </FieldWrapper>
+
+                <FieldWrapper
+                  htmlFor="product-brand"
+                  label={t('admin.products.form.brand')}
+                  error={errors.brandId?.message ? t(errors.brandId.message) : undefined}
+                  required
+                >
+                  <select
+                    id="product-brand"
+                    {...register('brandId')}
+                    className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  >
+                    <option value="">{t('admin.products.filters.brand')}</option>
+                    {(brandsQuery.data ?? []).map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </FieldWrapper>
+
+                <div className="space-y-4 rounded-control border border-border-subtle bg-surface-muted/60 p-3.5">
+                  <p className="text-small font-semibold text-ink">
+                    {t('admin.products.pricing.title')}
+                  </p>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5">
+                      <Label
+                        htmlFor="product-cost"
+                        className="text-small font-medium text-ink"
+                      >
+                        {t('admin.products.pricing.cost')}
+                        <span className="ml-1 text-status-danger">*</span>
+                      </Label>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <span
+                              tabIndex={0}
+                              className="inline-flex cursor-help items-center rounded-full text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                              aria-label={t('admin.products.pricing.costHint')}
                             />
-                            <span>{t(`discount.${optionType}`)}</span>
-                          </label>
-                        );
-                      })}
+                          }
+                        >
+                          <Lock className="size-3.5" aria-hidden="true" />
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {t('admin.products.pricing.costHint')}
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+                    <div className="relative">
+                      <Input
+                        id="product-cost"
+                        type="number"
+                        min={1}
+                        step="1"
+                        {...register('cost', {
+                          valueAsNumber: true,
+                          onChange: (e) => {
+                            const nextCost = Number(e.target.value);
+                            if (
+                              Number.isFinite(nextCost) &&
+                              nextCost > 0 &&
+                              hasValidMarkup
+                            ) {
+                              const nextOrig = computeSellingPrice(
+                                nextCost,
+                                watchedMarkup,
+                              );
+                              if (nextOrig > 0) {
+                                setValue('originalPrice', nextOrig, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                });
+                              }
+                            }
+                          },
+                        })}
+                        className="pr-8 font-mono"
+                        aria-invalid={Boolean(errors.cost)}
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                        ֏
+                      </span>
+                    </div>
+                    {errors.cost?.message && (
+                      <p className="text-small text-status-danger" role="alert">
+                        {t(errors.cost.message)}
+                      </p>
+                    )}
+                  </div>
+
+                  <FieldWrapper
+                    htmlFor="product-markup"
+                    label={t('admin.products.pricing.markup')}
+                    hint={t('admin.products.pricing.markupHint')}
+                    error={
+                      errors.markupPercent?.message
+                        ? t(errors.markupPercent.message)
+                        : undefined
+                    }
+                    required
+                  >
+                    <div className="relative">
+                      <Input
+                        id="product-markup"
+                        type="number"
+                        min={0}
+                        max={500}
+                        step="0.1"
+                        {...register('markupPercent', {
+                          valueAsNumber: true,
+                          onChange: (e) => {
+                            const nextMarkup = Number(e.target.value);
+                            if (
+                              hasValidCost &&
+                              Number.isFinite(nextMarkup) &&
+                              nextMarkup >= 0 &&
+                              nextMarkup <= 500
+                            ) {
+                              const nextOrig = computeSellingPrice(
+                                watchedCost,
+                                nextMarkup,
+                              );
+                              if (nextOrig > 0) {
+                                setValue('originalPrice', nextOrig, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                });
+                              }
+                            }
+                          },
+                        })}
+                        className="pr-8 font-mono"
+                        aria-invalid={Boolean(errors.markupPercent)}
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                        %
+                      </span>
                     </div>
                   </FieldWrapper>
 
-                  {watchedDiscountType !== 'none' && (
-                    <div className="space-y-3 rounded-control border border-border-subtle bg-surface p-3">
-                      <FieldWrapper
-                        htmlFor="product-discount-value"
-                        label={t('admin.products.fields.discountValue')}
-                        error={
-                          errors.discountValue?.message
-                            ? t(errors.discountValue.message)
-                            : undefined
+                  <FieldWrapper
+                    htmlFor="product-original-price"
+                    label={t('admin.products.fields.originalPrice')}
+                    error={
+                      errors.originalPrice?.message
+                        ? t(errors.originalPrice.message)
+                        : undefined
+                    }
+                    required
+                  >
+                    <div className="relative">
+                      <Input
+                        id="product-original-price"
+                        type="number"
+                        min={1}
+                        step="10"
+                        {...register('originalPrice', {
+                          valueAsNumber: true,
+                          onChange: (e) => {
+                            const nextOrig = Number(e.target.value);
+                            if (!Number.isFinite(nextOrig) || nextOrig <= 0) return;
+                            if (hasValidCost) {
+                              const computedMarkup = Math.min(
+                                500,
+                                Math.max(
+                                  0,
+                                  computeMarkupFromPrice(nextOrig, watchedCost),
+                                ),
+                              );
+                              setValue('markupPercent', computedMarkup, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            } else if (!isEdit && !dirtyFields.cost) {
+                              const activeMarkup = hasValidMarkup
+                                ? watchedMarkup
+                                : 50;
+                              const autoCost = Math.max(
+                                10,
+                                roundTo10(nextOrig / (1 + activeMarkup / 100)),
+                              );
+                              setValue('cost', autoCost, {
+                                shouldDirty: false,
+                                shouldValidate: true,
+                              });
+                            }
+                          },
+                        })}
+                        className="pr-8 font-mono"
+                        aria-invalid={Boolean(errors.originalPrice)}
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                        ֏
+                      </span>
+                    </div>
+                  </FieldWrapper>
+
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !reverseOpen;
+                        setReverseOpen(next);
+                        if (next && !hasValidCost) {
+                          setReverseCostHint(true);
                         }
-                        required
-                      >
+                      }}
+                      className="inline-flex items-center gap-1.5 text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+                    >
+                      <Calculator className="size-3.5" aria-hidden="true" />
+                      <span>{t('admin.products.pricing.reverseMode')}</span>
+                    </button>
+
+                    {reverseOpen && (
+                      <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface p-3">
+                        <Label
+                          htmlFor="product-reverse-price"
+                          className="text-caption font-medium text-ink"
+                        >
+                          {t('admin.products.pricing.reversePrice')}
+                        </Label>
                         <div className="relative">
                           <Input
-                            id="product-discount-value"
+                            id="product-reverse-price"
                             type="number"
                             min={1}
-                            max={
-                              watchedDiscountType === 'percent' ? 100 : undefined
-                            }
-                            step={watchedDiscountType === 'percent' ? '1' : '10'}
-                            {...register('discountValue', {
-                              setValueAs: (v) =>
-                                v === '' || v === null || v === undefined
-                                  ? undefined
-                                  : Number(v),
-                            })}
+                            step="10"
+                            value={reversePriceInput}
+                            onChange={(e) => setReversePriceInput(e.target.value)}
+                            onBlur={applyReversePrice}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                applyReversePrice();
+                              }
+                            }}
                             className="pr-8 font-sans tabular-nums"
-                            aria-invalid={Boolean(errors.discountValue)}
                           />
                           <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans text-small text-ink-muted">
-                            {watchedDiscountType === 'percent' ? '%' : '֏'}
+                            ֏
                           </span>
                         </div>
-                      </FieldWrapper>
-
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <FieldWrapper
-                          htmlFor="product-discount-starts"
-                          label={t('admin.products.fields.discountStartsAt')}
-                          error={
-                            errors.discountStartsAt?.message
-                              ? t(errors.discountStartsAt.message)
-                              : undefined
-                          }
-                        >
-                          <Input
-                            id="product-discount-starts"
-                            type="datetime-local"
-                            {...register('discountStartsAt')}
-                            className="font-sans text-caption tabular-nums"
-                          />
-                        </FieldWrapper>
-
-                        <FieldWrapper
-                          htmlFor="product-discount-ends"
-                          label={t('admin.products.fields.discountEndsAt')}
-                          error={
-                            errors.discountEndsAt?.message
-                              ? t(errors.discountEndsAt.message)
-                              : undefined
-                          }
-                        >
-                          <Input
-                            id="product-discount-ends"
-                            type="datetime-local"
-                            {...register('discountEndsAt')}
-                            className="font-sans text-caption tabular-nums"
-                            aria-invalid={Boolean(errors.discountEndsAt)}
-                          />
-                        </FieldWrapper>
-                      </div>
-
-                      <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2">
-                        <Label
-                          htmlFor="product-discount-active"
-                          className="cursor-pointer text-caption font-medium text-ink"
-                        >
-                          {t('admin.discounts.discountActiveLabel')}
-                        </Label>
-                        <Switch
-                          id="product-discount-active"
-                          checked={watchedDiscountActive}
-                          onCheckedChange={(val) =>
-                            setValue('discountActive', Boolean(val), {
-                              shouldDirty: true,
-                            })
-                          }
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-caption font-medium text-ink-muted">
-                      {t('admin.products.fields.finalPrice')}
-                    </p>
-                    {previewSavingPercent > 0 && (
-                      <Badge
-                        variant="default"
-                        data-testid="computed-discount-badge"
-                        className="gap-1 font-sans tabular-nums"
-                      >
-                        <Sparkles className="size-3" aria-hidden="true" />
-                        <span>-{previewSavingPercent}%</span>
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <p
-                      data-testid="computed-selling-price"
-                      className="font-sans text-price-lg font-bold text-ink tabular-nums"
-                    >
-                      {previewTargetPrice > 0
-                        ? formatAmd(
-                            discountedPreview.isDiscountActive
-                              ? discountedPreview.price
-                              : previewTargetPrice,
-                          )
-                        : liveFinalPrice > 0
-                          ? formatAmd(liveFinalPrice)
-                          : '—'}
-                    </p>
-                    {previewSavingPercent > 0 && hasValidOriginalPrice && (
-                      <span className="font-sans text-small text-ink-muted line-through tabular-nums">
-                        {formatAmd(watchedOriginalPrice)}
-                      </span>
-                    )}
-                  </div>
-
-                  {discountedPreview.status &&
-                    discountedPreview.status !== 'active' &&
-                    previewSavingPercent > 0 && (
-                      <p className="text-caption font-medium text-status-warning">
-                        {t(
-                          `admin.discounts.status.${discountedPreview.status}`,
-                        )}{' '}
-                        — {formatAmd(watchedOriginalPrice)}
-                      </p>
-                    )}
-
-                  <p className="text-caption text-ink-muted">
-                    <span>{t('admin.products.pricing.profit')}: </span>
-                    {liveFinalPrice > 0 && hasValidCost ? (
-                      <span
-                        data-testid="computed-profit"
-                        className={cn(
-                          'font-sans font-semibold tabular-nums',
-                          liveMargin.margin >= 0
-                            ? 'text-status-success'
-                            : 'text-status-danger',
+                        {(reverseCostHint || !hasValidCost) && (
+                          <p className="text-caption text-status-warning" role="status">
+                            {t('admin.products.pricing.costFirst')}
+                          </p>
                         )}
-                      >
-                        {liveMargin.margin >= 0 ? '+' : ''}
-                        {formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
-                      </span>
-                    ) : (
-                      <span className="font-sans">—</span>
+                      </div>
                     )}
-                  </p>
+                  </div>
 
-                  <p className="flex items-center gap-1.5 pt-0.5 text-caption text-ink-muted">
-                    <Info className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t('admin.products.fields.finalPriceHint')}</span>
-                  </p>
+                  <div
+                    ref={discountSectionRef}
+                    id="discount-section"
+                    className="space-y-3 border-t border-border-subtle pt-3.5"
+                  >
+                    <FieldWrapper label={t('admin.products.fields.discountType')}>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(['none', 'percent', 'fixed'] as const).map((optionType) => {
+                          const selected = watchedDiscountType === optionType;
+                          return (
+                            <label
+                              key={optionType}
+                              className={cn(
+                                'flex cursor-pointer items-center justify-center rounded-control border px-2 py-2 text-center text-caption font-medium transition-colors',
+                                selected
+                                  ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                                  : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                value={optionType}
+                                {...register('discountType')}
+                                className="sr-only"
+                              />
+                              <span>{t(`discount.${optionType}`)}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </FieldWrapper>
+
+                    {watchedDiscountType !== 'none' && (
+                      <div className="space-y-3 rounded-control border border-border-subtle bg-surface p-3">
+                        <FieldWrapper
+                          htmlFor="product-discount-value"
+                          label={t('admin.products.fields.discountValue')}
+                          error={
+                            errors.discountValue?.message
+                              ? t(errors.discountValue.message)
+                              : undefined
+                          }
+                          required
+                        >
+                          <div className="relative">
+                            <Input
+                              id="product-discount-value"
+                              type="number"
+                              min={1}
+                              max={
+                                watchedDiscountType === 'percent' ? 100 : undefined
+                              }
+                              step={watchedDiscountType === 'percent' ? '1' : '10'}
+                              {...register('discountValue', {
+                                setValueAs: (v) =>
+                                  v === '' || v === null || v === undefined
+                                    ? undefined
+                                    : Number(v),
+                              })}
+                              className="pr-8 font-sans tabular-nums"
+                              aria-invalid={Boolean(errors.discountValue)}
+                            />
+                            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans text-small text-ink-muted">
+                              {watchedDiscountType === 'percent' ? '%' : '֏'}
+                            </span>
+                          </div>
+                        </FieldWrapper>
+
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          <FieldWrapper
+                            htmlFor="product-discount-starts"
+                            label={t('admin.products.fields.discountStartsAt')}
+                            error={
+                              errors.discountStartsAt?.message
+                                ? t(errors.discountStartsAt.message)
+                                : undefined
+                            }
+                          >
+                            <Input
+                              id="product-discount-starts"
+                              type="datetime-local"
+                              {...register('discountStartsAt')}
+                              className="font-sans text-caption tabular-nums"
+                            />
+                          </FieldWrapper>
+
+                          <FieldWrapper
+                            htmlFor="product-discount-ends"
+                            label={t('admin.products.fields.discountEndsAt')}
+                            error={
+                              errors.discountEndsAt?.message
+                                ? t(errors.discountEndsAt.message)
+                                : undefined
+                            }
+                          >
+                            <Input
+                              id="product-discount-ends"
+                              type="datetime-local"
+                              {...register('discountEndsAt')}
+                              className="font-sans text-caption tabular-nums"
+                              aria-invalid={Boolean(errors.discountEndsAt)}
+                            />
+                          </FieldWrapper>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2">
+                          <Label
+                            htmlFor="product-discount-active"
+                            className="cursor-pointer text-caption font-medium text-ink"
+                          >
+                            {t('admin.discounts.discountActiveLabel')}
+                          </Label>
+                          <Switch
+                            id="product-discount-active"
+                            checked={watchedDiscountActive}
+                            onCheckedChange={(val) =>
+                              setValue('discountActive', Boolean(val), {
+                                shouldDirty: true,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-caption font-medium text-ink-muted">
+                        {t('admin.products.fields.finalPrice')}
+                      </p>
+                      {previewSavingPercent > 0 && (
+                        <Badge
+                          variant="default"
+                          data-testid="computed-discount-badge"
+                          className="gap-1 font-sans tabular-nums"
+                        >
+                          <Sparkles className="size-3" aria-hidden="true" />
+                          <span>-{previewSavingPercent}%</span>
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <p
+                        data-testid="computed-selling-price"
+                        className="font-sans text-price-lg font-bold text-ink tabular-nums"
+                      >
+                        {previewTargetPrice > 0
+                          ? formatAmd(
+                              discountedPreview.isDiscountActive
+                                ? discountedPreview.price
+                                : previewTargetPrice,
+                            )
+                          : liveFinalPrice > 0
+                            ? formatAmd(liveFinalPrice)
+                            : '—'}
+                      </p>
+                      {previewSavingPercent > 0 && hasValidOriginalPrice && (
+                        <span className="font-sans text-small text-ink-muted line-through tabular-nums">
+                          {formatAmd(watchedOriginalPrice)}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-caption text-ink-muted">
+                      <span>{t('admin.products.pricing.profit')}: </span>
+                      {liveFinalPrice > 0 && hasValidCost ? (
+                        <span
+                          data-testid="computed-profit"
+                          className={cn(
+                            'font-sans font-semibold tabular-nums',
+                            liveMargin.margin >= 0
+                              ? 'text-status-success'
+                              : 'text-status-danger',
+                          )}
+                        >
+                          {liveMargin.margin >= 0 ? '+' : ''}
+                          {formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
+                        </span>
+                      ) : (
+                        <span className="font-sans">—</span>
+                      )}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <FieldWrapper
-                  htmlFor="product-stock"
-                  label={t('admin.products.form.stock')}
-                  error={errors.stock?.message ? t(errors.stock.message) : undefined}
-                  required
-                >
-                  <Input
-                    id="product-stock"
-                    type="number"
-                    min={0}
-                    {...register('stock', { valueAsNumber: true })}
-                    className="font-mono"
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <FieldWrapper
+                    htmlFor="product-stock"
+                    label={t('admin.products.form.stock')}
+                    error={errors.stock?.message ? t(errors.stock.message) : undefined}
+                    required
+                  >
+                    <Input
+                      id="product-stock"
+                      type="number"
+                      min={0}
+                      {...register('stock', { valueAsNumber: true })}
+                      className="font-mono"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    htmlFor="product-low-stock-threshold"
+                    label={t('adminExtra.lowStockThresholdLabel')}
+                    error={
+                      errors.lowStockThreshold?.message
+                        ? t(errors.lowStockThreshold.message)
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="product-low-stock-threshold"
+                      type="number"
+                      min={0}
+                      {...register('lowStockThreshold', {
+                        setValueAs: (v) =>
+                          v === '' || v === null || Number.isNaN(Number(v))
+                            ? undefined
+                            : Number(v),
+                      })}
+                      className="font-mono"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    htmlFor="product-sku"
+                    label={t('admin.products.form.sku')}
+                    error={errors.sku?.message ? t(errors.sku.message) : undefined}
+                    required
+                  >
+                    <Input
+                      id="product-sku"
+                      {...register('sku')}
+                      className="font-mono"
+                    />
+                  </FieldWrapper>
+                </div>
+
+                <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                  <Label htmlFor="product-active" className="cursor-pointer">
+                    {t('admin.products.form.statusLabel')}
+                  </Label>
+                  <Switch
+                    id="product-active"
+                    checked={active}
+                    onCheckedChange={(val) =>
+                      setValue('active', Boolean(val), { shouldDirty: true })
+                    }
                   />
-                </FieldWrapper>
-
-                <FieldWrapper
-                  htmlFor="product-low-stock-threshold"
-                  label={t('adminExtra.lowStockThresholdLabel')}
-                  error={
-                    errors.lowStockThreshold?.message
-                      ? t(errors.lowStockThreshold.message)
-                      : undefined
-                  }
-                >
-                  <Input
-                    id="product-low-stock-threshold"
-                    type="number"
-                    min={0}
-                    {...register('lowStockThreshold', {
-                      setValueAs: (v) =>
-                        v === '' || v === null || Number.isNaN(Number(v))
-                          ? undefined
-                          : Number(v),
-                    })}
-                    className="font-mono"
-                  />
-                </FieldWrapper>
-
-                <FieldWrapper
-                  htmlFor="product-sku"
-                  label={t('admin.products.form.sku')}
-                  error={errors.sku?.message ? t(errors.sku.message) : undefined}
-                  required
-                >
-                  <Input
-                    id="product-sku"
-                    {...register('sku')}
-                    className="font-mono"
-                  />
-                </FieldWrapper>
-              </div>
-
-              <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
-                <Label htmlFor="product-active" className="cursor-pointer">
-                  {t('admin.products.form.statusLabel')}
-                </Label>
-                <Switch
-                  id="product-active"
-                  checked={active}
-                  onCheckedChange={(val) =>
-                    setValue('active', Boolean(val), { shouldDirty: true })
-                  }
-                />
-              </div>
-            </CardContent>
-          </Card>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
-      </div>
 
-      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 backdrop-blur-md lg:hidden safe-bottom-bar">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => navigate('/admin/products')}
-        >
-          {t('admin.common.cancel')}
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {saving && <SparkSpinner size={15} />}
-          <span>{t('admin.common.save')}</span>
-        </Button>
-      </div>
+        <StickySaveBar
+          dirty={isDirty}
+          saving={saving}
+          formId="product-form"
+          onCancel={() => navigate('/admin/products')}
+        />
 
-      <ConfirmDialog
-        open={blocker.state === 'blocked'}
-        onOpenChange={(open) => {
-          if (!open && blocker.state === 'blocked') blocker.reset();
-        }}
-        title={t('admin.products.form.unsavedTitle')}
-        description={t('admin.products.form.unsavedDesc')}
-        cancelLabel={t('admin.products.form.stay')}
-        confirmLabel={t('admin.products.form.leave')}
-        variant="destructive"
-        onConfirm={() => {
-          if (blocker.state === 'blocked') blocker.proceed();
-        }}
-      />
+        <ConfirmDialog
+          open={blocker.state === 'blocked'}
+          onOpenChange={(open) => {
+            if (!open && blocker.state === 'blocked') blocker.reset();
+          }}
+          title={t('admin.products.form.unsavedTitle')}
+          description={t('admin.products.form.unsavedDesc')}
+          cancelLabel={t('admin.products.form.stay')}
+          confirmLabel={t('admin.products.form.leave')}
+          variant="destructive"
+          onConfirm={() => {
+            if (blocker.state === 'blocked') blocker.proceed();
+          }}
+        />
 
-      <ConfirmDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title={t('admin.products.delete.title')}
-        description={
-          productQuery.data ? (
-            <div className="space-y-2">
-              <p>
-                {t('admin.products.delete.desc', {
-                  name: getLocalized(productQuery.data.name, lang),
-                })}
-              </p>
-              {usedInOrders && (
-                <p className="rounded-control border border-status-warning/30 bg-status-warning-soft p-3 text-caption font-medium text-ink">
-                  {t('admin.products.delete.usedInOrdersWarning')}
+        <ConfirmDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title={t('admin.products.delete.title')}
+          description={
+            productQuery.data ? (
+              <div className="space-y-2">
+                <p>
+                  {t('admin.products.delete.desc', {
+                    name: getLocalized(productQuery.data.name, lang),
+                  })}
                 </p>
-              )}
-            </div>
-          ) : null
-        }
-        variant="destructive"
-        confirmLabel={t('admin.common.delete')}
-        loading={deleteMutation.isPending || toggleMutation.isPending}
-        onConfirm={() => void handleDelete()}
-        secondaryAction={
-          usedInOrders && productQuery.data?.active
-            ? {
-                label: t('admin.products.delete.deactivateInstead'),
-                onClick: () => void handleDeactivateInstead(),
-              }
-            : undefined
-        }
-      />
-    </form>
+                {usedInOrders && (
+                  <p className="rounded-control border border-status-warning/30 bg-status-warning-soft p-3 text-caption font-medium text-ink">
+                    {t('admin.products.delete.usedInOrdersWarning')}
+                  </p>
+                )}
+              </div>
+            ) : null
+          }
+          variant="destructive"
+          confirmLabel={t('admin.common.delete')}
+          loading={deleteMutation.isPending || toggleMutation.isPending}
+          onConfirm={() => void handleDelete()}
+          secondaryAction={
+            usedInOrders && productQuery.data?.active
+              ? {
+                  label: t('admin.products.delete.deactivateInstead'),
+                  onClick: () => void handleDeactivateInstead(),
+                }
+              : undefined
+          }
+        />
+
+        <ConflictDialog
+          open={conflictOpen}
+          onOpenChange={setConflictOpen}
+          onReloadLatest={() => {
+            void productQuery.refetch();
+          }}
+          onOverwrite={() => {
+            if (pendingValues) {
+              void executeSubmit(pendingValues, true);
+            }
+          }}
+        />
+      </form>
+    </AdminPage>
   );
 }

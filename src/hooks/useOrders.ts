@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
 import type { CreateOrderPayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
@@ -8,18 +9,14 @@ export function useCreateOrder() {
   return useMutation({
     mutationFn: (payload: CreateOrderPayload) => api.createOrder(payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      invalidateDomain(queryClient, 'orderChanged');
     },
   });
 }
 
 export function useTrackOrder(orderId: string, phone: string) {
   return useQuery({
-    queryKey: ['track-order', orderId, phone],
+    queryKey: queryKeys.trackOrder(orderId, phone),
     queryFn: () => api.getOrder(orderId, phone),
     enabled: Boolean(orderId && phone),
   });
@@ -28,7 +25,7 @@ export function useTrackOrder(orderId: string, phone: string) {
 export function useMyOrders() {
   const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['my-orders', userId],
+    queryKey: queryKeys.myOrders(userId),
     queryFn: () => api.getMyOrders(),
     enabled: Boolean(userId),
   });
@@ -37,7 +34,7 @@ export function useMyOrders() {
 export function useMyOrder(id: string) {
   const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['my-order', userId, id],
+    queryKey: queryKeys.myOrder(userId, id),
     queryFn: () => api.getMyOrder(id),
     enabled: Boolean(userId && id),
     retry: false,
@@ -49,15 +46,7 @@ export function useCancelMyOrder() {
   return useMutation({
     mutationFn: (id: string) => api.cancelMyOrder(id),
     onSuccess: (updatedOrder) => {
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({
-        queryKey: ['my-order'],
-      });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
-      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      invalidateDomain(queryClient, 'orderChanged', { entityId: updatedOrder.id });
       return updatedOrder;
     },
   });

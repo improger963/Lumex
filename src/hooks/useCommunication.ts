@@ -11,6 +11,11 @@ import {
   showLocalWebPushNotification,
   subscribeCommEvents,
 } from '../lib/notifications';
+import {
+  invalidateDomain,
+  queryKeys,
+  subscribeCrossTabDomainSync,
+} from '../lib/queryKeys';
 import { api } from '../services/apiClient';
 import type {
   AdminChatsParams,
@@ -27,7 +32,7 @@ import { useUiStore } from '../store/uiStore';
 export function useMyNotificationPreferences() {
   const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['my-notification-preferences', userId],
+    queryKey: queryKeys.myNotificationPreferences(userId),
     queryFn: () => api.getMyNotificationPreferences(),
     enabled: Boolean(userId),
   });
@@ -40,7 +45,7 @@ export function useUpdateMyNotificationPreferences() {
       api.updateMyNotificationPreferences(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['my-notification-preferences'],
+        queryKey: queryKeys.myNotificationPreferences(),
       });
     },
   });
@@ -49,7 +54,7 @@ export function useUpdateMyNotificationPreferences() {
 export function useMyMessageHistory() {
   const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['my-message-history', userId],
+    queryKey: queryKeys.myMessageHistory(userId),
     queryFn: () => api.getMyMessageHistory(),
     enabled: Boolean(userId),
   });
@@ -59,7 +64,7 @@ export function useInAppNotifications() {
   const userId = useAuthStore((s) => s.user?.id);
   const visitorId = getOrCreateVisitorId();
   return useQuery({
-    queryKey: ['in-app-notifications', userId ?? 'guest', visitorId],
+    queryKey: queryKeys.inAppNotifications(userId, visitorId),
     queryFn: () => api.getInAppNotifications({ visitorId }),
     staleTime: 10_000,
     refetchInterval: 30_000,
@@ -74,7 +79,7 @@ export function useMarkInAppNotificationRead() {
       api.markInAppNotificationRead(id, { visitorId }),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['in-app-notifications'],
+        queryKey: queryKeys.inAppNotifications(),
       });
     },
   });
@@ -87,7 +92,7 @@ export function useMarkAllInAppNotificationsRead() {
     mutationFn: () => api.markAllInAppNotificationsRead({ visitorId }),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['in-app-notifications'],
+        queryKey: queryKeys.inAppNotifications(),
       });
     },
   });
@@ -97,7 +102,7 @@ export function useMarkAllInAppNotificationsRead() {
 
 export function useVisitorChat(visitorId: string) {
   return useQuery({
-    queryKey: ['visitor-chat', visitorId],
+    queryKey: queryKeys.visitorChat(visitorId),
     queryFn: () => api.getVisitorChatConversation(visitorId),
     enabled: Boolean(visitorId),
     staleTime: 5_000,
@@ -113,11 +118,8 @@ export function useStartVisitorChat() {
       contact: string;
       locale?: 'hy' | 'ru';
     }) => api.startOrUpdateVisitorChat(payload),
-    onSuccess: (_data, vars) => {
-      void queryClient.invalidateQueries({
-        queryKey: ['visitor-chat', vars.visitorId],
-      });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'chats'] });
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'chatChanged');
     },
   });
 }
@@ -132,11 +134,8 @@ export function useSendVisitorChatMessage() {
       text: string;
       locale?: 'hy' | 'ru';
     }) => api.sendVisitorChatMessage(payload),
-    onSuccess: (_data, vars) => {
-      void queryClient.invalidateQueries({
-        queryKey: ['visitor-chat', vars.visitorId],
-      });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'chats'] });
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'chatChanged');
     },
   });
 }
@@ -147,7 +146,7 @@ export function useMarkVisitorChatRead() {
     mutationFn: (visitorId: string) => api.markVisitorChatRead(visitorId),
     onSuccess: (_data, visitorId) => {
       void queryClient.invalidateQueries({
-        queryKey: ['visitor-chat', visitorId],
+        queryKey: queryKeys.visitorChat(visitorId),
       });
     },
   });
@@ -157,7 +156,7 @@ export function useMarkVisitorChatRead() {
 
 export function useAdminOutbox(params: OutboxQueryParams = {}) {
   return useQuery({
-    queryKey: ['admin', 'outbox', params],
+    queryKey: queryKeys.admin.outboxList(params),
     queryFn: () => api.adminGetOutbox(params),
     placeholderData: keepPreviousData,
   });
@@ -168,16 +167,14 @@ export function useAdminResendOutboxMessage() {
   return useMutation({
     mutationFn: (id: string) => api.adminResendOutboxMessage(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
+      invalidateDomain(queryClient, 'outboxChanged');
     },
   });
 }
 
 export function useAdminNotificationTemplates() {
   return useQuery({
-    queryKey: ['admin', 'notification-templates'],
+    queryKey: queryKeys.admin.notificationTemplates,
     queryFn: () => api.adminGetNotificationTemplates(),
   });
 }
@@ -194,20 +191,18 @@ export function useAdminUpdateNotificationTemplate() {
         emailSubject: { hy: string; ru: string };
         emailBody: { hy: string; ru: string };
         smsBody: { hy: string; ru: string };
+        expectedVersion?: number;
       };
     }) => api.adminUpdateNotificationTemplate(key, payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['admin', 'notification-templates'],
-      });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      invalidateDomain(queryClient, 'outboxChanged');
     },
   });
 }
 
 export function useAdminChatConversations(params: AdminChatsParams = {}) {
   return useQuery({
-    queryKey: ['admin', 'chats', params],
+    queryKey: queryKeys.admin.chatsList(params),
     queryFn: () => api.adminGetChatConversations(params),
     refetchInterval: 15_000,
   });
@@ -215,7 +210,7 @@ export function useAdminChatConversations(params: AdminChatsParams = {}) {
 
 export function useAdminChatMessages(conversationId: string) {
   return useQuery({
-    queryKey: ['admin', 'chat-messages', conversationId],
+    queryKey: queryKeys.admin.chatMessages(conversationId),
     queryFn: () => api.adminGetChatMessages(conversationId),
     enabled: Boolean(conversationId),
   });
@@ -231,16 +226,8 @@ export function useAdminReplyChatMessage() {
       conversationId: string;
       text: string;
     }) => api.adminReplyChatMessage(conversationId, text),
-    onSuccess: (_res, vars) => {
-      void queryClient.invalidateQueries({
-        queryKey: ['admin', 'chat-messages', vars.conversationId],
-      });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'chats'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['visitor-chat'] });
-      void queryClient.invalidateQueries({
-        queryKey: ['in-app-notifications'],
-      });
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'chatChanged');
     },
   });
 }
@@ -259,26 +246,29 @@ export function useAdminUpdateChatConversation() {
         internalNotes?: string;
       };
     }) => api.adminUpdateChatConversation(conversationId, patch),
-    onSuccess: (_res, vars) => {
-      void queryClient.invalidateQueries({
-        queryKey: ['admin', 'chat-messages', vars.conversationId],
-      });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'chats'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
-      void queryClient.invalidateQueries({ queryKey: ['visitor-chat'] });
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'chatChanged');
     },
   });
 }
 
 export function useAdminStaffUsers() {
   return useQuery({
-    queryKey: ['admin', 'staff-users'],
+    queryKey: queryKeys.admin.staffUsers,
     queryFn: () => api.adminGetStaffUsers(),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
   });
 }
 
 // ---------------- CROSS-TAB SYNC, WEB PUSH DELIVERY & DOCUMENT TITLE ----------------
+
+export function useCrossTabSync(): void {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    return subscribeCrossTabDomainSync(queryClient);
+  }, [queryClient]);
+}
 
 export function useCommunicationSync() {
   const queryClient = useQueryClient();
@@ -287,30 +277,32 @@ export function useCommunicationSync() {
   const { data: notifications = [] } = useInAppNotifications();
   const { data: visitorChat } = useVisitorChat(visitorId);
 
+  useCrossTabSync();
+
   useEffect(() => {
     return subscribeCommEvents((event) => {
       if (event.type === 'CHAT_UPDATED') {
-        void queryClient.invalidateQueries({ queryKey: ['visitor-chat'] });
-        void queryClient.invalidateQueries({ queryKey: ['admin', 'chats'] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.visitorChat() });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.chats });
         if (event.conversationId) {
           void queryClient.invalidateQueries({
-            queryKey: ['admin', 'chat-messages', event.conversationId],
+            queryKey: queryKeys.admin.chatMessages(event.conversationId),
           });
         }
       } else if (event.type === 'NOTIFICATION_CREATED') {
         void queryClient.invalidateQueries({
-          queryKey: ['in-app-notifications'],
+          queryKey: queryKeys.inAppNotifications(),
         });
         void queryClient.invalidateQueries({
-          queryKey: ['admin', 'back-in-stock'],
+          queryKey: queryKeys.admin.backInStock,
         });
       } else if (event.type === 'OUTBOX_CREATED') {
-        void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.outbox });
         void queryClient.invalidateQueries({
-          queryKey: ['my-message-history'],
+          queryKey: queryKeys.myMessageHistory(),
         });
       } else if (event.type === 'SETTINGS_UPDATED') {
-        void queryClient.invalidateQueries({ queryKey: ['store-settings'] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.storeSettings });
       }
     });
   }, [queryClient]);

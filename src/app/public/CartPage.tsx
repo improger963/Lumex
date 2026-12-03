@@ -130,7 +130,8 @@ export function CartPage() {
         | 'expired'
         | 'min_subtotal'
         | 'usage_limit'
-        | 'per_user_limit',
+        | 'per_user_limit'
+        | 'not_started',
     ) => {
       if (reason === 'min_subtotal') {
         setCouponError(t('cart.coupon.minSubtotal'));
@@ -138,6 +139,8 @@ export function CartPage() {
         setCouponError(t('checkoutExtra.couponLimitReached'));
       } else if (reason === 'per_user_limit') {
         setCouponError(t('checkoutExtra.couponPerUserReached'));
+      } else if (reason === 'not_started') {
+        setCouponError(t('cart.coupon.invalid'));
       } else {
         setCouponError(t('cart.coupon.invalid'));
       }

@@ -277,7 +277,11 @@ export function DataTable<TData>({
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   const meta = header.column.columnDef.meta as
-                    | { sortKey?: string; align?: 'left' | 'right' | 'center' }
+                    | {
+                        sortKey?: string;
+                        align?: 'left' | 'right' | 'center';
+                        sticky?: boolean;
+                      }
                     | undefined;
                   const sortKey = meta?.sortKey;
                   const isSorted = Boolean(sortKey && sort?.key === sortKey);
@@ -297,6 +301,8 @@ export function DataTable<TData>({
                       aria-sort={ariaSort}
                       className={cn(
                         'px-4 py-3 whitespace-nowrap select-none',
+                        meta?.sticky &&
+                          'sticky left-0 z-20 bg-surface-muted/95 shadow-[2px_0_6px_-2px_rgba(12,18,16,0.08)]',
                         meta?.align === 'right' && 'text-right',
                         meta?.align === 'center' && 'text-center',
                       )}
@@ -362,20 +368,27 @@ export function DataTable<TData>({
                   }
                 }}
                 className={cn(
-                  'transition-colors hover:bg-emerald-50/45',
+                  'group transition-colors hover:bg-emerald-50/45',
                   row.getIsSelected() && 'bg-emerald-50/80',
                   onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                 )}
               >
                 {row.getVisibleCells().map((cell) => {
                   const meta = cell.column.columnDef.meta as
-                    | { align?: 'left' | 'right' | 'center' }
+                    | { align?: 'left' | 'right' | 'center'; sticky?: boolean }
                     | undefined;
                   return (
                     <td
                       key={cell.id}
                       className={cn(
                         'px-4 py-3 align-middle',
+                        meta?.sticky &&
+                          cn(
+                            'sticky left-0 z-10 shadow-[2px_0_6px_-2px_rgba(12,18,16,0.06)] transition-colors',
+                            row.getIsSelected()
+                              ? 'bg-emerald-50'
+                              : 'bg-surface group-hover:bg-emerald-50/90',
+                          ),
                         meta?.align === 'right' && 'text-right',
                         meta?.align === 'center' && 'text-center',
                       )}

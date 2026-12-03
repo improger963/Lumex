@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
 import type { CategoryPayload } from '../../services/types';
 
@@ -7,8 +8,7 @@ export function useAdminCreateCategory() {
   return useMutation({
     mutationFn: (payload: CategoryPayload) => api.adminCreateCategory(payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['categories'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+      invalidateDomain(queryClient, 'categoryChanged');
     },
   });
 }
@@ -23,9 +23,8 @@ export function useAdminUpdateCategory() {
       id: string;
       payload: Partial<CategoryPayload>;
     }) => api.adminUpdateCategory(id, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['categories'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+    onSuccess: (_res, vars) => {
+      invalidateDomain(queryClient, 'categoryChanged', { entityId: vars.id });
     },
   });
 }
@@ -34,8 +33,8 @@ export function useAdminDeleteCategory() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.adminDeleteCategory(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+    onSuccess: (_res, id) => {
+      invalidateDomain(queryClient, 'categoryChanged', { entityId: id });
     },
   });
 }
@@ -51,8 +50,8 @@ export function useAdminReorderCategories() {
       orderedIds: string[];
     }) => api.adminReorderCategories(parentId, orderedIds),
     onSuccess: (nextCategories) => {
-      queryClient.setQueryData(['categories'], nextCategories);
-      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      queryClient.setQueryData(queryKeys.categories, nextCategories);
+      invalidateDomain(queryClient, 'categoryChanged');
     },
   });
 }

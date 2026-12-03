@@ -43,7 +43,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent fullScreenMobile className="sm:max-h-[90dvh]">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description &&

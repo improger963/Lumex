@@ -1,4 +1,6 @@
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChevronDown } from 'lucide-react';
 import type { ProductFiltersState } from '../../hooks/useProductFilters';
 import { cn, getLocalized } from '../../lib/utils';
 import type { Brand, Category, Locale } from '../../services/types';
@@ -38,6 +40,38 @@ type FilterSidebarProps = {
   onClearAll: () => void;
   activeFilterCount: number;
 };
+
+function CollapsibleFilterGroup({
+  title,
+  defaultOpen = true,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <fieldset className="space-y-3">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 text-left text-caption font-bold uppercase tracking-wider text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+      >
+        <span>{title}</span>
+        <ChevronDown
+          className={cn(
+            'size-4 text-ink-muted transition-transform duration-200',
+            open && 'rotate-180',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      {open && <div>{children}</div>}
+    </fieldset>
+  );
+}
 
 export function FilterSidebar({
   filters,
@@ -82,7 +116,7 @@ export function FilterSidebar({
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-serif text-h4 font-medium text-ink">
+        <h2 className="font-heading text-h4 font-bold text-ink">
           {t('catalog.filters.title')}
         </h2>
         {activeFilterCount > 0 && (
@@ -91,17 +125,14 @@ export function FilterSidebar({
             variant="ghost"
             size="xs"
             onClick={onClearAll}
-            className="text-ink underline underline-offset-4 hover:text-emerald-700"
+            className="rounded-full text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
           >
             {t('catalog.clearAll')}
           </Button>
         )}
       </div>
 
-      <fieldset className="space-y-2.5">
-        <legend className="text-overline uppercase text-ink-muted">
-          {t('catalog.filters.category')}
-        </legend>
+      <CollapsibleFilterGroup title={t('catalog.filters.category')}>
         <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
           {orderedCategories.map(({ category, depth }) => {
             const isLocked = lockedCategorySlug === category.slug;
@@ -116,10 +147,10 @@ export function FilterSidebar({
                 key={category.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex cursor-pointer items-start justify-between gap-2 text-small leading-snug text-ink select-none',
+                  'flex cursor-pointer items-start justify-between gap-2 rounded-control px-1.5 py-1 text-small leading-snug text-ink transition-colors hover:bg-surface-muted select-none',
                   depth > 0 && 'pl-5',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
-                  isLocked && 'font-medium text-emerald-700',
+                  isLocked && 'font-semibold text-emerald-800',
                 )}
               >
                 <span className="flex items-start gap-2.5">
@@ -135,7 +166,7 @@ export function FilterSidebar({
                   </span>
                 </span>
                 {typeof count === 'number' && (
-                  <span className="shrink-0 font-mono text-[11px] text-ink-subtle tabular-nums">
+                  <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">
                     {count}
                   </span>
                 )}
@@ -143,15 +174,12 @@ export function FilterSidebar({
             );
           })}
         </div>
-      </fieldset>
+      </CollapsibleFilterGroup>
 
       <Separator />
 
-      <fieldset className="space-y-2.5">
-        <legend className="text-overline uppercase text-ink-muted">
-          {t('catalog.filters.brand')}
-        </legend>
-        <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+      <CollapsibleFilterGroup title={t('catalog.filters.brand')}>
+        <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
           {brands.map((brand) => {
             const isLocked = lockedBrandSlug === brand.slug;
             const checked = isLocked || filters.brands.includes(brand.slug);
@@ -164,9 +192,9 @@ export function FilterSidebar({
                 key={brand.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex cursor-pointer items-center justify-between gap-2 text-small text-ink select-none',
+                  'flex cursor-pointer items-center justify-between gap-2 rounded-control px-1.5 py-1 text-small text-ink transition-colors hover:bg-surface-muted select-none',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
-                  isLocked && 'font-medium text-emerald-700',
+                  isLocked && 'font-semibold text-emerald-800',
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
@@ -179,7 +207,7 @@ export function FilterSidebar({
                   <span className="truncate">{brand.name}</span>
                 </span>
                 {typeof count === 'number' && (
-                  <span className="shrink-0 font-mono text-[11px] text-ink-subtle tabular-nums">
+                  <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">
                     {count}
                   </span>
                 )}
@@ -187,35 +215,29 @@ export function FilterSidebar({
             );
           })}
         </div>
-      </fieldset>
+      </CollapsibleFilterGroup>
 
       <Separator />
 
-      <fieldset className="space-y-2.5">
-        <legend className="text-overline uppercase text-ink-muted">
-          {t('catalog.filters.price')}
-        </legend>
+      <CollapsibleFilterGroup title={t('catalog.filters.price')}>
         <PriceRange
           minPrice={filters.minPrice}
           maxPrice={filters.maxPrice}
           onChange={onPriceChange}
         />
-      </fieldset>
+      </CollapsibleFilterGroup>
 
       {specGroups.length > 0 && onToggleSpecKey && (
         <>
           <Separator />
-          <fieldset className="space-y-3">
-            <legend className="text-overline uppercase text-ink-muted">
-              {t('searchExtra.specFilters')}
-            </legend>
+          <CollapsibleFilterGroup title={t('searchExtra.specFilters')}>
             <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
               {specGroups.map((group) => (
                 <div key={group.groupLabel} className="space-y-1.5">
                   <p className="text-caption font-semibold text-ink-muted">
                     {group.groupLabel}
                   </p>
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     {group.options.map((opt) => {
                       const checked = filters.specKeys.includes(opt.specKey);
                       const checkboxId = `filter-spec-${opt.specKey}`;
@@ -223,7 +245,7 @@ export function FilterSidebar({
                         <label
                           key={opt.specKey}
                           htmlFor={checkboxId}
-                          className="flex cursor-pointer items-center justify-between gap-2 text-small text-ink select-none"
+                          className="flex cursor-pointer items-center justify-between gap-2 rounded-control px-1.5 py-1 text-small text-ink transition-colors hover:bg-surface-muted select-none"
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
                             <Checkbox
@@ -233,7 +255,7 @@ export function FilterSidebar({
                             />
                             <span className="truncate">{opt.valueLabel}</span>
                           </span>
-                          <span className="shrink-0 font-mono text-[11px] text-ink-subtle tabular-nums">
+                          <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">
                             {opt.count}
                           </span>
                         </label>
@@ -243,7 +265,7 @@ export function FilterSidebar({
                 </div>
               ))}
             </div>
-          </fieldset>
+          </CollapsibleFilterGroup>
         </>
       )}
 
@@ -253,7 +275,7 @@ export function FilterSidebar({
         <legend className="sr-only">{t('catalog.filters.inStockOnly')}</legend>
         <label
           htmlFor="filter-in-stock"
-          className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink select-none"
+          className="flex cursor-pointer items-center gap-2.5 rounded-control px-1.5 py-1 text-small font-medium text-ink hover:bg-surface-muted select-none"
         >
           <Checkbox
             id="filter-in-stock"
@@ -264,7 +286,7 @@ export function FilterSidebar({
         </label>
         <label
           htmlFor="filter-discounted"
-          className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink select-none"
+          className="flex cursor-pointer items-center gap-2.5 rounded-control px-1.5 py-1 text-small font-medium text-ink hover:bg-surface-muted select-none"
         >
           <Checkbox
             id="filter-discounted"

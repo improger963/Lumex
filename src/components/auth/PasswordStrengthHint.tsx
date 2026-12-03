@@ -34,12 +34,12 @@ export function PasswordStrengthHint({
           <div
             key={idx}
             className={cn(
-              'h-1 rounded-xs transition-colors',
+              'h-1.5 rounded-full transition-colors',
               idx < score
                 ? score === 3
                   ? 'bg-emerald-700'
                   : 'bg-emerald-500'
-                : 'bg-alabaster-200',
+                : 'bg-border-subtle',
             )}
           />
         ))}

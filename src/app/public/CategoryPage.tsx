@@ -104,7 +104,7 @@ export function CategoryPage() {
   return (
     <div className="space-y-6">
       {categoriesQuery.isLoading ? (
-        <div className="space-y-3 rounded-lg border border-alabaster-200 bg-alabaster-100 p-6 sm:p-8">
+        <div className="space-y-3 rounded-hero border border-border-subtle bg-surface p-6 sm:p-8">
           <Skeleton className="h-4 w-48" />
           <Skeleton className="h-9 w-72" />
           <Skeleton className="h-4 w-96 max-w-full" />
@@ -119,13 +119,15 @@ export function CategoryPage() {
             ]}
           />
 
-          <section className="relative overflow-hidden rounded-lg border border-obsidian-700 bg-obsidian-950 bg-lumex-emerald-glow p-6 text-alabaster-50 shadow-2 sm:p-8">
+          <section className="relative overflow-hidden rounded-hero border border-border-subtle bg-surface bg-lumex-hero-soft p-6 shadow-1 sm:p-8">
             <div className="space-y-2.5">
-              <div className="h-[2px] w-8 bg-accent-brass" aria-hidden="true" />
-              <h1 className="font-serif text-3xl font-medium text-alabaster-50 sm:text-h1">
+              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
+                {t('nav.catalog')}
+              </span>
+              <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
                 {categoryName}
               </h1>
-              <p className="max-w-2xl text-lead text-alabaster-100/75">
+              <p className="max-w-2xl text-lead text-ink-muted">
                 {categoryDescription}
               </p>
             </div>
@@ -136,12 +138,12 @@ export function CategoryPage() {
               <h2 className="text-overline uppercase text-ink-muted">
                 {t('categoryPage.subcategories')}
               </h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="flex flex-wrap gap-2.5">
                 {subcategories.map((sub) => (
                   <Link
                     key={sub.id}
                     to={`/category/${sub.slug}`}
-                    className="rounded-md border border-alabaster-200 bg-alabaster-50 px-4 py-3 text-small font-medium text-ink shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:bg-alabaster-100 hover:shadow-2"
+                    className="inline-flex items-center rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 hover:shadow-2"
                   >
                     {getLocalized(sub.name, lang)}
                   </Link>

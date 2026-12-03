@@ -49,11 +49,11 @@ export const fadeIn: Variants = {
 };
 
 export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 12 },
+  hidden: { opacity: 0, y: 10 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: LUMEX_EASE },
+    transition: { duration: 0.3, ease: LUMEX_EASE },
   },
 };
 
@@ -62,7 +62,7 @@ export const fadeUpSmall: Variants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.3, ease: LUMEX_EASE },
+    transition: { duration: 0.25, ease: LUMEX_EASE },
   },
 };
 
@@ -70,18 +70,18 @@ export const staggerContainer: Variants = {
   hidden: {},
   visible: {
     transition: {
-      staggerChildren: 0.06,
-      delayChildren: 0.04,
+      staggerChildren: 0.05,
+      delayChildren: 0.02,
     },
   },
 };
 
 export const staggerItem: Variants = {
-  hidden: { opacity: 0, y: 12 },
+  hidden: { opacity: 0, y: 10 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.4, ease: LUMEX_EASE },
+    transition: { duration: 0.3, ease: LUMEX_EASE },
   },
 };
 
@@ -90,7 +90,7 @@ export const scaleIn: Variants = {
   visible: {
     opacity: 1,
     scale: 1,
-    transition: { duration: 0.25, ease: LUMEX_EASE },
+    transition: { duration: 0.24, ease: LUMEX_EASE },
   },
 };
 
@@ -99,7 +99,7 @@ export const imageReveal: Variants = {
   visible: {
     opacity: 1,
     scale: 1,
-    transition: { duration: 0.4, ease: LUMEX_EASE },
+    transition: { duration: 0.3, ease: LUMEX_EASE },
   },
 };
 

@@ -114,10 +114,10 @@ export function PaymentSimulatorPage() {
   if (error || !order) {
     return (
       <div className="mx-auto max-w-md space-y-5 py-12 text-center">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-lg border border-status-danger/25 bg-status-danger/10 text-status-danger">
-          <AlertCircle className="size-7" strokeWidth={1.5} />
+        <div className="mx-auto flex size-14 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
+          <AlertCircle className="size-7" strokeWidth={1.75} />
         </div>
-        <h1 className="font-serif text-2xl font-medium text-ink">
+        <h1 className="font-heading text-2xl font-bold text-ink">
           {t('order.notFound')}
         </h1>
         <Button nativeButton={false} render={<Link to="/catalog" />}>
@@ -142,13 +142,13 @@ export function PaymentSimulatorPage() {
         ]}
       />
 
-      <div className="space-y-6 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 shadow-2 sm:p-8">
-        <div className="flex items-start gap-4 border-b border-alabaster-200 pb-5">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-md border border-emerald-600/30 bg-emerald-50 text-emerald-700">
-            <CreditCard className="size-6" strokeWidth={1.5} />
+      <div className="space-y-6 rounded-hero border border-border-subtle bg-surface p-6 shadow-2 sm:p-8">
+        <div className="flex items-start gap-4 border-b border-border-subtle pb-5">
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+            <CreditCard className="size-6" strokeWidth={1.75} />
           </div>
           <div className="space-y-1">
-            <h1 className="font-serif text-2xl font-medium text-ink">
+            <h1 className="font-heading text-2xl font-bold text-ink">
               {t('checkoutExtra.paymentSimTitle')}
             </h1>
             <p className="text-small text-ink-muted">
@@ -163,13 +163,13 @@ export function PaymentSimulatorPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-md border border-alabaster-200 bg-alabaster-100 px-4 py-3">
+        <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface-muted px-4 py-3.5">
           <span className="text-small font-medium text-ink-muted">
             {t('checkout.summary.total')}
           </span>
           <Money
             amount={order.total}
-            className="font-mono text-xl font-bold text-ink tabular-nums"
+            className="text-price-lg text-ink"
           />
         </div>
 
@@ -182,7 +182,7 @@ export function PaymentSimulatorPage() {
             onClick={() => void handleOutcome('paid')}
             className="w-full"
           >
-            <CheckCircle2 className="size-4" strokeWidth={1.5} />
+            <CheckCircle2 className="size-4" strokeWidth={1.75} />
             <span>{t('checkoutExtra.paymentSimSuccess')}</span>
           </Button>
           <Button
@@ -194,13 +194,13 @@ export function PaymentSimulatorPage() {
             onClick={() => void handleOutcome('failed')}
             className="w-full"
           >
-            <XCircle className="size-4" strokeWidth={1.5} />
+            <XCircle className="size-4" strokeWidth={1.75} />
             <span>{t('checkoutExtra.paymentSimFail')}</span>
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 border-t border-alabaster-200 pt-4 text-caption text-ink-muted">
-          <ShieldCheck className="size-4 shrink-0 text-emerald-700" strokeWidth={1.5} />
+        <div className="flex items-center gap-2 border-t border-border-subtle pt-4 text-caption text-ink-muted">
+          <ShieldCheck className="size-4 shrink-0 text-emerald-700" strokeWidth={1.75} />
           <span>{order.customer.name} · {order.customer.phone}</span>
         </div>
       </div>

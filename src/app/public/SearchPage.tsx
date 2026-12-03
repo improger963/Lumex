@@ -114,7 +114,7 @@ export function SearchPage() {
   const recentSearchesSection =
     recentSearches.length > 0 ? (
       <section className="space-y-3">
-        <div className="flex items-center justify-between max-w-2xl">
+        <div className="flex max-w-2xl items-center justify-between">
           <h2 className="text-overline uppercase text-ink-muted">
             {t('searchExtra.recentSearches')}
           </h2>
@@ -135,7 +135,7 @@ export function SearchPage() {
                 setInputValue(q);
                 setQuery(q);
               }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xs border border-alabaster-200 bg-alabaster-50 px-3 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/45 hover:bg-alabaster-100"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"
             >
               <Clock className="size-3.5 text-ink-muted" />
               <span>{q}</span>
@@ -155,7 +155,7 @@ export function SearchPage() {
           <Link
             key={cat.id}
             to={`/category/${cat.slug}`}
-            className="inline-flex h-10 items-center rounded-xs border border-alabaster-200 bg-alabaster-50 px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/45 hover:bg-alabaster-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="inline-flex h-10 items-center rounded-full border border-border-subtle bg-surface px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             {getLocalized(cat.name, lang)}
           </Link>
@@ -172,14 +172,14 @@ export function SearchPage() {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-3 border-b border-alabaster-200 pb-6">
+      <div className="space-y-3 border-b border-border-subtle pb-6">
         <Breadcrumbs
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
             { label: t('search.title') },
           ]}
         />
-        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
+        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
           {hasQuery
             ? t('search.resultsFor', { q: trimmedQuery })
             : t('search.title')}
@@ -251,7 +251,7 @@ export function SearchPage() {
                           <Link
                             key={cat.id}
                             to={`/category/${cat.slug}`}
-                            className="inline-flex h-9 items-center rounded-xs border border-emerald-600/35 bg-emerald-50 px-3 text-small font-medium text-emerald-700"
+                            className="inline-flex h-9 items-center rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-small font-medium text-emerald-800 hover:bg-emerald-100"
                           >
                             {getLocalized(cat.name, lang)}
                           </Link>
@@ -260,7 +260,7 @@ export function SearchPage() {
                           <Link
                             key={b.id}
                             to={`/brand/${b.slug}`}
-                            className="inline-flex h-9 items-center rounded-xs border border-alabaster-300 bg-alabaster-100 px-3 font-mono text-small font-semibold uppercase text-ink"
+                            className="inline-flex h-9 items-center rounded-full border border-border-strong bg-surface-muted px-3.5 text-small font-semibold uppercase text-ink hover:border-emerald-300"
                           >
                             {b.name}
                           </Link>

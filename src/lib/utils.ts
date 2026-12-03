@@ -23,7 +23,7 @@ const customTwMerge = extendTailwindMerge({
         'price',
         'price-lg',
       ],
-      radius: ['xs', 'sm', 'md', 'lg'],
+      radius: ['control', 'card', 'hero', 'pill', 'sm', 'md', 'lg', 'xl'],
       shadow: ['1', '2', '3', 'soft', 'card', 'hover', 'float'],
     },
   },

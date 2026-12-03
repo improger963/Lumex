@@ -7,7 +7,6 @@ import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { ErrorState } from '../../components/common/ErrorState';
-import { LineAccent } from '../../components/common/LineAccent';
 import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { OrderTimeline } from '../../components/order/OrderTimeline';
@@ -75,10 +74,10 @@ export function OrderDetailPage() {
   if (orderQuery.isLoading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-10 w-64 rounded-control" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
-          <Skeleton className="h-80" />
-          <Skeleton className="h-80" />
+          <Skeleton className="h-80 rounded-card" />
+          <Skeleton className="h-80 rounded-card" />
         </div>
       </div>
     );
@@ -220,17 +219,16 @@ export function OrderDetailPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-6">
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-            <CardHeader className="space-y-2 pb-4">
-              <CardTitle className="font-serif text-xl font-semibold text-ink">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="border-b border-border-subtle pb-4">
+              <CardTitle className="font-heading text-lg font-bold text-ink">
                 {t('admin.orders.detail.itemsTitle')}
               </CardTitle>
-              <LineAccent animate={false} />
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 pt-5">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-small">
-                  <thead className="border-b border-alabaster-200 bg-alabaster-100 text-overline uppercase text-ink-muted">
+                  <thead className="border-b border-border-subtle bg-surface-muted/80 text-[11px] font-semibold tracking-wider uppercase text-ink-muted">
                     <tr>
                       <th scope="col" className="px-3 py-2.5">
                         {t('admin.orders.itemCodeLabel')}
@@ -241,7 +239,7 @@ export function OrderDetailPage() {
                       <th scope="col" className="px-3 py-2.5 text-right">{t('admin.orders.columns.total')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-alabaster-200">
+                  <tbody className="divide-y divide-border-subtle">
                     {order.items.map((item) => {
                       const prod = productMap.get(item.productId);
                       return (
@@ -251,7 +249,7 @@ export function OrderDetailPage() {
                           </td>
                           <td className="px-3 py-3">
                             <div className="flex items-center gap-3">
-                              <div className="size-10 shrink-0 overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-100">
+                              <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
                                 <LumexImage
                                   src={prod?.images[0] ?? ''}
                                   alt={getLocalized(item.name, lang)}
@@ -259,7 +257,7 @@ export function OrderDetailPage() {
                                 />
                               </div>
                               <div className="min-w-0">
-                                <p className="font-medium text-ink">
+                                <p className="font-semibold text-ink">
                                   {getLocalized(item.name, lang)}
                                 </p>
                                 {item.variantLabel && (
@@ -280,13 +278,13 @@ export function OrderDetailPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="px-3 py-3 text-center font-mono tabular-nums">
+                          <td className="px-3 py-3 text-center font-sans font-medium tabular-nums">
                             {item.qty}
                           </td>
-                          <td className="px-3 py-3 text-right font-mono tabular-nums">
+                          <td className="px-3 py-3 text-right font-sans tabular-nums">
                             {formatAmd(item.price)}
                           </td>
-                          <td className="px-3 py-3 text-right font-mono font-semibold tabular-nums">
+                          <td className="px-3 py-3 text-right font-sans font-bold tabular-nums">
                             {formatAmd(item.price * item.qty)}
                           </td>
                         </tr>
@@ -296,10 +294,10 @@ export function OrderDetailPage() {
                 </table>
               </div>
 
-              <div className="space-y-2 border-t border-alabaster-200 pt-4 text-small">
+              <div className="space-y-2 border-t border-border-subtle pt-4 text-small">
                 <div className="flex justify-between">
                   <span className="text-ink-muted">{t('checkout.summary.subtotal')}</span>
-                  <span className="font-mono tabular-nums">{formatAmd(order.subtotal)}</span>
+                  <span className="font-sans tabular-nums">{formatAmd(order.subtotal)}</span>
                 </div>
                 {order.discount > 0 && (
                   <div className="flex items-center justify-between text-emerald-700">
@@ -307,21 +305,21 @@ export function OrderDetailPage() {
                       <span>{t('checkout.summary.discount')}</span>
                       {order.couponCode && (
                         <Badge
-                          variant="outline"
-                          className="rounded-xs border-emerald-600/30 bg-emerald-50 font-mono text-caption text-emerald-700"
+                          variant="default"
+                          className="font-mono text-caption"
                         >
                           {order.couponCode}
                         </Badge>
                       )}
                     </span>
-                    <span className="font-mono font-semibold tabular-nums">
+                    <span className="font-sans font-semibold tabular-nums">
                       -{formatAmd(order.discount)}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between">
                   <span className="text-ink-muted">{t('checkout.summary.shipping')}</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="font-sans tabular-nums">
                     {order.shipping.cost === 0
                       ? t('checkout.summary.free')
                       : formatAmd(order.shipping.cost)}
@@ -334,28 +332,27 @@ export function OrderDetailPage() {
                         rate: order.vatRate ?? 20,
                       })}
                     </span>
-                    <span className="font-mono tabular-nums">
+                    <span className="font-sans tabular-nums">
                       {formatAmd(order.vatAmount)}
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between border-t-2 border-emerald-600/35 pt-3 text-price-lg font-semibold text-ink">
+                <div className="flex justify-between border-t border-border-subtle pt-3 font-heading text-lg font-extrabold text-ink">
                   <span>{t('checkout.summary.total')}</span>
-                  <span className="font-mono tabular-nums">{formatAmd(order.total)}</span>
+                  <span className="font-sans tabular-nums">{formatAmd(order.total)}</span>
                 </div>
               </div>
             </CardContent>
           </Card>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-              <CardHeader className="space-y-2 pb-3">
-                <CardTitle className="font-serif text-lg font-medium text-ink">
+            <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader className="border-b border-border-subtle pb-3">
+                <CardTitle className="font-heading text-base font-bold text-ink">
                   {t('admin.orders.detail.customerTitle')}
                 </CardTitle>
-                <LineAccent animate={false} />
               </CardHeader>
-              <CardContent className="space-y-2 text-small">
+              <CardContent className="space-y-2 pt-4 text-small">
                 <p className="font-semibold text-ink">
                   {order.customer.name}
                 </p>
@@ -372,16 +369,15 @@ export function OrderDetailPage() {
               </CardContent>
             </Card>
 
-            <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-              <CardHeader className="space-y-2 pb-3">
-                <CardTitle className="font-serif text-lg font-medium text-ink">
+            <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader className="border-b border-border-subtle pb-3">
+                <CardTitle className="font-heading text-base font-bold text-ink">
                   {t('admin.orders.detail.shippingTitle')} &amp;{' '}
                   {t('admin.orders.detail.paymentTitle')}
                 </CardTitle>
-                <LineAccent animate={false} />
               </CardHeader>
-              <CardContent className="space-y-1.5 text-small">
-                <p className="font-medium text-ink">{shippingMethodLabel}</p>
+              <CardContent className="space-y-1.5 pt-4 text-small">
+                <p className="font-semibold text-ink">{shippingMethodLabel}</p>
                 <p className="text-ink-muted">
                   {regionLabel}, {order.shipping.city}
                 </p>
@@ -403,7 +399,7 @@ export function OrderDetailPage() {
                   </span>
                   <Badge
                     variant="outline"
-                    className={cn('rounded-xs border', paymentStatusMeta.colorClass)}
+                    className={cn('rounded-full border', paymentStatusMeta.colorClass)}
                   >
                     {getLocalized(paymentStatusMeta.label, lang)}
                   </Badge>
@@ -414,14 +410,13 @@ export function OrderDetailPage() {
         </div>
 
         <div className="space-y-6 lg:sticky lg:top-24">
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-            <CardHeader className="space-y-2 pb-3">
-              <CardTitle className="font-serif text-lg font-medium text-ink">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="border-b border-border-subtle pb-3">
+              <CardTitle className="font-heading text-base font-bold text-ink">
                 {t('account.order.timeline')}
               </CardTitle>
-              <LineAccent animate={false} />
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-4">
               <OrderTimeline
                 status={order.status}
                 note={order.note}
@@ -430,19 +425,18 @@ export function OrderDetailPage() {
             </CardContent>
           </Card>
 
-          <Card className="no-print rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-            <CardHeader className="space-y-2 pb-3">
-              <CardTitle className="font-serif text-lg font-medium text-ink">
+          <Card className="no-print rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="border-b border-border-subtle pb-3">
+              <CardTitle className="font-heading text-base font-bold text-ink">
                 {t('admin.orders.detail.statusSection')}
               </CardTitle>
-              <LineAccent animate={false} />
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 pt-4">
               {allowedNext.length > 0 && (
                 <div className="space-y-2">
                   <label
                     htmlFor="order-status-select"
-                    className="block text-caption font-medium text-ink-muted"
+                    className="block text-caption font-semibold text-ink-muted"
                   >
                     {t('admin.orders.detail.changeStatus')}
                   </label>
@@ -453,7 +447,7 @@ export function OrderDetailPage() {
                       onChange={(e) =>
                         setSelectedStatus(e.target.value as OrderStatus)
                       }
-                      className="h-11 sm:h-10 min-w-0 flex-1 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                      className="h-11 sm:h-10 min-w-0 flex-1 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                     >
                       {allowedNext.map((st) => (
                         <option key={st} value={st}>
@@ -474,8 +468,8 @@ export function OrderDetailPage() {
                 </div>
               )}
 
-              <div className="space-y-2 border-t border-alabaster-200 pt-4">
-                <p className="text-caption font-medium text-ink-muted">
+              <div className="space-y-2 border-t border-border-subtle pt-4">
+                <p className="text-caption font-semibold text-ink-muted">
                   {t('checkoutExtra.paymentStatusLabel')}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -487,7 +481,7 @@ export function OrderDetailPage() {
                       disabled={updatePaymentStatusMutation.isPending}
                       onClick={() => void handlePaymentStatusChange('paid')}
                     >
-                      <CheckCircle2 className="size-3.5 text-status-success" />
+                      <CheckCircle2 className="size-3.5 text-emerald-700" />
                       <span>{t('adminExtra.markPaid')}</span>
                     </Button>
                   )}
@@ -506,16 +500,16 @@ export function OrderDetailPage() {
                 </div>
               </div>
 
-              <div className="space-y-2 border-t border-alabaster-200 pt-4">
+              <div className="space-y-2 border-t border-border-subtle pt-4">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="order-internal-note"
-                    className="block text-caption font-medium text-ink-muted"
+                    className="block text-caption font-semibold text-ink-muted"
                   >
                     {t('admin.orders.detail.internalNote')}
                   </label>
                   {noteSavedAt && (
-                    <span className="text-[11px] text-emerald-700">
+                    <span className="text-[11px] font-medium text-emerald-700">
                       {t('admin.orders.detail.noteSavedAt', { date: noteSavedAt })}
                     </span>
                   )}
@@ -539,8 +533,8 @@ export function OrderDetailPage() {
               </div>
 
               {order.status !== 'cancelled' && order.status !== 'delivered' && (
-                <div className="space-y-2 border-t border-alabaster-200 pt-4">
-                  <p className="text-overline uppercase text-status-danger">
+                <div className="space-y-2 border-t border-border-subtle pt-4">
+                  <p className="text-overline uppercase text-lumex-error-text">
                     {t('admin.orders.detail.dangerZone')}
                   </p>
                   <Button

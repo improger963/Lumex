@@ -37,6 +37,7 @@ import {
   useAdminProducts,
   useAdminStats,
 } from '../../features/admin';
+import { CHART_COLORS } from '../../lib/chartTheme';
 import { useLumexReducedMotion } from '../../lib/motion';
 import { cn, formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
 import type { AdminStatsPeriod, Locale } from '../../services/types';
@@ -131,7 +132,7 @@ export function DashboardPage() {
             <div
               role="group"
               aria-label={t('admin.dashboard.chartTitle')}
-              className="inline-flex rounded-md border border-alabaster-200 bg-alabaster-50 p-0.5 shadow-1"
+              className="inline-flex rounded-control border border-border-subtle bg-surface p-1 shadow-1"
             >
               {PERIOD_OPTIONS.map((opt) => (
                 <button
@@ -139,9 +140,9 @@ export function DashboardPage() {
                   type="button"
                   onClick={() => setPeriod(opt.value)}
                   className={cn(
-                    'rounded-xs px-2.5 py-1 text-caption font-semibold transition-colors',
+                    'rounded-control px-2.5 py-1 text-caption font-semibold transition-colors',
                     period === opt.value
-                      ? 'bg-emerald-600 text-alabaster-50'
+                      ? 'bg-emerald-600 text-white shadow-1'
                       : 'text-ink-muted hover:text-ink',
                   )}
                 >
@@ -172,14 +173,14 @@ export function DashboardPage() {
       />
 
       {statsQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-md" />
+            <Skeleton key={i} className="h-32 rounded-card" />
           ))}
         </div>
       ) : (
         stats && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
             <StatsCard
               icon={Banknote}
               label={t('admin.dashboard.stats.revenue30d')}
@@ -230,7 +231,7 @@ export function DashboardPage() {
       {stats && totalModerationPending > 0 && (
         <Link
           to="/admin/moderation"
-          className="flex items-center justify-between gap-3 rounded-md border border-emerald-600/30 bg-emerald-50/70 px-4 py-3 text-small text-ink transition-colors hover:border-emerald-600"
+          className="flex items-center justify-between gap-3 rounded-card border border-emerald-100 bg-emerald-50/75 px-4 py-3 text-small text-ink transition-colors hover:border-emerald-600/40"
         >
           <span className="flex items-center gap-2.5 font-medium">
             <MessageSquareWarning className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
@@ -249,9 +250,9 @@ export function DashboardPage() {
       )}
 
       {stats && stats.products.lowStock > 0 && (
-        <div className="flex flex-col gap-3 rounded-md border border-accent-brass/35 bg-accent-brass-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-card border border-status-warning/25 bg-status-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-accent-brass/15 text-status-warning">
+            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-status-warning/15 text-lumex-warning-text">
               <AlertTriangle className="size-4" aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -269,12 +270,12 @@ export function DashboardPage() {
                     <Link
                       key={p.id}
                       to={`/admin/products/${p.id}/edit`}
-                      className="inline-flex items-center gap-1 rounded-md border border-alabaster-200 bg-alabaster-50 px-2 py-0.5 text-caption text-ink transition-colors hover:border-emerald-600"
+                      className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-caption text-ink transition-colors hover:border-emerald-600"
                     >
                       <span className="max-w-[160px] truncate">
                         {getLocalized(p.name, lang)}
                       </span>
-                      <span className="font-mono font-semibold text-status-danger">
+                      <span className="font-mono font-semibold text-lumex-error-text">
                         ({p.stock})
                       </span>
                     </Link>
@@ -286,7 +287,7 @@ export function DashboardPage() {
 
           <Link
             to="/admin/inventory?low=1"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-alabaster-200 bg-alabaster-50 px-3 py-1.5 text-caption font-semibold text-emerald-700 shadow-1 transition-colors hover:border-emerald-600 hover:bg-emerald-50"
+            className="inline-flex shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3.5 py-2 text-caption font-semibold text-emerald-700 shadow-1 transition-colors hover:border-emerald-600 hover:bg-emerald-50"
           >
             <span>{t('admin.dashboard.lowStockViewAll')}</span>
             <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -295,15 +296,15 @@ export function DashboardPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1 xl:col-span-7">
+        <Card className="rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-7">
           <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-xl font-semibold text-ink">
+            <CardTitle className="font-heading text-lg font-bold text-ink">
               {t('admin.dashboard.chartTitle')}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-6 pt-2">
             {statsQuery.isLoading || !stats ? (
-              <Skeleton className="h-[320px] w-full rounded-md" />
+              <Skeleton className="h-[320px] w-full rounded-control" />
             ) : (
               <div
                 className="h-[320px] w-full"
@@ -317,20 +318,20 @@ export function DashboardPage() {
                   >
                     <defs>
                       <linearGradient id="lumexRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--emerald-600)" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="var(--emerald-600)" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor={CHART_COLORS.emerald600} stopOpacity={0.28} />
+                        <stop offset="95%" stopColor={CHART_COLORS.emerald600} stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
-                      stroke="var(--alabaster-200)"
+                      stroke={CHART_COLORS.borderSubtle}
                       strokeDasharray="3 3"
                       vertical={false}
                     />
                     <XAxis
                       dataKey="date"
                       tickFormatter={(val: string) => val.slice(5)}
-                      tick={{ fill: 'var(--ink-muted)', fontSize: 11 }}
-                      axisLine={{ stroke: 'var(--alabaster-200)' }}
+                      tick={{ fill: CHART_COLORS.inkMuted, fontSize: 11 }}
+                      axisLine={{ stroke: CHART_COLORS.borderSubtle }}
                       tickLine={false}
                       minTickGap={24}
                     />
@@ -338,16 +339,16 @@ export function DashboardPage() {
                       tickFormatter={(val: number) =>
                         val >= 1000 ? `${Math.round(val / 1000)}k` : String(val)
                       }
-                      tick={{ fill: 'var(--ink-muted)', fontSize: 11 }}
+                      tick={{ fill: CHART_COLORS.inkMuted, fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                       width={44}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: 'var(--alabaster-50)',
-                        borderColor: 'var(--alabaster-200)',
-                        borderRadius: 'var(--radius-md)',
+                        backgroundColor: CHART_COLORS.surface,
+                        borderColor: CHART_COLORS.borderSubtle,
+                        borderRadius: 'var(--radius-control)',
                         boxShadow: 'var(--shadow-level-2)',
                         fontSize: '12px',
                       }}
@@ -360,8 +361,8 @@ export function DashboardPage() {
                     <Area
                       type="monotone"
                       dataKey="revenue"
-                      stroke="var(--emerald-700)"
-                      strokeWidth={2}
+                      stroke={CHART_COLORS.emerald700}
+                      strokeWidth={2.25}
                       fillOpacity={1}
                       fill="url(#lumexRevenueFill)"
                       isAnimationActive={!prefersReduced}
@@ -373,9 +374,9 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1 xl:col-span-5">
+        <Card className="rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-5">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="font-serif text-xl font-semibold text-ink">
+            <CardTitle className="font-heading text-lg font-bold text-ink">
               {t('admin.dashboard.recentOrdersTitle')}
             </CardTitle>
             <Link
@@ -389,13 +390,13 @@ export function DashboardPage() {
             {recentOrdersQuery.isLoading ? (
               <div className="space-y-2 p-4">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-11 w-full" />
+                  <Skeleton key={i} className="h-11 w-full rounded-control" />
                 ))}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-small">
-                  <thead className="border-y border-alabaster-200 bg-alabaster-100 text-overline uppercase text-ink-muted">
+                  <thead className="border-y border-border-subtle bg-surface-muted/80 text-[11px] font-semibold tracking-wider uppercase text-ink-muted">
                     <tr>
                       <th scope="col" className="px-4 py-2.5">{t('admin.orders.columns.id')}</th>
                       <th scope="col" className="px-3 py-2.5">{t('admin.orders.columns.customer')}</th>
@@ -403,7 +404,7 @@ export function DashboardPage() {
                       <th scope="col" className="px-4 py-2.5 text-right">{t('admin.orders.columns.status')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-alabaster-200">
+                  <tbody className="divide-y divide-border-subtle">
                     {(recentOrdersQuery.data?.items ?? []).map((order) => (
                       <tr
                         key={order.id}
@@ -415,7 +416,7 @@ export function DashboardPage() {
                             navigate(`/admin/orders/${order.id}`);
                           }
                         }}
-                        className="cursor-pointer transition-colors hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+                        className="cursor-pointer transition-colors hover:bg-emerald-50/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
                       >
                         <td className="px-4 py-2.5">
                           <p className="font-mono text-caption font-semibold text-ink">
@@ -430,7 +431,7 @@ export function DashboardPage() {
                             {order.customer.name}
                           </p>
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-ink">
+                        <td className="px-3 py-2.5 text-right font-sans font-semibold tabular-nums text-ink">
                           {formatAmd(order.total)}
                         </td>
                         <td className="px-4 py-2.5 text-right">
@@ -448,9 +449,9 @@ export function DashboardPage() {
 
       {stats && (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="font-serif text-xl font-semibold text-ink">
+              <CardTitle className="font-heading text-lg font-bold text-ink">
                 {t('adminExtra.topProductsTitle')}
               </CardTitle>
               <Link
@@ -466,15 +467,15 @@ export function DashboardPage() {
                   {t('admin.common.noResults')}
                 </p>
               ) : (
-                <div className="divide-y divide-alabaster-200">
+                <div className="divide-y divide-border-subtle">
                   {stats.topProducts.map((tp) => (
                     <Link
                       key={tp.productId}
                       to={`/admin/products/${tp.productId}/edit`}
-                      className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-emerald-50/70"
+                      className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-emerald-50/45"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-small font-medium text-ink">
+                        <p className="truncate text-small font-semibold text-ink">
                           {getLocalized(tp.name, lang)}
                         </p>
                         <p className="font-mono text-caption text-ink-muted">
@@ -482,10 +483,10 @@ export function DashboardPage() {
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="font-mono text-small font-semibold tabular-nums text-ink">
+                        <p className="font-sans text-small font-bold tabular-nums text-ink">
                           {formatAmd(tp.revenue)}
                         </p>
-                        <Badge variant="secondary" className="font-mono text-[11px]">
+                        <Badge variant="secondary" className="font-sans text-[11px] tabular-nums">
                           {t('adminExtra.unitsSold', { count: tp.unitsSold })}
                         </Badge>
                       </div>
@@ -496,9 +497,9 @@ export function DashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="font-serif text-xl font-semibold text-ink">
+              <CardTitle className="font-heading text-lg font-bold text-ink">
                 {t('adminExtra.pendingOrdersTitle')}
               </CardTitle>
               <Link
@@ -514,15 +515,17 @@ export function DashboardPage() {
                   {t('admin.orders.empty')}
                 </p>
               ) : (
-                <div className="divide-y divide-alabaster-200">
+                <div className="divide-y divide-border-subtle">
                   {stats.recentPendingOrders.map((po) => (
                     <Link
                       key={po.id}
                       to={`/admin/orders/${po.id}`}
-                      className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-emerald-50/70"
+                      className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-emerald-50/45"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <Clock className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-warning/15 text-lumex-warning-text">
+                          <Clock className="size-4" aria-hidden="true" />
+                        </div>
                         <div className="min-w-0">
                           <p className="font-mono text-small font-semibold text-ink">
                             {po.id}
@@ -532,8 +535,8 @@ export function DashboardPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="font-mono text-small font-semibold tabular-nums text-ink">
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span className="font-sans text-small font-bold tabular-nums text-ink">
                           {formatAmd(po.total)}
                         </span>
                         <StatusBadge status={po.status} dot />
@@ -554,14 +557,14 @@ export function DashboardPage() {
             <Link
               key={card.to}
               to={card.to}
-              className="group flex items-center justify-between gap-4 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600 hover:shadow-2"
+              className="group flex items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2"
             >
               <div className="flex min-w-0 items-center gap-4">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-alabaster-50">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
                   <Icon className="size-5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 space-y-0.5">
-                  <p className="text-small font-semibold text-ink">
+                  <p className="font-heading text-small font-bold text-ink">
                     {card.title}
                   </p>
                   <p className="truncate text-caption text-ink-muted">

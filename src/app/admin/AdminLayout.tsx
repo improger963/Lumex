@@ -93,10 +93,10 @@ export function AdminLayout() {
       : t('admin.notifications.allGood');
 
   return (
-    <div className="flex min-h-screen bg-alabaster-50 text-ink">
+    <div className="flex min-h-screen bg-bg-page text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-obsidian-950 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-alabaster-50 focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-control focus:bg-emerald-600 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
       >
         {t('accessibility.skipToContent')}
       </a>
@@ -104,9 +104,9 @@ export function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-admin-chrome
-          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-alabaster-200 bg-alabaster-50/92 px-4 backdrop-blur-md sm:px-6"
+          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/90 px-3.5 backdrop-blur-md sm:gap-3 sm:px-6"
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Button
               type="button"
               variant="ghost"
@@ -118,7 +118,7 @@ export function AdminLayout() {
               <Menu className="size-5" />
             </Button>
             <div className="min-w-0">
-              <p className="truncate font-serif text-xl font-medium tracking-[-0.015em] text-ink sm:text-2xl">
+              <p className="truncate font-heading text-base font-bold tracking-[-0.02em] text-ink sm:text-xl">
                 {getPageTitle(location.pathname)}
               </p>
               {breadcrumbs.length > 0 && (
@@ -127,7 +127,7 @@ export function AdminLayout() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <Button
               variant="ghost"
               size="icon-sm"
@@ -145,13 +145,13 @@ export function AdminLayout() {
               {lowStockCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 size-2 rounded-xs bg-emerald-600 ring-2 ring-alabaster-50"
+                  className="absolute top-1.5 right-1.5 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
                 />
               )}
             </Button>
 
             <div className="hidden items-center gap-2 text-small md:flex">
-              <span className="font-medium text-ink">{user.name}</span>
+              <span className="font-semibold text-ink">{user.name}</span>
               <Badge variant={role === 'admin' ? 'default' : 'secondary'}>
                 {roleLabel}
               </Badge>

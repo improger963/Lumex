@@ -13,13 +13,13 @@ export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
 
   return (
     <div
-      className="flex flex-col items-center justify-center rounded-md border border-status-danger/30 bg-alabaster-50 px-6 py-12 text-center shadow-1"
+      className="flex flex-col items-center justify-center rounded-card border border-status-danger/25 bg-surface px-6 py-12 text-center shadow-1"
       role="alert"
     >
-      <div className="mb-3 flex size-10 items-center justify-center rounded-xs bg-status-danger/10 text-status-danger">
+      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-status-danger/10 text-status-danger">
         <AlertTriangle className="size-5" />
       </div>
-      <h2 className="font-serif text-h4 font-medium text-ink">
+      <h2 className="font-heading text-h4 font-bold text-ink">
         {title ?? t('common.errorTitle')}
       </h2>
       <p className="mt-1.5 max-w-sm text-small text-ink-muted">

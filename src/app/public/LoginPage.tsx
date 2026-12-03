@@ -7,7 +7,6 @@ import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { GrainOverlay } from '../../components/common/GrainOverlay';
 import { Logo } from '../../components/layout/Logo';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -95,23 +94,21 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-lg border border-alabaster-200 bg-alabaster-100 px-4 py-12 sm:px-6">
-      <GrainOverlay />
-
+    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-4 py-12 sm:px-6">
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="rounded-lg border-alabaster-200 bg-alabaster-50 shadow-3">
+        <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
           <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
-            <h1 className="font-serif text-3xl font-medium text-ink sm:text-4xl">
+            <h1 className="font-heading text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
               {t('auth.login.title')}
             </h1>
             <CardDescription className="text-lead text-ink-muted">
@@ -211,8 +208,8 @@ export function LoginPage() {
         </Card>
 
         {import.meta.env.DEV && (
-          <div className="rounded-md border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-center">
-            <p className="font-mono text-caption text-emerald-700">
+          <div className="rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-center">
+            <p className="font-mono text-caption text-emerald-800">
               {t('auth.login.demoHint')}
             </p>
           </div>

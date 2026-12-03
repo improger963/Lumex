@@ -210,7 +210,7 @@ function BackToTopButton() {
       tabIndex={visible ? 0 : -1}
       aria-hidden={!visible}
       className={cn(
-        'no-print fixed right-5 bottom-5 z-30 flex size-10 items-center justify-center rounded-md border border-alabaster-200/90 bg-alabaster-50/92 text-ink shadow-2 backdrop-blur-md transition-all duration-200 hover:border-obsidian-950 hover:bg-obsidian-950 hover:text-alabaster-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+        'no-print fixed right-5 bottom-5 z-30 flex size-10 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink shadow-2 backdrop-blur-md transition-all duration-200 hover:border-emerald-600 hover:bg-emerald-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
         visible
           ? 'translate-y-0 opacity-100 pointer-events-auto'
           : 'translate-y-3 opacity-0 pointer-events-none',

@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { GrainOverlay } from '../../components/common/GrainOverlay';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { Logo } from '../../components/layout/Logo';
 import { Button } from '../../components/ui/button';
@@ -90,27 +89,25 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-obsidian-950 bg-lumex-emerald-glow px-4 py-12">
-      <GrainOverlay opacity={0.04} />
-
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-bg-page bg-lumex-hero-soft px-4 py-12">
       <div className="relative z-10 w-full max-w-[440px]">
         <div className="mb-6 flex items-center justify-between">
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
-            <Logo size="lg" variant="light" />
+            <Logo size="lg" variant="dark" />
           </Link>
-          <LanguageSwitch tone="dark" />
+          <LanguageSwitch tone="light" />
         </div>
 
-        <Card className="rounded-lg border border-alabaster-200 bg-alabaster-50 shadow-3">
+        <Card className="rounded-hero border border-border-subtle bg-surface shadow-3 hover:shadow-3">
           <CardHeader className="space-y-2 p-6 pb-2 sm:p-8 sm:pb-2">
-            <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+            <h1 className="font-heading text-3xl font-extrabold tracking-[-0.02em] text-ink">
               {t('auth.adminLoginTitle')}
             </h1>
-            <CardDescription className="text-lead text-ink-muted">
+            <CardDescription className="text-base text-ink-muted">
               {t('auth.adminLoginSubtitle')}
             </CardDescription>
           </CardHeader>
@@ -145,7 +142,7 @@ export function AdminLoginPage() {
 
               {(lockSeconds > 0 || errors.root?.message) && (
                 <p
-                  className="rounded-md border border-status-danger/30 bg-status-danger/10 px-3 py-2 text-caption font-medium text-status-danger"
+                  className="rounded-control border border-status-danger/25 bg-status-danger/10 px-3 py-2 text-caption font-medium text-lumex-error-text"
                   role="alert"
                 >
                   {lockSeconds > 0
@@ -164,7 +161,7 @@ export function AdminLoginPage() {
                 {t('auth.submitLogin')}
               </Button>
 
-              <div className="space-y-1 rounded-md border border-emerald-600/25 bg-emerald-50 p-3 font-mono text-caption text-emerald-700">
+              <div className="space-y-1 rounded-control border border-emerald-100 bg-emerald-50 p-3 font-mono text-caption text-emerald-800">
                 <p>{t('auth.demoHint')}</p>
                 <p>{t('admin.login.managerHint')}</p>
               </div>

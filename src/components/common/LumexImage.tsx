@@ -31,11 +31,11 @@ export function LumexImage({
   }, [resolvedSrc]);
 
   return (
-    <div className={cn('relative overflow-hidden bg-alabaster-100', className)}>
+    <div className={cn('relative overflow-hidden bg-surface-muted', className)}>
       {!loaded && !errored && (
         <div
           aria-hidden="true"
-          className="lumex-shimmer absolute inset-0 bg-alabaster-100"
+          className="lumex-shimmer absolute inset-0 bg-surface-muted"
         />
       )}
 
@@ -47,7 +47,7 @@ export function LumexImage({
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-3 border border-alabaster-200"
+            className="pointer-events-none absolute inset-3 rounded-card border border-border-subtle"
           />
           <svg
             viewBox="0 0 48 48"
@@ -62,7 +62,7 @@ export function LumexImage({
               fill="currentColor"
             />
           </svg>
-          <span className="relative z-10 line-clamp-2 max-w-[18ch] font-serif text-sm font-medium tracking-tight text-ink">
+          <span className="relative z-10 line-clamp-2 max-w-[18ch] font-heading text-sm font-semibold tracking-tight text-ink">
             {alt}
           </span>
         </div>

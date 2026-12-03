@@ -32,7 +32,7 @@ export function AdminBreadcrumb({ items, className }: AdminBreadcrumbProps) {
                 {item.to && !isLast ? (
                   <Link
                     to={item.to}
-                    className="rounded-xs transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="rounded-control px-1 py-0.5 transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                   >
                     {item.label}
                   </Link>
@@ -41,7 +41,7 @@ export function AdminBreadcrumb({ items, className }: AdminBreadcrumbProps) {
                     aria-current={isLast ? 'page' : undefined}
                     className={cn(
                       'truncate',
-                      isLast && 'font-medium text-ink',
+                      isLast && 'font-semibold text-ink',
                     )}
                   >
                     {item.label}

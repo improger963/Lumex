@@ -1,4 +1,5 @@
 import {
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -16,7 +17,6 @@ import {
 } from 'lucide-react';
 import { EditorialHeader } from '../common/EditorialHeader';
 import { ErrorState } from '../common/ErrorState';
-import { GrainOverlay } from '../common/GrainOverlay';
 import { LumexImage } from '../common/LumexImage';
 import { Section } from '../common/Section';
 import { Spark } from '../common/Spark';
@@ -26,6 +26,7 @@ import { RecentlyViewedStrip } from '../product/RecentlyViewedStrip';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Skeleton } from '../ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import { useProducts } from '../../hooks/useProducts';
@@ -35,12 +36,15 @@ import type { Brand, Locale } from '../../services/types';
 import { useRecentlyViewedStore } from '../../store/recentlyViewedStore';
 import { useUiStore } from '../../store/uiStore';
 
+type FeaturedTab = 'new' | 'featured' | 'discounts';
+
 export function HomeBelowFold() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const lang = useUiStore((s) => s.lang) as Locale;
   const recentViewedIds = useRecentlyViewedStore((s) => s.ids);
   const [bannerQuery, setBannerQuery] = useState('');
+  const [featuredTab, setFeaturedTab] = useState<FeaturedTab>('new');
 
   const brandsStripRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef({
@@ -51,40 +55,60 @@ export function HomeBelowFold() {
   });
 
   const categoriesQuery = useCategories();
-  const featuredQuery = useProducts({ page: 1, pageSize: 8, sort: 'featured' });
+  const allProductsCountQuery = useProducts({
+    page: 1,
+    pageSize: 500,
+    activeOnly: true,
+  });
+  const featuredQuery = useProducts({
+    page: 1,
+    pageSize: 8,
+    sort: featuredTab === 'discounts' ? 'featured' : featuredTab,
+    discounted: featuredTab === 'discounts' ? true : undefined,
+  });
   const brandsQuery = useBrands();
 
   const categories = (categoriesQuery.data ?? []).slice(0, 8);
+  const allCategories = categoriesQuery.data ?? [];
   const brands = brandsQuery.data ?? [];
   const brandsById: Record<string, Brand> = {};
   for (const b of brands) {
     brandsById[b.id] = b;
   }
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of allProductsCountQuery.data?.items ?? []) {
+      counts[p.categoryId] = (counts[p.categoryId] ?? 0) + 1;
+    }
+    for (const cat of allCategories) {
+      if (cat.parentId) {
+        counts[cat.parentId] = (counts[cat.parentId] ?? 0) + (counts[cat.id] ?? 0);
+      }
+    }
+    return counts;
+  }, [allProductsCountQuery.data?.items, allCategories]);
+
   const whyItems = [
     {
-      num: '01',
       key: 'genuine',
       icon: ShieldCheck,
       title: t('home.why.items.genuine.title'),
       desc: t('home.why.items.genuine.desc'),
     },
     {
-      num: '02',
       key: 'delivery',
       icon: Truck,
       title: t('home.why.items.delivery.title'),
       desc: t('home.why.items.delivery.desc'),
     },
     {
-      num: '03',
       key: 'warranty',
       icon: Award,
       title: t('home.why.items.warranty.title'),
       desc: t('home.why.items.warranty.desc'),
     },
     {
-      num: '04',
       key: 'support',
       icon: Headset,
       title: t('home.why.items.support.title'),
@@ -126,9 +150,9 @@ export function HomeBelowFold() {
 
   return (
     <>
-      {/* 2. Curated Categories Showcase (01–08) */}
-      <Section id="home-categories" className="scroll-mt-24 bg-alabaster-50">
-        <div className="mb-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* 2. Categories Grid (20px rounded tiles: image + name + count + hover lift) */}
+      <Section id="home-categories" className="scroll-mt-24 bg-bg-page">
+        <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.categories.eyebrow')}
             title={t('home.categories.title')}
@@ -136,63 +160,63 @@ export function HomeBelowFold() {
           />
           <Link
             to="/catalog"
-            className="inline-flex shrink-0 items-center gap-1.5 text-small font-semibold text-ink underline decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-700 whitespace-nowrap"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-all hover:border-border-strong hover:bg-surface-muted whitespace-nowrap"
           >
             <span>{t('common.viewAll')}</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
+            <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
           </Link>
         </div>
 
         {categoriesQuery.isError ? (
           <ErrorState onRetry={() => void categoriesQuery.refetch()} />
         ) : categoriesQuery.isLoading ? (
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
             {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="space-y-3 overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 p-3 shadow-1"
+                className="space-y-3 overflow-hidden rounded-card border border-border-subtle bg-surface p-3 shadow-1"
               >
-                <Skeleton className="aspect-[4/5] w-full rounded-xs lumex-shimmer" />
+                <Skeleton className="aspect-[4/3] w-full rounded-control lumex-shimmer" />
                 <Skeleton className="h-5 w-3/4 lumex-shimmer" />
               </div>
             ))}
           </div>
         ) : (
-          <StaggerList className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-            {categories.map((cat, idx) => {
+          <StaggerList className="grid grid-cols-2 gap-5 sm:grid-cols-4">
+            {categories.map((cat) => {
               const catName = getLocalized(cat.name, lang);
               const studioSrc = getCategoryStudioImage(cat.slug);
+              const count = categoryCounts[cat.id];
               return (
                 <StaggerItem key={cat.id}>
                   <Link
                     to={`/category/${cat.slug}`}
-                    className="group/cat relative block h-full overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1 transition-[transform,box-shadow,border-color] duration-250 hover:-translate-y-0.5 hover:border-alabaster-300 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    className="group/cat flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
-                    <div className="relative aspect-[4/5] w-full overflow-hidden bg-alabaster-100">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-muted">
                       <LumexImage
                         src={studioSrc}
                         alt={catName}
                         width={600}
-                        height={750}
+                        height={450}
                         className="h-full w-full"
-                        imgClassName="transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:scale-105 motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
+                        imgClassName="transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:scale-105 motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-obsidian-950/92 via-obsidian-950/35 to-transparent transition-opacity duration-300" />
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-3.5 left-4 font-mono text-[11px] font-semibold tracking-[0.14em] text-accent-brass"
-                      >
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <div className="absolute inset-x-0 bottom-0 z-20 p-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:-translate-y-1 sm:p-5 motion-reduce:transition-none motion-reduce:group-hover/cat:translate-y-0">
-                        <h3 className="font-serif text-lg leading-snug font-medium text-alabaster-50 sm:text-xl">
+                    </div>
+                    <div className="flex flex-1 items-center justify-between gap-2 p-4">
+                      <div className="min-w-0">
+                        <h3 className="truncate font-heading text-base font-bold text-ink transition-colors group-hover/cat:text-emerald-700">
                           {catName}
                         </h3>
-                        <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-emerald-500 transition-colors group-hover/cat:text-alabaster-50">
-                          <span>{t('common.viewAll')}</span>
-                          <ArrowRight className="size-3.5 transition-transform duration-200 group-hover/cat:translate-x-0.5" />
-                        </p>
+                        {typeof count === 'number' && count > 0 && (
+                          <p className="mt-0.5 text-caption text-ink-muted tabular-nums">
+                            {t('home.categories.productsCount', { count })}
+                          </p>
+                        )}
                       </div>
+                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-muted transition-colors group-hover/cat:bg-emerald-600 group-hover/cat:text-white">
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                      </span>
                     </div>
                   </Link>
                 </StaggerItem>
@@ -202,20 +226,38 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 3. Featured Collection */}
-      <Section className="border-t border-alabaster-200 bg-alabaster-100">
-        <div className="mb-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* 3. Featured Products with Segmented Tabs (New / Popular / Discounts) */}
+      <Section className="border-t border-border-subtle bg-surface">
+        <div className="mb-10 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <EditorialHeader
             eyebrow={t('home.featured.eyebrow')}
             title={t('home.featured.title')}
           />
-          <Link
-            to="/catalog?sort=new"
-            className="inline-flex shrink-0 items-center gap-1.5 text-small font-semibold text-ink underline decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-700 whitespace-nowrap"
-          >
-            <span>{t('home.featured.viewAll')}</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Tabs
+              value={featuredTab}
+              onValueChange={(val) => setFeaturedTab(val as FeaturedTab)}
+            >
+              <TabsList>
+                <TabsTrigger value="new">{t('home.featured.tabNew')}</TabsTrigger>
+                <TabsTrigger value="featured">{t('home.featured.tabPopular')}</TabsTrigger>
+                <TabsTrigger value="discounts">{t('home.featured.tabDiscounts')}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            <Link
+              to={
+                featuredTab === 'discounts'
+                  ? '/catalog?discounted=true'
+                  : `/catalog?sort=${featuredTab}`
+              }
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-4 py-2 text-small font-semibold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
+            >
+              <span>{t('home.featured.viewAll')}</span>
+              <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
 
         {featuredQuery.isError ? (
@@ -227,30 +269,31 @@ export function HomeBelowFold() {
             skeletonCount={8}
             cols={4}
             brandsById={brandsById}
+            staggerKey={featuredTab}
           />
         )}
       </Section>
 
-      {/* 4. Authorized Houses / Brands Strip (Grayscale -> Color) */}
-      <Section className="border-t border-alabaster-200 bg-alabaster-50">
-        <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* 4. Brands Logo Pills Strip */}
+      <Section className="border-t border-border-subtle bg-bg-page">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.brands.eyebrow')}
             title={t('home.brands.title')}
           />
           <Link
             to="/brands"
-            className="inline-flex shrink-0 items-center gap-1.5 text-small font-semibold text-ink underline decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-700 whitespace-nowrap"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:bg-surface-muted whitespace-nowrap"
           >
             <span>{t('common.viewAll')}</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
+            <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
           </Link>
         </div>
 
         {brandsQuery.isLoading ? (
           <div className="flex gap-4 overflow-hidden">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-16 w-44 shrink-0 rounded-md lumex-shimmer" />
+              <Skeleton key={idx} className="h-14 w-44 shrink-0 rounded-full lumex-shimmer" />
             ))}
           </div>
         ) : (
@@ -260,7 +303,7 @@ export function HomeBelowFold() {
             onMouseMove={handleStripMouseMove}
             onMouseUp={stopStripDrag}
             onMouseLeave={stopStripDrag}
-            className="lumex-no-scrollbar flex touch-pan-x snap-x snap-mandatory gap-4 overflow-x-auto pb-4 select-none cursor-grab active:cursor-grabbing"
+            className="lumex-no-scrollbar flex touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto pb-2 select-none cursor-grab active:cursor-grabbing"
           >
             {brands.map((brand) => (
               <Link
@@ -272,11 +315,10 @@ export function HomeBelowFold() {
                   }
                 }}
                 draggable={false}
-                className="group/brand flex min-w-[184px] shrink-0 snap-start items-center justify-center rounded-md border border-alabaster-200 bg-alabaster-50 px-7 py-5 opacity-75 grayscale transition-all duration-200 hover:border-obsidian-950 hover:opacity-100 hover:grayscale-0 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="group/brand flex min-w-[168px] shrink-0 snap-start items-center justify-center rounded-full border border-border-subtle bg-surface px-7 py-4 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
-                <span className="relative font-heading text-sm font-bold tracking-[0.12em] uppercase text-ink whitespace-nowrap">
+                <span className="font-heading text-small font-extrabold tracking-[0.06em] uppercase text-ink transition-colors group-hover/brand:text-emerald-700 whitespace-nowrap">
                   {brand.name}
-                  <span className="pointer-events-none absolute inset-x-0 -bottom-1.5 h-px w-0 bg-emerald-600 transition-all duration-200 group-hover/brand:w-full motion-reduce:transition-none" />
                 </span>
               </Link>
             ))}
@@ -284,73 +326,55 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 5. 4-Item Thin-Line Trust Strip */}
-      <Section className="border-t border-alabaster-200 bg-alabaster-100">
-        <div className="mb-12">
+      {/* 5. 4-Up Benefits Grid (icon in emerald-50 circle) */}
+      <Section className="border-t border-border-subtle bg-surface">
+        <div className="mb-10">
           <EditorialHeader
             eyebrow={t('home.why.eyebrow')}
             title={t('home.why.title')}
           />
         </div>
 
-        <div className="overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
-          <StaggerList className="grid grid-cols-1 divide-y divide-alabaster-200 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-            {whyItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <StaggerItem key={item.key}>
-                  <div className="flex h-full flex-col justify-between p-7 transition-colors duration-200 hover:bg-alabaster-100/60 lg:p-8">
-                    <div className="flex items-center justify-between">
-                      <div className="flex size-11 items-center justify-center rounded-md border border-alabaster-200 bg-emerald-50 text-emerald-700">
-                        <Icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
-                      </div>
-                      <span className="font-mono text-caption font-semibold text-accent-brass">
-                        {item.num}
-                      </span>
-                    </div>
-                    <div className="mt-7 space-y-2">
-                      <h3 className="font-serif text-h4 font-medium text-ink">
-                        {item.title}
-                      </h3>
-                      <p className="text-small leading-relaxed text-ink-muted">
-                        {item.desc}
-                      </p>
-                    </div>
+        <StaggerList className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {whyItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <StaggerItem key={item.key}>
+                <div className="flex h-full flex-col justify-between rounded-card border border-border-subtle bg-bg-page p-6 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface hover:shadow-2">
+                  <div className="flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                    <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
                   </div>
-                </StaggerItem>
-              );
-            })}
-          </StaggerList>
-        </div>
+                  <div className="mt-6 space-y-2">
+                    <h3 className="font-heading text-h4 font-bold text-ink">
+                      {item.title}
+                    </h3>
+                    <p className="text-small leading-relaxed text-ink-muted">
+                      {item.desc}
+                    </p>
+                  </div>
+                </div>
+              </StaggerItem>
+            );
+          })}
+        </StaggerList>
       </Section>
 
       {recentViewedIds.length > 0 && (
-        <Section className="border-t border-alabaster-200 bg-alabaster-50">
+        <Section className="border-t border-border-subtle bg-bg-page">
           <RecentlyViewedStrip />
         </Section>
       )}
 
-      {/* 6. Obsidian Architectural Concierge Search Band */}
-      <Section className="border-t border-alabaster-200 bg-alabaster-50 py-14 md:py-24">
-        <div className="relative overflow-hidden rounded-lg border border-obsidian-800 bg-obsidian-950 p-8 text-alabaster-50 shadow-3 sm:p-12 lg:p-16">
-          <GrainOverlay opacity={0.045} />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-lumex-emerald-glow"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent-brass/65 to-transparent"
-          />
-          <div className="relative z-20 flex flex-col justify-between gap-10 lg:flex-row lg:items-center">
+      {/* 6. ONE Dark Obsidian-900 28px Rounded CTA Band */}
+      <Section className="bg-bg-page py-12 md:py-16">
+        <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-8 text-white shadow-3 sm:p-12 lg:p-16">
+          <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
             <div className="max-w-xl space-y-3.5">
-              <div className="flex items-center gap-2.5">
-                <Spark size={14} className="text-emerald-500" />
-                <span className="text-overline uppercase text-accent-brass">
-                  {t('home.ctaBanner.eyebrow')}
-                </span>
-              </div>
-              <h2 className="font-serif text-3xl font-medium tracking-tight text-alabaster-50 sm:text-h2">
+              <span className="inline-flex items-center gap-2 rounded-full border border-obsidian-700 bg-obsidian-800 px-3.5 py-1 text-xs font-semibold text-emerald-500">
+                <Spark size={12} className="text-emerald-500" />
+                <span>{t('home.ctaBanner.eyebrow')}</span>
+              </span>
+              <h2 className="font-heading text-h2 font-bold tracking-[-0.02em] text-white">
                 {t('home.ctaBanner.title')}
               </h2>
               <p className="text-lead text-ink-subtle">
@@ -372,7 +396,7 @@ export function HomeBelowFold() {
                   onChange={(e) => setBannerQuery(e.target.value)}
                   placeholder={t('home.ctaBanner.placeholder')}
                   aria-label={t('home.ctaBanner.button')}
-                  className="h-12 border-transparent bg-alabaster-50 pl-11 text-body text-ink focus-visible:ring-emerald-500"
+                  className="h-12 rounded-control border-transparent bg-surface pl-11 text-body text-ink focus-visible:ring-emerald-500"
                 />
               </div>
               <Button

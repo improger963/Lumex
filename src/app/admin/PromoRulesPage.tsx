@@ -171,7 +171,7 @@ export function PromoRulesPage() {
         header: t('admin.discounts.columns.discount'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+          <span className="font-sans font-semibold text-emerald-700 tabular-nums">
             {row.original.discount.type === 'percent'
               ? `-${row.original.discount.value}%`
               : `-${formatAmd(row.original.discount.value)}`}
@@ -298,7 +298,7 @@ export function PromoRulesPage() {
                 id="promo-target-id"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
-                className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
                 {targetType === 'category'
                   ? (categoriesQuery.data ?? []).map((c) => (
@@ -325,7 +325,7 @@ export function PromoRulesPage() {
                   onChange={(e) =>
                     setDiscountType(e.target.value as 'percent' | 'fixed')
                   }
-                  className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   <option value="percent">{t('admin.coupons.types.percent')}</option>
                   <option value="fixed">{t('admin.coupons.types.fixed')}</option>
@@ -344,7 +344,7 @@ export function PromoRulesPage() {
                   max={discountType === 'percent' ? 100 : undefined}
                   value={discountValue}
                   onChange={(e) => setDiscountValue(e.target.value)}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               </FieldWrapper>
             </div>
@@ -361,7 +361,7 @@ export function PromoRulesPage() {
               />
             </FieldWrapper>
 
-            <div className="flex items-center justify-between rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3">
+            <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
               <Label htmlFor="promo-active" className="cursor-pointer">
                 {t('adminExtra.promoActiveLabel')}
               </Label>

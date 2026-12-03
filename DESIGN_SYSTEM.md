@@ -1,67 +1,59 @@
-# LUMEX Design System v4.0 (Obsidian × Alabaster × Emerald)
+# LUMEX Design System v5.0 (Modern SaaS Sage Emerald)
 
 ## 1. Design Philosophy
-Editorial hardware atelier aesthetic balancing museum alabaster surfaces (`#FBF9F4`) with deep obsidian anchors (`#0A0E0D`), crisp emerald primary actions (`#2A7455`), and restrained brass architectural details (`#B08A4A`):
-- **60 / 30 / 10 Material Allocation**: Alabaster-50 canvas (`#FBF9F4`, 60%), Alabaster-100 / Obsidian architectural planes & 1px Alabaster-200 hairlines (30%), and Emerald-600/700 primary actions + Brass precision micro-rules (10%).
-- **Strict 3-Tier Radius System**: `2px` (`rounded-xs` — inputs, chips, badges), `6px` (`rounded-md` — buttons, cards), `14px` (`rounded-lg` — large feature frames, drawers, modals). No pill-everywhere styling.
-- **Strict 3-Level Shadow System**: `shadow-1` (`0 1px 2px rgba(10,14,13,.06)`), `shadow-2` (`0 8px 24px -8px rgba(10,14,13,.14)`), `shadow-3` (`0 24px 60px -20px rgba(10,14,13,.28)`). Prefer `1px` `alabaster-200` borders at rest.
-- **Multilingual Editorial Stack (Armenian + Cyrillic + Latin)**: `Cormorant Garamond` + `Noto Serif Armenian` for display/H1–H3, `Manrope` + `Noto Sans Armenian` for UI/body/H4, and `JetBrains Mono` (`tabular-nums`) for prices, SKUs, `internalCode`, order IDs, and indices.
+Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy e-commerce storefront and operations console:
+- **Light, Airy Canvas**: Soft stone canvas (`#F7F8F6`), crisp pure-white elevated surfaces (`#FFFFFF`), muted sage-stone fills (`#F1F4F1`), and hairline borders (`#E4E9E5` / `#CBD4CE`).
+- **Dark Accent Restraint**: `obsidian-900` (`#0E1512`) is reserved strictly for the Footer and ONE dark CTA band on Home. Navigation, hero, cards, and admin sidebar stay clean and light.
+- **Sage Emerald Identity**: `emerald-600` (`#1F9D6B`) primary actions, `emerald-700` (`#178358`) hover & high-contrast text links, `emerald-50` (`#E8F6EF`) and `emerald-100` (`#CFEDDF`) soft tints.
+- **Unified Rounding**: `12px` (`rounded-control` — inputs, buttons, checkboxes), `20px` (`rounded-card` — product/KPI/section cards), `28px` (`rounded-hero` — hero band, CTA band, modals/drawers, footer top), `9999px` (`rounded-full` — pills, chips, badges, avatars).
+- **3-Level Diffused Shadows**: `shadow-1` (`0 1px 2px rgba(14,21,18,.05)`), `shadow-2` (`0 6px 20px -6px rgba(14,21,18,.10)`), `shadow-3` (`0 24px 48px -16px rgba(14,21,18,.18)`).
 
 ---
 
 ## 2. Color Tokens (WCAG AA Verified)
 | Token Name | CSS Variable | Hex Value | Role / Contrast |
 | :--- | :--- | :--- | :--- |
-| `obsidian-950` | `--obsidian-950` | `#0A0E0D` | Top bar, flagship hero, dark CTA band, footer (`18.4:1` vs alabaster-50) |
-| `obsidian-900` | `--obsidian-900` | `#111716` | Admin sidebar & secondary dark elevated panels |
-| `obsidian-800` | `--obsidian-800` | `#1A2220` | Dark card/button hover surfaces |
-| `obsidian-700` | `--obsidian-700` | `#27312E` | Dark borders, dividers, subtle dark rings |
-| `alabaster-50` | `--alabaster-50` | `#FBF9F4` | Primary page canvas & light card surface |
-| `alabaster-100` | `--alabaster-100` | `#F4F0E7` | Section alt bg, table sticky header, image mats |
-| `alabaster-200` | `--alabaster-200` | `#E8E2D4` | Hairline `1px` card/panel borders & row dividers |
-| `alabaster-300` | `--alabaster-300` | `#D3CBB8` | Form input borders & active hover outlines |
-| `emerald-700` | `--emerald-700` | `#1F5A42` | Primary hover/active fill & high-contrast light-bg links (`7.4:1` AA) |
-| `emerald-600` | `--emerald-600` | `#2A7455` | Primary CTA fill (`5.2:1` AA with alabaster-50 ink) |
-| `emerald-500` | `--emerald-500` | `#3F8F6C` | Focus rings, active sidebar rail, dark-surface emerald highlights |
-| `emerald-100` | `--emerald-100` | `#DCEBE2` | Soft emerald chip/active selection tint |
-| `emerald-50` | `--emerald-50` | `#EEF6F1` | Subtle emerald wash |
-| `accent-brass` | `--accent-brass` | `#B08A4A` | Tiny details only: overlines on dark, discount badge fill (`6.2:1` AA w/ obsidian-950), rating stars, thin rules |
-| `ink` | `--ink` | `#0F1513` | Primary light-mode copy (`17.6:1` on alabaster-50) |
-| `ink-muted` | `--ink-muted` | `#5A645F` | Secondary light-mode copy & labels (`5.7:1` AA on alabaster-50) |
-| `ink-subtle` | `--ink-subtle` | `#8A938E` | Placeholders, disabled text, dark-surface secondary copy (`6.2:1` on obsidian-950) |
-| `status-success` | `--status-success` | `#2A7455` | Semantic success indicator |
-| `status-warning` | `--status-warning` | `#B7791F` | Semantic warning indicator |
-| `status-danger` | `--status-danger` | `#B4321F` | Semantic danger/error indicator |
+| `bg-page` | `--bg-page` | `#F7F8F6` | Page background canvas |
+| `surface` | `--surface` | `#FFFFFF` | Cards, panels, sticky header, admin sidebar |
+| `surface-muted` | `--surface-muted` | `#F1F4F1` | Subtle wells, image mats, table headers, announcement strip |
+| `border` | `--border` | `#E4E9E5` | Default 1px card/panel/row borders |
+| `border-strong` | `--border-strong` | `#CBD4CE` | Input borders & interactive hover borders |
+| `emerald-600` | `--emerald-600` | `#1F9D6B` | Primary brand fill & accent |
+| `emerald-700` | `--emerald-700` | `#178358` | Primary hover fill & AA-verified green text on white (`4.81:1`) |
+| `emerald-800` | `--emerald-800` | `#126946` | AA-verified text inside `emerald-50` / `emerald-100` pills (`6.1:1`) |
+| `emerald-500` | `--emerald-500` | `#2BB87E` | Soft gradient stop, radial glow & focus ring |
+| `emerald-100` | `--emerald-100` | `#CFEDDF` | Active pill highlight & soft progress track |
+| `emerald-50` | `--emerald-50` | `#E8F6EF` | Subtle mint wash for icon circles & active sidebar pill |
+| `ink` | `--ink` | `#0E1512` | Primary copy & headings (`18.5:1` on surface) |
+| `ink-muted` | `--ink-muted` | `#5B6762` | Secondary copy, metadata & labels (`5.8:1` on surface) |
+| `ink-subtle` | `--ink-subtle` | `#8B9690` | Decorative icons, placeholders & dark-surface secondary copy (`6.1:1` on `obsidian-900`) |
+| `obsidian-900` | `--obsidian-900` | `#0E1512` | Footer & single dark CTA band only |
+| `status-success` | `--status-success` | `#1F9D6B` | Success indicator |
+| `status-warning` | `--status-warning` | `#D98A1B` | Warning indicator |
+| `status-danger` | `--status-danger` | `#D64545` | Danger / error indicator |
+| `status-info` | `--status-info` | `#3B82F6` | Info indicator |
 
 ---
 
 ## 3. Typography Scale
 | Scale Token | Font Family | Desktop / Mobile Size | Line-Height / Tracking | Weight | Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `text-display` | Serif | `64px` / `40px` (`clamp(2.25rem,4.5vw,4.5rem)`) | `1.05` / `-0.02em` | `500` | Storefront hero headline |
-| `text-h1` | Serif | `56px` / `36px` | `1.05` / `-0.02em` | `500` | Page H1 headlines |
-| `text-h2` | Serif | `40px` / `28px` | `1.12` / `-0.02em` | `500` | Editorial section headers |
-| `text-h3` | Serif | `28px` / `22px` | `1.22` / `-0.015em` | `500` | Subsections & feature card titles |
-| `text-h4` | Manrope | `20px` / `18px` | `1.32` / `-0.01em` | `600` | Compact panel & drawer headers |
-| `text-lead` | Manrope | `18px` | `1.6` / `normal` | `400` | Editorial subtitle prose |
-| `text-body` | Manrope | `16px` | `1.6` / `normal` | `400` | Body copy |
-| `text-small` | Manrope | `14px` | `1.5` / `normal` | `400` | Controls, inputs, table rows |
-| `text-caption` | Manrope | `13px` | `1.45` / `normal` | `500` | Metadata & helper text |
-| `text-overline` | Manrope | `12px` uppercase | `1.4` / `0.14em` | `600` | Overline kickers in emerald-700 or accent-brass |
-| `text-price` | JetBrains Mono | `18px` / `24px` (`tabular-nums`) | `1.2` / `normal` | `600` | Prices, SKUs, `internalCode`, order IDs |
+| `text-h1` | Manrope | `48–52px` / `32–36px` (`clamp(2rem,3.2vw,3.25rem)`) | `1.08` / `-0.02em` | `800` | Hero & Page H1 |
+| `text-h2` | Manrope | `32–36px` / `28px` (`clamp(1.75rem,2.4vw,2.25rem)`) | `1.14` / `-0.02em` | `700` | Section headers |
+| `text-h3` | Manrope | `22–24px` (`clamp(1.25rem,1.6vw,1.5rem)`) | `1.25` / `-0.02em` | `700` | Subsections & card titles |
+| `text-h4` | Manrope | `18px` | `1.35` / `-0.01em` | `700` | Panel & drawer headers |
+| `text-lead` | Manrope | `17–18px` | `1.6` / `normal` | `400` | Subtitle & hero copy |
+| `text-body` | Manrope | `15–16px` | `1.6` / `normal` | `400/500` | Body copy |
+| `text-small` | Manrope | `14px` | `1.5` / `normal` | `500` | Controls, inputs, table rows |
+| `text-caption` | Manrope | `13px` | `1.45` / `normal` | `500` | Metadata, badges, helper text |
+| `text-price` | Manrope (`tabular-nums`) | `18px` / `24px` (`text-price-lg`) | `1.2` / `-0.01em` | `700` | All product & cart prices |
+| `font-mono` | JetBrains Mono | `12–13px` (`tabular-nums`) | `1.4` / `normal` | `500` | Strictly SKU, `internalCode`, order IDs |
 
 ---
 
-## 4. Layout, Spacing, Radii & Elevation
-- **Container**: `max-w-[1360px]`, horizontal padding `16px` mobile (`px-4`), `24px` desktop (`sm:px-6`).
-- **Section Vertical Rhythm**: `56px` mobile (`py-14`), `96px` desktop (`md:py-24`).
-- **Grid Gap**: `24px` (`gap-6`).
-- **Radii**: `2px` (`rounded-xs`), `6px` (`rounded-md`), `14px` (`rounded-lg`). Zero `rounded-xl` / `rounded-2xl` / pill-everywhere styling.
-- **Shadows**: `shadow-1`, `shadow-2`, `shadow-3`. Cards rest flat (`border-alabaster-200`, no shadow) and lift to `shadow-2` on hover.
-
----
-
-## 5. Motion, Imagery & Scroll Contracts
-- **Motion (`src/lib/motion.ts` + `Reveal`)**: Section reveal fade + `translateY(12px)`, `400ms`, `60ms` stagger; card hover `2px` lift; button press `scale(0.98)`; drawer smooth slide. Fully disabled under `prefers-reduced-motion: reduce`.
-- **Imagery**: Strictly rendered via `<LumexImage />` + `src/lib/studioImages.ts`.
-- **Scroll**: Centralized via `src/components/common/RouteScrollManager.tsx`.
+## 4. Radii, Shadows & Motion
+- **Container**: `max-w-[1320px]`, padding `16px` mobile (`px-4`), `24px` desktop (`sm:px-6`).
+- **Radii**: `rounded-control` (`12px`), `rounded-card` (`20px`), `rounded-hero` (`28px`), `rounded-full` (`9999px`).
+- **Shadows**: `shadow-1`, `shadow-2`, `shadow-3`.
+- **Motion (`src/lib/motion.ts`)**: Section fade + `translateY(10px)` (`300ms`, `50ms` stagger), hover lift `2px`, press `scale(0.98)`. Fully disabled under `prefers-reduced-motion: reduce`.
+- **Imagery & Scroll**: Images via `<LumexImage />` + `src/lib/studioImages.ts`; scroll via `RouteScrollManager`.

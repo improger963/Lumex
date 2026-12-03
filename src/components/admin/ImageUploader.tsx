@@ -115,7 +115,7 @@ export function ImageUploader({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -137,10 +137,10 @@ export function ImageUploader({
           }
         }}
         className={cn(
-          'flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed px-4 py-5 text-center transition-colors',
+          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-colors',
           draggingOver
             ? 'border-emerald-600 bg-emerald-50/70'
-            : 'border-alabaster-300 bg-alabaster-100/50 hover:border-emerald-600',
+            : 'border-border-strong bg-surface-muted/60 hover:border-emerald-600',
         )}
       >
         <input
@@ -154,8 +154,10 @@ export function ImageUploader({
             e.target.value = '';
           }}
         />
-        <Upload className="mb-2 size-6 text-emerald-700" />
-        <p className="text-small font-medium text-ink">
+        <div className="mb-2.5 flex size-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+          <Upload className="size-5" />
+        </div>
+        <p className="text-small font-semibold text-ink">
           {t('admin.products.form.dropImages')}
         </p>
         <p className="mt-1 text-caption text-ink-muted">
@@ -182,7 +184,7 @@ export function ImageUploader({
           size="sm"
           onClick={handleAddUrl}
           disabled={images.length >= maxImages}
-          className="shrink-0"
+          className="h-11 shrink-0"
         >
           <ImagePlus className="size-4" />
           <span className="hidden sm:inline">
@@ -205,10 +207,10 @@ export function ImageUploader({
                 disabled={alreadyAdded || images.length >= maxImages}
                 onClick={() => onChange([...images, studioSrc])}
                 className={cn(
-                  'size-12 overflow-hidden rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-45',
+                  'size-12 overflow-hidden rounded-control border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-45',
                   alreadyAdded
-                    ? 'border-emerald-600 ring-1 ring-emerald-600'
-                    : 'border-alabaster-200 hover:border-emerald-600',
+                    ? 'border-emerald-600 ring-2 ring-emerald-600/30'
+                    : 'border-border-subtle hover:border-emerald-600',
                 )}
                 aria-label={`${t('adminExtra.studioImagePicker')} #${idx + 1}`}
               >
@@ -235,11 +237,11 @@ export function ImageUploader({
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleItemDrop(idx)}
               className={cn(
-                'group relative overflow-hidden rounded-md border bg-alabaster-50',
-                idx === 0 ? 'border-emerald-600 ring-1 ring-emerald-600' : 'border-alabaster-200',
+                'group relative overflow-hidden rounded-card border bg-surface shadow-1',
+                idx === 0 ? 'border-emerald-600 ring-2 ring-emerald-600/20' : 'border-border-subtle',
               )}
             >
-              <div className="aspect-square w-full bg-alabaster-100">
+              <div className="aspect-square w-full bg-surface-muted">
                 <LumexImage
                   src={src}
                   alt={`#${idx + 1}`}
@@ -250,12 +252,12 @@ export function ImageUploader({
               </div>
 
               {idx === 0 && (
-                <Badge className="absolute top-1.5 left-1.5 rounded-xs border-transparent bg-emerald-600 text-alabaster-50">
+                <Badge variant="status" className="absolute top-2 left-2 shadow-1">
                   {t('admin.products.form.primaryBadge')}
                 </Badge>
               )}
 
-              <div className="flex items-center justify-between gap-1 border-t border-alabaster-200 bg-alabaster-50 p-1">
+              <div className="flex items-center justify-between gap-1 border-t border-border-subtle bg-surface p-1.5">
                 <div className="flex items-center gap-0.5">
                   <Button
                     type="button"
@@ -296,7 +298,7 @@ export function ImageUploader({
                   size="icon-xs"
                   onClick={() => handleRemove(idx)}
                   aria-label={t('admin.common.delete')}
-                  className="text-status-danger hover:bg-status-danger/10"
+                  className="text-lumex-error-text hover:bg-status-danger/10"
                 >
                   <Trash2 className="size-3.5" />
                 </Button>
@@ -306,7 +308,7 @@ export function ImageUploader({
         </div>
       )}
 
-      {error && <p className="text-caption text-status-danger">{error}</p>}
+      {error && <p className="text-caption text-lumex-error-text">{error}</p>}
     </div>
   );
 }

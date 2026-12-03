@@ -26,7 +26,7 @@ function PaginationContent({
   return (
     <ul
       data-slot="pagination-content"
-      className={cn('flex flex-wrap items-center justify-center gap-1', className)}
+      className={cn('flex flex-wrap items-center justify-center gap-1.5', className)}
       {...props}
     />
   );
@@ -53,9 +53,9 @@ function PaginationLink({
   ...props
 }: PaginationLinkProps) {
   const sharedClassName = cn(
-    'min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 font-mono tabular-nums',
+    'min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 rounded-full font-sans tabular-nums',
     isActive &&
-      'border-obsidian-950 bg-obsidian-950 text-alabaster-50 hover:bg-obsidian-900 hover:text-alabaster-50 shadow-1',
+      'bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white shadow-1',
     disabled && 'pointer-events-none cursor-not-allowed opacity-45',
     className,
   );
@@ -63,7 +63,7 @@ function PaginationLink({
   if (href) {
     return (
       <Button
-        variant={isActive ? 'obsidian' : 'ghost'}
+        variant={isActive ? 'default' : 'ghost'}
         size={size}
         className={sharedClassName}
         nativeButton={false}
@@ -88,7 +88,7 @@ function PaginationLink({
   return (
     <Button
       type="button"
-      variant={isActive ? 'obsidian' : 'ghost'}
+      variant={isActive ? 'default' : 'ghost'}
       size={size}
       disabled={disabled}
       aria-current={isActive ? 'page' : undefined}
@@ -113,7 +113,7 @@ function PaginationPrevious({
     <PaginationLink
       aria-label={text}
       size="default"
-      className={cn('px-3 sm:px-2.5', className)}
+      className={cn('px-3.5 sm:px-3', className)}
       {...props}
     >
       <ChevronLeftIcon data-icon="inline-start" aria-hidden="true" />
@@ -131,7 +131,7 @@ function PaginationNext({
     <PaginationLink
       aria-label={text}
       size="default"
-      className={cn('px-3 sm:px-2.5', className)}
+      className={cn('px-3.5 sm:px-3', className)}
       {...props}
     >
       <span className="hidden sm:inline">{text}</span>

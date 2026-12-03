@@ -250,20 +250,20 @@ export function ProductPage() {
         <Skeleton className="h-4 w-72" />
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="space-y-4 lg:col-span-6">
-            <Skeleton className="aspect-square w-full rounded-md" />
+            <Skeleton className="aspect-square w-full rounded-hero" />
             <div className="grid grid-cols-4 gap-3">
               {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="aspect-square w-full rounded-xs" />
+                <Skeleton key={i} className="aspect-square w-full rounded-control" />
               ))}
             </div>
           </div>
           <div className="space-y-5 lg:col-span-6">
-            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-6 w-28 rounded-full" />
             <Skeleton className="h-12 w-3/4" />
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-10 w-44" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-32 w-full rounded-md" />
+            <Skeleton className="h-12 w-full rounded-control" />
+            <Skeleton className="h-32 w-full rounded-card" />
           </div>
         </div>
       </div>
@@ -428,24 +428,24 @@ export function ProductPage() {
       .reduce((sum, p) => sum + resolveProductPricing(p).price, 0);
 
   return (
-    <div className="space-y-14">
+    <div className={cn('space-y-14', !isOutOfStock && 'pb-20 lg:pb-0')}>
       <div>
         <Breadcrumbs items={breadcrumbItems} />
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:sticky lg:top-32 lg:col-span-6 lg:self-start">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:sticky lg:top-28 lg:col-span-6 lg:self-start">
             <ProductGallery images={product.images} productName={productName} />
           </div>
 
           <div className="lg:col-span-6">
-            {/* Contiguous Architectural Buy Box */}
-            <div className="space-y-6 rounded-md border border-alabaster-200 bg-alabaster-50 p-6 shadow-1 sm:p-8">
-              <div className="space-y-2.5">
+            {/* SaaS Buy Box */}
+            <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1 sm:p-8">
+              <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {brand ? (
                     <Link
                       to={`/brand/${brand.slug}`}
-                      className="inline-block rounded-xs font-mono text-overline uppercase text-emerald-700 underline decoration-emerald-600/60 underline-offset-4 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                      className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-caption font-semibold uppercase tracking-wide text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                     >
                       {brand.name}
                     </Link>
@@ -454,8 +454,8 @@ export function ProductPage() {
                   )}
 
                   {reviewCount > 0 && (
-                    <div className="inline-flex items-center gap-1.5 font-mono text-caption text-ink-muted tabular-nums">
-                      <Star className="size-3.5 fill-accent-brass text-accent-brass" />
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 text-caption text-ink-muted tabular-nums">
+                      <Star className="size-3.5 fill-status-warning text-status-warning" />
                       <span className="font-semibold text-ink">
                         {ratingAvg.toFixed(1)}
                       </span>
@@ -466,7 +466,7 @@ export function ProductPage() {
                   )}
                 </div>
 
-                <h1 className="font-serif text-3xl leading-[1.08] font-medium text-ink sm:text-h2">
+                <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-[32px]">
                   {productName}
                 </h1>
 
@@ -475,11 +475,11 @@ export function ProductPage() {
                 </p>
               </div>
 
-              <div className="space-y-1.5 border-y border-alabaster-200 py-4">
+              <div className="space-y-1.5 border-y border-border-subtle py-4">
                 <div className="flex flex-wrap items-baseline gap-3">
                   <Money
                     amount={unitPrice}
-                    className="text-2xl font-semibold text-ink sm:text-h2"
+                    className="text-price-lg text-ink"
                   />
                   {hasActiveDiscount && originalUnitPrice !== undefined && (
                     <Money
@@ -488,7 +488,7 @@ export function ProductPage() {
                     />
                   )}
                   {discountPercent > 0 && (
-                    <span className="inline-flex items-center rounded-xs bg-accent-brass px-2 py-0.5 font-mono text-[11px] font-semibold text-obsidian-950 tabular-nums">
+                    <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-caption font-bold text-emerald-800 tabular-nums">
                       -{discountPercent}%
                     </span>
                   )}
@@ -504,7 +504,7 @@ export function ProductPage() {
 
               {/* Product Variants Selector */}
               {product.variants && product.variants.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <p className="text-overline uppercase text-ink-muted">
                     {t('productExtra.variantLabel')}
                   </p>
@@ -518,10 +518,10 @@ export function ProductPage() {
                           type="button"
                           onClick={() => setSelectedVariantId(variant.id)}
                           className={cn(
-                            'inline-flex h-9 items-center gap-1.5 rounded-xs border px-3 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                            'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
                             active
-                              ? 'border-obsidian-950 bg-obsidian-950 text-alabaster-50'
-                              : 'border-alabaster-300 bg-alabaster-50 text-ink hover:border-emerald-600',
+                              ? 'border-emerald-600 bg-emerald-600 text-white shadow-1'
+                              : 'border-border-strong bg-surface text-ink hover:border-emerald-400',
                             variantOut && 'opacity-55',
                           )}
                         >
@@ -544,7 +544,7 @@ export function ProductPage() {
 
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
               {isOutOfStock ? (
-                <div className="space-y-3 rounded-md border border-alabaster-200 bg-alabaster-100/70 p-4">
+                <div className="space-y-3 rounded-card border border-border-subtle bg-surface-muted p-4">
                   <div className="flex items-start gap-2.5">
                     <Bell className="mt-0.5 size-4 shrink-0 text-emerald-700" />
                     <div className="space-y-1">
@@ -557,7 +557,7 @@ export function ProductPage() {
                     </div>
                   </div>
                   {backInStockSubmitted ? (
-                    <div className="flex items-center gap-2 rounded-xs border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-caption font-medium text-emerald-700">
+                    <div className="flex items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-caption font-medium text-emerald-800">
                       <CheckCircle2 className="size-4 shrink-0" />
                       <span>{t('productExtra.notifyMeSuccess')}</span>
                     </div>
@@ -593,7 +593,7 @@ export function ProductPage() {
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <div
-                      className="inline-flex h-12 items-center rounded-md border border-alabaster-300 bg-alabaster-100"
+                      className="inline-flex h-12 items-center rounded-full border border-border-strong bg-surface-muted p-1"
                       role="group"
                       aria-label={t('product.qty')}
                     >
@@ -602,13 +602,13 @@ export function ProductPage() {
                         disabled={qty <= 1}
                         onClick={() => setQty((prev) => Math.max(1, prev - 1))}
                         aria-label={t('product.decreaseQty')}
-                        className="inline-flex h-full w-11 items-center justify-center text-ink transition-colors hover:bg-alabaster-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        className="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                       >
                         <Minus className="size-4" aria-hidden="true" />
                       </button>
                       <span
                         data-testid="product-qty-value"
-                        className="min-w-10 px-2 text-center font-mono text-small font-semibold text-ink tabular-nums"
+                        className="min-w-10 px-2 text-center text-small font-semibold text-ink tabular-nums"
                       >
                         {qty}
                       </span>
@@ -619,7 +619,7 @@ export function ProductPage() {
                           setQty((prev) => Math.min(maxStock, prev + 1))
                         }
                         aria-label={t('product.increaseQty')}
-                        className="inline-flex h-full w-11 items-center justify-center text-ink transition-colors hover:bg-alabaster-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        className="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                       >
                         <Plus className="size-4" aria-hidden="true" />
                       </button>
@@ -686,20 +686,20 @@ export function ProductPage() {
 
               {/* Key Specs Ledger */}
               {product.specs.length > 0 && (
-                <div className="space-y-2.5 border-t border-alabaster-200 pt-5">
+                <div className="space-y-2.5 border-t border-border-subtle pt-5">
                   <p className="text-overline uppercase text-ink-muted">
                     {t('product.keySpecs')}
                   </p>
-                  <dl className="divide-y divide-alabaster-200 text-small">
+                  <dl className="divide-y divide-border-subtle text-small">
                     {product.specs.slice(0, 3).map((spec, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between gap-4 py-2"
+                        className="flex items-center justify-between gap-4 py-2.5"
                       >
                         <dt className="text-ink-muted">
                           {getLocalized(spec.key, lang)}
                         </dt>
-                        <dd className="text-right font-mono font-medium text-ink tabular-nums">
+                        <dd className="text-right font-semibold text-ink tabular-nums">
                           {getLocalized(spec.value, lang)}
                         </dd>
                       </div>
@@ -708,7 +708,7 @@ export function ProductPage() {
                 </div>
               )}
 
-              <div className="flex items-center gap-2.5 border-t border-alabaster-200 pt-4 text-small text-ink-muted">
+              <div className="flex items-center gap-2.5 rounded-control border border-border-subtle bg-surface-muted px-3.5 py-3 text-small text-ink-muted">
                 <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
                 <span>{deliveryEtaText}</span>
               </div>
@@ -719,9 +719,9 @@ export function ProductPage() {
 
       {/* Frequently Bought Together Bundle */}
       {relatedBundleProducts.length > 0 && (
-        <section className="space-y-4 rounded-md border border-alabaster-200 bg-alabaster-50 p-6 shadow-1">
+        <section className="space-y-4 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="font-serif text-h4 font-medium text-ink">
+            <h2 className="font-heading text-h4 font-bold text-ink">
               {t('productExtra.frequentlyBought')}
             </h2>
             <div className="flex items-center gap-4">
@@ -747,10 +747,10 @@ export function ProductPage() {
                   key={rel.id}
                   htmlFor={`bundle-${rel.id}`}
                   className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-xs border p-3 transition-colors',
+                    'flex cursor-pointer items-center gap-3 rounded-control border p-3 transition-colors',
                     checked
-                      ? 'border-emerald-600/45 bg-emerald-50/30'
-                      : 'border-alabaster-200 bg-alabaster-100/50',
+                      ? 'border-emerald-300 bg-emerald-50/50'
+                      : 'border-border-subtle bg-surface-muted/60',
                   )}
                 >
                   <Checkbox
@@ -762,7 +762,7 @@ export function ProductPage() {
                       )
                     }
                   />
-                  <div className="size-12 shrink-0 overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-50">
+                  <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                     <LumexImage
                       src={rel.images[0] ?? ''}
                       alt={relName}
@@ -775,7 +775,7 @@ export function ProductPage() {
                     </p>
                     <Money
                       amount={relPrice}
-                      className="font-mono text-caption font-semibold text-ink"
+                      className="text-caption font-semibold text-ink"
                     />
                   </div>
                 </label>
@@ -785,32 +785,20 @@ export function ProductPage() {
         </section>
       )}
 
-      {/* Product Details Ledger */}
-      <section className="rounded-md border border-alabaster-200 bg-alabaster-50 p-6 shadow-1 sm:p-8">
+      {/* Product Details Tabs */}
+      <section className="rounded-card border border-border-subtle bg-surface p-6 shadow-1 sm:p-8">
         <Tabs defaultValue="description" className="w-full">
-          <TabsList className="h-auto w-full flex-wrap justify-start gap-6 rounded-none border-b border-alabaster-200 bg-transparent p-0">
-            <TabsTrigger
-              value="description"
-              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-ink-muted transition-colors hover:text-ink data-active:border-emerald-600 data-active:bg-transparent data-active:font-semibold data-active:text-ink data-active:shadow-none"
-            >
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-1.5 rounded-full border border-border-subtle bg-surface-muted p-1.5 sm:inline-flex sm:w-auto">
+            <TabsTrigger value="description">
               {t('product.tabs.description')}
             </TabsTrigger>
-            <TabsTrigger
-              value="specs"
-              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-ink-muted transition-colors hover:text-ink data-active:border-emerald-600 data-active:bg-transparent data-active:font-semibold data-active:text-ink data-active:shadow-none"
-            >
+            <TabsTrigger value="specs">
               {t('product.tabs.specs')}
             </TabsTrigger>
-            <TabsTrigger
-              value="delivery"
-              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-ink-muted transition-colors hover:text-ink data-active:border-emerald-600 data-active:bg-transparent data-active:font-semibold data-active:text-ink data-active:shadow-none"
-            >
+            <TabsTrigger value="delivery">
               {t('product.tabs.delivery')}
             </TabsTrigger>
-            <TabsTrigger
-              value="reviews"
-              className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-ink-muted transition-colors hover:text-ink data-active:border-emerald-600 data-active:bg-transparent data-active:font-semibold data-active:text-ink data-active:shadow-none"
-            >
+            <TabsTrigger value="reviews">
               {t('product.tabs.reviews')} ({reviewCount})
             </TabsTrigger>
           </TabsList>
@@ -822,15 +810,15 @@ export function ProductPage() {
           </TabsContent>
 
           <TabsContent value="specs" className="pt-6">
-            <div className="overflow-hidden rounded-md border border-alabaster-200">
+            <div className="overflow-hidden rounded-card border border-border-subtle">
               <table className="w-full border-collapse text-small">
                 <tbody>
                   {product.specs.map((spec, idx) => (
                     <tr
                       key={idx}
                       className={cn(
-                        'border-b border-alabaster-200 last:border-b-0',
-                        idx % 2 === 1 ? 'bg-alabaster-100/70' : 'bg-alabaster-50',
+                        'border-b border-border-subtle last:border-b-0',
+                        idx % 2 === 1 ? 'bg-surface-muted/65' : 'bg-surface',
                       )}
                     >
                       <th
@@ -839,7 +827,7 @@ export function ProductPage() {
                       >
                         {getLocalized(spec.key, lang)}
                       </th>
-                      <td className="w-1/2 px-4 py-3 font-mono font-medium text-ink tabular-nums">
+                      <td className="w-1/2 px-4 py-3 font-semibold text-ink tabular-nums">
                         {getLocalized(spec.value, lang)}
                       </td>
                     </tr>
@@ -859,8 +847,8 @@ export function ProductPage() {
           <TabsContent value="reviews" className="space-y-8 pt-6">
             {reviewsQuery.isLoading ? (
               <div className="space-y-3">
-                <Skeleton className="h-20 w-full rounded-md" />
-                <Skeleton className="h-20 w-full rounded-md" />
+                <Skeleton className="h-20 w-full rounded-card" />
+                <Skeleton className="h-20 w-full rounded-card" />
               </div>
             ) : reviews.length === 0 ? (
               <EmptyState
@@ -872,24 +860,21 @@ export function ProductPage() {
                 {reviews.map((rev) => (
                   <article
                     key={rev.id}
-                    className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-100/45 p-4"
+                    className="space-y-2 rounded-card border border-border-subtle bg-surface-muted/50 p-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-heading text-small font-semibold text-ink">
+                        <span className="font-heading text-small font-bold text-ink">
                           {rev.userName}
                         </span>
                         {rev.verifiedPurchase && (
-                          <Badge
-                            variant="outline"
-                            className="border-emerald-600/35 bg-emerald-50 text-emerald-700"
-                          >
+                          <Badge variant="default">
                             <ShieldCheck className="mr-1 size-3" />
                             {t('productExtra.verifiedBuyer')}
                           </Badge>
                         )}
                       </div>
-                      <span className="font-mono text-caption text-ink-muted tabular-nums">
+                      <span className="text-caption text-ink-muted tabular-nums">
                         {formatShortDate(rev.createdAt, lang)}
                       </span>
                     </div>
@@ -900,8 +885,8 @@ export function ProductPage() {
                           className={cn(
                             'size-3.5',
                             star <= rev.rating
-                              ? 'fill-accent-brass text-accent-brass'
-                              : 'text-alabaster-300',
+                              ? 'fill-status-warning text-status-warning'
+                              : 'text-border-strong',
                           )}
                         />
                       ))}
@@ -920,14 +905,14 @@ export function ProductPage() {
             )}
 
             {/* Write review section */}
-            <div className="border-t border-alabaster-200 pt-6">
+            <div className="border-t border-border-subtle pt-6">
               {user ? (
                 <form
                   onSubmit={reviewForm.handleSubmit(handleReviewSubmit)}
                   className="max-w-xl space-y-4"
                   noValidate
                 >
-                  <h3 className="font-serif text-h4 font-medium text-ink">
+                  <h3 className="font-heading text-h4 font-bold text-ink">
                     {t('productExtra.writeReview')}
                   </h3>
                   <div className="space-y-1.5">
@@ -949,8 +934,8 @@ export function ProductPage() {
                               className={cn(
                                 'size-5 transition-colors',
                                 selected
-                                  ? 'fill-accent-brass text-accent-brass'
-                                  : 'text-alabaster-300 hover:text-accent-brass',
+                                  ? 'fill-status-warning text-status-warning'
+                                  : 'text-border-strong hover:text-status-warning',
                               )}
                             />
                           </button>
@@ -993,7 +978,7 @@ export function ProductPage() {
                   </Button>
                 </form>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-alabaster-200 bg-alabaster-100/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface-muted p-4">
                   <p className="text-small text-ink-muted">
                     {t('productExtra.reviewLoginRequired')}
                   </p>
@@ -1010,7 +995,7 @@ export function ProductPage() {
       </section>
 
       {/* Related pieces */}
-      <section className="space-y-8 border-t border-alabaster-200 pt-12">
+      <section className="space-y-8 border-t border-border-subtle pt-12">
         <EditorialHeader title={t('product.related')} />
 
         {relatedQuery.isError ? (
@@ -1034,6 +1019,30 @@ export function ProductPage() {
         isOpen={quickOrderOpen}
         onClose={() => setQuickOrderOpen(false)}
       />
+
+      {/* Sticky mobile bottom Add-to-Cart bar */}
+      {!isOutOfStock && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-3 backdrop-blur-md lg:hidden">
+          <div className="min-w-0">
+            <Money amount={unitPrice} className="text-lg font-bold text-ink" />
+            {hasActiveDiscount && originalUnitPrice !== undefined && (
+              <Money
+                amount={originalUnitPrice}
+                className="block text-caption text-ink-subtle line-through"
+              />
+            )}
+          </div>
+          <Button
+            type="button"
+            size="md"
+            onClick={handleAddToCart}
+            className="shrink-0"
+          >
+            <ShoppingCart className="size-4" aria-hidden="true" />
+            <span>{t('product.addToCart')}</span>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

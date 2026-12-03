@@ -1,6 +1,5 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
-import { LineAccent } from './LineAccent';
 
 export type EditorialHeaderProps = {
   eyebrow?: string;
@@ -17,7 +16,6 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
   title,
   subtitle,
   align = 'left',
-  accent = true,
   size = 'normal',
   className,
 }) => {
@@ -26,33 +24,29 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
   return (
     <div
       className={cn(
-        'space-y-3',
+        'space-y-2.5',
         isCenter ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl text-left',
         className,
       )}
     >
-      {(accent || eyebrow) && (
+      {eyebrow && (
         <div
           className={cn(
-            'flex items-center gap-3',
+            'flex items-center',
             isCenter ? 'justify-center' : 'justify-start',
           )}
         >
-          {accent && <LineAccent />}
-          {eyebrow && (
-            <p className="text-overline uppercase text-emerald-700">
-              {eyebrow}
-            </p>
-          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-sans text-xs font-semibold text-emerald-800">
+            <span className="size-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+            {eyebrow}
+          </span>
         </div>
       )}
 
       <h2
         className={cn(
-          'font-serif font-medium tracking-[-0.02em] text-ink',
-          size === 'lg'
-            ? 'text-4xl sm:text-5xl md:text-display'
-            : 'text-3xl sm:text-h2',
+          'font-heading font-bold tracking-[-0.02em] text-ink',
+          size === 'lg' ? 'text-h1' : 'text-h2',
         )}
       >
         {title}

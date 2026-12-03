@@ -47,12 +47,12 @@ export function DeliveryPage() {
       extraContent={
         <div className="space-y-6">
           <section className="space-y-3">
-            <h2 className="font-serif text-xl font-medium text-ink sm:text-h3">
+            <h2 className="font-heading text-h3 font-bold text-ink">
               {t('legal.delivery.zonesTitle')}
             </h2>
-            <div className="overflow-x-auto rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
+            <div className="overflow-x-auto rounded-card border border-border-subtle bg-surface shadow-1">
               <table className="w-full border-collapse text-left text-small">
-                <thead className="border-b border-alabaster-200 bg-alabaster-100 text-overline uppercase text-ink-muted">
+                <thead className="border-b border-border-subtle bg-surface-muted text-overline uppercase text-ink-muted">
                   <tr>
                     <th scope="col" className="px-4 py-3">
                       {t('legal.delivery.regionCol')}
@@ -68,9 +68,9 @@ export function DeliveryPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-alabaster-200">
+                <tbody className="divide-y divide-border-subtle">
                   {regions.map((region) => (
-                    <tr key={region.id} className="hover:bg-alabaster-100/60">
+                    <tr key={region.id} className="hover:bg-surface-muted/60">
                       <td className="px-4 py-2.5 font-medium text-ink">
                         {getLocalized(region.name, lang)}
                       </td>
@@ -79,10 +79,10 @@ export function DeliveryPage() {
                           ? t('legal.delivery.yerevanTime')
                           : t('legal.delivery.marzTime')}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-ink tabular-nums">
+                      <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
                         <Money amount={region.shippingCost} />
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono text-ink tabular-nums">
+                      <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
                         {region.freeAbove ? (
                           <Money amount={region.freeAbove} />
                         ) : (
@@ -96,9 +96,9 @@ export function DeliveryPage() {
             </div>
           </section>
 
-          <section className="space-y-2.5 rounded-md border border-alabaster-200 bg-alabaster-100 p-5">
-            <div className="flex items-center gap-2 font-heading text-base font-semibold text-ink">
-              <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.5} />
+          <section className="space-y-2.5 rounded-card border border-border-subtle bg-surface-muted/70 p-5">
+            <div className="flex items-center gap-2 font-heading text-base font-bold text-ink">
+              <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
               <h2>{t('legal.delivery.pickupTitle')}</h2>
             </div>
             <p className="text-small text-ink-muted">

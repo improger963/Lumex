@@ -54,7 +54,7 @@ export function ActiveFilterChips({
   }
 
   const chipBtnClass =
-    'inline-flex h-8 items-center gap-1.5 rounded-xs border border-alabaster-200 bg-alabaster-50 px-3 text-caption font-medium text-ink transition-colors hover:border-emerald-600 hover:bg-alabaster-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
+    'inline-flex h-8 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 text-caption font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600';
 
   return (
     <div
@@ -62,7 +62,7 @@ export function ActiveFilterChips({
       aria-label={t('catalog.activeFilters')}
     >
       {lockedCategorySlug && (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-xs border border-emerald-500/35 bg-emerald-50 px-3 text-caption font-medium text-emerald-700">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 text-caption font-semibold text-emerald-800">
           <Lock className="size-3" />
           <span>
             {t('catalog.filters.lockedCategory', {
@@ -75,7 +75,7 @@ export function ActiveFilterChips({
       )}
 
       {lockedBrandSlug && (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-xs border border-emerald-500/35 bg-emerald-50 px-3 text-caption font-medium text-emerald-700">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 text-caption font-semibold text-emerald-800">
           <Lock className="size-3" />
           <span>
             {t('catalog.filters.lockedBrand', {
@@ -138,7 +138,7 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('minPrice')}
-          className={`${chipBtnClass} font-mono tabular-nums`}
+          className={`${chipBtnClass} font-sans tabular-nums`}
         >
           <span>
             {t('catalog.filters.priceMin')}: {formatAmd(filters.minPrice)}
@@ -151,7 +151,7 @@ export function ActiveFilterChips({
         <button
           type="button"
           onClick={() => onRemove('maxPrice')}
-          className={`${chipBtnClass} font-mono tabular-nums`}
+          className={`${chipBtnClass} font-sans tabular-nums`}
         >
           <span>
             {t('catalog.filters.priceMax')}: {formatAmd(filters.maxPrice)}
@@ -188,7 +188,7 @@ export function ActiveFilterChips({
           variant="ghost"
           size="xs"
           onClick={onClearAll}
-          className="text-ink-muted hover:text-ink"
+          className="rounded-full text-ink-muted hover:text-ink"
         >
           {t('catalog.clearAll')}
         </Button>

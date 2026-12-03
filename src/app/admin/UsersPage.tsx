@@ -169,7 +169,7 @@ export function UsersPage() {
           const u = row.original;
           return (
             <div className="flex min-w-[200px] items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-emerald-50 font-mono text-caption font-semibold text-emerald-700">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 font-sans text-caption font-bold text-emerald-700">
                 {getInitials(u.name)}
               </div>
               <div className="min-w-0">
@@ -184,7 +184,7 @@ export function UsersPage() {
         id: 'phone',
         header: t('admin.users.columns.phone'),
         cell: ({ row }) => (
-          <span className="font-mono text-caption whitespace-nowrap text-ink-muted">
+          <span className="font-sans text-caption whitespace-nowrap text-ink-muted tabular-nums">
             {formatPhone(row.original.phone)}
           </span>
         ),
@@ -203,7 +203,7 @@ export function UsersPage() {
                 void handleRoleChange(u, e.target.value as UserRole)
               }
               aria-label={t('admin.users.changeRole')}
-              className="h-11 sm:h-9 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-caption font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
+              className="h-9 rounded-control border border-border-subtle bg-surface px-2.5 text-caption font-medium text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 disabled:opacity-60"
             >
               <option value="customer">{t('admin.roleCustomer')}</option>
               <option value="manager">{t('admin.roleManager')}</option>
@@ -227,7 +227,7 @@ export function UsersPage() {
         header: t('admin.users.columns.orders'),
         meta: { align: 'center' },
         cell: ({ row }) => (
-          <span className="font-mono tabular-nums">
+          <span className="font-sans font-medium tabular-nums">
             {orderStats[row.original.id]?.count ?? orderCounts[row.original.id] ?? 0}
           </span>
         ),
@@ -237,7 +237,7 @@ export function UsersPage() {
         header: t('adminExtra.customerLtv'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-mono font-medium tabular-nums whitespace-nowrap">
+          <span className="font-sans font-semibold tabular-nums whitespace-nowrap">
             {formatAmd(orderStats[row.original.id]?.ltv ?? 0)}
           </span>
         ),
@@ -311,14 +311,14 @@ export function UsersPage() {
         subtitle={t('admin.users.subtitle')}
       />
 
-      <div className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-12">
         <div className="relative sm:col-span-6">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('admin.users.searchPlaceholder')}
-            className="h-10 pl-9"
+            className="h-10 pl-10"
           />
         </div>
 
@@ -326,7 +326,7 @@ export function UsersPage() {
           value={roleParam}
           onChange={(e) => updateParam('role', e.target.value)}
           aria-label={t('admin.users.columns.role')}
-          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:col-span-3"
+          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:col-span-3"
         >
           <option value="">
             {t('admin.users.columns.role')}: {t('admin.common.all')}
@@ -341,7 +341,7 @@ export function UsersPage() {
             value={statusParam}
             onChange={(e) => updateParam('status', e.target.value)}
             aria-label={t('admin.users.columns.status')}
-            className="h-11 sm:h-10 min-w-0 flex-1 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="h-10 min-w-0 flex-1 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
           >
             <option value="all">{t('admin.common.all')}</option>
             <option value="active">{t('admin.common.active')}</option>

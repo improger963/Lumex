@@ -88,8 +88,8 @@ export function TrackOrderPage() {
         ]}
       />
 
-      <div className="space-y-2 border-b border-alabaster-200 pb-5">
-        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
+      <div className="space-y-2 border-b border-border-subtle pb-5">
+        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
           {t('order.track.title')}
         </h1>
         <p className="text-lead text-ink-muted">
@@ -97,7 +97,7 @@ export function TrackOrderPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 shadow-1">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FieldWrapper label={t('order.track.idLabel')} htmlFor="track-id">
             <Input
@@ -122,7 +122,7 @@ export function TrackOrderPage() {
         </div>
 
         {error && (
-          <div className="rounded-md border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
+          <div className="rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
             {error}
           </div>
         )}
@@ -132,22 +132,22 @@ export function TrackOrderPage() {
           loading={loading}
           className="w-full font-semibold"
         >
-          <Search className="size-4" strokeWidth={1.5} />
+          <Search className="size-4" strokeWidth={1.75} />
           <span>{t('order.track.submit')}</span>
         </Button>
       </form>
 
       {order && (
-        <div className="space-y-8 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 shadow-2 sm:p-8">
-          <div className="flex flex-col items-start justify-between gap-4 border-b border-alabaster-200 pb-6 sm:flex-row sm:items-center">
+        <div className="space-y-8 rounded-hero border border-border-subtle bg-surface p-6 shadow-2 sm:p-8">
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-center">
             <div>
               <p className="font-mono text-xl font-bold text-ink tabular-nums">{order.id}</p>
               <p className="text-caption text-ink-muted tabular-nums">
                 {formatDateTime(order.createdAt, lang)}
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-xs border border-alabaster-200 bg-alabaster-100 px-3.5 py-1 font-mono text-caption font-semibold uppercase tracking-[0.08em] text-ink">
-              <span className={`size-2 rounded-xs ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
+            <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.06em] text-ink">
+              <span className={`size-2 rounded-full ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
               <span>
                 {ORDER_STATUSES[order.status]
                   ? getLocalized(ORDER_STATUSES[order.status].label, lang)
@@ -162,7 +162,7 @@ export function TrackOrderPage() {
             history={order.statusHistory}
           />
 
-          <div className="grid grid-cols-1 gap-6 border-t border-alabaster-200 pt-6 text-small md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 border-t border-border-subtle pt-6 text-small md:grid-cols-2">
             <div className="space-y-1">
               <p className="font-semibold text-ink">{t('checkout.shipping')}</p>
               <p className="text-ink-muted">

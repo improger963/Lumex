@@ -46,9 +46,9 @@ export function RecentlyViewedStrip({
   }
 
   return (
-    <section className="space-y-4 border-t border-alabaster-200 pt-8">
+    <section className="space-y-5 border-t border-border-subtle pt-10">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="font-serif text-h3 font-medium text-ink">
+        <h2 className="font-heading text-h3 font-bold tracking-tight text-ink">
           {t('cartExtra.recentlyViewed')}
         </h2>
       </div>

@@ -22,7 +22,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("sticky top-0 z-10 bg-alabaster-100 text-overline uppercase text-ink-muted [&_tr]:border-b [&_tr]:border-alabaster-200", className)}
+      className={cn("sticky top-0 z-10 bg-surface-muted text-overline uppercase text-ink-muted [&_tr]:border-b [&_tr]:border-border-subtle", className)}
       {...props}
     />
   )
@@ -43,7 +43,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "border-t border-alabaster-200 bg-alabaster-100/70 font-medium [&>tr]:last:border-b-0",
+        "border-t border-border-subtle bg-surface-muted/70 font-medium [&>tr]:last:border-b-0",
         className
       )}
       {...props}
@@ -56,7 +56,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-alabaster-200 transition-colors hover:bg-alabaster-100/60 has-aria-expanded:bg-alabaster-100/60 data-[state=selected]:bg-emerald-50",
+        "border-b border-border-subtle transition-colors hover:bg-surface-muted/60 has-aria-expanded:bg-surface-muted/60 data-[state=selected]:bg-emerald-50",
         className
       )}
       {...props}
@@ -69,7 +69,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-11 px-3.5 text-left align-middle font-semibold whitespace-nowrap text-ink-muted [&:has([role=checkbox])]:pr-0",
+        "h-11 px-4 text-left align-middle font-semibold whitespace-nowrap text-ink-muted [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -82,7 +82,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-3.5 py-3 align-middle whitespace-nowrap text-ink [&:has([role=checkbox])]:pr-0",
+        "px-4 py-3.5 align-middle whitespace-nowrap text-ink [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

@@ -95,10 +95,10 @@ export function DataTable<TData>({
 
   if (isLoading) {
     return (
-      <div className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1">
-        <Skeleton className="h-9 w-full rounded-md" />
+      <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4 shadow-1">
+        <Skeleton className="h-9 w-full rounded-control" />
         {Array.from({ length: 6 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-12 w-full rounded-md" />
+          <Skeleton key={idx} className="h-12 w-full rounded-control" />
         ))}
       </div>
     );
@@ -148,7 +148,7 @@ export function DataTable<TData>({
   const colCount = table.getVisibleLeafColumns().length;
 
   return (
-    <div className="overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
+    <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
       <div
         ref={scrollRef}
         className={cn(
@@ -157,7 +157,7 @@ export function DataTable<TData>({
         )}
       >
         <table className="w-full border-collapse text-left text-small">
-          <thead className="sticky top-0 z-10 border-b border-alabaster-200 bg-alabaster-100 text-overline uppercase text-ink-muted">
+          <thead className="sticky top-0 z-10 border-b border-border-subtle bg-surface-muted/85 text-[11px] font-semibold tracking-[0.06em] uppercase text-ink-muted backdrop-blur-xs">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -181,7 +181,7 @@ export function DataTable<TData>({
                       scope="col"
                       aria-sort={ariaSort}
                       className={cn(
-                        'px-3 py-2.5 whitespace-nowrap select-none',
+                        'px-4 py-3 whitespace-nowrap select-none',
                         meta?.align === 'right' && 'text-right',
                         meta?.align === 'center' && 'text-center',
                       )}
@@ -203,12 +203,12 @@ export function DataTable<TData>({
                           </span>
                           {isSorted ? (
                             sort?.dir === 'asc' ? (
-                              <ArrowUp className="size-3.5 text-emerald-700" />
+                              <ArrowUp className="size-3.5 text-emerald-600" />
                             ) : (
-                              <ArrowDown className="size-3.5 text-emerald-700" />
+                              <ArrowDown className="size-3.5 text-emerald-600" />
                             )
                           ) : (
-                            <ArrowUpDown className="size-3.5 opacity-50" />
+                            <ArrowUpDown className="size-3.5 opacity-45" />
                           )}
                         </button>
                       ) : (
@@ -224,7 +224,7 @@ export function DataTable<TData>({
             ))}
           </thead>
 
-          <tbody className="divide-y divide-alabaster-200">
+          <tbody className="divide-y divide-border-subtle">
             {paddingTop > 0 && (
               <tr aria-hidden="true">
                 <td colSpan={colCount} style={{ height: `${paddingTop}px` }} />
@@ -247,8 +247,8 @@ export function DataTable<TData>({
                   }
                 }}
                 className={cn(
-                  'transition-colors even:bg-alabaster-100/45 hover:bg-emerald-50/70',
-                  row.getIsSelected() && 'bg-emerald-50',
+                  'transition-colors hover:bg-emerald-50/45',
+                  row.getIsSelected() && 'bg-emerald-50/80',
                   onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                 )}
               >
@@ -260,7 +260,7 @@ export function DataTable<TData>({
                     <td
                       key={cell.id}
                       className={cn(
-                        'px-3 py-2.5 align-middle',
+                        'px-4 py-3 align-middle',
                         meta?.align === 'right' && 'text-right',
                         meta?.align === 'center' && 'text-center',
                       )}

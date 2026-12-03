@@ -47,10 +47,10 @@ export function LegalPageLayout({
 
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
         {/* Sticky desktop TOC */}
-        <aside className="no-print lg:sticky lg:top-32 lg:w-64 lg:shrink-0">
+        <aside className="no-print lg:sticky lg:top-28 lg:w-64 lg:shrink-0">
           <nav
             aria-label={t('legal.tocTitle')}
-            className="rounded-md border border-alabaster-200 bg-alabaster-100 p-4 shadow-1"
+            className="rounded-card border border-border-subtle bg-surface p-5 shadow-1"
           >
             <p className="mb-3 text-overline uppercase text-ink">
               {t('legal.tocTitle')}
@@ -60,9 +60,9 @@ export function LegalPageLayout({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="block rounded-xs py-1 text-ink-muted transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    className="block rounded-control px-2 py-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
-                    <span className="mr-1.5 font-mono text-caption text-accent-brass">
+                    <span className="mr-1.5 text-caption font-bold text-emerald-700 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
                     {section.title}
@@ -75,12 +75,12 @@ export function LegalPageLayout({
 
         {/* Main reading column (max-width 720px) */}
         <article className="min-w-0 max-w-[720px] flex-1 space-y-8 print:max-w-none">
-          <header className="space-y-3 border-b border-alabaster-200 pb-6">
+          <header className="space-y-3 border-b border-border-subtle pb-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-serif text-3xl font-medium text-ink outline-none sm:text-h1"
+                className="font-heading text-h2 font-extrabold tracking-tight text-ink outline-none sm:text-h1"
               >
                 {title}
               </h1>
@@ -91,11 +91,11 @@ export function LegalPageLayout({
                 onClick={() => window.print()}
                 className="no-print shrink-0"
               >
-                <Printer className="size-4" aria-hidden="true" strokeWidth={1.5} />
+                <Printer className="size-4" aria-hidden="true" strokeWidth={1.75} />
                 <span>{t('legal.print')}</span>
               </Button>
             </div>
-            <p className="font-mono text-caption text-ink-muted tabular-nums">
+            <p className="text-caption text-ink-muted tabular-nums">
               {t('legal.lastUpdatedLabel', { date: formattedUpdatedDate })}
             </p>
           </header>
@@ -105,9 +105,9 @@ export function LegalPageLayout({
               <section
                 key={section.id}
                 id={section.id}
-                className="scroll-mt-32 space-y-3"
+                className="scroll-mt-28 space-y-3"
               >
-                <h2 className="font-serif text-xl font-medium text-ink sm:text-h3">
+                <h2 className="font-heading text-h3 font-bold text-ink">
                   {section.title}
                 </h2>
                 {section.paragraphs.map((p, idx) => (
@@ -132,28 +132,28 @@ export function LegalPageLayout({
           {extraContent}
 
           {/* Store contact summary */}
-          <section className="space-y-3 rounded-md border border-alabaster-200 bg-alabaster-100 p-5">
-            <h2 className="font-heading text-base font-semibold text-ink">
+          <section className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/70 p-5">
+            <h2 className="font-heading text-base font-bold text-ink">
               {t('footer.contactGroup')}
             </h2>
             <div className="grid grid-cols-1 gap-2 text-small text-ink-muted sm:grid-cols-3">
               <p className="flex items-center gap-2 text-ink">
-                <Phone className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.5} />
-                <span className="font-mono tabular-nums">{storePhone}</span>
+                <Phone className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+                <span className="tabular-nums">{storePhone}</span>
               </p>
               <p className="flex items-center gap-2 text-ink">
-                <Mail className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.5} />
+                <Mail className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
                 <span>{storeEmail}</span>
               </p>
               <p className="flex items-center gap-2 text-ink">
-                <MapPin className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.5} />
+                <MapPin className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
                 <span>{storeAddress}</span>
               </p>
             </div>
           </section>
 
           {/* Mandatory informational disclaimer */}
-          <footer className="rounded-md border border-alabaster-200 bg-alabaster-50 px-5 py-4 text-small text-ink-muted shadow-1">
+          <footer className="rounded-card border border-border-subtle bg-surface px-5 py-4 text-small text-ink-muted shadow-1">
             {t('legal.disclaimer')}
           </footer>
         </article>

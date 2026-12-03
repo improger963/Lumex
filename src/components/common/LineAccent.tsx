@@ -18,7 +18,7 @@ export const LineAccent: React.FC<LineAccentProps> = ({
   if (!shouldAnimate) {
     return (
       <div
-        className={cn('h-[2px] w-7 rounded-xs bg-accent-brass', className)}
+        className={cn('h-0.5 w-7 rounded-full bg-emerald-600', className)}
         aria-hidden="true"
       />
     );
@@ -28,8 +28,8 @@ export const LineAccent: React.FC<LineAccentProps> = ({
     <motion.div
       initial={{ width: 0 }}
       animate={{ width: 28 }}
-      transition={{ duration: 0.35, ease: LUMEX_EASE }}
-      className={cn('h-[2px] overflow-hidden rounded-xs bg-accent-brass', className)}
+      transition={{ duration: 0.3, ease: LUMEX_EASE }}
+      className={cn('h-0.5 overflow-hidden rounded-full bg-emerald-600', className)}
       aria-hidden="true"
     />
   );

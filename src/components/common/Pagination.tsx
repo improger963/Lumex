@@ -149,11 +149,9 @@ export function Pagination({
           <PaginationItem>
             <PaginationNext
               text={resolvedNext}
-              href={
-                getPageHref
-                  ? getPageHref(Math.min(safeTotalPages, page + 1))
-                  : undefined
-              }
+              href={getPageHref
+                ? getPageHref(Math.min(safeTotalPages, page + 1))
+                : undefined}
               disabled={page >= safeTotalPages}
               onClick={(e) => {
                 if (getPageHref) e.preventDefault();
@@ -172,19 +170,19 @@ export function Pagination({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 rounded-md border border-alabaster-200 bg-alabaster-50 px-4 py-3 text-small shadow-1 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-3 rounded-card border border-border-subtle bg-surface px-5 py-3.5 text-small shadow-1 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
       <div className="flex flex-wrap items-center gap-3 text-ink-muted">
         {summaryLabel && <span className="tabular-nums">{summaryLabel}</span>}
         {onPageSizeChange && pageSizeOptions && pageSize !== undefined && (
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-caption">
             {perPageLabel && <span>{perPageLabel}</span>}
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="h-11 sm:h-9 rounded-xs border border-alabaster-300 bg-alabaster-50 px-2 font-mono text-caption text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              className="h-10 sm:h-9 rounded-control border border-border-strong bg-surface px-2.5 font-sans text-caption font-medium tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>

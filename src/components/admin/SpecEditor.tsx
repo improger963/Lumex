@@ -64,7 +64,7 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
         {specs.map((spec, idx) => (
           <div
             key={idx}
-            className="grid grid-cols-1 gap-2 rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3 sm:grid-cols-12 sm:items-end"
+            className="grid grid-cols-1 gap-2.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
           >
             <div className="space-y-1 sm:col-span-3">
               <Label className="text-caption text-ink-muted">
@@ -140,7 +140,7 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
                 onClick={() => handleRemove(idx)}
                 disabled={specs.length <= 1}
                 aria-label={t('admin.common.delete')}
-                className="text-status-danger hover:bg-status-danger/10"
+                className="text-lumex-error-text hover:bg-status-danger/10"
               >
                 <Trash2 className="size-3.5" />
               </Button>
@@ -154,7 +154,7 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
           <Plus className="size-4" />
           <span>{t('admin.products.form.addSpec')}</span>
         </Button>
-        {error && <p className="text-caption text-status-danger">{error}</p>}
+        {error && <p className="text-caption text-lumex-error-text">{error}</p>}
       </div>
     </div>
   );

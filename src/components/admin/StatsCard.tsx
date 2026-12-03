@@ -84,32 +84,27 @@ export function StatsCard({
   const isPositive = (delta ?? 0) >= 0;
 
   return (
-    <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+    <Card className="rounded-card border-border-subtle bg-surface shadow-1">
       <CardContent className="p-4 2xl:p-5">
         <div className="flex items-start justify-between gap-2.5">
-          <p className="text-overline uppercase leading-snug text-ink-muted">
+          <p className="text-xs font-semibold tracking-wide text-ink-muted">
             {label}
           </p>
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-emerald-600/20 bg-emerald-50 text-emerald-700 2xl:size-9">
-            <Icon className="size-4 2xl:size-[18px]" aria-hidden="true" />
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-control border border-emerald-100 bg-emerald-50 text-emerald-700">
+            <Icon className="size-4" aria-hidden="true" />
           </div>
         </div>
 
-        <p className="mt-2.5 font-mono text-[clamp(1.125rem,1.35vw,1.5rem)] leading-tight font-semibold tracking-tight whitespace-nowrap text-ink tabular-nums">
+        <p className="mt-3 font-heading text-[clamp(1.2rem,1.4vw,1.5rem)] leading-tight font-extrabold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums">
           {displayValue}
         </p>
 
         {(hasDelta || sublabel) && (
-          <div className="mt-3.5 flex flex-wrap items-center gap-2 text-caption">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-caption">
             {hasDelta && (
               <Badge
-                variant="outline"
-                className={cn(
-                  'rounded-xs border font-mono tabular-nums',
-                  isPositive
-                    ? 'border-status-success/30 bg-status-success/10 text-status-success'
-                    : 'border-status-danger/30 bg-status-danger/10 text-status-danger',
-                )}
+                variant={isPositive ? 'success' : 'destructive'}
+                className="font-sans text-[11px] font-semibold tabular-nums"
               >
                 {isPositive ? '+' : ''}
                 {Math.round(delta!)}%

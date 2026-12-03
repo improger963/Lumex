@@ -22,16 +22,16 @@ const Toaster = ({ theme = 'light', ...props }: ToasterProps) => {
       }}
       style={
         {
-          '--normal-bg': 'var(--alabaster-50)',
+          '--normal-bg': 'var(--surface)',
           '--normal-text': 'var(--ink)',
-          '--normal-border': 'var(--alabaster-200)',
-          '--border-radius': 'var(--radius-md)',
+          '--normal-border': 'var(--border-subtle)',
+          '--border-radius': 'var(--radius-card)',
         } as CSSProperties
       }
       toastOptions={{
         classNames: {
           toast:
-            'cn-toast border border-alabaster-200 bg-alabaster-50 text-ink shadow-2 animate-in fade-in-0 zoom-in-95 duration-200',
+            'cn-toast rounded-card border border-border-subtle bg-surface text-ink shadow-2 animate-in fade-in-0 zoom-in-95 duration-200',
         },
       }}
       {...props}

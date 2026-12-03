@@ -154,18 +154,18 @@ export function QuickOrderModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-serif text-xl font-medium text-ink">
+          <DialogTitle className="font-heading text-xl font-bold text-ink">
             {t('quickOrder.title')}
           </DialogTitle>
         </DialogHeader>
 
         {successOrder ? (
           <div className="space-y-6 py-6 text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-lg border border-emerald-600/25 bg-emerald-50 text-emerald-700">
-              <CheckCircle2 className="size-9" strokeWidth={1.5} />
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="size-9" strokeWidth={1.75} />
             </div>
             <div className="space-y-1.5">
-              <h2 className="font-serif text-2xl font-medium text-ink">
+              <h2 className="font-heading text-2xl font-bold text-ink">
                 {t('quickOrder.successTitle')}
               </h2>
               <p className="text-small text-ink-muted">
@@ -183,8 +183,8 @@ export function QuickOrderModal({
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="flex items-center gap-3 rounded-md border border-alabaster-200 bg-alabaster-100 p-3">
-              <div className="size-16 shrink-0 overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-50">
+            <div className="flex items-center gap-3 rounded-card border border-border-subtle bg-surface-muted p-3">
+              <div className="size-16 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                 <LumexImage
                   src={product.images[0] || ''}
                   alt={name}
@@ -202,25 +202,25 @@ export function QuickOrderModal({
                 )}
                 <div className="flex items-center justify-between">
                   <Money amount={unitPrice} className="font-bold text-ink" />
-                  <div className="flex items-center gap-1.5 rounded-xs border border-alabaster-300 bg-alabaster-50 p-0.5">
+                  <div className="flex items-center gap-1.5 rounded-full border border-border-strong bg-surface p-0.5">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-6 rounded-xs no-underline"
+                      className="size-6 rounded-full no-underline"
                       disabled={qty <= 1}
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
                     >
                       <Minus className="size-3" />
                     </Button>
-                    <span className="w-6 text-center font-mono text-small font-medium tabular-nums">
+                    <span className="w-6 text-center text-small font-semibold tabular-nums">
                       {qty}
                     </span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-6 rounded-xs no-underline"
+                      className="size-6 rounded-full no-underline"
                       disabled={qty >= maxStock}
                       onClick={() => setQty((q) => Math.min(maxStock, q + 1))}
                     >
@@ -272,7 +272,7 @@ export function QuickOrderModal({
               </div>
 
               {serverError && (
-                <div className="rounded-md border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
+                <div className="rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
                   {serverError}
                 </div>
               )}

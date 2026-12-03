@@ -732,7 +732,7 @@ export function ProductsListPage() {
                 })();
               }}
               title={t('admin.products.fields.internalCode')}
-              className="group inline-flex items-center gap-1 rounded-xs px-1.5 py-0.5 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-alabaster-100 hover:text-emerald-700"
+              className="group inline-flex items-center gap-1 rounded-control px-2 py-0.5 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-emerald-700"
             >
               <span>{code}</span>
               <Copy className="size-3 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" />
@@ -748,7 +748,7 @@ export function ProductsListPage() {
           const p = row.original;
           return (
             <div className="flex min-w-[220px] items-center gap-3">
-              <div className="size-10 shrink-0 overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-100">
+              <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
                 <LumexImage
                   src={p.images[0] ?? ''}
                   alt={getLocalized(p.name, lang)}
@@ -793,7 +793,7 @@ export function ProductsListPage() {
         header: t('admin.products.columns.cost'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="block text-right font-mono text-ink-muted tabular-nums whitespace-nowrap">
+          <span className="block text-right font-sans text-small font-medium text-ink-muted tabular-nums whitespace-nowrap">
             {formatAmd(row.original.cost)}
           </span>
         ),
@@ -829,7 +829,7 @@ export function ProductsListPage() {
                       setEditingCell(null);
                     }
                   }}
-                  className="h-8 w-24 text-right font-mono text-caption"
+                  className="h-8 w-24 text-right font-sans text-caption tabular-nums"
                 />
                 <Button
                   type="button"
@@ -855,7 +855,7 @@ export function ProductsListPage() {
           const hasDiscount =
             typeof p.originalPrice === 'number' && p.originalPrice > p.price;
           return (
-            <div className="flex items-center justify-end gap-1 text-right font-mono tabular-nums whitespace-nowrap">
+            <div className="flex items-center justify-end gap-1 text-right font-sans tabular-nums whitespace-nowrap">
               <div>
                 <span className="font-semibold text-ink">
                   {formatAmd(p.price)}
@@ -896,7 +896,7 @@ export function ProductsListPage() {
           return (
             <span
               className={cn(
-                'block text-right font-mono font-medium tabular-nums whitespace-nowrap',
+                'block text-right font-sans font-medium tabular-nums whitespace-nowrap',
                 pct >= 30 ? 'text-status-success' : 'text-ink-muted',
               )}
             >
@@ -935,7 +935,7 @@ export function ProductsListPage() {
                       setEditingCell(null);
                     }
                   }}
-                  className="h-8 w-20 text-center font-mono text-caption"
+                  className="h-8 w-20 text-center font-sans text-caption tabular-nums"
                 />
                 <Button
                   type="button"
@@ -961,7 +961,7 @@ export function ProductsListPage() {
           return (
             <div className="flex flex-col items-center gap-0.5">
               <div className="flex items-center gap-1">
-                <span className="font-mono text-caption font-semibold tabular-nums">
+                <span className="font-sans text-caption font-semibold tabular-nums">
                   {p.stock}
                 </span>
                 <Button
@@ -1167,14 +1167,14 @@ export function ProductsListPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative lg:col-span-4">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('admin.products.searchPlaceholder')}
-            className="h-10 pl-9"
+            className="h-10 pl-10"
           />
         </div>
 
@@ -1182,7 +1182,7 @@ export function ProductsListPage() {
           value={categoryId}
           onChange={(e) => updateParam('categoryId', e.target.value)}
           aria-label={t('admin.products.filters.category')}
-          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
+          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
         >
           <option value="">{t('admin.products.filters.category')}</option>
           {(categoriesQuery.data ?? []).map((c) => (
@@ -1196,7 +1196,7 @@ export function ProductsListPage() {
           value={brandId}
           onChange={(e) => updateParam('brandId', e.target.value)}
           aria-label={t('admin.products.filters.brand')}
-          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
+          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
         >
           <option value="">{t('admin.products.filters.brand')}</option>
           {(brandsQuery.data ?? []).map((b) => (
@@ -1210,7 +1210,7 @@ export function ProductsListPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.products.filters.status')}
-          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
+          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
         >
           <option value="all">
             {t('admin.products.filters.status')}: {t('admin.common.all')}
@@ -1224,7 +1224,7 @@ export function ProductsListPage() {
             value={stockParam}
             onChange={(e) => updateParam('stock', e.target.value)}
             aria-label={t('admin.products.filters.stock')}
-            className="h-11 sm:h-10 min-w-0 flex-1 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="h-10 min-w-0 flex-1 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
           >
             <option value="all">{t('admin.products.filters.stockAll')}</option>
             <option value="low">{t('admin.products.filters.stockLow')}</option>
@@ -1311,9 +1311,9 @@ export function ProductsListPage() {
       {selectedIds.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 rounded-md border border-obsidian-700 bg-obsidian-950 px-4 py-3 text-alabaster-50 shadow-3 lg:left-[268px]"
+          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 rounded-card border border-border-strong bg-surface/95 px-4 py-3 text-ink shadow-3 backdrop-blur-md lg:left-[268px]"
         >
-          <span className="text-small font-semibold text-alabaster-50">
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-700">
             {t('admin.common.selected', { count: selectedIds.length })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -1321,7 +1321,6 @@ export function ProductsListPage() {
               type="button"
               size="sm"
               variant="secondary"
-              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
               onClick={() => void handleBulkDuplicate()}
               disabled={duplicateMutation.isPending}
             >
@@ -1332,7 +1331,6 @@ export function ProductsListPage() {
               type="button"
               size="sm"
               variant="secondary"
-              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
               onClick={() => {
                 setBulkCategoryId(categoriesQuery.data?.[0]?.id ?? '');
                 setBulkCategoryOpen(true);
@@ -1345,7 +1343,6 @@ export function ProductsListPage() {
               type="button"
               size="sm"
               variant="secondary"
-              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
               onClick={() => {
                 setBulkBrandId(brandsQuery.data?.[0]?.id ?? '');
                 setBulkBrandOpen(true);
@@ -1358,7 +1355,6 @@ export function ProductsListPage() {
               type="button"
               size="sm"
               variant="secondary"
-              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
               onClick={() => setBulkDiscountOpen(true)}
             >
               <Sparkles className="size-3.5" aria-hidden="true" />
@@ -1368,7 +1364,6 @@ export function ProductsListPage() {
               type="button"
               size="sm"
               variant="secondary"
-              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
               onClick={() => {
                 setBulkMarkupError(null);
                 setBulkMarkupOpen(true);
@@ -1391,7 +1386,6 @@ export function ProductsListPage() {
               type="button"
               size="sm"
               variant="ghost"
-              className="text-alabaster-50 hover:bg-obsidian-800 hover:text-alabaster-50"
               onClick={() => void handleBulkToggle(false)}
               disabled={bulkToggleMutation.isPending}
             >
@@ -1409,7 +1403,6 @@ export function ProductsListPage() {
               type="button"
               size="sm"
               variant="ghost"
-              className="text-ink-subtle hover:bg-obsidian-800 hover:text-alabaster-50"
               onClick={() => setRowSelection({})}
             >
               {t('admin.common.clearSelection')}
@@ -1433,7 +1426,7 @@ export function ProductsListPage() {
                 })}
               </p>
               {deleteTargetUsedInOrders && (
-                <p className="rounded-md border border-accent-brass/35 bg-accent-brass-soft p-2.5 text-caption font-medium text-ink">
+                <p className="rounded-control border border-status-warning/30 bg-status-warning-soft p-3 text-caption font-medium text-ink">
                   {t('admin.products.delete.usedInOrdersWarning')}
                 </p>
               )}
@@ -1534,7 +1527,7 @@ export function ProductsListPage() {
                 id="bulk-category-select"
                 value={bulkCategoryId}
                 onChange={(e) => setBulkCategoryId(e.target.value)}
-                className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
                 {(categoriesQuery.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1576,7 +1569,7 @@ export function ProductsListPage() {
                 id="bulk-brand-select"
                 value={bulkBrandId}
                 onChange={(e) => setBulkBrandId(e.target.value)}
-                className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
                 {(brandsQuery.data ?? []).map((b) => (
                   <option key={b.id} value={b.id}>
@@ -1621,7 +1614,7 @@ export function ProductsListPage() {
                       e.target.value as 'percent' | 'fixed' | 'none',
                     )
                   }
-                  className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   <option value="percent">{t('discount.percent')}</option>
                   <option value="fixed">{t('discount.fixed')}</option>
@@ -1640,7 +1633,7 @@ export function ProductsListPage() {
                     max={bulkDiscountType === 'percent' ? 100 : undefined}
                     value={bulkDiscountValue}
                     onChange={(e) => setBulkDiscountValue(e.target.value)}
-                    className="font-mono"
+                    className="font-sans tabular-nums"
                   />
                 </div>
               )}
@@ -1672,7 +1665,7 @@ export function ProductsListPage() {
               {t('adminExtra.csvImportHint')}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-alabaster-300 bg-alabaster-50 px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-emerald-600">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-emerald-600">
                 <Upload className="size-4 text-emerald-700" />
                 <span>{t('adminExtra.csvImportPaste')}</span>
                 <input

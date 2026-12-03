@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { PasswordInput } from '../../../components/auth/PasswordInput';
 import { PasswordStrengthHint } from '../../../components/auth/PasswordStrengthHint';
 import { FieldWrapper } from '../../../components/common/FieldWrapper';
-import { LineAccent } from '../../../components/common/LineAccent';
 import { Button } from '../../../components/ui/button';
 import {
   Card,
@@ -74,15 +73,14 @@ export function PasswordPage() {
   return (
     <div className="max-w-[560px]">
       <Card>
-        <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
+        <CardHeader className="space-y-2 p-6 pb-2 md:p-8 md:pb-2">
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-serif text-2xl font-medium text-ink outline-none sm:text-3xl"
+            className="font-heading text-h3 font-bold tracking-tight text-ink outline-none sm:text-h2"
           >
             {t('account.password.title')}
           </h1>
-          <LineAccent animate={false} />
           <CardDescription className="text-small text-ink-muted">
             {t('account.password.subtitle')}
           </CardDescription>

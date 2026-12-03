@@ -16,15 +16,15 @@ export function ForbiddenPage() {
 
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 py-16 text-center">
-      <div className="w-full space-y-6 rounded-lg border border-alabaster-200 bg-alabaster-50 p-8 shadow-2">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-md border border-status-danger/25 bg-status-danger/10 text-status-danger">
-          <ShieldAlert className="size-7" strokeWidth={1.5} aria-hidden="true" />
+      <div className="w-full space-y-6 rounded-hero border border-border-subtle bg-surface p-8 shadow-2">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
+          <ShieldAlert className="size-7" strokeWidth={1.75} aria-hidden="true" />
         </div>
         <div className="space-y-2">
-          <p className="font-mono text-caption font-semibold uppercase tracking-[0.14em] text-status-danger">
+          <p className="text-overline font-bold uppercase tracking-[0.14em] text-status-danger">
             403
           </p>
-          <h1 className="font-serif text-h2 font-medium text-ink">
+          <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink">
             {t('forbidden.title')}
           </h1>
           <p className="text-small text-ink-muted">{t('forbidden.description')}</p>

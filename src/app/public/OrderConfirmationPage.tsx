@@ -105,11 +105,11 @@ export function OrderConfirmationPage() {
   if ((!verifiedPhone && !user) || error || (!loading && !order)) {
     return (
       <div className="mx-auto max-w-md space-y-6 py-12 text-center">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-lg border border-status-danger/25 bg-status-danger/10 text-status-danger">
-          <AlertCircle className="size-8" strokeWidth={1.5} />
+        <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
+          <AlertCircle className="size-8" strokeWidth={1.75} />
         </div>
         <div className="space-y-2">
-          <h1 className="font-serif text-3xl font-medium text-ink">
+          <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink">
             {t('order.notFound')}
           </h1>
           <p className="text-small text-ink-muted">
@@ -117,7 +117,7 @@ export function OrderConfirmationPage() {
           </p>
         </div>
 
-        <form onSubmit={handlePhoneSubmit} className="space-y-4 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 text-left shadow-1">
+        <form onSubmit={handlePhoneSubmit} className="space-y-4 rounded-card border border-border-subtle bg-surface p-6 text-left shadow-1">
           <div className="space-y-1.5">
             <Label htmlFor="conf-phone">{t('checkout.fields.phone')}</Label>
             <Input
@@ -176,18 +176,18 @@ export function OrderConfirmationPage() {
         />
       </div>
 
-      <div className="space-y-6 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 text-center shadow-2 sm:p-8 print:border-none print:p-0 print:shadow-none">
+      <div className="space-y-6 rounded-hero border border-border-subtle bg-surface p-6 text-center shadow-2 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <motion.div
           variants={checkVariants}
           initial="hidden"
           animate="visible"
-          className="mx-auto flex size-16 items-center justify-center rounded-lg border border-emerald-600/30 bg-emerald-50 text-emerald-700"
+          className="mx-auto flex size-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700"
         >
-          <CheckCircle2 className="size-9" strokeWidth={1.5} />
+          <CheckCircle2 className="size-9" strokeWidth={1.75} />
         </motion.div>
 
         <div className="space-y-2">
-          <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
+          <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
             {t('order.confirmation.title')}
           </h1>
           <p className="font-mono text-lg font-semibold text-ink tabular-nums">
@@ -196,23 +196,23 @@ export function OrderConfirmationPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-xs border border-alabaster-200 bg-alabaster-100 px-3.5 py-1 font-mono text-caption font-semibold uppercase tracking-[0.08em] text-ink">
-            <span className={`size-2 rounded-xs ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
+          <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.06em] text-ink">
+            <span className={`size-2 rounded-full ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
             <span>{getLocalized(statusConfig.label, lang)}</span>
           </div>
-          <div className={`inline-flex items-center rounded-xs border px-3 py-1 font-mono text-caption font-semibold uppercase tracking-[0.08em] ${paymentStatusCfg.colorClass}`}>
+          <div className={`inline-flex items-center rounded-full border px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.06em] ${paymentStatusCfg.colorClass}`}>
             {getLocalized(paymentStatusCfg.label, lang)}
           </div>
         </div>
 
         {user && (
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-600/30 bg-emerald-50 px-4 py-3 text-left text-small">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-left text-small">
             <span className="font-medium text-ink">
               {t('orderConfirmation.inAccount')}
             </span>
             <Link
               to={`/account/orders/${order.id}`}
-              className="inline-flex items-center gap-1 font-semibold text-emerald-700 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
+              className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
             >
               <span>{t('orderConfirmation.viewInAccount')}</span>
               <ArrowRight className="size-3.5" />
@@ -221,20 +221,20 @@ export function OrderConfirmationPage() {
         )}
 
         {priceChanged && (
-          <div className="rounded-md border border-status-warning/35 bg-status-warning/10 p-3 text-left text-small text-ink">
+          <div className="rounded-control border border-status-warning/35 bg-status-warning/10 p-3 text-left text-small text-ink">
             {t('checkout.errors.priceChanged')}
           </div>
         )}
 
         {order.couponRejected && (
-          <div className="rounded-md border border-status-warning/35 bg-status-warning/10 p-3 text-left text-small text-ink">
+          <div className="rounded-control border border-status-warning/35 bg-status-warning/10 p-3 text-left text-small text-ink">
             {t('toast.couponRejected')}
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-6 border-t border-alabaster-200 pt-6 text-left md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 border-t border-border-subtle pt-6 text-left md:grid-cols-2">
           <div className="space-y-2">
-            <h2 className="font-heading text-base font-semibold text-ink">
+            <h2 className="font-heading text-base font-bold text-ink">
               {t('checkout.shipping')}
             </h2>
             <div className="space-y-1 text-small text-ink-muted">
@@ -258,7 +258,7 @@ export function OrderConfirmationPage() {
           </div>
 
           <div className="space-y-2">
-            <h2 className="font-heading text-base font-semibold text-ink">
+            <h2 className="font-heading text-base font-bold text-ink">
               {t('checkout.paymentMethodLabel')}
             </h2>
             <div className="space-y-1 text-small text-ink-muted">
@@ -280,11 +280,11 @@ export function OrderConfirmationPage() {
           </div>
         </div>
 
-        <div className="space-y-3 border-t border-alabaster-200 pt-6 text-left">
-          <h2 className="font-heading text-base font-semibold text-ink">
+        <div className="space-y-3 border-t border-border-subtle pt-6 text-left">
+          <h2 className="font-heading text-base font-bold text-ink">
             {t('cart.title')}
           </h2>
-          <div className="divide-y divide-alabaster-200">
+          <div className="divide-y divide-border-subtle">
             {order.items.map((item) => (
               <div
                 key={`${item.productId}::${item.variantId ?? ''}`}
@@ -299,31 +299,31 @@ export function OrderConfirmationPage() {
                   )}
                   <p className="text-caption text-ink-muted">x{item.qty} · <Money amount={item.price} /></p>
                 </div>
-                <Money amount={item.price * item.qty} className="font-mono font-semibold text-ink tabular-nums" />
+                <Money amount={item.price * item.qty} className="font-semibold text-ink" />
               </div>
             ))}
           </div>
 
-          <div className="space-y-2 border-t border-alabaster-200 pt-4 text-small">
+          <div className="space-y-2 border-t border-border-subtle pt-4 text-small">
             <div className="flex justify-between text-ink-muted">
               <span>{t('cart.subtotal')}</span>
-              <span className="font-mono text-ink tabular-nums"><Money amount={order.subtotal} /></span>
+              <span className="font-medium text-ink"><Money amount={order.subtotal} /></span>
             </div>
             {order.discount > 0 && (
               <div className="flex justify-between text-emerald-700">
                 <span>{t('checkout.summary.discount')}</span>
-                <span className="font-mono tabular-nums">- <Money amount={order.discount} /></span>
+                <span className="font-medium">- <Money amount={order.discount} /></span>
               </div>
             )}
             <div className="flex justify-between text-ink-muted">
               <span>{t('checkout.summary.shipping')}</span>
-              <span className="font-mono text-ink tabular-nums">
+              <span className="font-medium text-ink">
                 {order.shipping.cost === 0 ? t('checkout.summary.free') : <Money amount={order.shipping.cost} />}
               </span>
             </div>
-            <div className="flex justify-between border-t border-alabaster-300 pt-3 font-heading text-lg font-bold text-ink">
+            <div className="flex justify-between border-t border-border-subtle pt-3 font-heading text-lg font-bold text-ink">
               <span>{t('checkout.summary.total')}</span>
-              <span className="font-mono text-xl text-ink tabular-nums"><Money amount={order.total} /></span>
+              <span className="text-price-lg text-ink"><Money amount={order.total} /></span>
             </div>
             <p className="text-caption text-ink-muted">
               {t('cartExtra.vatIncludedNotice', {
@@ -334,13 +334,13 @@ export function OrderConfirmationPage() {
           </div>
         </div>
 
-        <div className="no-print flex flex-wrap items-center justify-center gap-3 border-t border-alabaster-200 pt-6">
+        <div className="no-print flex flex-wrap items-center justify-center gap-3 border-t border-border-subtle pt-6">
           <Button
             type="button"
             variant="secondary"
             onClick={() => window.print()}
           >
-            <Printer className="size-4" strokeWidth={1.5} />
+            <Printer className="size-4" strokeWidth={1.75} />
             <span>{t('admin.orders.detail.print')}</span>
           </Button>
           <Button
@@ -352,7 +352,7 @@ export function OrderConfirmationPage() {
               />
             }
           >
-            <FileText className="size-4" strokeWidth={1.5} />
+            <FileText className="size-4" strokeWidth={1.75} />
             <span>{t('checkoutExtra.invoicePrint')}</span>
           </Button>
           <Button
@@ -364,12 +364,12 @@ export function OrderConfirmationPage() {
               />
             }
           >
-            <Search className="size-4" strokeWidth={1.5} />
+            <Search className="size-4" strokeWidth={1.75} />
             <span>{t('order.confirmation.track')}</span>
           </Button>
           <Button nativeButton={false} render={<Link to="/" />}>
             <span>{t('common.backHome')}</span>
-            <ArrowRight className="size-4" strokeWidth={1.5} />
+            <ArrowRight className="size-4" strokeWidth={1.75} />
           </Button>
         </div>
       </div>

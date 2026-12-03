@@ -80,7 +80,7 @@ export function FaqPage() {
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpenIndex(isOpen ? null : idx)}
-                className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-alabaster-100/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <span className="flex items-center gap-3 font-heading text-base font-semibold text-ink">
                   <HelpCircle className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
@@ -95,7 +95,7 @@ export function FaqPage() {
                 />
               </button>
               {isOpen && (
-                <div className="border-t border-alabaster-200 bg-alabaster-100/40 px-6 py-4 text-body leading-relaxed text-ink-muted">
+                <div className="border-t border-border-subtle bg-surface-muted/45 px-6 py-4 text-body leading-relaxed text-ink-muted">
                   {item.a}
                 </div>
               )}
@@ -104,9 +104,9 @@ export function FaqPage() {
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-alabaster-200 bg-alabaster-100/70 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
         <div className="space-y-1">
-          <p className="font-heading text-base font-semibold text-ink">
+          <p className="font-heading text-base font-bold text-ink">
             {t('trust.callbackTitle')}
           </p>
           <p className="text-small text-ink-muted">{t('trust.callbackDesc')}</p>

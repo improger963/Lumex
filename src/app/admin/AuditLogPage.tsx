@@ -108,7 +108,7 @@ export function AuditLogPage() {
               setPage(1);
             }}
             aria-label={t('adminExtra.auditEntityFilter')}
-            className="h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
           >
             <option value="">{t('adminExtra.auditFilterAll')}</option>
             {ENTITY_TYPES.map((type) => (

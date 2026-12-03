@@ -46,8 +46,8 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       tabIndex={0}
       aria-label={productName}
     >
-      <div className="group/gallery relative overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 p-2 shadow-1">
-        <div className="relative aspect-square w-full overflow-hidden rounded-xs bg-alabaster-100">
+      <div className="group/gallery relative overflow-hidden rounded-hero border border-border-subtle bg-surface p-3 shadow-1">
+        <div className="relative aspect-square w-full overflow-hidden rounded-card bg-surface-muted">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={currentSrc || currentIndex}
@@ -77,7 +77,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 type="button"
                 onClick={goPrev}
                 aria-label={t('product.prevImage')}
-                className="absolute top-1/2 left-3 flex size-10 -translate-y-1/2 items-center justify-center rounded-md border border-alabaster-200 bg-alabaster-50/92 text-ink shadow-1 backdrop-blur-sm transition-colors hover:bg-alabaster-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="absolute top-1/2 left-3 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface/92 text-ink shadow-2 backdrop-blur-sm transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <ChevronLeft className="size-4" />
               </button>
@@ -85,7 +85,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 type="button"
                 onClick={goNext}
                 aria-label={t('product.nextImage')}
-                className="absolute top-1/2 right-3 flex size-10 -translate-y-1/2 items-center justify-center rounded-md border border-alabaster-200 bg-alabaster-50/92 text-ink shadow-1 backdrop-blur-sm transition-colors hover:bg-alabaster-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="absolute top-1/2 right-3 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface/92 text-ink shadow-2 backdrop-blur-sm transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <ChevronRight className="size-4" />
               </button>
@@ -111,10 +111,10 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 aria-label={`${productName} ${idx + 1}`}
                 onClick={() => setActiveIndex(idx)}
                 className={cn(
-                  'relative aspect-square overflow-hidden rounded-xs border bg-alabaster-100 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                  'relative aspect-square overflow-hidden rounded-control border-2 bg-surface-muted transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
                   isSelected
-                    ? 'border-obsidian-950 ring-1 ring-obsidian-950/35'
-                    : 'border-alabaster-200 opacity-75 hover:opacity-100',
+                    ? 'border-emerald-600 ring-2 ring-emerald-500/25'
+                    : 'border-border-subtle opacity-75 hover:opacity-100',
                 )}
               >
                 <LumexImage

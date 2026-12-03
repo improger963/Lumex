@@ -57,7 +57,7 @@ const CartRow = memo(function CartRow({
 
   if (!product || !product.active) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-md border border-status-danger/30 bg-status-danger/5 p-3 text-small">
+      <div className="flex items-center justify-between gap-3 rounded-card border border-status-danger/30 bg-status-danger/5 p-3.5 text-small">
         <div className="space-y-0.5">
           <p className="font-medium text-ink">{t('cartExtra.issueUnavailable')}</p>
           <p className="font-mono text-caption text-ink-muted">ID: {item.productId}</p>
@@ -86,9 +86,9 @@ const CartRow = memo(function CartRow({
   const lineTotal = unitPrice * item.qty;
 
   return (
-    <div className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-50 p-3 shadow-1 transition-colors">
+    <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-3.5 shadow-1 transition-colors">
       <div className="flex items-center gap-3">
-        <div className="size-16 shrink-0 overflow-hidden rounded-xs bg-alabaster-100">
+        <div className="size-16 shrink-0 overflow-hidden rounded-control bg-surface-muted">
           <LumexImage
             src={product.images[0] || ''}
             alt={name}
@@ -96,7 +96,7 @@ const CartRow = memo(function CartRow({
           />
         </div>
 
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <Link
             to={`/product/${product.slug}`}
             className="line-clamp-2 text-small font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
@@ -109,26 +109,26 @@ const CartRow = memo(function CartRow({
             </p>
           )}
           <div className="flex items-center justify-between">
-            <Money amount={unitPrice} className="text-small font-medium text-ink" />
-            <div className="flex items-center gap-1 rounded-xs border border-alabaster-200 bg-alabaster-100 p-0.5">
+            <Money amount={unitPrice} className="text-small font-medium text-ink-muted" />
+            <div className="flex items-center gap-1 rounded-full border border-border-strong bg-surface-muted p-0.5">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-6 rounded-xs"
+                className="size-6 rounded-full"
                 onClick={() => onSetQty(item.productId, item.qty - 1, item.variantId)}
                 aria-label={t('product.decreaseQty')}
               >
                 <Minus className="size-3" />
               </Button>
-              <span className="w-6 text-center font-mono text-small font-medium tabular-nums">
+              <span className="w-6 text-center text-small font-semibold tabular-nums">
                 {item.qty}
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-6 rounded-xs"
+                className="size-6 rounded-full"
                 disabled={availableStock <= 0 || item.qty >= maxStock}
                 onClick={() => onSetQty(item.productId, item.qty + 1, item.variantId)}
                 aria-label={t('product.increaseQty')}
@@ -137,8 +137,8 @@ const CartRow = memo(function CartRow({
               </Button>
             </div>
           </div>
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-caption font-medium text-ink">
+          <div className="flex items-center justify-between pt-0.5">
+            <span className="text-small font-bold text-ink">
               <Money amount={lineTotal} />
             </span>
 
@@ -169,7 +169,7 @@ const CartRow = memo(function CartRow({
                 type="button"
                 variant="ghost"
                 size="xs"
-                className="h-7 text-ink-muted hover:text-status-danger"
+                className="h-7 rounded-full text-ink-muted hover:text-status-danger"
                 onClick={() => setConfirmingRemove(true)}
               >
                 <Trash2 className="size-3.5" />
@@ -182,7 +182,7 @@ const CartRow = memo(function CartRow({
       {issues.map((issue) => (
         <div
           key={`${issue.type}-${issue.availableStock}-${issue.currentPrice ?? 0}`}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-status-warning/35 bg-status-warning/10 px-2.5 py-1.5 text-caption text-ink"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-status-warning/35 bg-status-warning/10 px-2.5 py-1.5 text-caption text-ink"
         >
           <span className="flex items-center gap-1.5">
             <AlertTriangle className="size-3.5 shrink-0 text-status-warning" />
@@ -321,11 +321,11 @@ export function CartDrawer() {
   return (
     <Sheet open={cartOpen} onOpenChange={setCartOpen}>
       <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
-        <SheetHeader className="flex flex-row items-center justify-between border-b border-alabaster-200 px-5 py-4">
-          <SheetTitle className="flex items-center gap-2 font-serif text-xl font-medium text-ink">
-            <ShoppingBag className="size-5 text-ink" />
+        <SheetHeader className="flex flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
+          <SheetTitle className="flex items-center gap-2 font-heading text-xl font-bold text-ink">
+            <ShoppingBag className="size-5 text-emerald-700" />
             <span>{t('cart.title')}</span>
-            <span className="rounded-xs bg-emerald-600 px-2 py-0.5 font-mono text-[11px] font-semibold text-alabaster-50">
+            <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
               {items.length}
             </span>
           </SheetTitle>
@@ -335,13 +335,14 @@ export function CartDrawer() {
             size="icon"
             onClick={() => setCartOpen(false)}
             aria-label={t('common.close')}
+            className="rounded-full"
           >
             <X className="size-5" />
           </Button>
         </SheetHeader>
 
         {items.length > 0 && freeShipping.threshold > 0 && (
-          <div className="space-y-1.5 border-b border-alabaster-200 bg-alabaster-100 px-5 py-3">
+          <div className="space-y-2 border-b border-border-subtle bg-surface-muted/70 px-5 py-3">
             <div className="flex items-center gap-2 text-caption font-medium text-ink">
               <Truck className="size-3.5 shrink-0 text-emerald-700" />
               <span>
@@ -352,9 +353,9 @@ export function CartDrawer() {
                     })}
               </span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-xs bg-alabaster-200">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-border-subtle">
               <div
-                className="h-full bg-emerald-600 transition-all duration-300"
+                className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                 style={{ width: `${freeShipping.percent}%` }}
               />
             </div>
@@ -385,7 +386,7 @@ export function CartDrawer() {
               {items.map((item) => (
                 <div
                   key={`${item.productId}::${item.variantId ?? ''}`}
-                  className="h-24 animate-pulse rounded-md border border-alabaster-200 bg-alabaster-100"
+                  className="h-24 animate-pulse rounded-card border border-border-subtle bg-surface-muted"
                 />
               ))}
             </div>
@@ -416,7 +417,7 @@ export function CartDrawer() {
         </div>
 
         {items.length > 0 && (
-          <div className="space-y-4 border-t border-alabaster-200 bg-alabaster-100 p-5">
+          <div className="space-y-4 border-t border-border-subtle bg-surface-muted/60 p-5">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-small text-ink-muted">
@@ -424,7 +425,7 @@ export function CartDrawer() {
                 </span>
                 <span
                   aria-live="polite"
-                  className="font-mono text-lg font-semibold text-ink"
+                  className="text-lg font-bold text-ink"
                 >
                   <Money amount={subtotal} />
                 </span>
@@ -435,17 +436,17 @@ export function CartDrawer() {
                     <span>
                       {t('checkout.summary.discount')} ({coupon.code})
                     </span>
-                    <span className="font-mono font-medium">
+                    <span className="font-semibold">
                       - <Money amount={discount} />
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-alabaster-200 pt-1.5">
+                  <div className="flex items-center justify-between border-t border-border-subtle pt-1.5">
                     <span className="text-small font-semibold text-ink">
                       {t('checkout.summary.total')}
                     </span>
                     <span
                       aria-live="polite"
-                      className="font-mono text-lg font-semibold text-ink"
+                      className="text-lg font-bold text-ink"
                     >
                       <Money amount={total} />
                     </span>

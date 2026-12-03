@@ -201,7 +201,7 @@ export function CouponsPage() {
           <button
             type="button"
             onClick={() => void handleCopyCode(row.original.code)}
-            className="group inline-flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 font-mono font-bold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="group inline-flex items-center gap-1.5 rounded-control px-2 py-0.5 font-mono font-bold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             <span>{row.original.code}</span>
             <Copy
@@ -220,7 +220,7 @@ export function CouponsPage() {
             className={cn(
               row.original.type === 'percent'
                 ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-alabaster-100 text-ink-muted',
+                : 'bg-surface-muted text-ink-muted',
             )}
           >
             {row.original.type === 'percent'
@@ -234,7 +234,7 @@ export function CouponsPage() {
         header: t('admin.coupons.columns.value'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-mono font-semibold tabular-nums">
+          <span className="font-sans font-semibold tabular-nums">
             {row.original.type === 'percent'
               ? `${row.original.value}%`
               : formatAmd(row.original.value)}
@@ -246,7 +246,7 @@ export function CouponsPage() {
         header: t('admin.coupons.columns.minSubtotal'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-mono text-ink-muted tabular-nums">
+          <span className="font-sans text-ink-muted tabular-nums">
             {row.original.minSubtotal
               ? formatAmd(row.original.minSubtotal)
               : '—'}
@@ -275,7 +275,7 @@ export function CouponsPage() {
             <Badge
               variant="secondary"
               title={t('admin.coupons.usageTooltip', { count })}
-              className="bg-alabaster-100 font-mono text-ink-muted"
+              className="bg-surface-muted font-sans text-ink-muted tabular-nums"
             >
               {limit ? `${count} / ${limit}` : count}
             </Badge>
@@ -345,14 +345,14 @@ export function CouponsPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('admin.coupons.searchPlaceholder')}
-            className="h-10 pl-9"
+            className="h-10 pl-10"
           />
         </div>
         <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink">
@@ -416,10 +416,10 @@ export function CouponsPage() {
                     <label
                       key={optionType}
                       className={cn(
-                        'flex cursor-pointer items-center justify-center rounded-md border px-3 py-2 text-small font-medium transition-colors',
+                        'flex cursor-pointer items-center justify-center rounded-control border px-3 py-2 text-small font-medium transition-colors',
                         selected
                           ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                          : 'border-alabaster-200 bg-alabaster-50 text-ink hover:bg-alabaster-100',
+                          : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
                       )}
                     >
                       <input
@@ -528,7 +528,7 @@ export function CouponsPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3">
+            <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
               <Label htmlFor="coupon-active" className="cursor-pointer">
                 {t('admin.coupons.activeLabel')}
               </Label>

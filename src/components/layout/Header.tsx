@@ -64,6 +64,7 @@ export function Header() {
   const [bumpSeq, setBumpSeq] = useState(0);
   const prefersReduced = useLumexReducedMotion();
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const { data: settings } = useStoreSettings();
   const cartCount = useCartStore((s) => s.count);
@@ -96,6 +97,20 @@ export function Header() {
   useEffect(() => {
     setSearchFocused(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (searchInputRef.current) {
+          e.preventDefault();
+          searchInputRef.current.focus();
+          setSearchFocused(true);
+        }
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -179,19 +194,19 @@ export function Header() {
         scrolled && 'shadow-1',
       )}
     >
-      {/* Tier 1: Obsidian utility top bar */}
-      <div className="border-b border-obsidian-800 bg-obsidian-950 text-alabaster-50">
-        <div className="mx-auto flex h-9 max-w-[1360px] items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-4 text-caption">
+      {/* Slim muted announcement bar */}
+      <div className="border-b border-border-subtle bg-surface-muted text-ink-muted">
+        <div className="mx-auto flex h-9 max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3 text-caption">
             <a
               href={telHref}
-              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wider text-alabaster-100 tabular-nums transition-colors hover:text-emerald-500 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-ink tabular-nums transition-colors hover:text-emerald-700 whitespace-nowrap"
             >
-              <Phone className="size-3 text-accent-brass" aria-hidden="true" />
+              <Phone className="size-3.5 text-emerald-600" aria-hidden="true" />
               <span>{formattedPhone}</span>
             </a>
-            <span aria-hidden="true" className="hidden h-3 w-px bg-obsidian-700 sm:inline-block" />
-            <span className="hidden truncate text-[12px] text-ink-subtle sm:inline">
+            <span aria-hidden="true" className="hidden h-3.5 w-px bg-border-strong sm:inline-block" />
+            <span className="hidden truncate text-xs text-ink-muted sm:inline">
               {t('nav.deliveryNote')}
             </span>
           </div>
@@ -199,37 +214,37 @@ export function Header() {
           <div className="flex shrink-0 items-center gap-4">
             <Link
               to="/faq"
-              className="hidden text-[12px] font-medium text-alabaster-200 transition-colors hover:text-alabaster-50 whitespace-nowrap md:inline-flex"
+              className="hidden text-xs font-medium text-ink-muted transition-colors hover:text-ink whitespace-nowrap md:inline-flex"
             >
               {t('trust.faqNav')}
             </Link>
             <Link
               to="/track-order"
-              className="hidden text-[12px] font-medium text-alabaster-200 transition-colors hover:text-alabaster-50 whitespace-nowrap md:inline-flex"
+              className="hidden text-xs font-medium text-ink-muted transition-colors hover:text-ink whitespace-nowrap md:inline-flex"
             >
               {t('nav.trackOrder')}
             </Link>
-            <LanguageSwitch tone="dark" />
+            <LanguageSwitch tone="light" />
           </div>
         </div>
       </div>
 
-      {/* Tier 2: Main Alabaster bar */}
+      {/* Main sticky white SaaS bar */}
       <div
         className={cn(
-          'border-b border-alabaster-200 bg-alabaster-50/92 backdrop-blur-xl transition-colors duration-200',
-          scrolled && 'bg-alabaster-50/98',
+          'border-b border-border-subtle bg-surface/88 backdrop-blur-xl transition-colors duration-200',
+          scrolled && 'bg-surface/96',
         )}
       >
-        <div className="mx-auto flex h-[58px] max-w-[1360px] items-center justify-between gap-4 px-4 sm:px-6 md:h-[68px] lg:gap-7">
+        <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-6 md:h-[68px] lg:gap-6">
           <Link
             to="/"
-            className="flex shrink-0 items-center rounded-xs transition-opacity duration-200 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="flex shrink-0 items-center rounded-control transition-opacity duration-200 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             <Logo size="md" />
           </Link>
 
-          <nav className="hidden shrink-0 items-center gap-5 md:flex lg:gap-6">
+          <nav className="hidden shrink-0 items-center gap-1 md:flex">
             {navItems.map((item) => {
               const active = isNavActive(item.to, item.end);
               return (
@@ -238,70 +253,69 @@ export function Header() {
                   to={item.to}
                   end={item.end}
                   className={cn(
-                    'group relative flex shrink-0 items-center py-2 text-[13px] font-medium tracking-[0.03em] whitespace-nowrap transition-colors',
+                    'relative flex shrink-0 items-center rounded-full px-3.5 py-1.5 text-small font-medium whitespace-nowrap transition-colors',
                     active
-                      ? 'font-semibold text-obsidian-950'
-                      : 'text-ink-muted hover:text-obsidian-950',
+                      ? 'font-semibold text-emerald-800'
+                      : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                   )}
                 >
-                  {item.label}
-                  {!active && (
-                    <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] w-0 bg-emerald-600/75 transition-all duration-200 group-hover:w-full" />
-                  )}
                   {active && (
                     <motion.span
-                      layoutId="header-nav-underline"
+                      layoutId="header-nav-pill"
                       transition={
                         prefersReduced
                           ? { duration: 0 }
                           : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
                       }
-                      className="absolute inset-x-0 bottom-0 h-[2px] bg-emerald-600"
+                      className="absolute inset-0 -z-10 rounded-full bg-emerald-50"
                     />
                   )}
+                  {item.label}
                 </NavLink>
               );
             })}
           </nav>
 
-          {/* Centered Smart Search input on desktop */}
+          {/* Centered Pill Search bar */}
           <div ref={searchBoxRef} className="relative hidden flex-1 max-w-md lg:block">
-            <form
-              onSubmit={handleSearch}
-              className="flex items-center gap-1.5"
-            >
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={searchTerm}
-                  onFocus={() => setSearchFocused(true)}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setSearchFocused(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') setSearchFocused(false);
-                  }}
-                  placeholder={t('nav.searchPlaceholder')}
-                  className="h-10 border-alabaster-300 bg-alabaster-100/75 pl-10 text-small focus-visible:bg-alabaster-50"
+            <form onSubmit={handleSearch} className="relative flex items-center">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-muted"
+                aria-hidden="true"
+              />
+              <Input
+                ref={searchInputRef}
+                value={searchTerm}
+                onFocus={() => setSearchFocused(true)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setSearchFocused(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setSearchFocused(false);
+                }}
+                placeholder={t('nav.searchPlaceholder')}
+                className="h-10 rounded-full border-border-subtle bg-surface-muted pr-20 pl-10 text-small shadow-none hover:border-border-strong focus-visible:bg-surface"
+                aria-label={t('nav.searchButton')}
+              />
+              <div className="absolute right-1.5 flex items-center gap-1.5">
+                {!searchTerm && (
+                  <kbd className="pointer-events-none hidden items-center rounded-full border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-ink-muted xl:inline-flex">
+                    ⌘K
+                  </kbd>
+                )}
+                <button
+                  type="submit"
                   aria-label={t('nav.searchButton')}
-                />
+                  className="inline-flex size-7 items-center justify-center rounded-full bg-emerald-600 text-white shadow-1 transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                >
+                  <Search className="size-3.5" aria-hidden="true" />
+                </button>
               </div>
-              <Button
-                type="submit"
-                size="sm"
-                variant="secondary"
-                className="h-10 shrink-0 px-4"
-              >
-                {t('nav.searchButton')}
-              </Button>
             </form>
 
             {(showRecentDropdown || showSuggestionsDropdown) && (
-              <div className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-md border border-alabaster-200 bg-alabaster-50 p-3 shadow-3">
+              <div className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-card border border-border-subtle bg-surface p-3 shadow-3">
                 {showRecentDropdown && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between px-1">
@@ -326,7 +340,7 @@ export function Header() {
                             setSearchFocused(false);
                             navigate(`/search?q=${encodeURIComponent(q)}`);
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xs border border-alabaster-200 bg-alabaster-100 px-2.5 py-1 text-caption font-medium text-ink hover:border-emerald-600/45"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-3 py-1 text-caption font-medium text-ink hover:border-emerald-600/45 hover:bg-emerald-50"
                         >
                           <Clock className="size-3 text-ink-muted" />
                           <span>{q}</span>
@@ -348,9 +362,9 @@ export function Header() {
                             key={prod.id}
                             to={`/product/${prod.slug}`}
                             onClick={() => setSearchFocused(false)}
-                            className="flex items-center gap-3 rounded-xs px-2 py-1.5 transition-colors hover:bg-alabaster-100"
+                            className="flex items-center gap-3 rounded-control px-2.5 py-2 transition-colors hover:bg-surface-muted"
                           >
-                            <div className="size-10 shrink-0 overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-100">
+                            <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
                               <LumexImage
                                 src={prod.images[0] ?? ''}
                                 alt={getLocalized(prod.name, lang)}
@@ -358,7 +372,7 @@ export function Header() {
                               />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-small font-medium text-ink">
+                              <p className="truncate text-small font-semibold text-ink">
                                 {getLocalized(prod.name, lang)}
                               </p>
                               <p className="font-mono text-[11px] text-ink-muted">
@@ -367,7 +381,7 @@ export function Header() {
                             </div>
                             <Money
                               amount={prod.price}
-                              className="shrink-0 font-mono text-small font-semibold text-ink"
+                              className="shrink-0 text-small font-bold text-ink"
                             />
                           </Link>
                         ))}
@@ -375,7 +389,7 @@ export function Header() {
                     )}
 
                     {suggestions.categories.length > 0 && (
-                      <div className="space-y-1 border-t border-alabaster-200 pt-2">
+                      <div className="space-y-1 border-t border-border-subtle pt-2.5">
                         <p className="px-1 text-overline uppercase text-ink-muted">
                           {t('searchExtra.suggestionsCategories')}
                         </p>
@@ -385,7 +399,7 @@ export function Header() {
                               key={cat.id}
                               to={`/category/${cat.slug}`}
                               onClick={() => setSearchFocused(false)}
-                              className="rounded-xs border border-alabaster-200 bg-alabaster-100 px-2.5 py-1 text-caption font-medium text-ink hover:border-emerald-600/45"
+                              className="rounded-full border border-border-subtle bg-surface-muted px-3 py-1 text-caption font-medium text-ink hover:border-emerald-600/45 hover:bg-emerald-50"
                             >
                               {getLocalized(cat.name, lang)}
                             </Link>
@@ -395,7 +409,7 @@ export function Header() {
                     )}
 
                     {suggestions.brands.length > 0 && (
-                      <div className="space-y-1 border-t border-alabaster-200 pt-2">
+                      <div className="space-y-1 border-t border-border-subtle pt-2.5">
                         <p className="px-1 text-overline uppercase text-ink-muted">
                           {t('searchExtra.suggestionsBrands')}
                         </p>
@@ -405,7 +419,7 @@ export function Header() {
                               key={b.id}
                               to={`/brand/${b.slug}`}
                               onClick={() => setSearchFocused(false)}
-                              className="rounded-xs border border-alabaster-200 bg-alabaster-100 px-2.5 py-1 font-mono text-caption font-semibold uppercase text-ink hover:border-emerald-600/45"
+                              className="rounded-full border border-border-subtle bg-surface-muted px-3 py-1 font-sans text-caption font-semibold text-ink hover:border-emerald-600/45 hover:bg-emerald-50"
                             >
                               {b.name}
                             </Link>
@@ -423,11 +437,11 @@ export function Header() {
             <Link
               to="/compare"
               aria-label={t('compare.title')}
-              className="relative hidden size-10 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-alabaster-100 hover:text-ink sm:inline-flex"
+              className="relative hidden size-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink sm:inline-flex"
             >
               <GitCompareArrows className="size-4" />
               {compareIds.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-xs bg-obsidian-950 px-1 font-mono text-[10px] font-semibold text-alabaster-50 tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-obsidian-900 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
                   {compareIds.length}
                 </span>
               )}
@@ -436,11 +450,11 @@ export function Header() {
             <Link
               to="/wishlist"
               aria-label={t('wishlist.title')}
-              className="relative inline-flex size-10 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-alabaster-100 hover:text-ink"
+              className="relative inline-flex size-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
             >
               <Heart className="size-4" />
               {wishlistItems.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-xs bg-emerald-600 px-1 font-mono text-[10px] font-semibold text-alabaster-50 tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
                   {wishlistItems.length}
                 </span>
               )}
@@ -453,13 +467,13 @@ export function Header() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-10 gap-1.5 px-2.5 text-ink whitespace-nowrap shrink-0"
+                      className="h-10 gap-1.5 rounded-full px-3 text-ink whitespace-nowrap shrink-0"
                       aria-label={t('nav.account')}
                     />
                   }
                 >
                   <User className="size-4 text-ink-muted" />
-                  <span className="hidden xl:inline">
+                  <span className="hidden xl:inline font-semibold">
                     {user.name.split(' ')[0]}
                   </span>
                   <ChevronDown className="size-3.5 text-ink-muted" />
@@ -467,7 +481,7 @@ export function Header() {
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel className="space-y-0.5">
-                      <p className="truncate font-medium text-ink">
+                      <p className="truncate font-semibold text-ink">
                         {user.name}
                       </p>
                       <p className="truncate text-caption font-normal text-ink-muted">
@@ -509,7 +523,7 @@ export function Header() {
               <Link
                 to="/login"
                 aria-label={t('nav.login')}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md px-3 text-small font-medium text-ink-muted transition-colors hover:bg-alabaster-100 hover:text-ink whitespace-nowrap"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink whitespace-nowrap"
               >
                 <User className="size-4" />
                 <span className="hidden xl:inline">{t('nav.login')}</span>
@@ -520,11 +534,11 @@ export function Header() {
               to="/cart"
               aria-label={t('nav.cart')}
               className={cn(
-                'relative inline-flex h-10 shrink-0 items-center gap-2 rounded-md border border-alabaster-300 bg-alabaster-50 px-3 text-small font-semibold text-ink shadow-1 transition-colors duration-200 hover:border-obsidian-950 hover:bg-alabaster-100 whitespace-nowrap',
+                'relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-border-subtle bg-surface px-3.5 text-small font-semibold text-ink shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface-muted whitespace-nowrap',
                 cartBump && 'border-emerald-600 bg-emerald-50',
               )}
             >
-              <ShoppingCart className="size-4 text-obsidian-950" strokeWidth={1.75} />
+              <ShoppingCart className="size-4 text-ink" strokeWidth={1.75} />
               <span className="hidden md:inline">{t('nav.cart')}</span>
               <motion.span
                 key={bumpSeq}
@@ -540,7 +554,7 @@ export function Header() {
                     ? { duration: 0 }
                     : { duration: 0.3, ease: LUMEX_EASE }
                 }
-                className="inline-flex min-w-5 items-center justify-center rounded-xs bg-emerald-600 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-alabaster-50 tabular-nums"
+                className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 font-sans text-[11px] font-bold text-white tabular-nums"
               >
                 {cartCount}
               </motion.span>
@@ -552,7 +566,7 @@ export function Header() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="md:hidden"
+                    className="rounded-full md:hidden"
                     aria-label={t('common.openMenu')}
                   />
                 }
@@ -560,7 +574,7 @@ export function Header() {
                 <Menu className="size-5" />
               </SheetTrigger>
               <SheetContent side="right" className="w-[310px] p-0">
-                <SheetHeader className="border-b border-alabaster-200 px-5 py-4">
+                <SheetHeader className="border-b border-border-subtle px-5 py-4">
                   <SheetTitle>
                     <Logo size="sm" />
                   </SheetTitle>
@@ -572,9 +586,9 @@ export function Header() {
                       onChange={(e) => setSearchTerm(e.target.value)}
                       placeholder={t('nav.searchPlaceholder')}
                       aria-label={t('nav.searchButton')}
-                      className="h-11"
+                      className="h-11 rounded-full"
                     />
-                    <Button type="submit" size="icon" variant="secondary">
+                    <Button type="submit" size="icon" variant="secondary" className="rounded-full">
                       <Search className="size-4" />
                     </Button>
                   </form>
@@ -588,10 +602,10 @@ export function Header() {
                         onClick={() => setMobileMenuOpen(false)}
                         className={({ isActive }) =>
                           cn(
-                            'flex items-center rounded-md px-3 py-2.5 text-small font-medium transition-colors',
+                            'flex items-center rounded-control px-3.5 py-2.5 text-small font-medium transition-colors',
                             isActive
-                              ? 'border-l-2 border-emerald-600 bg-emerald-50 font-semibold text-ink'
-                              : 'text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                              ? 'bg-emerald-50 font-semibold text-emerald-800'
+                              : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                           )
                         }
                       >
@@ -603,16 +617,16 @@ export function Header() {
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex items-center justify-between rounded-md px-3 py-2.5 text-small font-medium transition-colors',
+                          'flex items-center justify-between rounded-control px-3.5 py-2.5 text-small font-medium transition-colors',
                           isActive
-                            ? 'border-l-2 border-emerald-600 bg-emerald-50 font-semibold text-ink'
-                            : 'text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                            ? 'bg-emerald-50 font-semibold text-emerald-800'
+                            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                         )
                       }
                     >
                       <span>{t('wishlist.title')}</span>
                       {wishlistItems.length > 0 && (
-                        <span className="font-mono text-caption text-emerald-700 tabular-nums">
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 tabular-nums">
                           {wishlistItems.length}
                         </span>
                       )}
@@ -622,16 +636,16 @@ export function Header() {
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex items-center justify-between rounded-md px-3 py-2.5 text-small font-medium transition-colors',
+                          'flex items-center justify-between rounded-control px-3.5 py-2.5 text-small font-medium transition-colors',
                           isActive
-                            ? 'border-l-2 border-emerald-600 bg-emerald-50 font-semibold text-ink'
-                            : 'text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                            ? 'bg-emerald-50 font-semibold text-emerald-800'
+                            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                         )
                       }
                     >
                       <span>{t('compare.title')}</span>
                       {compareIds.length > 0 && (
-                        <span className="font-mono text-caption text-ink-muted tabular-nums">
+                        <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs font-semibold text-ink-muted tabular-nums">
                           {compareIds.length}
                         </span>
                       )}
@@ -641,10 +655,10 @@ export function Header() {
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex items-center rounded-md px-3 py-2.5 text-small font-medium transition-colors',
+                          'flex items-center rounded-control px-3.5 py-2.5 text-small font-medium transition-colors',
                           isActive
-                            ? 'border-l-2 border-emerald-600 bg-emerald-50 font-semibold text-ink'
-                            : 'text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                            ? 'bg-emerald-50 font-semibold text-emerald-800'
+                            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                         )
                       }
                     >
@@ -655,10 +669,10 @@ export function Header() {
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex items-center rounded-md px-3 py-2.5 text-small font-medium transition-colors',
+                          'flex items-center rounded-control px-3.5 py-2.5 text-small font-medium transition-colors',
                           isActive
-                            ? 'border-l-2 border-emerald-600 bg-emerald-50 font-semibold text-ink'
-                            : 'text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                            ? 'bg-emerald-50 font-semibold text-emerald-800'
+                            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                         )
                       }
                     >
@@ -666,12 +680,12 @@ export function Header() {
                     </NavLink>
                   </nav>
 
-                  <div className="flex flex-col gap-3 border-t border-alabaster-200 pt-4">
+                  <div className="flex flex-col gap-3 border-t border-border-subtle pt-4">
                     <LanguageSwitch />
                     {user ? (
                       <div className="flex flex-col gap-1.5">
                         <div className="px-3 py-1">
-                          <p className="truncate text-small font-medium text-ink">
+                          <p className="truncate text-small font-semibold text-ink">
                             {user.name}
                           </p>
                           <p className="truncate text-caption text-ink-muted">
@@ -681,14 +695,14 @@ export function Header() {
                         <Link
                           to="/account"
                           onClick={() => setMobileMenuOpen(false)}
-                          className="rounded-md px-3 py-2 text-small font-medium text-ink hover:bg-alabaster-100"
+                          className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
                         >
                           {t('account.sidebar.profile')}
                         </Link>
                         <Link
                           to="/account/orders"
                           onClick={() => setMobileMenuOpen(false)}
-                          className="rounded-md px-3 py-2 text-small font-medium text-ink hover:bg-alabaster-100"
+                          className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
                         >
                           {t('account.sidebar.orders')}
                         </Link>
@@ -696,7 +710,7 @@ export function Header() {
                           <Link
                             to="/admin"
                             onClick={() => setMobileMenuOpen(false)}
-                            className="rounded-md px-3 py-2 text-small font-medium text-emerald-700 hover:bg-alabaster-100"
+                            className="rounded-control px-3.5 py-2 text-small font-semibold text-emerald-700 hover:bg-emerald-50"
                           >
                             {t('admin.panelTitle')}
                           </Link>
@@ -716,15 +730,15 @@ export function Header() {
                       <Link
                         to="/login"
                         onClick={() => setMobileMenuOpen(false)}
-                        className="rounded-md px-3 py-2 text-small font-medium text-ink hover:bg-alabaster-100"
+                        className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
                       >
                         {t('nav.login')}
                       </Link>
                     )}
                   </div>
 
-                  <div className="mt-auto space-y-1 border-t border-alabaster-200 pt-4 text-caption text-ink-muted">
-                    <p className="font-mono font-medium text-ink">{formattedPhone}</p>
+                  <div className="mt-auto space-y-1 border-t border-border-subtle pt-4 text-caption text-ink-muted">
+                    <p className="font-semibold text-ink tabular-nums">{formattedPhone}</p>
                     <p>{t('footer.hours')}</p>
                   </div>
                 </div>

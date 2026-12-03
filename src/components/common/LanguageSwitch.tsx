@@ -16,10 +16,10 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
   return (
     <div
       className={cn(
-        'inline-flex items-center rounded-xs border p-0.5',
+        'inline-flex items-center rounded-full border p-0.5',
         isDark
-          ? 'border-obsidian-700 bg-obsidian-900'
-          : 'border-alabaster-200 bg-alabaster-100',
+          ? 'border-obsidian-700 bg-obsidian-800'
+          : 'border-border-subtle bg-surface-muted',
       )}
       role="group"
       aria-label={t('common.language')}
@@ -28,13 +28,13 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
         type="button"
         onClick={() => setLang('hy')}
         className={cn(
-          'rounded-xs px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-wider whitespace-nowrap transition-colors',
+          'rounded-full px-3 py-1 font-sans text-xs font-semibold whitespace-nowrap transition-all',
           lang === 'hy'
             ? isDark
-              ? 'bg-emerald-600 text-alabaster-50 shadow-1'
-              : 'bg-obsidian-950 text-alabaster-50 shadow-1'
+              ? 'bg-emerald-600 text-white shadow-1'
+              : 'bg-surface text-ink shadow-1'
             : isDark
-              ? 'text-ink-subtle hover:text-alabaster-50'
+              ? 'text-ink-subtle hover:text-white'
               : 'text-ink-muted hover:text-ink',
         )}
       >
@@ -44,13 +44,13 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
         type="button"
         onClick={() => setLang('ru')}
         className={cn(
-          'rounded-xs px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-wider whitespace-nowrap transition-colors',
+          'rounded-full px-3 py-1 font-sans text-xs font-semibold whitespace-nowrap transition-all',
           lang === 'ru'
             ? isDark
-              ? 'bg-emerald-600 text-alabaster-50 shadow-1'
-              : 'bg-obsidian-950 text-alabaster-50 shadow-1'
+              ? 'bg-emerald-600 text-white shadow-1'
+              : 'bg-surface text-ink shadow-1'
             : isDark
-              ? 'text-ink-subtle hover:text-alabaster-50'
+              ? 'text-ink-subtle hover:text-white'
               : 'text-ink-muted hover:text-ink',
         )}
       >

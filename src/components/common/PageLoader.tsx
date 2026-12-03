@@ -19,7 +19,7 @@ export function PageLoader({
     <div
       className={
         fullScreen
-          ? 'fixed inset-0 z-50 flex flex-col items-center justify-center bg-alabaster-50 px-4 text-center'
+          ? 'fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-page px-4 text-center'
           : 'flex min-h-[280px] w-full flex-col items-center justify-center px-4 py-12 text-center'
       }
       role="status"
@@ -31,7 +31,7 @@ export function PageLoader({
           <p className="text-caption text-ink-muted">{t('brand.tagline')}</p>
         </div>
       ) : (
-        <div className="mb-4 flex size-12 items-center justify-center rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-card border border-border-subtle bg-surface shadow-1">
           <SparkSpinner size={20} />
         </div>
       )}
@@ -44,8 +44,8 @@ export function PageLoader({
       )}
 
       {fullScreen && (
-        <div className="mt-6 h-1 w-48 overflow-hidden rounded-xs bg-alabaster-200">
-          <div className="lumex-shimmer h-full w-full rounded-xs bg-emerald-600/60" />
+        <div className="mt-6 h-1.5 w-48 overflow-hidden rounded-full bg-surface-muted">
+          <div className="lumex-shimmer h-full w-full rounded-full bg-emerald-600/60" />
         </div>
       )}
     </div>

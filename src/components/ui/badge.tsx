@@ -4,19 +4,19 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/src/lib/utils';
 
 const badgeVariants = cva(
-  'group/badge inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-xs border border-transparent px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.06em] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 [&>svg]:pointer-events-none [&>svg]:size-3',
+  'group/badge inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2.5 py-0.5 font-sans text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 [&>svg]:pointer-events-none [&>svg]:size-3',
   {
     variants: {
       variant: {
-        default: 'border-emerald-500/35 bg-emerald-50 text-emerald-700',
-        secondary: 'border-alabaster-200 bg-alabaster-100 text-ink',
-        status: 'border-emerald-600 bg-emerald-600 text-alabaster-50',
-        discount: 'border-accent-brass bg-accent-brass text-obsidian-950 font-semibold',
-        success: 'border-emerald-500/35 bg-emerald-100 text-emerald-700',
-        warning: 'border-status-warning/35 bg-accent-brass-soft text-obsidian-900',
-        destructive: 'border-status-danger/30 bg-status-danger/10 text-status-danger',
-        info: 'border-status-info/35 bg-status-info/10 text-status-info',
-        outline: 'border-alabaster-300 bg-alabaster-50 text-ink',
+        default: 'border-emerald-100 bg-emerald-50 text-emerald-800',
+        secondary: 'border-border-subtle bg-surface-muted text-ink-muted',
+        status: 'border-emerald-600 bg-emerald-600 text-white',
+        discount: 'border-status-danger bg-status-danger text-white font-bold',
+        success: 'border-emerald-100 bg-emerald-100 text-emerald-800',
+        warning: 'border-status-warning/25 bg-status-warning/15 text-lumex-warning-text',
+        destructive: 'border-status-danger/25 bg-status-danger/10 text-lumex-error-text',
+        info: 'border-status-info/25 bg-status-info/10 text-lumex-info-text',
+        outline: 'border-border-strong bg-surface text-ink',
       },
     },
     defaultVariants: {

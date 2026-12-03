@@ -32,7 +32,6 @@ import { ImageUploader } from '../../components/admin/ImageUploader';
 import { SpecEditor } from '../../components/admin/SpecEditor';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { LineAccent } from '../../components/common/LineAccent';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -660,14 +659,13 @@ export function ProductFormPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-            <CardHeader className="space-y-2 pb-4">
-              <CardTitle className="font-serif text-xl font-medium text-ink">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="border-b border-border-subtle pb-4">
+              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
                 {t('admin.products.form.mainInfo')}
               </CardTitle>
-              <LineAccent animate={false} />
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 pt-5">
               <BilingualInput
                 idPrefix="product-name"
                 labelHy={t('admin.products.form.nameHy')}
@@ -738,14 +736,13 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-            <CardHeader className="space-y-2 pb-4">
-              <CardTitle className="font-serif text-xl font-medium text-ink">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="border-b border-border-subtle pb-4">
+              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
                 {t('admin.products.form.imagesTitle')}
               </CardTitle>
-              <LineAccent animate={false} />
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-5">
               <ImageUploader
                 images={images}
                 onChange={(next) =>
@@ -758,14 +755,13 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-            <CardHeader className="space-y-2 pb-4">
-              <CardTitle className="font-serif text-xl font-medium text-ink">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="border-b border-border-subtle pb-4">
+              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
                 {t('admin.products.form.specsTitle')}
               </CardTitle>
-              <LineAccent animate={false} />
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-5">
               <SpecEditor
                 specs={specs}
                 onChange={(next) =>
@@ -776,14 +772,11 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
-              <div className="space-y-2">
-                <CardTitle className="font-serif text-xl font-medium text-ink">
-                  {t('adminExtra.variantsTitle')}
-                </CardTitle>
-                <LineAccent animate={false} />
-              </div>
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border-subtle pb-4">
+              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                {t('adminExtra.variantsTitle')}
+              </CardTitle>
               <Button
                 type="button"
                 variant="secondary"
@@ -802,11 +795,11 @@ export function ProductFormPage() {
                 <span>{t('adminExtra.addVariant')}</span>
               </Button>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-3 pt-5">
               {variantFields.map((vField, idx) => (
                 <div
                   key={vField.id}
-                  className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3 sm:grid-cols-12 sm:items-end"
+                  className="grid grid-cols-1 gap-2.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
                 >
                   <div className="space-y-1 sm:col-span-3">
                     <Label className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
@@ -865,19 +858,16 @@ export function ProductFormPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader>
               <button
                 type="button"
                 onClick={() => setSeoOpen((v) => !v)}
                 className="flex w-full items-center justify-between text-left"
               >
-                <div className="space-y-2">
-                  <CardTitle className="font-serif text-xl font-medium text-ink">
-                    {t('admin.products.form.seoTitle')}
-                  </CardTitle>
-                  <LineAccent animate={false} />
-                </div>
+                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                  {t('admin.products.form.seoTitle')}
+                </CardTitle>
                 {seoOpen ? (
                   <ChevronUp className="size-4 text-ink-muted" />
                 ) : (
@@ -886,7 +876,7 @@ export function ProductFormPage() {
               </button>
             </CardHeader>
             {seoOpen && (
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 border-t border-border-subtle pt-5">
                 <BilingualInput
                   idPrefix="seo-title"
                   labelHy={t('admin.products.form.metaTitleHy')}
@@ -909,15 +899,14 @@ export function ProductFormPage() {
         </div>
 
         <div className="space-y-6 lg:sticky lg:top-24">
-          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-            <CardHeader className="space-y-2 pb-4">
-              <CardTitle className="font-serif text-xl font-medium text-ink">
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <CardHeader className="border-b border-border-subtle pb-4">
+              <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
                 {t('admin.products.form.pricingInventory')}
               </CardTitle>
-              <LineAccent animate={false} />
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between gap-3 rounded-md border border-alabaster-200 bg-alabaster-100/50 px-3.5 py-2.5">
+            <CardContent className="space-y-4 pt-5">
+              <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/70 px-3.5 py-2.5">
                 <div className="min-w-0">
                   <p className="text-caption font-medium text-ink-muted">
                     {t('admin.products.fields.internalCode')}
@@ -968,7 +957,7 @@ export function ProductFormPage() {
                 <select
                   id="product-category"
                   {...register('categoryId')}
-                  className="h-11 sm:h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   <option value="">{t('admin.products.filters.category')}</option>
                   {orderedCategories.map((c) => (
@@ -988,7 +977,7 @@ export function ProductFormPage() {
                 <select
                   id="product-brand"
                   {...register('brandId')}
-                  className="h-11 sm:h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   <option value="">{t('admin.products.filters.brand')}</option>
                   {(brandsQuery.data ?? []).map((b) => (
@@ -999,7 +988,7 @@ export function ProductFormPage() {
                 </select>
               </FieldWrapper>
 
-              <div className="space-y-4 rounded-md border border-alabaster-200 bg-alabaster-100/45 p-3.5">
+              <div className="space-y-4 rounded-control border border-border-subtle bg-surface-muted/60 p-3.5">
                 <p className="text-small font-semibold text-ink">
                   {t('admin.products.pricing.title')}
                 </p>
@@ -1018,7 +1007,7 @@ export function ProductFormPage() {
                         render={
                           <span
                             tabIndex={0}
-                            className="inline-flex cursor-help items-center rounded-xs text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                            className="inline-flex cursor-help items-center rounded-full text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                             aria-label={t('admin.products.pricing.costHint')}
                           />
                         }
@@ -1196,7 +1185,7 @@ export function ProductFormPage() {
                   </button>
 
                   {reverseOpen && (
-                    <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-3">
+                    <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface p-3">
                       <Label
                         htmlFor="product-reverse-price"
                         className="text-caption font-medium text-ink"
@@ -1218,9 +1207,9 @@ export function ProductFormPage() {
                               applyReversePrice();
                             }
                           }}
-                          className="pr-8 font-mono"
+                          className="pr-8 font-sans tabular-nums"
                         />
-                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans text-small text-ink-muted">
                           ֏
                         </span>
                       </div>
@@ -1236,7 +1225,7 @@ export function ProductFormPage() {
                 <div
                   ref={discountSectionRef}
                   id="discount-section"
-                  className="space-y-3 border-t border-alabaster-200 pt-3.5"
+                  className="space-y-3 border-t border-border-subtle pt-3.5"
                 >
                   <FieldWrapper label={t('admin.products.fields.discountType')}>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -1246,10 +1235,10 @@ export function ProductFormPage() {
                           <label
                             key={optionType}
                             className={cn(
-                              'flex cursor-pointer items-center justify-center rounded-md border px-2 py-2 text-center text-caption font-medium transition-colors',
+                              'flex cursor-pointer items-center justify-center rounded-control border px-2 py-2 text-center text-caption font-medium transition-colors',
                               selected
                                 ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                                : 'border-alabaster-200 bg-alabaster-50 text-ink hover:bg-alabaster-100',
+                                : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
                             )}
                           >
                             <input
@@ -1266,7 +1255,7 @@ export function ProductFormPage() {
                   </FieldWrapper>
 
                   {watchedDiscountType !== 'none' && (
-                    <div className="space-y-3 rounded-md border border-alabaster-200 bg-alabaster-50 p-3">
+                    <div className="space-y-3 rounded-control border border-border-subtle bg-surface p-3">
                       <FieldWrapper
                         htmlFor="product-discount-value"
                         label={t('admin.products.fields.discountValue')}
@@ -1292,10 +1281,10 @@ export function ProductFormPage() {
                                   ? undefined
                                   : Number(v),
                             })}
-                            className="pr-8 font-mono"
+                            className="pr-8 font-sans tabular-nums"
                             aria-invalid={Boolean(errors.discountValue)}
                           />
-                          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans text-small text-ink-muted">
                             {watchedDiscountType === 'percent' ? '%' : '֏'}
                           </span>
                         </div>
@@ -1315,7 +1304,7 @@ export function ProductFormPage() {
                             id="product-discount-starts"
                             type="datetime-local"
                             {...register('discountStartsAt')}
-                            className="font-mono text-caption"
+                            className="font-sans text-caption tabular-nums"
                           />
                         </FieldWrapper>
 
@@ -1332,13 +1321,13 @@ export function ProductFormPage() {
                             id="product-discount-ends"
                             type="datetime-local"
                             {...register('discountEndsAt')}
-                            className="font-mono text-caption"
+                            className="font-sans text-caption tabular-nums"
                             aria-invalid={Boolean(errors.discountEndsAt)}
                           />
                         </FieldWrapper>
                       </div>
 
-                      <div className="flex items-center justify-between rounded-md border border-alabaster-200 bg-alabaster-100/50 px-3 py-2">
+                      <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2">
                         <Label
                           htmlFor="product-discount-active"
                           className="cursor-pointer text-caption font-medium text-ink"
@@ -1359,7 +1348,7 @@ export function ProductFormPage() {
                   )}
                 </div>
 
-                <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-3">
+                <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-caption font-medium text-ink-muted">
                       {t('admin.products.fields.finalPrice')}
@@ -1368,7 +1357,7 @@ export function ProductFormPage() {
                       <Badge
                         variant="default"
                         data-testid="computed-discount-badge"
-                        className="gap-1 font-mono"
+                        className="gap-1 font-sans tabular-nums"
                       >
                         <Sparkles className="size-3" aria-hidden="true" />
                         <span>-{previewSavingPercent}%</span>
@@ -1379,7 +1368,7 @@ export function ProductFormPage() {
                   <div className="flex flex-wrap items-baseline gap-2">
                     <p
                       data-testid="computed-selling-price"
-                      className="font-mono text-price-lg text-ink tabular-nums"
+                      className="font-sans text-price-lg font-bold text-ink tabular-nums"
                     >
                       {previewTargetPrice > 0
                         ? formatAmd(
@@ -1392,7 +1381,7 @@ export function ProductFormPage() {
                           : '—'}
                     </p>
                     {previewSavingPercent > 0 && hasValidOriginalPrice && (
-                      <span className="font-mono text-small text-ink-muted line-through tabular-nums">
+                      <span className="font-sans text-small text-ink-muted line-through tabular-nums">
                         {formatAmd(watchedOriginalPrice)}
                       </span>
                     )}
@@ -1415,7 +1404,7 @@ export function ProductFormPage() {
                       <span
                         data-testid="computed-profit"
                         className={cn(
-                          'font-mono font-semibold tabular-nums',
+                          'font-sans font-semibold tabular-nums',
                           liveMargin.margin >= 0
                             ? 'text-status-success'
                             : 'text-status-danger',
@@ -1425,7 +1414,7 @@ export function ProductFormPage() {
                         {formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
                       </span>
                     ) : (
-                      <span className="font-mono">—</span>
+                      <span className="font-sans">—</span>
                     )}
                   </p>
 
@@ -1489,7 +1478,7 @@ export function ProductFormPage() {
                 </FieldWrapper>
               </div>
 
-              <div className="flex items-center justify-between rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3">
+              <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
                 <Label htmlFor="product-active" className="cursor-pointer">
                   {t('admin.products.form.statusLabel')}
                 </Label>
@@ -1506,7 +1495,7 @@ export function ProductFormPage() {
         </div>
       </div>
 
-      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-alabaster-200 bg-alabaster-50/95 px-6 py-3 backdrop-blur-md lg:hidden">
+      <div className="fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-6 py-3 backdrop-blur-md lg:hidden">
         <Button
           type="button"
           variant="secondary"
@@ -1548,7 +1537,7 @@ export function ProductFormPage() {
                 })}
               </p>
               {usedInOrders && (
-                <p className="rounded-md border border-accent-brass/35 bg-accent-brass-soft p-2.5 text-caption font-medium text-ink">
+                <p className="rounded-control border border-status-warning/30 bg-status-warning-soft p-3 text-caption font-medium text-ink">
                   {t('admin.products.delete.usedInOrdersWarning')}
                 </p>
               )}

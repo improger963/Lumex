@@ -81,9 +81,11 @@ export function ContactPage() {
         ]}
       />
 
-      <div className="space-y-2.5 border-b border-alabaster-200 pb-6">
-        <div className="h-[2px] w-8 bg-accent-brass" aria-hidden="true" />
-        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
+      <div className="space-y-3 border-b border-border-subtle pb-6">
+        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
+          LUMEX
+        </span>
+        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
           {t('pages.contactTitle')}
         </h1>
         <p className="max-w-2xl text-lead text-ink-muted">{t('brand.about')}</p>
@@ -92,14 +94,14 @@ export function ContactPage() {
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="flex items-start gap-3.5 p-6">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-emerald-600/25 bg-emerald-50 text-emerald-700">
-              <Phone className="size-5" aria-hidden="true" strokeWidth={1.5} />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+              <Phone className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
             <div className="space-y-1">
               <p className="text-overline uppercase text-ink-muted">
                 {t('auth.phoneLabel')}
               </p>
-              <p className="font-mono text-small font-semibold text-ink tabular-nums">
+              <p className="text-small font-semibold text-ink tabular-nums">
                 {phone}
               </p>
             </div>
@@ -108,8 +110,8 @@ export function ContactPage() {
 
         <Card>
           <CardContent className="flex items-start gap-3.5 p-6">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-emerald-600/25 bg-emerald-50 text-emerald-700">
-              <Mail className="size-5" aria-hidden="true" strokeWidth={1.5} />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+              <Mail className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
             <div className="space-y-1">
               <p className="text-overline uppercase text-ink-muted">
@@ -122,8 +124,8 @@ export function ContactPage() {
 
         <Card>
           <CardContent className="flex items-start gap-3.5 p-6">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-emerald-600/25 bg-emerald-50 text-emerald-700">
-              <MapPin className="size-5" aria-hidden="true" strokeWidth={1.5} />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+              <MapPin className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
             <div className="space-y-1">
               <p className="text-overline uppercase text-ink-muted">
@@ -136,8 +138,8 @@ export function ContactPage() {
 
         <Card>
           <CardContent className="flex items-start gap-3.5 p-6">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-emerald-600/25 bg-emerald-50 text-emerald-700">
-              <Clock className="size-5" aria-hidden="true" strokeWidth={1.5} />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+              <Clock className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
             <div className="space-y-1">
               <p className="text-overline uppercase text-ink-muted">
@@ -152,14 +154,14 @@ export function ContactPage() {
       {/* Callback Request Form */}
       <Card className="max-w-2xl">
         <CardHeader className="space-y-1.5 p-6 pb-2">
-          <h2 className="font-serif text-h3 font-medium text-ink">
+          <h2 className="font-heading text-h3 font-bold text-ink">
             {t('trust.callbackTitle')}
           </h2>
           <p className="text-small text-ink-muted">{t('trust.callbackDesc')}</p>
         </CardHeader>
         <CardContent className="p-6 pt-4">
           {submitted ? (
-            <div className="flex items-center gap-3 rounded-md border border-emerald-600/30 bg-emerald-50 p-4 text-small font-medium text-emerald-700">
+            <div className="flex items-center gap-3 rounded-control border border-emerald-200 bg-emerald-50 p-4 text-small font-medium text-emerald-800">
               <CheckCircle2 className="size-5 shrink-0" />
               <span>{t('trust.callbackSuccess')}</span>
             </div>

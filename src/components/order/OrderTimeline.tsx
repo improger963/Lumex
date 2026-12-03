@@ -56,16 +56,16 @@ export function OrderTimeline({ status, note, history }: OrderTimelineProps) {
       <div className="space-y-3">
         <div
           className={cn(
-            'flex items-center gap-3 rounded-md border p-4',
+            'flex items-center gap-3 rounded-card border p-4',
             isReturned
               ? 'border-status-warning/30 bg-status-warning/10 text-status-warning'
               : 'border-status-danger/25 bg-status-danger/10 text-status-danger',
           )}
         >
           {isReturned ? (
-            <RotateCcw className="size-6 shrink-0" strokeWidth={1.5} />
+            <RotateCcw className="size-6 shrink-0" strokeWidth={1.75} />
           ) : (
-            <XCircle className="size-6 shrink-0" strokeWidth={1.5} />
+            <XCircle className="size-6 shrink-0" strokeWidth={1.75} />
           )}
           <div>
             <p className="font-semibold">
@@ -87,10 +87,10 @@ export function OrderTimeline({ status, note, history }: OrderTimelineProps) {
   return (
     <div className="space-y-4">
       <div className="relative py-4">
-        <div className="absolute top-1/2 right-8 left-8 hidden h-[2px] -translate-y-1/2 bg-alabaster-200 sm:block" />
+        <div className="absolute top-1/2 right-8 left-8 hidden h-[2px] -translate-y-1/2 rounded-full bg-border-subtle sm:block" />
         <div
           className={cn(
-            'absolute top-1/2 left-8 hidden h-[2px] -translate-y-1/2 bg-emerald-600 sm:block',
+            'absolute top-1/2 left-8 hidden h-[2px] -translate-y-1/2 rounded-full bg-emerald-600 sm:block',
             !prefersReduced && 'transition-all duration-300',
           )}
           style={{
@@ -111,17 +111,17 @@ export function OrderTimeline({ status, note, history }: OrderTimelineProps) {
               >
                 <div
                   className={cn(
-                    'flex size-11 shrink-0 items-center justify-center rounded-md border',
+                    'flex size-11 shrink-0 items-center justify-center rounded-full border',
                     !prefersReduced && 'transition-colors duration-200',
                     isDone
-                      ? 'border-emerald-600 bg-emerald-600 text-alabaster-50 shadow-1'
-                      : 'border-alabaster-300 bg-alabaster-50 text-ink-muted',
+                      ? 'border-emerald-600 bg-emerald-600 text-white shadow-1'
+                      : 'border-border-strong bg-surface text-ink-muted',
                     isCurrent &&
                       status !== 'delivered' &&
                       'ring-4 ring-emerald-500/20',
                   )}
                 >
-                  <Icon className="size-5" strokeWidth={1.5} />
+                  <Icon className="size-5" strokeWidth={1.75} />
                 </div>
                 <p
                   className={cn(
@@ -153,7 +153,7 @@ function OrderHistoryList({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-md border border-alabaster-200 bg-alabaster-100/70 p-4">
+    <div className="rounded-card border border-border-subtle bg-surface-muted/70 p-4">
       <p className="mb-2 text-caption font-semibold uppercase tracking-wider text-ink-muted">
         {t('accountExtra.statusTimelineTitle')}
       </p>
@@ -167,7 +167,7 @@ function OrderHistoryList({
               {t(`order.status.${entry.status}`)}
               {entry.changedBy ? ` — ${entry.changedBy}` : ''}
             </span>
-            <span className="font-mono text-ink-muted tabular-nums">
+            <span className="text-ink-muted tabular-nums">
               {formatDateTime(entry.changedAt, lang)}
             </span>
           </li>

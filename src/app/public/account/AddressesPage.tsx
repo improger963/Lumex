@@ -141,10 +141,10 @@ const AddressFormDialog = memo(function AddressFormDialog({
                     setValue('label', preset, { shouldValidate: true })
                   }
                   className={cn(
-                    'rounded-xs border px-2.5 py-1 text-caption font-medium transition-colors',
+                    'rounded-full border px-3 py-1 text-caption font-medium transition-colors',
                     currentLabel === preset
-                      ? 'border-emerald-600 bg-emerald-50 font-semibold text-ink'
-                      : 'border-alabaster-200 bg-alabaster-50 text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                      ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-800'
+                      : 'border-border-subtle bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
                   )}
                 >
                   {preset}
@@ -197,7 +197,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
               <select
                 id="addr-region"
                 {...register('region')}
-                className="flex h-12 w-full rounded-xs border border-alabaster-300 bg-alabaster-50 px-3.5 py-2 text-small text-ink outline-none transition-colors focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+                className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small text-ink outline-none transition-colors focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/30"
               >
                 {regions.map((reg) => (
                   <option key={reg.id} value={reg.id}>
@@ -353,12 +353,12 @@ export function AddressesPage() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="font-serif text-3xl font-medium text-ink outline-none sm:text-h2"
+          className="font-heading text-h2 font-extrabold tracking-tight text-ink outline-none"
         >
           {t('account.addresses.title')}
         </h1>
         <Button type="button" size="sm" onClick={handleOpenAdd}>
-          <Plus className="size-4" aria-hidden="true" strokeWidth={1.5} />
+          <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
           <span>{t('account.addresses.add')}</span>
         </Button>
       </div>
@@ -366,7 +366,7 @@ export function AddressesPage() {
       {addressesQuery.isLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {Array.from({ length: 2 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-44 w-full rounded-md" />
+            <Skeleton key={idx} className="h-44 w-full rounded-card" />
           ))}
         </div>
       ) : addresses.length === 0 ? (
@@ -375,7 +375,7 @@ export function AddressesPage() {
           description={t('account.addresses.emptyDesc')}
           action={
             <Button type="button" onClick={handleOpenAdd}>
-              <Plus className="size-4" aria-hidden="true" strokeWidth={1.5} />
+              <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
               <span>{t('account.addresses.add')}</span>
             </Button>
           }
@@ -387,13 +387,13 @@ export function AddressesPage() {
             return (
               <div
                 key={addr.id}
-                className="flex flex-col justify-between space-y-4 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1"
+                className="flex flex-col justify-between space-y-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.5} />
-                      <span className="font-serif text-xl font-medium text-ink">
+                      <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+                      <span className="font-heading text-lg font-bold text-ink">
                         {addr.label}
                       </span>
                     </div>
@@ -408,7 +408,7 @@ export function AddressesPage() {
                     <p className="font-medium text-ink">
                       {addr.recipientName}
                     </p>
-                    <p className="font-mono text-caption text-ink tabular-nums">
+                    <p className="text-caption font-medium text-ink tabular-nums">
                       {formatPhone(addr.phone)}
                     </p>
                     <p>
@@ -421,7 +421,7 @@ export function AddressesPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-alabaster-200 pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
                   {!addr.isDefault && (
                     <Button
                       type="button"
@@ -430,7 +430,7 @@ export function AddressesPage() {
                       onClick={() => void handleSetDefault(addr.id)}
                       disabled={setDefaultMutation.isPending}
                     >
-                      <Star className="size-3" aria-hidden="true" strokeWidth={1.5} />
+                      <Star className="size-3" aria-hidden="true" strokeWidth={1.75} />
                       <span>{t('account.addresses.setDefault')}</span>
                     </Button>
                   )}
@@ -440,7 +440,7 @@ export function AddressesPage() {
                     size="xs"
                     onClick={() => handleOpenEdit(addr)}
                   >
-                    <Pencil className="size-3" aria-hidden="true" strokeWidth={1.5} />
+                    <Pencil className="size-3" aria-hidden="true" strokeWidth={1.75} />
                     <span>{t('account.addresses.edit')}</span>
                   </Button>
                   <Button
@@ -450,7 +450,7 @@ export function AddressesPage() {
                     className="text-status-danger no-underline hover:bg-status-danger/10 hover:text-status-danger"
                     onClick={() => setDeleting(addr)}
                   >
-                    <Trash2 className="size-3" aria-hidden="true" strokeWidth={1.5} />
+                    <Trash2 className="size-3" aria-hidden="true" strokeWidth={1.75} />
                     <span>{t('account.addresses.delete')}</span>
                   </Button>
                 </div>

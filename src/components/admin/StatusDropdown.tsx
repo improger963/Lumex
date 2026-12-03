@@ -49,7 +49,7 @@ export function StatusDropdown({
             <button
               type="button"
               data-stop-row-click
-              className="group inline-flex items-center gap-1 rounded-xs pr-1 transition-colors hover:bg-alabaster-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="group inline-flex items-center gap-1 rounded-full pr-1.5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               aria-label={t('admin.orders.detail.changeStatus')}
             />
           }

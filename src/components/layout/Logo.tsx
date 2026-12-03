@@ -9,17 +9,20 @@ type LogoProps = {
 const sizeMap = {
   sm: {
     text: 'text-base',
-    spark: 'size-2.5',
-    gap: 'gap-1.5',
-  },
-  md: {
-    text: 'text-[22px]',
-    spark: 'size-3',
+    badge: 'size-6',
+    spark: 'size-3.5',
     gap: 'gap-2',
   },
+  md: {
+    text: 'text-[20px]',
+    badge: 'size-7',
+    spark: 'size-4',
+    gap: 'gap-2.5',
+  },
   lg: {
-    text: 'text-3xl',
-    spark: 'size-3.5',
+    text: 'text-2xl',
+    badge: 'size-8',
+    spark: 'size-4.5',
     gap: 'gap-2.5',
   },
 } as const;
@@ -34,21 +37,28 @@ export function Logo({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center font-serif font-medium tracking-[0.22em] uppercase select-none whitespace-nowrap',
+        'inline-flex shrink-0 items-center font-heading font-extrabold tracking-[-0.03em] uppercase select-none whitespace-nowrap',
         styles.text,
         styles.gap,
-        variant === 'light' ? 'text-alabaster-50' : 'text-obsidian-950',
+        variant === 'light' ? 'text-white' : 'text-ink',
         className,
       )}
     >
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        className={cn('shrink-0 text-emerald-500', styles.spark)}
-        fill="currentColor"
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center justify-center rounded-control bg-emerald-600 text-white shadow-1',
+          styles.badge,
+        )}
       >
-        <path d="M12 1.5L14.7 9.3L22.5 12L14.7 14.7L12 22.5L9.3 14.7L1.5 12L9.3 9.3L12 1.5Z" />
-      </svg>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className={cn('shrink-0', styles.spark)}
+          fill="currentColor"
+        >
+          <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+        </svg>
+      </span>
       <span>LUMEX</span>
     </span>
   );

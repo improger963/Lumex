@@ -49,7 +49,7 @@ export function CatalogToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-alabaster-200 bg-alabaster-50 px-4 py-3 shadow-1">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-4 py-3.5 shadow-1">
       <div className="flex items-center gap-3">
         {showFilterButton && onOpenMobileFilters && (
           <Button
@@ -62,7 +62,7 @@ export function CatalogToolbar({
             <SlidersHorizontal className="size-4" />
             <span>{t('catalog.filters.mobileButton')}</span>
             {activeFilterCount > 0 && (
-              <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-xs bg-emerald-600 px-1.5 font-mono text-[11px] font-semibold text-alabaster-50 tabular-nums">
+              <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-xs font-bold text-white tabular-nums">
                 {activeFilterCount}
               </span>
             )}
@@ -71,7 +71,7 @@ export function CatalogToolbar({
 
         <p
           aria-live="polite"
-          className="font-mono text-caption font-medium text-ink-muted tabular-nums"
+          className="font-sans text-small font-semibold text-ink-muted tabular-nums"
         >
           {t('catalog.resultCount', { count: total })}
         </p>
@@ -94,7 +94,7 @@ export function CatalogToolbar({
             >
               <SelectTrigger
                 aria-label={t('searchExtra.perPage')}
-                className="h-11 w-[74px] border-alabaster-300 bg-alabaster-50 font-mono text-ink sm:h-9"
+                className="h-10 w-[76px] font-sans font-semibold tabular-nums text-ink sm:h-9"
               >
                 <SelectValue>{pageSize}</SelectValue>
               </SelectTrigger>
@@ -119,7 +119,7 @@ export function CatalogToolbar({
           >
             <SelectTrigger
               aria-label={t('catalog.sort.label')}
-              className="h-11 min-w-[165px] border-alabaster-300 bg-alabaster-50 text-ink sm:h-9"
+              className="h-10 min-w-[165px] text-ink sm:h-9"
             >
               <SelectValue>{sortLabels[sort]}</SelectValue>
             </SelectTrigger>
@@ -137,7 +137,7 @@ export function CatalogToolbar({
         </div>
 
         <div
-          className="inline-flex items-center rounded-xs border border-alabaster-200 bg-alabaster-100 p-0.5"
+          className="inline-flex items-center rounded-full border border-border-subtle bg-surface-muted p-0.5"
           role="group"
           aria-label={t('common.gridView')}
         >
@@ -147,9 +147,9 @@ export function CatalogToolbar({
             aria-label={t('common.gridView')}
             aria-pressed={viewMode === 'grid'}
             className={cn(
-              'inline-flex size-11 items-center justify-center rounded-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:size-8',
+              'inline-flex size-10 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-8',
               viewMode === 'grid'
-                ? 'bg-alabaster-50 text-ink shadow-1'
+                ? 'bg-surface text-ink shadow-1'
                 : 'text-ink-muted hover:text-ink',
             )}
           >
@@ -161,9 +161,9 @@ export function CatalogToolbar({
             aria-label={t('common.listView')}
             aria-pressed={viewMode === 'list'}
             className={cn(
-              'inline-flex size-11 items-center justify-center rounded-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:size-8',
+              'inline-flex size-10 items-center justify-center rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-8',
               viewMode === 'list'
-                ? 'bg-alabaster-50 text-ink shadow-1'
+                ? 'bg-surface text-ink shadow-1'
                 : 'text-ink-muted hover:text-ink',
             )}
           >

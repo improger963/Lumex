@@ -271,7 +271,7 @@ export function CategoriesPage() {
       {categoriesQuery.isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-14 w-full rounded-md" />
+            <Skeleton key={i} className="h-14 w-full rounded-card" />
           ))}
         </div>
       ) : roots.length === 0 ? (
@@ -285,8 +285,8 @@ export function CategoriesPage() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
-          <div className="divide-y divide-alabaster-200">
+        <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+          <div className="divide-y divide-border-subtle">
             {roots.map((root, rootIdx) => {
               const children = childrenByParent.get(root.id) ?? [];
               const isExpanded = expanded[root.id] ?? true;
@@ -301,7 +301,7 @@ export function CategoriesPage() {
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => void handleDropReorder(roots, null, root.id)}
                     className={cn(
-                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-alabaster-100/70',
+                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-muted/70',
                       dragId === root.id && 'border-y border-emerald-600 bg-emerald-50/70',
                     )}
                   >
@@ -316,7 +316,7 @@ export function CategoriesPage() {
                           }))
                         }
                         disabled={children.length === 0}
-                        className="flex size-6 items-center justify-center rounded-xs text-ink-muted hover:bg-alabaster-100 disabled:opacity-30"
+                        className="flex size-6 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted disabled:opacity-30"
                         aria-label="Toggle children"
                       >
                         {isExpanded ? (
@@ -339,7 +339,7 @@ export function CategoriesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge
                         variant="secondary"
-                        className="bg-alabaster-100 font-mono text-ink-muted"
+                        className="bg-surface-muted font-sans text-ink-muted tabular-nums"
                       >
                         {t('admin.categories.productsCount', {
                           count: rootProducts,
@@ -414,7 +414,7 @@ export function CategoriesPage() {
                             void handleDropReorder(children, root.id, child.id)
                           }
                           className={cn(
-                            'flex min-h-12 flex-wrap items-center justify-between gap-3 bg-alabaster-100/45 py-2.5 pr-4 pl-12 transition-colors hover:bg-alabaster-100',
+                            'flex min-h-12 flex-wrap items-center justify-between gap-3 bg-surface-muted/45 py-2.5 pr-4 pl-12 transition-colors hover:bg-surface-muted',
                             dragId === child.id && 'border-y border-emerald-600 bg-emerald-50/70',
                           )}
                         >
@@ -433,7 +433,7 @@ export function CategoriesPage() {
                           <div className="flex items-center gap-2">
                             <Badge
                               variant="secondary"
-                              className="bg-alabaster-100 font-mono text-ink-muted"
+                              className="bg-surface-muted font-sans text-ink-muted tabular-nums"
                             >
                               {t('admin.categories.productsCount', {
                                 count: childCount,
@@ -547,7 +547,7 @@ export function CategoriesPage() {
                 disabled={Boolean(
                   editing && (childrenByParent.get(editing.id)?.length ?? 0) > 0,
                 )}
-                className="h-11 sm:h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
+                className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 disabled:opacity-60"
               >
                 <option value="">{t('admin.categories.noParent')}</option>
                 {roots
@@ -605,7 +605,7 @@ export function CategoriesPage() {
                 })}
               </p>
               {deleteBlocked && (
-                <div className="space-y-2 rounded-md border border-status-danger/30 bg-status-danger/10 p-3 text-caption text-status-danger">
+                <div className="space-y-2 rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-caption text-status-danger">
                   <p className="font-medium">{t('admin.categories.cannotDelete')}</p>
                   {deleteProductsCount > 0 && (
                     <Link

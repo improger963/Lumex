@@ -83,37 +83,37 @@ export const ORDER_STATUSES: Record<OrderStatus, OrderStatusConfig> = {
   new: {
     value: 'new',
     label: { hy: 'Նոր պատվեր', ru: 'Новый заказ' },
-    colorClass: 'bg-emerald-50 text-emerald-700 border-emerald-500/35',
+    colorClass: 'bg-emerald-50 text-emerald-800 border-emerald-100',
   },
   confirmed: {
     value: 'confirmed',
     label: { hy: 'Հաստատված', ru: 'Подтверждён' },
-    colorClass: 'bg-status-info/15 text-ink border-status-info/35',
+    colorClass: 'bg-status-info/10 text-lumex-info-text border-status-info/25',
   },
   packed: {
     value: 'packed',
     label: { hy: 'Փաթեթավորված', ru: 'Упакован' },
-    colorClass: 'bg-accent-brass-soft text-ink border-accent-brass/35',
+    colorClass: 'bg-status-warning/15 text-lumex-warning-text border-status-warning/25',
   },
   shipped: {
     value: 'shipped',
     label: { hy: 'Ուղարկված', ru: 'Отправлен' },
-    colorClass: 'bg-status-warning/15 text-ink border-status-warning/35',
+    colorClass: 'bg-status-warning/15 text-lumex-warning-text border-status-warning/25',
   },
   delivered: {
     value: 'delivered',
     label: { hy: 'Առաքված', ru: 'Доставлен' },
-    colorClass: 'bg-status-success/15 text-emerald-700 border-status-success/35',
+    colorClass: 'bg-emerald-100 text-emerald-800 border-emerald-100',
   },
   cancelled: {
     value: 'cancelled',
     label: { hy: 'Չեղարկված', ru: 'Отменён' },
-    colorClass: 'bg-status-danger/15 text-status-danger border-status-danger/35',
+    colorClass: 'bg-status-danger/10 text-lumex-error-text border-status-danger/25',
   },
   returned: {
     value: 'returned',
     label: { hy: 'Վերադարձված', ru: 'Возвращён' },
-    colorClass: 'bg-alabaster-200 text-ink border-alabaster-300',
+    colorClass: 'bg-surface-muted text-ink-muted border-border-subtle',
   },
 };
 
@@ -134,17 +134,17 @@ export const PAYMENT_STATUSES: Record<
   unpaid: {
     value: 'unpaid',
     label: { hy: 'Չվճարված', ru: 'Не оплачен' },
-    colorClass: 'bg-status-warning/15 text-ink border-status-warning/35',
+    colorClass: 'bg-status-warning/15 text-lumex-warning-text border-status-warning/25',
   },
   paid: {
     value: 'paid',
     label: { hy: 'Վճարված', ru: 'Оплачен' },
-    colorClass: 'bg-status-success/15 text-emerald-700 border-status-success/35',
+    colorClass: 'bg-emerald-100 text-emerald-800 border-emerald-100',
   },
   refunded: {
     value: 'refunded',
     label: { hy: 'Վերադարձված', ru: 'Возврат средств' },
-    colorClass: 'bg-alabaster-200 text-ink-muted border-alabaster-300',
+    colorClass: 'bg-surface-muted text-ink-muted border-border-subtle',
   },
 };
 

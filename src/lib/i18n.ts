@@ -940,17 +940,24 @@ export const resources = {
           ctaCatalog: 'Դիտել կատալոգը',
           ctaBrands: 'Բրենդեր',
           imageAlt: 'Պրոֆեսիոնալ շինարարական գործիքներ LUMEX',
+          trustWarranty: 'Պաշտոնական երաշխիք',
+          trustDelivery: 'Երևան 1–2 օրում',
+          trustOriginal: '100% օրիգինալ',
         },
         categories: {
           eyebrow: 'Կատեգորիաներ',
           title: 'Ընտրիր քո ուղղությունը',
           subtitle:
             'Պրոֆեսիոնալ գործիքներ ցանկացած շինարարական և վերանորոգման աշխատանքի համար',
+          productsCount: '{{count}} ապրանք',
         },
         featured: {
           eyebrow: 'Առաջարկվող',
           title: 'Լավագույն ընտրությունը վարպետների համար',
           viewAll: 'Տեսնել բոլորը',
+          tabNew: 'Նորույթներ',
+          tabPopular: 'Պահանջված',
+          tabDiscounts: 'Զեղչեր',
         },
         brands: {
           eyebrow: 'Բրենդեր',
@@ -2314,17 +2321,24 @@ export const resources = {
           ctaCatalog: 'Открыть каталог',
           ctaBrands: 'Бренды',
           imageAlt: 'Профессиональный строительный инструмент LUMEX',
+          trustWarranty: 'Официальная гарантия',
+          trustDelivery: 'Ереван за 1–2 дня',
+          trustOriginal: '100% оригинал',
         },
         categories: {
           eyebrow: 'Категории',
           title: 'Выберите направление',
           subtitle:
             'Профессиональный инструмент для любых строительных и ремонтных задач',
+          productsCount: '{{count}} товаров',
         },
         featured: {
           eyebrow: 'Рекомендуем',
           title: 'Лучший выбор для мастеров',
           viewAll: 'Смотреть все',
+          tabNew: 'Новинки',
+          tabPopular: 'Популярные',
+          tabDiscounts: 'Скидки',
         },
         brands: {
           eyebrow: 'Бренды',

@@ -170,14 +170,14 @@ export function BrandsPage() {
           const b = row.original;
           return (
             <div className="flex items-center gap-3">
-              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-alabaster-200 bg-emerald-50 font-mono text-small font-semibold text-emerald-700">
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-emerald-50 font-sans text-small font-bold text-emerald-700">
                 {b.logo ? (
                   <LumexImage
                     src={b.logo}
                     alt={b.name}
                     width={96}
                     height={96}
-                    className="size-full bg-alabaster-50"
+                    className="size-full bg-surface"
                     imgClassName="object-contain p-1"
                   />
                 ) : (
@@ -203,7 +203,7 @@ export function BrandsPage() {
         header: t('admin.products.title'),
         meta: { align: 'center' },
         cell: ({ row }) => (
-          <Badge variant="secondary" className="bg-alabaster-100 font-mono text-ink-muted">
+          <Badge variant="secondary" className="bg-surface-muted font-sans text-ink-muted tabular-nums">
             {t('admin.brands.productsCount', {
               count: productCounts.get(row.original.id) ?? 0,
             })}
@@ -268,12 +268,12 @@ export function BrandsPage() {
       />
 
       <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('admin.brands.searchPlaceholder')}
-          className="h-10 bg-alabaster-50 pl-9"
+          className="h-10 bg-surface pl-10"
         />
       </div>
 
@@ -361,7 +361,7 @@ export function BrandsPage() {
                   </Button>
                 </div>
                 {logoVal && (
-                  <div className="flex size-16 items-center justify-center overflow-hidden rounded-md border border-alabaster-200 bg-alabaster-100 p-1.5">
+                  <div className="flex size-16 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface-muted p-1.5">
                     <LumexImage
                       src={logoVal}
                       alt="Brand logo preview"
@@ -405,7 +405,7 @@ export function BrandsPage() {
                 {t('admin.brands.deleteDesc', { name: deleteTarget.name })}
               </p>
               {deleteProductsCount > 0 && (
-                <div className="space-y-2 rounded-md border border-status-danger/30 bg-status-danger/10 p-3 text-caption text-status-danger">
+                <div className="space-y-2 rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-caption text-status-danger">
                   <p className="font-medium">{t('admin.brands.cannotDelete')}</p>
                   <Link
                     to={`/admin/products?brandId=${deleteTarget.id}`}

@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
-import { LineAccent } from '../../components/common/LineAccent';
 import { buildItemListJsonLd, usePageSeo } from '../../lib/seo';
 import { getLocalized } from '../../lib/utils';
 import type { Locale, PublicProduct } from '../../services/types';
@@ -53,20 +52,19 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-3 border-b border-alabaster-200 pb-6">
+      <div className="space-y-3 border-b border-border-subtle pb-6">
         <Breadcrumbs
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
             { label: t('catalog.title') },
           ]}
         />
-        <div className="flex items-center gap-3">
-          <LineAccent />
-          <span className="text-overline uppercase text-emerald-700">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
             LUMEX
           </span>
         </div>
-        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
+        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
           {t('catalog.title')}
         </h1>
       </div>

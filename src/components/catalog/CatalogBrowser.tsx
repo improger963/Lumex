@@ -131,7 +131,6 @@ export function CatalogBrowser({
     sort: filters.sort,
   });
 
-  // Facet pool for counts and technical spec facets
   const facetPoolQuery = useProducts({
     page: 1,
     pageSize: 1000,
@@ -149,14 +148,12 @@ export function CatalogBrowser({
       catCounts[p.categoryId] = (catCounts[p.categoryId] ?? 0) + 1;
       brCounts[p.brandId] = (brCounts[p.brandId] ?? 0) + 1;
     }
-    // Add child counts into parent categories
     for (const cat of categories) {
       if (cat.parentId) {
         catCounts[cat.parentId] = (catCounts[cat.parentId] ?? 0) + (catCounts[cat.id] ?? 0);
       }
     }
 
-    // Scope specs to currently selected categories/brands when chosen
     const specPool = allPool.filter((p) => {
       if (resolvedCategoryIds && !resolvedCategoryIds.includes(p.categoryId)) {
         return false;
@@ -273,7 +270,7 @@ export function CatalogBrowser({
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-      <aside className="hidden w-64 shrink-0 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:overscroll-contain">
+      <aside className="hidden w-68 shrink-0 rounded-card border border-border-subtle bg-surface p-5 shadow-1 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:overscroll-contain">
         {sidebarContent}
       </aside>
 
@@ -340,10 +337,10 @@ export function CatalogBrowser({
 
       <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
         <SheetContent
-          side="left"
-          className="w-[310px] overflow-y-auto p-0 sm:max-w-xs"
+          side="bottom"
+          className="max-h-[85vh] overflow-y-auto p-0"
         >
-          <SheetHeader className="border-b border-alabaster-200 px-5 py-4">
+          <SheetHeader className="sticky top-0 z-10 border-b border-border-subtle bg-surface px-5 py-4">
             <SheetTitle>{t('catalog.filters.title')}</SheetTitle>
           </SheetHeader>
           <div className="p-5">{sidebarContent}</div>

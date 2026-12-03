@@ -28,14 +28,14 @@ export function RouteErrorFallback() {
   return (
     <div
       role="alert"
-      className="flex min-h-[70vh] flex-col items-center justify-center bg-alabaster-50 px-4 py-12 text-center text-ink"
+      className="flex min-h-[70vh] flex-col items-center justify-center bg-bg-page px-4 py-12 text-center text-ink"
     >
-      <div className="w-full max-w-md space-y-6 rounded-lg border border-alabaster-200 bg-alabaster-50 p-8 shadow-2">
+      <div className="w-full max-w-md space-y-6 rounded-hero border border-border-subtle bg-surface p-8 shadow-2">
         <div className="flex justify-center">
           <Logo size="md" />
         </div>
 
-        <div className="mx-auto flex size-14 items-center justify-center rounded-md bg-status-danger/10 text-status-danger">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-status-danger/10 text-status-danger">
           <AlertTriangle className="size-7" aria-hidden="true" />
         </div>
 
@@ -45,7 +45,7 @@ export function RouteErrorFallback() {
               {statusText}
             </p>
           )}
-          <h1 className="font-serif text-h3 font-medium text-ink">
+          <h1 className="font-heading text-h3 font-bold text-ink">
             {t('errorBoundary.title')}
           </h1>
           <p className="text-small text-ink-muted">

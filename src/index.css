@@ -6,30 +6,27 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-serif: 'Cormorant Garamond', 'Noto Serif Armenian', Georgia, serif;
   --font-heading: 'Manrope', 'Noto Sans Armenian', sans-serif;
   --font-sans: 'Manrope', 'Noto Sans Armenian', sans-serif;
   --font-mono: 'JetBrains Mono', 'Noto Sans Armenian', monospace;
 
-  /* Core Obsidian / Alabaster / Emerald / Brass Palette */
-  --color-obsidian-950: var(--obsidian-950);
+  /* Modern SaaS Sage Emerald Palette */
+  --color-bg-page: var(--bg-page);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+
   --color-obsidian-900: var(--obsidian-900);
   --color-obsidian-800: var(--obsidian-800);
   --color-obsidian-700: var(--obsidian-700);
 
-  --color-alabaster-50: var(--alabaster-50);
-  --color-alabaster-100: var(--alabaster-100);
-  --color-alabaster-200: var(--alabaster-200);
-  --color-alabaster-300: var(--alabaster-300);
-
+  --color-emerald-800: var(--emerald-800);
   --color-emerald-700: var(--emerald-700);
   --color-emerald-600: var(--emerald-600);
   --color-emerald-500: var(--emerald-500);
   --color-emerald-100: var(--emerald-100);
   --color-emerald-50: var(--emerald-50);
-
-  --color-accent-brass: var(--accent-brass);
-  --color-accent-brass-soft: var(--accent-brass-soft);
 
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
@@ -40,26 +37,24 @@
   --color-status-danger: var(--status-danger);
   --color-status-info: var(--status-info);
 
-  /* Semantic aliases mapped cleanly onto CSS variables */
-  --color-lumex-white: var(--alabaster-50);
-  --color-lumex-sand: var(--alabaster-100);
-  --color-lumex-mist: var(--alabaster-200);
-  --color-lumex-graphite: var(--obsidian-950);
+  --color-lumex-white: var(--surface);
+  --color-lumex-sand: var(--surface-muted);
+  --color-lumex-mist: var(--border-subtle);
+  --color-lumex-graphite: var(--ink);
   --color-lumex-stone: var(--ink-muted);
   --color-lumex-silver: var(--ink-subtle);
   --color-lumex-mint: var(--emerald-600);
   --color-lumex-mint-hover: var(--emerald-700);
   --color-lumex-mint-soft: var(--emerald-100);
-  --color-lumex-mint-deep: var(--emerald-700);
-  --color-lumex-brass: var(--accent-brass);
+  --color-lumex-mint-deep: var(--emerald-800);
   --color-lumex-success: var(--status-success);
-  --color-lumex-success-text: var(--emerald-700);
+  --color-lumex-success-text: var(--emerald-800);
   --color-lumex-warning: var(--status-warning);
-  --color-lumex-warning-text: #855613;
+  --color-lumex-warning-text: #8A530B;
   --color-lumex-error: var(--status-danger);
-  --color-lumex-error-text: #892214;
+  --color-lumex-error-text: #A82828;
   --color-lumex-info: var(--status-info);
-  --color-lumex-info-text: #1A4356;
+  --color-lumex-info-text: #1D4ED8;
 
   /* Shadcn / Base UI semantic slots */
   --color-sidebar-ring: var(--sidebar-ring);
@@ -94,13 +89,17 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  /* Strict 3-radius set: 2px / 6px / 14px */
-  --radius-xs: 2px;
-  --radius-sm: 6px;
-  --radius-md: 6px;
-  --radius-lg: 14px;
+  /* Strict SaaS Radii: 12px / 20px / 28px / 9999px */
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-hero: 28px;
+  --radius-pill: 9999px;
+  --radius-sm: 12px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
 
-  /* Strict 3-shadow set */
+  /* Strict 3-level soft diffused shadows */
   --shadow-1: var(--shadow-level-1);
   --shadow-2: var(--shadow-level-2);
   --shadow-3: var(--shadow-level-3);
@@ -111,91 +110,73 @@
 }
 
 :root {
-  --obsidian-950: #0A0E0D;
-  --obsidian-900: #111716;
-  --obsidian-800: #1A2220;
-  --obsidian-700: #27312E;
+  --bg-page: #F7F8F6;
+  --surface: #FFFFFF;
+  --surface-muted: #F1F4F1;
+  --border-subtle: #E4E9E5;
+  --border-strong: #CBD4CE;
 
-  --alabaster-50: #FBF9F4;
-  --alabaster-100: #F4F0E7;
-  --alabaster-200: #E8E2D4;
-  --alabaster-300: #D3CBB8;
+  --obsidian-900: #0E1512;
+  --obsidian-800: #18231E;
+  --obsidian-700: #26352E;
 
-  --emerald-700: #1F5A42;
-  --emerald-600: #2A7455;
-  --emerald-500: #3F8F6C;
-  --emerald-100: #DCEBE2;
-  --emerald-50: #EEF6F1;
+  --emerald-800: #126946;
+  --emerald-700: #178358;
+  --emerald-600: #1F9D6B;
+  --emerald-500: #2BB87E;
+  --emerald-100: #CFEDDF;
+  --emerald-50: #E8F6EF;
 
-  --accent-brass: #B08A4A;
-  --accent-brass-soft: #F3ECDF;
+  --ink: #0E1512;
+  --ink-muted: #5B6762;
+  --ink-subtle: #8B9690;
 
-  --ink: #0F1513;
-  --ink-muted: #5A645F;
-  --ink-subtle: #8A938E;
+  --status-success: #1F9D6B;
+  --status-warning: #D98A1B;
+  --status-danger: #D64545;
+  --status-info: #3B82F6;
 
-  --status-success: #2A7455;
-  --status-warning: #B7791F;
-  --status-danger: #B4321F;
-  --status-info: #245B73;
+  --shadow-level-1: 0 1px 2px rgba(14, 21, 18, 0.05);
+  --shadow-level-2: 0 6px 20px -6px rgba(14, 21, 18, 0.10);
+  --shadow-level-3: 0 24px 48px -16px rgba(14, 21, 18, 0.18);
 
-  --shadow-level-1: 0 1px 2px rgba(10, 14, 13, 0.06);
-  --shadow-level-2: 0 8px 24px -8px rgba(10, 14, 13, 0.14);
-  --shadow-level-3: 0 24px 60px -20px rgba(10, 14, 13, 0.28);
+  --lumex-container: 1320px;
 
-  --lumex-white: var(--alabaster-50);
-  --lumex-sand: var(--alabaster-100);
-  --lumex-mist: var(--alabaster-200);
-  --lumex-graphite: var(--obsidian-950);
-  --lumex-stone: var(--ink-muted);
-  --lumex-silver: var(--ink-subtle);
-  --lumex-mint: var(--emerald-600);
-  --lumex-mint-hover: var(--emerald-700);
-  --lumex-mint-soft: var(--emerald-100);
-  --lumex-mint-deep: var(--emerald-700);
-  --lumex-brass: var(--accent-brass);
-  --lumex-success: var(--status-success);
-  --lumex-warning: var(--status-warning);
-  --lumex-error: var(--status-danger);
-  --lumex-info: var(--status-info);
-
-  --lumex-container: 1360px;
-
-  --background: var(--alabaster-50);
+  --background: var(--bg-page);
   --foreground: var(--ink);
-  --card: var(--alabaster-50);
+  --card: var(--surface);
   --card-foreground: var(--ink);
-  --popover: var(--alabaster-50);
+  --popover: var(--surface);
   --popover-foreground: var(--ink);
   --primary: var(--emerald-600);
-  --primary-foreground: var(--alabaster-50);
-  --secondary: var(--alabaster-100);
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--surface-muted);
   --secondary-foreground: var(--ink);
-  --muted: var(--alabaster-100);
+  --muted: var(--surface-muted);
   --muted-foreground: var(--ink-muted);
   --accent: var(--emerald-50);
-  --accent-foreground: var(--ink);
+  --accent-foreground: var(--emerald-800);
   --destructive: var(--status-danger);
-  --border: var(--alabaster-200);
-  --input: var(--alabaster-300);
-  --ring: var(--emerald-500);
+  --border: var(--border-subtle);
+  --input: var(--border-strong);
+  --ring: var(--emerald-600);
 
   --chart-1: var(--emerald-600);
-  --chart-2: var(--obsidian-950);
-  --chart-3: var(--accent-brass);
+  --chart-2: var(--emerald-100);
+  --chart-3: var(--obsidian-900);
   --chart-4: var(--ink-muted);
-  --chart-5: var(--alabaster-200);
+  --chart-5: var(--border-subtle);
 
-  --radius: 6px;
+  --radius: 12px;
 
-  --sidebar: var(--obsidian-900);
-  --sidebar-foreground: var(--alabaster-50);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
   --sidebar-primary: var(--emerald-600);
-  --sidebar-primary-foreground: var(--alabaster-50);
-  --sidebar-accent: var(--obsidian-800);
-  --sidebar-accent-foreground: var(--alabaster-50);
-  --sidebar-border: var(--obsidian-700);
-  --sidebar-ring: var(--emerald-500);
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: var(--emerald-50);
+  --sidebar-accent-foreground: var(--emerald-800);
+  --sidebar-border: var(--border-subtle);
+  --sidebar-ring: var(--emerald-600);
 }
 
 @keyframes lumex-shimmer {
@@ -213,31 +194,34 @@
   }
   html {
     font-family: var(--font-sans);
-    background-color: var(--alabaster-50);
+    background-color: var(--bg-page);
     color: var(--ink);
     scroll-padding-top: 112px;
     overflow-x: clip;
     overscroll-behavior-x: none;
     scrollbar-width: thin;
-    scrollbar-color: rgba(90, 100, 95, 0.45) transparent;
+    scrollbar-color: rgba(91, 103, 98, 0.35) transparent;
   }
   body {
-    @apply bg-alabaster-50 text-ink antialiased;
-    font-size: 16px;
+    @apply bg-bg-page text-ink antialiased;
+    font-size: 15px;
     line-height: 1.6;
     overflow-x: clip;
     overscroll-behavior-x: none;
     font-feature-settings: "ss01" on, "cv02" on;
   }
   h1, h2, h3 {
-    font-family: var(--font-serif);
-    font-weight: 500;
+    font-family: var(--font-heading);
+    font-weight: 700;
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
+  h1 {
+    font-weight: 800;
+  }
   h4 {
     font-family: var(--font-heading);
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.01em;
     text-wrap: balance;
   }
@@ -319,45 +303,40 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lumex-editorial-serif {
-  font-family: var(--font-serif);
-  font-weight: 500;
+.lumex-saas-heading {
+  font-family: var(--font-heading);
+  font-weight: 700;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .lumex-hairline-surface {
-  background-color: var(--alabaster-50);
-  border: 1px solid var(--alabaster-200);
+  background-color: var(--surface);
+  border: 1px solid var(--border-subtle);
 }
 
 .lumex-fallback-surface {
-  background: radial-gradient(circle at 50% 35%, var(--alabaster-50) 0%, var(--alabaster-100) 70%, var(--alabaster-200) 100%);
+  background: radial-gradient(circle at 50% 35%, var(--surface) 0%, var(--surface-muted) 100%);
 }
 
 .lumex-shimmer {
-  background-color: var(--alabaster-100);
+  background-color: var(--surface-muted);
   background-image: linear-gradient(
     90deg,
-    var(--alabaster-100) 25%,
-    var(--alabaster-200) 50%,
-    var(--alabaster-100) 75%
+    var(--surface-muted) 25%,
+    var(--border-subtle) 50%,
+    var(--surface-muted) 75%
   );
   background-size: 200% 100%;
   animation: lumex-shimmer 1.6s ease-in-out infinite;
 }
 
-.lumex-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.03'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-}
-
 .lumex-mask {
-  border-radius: 6px;
+  border-radius: 12px;
 }
 
 .lumex-mask-lg {
-  border-radius: 14px;
+  border-radius: 20px;
 }
 
 .lumex-no-scrollbar {
@@ -370,7 +349,7 @@
 }
 
 .focus-ring {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-alabaster-50;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -392,7 +371,7 @@
   }
 
   body {
-    background: var(--alabaster-50) !important;
+    background: var(--surface) !important;
     color: var(--ink) !important;
   }
 

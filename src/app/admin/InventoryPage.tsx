@@ -168,7 +168,7 @@ export function InventoryPage() {
         meta: { align: 'center' },
         cell: ({ row }) => (
           <div className="flex flex-col items-center gap-0.5">
-            <span className="font-mono text-small font-semibold tabular-nums">
+            <span className="font-sans text-small font-semibold tabular-nums">
               {row.original.stock}
             </span>
             <StockBadge stock={row.original.stock} />
@@ -195,7 +195,7 @@ export function InventoryPage() {
                     [p.id]: e.target.value,
                   }))
                 }
-                className="h-8 w-16 text-center font-mono text-caption"
+                className="h-8 w-16 text-center font-sans text-caption tabular-nums"
                 aria-label={t('adminExtra.inventoryThresholdLabel')}
               />
               {thresholdDrafts[p.id] !== undefined &&
@@ -331,7 +331,7 @@ export function InventoryPage() {
     <div className="space-y-5">
       <AdminPageHeader title={t('adminExtra.inventoryTitle')} />
 
-      <div className="flex items-center gap-1 border-b border-alabaster-200">
+      <div className="flex items-center gap-1 border-b border-border-subtle">
         <button
           type="button"
           onClick={() => setTab('stock')}
@@ -362,14 +362,14 @@ export function InventoryPage() {
 
       {tab === 'stock' ? (
         <>
-          <div className="flex flex-col gap-3 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full sm:max-w-sm">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('admin.products.searchPlaceholder')}
-                className="h-10 pl-9"
+                className="h-10 pl-10"
               />
             </div>
             <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink">
@@ -421,7 +421,7 @@ export function InventoryPage() {
               onSubmit={adjustForm.handleSubmit(handleAdjustSubmit)}
               className="space-y-4"
             >
-              <div className="rounded-md border border-alabaster-200 bg-alabaster-100/60 p-3 text-small">
+              <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3 text-small">
                 <p className="font-medium text-ink">
                   {getLocalized(adjustTarget.name, lang)}
                 </p>
@@ -446,7 +446,7 @@ export function InventoryPage() {
                   type="number"
                   step="1"
                   {...adjustForm.register('delta', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               </FieldWrapper>
 
@@ -458,7 +458,7 @@ export function InventoryPage() {
                 <select
                   id="adjust-reason"
                   {...adjustForm.register('reason')}
-                  className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   <option value="restock">
                     {t('adminExtra.inventoryReasonRestock')}

@@ -135,7 +135,7 @@ export function ModerationPage() {
     <div className="space-y-5">
       <AdminPageHeader title={t('adminExtra.moderationTitle')} />
 
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-alabaster-200">
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-border-subtle">
         {tabs.map((item) => {
           const Icon = item.icon;
           const active = tab === item.key;
@@ -154,7 +154,7 @@ export function ModerationPage() {
               <Icon className="size-4" aria-hidden="true" />
               <span>{item.label}</span>
               {typeof item.badge === 'number' && item.badge > 0 && (
-                <Badge variant="default" className="font-mono text-[10px]">
+                <Badge variant="default" className="font-sans text-[10px] tabular-nums">
                   {item.badge}
                 </Badge>
               )}
@@ -175,7 +175,7 @@ export function ModerationPage() {
               return (
                 <Card
                   key={rev.id}
-                  className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1"
+                  className="rounded-card border-border-subtle bg-surface shadow-1"
                 >
                   <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="space-y-1.5">
@@ -183,7 +183,7 @@ export function ModerationPage() {
                         <span className="font-semibold text-ink">
                           {rev.userName}
                         </span>
-                        <span className="inline-flex items-center gap-0.5 font-mono text-caption text-accent-brass">
+                        <span className="inline-flex items-center gap-0.5 font-sans text-caption text-status-warning">
                           {Array.from({ length: rev.rating }).map((_, idx) => (
                             <Star
                               key={idx}
@@ -278,7 +278,7 @@ export function ModerationPage() {
             (callbacksQuery.data ?? []).map((cb) => (
               <Card
                 key={cb.id}
-                className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1"
+                className="rounded-card border-border-subtle bg-surface shadow-1"
               >
                 <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1">
@@ -341,7 +341,7 @@ export function ModerationPage() {
             (backInStockQuery.data ?? []).map((sub) => (
               <Card
                 key={sub.id}
-                className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1"
+                className="rounded-card border-border-subtle bg-surface shadow-1"
               >
                 <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1">
@@ -412,7 +412,7 @@ export function ModerationPage() {
           {(newsletterQuery.data ?? []).length === 0 ? (
             <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
           ) : (
-            <div className="divide-y divide-alabaster-200 rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
+            <div className="divide-y divide-border-subtle rounded-card border border-border-subtle bg-surface shadow-1">
               {(newsletterQuery.data ?? []).map((entry) => (
                 <div
                   key={entry.email}

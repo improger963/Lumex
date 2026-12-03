@@ -91,13 +91,13 @@ export function BackupPage() {
       />
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-          <CardHeader>
-            <CardTitle className="font-serif text-lg font-medium text-ink">
+        <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <CardHeader className="border-b border-border-subtle pb-4">
+            <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
               {t('adminExtra.backupExportBtn')}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-5">
             <p className="text-small text-ink-muted">
               {t('adminExtra.backupDesc')}
             </p>
@@ -116,13 +116,13 @@ export function BackupPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
-          <CardHeader>
-            <CardTitle className="font-serif text-lg font-medium text-ink">
+        <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+          <CardHeader className="border-b border-border-subtle pb-4">
+            <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
               {t('adminExtra.backupRestoreBtn')}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-5">
             <p className="text-small text-ink-muted">
               {t('adminExtra.backupConfirmDesc')}
             </p>
@@ -147,9 +147,9 @@ export function BackupPage() {
             </Button>
 
             {restoredCounts && (
-              <div className="rounded-md border border-emerald-600/30 bg-emerald-50 p-3 text-caption text-emerald-700">
+              <div className="rounded-control border border-emerald-600/30 bg-emerald-50 p-3 text-caption text-emerald-700">
                 <p className="font-semibold">{t('adminExtra.backupSuccess')}</p>
-                <p className="mt-1 font-mono">
+                <p className="mt-1 font-sans tabular-nums">
                   products: {restoredCounts.products ?? 0} · orders:{' '}
                   {restoredCounts.orders ?? 0} · users:{' '}
                   {restoredCounts.users ?? 0}

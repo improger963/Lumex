@@ -162,24 +162,24 @@ export function OrderDetailPage() {
   if (orderQuery.isLoading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-24 w-full rounded-md" />
-        <Skeleton className="h-48 w-full rounded-md" />
-        <Skeleton className="h-64 w-full rounded-md" />
+        <Skeleton className="h-24 w-full rounded-card" />
+        <Skeleton className="h-48 w-full rounded-card" />
+        <Skeleton className="h-64 w-full rounded-card" />
       </div>
     );
   }
 
   if (orderQuery.isError || !order) {
     return (
-      <div className="flex flex-col items-center justify-center space-y-4 rounded-md border border-alabaster-200 bg-alabaster-50 px-6 py-12 text-center shadow-1">
-        <div className="flex size-14 items-center justify-center rounded-lg border border-status-danger/25 bg-status-danger/10 text-status-danger">
-          <AlertCircle className="size-7" aria-hidden="true" strokeWidth={1.5} />
+      <div className="flex flex-col items-center justify-center space-y-4 rounded-card border border-border-subtle bg-surface px-6 py-12 text-center shadow-1">
+        <div className="flex size-14 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
+          <AlertCircle className="size-7" aria-hidden="true" strokeWidth={1.75} />
         </div>
         <div className="space-y-1">
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-serif text-h3 font-medium text-ink outline-none"
+            className="font-heading text-h3 font-bold text-ink outline-none"
           >
             {t('account.order.notFound')}
           </h1>
@@ -192,7 +192,7 @@ export function OrderDetailPage() {
           nativeButton={false}
           render={<Link to="/account/orders" />}
         >
-          <ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.5} />
+          <ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />
           <span>{t('account.order.backToOrders')}</span>
         </Button>
       </div>
@@ -227,15 +227,15 @@ export function OrderDetailPage() {
         />
         <Link
           to="/account/orders"
-          className="inline-flex items-center gap-1.5 text-small font-medium text-emerald-700 underline-offset-4 transition-colors hover:underline"
+          className="inline-flex items-center gap-1.5 text-small font-semibold text-emerald-700 underline-offset-4 transition-colors hover:underline"
         >
-          <ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.5} />
+          <ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />
           <span>{t('account.order.backToOrders')}</span>
         </Link>
       </div>
 
       {/* Header + Timeline Card */}
-      <div className="space-y-6 rounded-md border border-alabaster-200 bg-alabaster-50 p-6 shadow-1">
+      <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-3">
@@ -248,7 +248,7 @@ export function OrderDetailPage() {
               </h1>
               <StatusBadge status={order.status} dot />
               <span
-                className={`inline-flex items-center rounded-xs border px-2 py-0.5 font-mono text-caption font-semibold ${paymentStatusCfg.colorClass}`}
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-caption font-semibold ${paymentStatusCfg.colorClass}`}
               >
                 {getLocalized(paymentStatusCfg.label, lang)}
               </span>
@@ -266,7 +266,7 @@ export function OrderDetailPage() {
               onClick={() => void handleRepeatOrder()}
               disabled={productsQuery.isLoading}
             >
-              <RotateCcw className="size-4" aria-hidden="true" strokeWidth={1.5} />
+              <RotateCcw className="size-4" aria-hidden="true" strokeWidth={1.75} />
               <span>{t('account.orders.repeat')}</span>
             </Button>
 
@@ -276,7 +276,7 @@ export function OrderDetailPage() {
               nativeButton={false}
               render={<Link to={`/invoice/${order.id}`} />}
             >
-              <FileText className="size-4" aria-hidden="true" strokeWidth={1.5} />
+              <FileText className="size-4" aria-hidden="true" strokeWidth={1.75} />
               <span>{t('checkoutExtra.invoicePrint')}</span>
             </Button>
 
@@ -290,7 +290,7 @@ export function OrderDetailPage() {
                 />
               }
             >
-              <Search className="size-4" aria-hidden="true" strokeWidth={1.5} />
+              <Search className="size-4" aria-hidden="true" strokeWidth={1.75} />
               <span>{t('account.order.track')}</span>
             </Button>
 
@@ -302,14 +302,14 @@ export function OrderDetailPage() {
                 className="text-status-danger no-underline hover:bg-status-danger/10 hover:text-status-danger"
                 onClick={() => setCancelDialogOpen(true)}
               >
-                <XCircle className="size-4" aria-hidden="true" strokeWidth={1.5} />
+                <XCircle className="size-4" aria-hidden="true" strokeWidth={1.75} />
                 <span>{t('account.orders.cancel')}</span>
               </Button>
             )}
           </div>
         </div>
 
-        <div className="border-t border-alabaster-200 pt-5">
+        <div className="border-t border-border-subtle pt-5">
           <p className="mb-2 text-small font-semibold text-ink">
             {t('account.order.timeline')}
           </p>
@@ -322,12 +322,12 @@ export function OrderDetailPage() {
       </div>
 
       {/* Items + Totals */}
-      <div className="space-y-5 rounded-md border border-alabaster-200 bg-alabaster-50 p-6 shadow-1">
-        <h2 className="font-serif text-xl font-medium text-ink">
+      <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
+        <h2 className="font-heading text-xl font-bold text-ink">
           {t('account.order.items')}
         </h2>
 
-        <div className="divide-y divide-alabaster-200">
+        <div className="divide-y divide-border-subtle">
           {order.items.map((item) => {
             const product = productsById[item.productId];
             const itemName = getLocalized(item.name, lang);
@@ -337,7 +337,7 @@ export function OrderDetailPage() {
                 className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-100">
+                  <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
                     {product?.images[0] ? (
                       <LumexImage
                         src={product.images[0]}
@@ -345,7 +345,7 @@ export function OrderDetailPage() {
                         className="size-full object-cover"
                       />
                     ) : (
-                      <Package className="size-5 text-ink-muted" aria-hidden="true" strokeWidth={1.5} />
+                      <Package className="size-5 text-ink-muted" aria-hidden="true" strokeWidth={1.75} />
                     )}
                   </div>
                   <div className="min-w-0 space-y-0.5">
@@ -376,7 +376,7 @@ export function OrderDetailPage() {
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 font-mono text-small font-semibold text-ink tabular-nums">
+                <span className="shrink-0 text-small font-bold text-ink tabular-nums">
                   <Money amount={item.price * item.qty} />
                 </span>
               </div>
@@ -384,10 +384,10 @@ export function OrderDetailPage() {
           })}
         </div>
 
-        <div className="space-y-2 border-t border-alabaster-200 pt-4 text-small">
+        <div className="space-y-2 border-t border-border-subtle pt-4 text-small">
           <div className="flex justify-between text-ink-muted">
             <span>{t('checkout.summary.subtotal')}</span>
-            <span className="font-mono text-ink tabular-nums">
+            <span className="font-medium text-ink tabular-nums">
               <Money amount={order.subtotal} />
             </span>
           </div>
@@ -397,14 +397,14 @@ export function OrderDetailPage() {
                 {t('checkout.summary.discount')}
                 {order.couponCode ? ` (${order.couponCode})` : ''}
               </span>
-              <span className="font-mono font-medium tabular-nums">
+              <span className="font-medium tabular-nums">
                 - <Money amount={order.discount} />
               </span>
             </div>
           )}
           <div className="flex justify-between text-ink-muted">
             <span>{t('checkout.summary.shipping')}</span>
-            <span className="font-mono text-ink tabular-nums">
+            <span className="font-medium text-ink tabular-nums">
               {order.shipping.cost === 0 ? (
                 t('checkout.summary.free')
               ) : (
@@ -412,9 +412,9 @@ export function OrderDetailPage() {
               )}
             </span>
           </div>
-          <div className="flex items-baseline justify-between border-t border-alabaster-300 pt-3 font-heading text-lg font-bold text-ink">
+          <div className="flex items-baseline justify-between border-t border-border-subtle pt-3 font-heading text-lg font-bold text-ink">
             <span>{t('checkout.summary.total')}</span>
-            <span className="font-mono text-price-lg font-bold text-ink tabular-nums">
+            <span className="text-price-lg font-bold text-ink tabular-nums">
               <Money amount={order.total} />
             </span>
           </div>
@@ -429,8 +429,8 @@ export function OrderDetailPage() {
 
       {/* Delivery & Payment */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
-          <h2 className="font-heading text-base font-semibold text-ink">
+        <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
+          <h2 className="font-heading text-base font-bold text-ink">
             {t('account.order.delivery')}
           </h2>
           <div className="space-y-1 text-small text-ink-muted">
@@ -460,8 +460,8 @@ export function OrderDetailPage() {
           </div>
         </div>
 
-        <div className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
-          <h2 className="font-heading text-base font-semibold text-ink">
+        <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
+          <h2 className="font-heading text-base font-bold text-ink">
             {t('account.order.payment')}
           </h2>
           <div className="space-y-1 text-small text-ink-muted">

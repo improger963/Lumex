@@ -196,8 +196,8 @@ export function CartPage() {
         ]}
       />
 
-      <div className="space-y-1.5 border-b border-alabaster-200 pb-5">
-        <h1 className="font-serif text-3xl font-medium text-ink sm:text-h1">
+      <div className="space-y-1.5 border-b border-border-subtle pb-5">
+        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
           {t('cart.title')}
         </h1>
         <p className="text-body text-ink-muted">
@@ -225,7 +225,7 @@ export function CartPage() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
           <div className="space-y-4 lg:col-span-2">
             {freeShipping.threshold > 0 && (
-              <div className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-100 p-4">
+              <div className="space-y-2.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
                 <div className="flex items-center gap-2 text-small font-medium text-ink">
                   <Truck className="size-4 shrink-0 text-emerald-700" />
                   <span>
@@ -236,9 +236,9 @@ export function CartPage() {
                         })}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-xs bg-alabaster-200">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
                   <div
-                    className="h-full bg-emerald-600 transition-all duration-300"
+                    className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                     style={{ width: `${freeShipping.percent}%` }}
                   />
                 </div>
@@ -249,7 +249,7 @@ export function CartPage() {
               ? items.map((item) => (
                   <div
                     key={`${item.productId}::${item.variantId ?? ''}`}
-                    className="h-28 animate-pulse rounded-md border border-alabaster-200 bg-alabaster-100"
+                    className="h-28 animate-pulse rounded-card border border-border-subtle bg-surface-muted"
                   />
                 ))
               : items.map((item) => {
@@ -266,7 +266,7 @@ export function CartPage() {
                     return (
                       <div
                         key={lineKey}
-                        className="flex items-center justify-between gap-4 rounded-md border border-status-danger/30 bg-status-danger/5 p-4"
+                        className="flex items-center justify-between gap-4 rounded-card border border-status-danger/30 bg-status-danger/5 p-4"
                       >
                         <div>
                           <p className="font-medium text-ink">
@@ -306,11 +306,11 @@ export function CartPage() {
                   return (
                     <div
                       key={lineKey}
-                      className="space-y-3 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1"
+                      className="space-y-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1"
                     >
                       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                         <div className="flex min-w-0 items-center gap-4">
-                          <div className="size-20 shrink-0 overflow-hidden rounded-xs bg-alabaster-100">
+                          <div className="size-20 shrink-0 overflow-hidden rounded-control bg-surface-muted">
                             <LumexImage
                               src={product.images[0] || ''}
                               alt={name}
@@ -319,7 +319,7 @@ export function CartPage() {
                           </div>
                           <div className="min-w-0 space-y-1">
                             {brand && (
-                              <span className="font-mono text-caption uppercase tracking-wider text-ink-muted">
+                              <span className="text-overline uppercase tracking-wider text-ink-muted">
                                 {brand}
                               </span>
                             )}
@@ -341,13 +341,13 @@ export function CartPage() {
                           </div>
                         </div>
 
-                        <div className="flex w-full items-center justify-between gap-6 border-t border-alabaster-200 pt-2 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
-                          <div className="flex items-center gap-1 rounded-xs border border-alabaster-200 bg-alabaster-100 p-0.5">
+                        <div className="flex w-full items-center justify-between gap-5 border-t border-border-subtle pt-3 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
+                          <div className="flex items-center gap-1 rounded-full border border-border-strong bg-surface-muted p-0.5">
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-11 rounded-xs sm:size-8"
+                              className="size-9 rounded-full sm:size-8"
                               onClick={() =>
                                 setQty(item.productId, item.qty - 1, item.variantId)
                               }
@@ -355,14 +355,14 @@ export function CartPage() {
                             >
                               <Minus className="size-3.5" />
                             </Button>
-                            <span className="w-8 text-center font-mono text-small font-semibold tabular-nums">
+                            <span className="w-8 text-center text-small font-semibold tabular-nums">
                               {item.qty}
                             </span>
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="size-11 rounded-xs sm:size-8"
+                              className="size-9 rounded-full sm:size-8"
                               disabled={availableStock <= 0 || item.qty >= maxStock}
                               onClick={() =>
                                 setQty(item.productId, item.qty + 1, item.variantId)
@@ -376,7 +376,7 @@ export function CartPage() {
                           <div className="min-w-[90px] text-right">
                             <Money
                               amount={lineTotal}
-                              className="font-mono text-base font-semibold text-ink"
+                              className="text-base font-bold text-ink"
                             />
                           </div>
 
@@ -384,7 +384,7 @@ export function CartPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="text-ink-muted hover:text-status-danger"
+                            className="rounded-full text-ink-muted hover:text-status-danger"
                             onClick={() => remove(item.productId, item.variantId)}
                             aria-label={t('cart.remove')}
                           >
@@ -396,7 +396,7 @@ export function CartPage() {
                       {rowIssues.map((issue) => (
                         <div
                           key={`${issue.type}-${issue.availableStock}-${issue.currentPrice ?? 0}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-status-warning/35 bg-status-warning/10 px-3 py-2 text-small text-ink"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-status-warning/35 bg-status-warning/10 px-3 py-2 text-small text-ink"
                         >
                           <span className="flex items-center gap-2">
                             <AlertTriangle className="size-4 shrink-0 text-status-warning" />
@@ -466,12 +466,12 @@ export function CartPage() {
                 })}
           </div>
 
-          <div className="space-y-6 rounded-md border border-alabaster-200 bg-alabaster-100 p-6 shadow-1 lg:sticky lg:top-32">
-            <h2 className="font-serif text-2xl font-medium text-ink">
+          <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1 lg:sticky lg:top-28">
+            <h2 className="font-heading text-h4 font-bold text-ink">
               {t('checkout.summary.subtotal')}
             </h2>
 
-            <div className="space-y-3 border-b border-alabaster-200 pb-4">
+            <div className="space-y-3 border-b border-border-subtle pb-4">
               <form onSubmit={handleApplyCoupon} className="flex gap-2">
                 <Input
                   value={couponInput}
@@ -499,7 +499,7 @@ export function CartPage() {
               )}
 
               {coupon && (
-                <div className="flex items-center justify-between rounded-xs border border-emerald-500/35 bg-emerald-50 px-3 py-2 text-small text-ink">
+                <div className="flex items-center justify-between rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-small text-emerald-800">
                   <div className="flex items-center gap-1.5 font-medium">
                     <Check className="size-4 text-emerald-700" />
                     <span>
@@ -518,7 +518,7 @@ export function CartPage() {
                     size="icon"
                     onClick={handleRemoveCoupon}
                     aria-label={t('cart.coupon.removeAriaLabel')}
-                    className="size-11 text-ink hover:bg-emerald-100 sm:size-7"
+                    className="size-8 rounded-full text-emerald-800 hover:bg-emerald-100 sm:size-7"
                   >
                     <X className="size-3.5" />
                   </Button>
@@ -529,7 +529,7 @@ export function CartPage() {
             <div className="space-y-3 text-small">
               <div className="flex items-center justify-between text-ink-muted">
                 <span>{t('cart.subtotal')}</span>
-                <span className="font-mono font-medium text-ink">
+                <span className="font-semibold text-ink">
                   <Money amount={subtotal} />
                 </span>
               </div>
@@ -537,22 +537,22 @@ export function CartPage() {
               {coupon && (
                 <div className="flex items-center justify-between text-emerald-700">
                   <span>{t('checkout.summary.discount')}</span>
-                  <span className="font-mono font-medium">
+                  <span className="font-semibold">
                     - <Money amount={discount} />
                   </span>
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-ink-muted">
-                <span>{t('checkout.summary.shipping')}</span>
-                <span className="text-caption italic">
+              <div className="flex items-start justify-between gap-4 text-ink-muted">
+                <span className="shrink-0">{t('checkout.summary.shipping')}</span>
+                <span className="text-right text-caption">
                   {t('cart.shippingNote')}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between border-t border-alabaster-300 pt-3 font-heading text-lg font-semibold text-ink">
+              <div className="flex items-center justify-between border-t border-border-subtle pt-3 font-heading text-lg font-bold text-ink">
                 <span>{t('checkout.summary.total')}</span>
-                <span className="font-mono text-price-lg text-ink">
+                <span className="text-price-lg text-ink">
                   <Money amount={total} />
                 </span>
               </div>

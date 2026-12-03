@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { GrainOverlay } from '../../components/common/GrainOverlay';
 import { Logo } from '../../components/layout/Logo';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -52,26 +51,24 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-lg border border-alabaster-200 bg-alabaster-100 px-4 py-12 sm:px-6">
-      <GrainOverlay />
-
+    <div className="relative flex min-h-[calc(100vh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-4 py-12 sm:px-6">
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="rounded-lg border-alabaster-200 bg-alabaster-50 shadow-3">
+        <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
           <CardHeader className="space-y-2 p-6 pb-2 text-center sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-serif text-3xl font-medium text-ink outline-none sm:text-4xl"
+              className="font-heading text-3xl font-extrabold tracking-tight text-ink outline-none sm:text-4xl"
             >
               {t('auth.forgot.title')}
             </h1>
@@ -81,7 +78,7 @@ export function ForgotPasswordPage() {
           </CardHeader>
           <CardContent className="space-y-4 p-6 pt-4 sm:p-8 sm:pt-4">
             {submitted ? (
-              <Alert className="border-emerald-600/30 bg-emerald-50 text-ink">
+              <Alert className="border-emerald-200 bg-emerald-50 text-ink">
                 <CheckCircle2
                   className="size-4 text-emerald-700"
                   aria-hidden="true"

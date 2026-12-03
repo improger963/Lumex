@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { FieldWrapper } from '../../../components/common/FieldWrapper';
-import { LineAccent } from '../../../components/common/LineAccent';
 import { Money } from '../../../components/common/Money';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardHeader } from '../../../components/ui/card';
@@ -119,7 +118,7 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
           <Lock
             className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
-            strokeWidth={1.5}
+            strokeWidth={1.75}
           />
           <Input
             id="profile-email"
@@ -127,7 +126,7 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
             value={user.email}
             readOnly
             disabled
-            className="bg-alabaster-100 pl-10 text-ink-muted"
+            className="bg-surface-muted pl-10 text-ink-muted"
           />
         </div>
       </FieldWrapper>
@@ -207,15 +206,14 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader className="space-y-2.5 p-6 pb-2 md:p-8 md:pb-2">
+        <CardHeader className="space-y-2 p-6 pb-2 md:p-8 md:pb-2">
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-serif text-2xl font-medium text-ink outline-none sm:text-3xl"
+            className="font-heading text-h3 font-bold tracking-tight text-ink outline-none sm:text-h2"
           >
             {t('account.profile.title')}
           </h1>
-          <LineAccent animate={false} />
         </CardHeader>
         <CardContent className="p-6 pt-4 md:p-8 md:pt-4">
           <ProfileForm user={user} />
@@ -223,50 +221,50 @@ export function ProfilePage() {
       </Card>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
+        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.totalOrders')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-14" />
           ) : (
-            <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
+            <p className="font-heading text-2xl font-bold text-ink tabular-nums">
               {totalOrders}
             </p>
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
+        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.activeOrders')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-14" />
           ) : (
-            <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
+            <p className="font-heading text-2xl font-bold text-ink tabular-nums">
               {activeOrders}
             </p>
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
+        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.totalSpent')}
           </p>
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-24" />
           ) : (
-            <p className="font-mono text-2xl font-semibold text-ink tabular-nums">
+            <p className="font-heading text-2xl font-bold text-ink tabular-nums">
               <Money amount={totalSpent} />
             </p>
           )}
         </div>
 
-        <div className="space-y-1.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-5 shadow-1">
+        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.memberSince')}
           </p>
-          <p className="font-mono text-base font-semibold text-ink tabular-nums">
+          <p className="font-heading text-base font-bold text-ink tabular-nums">
             {memberSince}
           </p>
         </div>
@@ -276,7 +274,7 @@ export function ProfilePage() {
       <Card className="border-status-danger/30">
         <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <h2 className="flex items-center gap-2 font-heading text-base font-semibold text-status-danger">
+            <h2 className="flex items-center gap-2 font-heading text-base font-bold text-status-danger">
               <AlertTriangle className="size-4" aria-hidden="true" />
               <span>{t('accountExtra.deleteAccountTitle')}</span>
             </h2>
@@ -301,7 +299,7 @@ export function ProfilePage() {
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl font-medium text-ink">
+            <DialogTitle className="font-heading text-xl font-bold text-ink">
               {t('accountExtra.deleteAccountTitle')}
             </DialogTitle>
             <DialogDescription>

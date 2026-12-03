@@ -15,6 +15,7 @@ type ActiveFilterChipsProps = {
   lockedBrandSlug?: string;
   onRemove: (
     type:
+      | 'q'
       | 'category'
       | 'brand'
       | 'spec'
@@ -40,7 +41,9 @@ export function ActiveFilterChips({
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
 
+  const trimmedQ = filters.q.trim();
   const hasRemovable =
+    Boolean(trimmedQ) ||
     (!lockedCategorySlug && filters.categories.length > 0) ||
     (!lockedBrandSlug && filters.brands.length > 0) ||
     filters.specKeys.length > 0 ||
@@ -61,6 +64,16 @@ export function ActiveFilterChips({
       className="flex flex-wrap items-center gap-2"
       aria-label={t('catalog.activeFilters')}
     >
+      {trimmedQ && (
+        <button
+          type="button"
+          onClick={() => onRemove('q')}
+          className={chipBtnClass}
+        >
+          <span>{t('catalog.searchChip', { q: trimmedQ })}</span>
+          <X className="size-3.5 text-ink-muted" />
+        </button>
+      )}
       {lockedCategorySlug && (
         <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 text-caption font-semibold text-emerald-800">
           <Lock className="size-3" />

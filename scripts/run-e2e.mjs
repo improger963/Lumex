@@ -114,8 +114,8 @@ async function run() {
     await searchInput.fill('Bosch');
     await page.locator('header a[href^="/product/"]').first().waitFor({ state: 'visible', timeout: 8000 });
     await searchInput.press('Enter');
-    await page.waitForURL(/\/search\?q=Bosch/i);
-    await assertNoHorizontalOverflow(page, 'desktop /search');
+    await page.waitForURL(/\/catalog\?q=Bosch/i);
+    await assertNoHorizontalOverflow(page, 'desktop /catalog?q=Bosch');
 
     // 2. Catalog -> Product -> Cart -> COD Checkout -> Order Confirmation -> Invoice -> Track Order
     await page.goto(`${BASE_URL}/catalog`, { waitUntil: 'networkidle' });

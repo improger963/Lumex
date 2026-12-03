@@ -68,8 +68,11 @@ export function HomeBelowFold() {
   });
   const brandsQuery = useBrands();
 
-  const categories = (categoriesQuery.data ?? []).slice(0, 8);
   const allCategories = categoriesQuery.data ?? [];
+  const categories = useMemo(
+    () => allCategories.filter((c) => !c.parentId).slice(0, 8),
+    [allCategories],
+  );
   const brands = brandsQuery.data ?? [];
   const brandsById: Record<string, Brand> = {};
   for (const b of brands) {
@@ -119,7 +122,7 @@ export function HomeBelowFold() {
   const handleBannerSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = bannerQuery.trim();
-    navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : '/search');
+    navigate(trimmed ? `/catalog?q=${encodeURIComponent(trimmed)}` : '/catalog');
   };
 
   const handleStripMouseDown = (e: MouseEvent<HTMLDivElement>) => {
@@ -150,9 +153,9 @@ export function HomeBelowFold() {
 
   return (
     <>
-      {/* 2. Categories Grid (20px rounded tiles: image + name + count + hover lift) */}
+      {/* 2. Category Tiles Grid (direct link to /catalog?category=...) */}
       <Section id="home-categories" className="scroll-mt-24 bg-bg-page">
-        <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
             eyebrow={t('home.categories.eyebrow')}
             title={t('home.categories.title')}
@@ -162,7 +165,7 @@ export function HomeBelowFold() {
             to="/catalog"
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-all hover:border-border-strong hover:bg-surface-muted whitespace-nowrap"
           >
-            <span>{t('common.viewAll')}</span>
+            <span>{t('nav.allProducts')}</span>
             <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
           </Link>
         </div>
@@ -182,7 +185,7 @@ export function HomeBelowFold() {
             ))}
           </div>
         ) : (
-          <StaggerList className="grid grid-cols-2 gap-5 sm:grid-cols-4">
+          <StaggerList className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
             {categories.map((cat) => {
               const catName = getLocalized(cat.name, lang);
               const studioSrc = getCategoryStudioImage(cat.slug);
@@ -190,13 +193,14 @@ export function HomeBelowFold() {
               return (
                 <StaggerItem key={cat.id}>
                   <Link
-                    to={`/category/${cat.slug}`}
+                    to={`/catalog?category=${cat.slug}`}
                     className="group/cat flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-muted">
                       <LumexImage
                         src={studioSrc}
                         alt={catName}
+                        priority
                         width={600}
                         height={450}
                         className="h-full w-full"
@@ -226,9 +230,9 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 3. Featured Products with Segmented Tabs (New / Popular / Discounts) */}
+      {/* 3. Featured Products Vitrine (8 items with New / Popular / Discounts tabs) */}
       <Section className="border-t border-border-subtle bg-surface">
-        <div className="mb-10 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <EditorialHeader
             eyebrow={t('home.featured.eyebrow')}
             title={t('home.featured.title')}
@@ -274,7 +278,7 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 4. Brands Logo Pills Strip */}
+      {/* 4. Brands Strip */}
       <Section className="border-t border-border-subtle bg-bg-page">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <EditorialHeader
@@ -326,9 +330,9 @@ export function HomeBelowFold() {
         )}
       </Section>
 
-      {/* 5. 4-Up Benefits Grid (icon in emerald-50 circle) */}
+      {/* 5. 4-Up Benefits Grid */}
       <Section className="border-t border-border-subtle bg-surface">
-        <div className="mb-10">
+        <div className="mb-8">
           <EditorialHeader
             eyebrow={t('home.why.eyebrow')}
             title={t('home.why.title')}
@@ -365,9 +369,9 @@ export function HomeBelowFold() {
         </Section>
       )}
 
-      {/* 6. ONE Dark Obsidian-900 28px Rounded CTA Band */}
-      <Section className="bg-bg-page py-12 md:py-16">
-        <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-8 text-white shadow-3 sm:p-12 lg:p-16">
+      {/* 6. ONE Dark Obsidian-900 28px Rounded CTA Band + Closing Full Catalog CTA */}
+      <Section className="space-y-8 bg-bg-page py-12 md:py-14">
+        <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-8 text-white shadow-3 sm:p-12 lg:p-14">
           <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
             <div className="max-w-xl space-y-3.5">
               <span className="inline-flex items-center gap-2 rounded-full border border-obsidian-700 bg-obsidian-800 px-3.5 py-1 text-xs font-semibold text-emerald-500">
@@ -408,6 +412,22 @@ export function HomeBelowFold() {
               </Button>
             </form>
           </div>
+        </div>
+
+        {/* Dedicated Closing "View Full Catalog ->" Banner */}
+        <div className="flex flex-col items-start justify-between gap-4 rounded-card border border-border-subtle bg-surface p-6 shadow-1 sm:flex-row sm:items-center sm:px-8">
+          <p className="max-w-xl text-body font-medium text-ink-muted">
+            {t('home.vitrine.viewFullCatalogDesc')}
+          </p>
+          <Button
+            size="lg"
+            nativeButton={false}
+            render={<Link to="/catalog" />}
+            className="shrink-0 px-7 font-semibold"
+          >
+            <span>{t('home.vitrine.viewFullCatalog')}</span>
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Button>
         </div>
       </Section>
     </>

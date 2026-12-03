@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
+import { ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { newsletterSchema, type NewsletterFormValues } from '../../lib/validation';
@@ -46,6 +47,7 @@ export function Footer() {
   const address = settings ? getLocalized(settings.address, lang) : t('footer.address');
   const rawPhone = settings?.contactPhone || t('footer.phone');
   const phone = formatPhone(rawPhone);
+  const telHref = `tel:${rawPhone.replace(/[^+\d]/g, '')}`;
   const email = settings?.contactEmail || t('footer.email');
   const hours = settings ? getLocalized(settings.workingHours, lang) : t('footer.hours');
   const paymentLabels = [t('footer.paymentCashShort'), t('footer.paymentTransferShort')];
@@ -115,12 +117,25 @@ export function Footer() {
             </p>
             <ul className="space-y-2.5 text-small">
               <li>
+                <Link to="/" className={linkClass}>
+                  {t('nav.home')}
+                </Link>
+              </li>
+              <li>
                 <Link to="/catalog" className={linkClass}>
                   {t('nav.catalog')}
                 </Link>
               </li>
               <li>
-                <Link to="/brands" className={linkClass}>
+                <Link to="/catalog?discounted=true" className={linkClass}>
+                  {t('home.featured.tabDiscounts')}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/brands"
+                  className="inline-block font-semibold text-white transition-colors hover:text-emerald-500"
+                >
                   {t('nav.brands')}
                 </Link>
               </li>
@@ -134,11 +149,6 @@ export function Footer() {
                   {t('compare.title')}
                 </Link>
               </li>
-              <li>
-                <Link to="/track-order" className={linkClass}>
-                  {t('nav.trackOrder')}
-                </Link>
-              </li>
             </ul>
           </div>
 
@@ -148,8 +158,21 @@ export function Footer() {
             </p>
             <ul className="space-y-2.5 text-small">
               <li>
+                <Link
+                  to="/track-order"
+                  className="inline-block font-semibold text-white transition-colors hover:text-emerald-500"
+                >
+                  {t('nav.trackOrder')}
+                </Link>
+              </li>
+              <li>
                 <Link to="/faq" className={linkClass}>
                   {t('trust.faqTitle')}
+                </Link>
+              </li>
+              <li>
+                <Link to="/account" className={linkClass}>
+                  {t('nav.account')}
                 </Link>
               </li>
               <li>
@@ -180,11 +203,29 @@ export function Footer() {
               {t('footer.contactGroup')}
             </p>
             <ul className="space-y-2.5 text-small text-ink-subtle">
-              <li>{address}</li>
-              <li className="font-semibold text-white tabular-nums">
-                {phone}
+              <li>
+                <Link
+                  to="/contact"
+                  className="inline-flex items-center gap-1.5 font-semibold text-white transition-colors hover:text-emerald-500"
+                >
+                  <span>{t('nav.contact')}</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
               </li>
-              <li>{email}</li>
+              <li>{address}</li>
+              <li>
+                <a
+                  href={telHref}
+                  className="inline-block font-semibold text-white tabular-nums transition-colors hover:text-emerald-500"
+                >
+                  {phone}
+                </a>
+              </li>
+              <li>
+                <a href={`mailto:${email}`} className={linkClass}>
+                  {email}
+                </a>
+              </li>
               <li>{hours}</li>
               <li>
                 <Link to="/contact" className={linkClass}>

@@ -60,7 +60,7 @@ export function CatalogPage() {
           ]}
         />
         <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
+          <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
             LUMEX
           </span>
         </div>

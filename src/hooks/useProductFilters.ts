@@ -274,6 +274,7 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
   const removeFilter = useCallback(
     (
       type:
+        | 'q'
         | 'category'
         | 'brand'
         | 'spec'
@@ -283,6 +284,10 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
         | 'discounted',
       slug?: string,
     ) => {
+      if (type === 'q') {
+        updateParams((next) => next.delete('q'));
+        return;
+      }
       if (type === 'category') {
         if (lockedCategorySlug) return;
         if (slug) {

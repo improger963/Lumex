@@ -25,6 +25,9 @@ export const resources = {
       nav: {
         home: 'Գլխավոր',
         catalog: 'Կատալոգ',
+        allProducts: 'Բոլոր ապրանքները',
+        openCategory: 'Բացել բաժինը',
+        subcategoriesCount: '{{count}} ենթակատեգորիա',
         brands: 'Բրենդեր',
         contact: 'Կոնտակտ',
         searchPlaceholder: 'Որոնել գործիք, բրենդ կամ կոդ...',
@@ -944,6 +947,18 @@ export const resources = {
           trustDelivery: 'Երևան 1–2 օրում',
           trustOriginal: '100% օրիգինալ',
         },
+        banner: {
+          eyebrow: 'LUMEX PRO · Աշխատանքային գործիքների մարկետփլեյս',
+          badge: 'Առաքում Երևանում 1–2 օրում',
+          title: 'Պրոֆեսիոնալ գործիքներ՝ անմիջական առաքմամբ',
+          subtitle:
+            '300+ օրիգինալ սարքավորում առաջատար բրենդերից՝ պաշտոնական երաշխիքով և արագ առաքմամբ ամբողջ Հայաստանում։',
+          cta: 'Բոլոր զեղչերը',
+          ctaSecondary: 'Անցնել կատալոգ',
+          dealTitle: 'Օրվա առաջարկ',
+          dealCta: 'Դիտել ապրանքը',
+          allCategories: 'Բոլոր կատեգորիաները',
+        },
         categories: {
           eyebrow: 'Կատեգորիաներ',
           title: 'Ընտրիր քո ուղղությունը',
@@ -993,6 +1008,11 @@ export const resources = {
           placeholder: 'Որոնել անվանումով, բրենդով կամ կոդով...',
           button: 'Որոնել',
         },
+        vitrine: {
+          viewFullCatalog: 'Դիտել ողջ կատալոգը',
+          viewFullCatalogDesc:
+            'Ավելի քան 300 գործիք և սարքավորում՝ ամբողջական ֆիլտրերով, տեխնիկական բնութագրերով և համեմատությամբ։',
+        },
       },
       catalog: {
         title: 'Կատալոգ',
@@ -1001,6 +1021,7 @@ export const resources = {
           'Շինարարական, էլեկտրական և չափիչ գործիքների ամբողջական կատալոգ LUMEX-ում։',
         resultCount: 'Գտնվել է {{count}} ապրանք',
         activeFilters: 'Ակտիվ ֆիլտրեր',
+        searchChip: 'Որոնում՝ «{{q}}»',
         sort: {
           label: 'Դասավորել',
           featured: 'Առաջարկվող',
@@ -1178,6 +1199,10 @@ export const resources = {
         suggestionsBrands: 'Բրենդեր',
         recentSearches: 'Վերջին որոնումները',
         clearRecent: 'Մաքրել',
+        clearQuery: 'Մաքրել որոնումը',
+        popularCategories: 'Հանրաճանաչ կատեգորիաներ',
+        viewAllResults: 'Տեսնել բոլոր արդյունքները՝ «{{query}}»',
+        noSuggestions: 'Համապատասխան արդյունքներ չկան',
         sortRelevance: 'Ըստ համապատասխանության',
         specFilters: 'Բնութագրեր',
         perPage: 'Էջում՝',
@@ -1406,6 +1431,9 @@ export const resources = {
       nav: {
         home: 'Главная',
         catalog: 'Каталог',
+        allProducts: 'Все товары',
+        openCategory: 'Открыть раздел',
+        subcategoriesCount: '{{count}} подкатегорий',
         brands: 'Бренды',
         contact: 'Контакты',
         searchPlaceholder: 'Поиск инструмента, бренда или артикула...',
@@ -2325,6 +2353,18 @@ export const resources = {
           trustDelivery: 'Ереван за 1–2 дня',
           trustOriginal: '100% оригинал',
         },
+        banner: {
+          eyebrow: 'LUMEX PRO · Маркетплейс инструментов',
+          badge: 'Доставка по Еревану за 1–2 дня',
+          title: 'Профессиональный инструмент с быстрой доставкой',
+          subtitle:
+            '300+ оригинальных моделей от ведущих брендов с официальной гарантией по всей Армении.',
+          cta: 'Все скидки',
+          ctaSecondary: 'Перейти в каталог',
+          dealTitle: 'Предложение дня',
+          dealCta: 'Открыть товар',
+          allCategories: 'Все категории',
+        },
         categories: {
           eyebrow: 'Категории',
           title: 'Выберите направление',
@@ -2374,6 +2414,11 @@ export const resources = {
           placeholder: 'Поиск по названию, бренду или артикулу...',
           button: 'Найти',
         },
+        vitrine: {
+          viewFullCatalog: 'Смотреть весь каталог',
+          viewFullCatalogDesc:
+            'Более 300 инструментов и оборудования с фильтрами, характеристиками и сравнением моделей.',
+        },
       },
       catalog: {
         title: 'Каталог',
@@ -2382,6 +2427,7 @@ export const resources = {
           'Полный каталог строительного, электрического и измерительного инструмента в LUMEX.',
         resultCount: 'Найдено {{count}} товаров',
         activeFilters: 'Активные фильтры',
+        searchChip: 'Поиск: «{{q}}»',
         sort: {
           label: 'Сортировка',
           featured: 'Рекомендуемые',
@@ -2559,6 +2605,10 @@ export const resources = {
         suggestionsBrands: 'Бренды',
         recentSearches: 'Недавние запросы',
         clearRecent: 'Очистить',
+        clearQuery: 'Очистить поиск',
+        popularCategories: 'Популярные категории',
+        viewAllResults: 'Все результаты по запросу «{{query}}»',
+        noSuggestions: 'Ничего не найдено',
         sortRelevance: 'По релевантности',
         specFilters: 'Характеристики',
         perPage: 'На странице:',

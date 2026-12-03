@@ -60,6 +60,18 @@ export function SettingsPage() {
         telegram: '',
       },
       defaultMarkupPercent: 50,
+      communication: {
+        telegram: { enabled: true, username: 'lumex_am' },
+        viber: { enabled: true, number: '+37410554433' },
+        whatsapp: { enabled: true, number: '+37410554433' },
+        defaultGreeting: { hy: '', ru: '' },
+        businessHours: {
+          start: '09:00',
+          end: '19:00',
+          workDays: [1, 2, 3, 4, 5, 6],
+          timezone: 'Asia/Yerevan',
+        },
+      },
     },
   });
 
@@ -111,6 +123,35 @@ export function SettingsPage() {
           telegram: s.socialLinks.telegram ?? '',
         },
         defaultMarkupPercent: s.defaultMarkupPercent ?? 50,
+        communication: {
+          telegram: {
+            enabled: s.communication?.telegram?.enabled ?? true,
+            username: s.communication?.telegram?.username ?? '',
+          },
+          viber: {
+            enabled: s.communication?.viber?.enabled ?? true,
+            number: s.communication?.viber?.number ?? '',
+          },
+          whatsapp: {
+            enabled: s.communication?.whatsapp?.enabled ?? true,
+            number: s.communication?.whatsapp?.number ?? '',
+          },
+          defaultGreeting: {
+            hy: s.communication?.defaultGreeting?.hy ?? '',
+            ru: s.communication?.defaultGreeting?.ru ?? '',
+          },
+          businessHours: {
+            start: s.communication?.businessHours?.start ?? '09:00',
+            end: s.communication?.businessHours?.end ?? '19:00',
+            workDays:
+              s.communication?.businessHours?.workDays &&
+              s.communication.businessHours.workDays.length > 0
+                ? s.communication.businessHours.workDays
+                : [1, 2, 3, 4, 5, 6],
+            timezone:
+              s.communication?.businessHours?.timezone ?? 'Asia/Yerevan',
+          },
+        },
       });
     }
   }, [settingsQuery.data, reset]);
@@ -430,6 +471,201 @@ export function SettingsPage() {
               {...register('socialLinks.telegram')}
             />
           </FieldWrapper>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+        <CardHeader className="border-b border-border-subtle pb-4">
+          <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+            {t('comm.settings.title')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5 pt-5">
+          {/* Messenger channels */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {/* Telegram */}
+            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="comm-tg-enabled" className="font-semibold text-ink">
+                  {t('comm.settings.telegramEnabled')}
+                </Label>
+                <Switch
+                  id="comm-tg-enabled"
+                  data-testid="settings-telegram-enabled"
+                  checked={Boolean(watch('communication.telegram.enabled'))}
+                  onCheckedChange={(val) =>
+                    setValue('communication.telegram.enabled', Boolean(val), {
+                      shouldDirty: true,
+                    })
+                  }
+                />
+              </div>
+              <FieldWrapper
+                htmlFor="comm-tg-username"
+                label={t('comm.settings.telegramUsername')}
+              >
+                <Input
+                  id="comm-tg-username"
+                  data-testid="settings-telegram-username"
+                  placeholder="lumex_am"
+                  {...register('communication.telegram.username')}
+                />
+              </FieldWrapper>
+            </div>
+
+            {/* Viber */}
+            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="comm-viber-enabled" className="font-semibold text-ink">
+                  {t('comm.settings.viberEnabled')}
+                </Label>
+                <Switch
+                  id="comm-viber-enabled"
+                  data-testid="settings-viber-enabled"
+                  checked={Boolean(watch('communication.viber.enabled'))}
+                  onCheckedChange={(val) =>
+                    setValue('communication.viber.enabled', Boolean(val), {
+                      shouldDirty: true,
+                    })
+                  }
+                />
+              </div>
+              <FieldWrapper
+                htmlFor="comm-viber-number"
+                label={t('comm.settings.viberNumber')}
+              >
+                <Input
+                  id="comm-viber-number"
+                  data-testid="settings-viber-number"
+                  placeholder="+37410554433"
+                  className="font-mono"
+                  {...register('communication.viber.number')}
+                />
+              </FieldWrapper>
+            </div>
+
+            {/* WhatsApp */}
+            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="comm-wa-enabled" className="font-semibold text-ink">
+                  {t('comm.settings.whatsappEnabled')}
+                </Label>
+                <Switch
+                  id="comm-wa-enabled"
+                  data-testid="settings-whatsapp-enabled"
+                  checked={Boolean(watch('communication.whatsapp.enabled'))}
+                  onCheckedChange={(val) =>
+                    setValue('communication.whatsapp.enabled', Boolean(val), {
+                      shouldDirty: true,
+                    })
+                  }
+                />
+              </div>
+              <FieldWrapper
+                htmlFor="comm-wa-number"
+                label={t('comm.settings.whatsappNumber')}
+              >
+                <Input
+                  id="comm-wa-number"
+                  data-testid="settings-whatsapp-number"
+                  placeholder="+37410554433"
+                  className="font-mono"
+                  {...register('communication.whatsapp.number')}
+                />
+              </FieldWrapper>
+            </div>
+          </div>
+
+          <BilingualInput
+            idPrefix="comm-greeting"
+            labelHy={t('comm.settings.greetingHy')}
+            labelRu={t('comm.settings.greetingRu')}
+            registerHy={register('communication.defaultGreeting.hy')}
+            registerRu={register('communication.defaultGreeting.ru')}
+          />
+
+          {/* Working hours */}
+          <div className="grid grid-cols-1 gap-4 border-t border-border-subtle pt-4 sm:grid-cols-3">
+            <FieldWrapper
+              htmlFor="comm-hours-start"
+              label={t('comm.settings.hoursStart')}
+              error={
+                errors.communication?.businessHours?.start?.message
+                  ? t(errors.communication.businessHours.start.message)
+                  : undefined
+              }
+            >
+              <Input
+                id="comm-hours-start"
+                placeholder="09:00"
+                className="font-mono"
+                {...register('communication.businessHours.start')}
+              />
+            </FieldWrapper>
+            <FieldWrapper
+              htmlFor="comm-hours-end"
+              label={t('comm.settings.hoursEnd')}
+              error={
+                errors.communication?.businessHours?.end?.message
+                  ? t(errors.communication.businessHours.end.message)
+                  : undefined
+              }
+            >
+              <Input
+                id="comm-hours-end"
+                placeholder="19:00"
+                className="font-mono"
+                {...register('communication.businessHours.end')}
+              />
+            </FieldWrapper>
+            <FieldWrapper
+              htmlFor="comm-timezone"
+              label={t('comm.settings.timezone')}
+            >
+              <Input
+                id="comm-timezone"
+                placeholder="Asia/Yerevan"
+                className="font-mono"
+                {...register('communication.businessHours.timezone')}
+              />
+            </FieldWrapper>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-caption text-ink-muted">
+              {t('comm.settings.workDays')}
+            </Label>
+            <div className="flex flex-wrap gap-2">
+              {[1, 2, 3, 4, 5, 6, 0].map((dayNum) => {
+                const days = watch('communication.businessHours.workDays') ?? [
+                  1, 2, 3, 4, 5, 6,
+                ];
+                const checked = days.includes(dayNum);
+                const toggleDay = (nextVal: boolean) => {
+                  const set = new Set<number>(days);
+                  if (nextVal) set.add(dayNum);
+                  else if (set.size > 1) set.delete(dayNum);
+                  setValue(
+                    'communication.businessHours.workDays',
+                    Array.from(set),
+                    { shouldDirty: true },
+                  );
+                };
+                return (
+                  <label
+                    key={dayNum}
+                    className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-3 py-1.5 text-caption font-medium text-ink"
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={(v) => toggleDay(Boolean(v))}
+                    />
+                    <span>{t(`comm.settings.days.d${dayNum}`)}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
         </CardContent>
       </Card>
 

@@ -26,6 +26,7 @@ import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
 import { StockBadge } from '../../components/common/StockBadge';
+import { MessengerLinks } from '../../components/communication/MessengerLinks';
 import { ProductGallery } from '../../components/product/ProductGallery';
 import { ProductGrid } from '../../components/product/ProductGrid';
 import { QuickOrderModal } from '../../components/product/QuickOrderModal';
@@ -46,6 +47,10 @@ import {
 } from '../../hooks/useCommerce';
 import { useProduct, useRelatedProducts } from '../../hooks/useProduct';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import {
+  getWebPushPermission,
+  requestWebPushPermission,
+} from '../../lib/notifications';
 import { resolveProductPricing } from '../../lib/pricing';
 import {
   buildBreadcrumbJsonLd,
@@ -86,7 +91,11 @@ export function ProductPage() {
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
   const [bundleCheckedIds, setBundleCheckedIds] = useState<string[]>([]);
   const [backInStockSubmitted, setBackInStockSubmitted] = useState(false);
+  const [pushPermission, setPushPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() => getWebPushPermission());
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const setContactContext = useUiStore((s) => s.setContactContext);
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
@@ -188,6 +197,23 @@ export function ProductPage() {
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
   const canonical = product ? `${origin}/product/${product.slug}` : null;
+
+  useEffect(() => {
+    if (!product) {
+      setContactContext({ type: 'generic' });
+      return;
+    }
+    const skuText = `${product.sku}${selectedVariant?.skuSuffix ?? ''}`;
+    setContactContext({
+      type: 'product',
+      productName,
+      sku: skuText,
+      url: canonical ?? undefined,
+    });
+    return () => {
+      setContactContext({ type: 'generic' });
+    };
+  }, [product, selectedVariant?.skuSuffix, productName, canonical, setContactContext]);
 
   const jsonLd = useMemo(() => {
     if (!product || !canonical) return undefined;
@@ -399,10 +425,16 @@ export function ProductPage() {
         phone: values.phone || undefined,
       });
       setBackInStockSubmitted(true);
+      setPushPermission(getWebPushPermission());
       toast.success(t('productExtra.notifyMeSuccess'));
     } catch {
       toast.error(t('common.errorDescription'));
     }
+  };
+
+  const handleEnableWebPush = async () => {
+    const res = await requestWebPushPermission();
+    setPushPermission(res);
   };
 
   const handleReviewSubmit = async (values: ReviewFormValues) => {
@@ -574,9 +606,48 @@ export function ProductPage() {
                     </div>
                   </div>
                   {backInStockSubmitted ? (
-                    <div className="flex items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-caption font-medium text-emerald-800">
-                      <CheckCircle2 className="size-4 shrink-0" />
-                      <span>{t('productExtra.notifyMeSuccess')}</span>
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-caption font-medium text-emerald-800">
+                        <CheckCircle2 className="size-4 shrink-0" />
+                        <span>{t('productExtra.notifyMeSuccess')}</span>
+                      </div>
+                      <div
+                        data-testid="web-push-optin-card"
+                        className="space-y-2 rounded-control border border-border-subtle bg-surface p-3"
+                      >
+                        <p className="text-caption font-semibold text-ink">
+                          {t('comm.push.promptTitle')}
+                        </p>
+                        {pushPermission === 'granted' ? (
+                          <p className="text-caption font-medium text-emerald-700">
+                            {t('comm.push.enabledBadge')}
+                          </p>
+                        ) : pushPermission === 'denied' ? (
+                          <p className="text-caption text-ink-muted">
+                            {t('comm.push.deniedNotice')}
+                          </p>
+                        ) : pushPermission === 'unsupported' ? (
+                          <p className="text-caption text-ink-muted">
+                            {t('comm.push.unsupportedNotice')}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="text-caption text-ink-muted">
+                              {t('comm.push.promptDesc')}
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              data-testid="web-push-enable-btn"
+                              onClick={() => void handleEnableWebPush()}
+                            >
+                              <Bell className="size-4" aria-hidden="true" />
+                              <span>{t('comm.push.enableBtn')}</span>
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <form
@@ -699,6 +770,21 @@ export function ProductPage() {
                   <Share2 className="size-4" aria-hidden="true" />
                   <span>{t('productExtra.share')}</span>
                 </Button>
+              </div>
+
+              {/* Ask about this product via messengers */}
+              <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3.5">
+                <MessengerLinks
+                  context={{
+                    type: 'product',
+                    productName,
+                    sku: displaySku,
+                    url: canonical ?? undefined,
+                  }}
+                  title={t('comm.messengers.askProductTitle')}
+                  showCallUs={false}
+                  variant="compact"
+                />
               </div>
 
               {/* Key Specs Ledger */}

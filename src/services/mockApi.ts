@@ -10,11 +10,17 @@ import {
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
+import { broadcastCommEvent } from '../lib/notifications';
 import { scoreProductRelevance } from '../lib/search';
 import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
 import { getDb } from './db';
+import {
+  emitOrderOutboxAndNotification,
+  enqueueOutboxNotifications,
+  processBackInStockRestock,
+} from './mockApiCommunication';
 import {
   buildStockMovementEntry,
   CANCEL_WINDOW_MS,
@@ -52,6 +58,7 @@ import {
   type CreateOrderPayload,
   type DiscountStatus,
   type GetProductsParams,
+  type NotificationTemplateKey,
   type Order,
   type OrderItem,
   type OrderStatus,
@@ -613,6 +620,7 @@ export async function createOrder(
     );
   }
   await tx.done;
+  await emitOrderOutboxAndNotification(db, order, 'order_new');
 
   return order;
 }
@@ -875,11 +883,22 @@ export async function requestPasswordReset(
   email: string,
 ): Promise<{ ok: true }> {
   await simulateNetwork(false);
+  const cleanEmail = email.trim().toLowerCase();
+  const db = await getDb();
+  const existingUser = await db.getFromIndex('users', 'by-email', cleanEmail);
+  if (existingUser) {
+    await enqueueOutboxNotifications(db, {
+      templateKey: 'password_reset',
+      userId: existingUser.id,
+      email: existingUser.email,
+      phone: existingUser.phone,
+      relatedEntityType: 'user',
+      relatedEntityId: existingUser.id,
+      vars: { customerName: existingUser.name },
+    });
+  }
   if (import.meta.env.DEV) {
-    console.info(
-      '[mock] password reset requested for',
-      email.trim().toLowerCase(),
-    );
+    console.info('[mock] password reset requested for', cleanEmail);
   }
   return { ok: true };
 }
@@ -973,14 +992,17 @@ export async function cancelMyOrder(id: string): Promise<Order> {
 
   const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   await tx.objectStore('orders').put(updatedOrder);
+  const restoredProducts: { prev: Product; next: Product }[] = [];
   for (const item of order.items) {
     const product = await tx.objectStore('products').get(item.productId);
     if (product) {
       const nextStock = product.stock + item.qty;
-      await tx.objectStore('products').put({
+      const nextProduct: Product = {
         ...product,
         stock: nextStock,
-      });
+      };
+      await tx.objectStore('products').put(nextProduct);
+      restoredProducts.push({ prev: product, next: nextProduct });
       await tx.objectStore('stockMovements').put(
         buildStockMovementEntry({
           product,
@@ -997,6 +1019,14 @@ export async function cancelMyOrder(id: string): Promise<Order> {
     }
   }
   await tx.done;
+
+  await emitOrderOutboxAndNotification(db, updatedOrder, 'order_cancelled');
+  if (updatedOrder.paymentStatus === 'refunded' && order.paymentStatus === 'paid') {
+    await emitOrderOutboxAndNotification(db, updatedOrder, 'payment_refunded');
+  }
+  for (const { prev, next } of restoredProducts) {
+    await processBackInStockRestock(db, next, prev.stock, next.stock);
+  }
 
   return updatedOrder;
 }
@@ -1203,6 +1233,7 @@ export async function adminUpdateSettings(
       freeShippingThreshold: next.freeShippingThreshold,
     },
   });
+  broadcastCommEvent({ type: 'SETTINGS_UPDATED' });
   return next;
 }
 
@@ -1676,6 +1707,7 @@ export async function adminUpdateProduct(
     before: { price: existing.price, stock: existing.stock, active: existing.active },
     after: { price: updated.price, stock: updated.stock, active: updated.active },
   });
+  await processBackInStockRestock(db, updated, existing.stock, updated.stock, user);
   const promoRules = await db.getAll('promoRules');
   return toAdminProduct(updated, Date.now(), promoRules);
 }
@@ -2396,14 +2428,17 @@ export async function adminUpdateOrderStatus(
     };
     const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
     await tx.objectStore('orders').put(updatedOrder);
+    const restoredProducts: { prev: Product; next: Product }[] = [];
     for (const item of order.items) {
       const product = await tx.objectStore('products').get(item.productId);
       if (product) {
         const nextStock = product.stock + item.qty;
-        await tx.objectStore('products').put({
+        const nextProduct: Product = {
           ...product,
           stock: nextStock,
-        });
+        };
+        await tx.objectStore('products').put(nextProduct);
+        restoredProducts.push({ prev: product, next: nextProduct });
         await tx.objectStore('stockMovements').put(
           buildStockMovementEntry({
             product,
@@ -2429,6 +2464,19 @@ export async function adminUpdateOrderStatus(
       before: { status: order.status },
       after: { status },
     });
+    if (order.status !== status) {
+      await emitOrderOutboxAndNotification(
+        db,
+        updatedOrder,
+        `order_${status}` as NotificationTemplateKey,
+      );
+    }
+    if (updatedOrder.paymentStatus === 'refunded' && order.paymentStatus === 'paid') {
+      await emitOrderOutboxAndNotification(db, updatedOrder, 'payment_refunded');
+    }
+    for (const { prev, next } of restoredProducts) {
+      await processBackInStockRestock(db, next, prev.stock, next.stock, user);
+    }
     return updatedOrder;
   }
 
@@ -2448,6 +2496,13 @@ export async function adminUpdateOrderStatus(
     before: { status: order.status },
     after: { status },
   });
+  if (order.status !== status) {
+    await emitOrderOutboxAndNotification(
+      db,
+      updated,
+      `order_${status}` as NotificationTemplateKey,
+    );
+  }
   return updated;
 }
 
@@ -2509,14 +2564,17 @@ export async function adminCancelOrder(id: string): Promise<Order> {
 
   const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   await tx.objectStore('orders').put(updatedOrder);
+  const restoredProducts: { prev: Product; next: Product }[] = [];
   for (const item of order.items) {
     const product = await tx.objectStore('products').get(item.productId);
     if (product) {
       const nextStock = product.stock + item.qty;
-      await tx.objectStore('products').put({
+      const nextProduct: Product = {
         ...product,
         stock: nextStock,
-      });
+      };
+      await tx.objectStore('products').put(nextProduct);
+      restoredProducts.push({ prev: product, next: nextProduct });
       await tx.objectStore('stockMovements').put(
         buildStockMovementEntry({
           product,
@@ -2543,6 +2601,14 @@ export async function adminCancelOrder(id: string): Promise<Order> {
     before: { status: order.status },
     after: { status: 'cancelled' },
   });
+
+  await emitOrderOutboxAndNotification(db, updatedOrder, 'order_cancelled');
+  if (updatedOrder.paymentStatus === 'refunded' && order.paymentStatus === 'paid') {
+    await emitOrderOutboxAndNotification(db, updatedOrder, 'payment_refunded');
+  }
+  for (const { prev, next } of restoredProducts) {
+    await processBackInStockRestock(db, next, prev.stock, next.stock, user);
+  }
 
   return updatedOrder;
 }
@@ -2574,23 +2640,27 @@ export async function adminBulkUpdateOrderStatus(
   const nowIso = new Date().toISOString();
   const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   const updated: Order[] = [];
+  const changedOrders: Order[] = [];
+  const refundedOrders: Order[] = [];
+  const restoredProducts: { prev: Product; next: Product }[] = [];
+
   for (const order of orders) {
     const shouldRestore =
       (status === 'cancelled' || status === 'returned') &&
       order.status !== 'cancelled' &&
       order.status !== 'returned';
 
-    const historyEntry =
-      order.status !== status
-        ? [
-            {
-              status,
-              changedAt: nowIso,
-              changedBy: user.name,
-              changedByRole: user.role,
-            },
-          ]
-        : [];
+    const statusChanged = order.status !== status;
+    const historyEntry = statusChanged
+      ? [
+          {
+            status,
+            changedAt: nowIso,
+            changedBy: user.name,
+            changedByRole: user.role,
+          },
+        ]
+      : [];
 
     if (shouldRestore) {
       const actionLabel = status === 'returned' ? 'Returned' : 'Cancelled';
@@ -2607,10 +2677,12 @@ export async function adminBulkUpdateOrderStatus(
         const product = await tx.objectStore('products').get(item.productId);
         if (product) {
           const nextStock = product.stock + item.qty;
-          await tx.objectStore('products').put({
+          const nextProduct: Product = {
             ...product,
             stock: nextStock,
-          });
+          };
+          await tx.objectStore('products').put(nextProduct);
+          restoredProducts.push({ prev: product, next: nextProduct });
           await tx.objectStore('stockMovements').put(
             buildStockMovementEntry({
               product,
@@ -2627,6 +2699,10 @@ export async function adminBulkUpdateOrderStatus(
         }
       }
       updated.push(next);
+      if (statusChanged) changedOrders.push(next);
+      if (next.paymentStatus === 'refunded' && order.paymentStatus === 'paid') {
+        refundedOrders.push(next);
+      }
     } else {
       const next: Order = {
         ...order,
@@ -2635,6 +2711,7 @@ export async function adminBulkUpdateOrderStatus(
       };
       await tx.objectStore('orders').put(next);
       updated.push(next);
+      if (statusChanged) changedOrders.push(next);
     }
   }
   await tx.done;
@@ -2646,6 +2723,21 @@ export async function adminBulkUpdateOrderStatus(
     entityId: ids.join(','),
     summary: `Bulk updated ${updated.length} orders -> ${status}`,
   });
+
+  for (const ord of changedOrders) {
+    await emitOrderOutboxAndNotification(
+      db,
+      ord,
+      `order_${status}` as NotificationTemplateKey,
+    );
+  }
+  for (const ord of refundedOrders) {
+    await emitOrderOutboxAndNotification(db, ord, 'payment_refunded');
+  }
+  for (const { prev, next } of restoredProducts) {
+    await processBackInStockRestock(db, next, prev.stock, next.stock, user);
+  }
+
   return updated;
 }
 
@@ -3105,3 +3197,4 @@ export async function adminGetStats(
 }
 
 export * from './mockApiExtensions';
+export * from './mockApiCommunication';

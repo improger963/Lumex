@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { KeyRound, LogOut, MapPin, ShoppingBag, User } from 'lucide-react';
+import { Bell, KeyRound, LogOut, MapPin, ShoppingBag, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '../../../components/common/Breadcrumbs';
 import { PageLoader } from '../../../components/common/PageLoader';
@@ -45,6 +45,12 @@ export function AccountLayout() {
       to: '/account/addresses',
       label: t('account.sidebar.addresses'),
       icon: MapPin,
+      end: false,
+    },
+    {
+      to: '/account/notifications',
+      label: t('account.sidebar.notifications'),
+      icon: Bell,
       end: false,
     },
     {

@@ -42,6 +42,8 @@ export function AdminLayout() {
     if (pathname.startsWith('/admin/orders/')) return t('admin.orderDetail');
     if (pathname.startsWith('/admin/orders')) return t('admin.sidebar.orders');
     if (pathname.startsWith('/admin/moderation')) return t('adminExtra.moderationTitle');
+    if (pathname.startsWith('/admin/chats')) return t('admin.sidebar.chats');
+    if (pathname.startsWith('/admin/outbox')) return t('admin.sidebar.outbox');
     if (pathname.startsWith('/admin/discounts')) return t('admin.sidebar.discounts');
     if (pathname.startsWith('/admin/promo-rules')) return t('adminExtra.promoRulesTitle');
     if (pathname.startsWith('/admin/coupons')) return t('admin.sidebar.coupons');

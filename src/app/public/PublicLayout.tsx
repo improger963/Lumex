@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { WifiOff } from 'lucide-react';
 import { PageLoader } from '../../components/common/PageLoader';
 import { PageTransition } from '../../components/common/PageTransition';
+import { FloatingContactWidget } from '../../components/communication/FloatingContactWidget';
 import { Footer } from '../../components/layout/Footer';
 import { Header } from '../../components/layout/Header';
 import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
 import { CartDrawer } from '../../components/cart/CartDrawer';
 import { Button } from '../../components/ui/button';
+import { useCommunicationSync } from '../../hooks/useCommunication';
 import { cn } from '../../lib/utils';
 
 const COOKIE_CONSENT_KEY = 'lumex_cookie_consent';
@@ -22,6 +24,8 @@ export function PublicLayout() {
     location.pathname === '/register' ||
     location.pathname === '/forgot-password';
 
+  useCommunicationSync();
+
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
@@ -29,6 +33,9 @@ export function PublicLayout() {
     if (typeof window === 'undefined') return true;
     return Boolean(window.localStorage.getItem(COOKIE_CONSENT_KEY));
   });
+  const [cookieBannerEl, setCookieBannerEl] = useState<HTMLDivElement | null>(
+    null,
+  );
 
   useEffect(() => {
     const goOnline = () => setIsOffline(false);
@@ -46,6 +53,7 @@ export function PublicLayout() {
       window.localStorage.setItem(COOKIE_CONSENT_KEY, 'accepted');
     }
     setCookieAccepted(true);
+    setCookieBannerEl(null);
   };
 
   return (
@@ -83,9 +91,13 @@ export function PublicLayout() {
       </main>
       <Footer />
       <MobileBottomNav />
+      <FloatingContactWidget
+        cookieBannerEl={cookieAccepted ? null : cookieBannerEl}
+      />
 
       {!cookieAccepted && (
         <div
+          ref={setCookieBannerEl}
           role="region"
           aria-label={t('trust.cookieDetails')}
           className="no-print fixed right-4 bottom-[74px] left-4 z-30 mx-auto flex max-w-2xl flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 text-ink shadow-3 sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:z-50"
@@ -112,3 +124,4 @@ export function PublicLayout() {
     </div>
   );
 }
+

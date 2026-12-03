@@ -67,6 +67,9 @@ export function useAdminUpdateProduct() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['product'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
     },
   });
 }
@@ -237,6 +240,9 @@ export function useAdminBulkUpdateProducts() {
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['product'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
     },
   });
 }
@@ -250,6 +256,9 @@ export function useAdminImportProductsCsv() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
     },
   });
 }
@@ -274,6 +283,9 @@ export function useAdminAdjustStock() {
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['product'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
     },
   });
 }

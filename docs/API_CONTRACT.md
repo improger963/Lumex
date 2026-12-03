@@ -1,12 +1,12 @@
 # LUMEX API Contract & Functional Specification v2
 
-All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), currently backed by IndexedDB (`src/services/db.ts` schema v5, `src/services/seed.ts` seed v9) via `src/services/mockApi.ts` and `src/services/mockApiExtensions.ts`.
+All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), currently backed by IndexedDB (`src/services/db.ts` schema v6, `src/services/seed.ts` seed v10) via `src/services/mockApi.ts`, `src/services/mockApiExtensions.ts`, and `src/services/mockApiCommunication.ts`.
 
 ---
 
 ## 1. IndexedDB Schema & Non-Destructive Seeding
 
-- **Database**: `lumex-db` (`DB_VERSION = 5`, `SEED_VERSION = 9`)
+- **Database**: `lumex_db` (`DB_VERSION = 6`, `SEED_VERSION = 10`)
 - **Object Stores**:
   - `products` (`keyPath: 'id'`, indexes: `by-slug`, `by-category`, `by-brand`, `by-active`, `by-internalCode`)
   - `categories` (`keyPath: 'id'`, indexes: `by-slug`, `by-parent`)
@@ -22,9 +22,15 @@ All frontend hooks and components consume a single API boundary (`api` exported 
   - `stockMovements` (`keyPath: 'id'`, indexes: `by-product`, `by-created`)
   - `promoRules` (`keyPath: 'id'`, index: `by-active`)
   - `auditLogs` (`keyPath: 'id'`, indexes: `by-actor`, `by-entity`, `by-created`)
-  - `backInStock` (`keyPath: 'id'`, index: `by-product`)
-  - `callbacks` (`keyPath: 'id'`, index: `by-status`)
-  - `newsletter` (`keyPath: 'id'`, index: `by-email`)
+  - `backInStock` (`keyPath: 'id'`, indexes: `by-product`, `by-email`)
+  - `callbacks` (`keyPath: 'id'`, indexes: `by-status`, `by-created`)
+  - `newsletter` (`keyPath: 'email'`)
+  - `outbox` (`keyPath: 'id'`, indexes: `by-created`, `by-channel`, `by-status`, `by-template`, `by-user`, `by-recipient`)
+  - `notificationTemplates` (`keyPath: 'key'`)
+  - `notificationPreferences` (`keyPath: 'id'`, indexes: `by-user`, `by-email`, `by-phone`)
+  - `inAppNotifications` (`keyPath: 'id'`, indexes: `by-created`, `by-user`, `by-email`, `by-visitor`)
+  - `chatConversations` (`keyPath: 'id'`, indexes: `by-visitor`, `by-status`, `by-updated`)
+  - `chatMessages` (`keyPath: 'id'`, indexes: `by-conversation`, `by-created`)
   - `meta` (`keyPath: 'key'`)
 - **Pagination Cap**: `MAX_PAGE_SIZE = 1000` (clamped cleanly in `paginate()`).
 - **Order IDs**: Monotonic collision-safe `ORD-#####` counter stored in `meta.nextOrderNumber`.
@@ -37,9 +43,10 @@ All frontend hooks and components consume a single API boundary (`api` exported 
 - **RBAC Enforcement**:
   - `requireSession()` verifies valid non-expired token + non-blocked user (`401 UNAUTHORIZED`, `403 USER_BLOCKED`).
   - `requireAuthorizedSession(allowed)` enforces exact role membership (`403 FORBIDDEN`).
-  - `manager` can manage catalog, orders, inventory, discounts, promo rules, and moderation, while **admin-only** endpoints reject `manager` with `403 FORBIDDEN`:
+  - `manager` can manage catalog, orders, inventory, discounts, promo rules, moderation, outbox viewing/resending, and live chat support, while **admin-only** endpoints reject `manager` with `403 FORBIDDEN`:
     - `adminGetUsers`, `adminGetUserOrderCounts`, `adminGetUserOrderStats`, `adminUpdateUserRole`, `adminToggleUserBlock`, `adminDeleteUser`
     - `adminUpdateSettings`
+    - `adminUpdateNotificationTemplate`
     - `adminGetAuditLogs`
     - `adminExportDatabase`, `adminImportDatabase`
 - **Common Error Codes (`ApiError`)**:
@@ -107,4 +114,33 @@ All frontend hooks and components consume a single API boundary (`api` exported 
 - **Inventory & Pricing**: `adminAdjustStock`, `adminGetStockMovements`, `adminUpdateLowStockThreshold`, `adminGetDiscounts`, `adminBulkToggleDiscount`, `adminBulkDeleteDiscount`, `adminCreatePromoRule`, `adminUpdatePromoRule`, `adminDeletePromoRule`, `adminGetCoupons`, `adminGetCouponUsage`, `adminCreateCoupon`, `adminUpdateCoupon`, `adminDeleteCoupon`
 - **Moderation**: `adminGetReviews`, `adminModerateReview`, `adminGetBackInStock`, `adminMarkBackInStockNotified`, `adminGetCallbacks`, `adminHandleCallback`, `adminGetNewsletterSubscribers`
 - **Analytics**: `adminGetStats({ days?: number })` — Supports `7`, `30`, `90` day periods, returns KPI revenue, AOV, low-stock count, moderation pending counts, daily revenue series, `topProducts`, and `recentPendingOrders`.
-- **Admin-Only Governance**: `adminGetUsers`, `adminGetUserOrderCounts`, `adminGetUserOrderStats`, `adminUpdateUserRole`, `adminToggleUserBlock`, `adminDeleteUser`, `adminUpdateSettings`, `adminGetAuditLogs`, `adminExportDatabase`, `adminImportDatabase`.
+- **Admin-Only Governance**: `adminGetUsers`, `adminGetUserOrderCounts`, `adminGetUserOrderStats`, `adminUpdateUserRole`, `adminToggleUserBlock`, `adminDeleteUser`, `adminUpdateSettings`, `adminUpdateNotificationTemplate`, `adminGetAuditLogs`, `adminExportDatabase`, `adminImportDatabase`.
+
+### F. Communication Pack (Notifications, Outbox, Live Chat, Messengers)
+- **Customer Preferences & History (`customer+`)**:
+  - `api.getMyNotificationPreferences(): Promise<NotificationPreferences>`
+  - `api.updateMyNotificationPreferences(payload: UpdateNotificationPreferencesPayload): Promise<NotificationPreferences>`
+  - `api.getMyMessageHistory(): Promise<OutboxMessage[]>`
+- **In-App Notification Center (`guest / visitor / customer`)**:
+  - `api.getInAppNotifications(params?: { email?: string; visitorId?: string }): Promise<InAppNotification[]>`
+  - `api.markInAppNotificationRead(id: string, params?: { email?: string; visitorId?: string }): Promise<InAppNotification>`
+  - `api.markAllInAppNotificationsRead(params?: { email?: string; visitorId?: string }): Promise<{ ok: true; count: number }>`
+- **Live Chat (`visitor / guest` & `admin / manager`)**:
+  - `api.getVisitorChatConversation(visitorId: string): Promise<{ conversation: ChatConversation | null; messages: ChatMessage[]; withinWorkingHours: boolean }>`
+  - `api.startOrUpdateVisitorChat({ visitorId, name, contact, locale? })`
+  - `api.sendVisitorChatMessage({ visitorId, name?, contact?, text, locale? })` — Enforces plain-text 2000 char limit, 10 msgs/min rate limit (`429 RATE_LIMITED`), working-hours auto-reply, and cross-tab `BroadcastChannel` sync.
+  - `api.markVisitorChatRead(visitorId: string): Promise<void>`
+  - `api.adminGetChatConversations(params?: AdminChatsParams): Promise<ChatConversation[]>`
+  - `api.adminGetChatMessages(conversationId: string): Promise<{ conversation: ChatConversation; messages: ChatMessage[] }>`
+  - `api.adminReplyChatMessage(conversationId: string, text: string)` — Writes audit log, creates visitor in-app notification, syncs via `BroadcastChannel`.
+  - `api.adminUpdateChatConversation(conversationId: string, patch: { status?; assignedManagerId?; internalNotes? })` — Writes audit log.
+  - `api.adminGetStaffUsers(): Promise<{ id: string; name: string; role: 'admin' | 'manager' }[]>`
+- **Admin Outbox & Templates**:
+  - `api.adminGetOutbox(params?: OutboxQueryParams): Promise<Paginated<OutboxMessage>>` (`admin`, `manager`)
+  - `api.adminExportOutbox(params?: OutboxQueryParams): Promise<OutboxMessage[]>` (`admin`, `manager`, unpaginated for full CSV export)
+  - `api.adminResendOutboxMessage(id: string): Promise<OutboxMessage>` (`admin`, `manager`, writes audit log)
+  - `api.adminGetNotificationTemplates(): Promise<NotificationTemplate[]>` (`admin`, `manager`)
+  - `api.adminUpdateNotificationTemplate(key, payload): Promise<NotificationTemplate>` (`admin` only; `manager` -> `403 FORBIDDEN`; writes audit log)
+- **Automatic Restock & Event Triggers**:
+  - Order lifecycle (`order_new`, `order_confirmed`, `order_packed`, `order_shipped`, `order_delivered`, `order_cancelled`, `order_returned`), payment lifecycle (`payment_received`, `payment_refunded`), callbacks (`callback_received`), password reset (`password_reset`), and restock (`back_in_stock`) automatically enqueue email/SMS outbox items respecting per-customer preferences and simulate `queued -> sent` delivery.
+  - Restocking a product from `<= 0` to `> 0` (`adminUpdateProduct`, `adminAdjustStock`, `adminBulkUpdateProducts`, `adminImportProductsCsv`, `adminCancelOrder`, `cancelMyOrder`, `adminUpdateOrderStatus`, `adminBulkUpdateOrderStatus`) automatically sends `back_in_stock` outbox + `InAppNotification` records and marks subscriptions fulfilled (`notified = true`, `fulfilledAt`).

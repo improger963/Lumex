@@ -16,6 +16,7 @@ type BilingualInputProps = {
   required?: boolean;
   placeholderHy?: string;
   placeholderRu?: string;
+  disabled?: boolean;
 };
 
 export function BilingualInput({
@@ -31,6 +32,7 @@ export function BilingualInput({
   required = false,
   placeholderHy,
   placeholderRu,
+  disabled = false,
 }: BilingualInputProps) {
   const hyId = `${idPrefix}-hy`;
   const ruId = `${idPrefix}-ru`;
@@ -46,6 +48,7 @@ export function BilingualInput({
           <Textarea
             id={hyId}
             rows={rows}
+            disabled={disabled}
             placeholder={placeholderHy}
             aria-invalid={Boolean(errorHy)}
             aria-describedby={errorHy ? `${hyId}-error` : undefined}
@@ -54,6 +57,7 @@ export function BilingualInput({
         ) : (
           <Input
             id={hyId}
+            disabled={disabled}
             placeholder={placeholderHy}
             aria-invalid={Boolean(errorHy)}
             aria-describedby={errorHy ? `${hyId}-error` : undefined}
@@ -76,6 +80,7 @@ export function BilingualInput({
           <Textarea
             id={ruId}
             rows={rows}
+            disabled={disabled}
             placeholder={placeholderRu}
             aria-invalid={Boolean(errorRu)}
             aria-describedby={errorRu ? `${ruId}-error` : undefined}
@@ -84,6 +89,7 @@ export function BilingualInput({
         ) : (
           <Input
             id={ruId}
+            disabled={disabled}
             placeholder={placeholderRu}
             aria-invalid={Boolean(errorRu)}
             aria-describedby={errorRu ? `${ruId}-error` : undefined}

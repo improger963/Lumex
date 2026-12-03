@@ -5,10 +5,17 @@ import {
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
+import { getOrCreateVisitorId } from '../lib/notifications';
 import { buildSearchSuggestions } from '../lib/search';
 import { useAuthStore } from '../store/authStore';
+import { useUiStore } from '../store/uiStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
 import { getDb } from './db';
+import {
+  emitOrderOutboxAndNotification,
+  enqueueOutboxNotifications,
+  processBackInStockRestock,
+} from './mockApiCommunication';
 import {
   buildStockMovementEntry,
   isOrderOwnedByUser,
@@ -467,6 +474,9 @@ export async function simulateOrderPayment(
         : order.note,
   };
   await db.put('orders', updated);
+  if (outcome === 'paid' && order.paymentStatus !== 'paid') {
+    await emitOrderOutboxAndNotification(db, updated, 'payment_received');
+  }
   return updated;
 }
 
@@ -491,6 +501,11 @@ export async function adminUpdateOrderPaymentStatus(
     before: { paymentStatus: order.paymentStatus },
     after: { paymentStatus },
   });
+  if (paymentStatus === 'paid' && order.paymentStatus !== 'paid') {
+    await emitOrderOutboxAndNotification(db, updated, 'payment_received');
+  } else if (paymentStatus === 'refunded' && order.paymentStatus !== 'refunded') {
+    await emitOrderOutboxAndNotification(db, updated, 'payment_refunded');
+  }
   return updated;
 }
 
@@ -507,6 +522,8 @@ export async function subscribeBackInStock(payload: {
   if (!product) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
+  const activeUser = useAuthStore.getState().user;
+  const currentLocale = useUiStore.getState().lang;
   const entry: BackInStockSubscription = {
     id: `bis-${Date.now()}-${generateSalt().slice(0, 6)}`,
     productId: product.id,
@@ -514,6 +531,9 @@ export async function subscribeBackInStock(payload: {
     productName: product.name,
     email: payload.email.trim().toLowerCase(),
     phone: payload.phone?.trim() || undefined,
+    ...(activeUser ? { userId: activeUser.id } : {}),
+    locale: currentLocale,
+    visitorId: getOrCreateVisitorId(),
     notified: false,
     createdAt: new Date().toISOString(),
   };
@@ -558,6 +578,7 @@ export async function createCallbackRequest(payload: {
 }): Promise<CallbackRequest> {
   await simulateNetwork(false);
   const db = await getDb();
+  const activeUser = useAuthStore.getState().user;
   const entry: CallbackRequest = {
     id: `cb-${Date.now()}-${generateSalt().slice(0, 6)}`,
     name: payload.name.trim(),
@@ -568,6 +589,15 @@ export async function createCallbackRequest(payload: {
     createdAt: new Date().toISOString(),
   };
   await db.put('callbacks', entry);
+  await enqueueOutboxNotifications(db, {
+    templateKey: 'callback_received',
+    userId: activeUser?.id,
+    email: activeUser?.email,
+    phone: entry.phone,
+    relatedEntityType: 'callback',
+    relatedEntityId: entry.id,
+    vars: { customerName: entry.name },
+  });
   return entry;
 }
 
@@ -679,6 +709,8 @@ export async function adminAdjustStock(params: {
     before: { stock: product.stock },
     after: { stock: nextStock, reason: params.reason },
   });
+
+  await processBackInStockRestock(db, updated, product.stock, nextStock, user);
 
   return toAdminProduct(updated);
 }
@@ -853,6 +885,7 @@ export async function adminBulkUpdateProducts(
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
+  const restockTransitions: { prev: Product; next: Product }[] = [];
   const nowMs = Date.now();
 
   for (const id of ids) {
@@ -891,6 +924,7 @@ export async function adminBulkUpdateProducts(
       next.price = calc.price;
     }
     await tx.store.put(next);
+    restockTransitions.push({ prev: prod, next });
     updated.push(toAdminProduct(next, nowMs));
   }
   await tx.done;
@@ -903,6 +937,10 @@ export async function adminBulkUpdateProducts(
     summary: `Bulk updated ${updated.length} products`,
     after: patch,
   });
+
+  for (const { prev, next } of restockTransitions) {
+    await processBackInStockRestock(db, next, prev.stock, next.stock, user);
+  }
 
   return updated;
 }
@@ -922,6 +960,7 @@ export async function adminImportProductsCsv(
 
   const tx = db.transaction(['products', 'meta'], 'readwrite');
   const created: AdminProduct[] = [];
+  const createdRaw: Product[] = [];
   const usedSlugs = new Set(allProducts.map((p) => p.slug));
 
   for (const row of rows) {
@@ -960,6 +999,7 @@ export async function adminImportProductsCsv(
       createdAt: new Date().toISOString(),
     };
     await tx.objectStore('products').put(product);
+    createdRaw.push(product);
     const { margin, marginPercent } = computeMargin(product.price, product.cost);
     created.push({
       ...product,
@@ -980,6 +1020,12 @@ export async function adminImportProductsCsv(
     entityId: 'bulk',
     summary: `Imported ${created.length} products from CSV`,
   });
+
+  for (const prod of createdRaw) {
+    if (prod.stock > 0) {
+      await processBackInStockRestock(db, prod, 0, prod.stock, user);
+    }
+  }
 
   return created;
 }
@@ -1047,6 +1093,12 @@ const BACKUP_STORE_NAMES = [
   'newsletter',
   'auditLogs',
   'promoRules',
+  'outbox',
+  'notificationTemplates',
+  'notificationPreferences',
+  'inAppNotifications',
+  'chatConversations',
+  'chatMessages',
 ] as const;
 
 export async function adminExportDatabase(): Promise<DatabaseBackupPayload> {
@@ -1064,7 +1116,7 @@ export async function adminExportDatabase(): Promise<DatabaseBackupPayload> {
     summary: `Exported JSON database backup (${BACKUP_STORE_NAMES.length} stores)`,
   });
   return {
-    version: 5,
+    version: 6,
     exportedAt: new Date().toISOString(),
     stores,
   };

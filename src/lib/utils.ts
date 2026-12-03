@@ -107,6 +107,12 @@ export function formatDateTime(isoDate: string, locale: Locale): string {
   return `${dateStr}, ${timeStr}`;
 }
 
+export function formatTime(isoDate: string, _locale?: Locale): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return format(date, 'HH:mm');
+}
+
 const TRANSLIT_MAP: Record<string, string> = {
   ա: 'a', բ: 'b', գ: 'g', դ: 'd', ե: 'e', զ: 'z', է: 'e', ը: 'y', թ: 't',
   ժ: 'zh', ի: 'i', լ: 'l', խ: 'kh', ծ: 'ts', կ: 'k', հ: 'h', ձ: 'dz', ղ: 'gh',

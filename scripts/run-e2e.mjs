@@ -38,6 +38,71 @@ function assert(condition, message) {
   }
 }
 
+function rectsOverlap(a, b) {
+  if (!a || !b || a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) {
+    return false;
+  }
+  return !(
+    a.x + a.width <= b.x + 1 ||
+    b.x + b.width <= a.x + 1 ||
+    a.y + a.height <= b.y + 1 ||
+    b.y + b.height <= a.y + 1
+  );
+}
+
+async function assertNoFloatingDockOverlap(page, label) {
+  const dock = page.locator('[data-testid="floating-contact-dock"]');
+  if ((await dock.count()) === 0) return;
+  const dockVisible = await dock.isVisible();
+  if (!dockVisible) return;
+  const dockBox = await dock.boundingBox();
+  if (!dockBox) return;
+
+  // Check cookie banner if visible
+  const cookieRegion = page.locator('div[role="region"]').last();
+  if ((await cookieRegion.count()) > 0 && (await cookieRegion.isVisible())) {
+    const cookieBox = await cookieRegion.boundingBox();
+    assert(
+      !rectsOverlap(dockBox, cookieBox),
+      `Floating dock overlaps cookie banner on ${label}: dock=${JSON.stringify(dockBox)} vs cookie=${JSON.stringify(cookieBox)}`,
+    );
+  }
+
+  // Check MobileBottomNav if visible
+  const bottomNav = page.locator('nav.safe-bottom');
+  if ((await bottomNav.count()) > 0 && (await bottomNav.isVisible())) {
+    const navBox = await bottomNav.boundingBox();
+    assert(
+      !rectsOverlap(dockBox, navBox),
+      `Floating dock overlaps mobile bottom nav on ${label}: dock=${JSON.stringify(dockBox)} vs nav=${JSON.stringify(navBox)}`,
+    );
+  }
+
+  // Check Product/Cart sticky bottom CTA bar if visible
+  const stickyBars = page.locator('main div.fixed.inset-x-0');
+  const stickyCount = await stickyBars.count();
+  for (let i = 0; i < stickyCount; i++) {
+    const bar = stickyBars.nth(i);
+    if (await bar.isVisible()) {
+      const barBox = await bar.boundingBox();
+      assert(
+        !rectsOverlap(dockBox, barBox),
+        `Floating dock overlaps sticky bar on ${label}: dock=${JSON.stringify(dockBox)} vs sticky=${JSON.stringify(barBox)}`,
+      );
+    }
+  }
+
+  // Check BackToTop button when visible (aria-hidden=false)
+  const backToTop = page.locator('button[aria-hidden="false"].fixed');
+  if ((await backToTop.count()) > 0 && (await backToTop.first().isVisible())) {
+    const topBox = await backToTop.first().boundingBox();
+    assert(
+      !rectsOverlap(dockBox, topBox),
+      `Floating dock overlaps BackToTop button on ${label}: dock=${JSON.stringify(dockBox)} vs top=${JSON.stringify(topBox)}`,
+    );
+  }
+}
+
 async function assertNoHorizontalOverflow(page, label) {
   const dims = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -80,12 +145,18 @@ async function run() {
 
     const consoleErrors = [];
     const pageErrors = [];
+    const unexpectedDialogs = [];
 
     const context = await browser.newContext({
       viewport: { width: 1280, height: 800 },
       acceptDownloads: true,
     });
     const page = await context.newPage();
+
+    page.on('dialog', async (dialog) => {
+      unexpectedDialogs.push(dialog.message());
+      await dialog.dismiss();
+    });
 
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
@@ -103,6 +174,7 @@ async function run() {
     await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
     await page.locator('header').waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'desktop /');
+    await assertNoFloatingDockOverlap(page, 'desktop /');
 
     await page.getByRole('button', { name: 'РУС' }).click();
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
@@ -150,6 +222,45 @@ async function run() {
     await page.locator('h1').waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'desktop /product/:slug');
 
+    const productPageUrl = page.url();
+    const productSlugPath = new URL(productPageUrl).pathname;
+
+    // 2b. Verify Context-Aware Messenger Links on ProductPage & Floating Menu
+    const prodTg = page.locator('main [data-testid="messenger-link-telegram"]').first();
+    await prodTg.waitFor({ state: 'visible' });
+    const prodTgHref = (await prodTg.getAttribute('href')) || '';
+    assert(
+      prodTgHref.startsWith('https://t.me/') && prodTgHref.includes(encodeURIComponent(productSlugPath)),
+      `Expected product context in Telegram link, got: ${prodTgHref}`,
+    );
+
+    const prodWaHref =
+      (await page.locator('main [data-testid="messenger-link-whatsapp"]').first().getAttribute('href')) || '';
+    assert(
+      prodWaHref.startsWith('https://wa.me/'),
+      `Expected WhatsApp link, got: ${prodWaHref}`,
+    );
+
+    const prodViber = page.locator('main [data-testid="messenger-link-viber"]').first();
+    const prodViberHref = (await prodViber.getAttribute('href')) || '';
+    assert(
+      prodViberHref.startsWith('viber://chat?number='),
+      `Expected Viber link, got: ${prodViberHref}`,
+    );
+    // Desktop Viber click copies number & shows toast cleanly without navigating away
+    await prodViber.click();
+    assert(page.url().includes('/product/'), 'Desktop Viber click must stay on product page');
+
+    await page.locator('[data-testid="floating-contact-trigger"]').click();
+    await page.locator('[data-testid="floating-contact-menu"]').waitFor({ state: 'visible' });
+    const floatingTgHref =
+      (await page.locator('[data-testid="floating-messenger-telegram"]').getAttribute('href')) || '';
+    assert(
+      floatingTgHref.includes(encodeURIComponent(productSlugPath)),
+      `Floating Telegram link missing product context: ${floatingTgHref}`,
+    );
+    await page.locator('[data-testid="floating-contact-trigger"]').click();
+
     // Add to cart
     const addToCartBtn = page.locator('main button:has(svg.lucide-shopping-cart)').first();
     await addToCartBtn.click();
@@ -195,6 +306,15 @@ async function run() {
     await page.locator(`text=${createdOrderId}`).first().waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'desktop /order-confirmation');
 
+    // Check order context on OrderConfirmation messenger link
+    const confTg = page.locator('main [data-testid="messenger-link-telegram"]').first();
+    await confTg.waitFor({ state: 'visible' });
+    const confTgHref = (await confTg.getAttribute('href')) || '';
+    assert(
+      confTgHref.includes(createdOrderId),
+      `Expected orderId ${createdOrderId} in OrderConfirmation Telegram link: ${confTgHref}`,
+    );
+
     // Invoice page
     await page.locator(`a[href*="/invoice/${createdOrderId}"]`).first().click();
     await page.waitForURL(new RegExp(`/invoice/${createdOrderId}`));
@@ -209,7 +329,41 @@ async function run() {
     await page.locator(`text=${createdOrderId}`).first().waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'desktop /track-order');
 
-    // 3. Manager login, RBAC check (/admin/audit -> /403), inline edit, and orders CSV export
+    const trackTg = page.locator('main [data-testid="messenger-link-telegram"]').first();
+    await trackTg.waitFor({ state: 'visible' });
+    const trackTgHref = (await trackTg.getAttribute('href')) || '';
+    assert(
+      trackTgHref.includes(createdOrderId),
+      `Expected orderId ${createdOrderId} in TrackOrder Telegram link: ${trackTgHref}`,
+    );
+
+    // 3. Live Chat Widget: Onboarding, XSS-safe rendering, IndexedDB persistence on reload
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await page.locator('[data-testid="floating-chat-trigger"]').click();
+    await page.locator('[data-testid="live-chat-panel"]').waitFor({ state: 'visible' });
+    await page.fill('#chat-visitor-name', 'Տիգրան Թեստ');
+    await page.fill('#chat-visitor-contact', '+37491887766');
+    await page.locator('[data-testid="live-chat-start-btn"]').click();
+
+    await page.locator('[data-testid="live-chat-input"]').waitFor({ state: 'visible' });
+    const xssPayload = "<script>alert('xss')</script> Բարև LUMEX";
+    await page.fill('[data-testid="live-chat-input"]', xssPayload);
+    await page.locator('[data-testid="live-chat-send-btn"]').click();
+
+    await page
+      .locator(`[data-testid="chat-messages-list"] >> text=${xssPayload}`)
+      .waitFor({ state: 'visible', timeout: 8000 });
+    assert(unexpectedDialogs.length === 0, `XSS alert fired: ${unexpectedDialogs.join(', ')}`);
+
+    await page.locator('[data-testid="live-chat-close"]').click();
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('[data-testid="floating-chat-trigger"]').click();
+    await page
+      .locator(`[data-testid="chat-messages-list"] >> text=${xssPayload}`)
+      .waitFor({ state: 'visible', timeout: 8000 });
+    await page.locator('[data-testid="live-chat-close"]').click();
+
+    // 4. Manager login, RBAC (/admin/audit -> /403, /admin/outbox templates read-only), CSV exports, & /admin/chats reply
     await page.goto(`${BASE_URL}/admin/login`, { waitUntil: 'networkidle' });
     await page.fill('#admin-email', 'manager@lumex.am');
     await page.fill('#admin-password', 'manager123');
@@ -222,7 +376,51 @@ async function run() {
     await page.waitForURL(/\/403$/);
     await page.locator('h1').waitFor({ state: 'visible' });
 
-    // Admin products inline price edit
+    // Manager on /admin/outbox: CSV export works & Templates tab is read-only
+    await page.goto(`${BASE_URL}/admin/outbox`, { waitUntil: 'networkidle' });
+    await assertNoHorizontalOverflow(page, 'desktop /admin/outbox');
+    await page.locator('tbody tr').first().waitFor({ state: 'visible' });
+    const [outboxDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('[data-testid="outbox-export-csv-btn"]').click(),
+    ]);
+    assert(
+      outboxDownload.suggestedFilename().startsWith('lumex-outbox-') &&
+        outboxDownload.suggestedFilename().endsWith('.csv'),
+      `Unexpected outbox CSV filename: ${outboxDownload.suggestedFilename()}`,
+    );
+
+    await page.locator('[data-testid="outbox-tab-templates"]').click();
+    await page.locator('[data-testid="templates-manager-readonly-notice"]').waitFor({ state: 'visible' });
+    assert(
+      (await page.locator('[data-testid="save-template-btn"]').count()) === 0,
+      'Manager must not see save-template-btn',
+    );
+
+    // Manager replies in /admin/chats
+    await page.goto(`${BASE_URL}/admin/chats`, { waitUntil: 'networkidle' });
+    await assertNoHorizontalOverflow(page, 'desktop /admin/chats');
+    const chatThread = page
+      .locator('button[data-testid^="admin-chat-item-"]', { hasText: 'Տիգրան Թեստ' })
+      .first();
+    await chatThread.waitFor({ state: 'visible', timeout: 8000 });
+    await chatThread.click();
+    await page.fill('[data-testid="admin-chat-reply-input"]', 'Մենեջերը պատասխանեց Ձեզ');
+    await page.locator('[data-testid="admin-chat-reply-send"]').click();
+    await page
+      .locator('[data-testid="admin-chat-messages"] >> text=Մենեջերը պատասխանեց Ձեզ')
+      .waitFor({ state: 'visible', timeout: 8000 });
+
+    // Visitor sees unread badge and admin reply on storefront
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await page.locator('[data-testid="floating-chat-unread-badge"]').waitFor({ state: 'visible', timeout: 8000 });
+    await page.locator('[data-testid="floating-chat-trigger"]').click();
+    await page
+      .locator('[data-testid="chat-messages-list"] >> text=Մենեջերը պատասխանեց Ձեզ')
+      .waitFor({ state: 'visible', timeout: 8000 });
+    await page.locator('[data-testid="live-chat-close"]').click();
+
+    // Admin products inline price edit & orders CSV export (logged in as manager)
     await page.goto(`${BASE_URL}/admin/products`, { waitUntil: 'networkidle' });
     const inlineEditBtn = page.locator('tbody tr').first().locator('button:has(svg.lucide-pencil)').first();
     await inlineEditBtn.waitFor({ state: 'visible' });
@@ -235,42 +433,184 @@ async function run() {
     await page.locator('tbody tr').first().locator('button:has(svg.lucide-check)').first().click();
     await inlineInput.waitFor({ state: 'detached' });
 
-    // Admin orders CSV export & order status update
     await page.goto(`${BASE_URL}/admin/orders`, { waitUntil: 'networkidle' });
     await page.locator('tbody tr').first().waitFor({ state: 'visible' });
-    const [download] = await Promise.all([
+    const [ordersDownload] = await Promise.all([
       page.waitForEvent('download'),
       page.locator('button:has(svg.lucide-download)').first().click(),
     ]);
     assert(
-      download.suggestedFilename().startsWith('lumex-orders-') &&
-        download.suggestedFilename().endsWith('.csv'),
-      `Unexpected CSV filename: ${download.suggestedFilename()}`,
+      ordersDownload.suggestedFilename().startsWith('lumex-orders-') &&
+        ordersDownload.suggestedFilename().endsWith('.csv'),
+      `Unexpected CSV filename: ${ordersDownload.suggestedFilename()}`,
     );
 
-    // 4. Mobile viewport (375x812) horizontal overflow checks
-    const mobileContext = await browser.newContext({
-      viewport: { width: 375, height: 812 },
-    });
-    const mobilePage = await mobileContext.newPage();
-    mobilePage.on('console', (msg) => {
-      if (msg.type() === 'error' && !msg.text().includes('picsum.photos')) {
-        consoleErrors.push(`[mobile] ${msg.text()}`);
-      }
-    });
-    mobilePage.on('pageerror', (err) => {
-      pageErrors.push(`[mobile] ${err.message}`);
-    });
+    // 5. Admin login -> Template edit + Channel toggle + Back-in-stock Auto-Fulfill -> NotificationBell
+    await page.goto(`${BASE_URL}/admin`, { waitUntil: 'networkidle' });
+    const logoutBtn = page.locator('aside button[title], aside button[aria-label]').last();
+    await logoutBtn.click();
+    await page.waitForURL(/\/admin\/login/);
+    await page.fill('#admin-email', 'admin@lumex.am');
+    await page.fill('#admin-password', 'admin123');
+    await page.locator('form button[type="submit"]').click();
+    await page.waitForURL(/\/admin$/);
 
-    for (const route of ['/', '/catalog', '/faq', '/wishlist', '/compare', '/cart', '/admin/login']) {
-      await mobilePage.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
-      await assertNoHorizontalOverflow(mobilePage, `mobile ${route}`);
+    // Admin CAN save notification templates
+    await page.goto(`${BASE_URL}/admin/outbox`, { waitUntil: 'networkidle' });
+    await page.locator('[data-testid="outbox-tab-templates"]').click();
+    await page.locator('[data-testid="save-template-btn"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="save-template-btn"]').click();
+
+    // Admin disables Telegram -> Floating menu hides Telegram
+    await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: 'networkidle' });
+    const tgSwitch = page.locator('[data-testid="settings-telegram-enabled"]');
+    await tgSwitch.waitFor({ state: 'visible' });
+    await tgSwitch.click();
+    await page.locator('form button[type="submit"]:visible').first().click();
+    await page.waitForTimeout(500);
+
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await page.locator('[data-testid="floating-contact-trigger"]').click();
+    await page.locator('[data-testid="floating-contact-menu"]').waitFor({ state: 'visible' });
+    assert(
+      (await page.locator('[data-testid="floating-messenger-telegram"]').count()) === 0,
+      'Disabled Telegram channel should be hidden in FloatingContactWidget',
+    );
+    await page.locator('[data-testid="floating-contact-trigger"]').click();
+
+    // Restore Telegram enabled
+    await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: 'networkidle' });
+    await page.locator('[data-testid="settings-telegram-enabled"]').click();
+    await page.locator('form button[type="submit"]:visible').first().click();
+    await page.waitForTimeout(500);
+
+    // Pick a non-variant in-stock product, set stock to 0, subscribe, restock, verify bell
+    await page.goto(`${BASE_URL}/catalog?q=LX-105&inStock=true`, { waitUntil: 'networkidle' });
+    await page.locator('main article a[href^="/product/"]').first().click();
+    await page.waitForURL(/\/product\//);
+    await page.locator('h1').waitFor({ state: 'visible' });
+    const bisProductUrl = page.url();
+    const skuLine = await page.locator('main p.font-mono').first().innerText();
+    const bisSku = skuLine.replace(/^[^:]+:\s*/, '').trim();
+    assert(bisSku.length >= 3, `Expected SKU string on product page, got: ${skuLine}`);
+
+    await page.goto(`${BASE_URL}/admin/inventory`, { waitUntil: 'networkidle' });
+    const invSearch = page.locator('main input').first();
+    await invSearch.fill(bisSku);
+    const invRow = page.locator('tbody tr', { hasText: bisSku }).first();
+    await invRow.waitFor({ state: 'visible', timeout: 8000 });
+    await invRow.locator('button:has(svg.lucide-arrow-down-up)').click();
+
+    const stockText = await page.locator('[role="dialog"] p.font-mono').innerText();
+    const curStockMatch = stockText.match(/(\d+)\s*$/);
+    const curStock = curStockMatch ? Number(curStockMatch[1]) : 0;
+    if (curStock > 0) {
+      await page.fill('#adjust-delta', String(-curStock));
+      await page.selectOption('#adjust-reason', 'correction');
+      await page.locator('[role="dialog"] button[type="submit"]').click();
+      await page.locator('[role="dialog"]').waitFor({ state: 'detached' });
+    }
+
+    await page.goto(bisProductUrl, { waitUntil: 'networkidle' });
+    const bisEmailInput = page.locator('main form input[type="email"]').first();
+    await bisEmailInput.waitFor({ state: 'visible', timeout: 8000 });
+    await bisEmailInput.fill('e2e.bis@lumex.am');
+    await page.locator('main form button[type="submit"]').first().click();
+    await page.locator('[data-testid="web-push-optin-card"]').waitFor({ state: 'visible', timeout: 8000 });
+
+    // Restock +5 as admin
+    await page.goto(`${BASE_URL}/admin/inventory`, { waitUntil: 'networkidle' });
+    await page.locator('main input').first().fill(bisSku);
+    const invRowRestock = page.locator('tbody tr', { hasText: bisSku }).first();
+    await invRowRestock.waitFor({ state: 'visible', timeout: 8000 });
+    await invRowRestock.locator('button:has(svg.lucide-arrow-down-up)').click();
+    await page.fill('#adjust-delta', '5');
+    await page.selectOption('#adjust-reason', 'restock');
+    await page.locator('[role="dialog"] button[type="submit"]').click();
+    await page.locator('[role="dialog"]').waitFor({ state: 'detached' });
+
+    // Storefront Bell Notification updates & clears on Mark All Read
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await page.locator('[data-testid="notification-bell-badge"]').waitFor({ state: 'visible', timeout: 8000 });
+    await page.locator('[data-testid="notification-bell-trigger"]').click();
+    await page.locator('[data-testid="notification-mark-all-read"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="notification-mark-all-read"]').click();
+    await page.locator('[data-testid="notification-bell-badge"]').waitFor({ state: 'detached' });
+
+    // 6. Log out admin, Customer Login & /account/notifications
+    await page.goto(`${BASE_URL}/admin`, { waitUntil: 'networkidle' });
+    await page.locator('aside button[title], aside button[aria-label]').last().click();
+    await page.waitForURL(/\/admin\/login/);
+
+    await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
+    await page.fill('#login-email', 'customer1@lumex.am');
+    await page.fill('#login-password', 'customer123');
+    await page.locator('main form button[type="submit"]').click();
+    await page.waitForURL(/\/account/);
+
+    await page.goto(`${BASE_URL}/account/notifications`, { waitUntil: 'networkidle' });
+    await assertNoHorizontalOverflow(page, 'desktop /account/notifications');
+    await page.locator('[data-testid="pref-orders-sms"]').waitFor({ state: 'visible' });
+    await page.locator('[data-testid="pref-orders-sms"]').click();
+    await page.locator('[data-testid="save-notification-prefs-btn"]').click();
+    await page.locator('[data-testid="account-message-history"]').waitFor({ state: 'visible' });
+
+    // 7. Multi-viewport Responsive & Zero-Overlap Checks (320x568, 375x812, 768x1024)
+    const viewports = [
+      { width: 320, height: 568, label: '320x568' },
+      { width: 375, height: 812, label: '375x812' },
+      { width: 768, height: 1024, label: '768x1024' },
+    ];
+
+    for (const vp of viewports) {
+      const vpContext = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+      });
+      const vpPage = await vpContext.newPage();
+      vpPage.on('console', (msg) => {
+        if (msg.type() === 'error' && !msg.text().includes('picsum.photos')) {
+          consoleErrors.push(`[${vp.label}] ${msg.text()}`);
+        }
+      });
+      vpPage.on('pageerror', (err) => {
+        pageErrors.push(`[${vp.label}] ${err.message}`);
+      });
+
+      const routes = ['/', '/catalog', '/faq', '/contact', '/wishlist', '/compare', '/cart', productSlugPath];
+      for (const route of routes) {
+        await vpPage.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
+        await assertNoHorizontalOverflow(vpPage, `${vp.label} ${route}`);
+        await assertNoFloatingDockOverlap(vpPage, `${vp.label} ${route} (top)`);
+
+        // Scroll down to trigger BackToTopButton and re-check overlap
+        await vpPage.evaluate(() => window.scrollTo(0, 900));
+        await vpPage.waitForTimeout(150);
+        await assertNoFloatingDockOverlap(vpPage, `${vp.label} ${route} (scrolled)`);
+      }
+
+      if (vp.width === 375) {
+        await vpPage.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+        await vpPage.locator('[data-testid="floating-chat-trigger"]').click();
+        const chatPanel = vpPage.locator('[data-testid="live-chat-panel"]');
+        await chatPanel.waitFor({ state: 'visible' });
+        const chatBox = await chatPanel.boundingBox();
+        assert(
+          chatBox && chatBox.width >= 370 && chatBox.height >= 700,
+          `Expected full-screen mobile chat sheet on 375x812, got ${JSON.stringify(chatBox)}`,
+        );
+        await assertNoHorizontalOverflow(vpPage, '375x812 chat open');
+        await vpPage.locator('[data-testid="live-chat-close"]').click();
+      }
+
+      await vpContext.close();
     }
 
     assert(pageErrors.length === 0, `Uncaught pageerrors: ${pageErrors.join(' | ')}`);
     assert(consoleErrors.length === 0, `Console errors: ${consoleErrors.join(' | ')}`);
 
-    console.log('PASS: 8 E2E assertions verified cleanly (0 pageerrors, 0 console errors, 0 overflow)');
+    console.log(
+      'PASS: All Storefront, Order, Admin RBAC, Communication Pack, XSS, Persistence, and Multi-Viewport (320/375/768/1280) E2E checks passed cleanly.',
+    );
   } catch (err) {
     if (serverLogs) {
       console.error('Preview server output:\n', serverLogs);

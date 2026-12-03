@@ -13,6 +13,7 @@ import type { Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { MessengerLinks } from '../communication/MessengerLinks';
 import { Logo } from './Logo';
 
 export function Footer() {
@@ -296,6 +297,13 @@ export function Footer() {
                 <Link to="/contact" className={linkClass}>
                   {t('trust.callbackTitle')}
                 </Link>
+              </li>
+              <li className="pt-1">
+                <MessengerLinks
+                  context={{ type: 'generic' }}
+                  variant="footer"
+                  showCallUs={false}
+                />
               </li>
             </ul>
           </div>

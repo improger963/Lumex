@@ -6,9 +6,15 @@ import type {
   Brand,
   CallbackRequest,
   Category,
+  ChatConversation,
+  ChatMessage,
   Coupon,
+  InAppNotification,
   NewsletterSubscription,
+  NotificationPreferences,
+  NotificationTemplate,
   Order,
+  OutboxMessage,
   Product,
   ProductReview,
   PromoRule,
@@ -157,10 +163,62 @@ export interface LumexDB extends DBSchema {
       'by-target': string;
     };
   };
+  outbox: {
+    key: string;
+    value: OutboxMessage;
+    indexes: {
+      'by-created': string;
+      'by-channel': string;
+      'by-status': string;
+      'by-template': string;
+      'by-user': string;
+      'by-recipient': string;
+    };
+  };
+  notificationTemplates: {
+    key: string;
+    value: NotificationTemplate;
+  };
+  notificationPreferences: {
+    key: string;
+    value: NotificationPreferences;
+    indexes: {
+      'by-user': string;
+      'by-email': string;
+      'by-phone': string;
+    };
+  };
+  inAppNotifications: {
+    key: string;
+    value: InAppNotification;
+    indexes: {
+      'by-created': string;
+      'by-user': string;
+      'by-email': string;
+      'by-visitor': string;
+    };
+  };
+  chatConversations: {
+    key: string;
+    value: ChatConversation;
+    indexes: {
+      'by-visitor': string;
+      'by-status': string;
+      'by-updated': string;
+    };
+  };
+  chatMessages: {
+    key: string;
+    value: ChatMessage;
+    indexes: {
+      'by-conversation': string;
+      'by-created': string;
+    };
+  };
 }
 
 export const DB_NAME = 'lumex_db';
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 
 let dbPromise: Promise<IDBPDatabase<LumexDB>> | null = null;
 
@@ -303,6 +361,58 @@ export function getDb(): Promise<IDBPDatabase<LumexDB>> {
             keyPath: 'id',
           });
           promoStore.createIndex('by-target', 'targetId');
+        }
+
+        if (!db.objectStoreNames.contains('outbox')) {
+          const outboxStore = db.createObjectStore('outbox', {
+            keyPath: 'id',
+          });
+          outboxStore.createIndex('by-created', 'createdAt');
+          outboxStore.createIndex('by-channel', 'channel');
+          outboxStore.createIndex('by-status', 'status');
+          outboxStore.createIndex('by-template', 'templateKey');
+          outboxStore.createIndex('by-user', 'userId');
+          outboxStore.createIndex('by-recipient', 'recipient');
+        }
+
+        if (!db.objectStoreNames.contains('notificationTemplates')) {
+          db.createObjectStore('notificationTemplates', { keyPath: 'key' });
+        }
+
+        if (!db.objectStoreNames.contains('notificationPreferences')) {
+          const prefStore = db.createObjectStore('notificationPreferences', {
+            keyPath: 'id',
+          });
+          prefStore.createIndex('by-user', 'userId');
+          prefStore.createIndex('by-email', 'email');
+          prefStore.createIndex('by-phone', 'phone');
+        }
+
+        if (!db.objectStoreNames.contains('inAppNotifications')) {
+          const inAppStore = db.createObjectStore('inAppNotifications', {
+            keyPath: 'id',
+          });
+          inAppStore.createIndex('by-created', 'createdAt');
+          inAppStore.createIndex('by-user', 'userId');
+          inAppStore.createIndex('by-email', 'recipientEmail');
+          inAppStore.createIndex('by-visitor', 'visitorId');
+        }
+
+        if (!db.objectStoreNames.contains('chatConversations')) {
+          const chatConvStore = db.createObjectStore('chatConversations', {
+            keyPath: 'id',
+          });
+          chatConvStore.createIndex('by-visitor', 'visitorId');
+          chatConvStore.createIndex('by-status', 'status');
+          chatConvStore.createIndex('by-updated', 'updatedAt');
+        }
+
+        if (!db.objectStoreNames.contains('chatMessages')) {
+          const chatMsgStore = db.createObjectStore('chatMessages', {
+            keyPath: 'id',
+          });
+          chatMsgStore.createIndex('by-conversation', 'conversationId');
+          chatMsgStore.createIndex('by-created', 'createdAt');
         }
       },
     });

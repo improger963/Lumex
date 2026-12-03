@@ -117,7 +117,7 @@ describe('mockApi functional hardening', () => {
     expect(upgradedP1?.sku).toBe('LX-1001');
 
     const versionMeta = await db.get('meta', 'seedVersion');
-    expect(versionMeta?.value).toBe(9);
+    expect(versionMeta?.value).toBe(10);
 
     const nextOrderMeta = await db.get('meta', 'nextOrderNumber');
     expect(typeof nextOrderMeta?.value).toBe('number');

@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
+  Bell,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -39,6 +40,7 @@ import { useUiStore } from '../../store/uiStore';
 import { LanguageSwitch } from '../common/LanguageSwitch';
 import { LumexImage } from '../common/LumexImage';
 import { Money } from '../common/Money';
+import { NotificationBell } from '../communication/NotificationBell';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -656,6 +658,8 @@ export function Header() {
               )}
             </Link>
 
+            <NotificationBell />
+
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -692,6 +696,10 @@ export function Header() {
                     <DropdownMenuItem onClick={() => navigate('/account/orders')}>
                       <ShoppingBag className="size-4" />
                       <span>{t('account.sidebar.orders')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('/account/notifications')}>
+                      <Bell className="size-4" />
+                      <span>{t('account.sidebar.notifications')}</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => navigate('/wishlist')}>
                       <Heart className="size-4" />
@@ -961,6 +969,13 @@ export function Header() {
                           className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
                         >
                           {t('account.sidebar.orders')}
+                        </Link>
+                        <Link
+                          to="/account/notifications"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                        >
+                          {t('account.sidebar.notifications')}
                         </Link>
                         {(role === 'admin' || role === 'manager') && (
                           <Link

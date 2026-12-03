@@ -21,6 +21,7 @@ import type {
   Address,
   Coupon,
   LocalizedString,
+  NotificationTemplate,
   Order,
   OrderStatus,
   Product,
@@ -60,9 +61,244 @@ export function buildDefaultStoreSettings(nowIso = new Date().toISOString()): St
       facebook: 'https://facebook.com/lumex.armenia',
       telegram: 'https://t.me/lumex_am',
     },
+    communication: {
+      telegram: {
+        enabled: true,
+        username: 'lumex_am',
+      },
+      viber: {
+        enabled: true,
+        number: '+37410554433',
+      },
+      whatsapp: {
+        enabled: true,
+        number: '+37410554433',
+      },
+      defaultGreeting: {
+        hy: 'Բարև ձեզ, LUMEX։ Կցանկանայի խորհրդակցել գործիքների վերաբերյալ։',
+        ru: 'Здравствуйте, LUMEX! Хотел(а) бы проконсультироваться по инструменту.',
+      },
+      businessHours: {
+        start: '09:00',
+        end: '19:00',
+        workDays: [1, 2, 3, 4, 5, 6],
+        timezone: 'Asia/Yerevan',
+      },
+    },
     defaultMarkupPercent: 50,
     updatedAt: nowIso,
   };
+}
+
+export function buildDefaultNotificationTemplates(
+  nowIso = new Date().toISOString(),
+): NotificationTemplate[] {
+  return [
+    {
+      key: 'order_new',
+      eventGroup: 'orders',
+      emailSubject: {
+        hy: 'LUMEX — Ձեր պատվերը ({{orderId}}) գրանցված է',
+        ru: 'LUMEX — Ваш заказ {{orderId}} оформлен',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր {{orderId}} պատվերը ընդունվել է։ Ընդհանուր գումարը՝ {{total}}։ Կարգավիճակ՝ {{status}}։ Հետևել պատվերին՝ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Ваш заказ {{orderId}} принят в обработку. Сумма: {{total}}. Статус: {{status}}. Отследить заказ: {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Պատվեր {{orderId}} ընդունված է ({{total}}): Հետևել՝ {{trackingUrl}}',
+        ru: 'LUMEX: Заказ {{orderId}} принят ({{total}}). Отследить: {{trackingUrl}}',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'order_confirmed',
+      eventGroup: 'orders',
+      emailSubject: {
+        hy: 'LUMEX — Պատվեր {{orderId}} հաստատված է',
+        ru: 'LUMEX — Заказ {{orderId}} подтверждён',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր {{orderId}} պատվերը ({{total}}) հաստատվել է և պատրաստվում է փաթեթավորման։ Հետևել՝ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Ваш заказ {{orderId}} ({{total}}) подтверждён и передан на сборку. Отследить: {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Պատվեր {{orderId}} հաստատված է։ Մանրամասներ՝ {{trackingUrl}}',
+        ru: 'LUMEX: Заказ {{orderId}} подтверждён. Подробнее: {{trackingUrl}}',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'order_packed',
+      eventGroup: 'orders',
+      emailSubject: {
+        hy: 'LUMEX — Պատվեր {{orderId}} փաթեթավորված է',
+        ru: 'LUMEX — Заказ {{orderId}} упакован',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր {{orderId}} պատվերը փաթեթավորված է և շուտով կփոխանցվի առաքման ({{total}})։ Հետևել՝ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Заказ {{orderId}} ({{total}}) упакован и готов к передаче в доставку. Отследить: {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Պատվեր {{orderId}} փաթեթավորված է։ Հետևել՝ {{trackingUrl}}',
+        ru: 'LUMEX: Заказ {{orderId}} упакован и готов к отправке. {{trackingUrl}}',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'order_shipped',
+      eventGroup: 'orders',
+      emailSubject: {
+        hy: 'LUMEX — Պատվեր {{orderId}} ուղարկված է',
+        ru: 'LUMEX — Заказ {{orderId}} отправлен',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր {{orderId}} պատվերը ({{total}}) արդեն ճանապարհին է։ Հետևել՝ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Ваш заказ {{orderId}} ({{total}}) передан курьеру и уже в пути. Отследить: {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Պատվեր {{orderId}} ճանապարհին է ({{total}})։ {{trackingUrl}}',
+        ru: 'LUMEX: Заказ {{orderId}} в пути ({{total}}). Отследить: {{trackingUrl}}',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'order_delivered',
+      eventGroup: 'orders',
+      emailSubject: {
+        hy: 'LUMEX — Պատվեր {{orderId}} առաքված է',
+        ru: 'LUMEX — Заказ {{orderId}} доставлен',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր {{orderId}} պատվերը ({{total}}) հաջողությամբ առաքվել է։ Շնորհակալություն LUMEX-ից գնում կատարելու համար։ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Заказ {{orderId}} ({{total}}) успешно доставлен. Спасибо за покупку в LUMEX! {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Պատվեր {{orderId}} առաքված է։ Շնորհակալություն գնման համար։',
+        ru: 'LUMEX: Заказ {{orderId}} доставлен. Спасибо за покупку в LUMEX!',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'order_cancelled',
+      eventGroup: 'orders',
+      emailSubject: {
+        hy: 'LUMEX — Պատվեր {{orderId}} չեղարկված է',
+        ru: 'LUMEX — Заказ {{orderId}} отменён',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր {{orderId}} պատվերը ({{total}}) չեղարկվել է։ Հարցերի դեպքում կապվեք մեզ հետ։ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Ваш заказ {{orderId}} ({{total}}) отменён. При наличии вопросов свяжитесь с нами. {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Պատվեր {{orderId}} չեղարկված է։ {{trackingUrl}}',
+        ru: 'LUMEX: Заказ {{orderId}} отменён. {{trackingUrl}}',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'order_returned',
+      eventGroup: 'orders',
+      emailSubject: {
+        hy: 'LUMEX — Պատվեր {{orderId}} վերադարձված է',
+        ru: 'LUMEX — Возврат по заказу {{orderId}} оформлен',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր {{orderId}} պատվերի ({{total}}) վերադարձը ձևակերպված է։ Մանրամասներ՝ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Возврат по заказу {{orderId}} ({{total}}) оформлен. Детали: {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Պատվեր {{orderId}} վերադարձված է։ {{trackingUrl}}',
+        ru: 'LUMEX: Возврат по заказу {{orderId}} оформлен. {{trackingUrl}}',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'payment_received',
+      eventGroup: 'payments',
+      emailSubject: {
+        hy: 'LUMEX — Վճարումը ստացված է ({{orderId}})',
+        ru: 'LUMEX — Оплата по заказу {{orderId}} получена',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ {{orderId}} պատվերի {{total}} վճարումը հաջողությամբ ստացվել է։ Կարգավիճակ՝ {{status}}։ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Оплата по заказу {{orderId}} на сумму {{total}} успешно получена. Статус: {{status}}. {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Վճարումը ({{total}}) ստացված է պատվեր {{orderId}}-ի համար։',
+        ru: 'LUMEX: Оплата {{total}} по заказу {{orderId}} получена.',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'payment_refunded',
+      eventGroup: 'payments',
+      emailSubject: {
+        hy: 'LUMEX — Գումարի վերադարձ ({{orderId}})',
+        ru: 'LUMEX — Возврат средств по заказу {{orderId}}',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ {{orderId}} պատվերի {{total}} գումարի վերադարձը հաստատված է։ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Возврат средств ({{total}}) по заказу {{orderId}} оформлен. {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Գումարի վերադարձը ({{total}}) պատվեր {{orderId}}-ի համար կատարված է։',
+        ru: 'LUMEX: Возврат {{total}} по заказу {{orderId}} выполнен.',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'back_in_stock',
+      eventGroup: 'backInStock',
+      emailSubject: {
+        hy: 'LUMEX — «{{productName}}» ապրանքը կրկին առկա է',
+        ru: 'LUMEX — Товар «{{productName}}» снова в наличии',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր հետաքրքրած «{{productName}}» (SKU: {{sku}}) ապրանքը կրկին պահեստում է։ Դիտել՝ {{productUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Товар «{{productName}}» (SKU: {{sku}}) снова поступил на склад. Перейти: {{productUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: «{{productName}}» ({{sku}}) կրկին առկա է։ {{productUrl}}',
+        ru: 'LUMEX: «{{productName}}» ({{sku}}) снова в наличии! {{productUrl}}',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'callback_received',
+      eventGroup: 'callbacks',
+      emailSubject: {
+        hy: 'LUMEX — Հետզանգի հայտը ընդունված է',
+        ru: 'LUMEX — Заявка на обратный звонок принята',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Մենք ստացել ենք Ձեր հետզանգի հայտը և կկապվենք Ձեզ հետ ամենակարճ ժամկետում։',
+        ru: 'Здравствуйте, {{customerName}}! Мы получили вашу заявку на обратный звонок и скоро с вами свяжемся.',
+      },
+      smsBody: {
+        hy: 'LUMEX: Հարգելի {{customerName}}, Ձեր հետզանգի հայտը գրանցված է։ Շուտով կզանգահարենք։',
+        ru: 'LUMEX: {{customerName}}, ваша заявка на обратный звонок принята. Мы скоро позвоним!',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'password_reset',
+      eventGroup: 'security',
+      emailSubject: {
+        hy: 'LUMEX — Գաղտնաբառի վերականգնում',
+        ru: 'LUMEX — Восстановление пароля',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ստացվել է Ձեր LUMEX հաշվի գաղտնաբառի վերականգնման հարցում։ Եթե դա Դուք չեք եղել, անտեսեք այս նամակը։',
+        ru: 'Здравствуйте, {{customerName}}! Получен запрос на восстановление пароля вашего аккаунта LUMEX. Если это были не вы, проигнорируйте это письмо.',
+      },
+      smsBody: {
+        hy: 'LUMEX: Գաղտնաբառի վերականգնման հարցում է գրանցվել Ձեր հաշվի համար։',
+        ru: 'LUMEX: Зафиксирован запрос на восстановление пароля для вашего аккаунта.',
+      },
+      updatedAt: nowIso,
+    },
+  ];
 }
 
 const COUNTRIES: LocalizedString[] = [
@@ -607,7 +843,7 @@ function buildSeedReviews(
   return reviews;
 }
 
-const CURRENT_SEED_VERSION = 9;
+const CURRENT_SEED_VERSION = 10;
 
 let seedingPromise: Promise<void> | null = null;
 
@@ -682,18 +918,21 @@ export async function ensureSeeded(): Promise<void> {
       storedVersion < CURRENT_SEED_VERSION
     ) {
       const tx = db.transaction(
-        ['products', 'orders', 'settings', 'meta'],
+        ['products', 'orders', 'settings', 'meta', 'notificationTemplates'],
         'readwrite',
       );
       const productStore = tx.objectStore('products');
       const orderStore = tx.objectStore('orders');
       const settingsStore = tx.objectStore('settings');
       const metaStore = tx.objectStore('meta');
-      const [allProducts, allOrders, existingSettings] = await Promise.all([
-        productStore.getAll(),
-        orderStore.getAll(),
-        settingsStore.get('default'),
-      ]);
+      const templatesStore = tx.objectStore('notificationTemplates');
+      const [allProducts, allOrders, existingSettings, existingTemplates] =
+        await Promise.all([
+          productStore.getAll(),
+          orderStore.getAll(),
+          settingsStore.get('default'),
+          templatesStore.getAll(),
+        ]);
 
       for (const product of allProducts) {
         if (product.sku.startsWith('PG-')) {
@@ -748,8 +987,18 @@ export async function ensureSeeded(): Promise<void> {
             existingSettings.defaultLowStockThreshold ??
             defaults.defaultLowStockThreshold,
           vatRate: existingSettings.vatRate ?? defaults.vatRate,
+          communication:
+            existingSettings.communication ?? defaults.communication,
           id: 'default',
         });
+      }
+
+      const existingTemplateKeys = new Set(existingTemplates.map((t) => t.key));
+      const defaultTemplates = buildDefaultNotificationTemplates();
+      for (const tpl of defaultTemplates) {
+        if (!existingTemplateKeys.has(tpl.key)) {
+          await templatesStore.put(tpl);
+        }
       }
 
       if (typeof nextInternalCodeMeta?.value !== 'number') {
@@ -821,6 +1070,7 @@ export async function ensureSeeded(): Promise<void> {
         'orders',
         'reviews',
         'settings',
+        'notificationTemplates',
         'meta',
       ],
       'readwrite',
@@ -837,6 +1087,7 @@ export async function ensureSeeded(): Promise<void> {
       tx.objectStore('orders').clear(),
       tx.objectStore('reviews').clear(),
       tx.objectStore('settings').clear(),
+      tx.objectStore('notificationTemplates').clear(),
     ]);
 
     const ops: Promise<unknown>[] = [];
@@ -871,6 +1122,13 @@ export async function ensureSeeded(): Promise<void> {
         ...buildDefaultStoreSettings(new Date(nowMs).toISOString()),
       }),
     );
+
+    const templates = buildDefaultNotificationTemplates(
+      new Date(nowMs).toISOString(),
+    );
+    for (const tpl of templates) {
+      ops.push(tx.objectStore('notificationTemplates').put(tpl));
+    }
 
     ops.push(tx.objectStore('meta').put({ key: 'seeded', value: true }));
     ops.push(

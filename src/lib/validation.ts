@@ -287,6 +287,40 @@ export const settingsFormSchema = z.object({
   freeShippingThreshold: z.number().min(0).optional(),
   defaultLowStockThreshold: z.number().int().min(0).max(100).optional(),
   vatRate: z.number().min(0).max(50).optional(),
+  communication: z
+    .object({
+      telegram: z.object({
+        enabled: z.boolean(),
+        username: z.string().trim(),
+      }),
+      viber: z.object({
+        enabled: z.boolean(),
+        number: z.string().trim(),
+      }),
+      whatsapp: z.object({
+        enabled: z.boolean(),
+        number: z.string().trim(),
+      }),
+      defaultGreeting: z.object({
+        hy: z.string().trim(),
+        ru: z.string().trim(),
+      }),
+      businessHours: z
+        .object({
+          start: z
+            .string()
+            .trim()
+            .regex(/^\d{2}:\d{2}$/, { message: 'comm.validation.timeFormat' }),
+          end: z
+            .string()
+            .trim()
+            .regex(/^\d{2}:\d{2}$/, { message: 'comm.validation.timeFormat' }),
+          workDays: z.array(z.number().int().min(0).max(6)).min(1),
+          timezone: z.string().trim().min(1),
+        })
+        .optional(),
+    })
+    .optional(),
 });
 
 export const orderFormSchema = z
@@ -433,6 +467,32 @@ export const stockAdjustmentSchema = z.object({
   note: z.string().trim().max(300).optional(),
 });
 
+export const chatVisitorStartSchema = z.object({
+  name: z.string().trim().min(2, { message: 'validation.required' }),
+  contact: z
+    .string()
+    .trim()
+    .refine(
+      (val) =>
+        emailSchema.safeParse(val).success || phoneSchema.safeParse(val).success,
+      { message: 'comm.chat.contactInvalid' },
+    ),
+});
+
+export const chatMessageSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, { message: 'validation.required' })
+    .max(2000, { message: 'comm.chat.maxLenError' }),
+});
+
+export const notificationTemplateSchema = z.object({
+  emailSubject: localizedStringSchema,
+  emailBody: localizedStringSchema,
+  smsBody: localizedStringSchema,
+});
+
 export type ProductFormValues = z.infer<typeof productFormSchema>;
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 export type BrandFormValues = z.infer<typeof brandFormSchema>;
@@ -451,3 +511,6 @@ export type BackInStockFormValues = z.infer<typeof backInStockSchema>;
 export type NewsletterFormValues = z.infer<typeof newsletterSchema>;
 export type DeleteAccountFormValues = z.infer<typeof deleteAccountSchema>;
 export type StockAdjustmentFormValues = z.infer<typeof stockAdjustmentSchema>;
+export type ChatVisitorStartValues = z.infer<typeof chatVisitorStartSchema>;
+export type ChatMessageValues = z.infer<typeof chatMessageSchema>;
+export type NotificationTemplateValues = z.infer<typeof notificationTemplateSchema>;

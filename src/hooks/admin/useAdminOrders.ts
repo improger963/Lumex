@@ -91,6 +91,10 @@ export function useAdminUpdateOrderStatus() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['my-order', vars.id] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
     },
   });
 }
@@ -119,6 +123,10 @@ export function useAdminCancelOrder() {
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['my-order', id] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
     },
   });
 }
@@ -135,6 +143,10 @@ export function useAdminBulkUpdateOrderStatus() {
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
     },
   });
 }
@@ -156,6 +168,9 @@ export function useAdminUpdateOrderPaymentStatus() {
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['my-order', vars.id] });
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
     },
   });
 }

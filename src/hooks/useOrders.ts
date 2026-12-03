@@ -10,6 +10,9 @@ export function useCreateOrder() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
     },
   });
 }
@@ -51,6 +54,10 @@ export function useCancelMyOrder() {
         queryKey: ['my-order'],
       });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'outbox'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'back-in-stock'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-message-history'] });
+      void queryClient.invalidateQueries({ queryKey: ['in-app-notifications'] });
       return updatedOrder;
     },
   });

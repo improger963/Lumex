@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { PageTransition } from '../../components/common/PageTransition';
+import { MessengerLinks } from '../../components/communication/MessengerLinks';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -150,6 +151,17 @@ export function ContactPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="max-w-2xl">
+        <CardContent className="p-4 sm:p-6">
+          <MessengerLinks
+            context={{ type: 'generic' }}
+            title={t('comm.messengers.quickConnectTitle')}
+            showCallUs={true}
+            variant="pills"
+          />
+        </CardContent>
+      </Card>
 
       {/* Callback Request Form */}
       <Card className="max-w-2xl">

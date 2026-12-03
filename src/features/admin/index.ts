@@ -75,3 +75,14 @@ export {
   useAdminExportDatabase,
   useAdminImportDatabase,
 } from '../../hooks/admin/useAdminExtensions';
+export {
+  useAdminOutbox,
+  useAdminResendOutboxMessage,
+  useAdminNotificationTemplates,
+  useAdminUpdateNotificationTemplate,
+  useAdminChatConversations,
+  useAdminChatMessages,
+  useAdminReplyChatMessage,
+  useAdminUpdateChatConversation,
+  useAdminStaffUsers,
+} from '../../hooks/useCommunication';

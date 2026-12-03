@@ -99,6 +99,11 @@ const AddressesPage = lazy(() =>
     default: m.AddressesPage,
   })),
 );
+const NotificationsPage = lazy(() =>
+  import('./app/public/account/NotificationsPage').then((m) => ({
+    default: m.NotificationsPage,
+  })),
+);
 const PasswordPage = lazy(() =>
   import('./app/public/account/PasswordPage').then((m) => ({
     default: m.PasswordPage,
@@ -183,6 +188,7 @@ export const router = createBrowserRouter([
           { path: 'orders', element: <AccountOrdersPage /> },
           { path: 'orders/:id', element: <AccountOrderDetailPage /> },
           { path: 'addresses', element: <AddressesPage /> },
+          { path: 'notifications', element: <NotificationsPage /> },
           { path: 'password', element: <PasswordPage /> },
         ],
       },
@@ -322,6 +328,20 @@ export const router = createBrowserRouter([
         lazy: async () => {
           const { ModerationPage } = await import('./app/admin/ModerationPage');
           return { Component: ModerationPage };
+        },
+      },
+      {
+        path: 'chats',
+        lazy: async () => {
+          const { ChatsPage } = await import('./app/admin/ChatsPage');
+          return { Component: ChatsPage };
+        },
+      },
+      {
+        path: 'outbox',
+        lazy: async () => {
+          const { OutboxPage } = await import('./app/admin/OutboxPage');
+          return { Component: OutboxPage };
         },
       },
       {

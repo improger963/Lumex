@@ -17,6 +17,7 @@ export function useAdminUpdateSettings() {
     onSuccess: (data) => {
       queryClient.setQueryData(['store-settings'], data);
       void queryClient.invalidateQueries({ queryKey: ['store-settings'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
     },
   });
 }

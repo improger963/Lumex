@@ -1,0 +1,747 @@
+import { useEffect, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import {
+  AlertCircle,
+  Download,
+  Eye,
+  Mail,
+  MessageSquare,
+  RefreshCw,
+  Save,
+  Search,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { BilingualInput } from '../../components/admin/BilingualInput';
+import { EmptyState } from '../../components/common/EmptyState';
+import { ErrorState } from '../../components/common/ErrorState';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { Pagination } from '../../components/common/Pagination';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog';
+import { Input } from '../../components/ui/input';
+import { Skeleton } from '../../components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { Textarea } from '../../components/ui/textarea';
+import {
+  useAdminNotificationTemplates,
+  useAdminOutbox,
+  useAdminResendOutboxMessage,
+  useAdminUpdateNotificationTemplate,
+} from '../../hooks/useCommunication';
+import {
+  renderNotificationTemplate,
+  TEMPLATE_VARIABLES_BY_KEY,
+} from '../../lib/notifications';
+import { cn, formatDateTime } from '../../lib/utils';
+import {
+  notificationTemplateSchema,
+  type NotificationTemplateValues,
+} from '../../lib/validation';
+import { api } from '../../services/apiClient';
+import type {
+  Locale,
+  NotificationChannel,
+  NotificationTemplate,
+  NotificationTemplateKey,
+  OutboxMessage,
+  OutboxStatus,
+} from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
+import { useUiStore } from '../../store/uiStore';
+
+const ALL_TEMPLATE_KEYS: NotificationTemplateKey[] = [
+  'order_new',
+  'order_confirmed',
+  'order_packed',
+  'order_shipped',
+  'order_delivered',
+  'order_cancelled',
+  'order_returned',
+  'payment_received',
+  'payment_refunded',
+  'back_in_stock',
+  'callback_received',
+  'password_reset',
+];
+
+function escapeCsvCell(value: string): string {
+  const clean = value.replace(/\r?\n/g, ' ');
+  if (/[",]/.test(clean)) {
+    return `"${clean.replace(/"/g, '""')}"`;
+  }
+  return clean;
+}
+
+export function OutboxPage() {
+  const { t } = useTranslation();
+  const lang = useUiStore((s) => s.lang) as Locale;
+  const role = useAuthStore((s) => s.role);
+  const isAdmin = role === 'admin';
+
+  // Filters
+  const [channelFilter, setChannelFilter] = useState<NotificationChannel | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<OutboxStatus | 'all'>('all');
+  const [templateFilter, setTemplateFilter] = useState<NotificationTemplateKey | 'all'>('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [searchQ, setSearchQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
+
+  const [previewItem, setPreviewItem] = useState<OutboxMessage | null>(null);
+  const [selectedTemplateKey, setSelectedTemplateKey] =
+    useState<NotificationTemplateKey>('order_new');
+
+  const queryParams = {
+    ...(channelFilter !== 'all' ? { channel: channelFilter } : {}),
+    ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+    ...(templateFilter !== 'all' ? { templateKey: templateFilter } : {}),
+    ...(fromDate ? { from: fromDate } : {}),
+    ...(toDate ? { to: toDate } : {}),
+    ...(searchQ.trim() ? { q: searchQ.trim() } : {}),
+    page,
+    pageSize: 20,
+  };
+
+  const outboxQuery = useAdminOutbox(queryParams);
+  const resendMutation = useAdminResendOutboxMessage();
+  const templatesQuery = useAdminNotificationTemplates();
+  const updateTemplateMutation = useAdminUpdateNotificationTemplate();
+
+  const templates = templatesQuery.data ?? [];
+  const activeTemplate: NotificationTemplate | undefined =
+    templates.find((tpl) => tpl.key === selectedTemplateKey) ?? templates[0];
+
+  const tplForm = useForm<NotificationTemplateValues>({
+    resolver: zodResolver(notificationTemplateSchema),
+    defaultValues: {
+      emailSubject: { hy: '', ru: '' },
+      emailBody: { hy: '', ru: '' },
+      smsBody: { hy: '', ru: '' },
+    },
+  });
+
+  useEffect(() => {
+    if (activeTemplate) {
+      tplForm.reset({
+        emailSubject: activeTemplate.emailSubject,
+        emailBody: activeTemplate.emailBody,
+        smsBody: activeTemplate.smsBody,
+      });
+    }
+  }, [activeTemplate, tplForm]);
+
+  const watchedTpl = tplForm.watch();
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      const allRows = await api.adminExportOutbox({
+        ...(channelFilter !== 'all' ? { channel: channelFilter } : {}),
+        ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+        ...(templateFilter !== 'all' ? { templateKey: templateFilter } : {}),
+        ...(fromDate ? { from: fromDate } : {}),
+        ...(toDate ? { to: toDate } : {}),
+        ...(searchQ.trim() ? { q: searchQ.trim() } : {}),
+      });
+
+      const headers = [
+        'id',
+        'createdAt',
+        'channel',
+        'recipient',
+        'templateKey',
+        'locale',
+        'status',
+        'subject',
+        'body',
+        'relatedEntityType',
+        'relatedEntityId',
+      ];
+      const csvLines = [
+        headers.join(','),
+        ...allRows.map((row) =>
+          [
+            row.id,
+            row.createdAt,
+            row.channel,
+            row.recipient,
+            row.templateKey,
+            row.locale,
+            row.status,
+            row.subject ?? '',
+            row.body,
+            row.relatedEntityType ?? '',
+            row.relatedEntityId ?? '',
+          ]
+            .map(escapeCsvCell)
+            .join(','),
+        ),
+      ];
+
+      const blob = new Blob([`\uFEFF${csvLines.join('\n')}`], {
+        type: 'text/csv;charset=utf-8;',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lumex-outbox-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(t('common.errorDescription'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleResend = async (id: string) => {
+    try {
+      await resendMutation.mutateAsync(id);
+      toast.success(t('comm.outbox.resendSuccess'));
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
+  };
+
+  const handleSaveTemplate = async (values: NotificationTemplateValues) => {
+    if (!isAdmin || !activeTemplate) return;
+    try {
+      await updateTemplateMutation.mutateAsync({
+        key: activeTemplate.key,
+        payload: values,
+      });
+      toast.success(t('comm.outbox.templateSavedToast'));
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
+  };
+
+  const sampleVars = {
+    customerName: lang === 'ru' ? 'Арам Акопян' : 'Արամ Հակոբյան',
+    orderId: 'ORD-10025',
+    total: 124500,
+    orderStatus: 'shipped' as const,
+    trackingUrl: 'https://lumex.am/track-order?orderId=ORD-10025',
+    productName: lang === 'ru' ? 'Перфоратор Bosch GBH 2-26' : 'Պերֆորատոր Bosch GBH 2-26',
+    sku: 'BSH-226-PRO',
+    productUrl: 'https://lumex.am/product/bosch-gbh-2-26',
+  };
+
+  const livePreviewTemplate: NotificationTemplate | null = activeTemplate
+    ? {
+        ...activeTemplate,
+        emailSubject: watchedTpl.emailSubject,
+        emailBody: watchedTpl.emailBody,
+        smsBody: watchedTpl.smsBody,
+      }
+    : null;
+
+  const liveEmailPreview = livePreviewTemplate
+    ? renderNotificationTemplate(livePreviewTemplate, 'email', lang, sampleVars)
+    : null;
+  const liveSmsPreview = livePreviewTemplate
+    ? renderNotificationTemplate(livePreviewTemplate, 'sms', lang, sampleVars)
+    : null;
+
+  const outboxRows = outboxQuery.data?.items ?? [];
+  const totalPages = outboxQuery.data?.totalPages ?? 1;
+
+  return (
+    <div className="space-y-6">
+      <AdminPageHeader
+        title={t('comm.outbox.title')}
+        subtitle={t('comm.outbox.subtitle')}
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            data-testid="outbox-export-csv-btn"
+            loading={exporting}
+            onClick={() => void handleExportCsv()}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            <span>{t('comm.outbox.exportCsv')}</span>
+          </Button>
+        }
+      />
+
+      <Tabs defaultValue="log" className="space-y-5">
+        <TabsList>
+          <TabsTrigger value="log" data-testid="outbox-tab-log">
+            {t('comm.outbox.tabLog')}
+          </TabsTrigger>
+          <TabsTrigger value="templates" data-testid="outbox-tab-templates">
+            {t('comm.outbox.tabTemplates')}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="log" className="space-y-4">
+          {/* Filter controls */}
+          <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="relative lg:col-span-2">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+                <Input
+                  value={searchQ}
+                  onChange={(e) => {
+                    setSearchQ(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={t('comm.outbox.filterSearch')}
+                  aria-label={t('comm.outbox.filterSearch')}
+                  data-testid="outbox-search-input"
+                  className="pl-9"
+                />
+              </div>
+
+              <select
+                value={channelFilter}
+                onChange={(e) => {
+                  setChannelFilter(e.target.value as NotificationChannel | 'all');
+                  setPage(1);
+                }}
+                aria-label={t('comm.outbox.filterChannel')}
+                data-testid="outbox-channel-select"
+                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink"
+              >
+                <option value="all">{t('comm.outbox.allChannels')}</option>
+                <option value="email">{t('comm.account.channelEmail')}</option>
+                <option value="sms">{t('comm.account.channelSms')}</option>
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as OutboxStatus | 'all');
+                  setPage(1);
+                }}
+                aria-label={t('comm.outbox.filterStatus')}
+                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink"
+              >
+                <option value="all">{t('comm.outbox.allStatuses')}</option>
+                <option value="queued">{t('comm.outbox.statusQueued')}</option>
+                <option value="sent">{t('comm.outbox.statusSent')}</option>
+                <option value="failed">{t('comm.outbox.statusFailed')}</option>
+              </select>
+
+              <select
+                value={templateFilter}
+                onChange={(e) => {
+                  setTemplateFilter(
+                    e.target.value as NotificationTemplateKey | 'all',
+                  );
+                  setPage(1);
+                }}
+                aria-label={t('comm.outbox.filterTemplate')}
+                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink"
+              >
+                <option value="all">{t('comm.outbox.allTemplates')}</option>
+                {ALL_TEMPLATE_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {t(`comm.outbox.templates.${key}`)}
+                  </option>
+                ))}
+              </select>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => {
+                    setFromDate(e.target.value);
+                    setPage(1);
+                  }}
+                  aria-label={t('comm.outbox.filterFrom')}
+                />
+                <Input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => {
+                    setToDate(e.target.value);
+                    setPage(1);
+                  }}
+                  aria-label={t('comm.outbox.filterTo')}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Outbox list */}
+          {outboxQuery.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          ) : outboxQuery.isError ? (
+            <ErrorState onRetry={() => void outboxQuery.refetch()} />
+          ) : outboxRows.length === 0 ? (
+            <EmptyState
+              title={t('comm.outbox.empty')}
+              description={t('comm.outbox.subtitle')}
+            />
+          ) : (
+            <Card className="overflow-hidden rounded-card border-border-subtle bg-surface shadow-1">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-small">
+                  <thead className="border-b border-border-subtle bg-surface-muted/70 text-caption font-semibold uppercase text-ink-muted">
+                    <tr>
+                      <th className="px-4 py-3">{t('comm.outbox.colTime')}</th>
+                      <th className="px-4 py-3">{t('comm.outbox.colChannel')}</th>
+                      <th className="px-4 py-3">{t('comm.outbox.colRecipient')}</th>
+                      <th className="px-4 py-3">{t('comm.outbox.colTemplate')}</th>
+                      <th className="px-4 py-3">{t('comm.outbox.colStatus')}</th>
+                      <th className="px-4 py-3 text-right">
+                        {t('comm.outbox.colActions')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {outboxRows.map((row) => (
+                      <tr
+                        key={row.id}
+                        data-testid={`outbox-row-${row.id}`}
+                        className="hover:bg-surface-muted/40"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3 text-caption text-ink-muted tabular-nums">
+                          {formatDateTime(row.createdAt, lang)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant="secondary" className="gap-1 uppercase">
+                            {row.channel === 'email' ? (
+                              <Mail className="size-3" aria-hidden="true" />
+                            ) : (
+                              <MessageSquare className="size-3" aria-hidden="true" />
+                            )}
+                            <span>{row.channel}</span>
+                          </Badge>
+                        </td>
+                        <td className="max-w-[200px] truncate px-4 py-3 font-mono text-caption text-ink">
+                          {row.recipient}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-ink">
+                            {t(`comm.outbox.templates.${row.templateKey}`)}
+                          </p>
+                          <p className="max-w-[260px] truncate text-caption text-ink-muted">
+                            {row.subject || row.body}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            variant={
+                              row.status === 'sent'
+                                ? 'default'
+                                : row.status === 'failed'
+                                  ? 'destructive'
+                                  : 'secondary'
+                            }
+                          >
+                            {t(
+                              row.status === 'sent'
+                                ? 'comm.outbox.statusSent'
+                                : row.status === 'failed'
+                                  ? 'comm.outbox.statusFailed'
+                                  : 'comm.outbox.statusQueued',
+                            )}
+                          </Badge>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => setPreviewItem(row)}
+                            >
+                              <Eye className="size-3.5" aria-hidden="true" />
+                              <span>{t('comm.outbox.preview')}</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => void handleResend(row.id)}
+                              disabled={resendMutation.isPending}
+                            >
+                              <RefreshCw className="size-3.5" aria-hidden="true" />
+                              <span>{t('comm.outbox.resend')}</span>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {totalPages > 1 && (
+                <div className="border-t border-border-subtle px-4 py-3">
+                  <Pagination
+                    page={page}
+                    totalPages={totalPages}
+                    onPageChange={setPage}
+                  />
+                </div>
+              )}
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="templates" className="space-y-4">
+          {!isAdmin && (
+            <div
+              data-testid="templates-manager-readonly-notice"
+              className="flex items-center gap-2.5 rounded-card border border-status-warning/30 bg-status-warning-soft px-4 py-3 text-small text-ink"
+            >
+              <AlertCircle className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
+              <span>{t('comm.outbox.templateReadOnlyNotice')}</span>
+            </div>
+          )}
+
+          {templatesQuery.isLoading ? (
+            <Skeleton className="h-72 w-full" />
+          ) : templatesQuery.isError ? (
+            <ErrorState onRetry={() => void templatesQuery.refetch()} />
+          ) : (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              {/* Template selector rail */}
+              <Card className="rounded-card border-border-subtle bg-surface p-2 shadow-1 lg:col-span-4">
+                <div className="space-y-1">
+                  {templates.map((tpl) => {
+                    const active = activeTemplate?.key === tpl.key;
+                    return (
+                      <button
+                        key={tpl.key}
+                        type="button"
+                        data-testid={`template-select-${tpl.key}`}
+                        onClick={() => setSelectedTemplateKey(tpl.key)}
+                        className={cn(
+                          'flex w-full items-center justify-between rounded-control px-3 py-2.5 text-left text-small transition-colors',
+                          active
+                            ? 'bg-emerald-50 font-semibold text-emerald-800'
+                            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                        )}
+                      >
+                        <span className="truncate">
+                          {t(`comm.outbox.templates.${tpl.key}`)}
+                        </span>
+                        <span className="font-mono text-[11px] text-ink-subtle">
+                          {tpl.key}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
+
+              {/* Editor & live preview */}
+              <div className="space-y-4 lg:col-span-8">
+                {activeTemplate && (
+                  <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+                    <CardHeader className="border-b border-border-subtle pb-4">
+                      <CardTitle className="font-heading text-lg font-bold text-ink">
+                        {t(`comm.outbox.templates.${activeTemplate.key}`)}
+                      </CardTitle>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 text-caption text-ink-muted">
+                        <span>{t('comm.outbox.variablesHint')}</span>
+                        {(TEMPLATE_VARIABLES_BY_KEY[activeTemplate.key] ?? []).map(
+                          (v) => (
+                            <code
+                              key={v}
+                              className="rounded border border-border-subtle bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink"
+                            >
+                              {`{{${v}}}`}
+                            </code>
+                          ),
+                        )}
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="pt-5">
+                      <form
+                        onSubmit={tplForm.handleSubmit(handleSaveTemplate)}
+                        className="space-y-5"
+                        noValidate
+                      >
+                        <BilingualInput
+                          idPrefix="tpl-subject"
+                          labelHy={t('comm.outbox.emailSubjectHy')}
+                          labelRu={t('comm.outbox.emailSubjectRu')}
+                          registerHy={tplForm.register('emailSubject.hy')}
+                          registerRu={tplForm.register('emailSubject.ru')}
+                          disabled={!isAdmin}
+                          required
+                        />
+
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                          <FieldWrapper
+                            htmlFor="tpl-email-body-hy"
+                            label={t('comm.outbox.emailBodyHy')}
+                            required
+                          >
+                            <Textarea
+                              id="tpl-email-body-hy"
+                              rows={4}
+                              disabled={!isAdmin}
+                              {...tplForm.register('emailBody.hy')}
+                            />
+                          </FieldWrapper>
+                          <FieldWrapper
+                            htmlFor="tpl-email-body-ru"
+                            label={t('comm.outbox.emailBodyRu')}
+                            required
+                          >
+                            <Textarea
+                              id="tpl-email-body-ru"
+                              rows={4}
+                              disabled={!isAdmin}
+                              {...tplForm.register('emailBody.ru')}
+                            />
+                          </FieldWrapper>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                          <FieldWrapper
+                            htmlFor="tpl-sms-body-hy"
+                            label={t('comm.outbox.smsBodyHy')}
+                            required
+                          >
+                            <Textarea
+                              id="tpl-sms-body-hy"
+                              rows={3}
+                              disabled={!isAdmin}
+                              {...tplForm.register('smsBody.hy')}
+                            />
+                          </FieldWrapper>
+                          <FieldWrapper
+                            htmlFor="tpl-sms-body-ru"
+                            label={t('comm.outbox.smsBodyRu')}
+                            required
+                          >
+                            <Textarea
+                              id="tpl-sms-body-ru"
+                              rows={3}
+                              disabled={!isAdmin}
+                              {...tplForm.register('smsBody.ru')}
+                            />
+                          </FieldWrapper>
+                        </div>
+
+                        {/* Live Preview */}
+                        {liveEmailPreview && liveSmsPreview && (
+                          <div className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/50 p-4">
+                            <p className="text-overline uppercase text-ink-muted">
+                              {t('comm.outbox.livePreview')} ({lang.toUpperCase()})
+                            </p>
+                            <div className="space-y-1 rounded-control border border-border-subtle bg-surface p-3 text-caption">
+                              <p className="font-semibold text-ink">
+                                Email: {liveEmailPreview.subject}
+                              </p>
+                              <p className="whitespace-pre-wrap text-ink-muted">
+                                {liveEmailPreview.body}
+                              </p>
+                            </div>
+                            <div className="space-y-1 rounded-control border border-border-subtle bg-surface p-3 text-caption">
+                              <p className="font-semibold text-ink">SMS:</p>
+                              <p className="whitespace-pre-wrap text-ink-muted">
+                                {liveSmsPreview.body}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
+                        {isAdmin && (
+                          <div className="flex justify-end">
+                            <Button
+                              type="submit"
+                              data-testid="save-template-btn"
+                              loading={updateTemplateMutation.isPending}
+                            >
+                              <Save className="size-4" aria-hidden="true" />
+                              <span>{t('comm.outbox.saveTemplate')}</span>
+                            </Button>
+                          </div>
+                        )}
+                      </form>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Preview Dialog */}
+      <Dialog
+        open={Boolean(previewItem)}
+        onOpenChange={(open) => {
+          if (!open) setPreviewItem(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t('comm.outbox.previewTitle')}</DialogTitle>
+            <DialogDescription className="font-mono text-caption">
+              {previewItem?.id}
+            </DialogDescription>
+          </DialogHeader>
+          {previewItem && (
+            <div className="space-y-3 text-small">
+              <div className="grid grid-cols-2 gap-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3 text-caption">
+                <div>
+                  <span className="text-ink-muted">
+                    {t('comm.outbox.recipientLabel')}:
+                  </span>
+                  <p className="font-mono font-semibold text-ink">
+                    {previewItem.recipient}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-ink-muted">
+                    {t('comm.outbox.colTemplate')}:
+                  </span>
+                  <p className="font-semibold text-ink">
+                    {t(`comm.outbox.templates.${previewItem.templateKey}`)}
+                  </p>
+                </div>
+              </div>
+              {previewItem.subject && (
+                <div>
+                  <p className="text-caption font-semibold text-ink-muted">
+                    {t('comm.outbox.subjectLabel')}
+                  </p>
+                  <p className="font-semibold text-ink">{previewItem.subject}</p>
+                </div>
+              )}
+              <div>
+                <p className="text-caption font-semibold text-ink-muted">
+                  {t('comm.outbox.bodyLabel')}
+                </p>
+                <div className="mt-1 rounded-control border border-border-subtle bg-surface-muted/40 p-3 whitespace-pre-wrap break-words text-small text-ink">
+                  {previewItem.body}
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

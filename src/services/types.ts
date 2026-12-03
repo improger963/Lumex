@@ -270,6 +270,32 @@ export type StoreSettingsRegion = {
   freeAbove?: number;
 };
 
+export type MessengerChannelId = 'telegram' | 'viber' | 'whatsapp';
+
+export type BusinessHoursConfig = {
+  start: string; // HH:mm e.g. '09:00'
+  end: string; // HH:mm e.g. '19:00'
+  workDays: number[]; // 0=Sun..6=Sat e.g. [1,2,3,4,5,6]
+  timezone: string; // e.g. 'Asia/Yerevan'
+};
+
+export type CommunicationChannelSettings = {
+  telegram: {
+    enabled: boolean;
+    username: string;
+  };
+  viber: {
+    enabled: boolean;
+    number: string;
+  };
+  whatsapp: {
+    enabled: boolean;
+    number: string;
+  };
+  defaultGreeting: LocalizedString;
+  businessHours?: BusinessHoursConfig;
+};
+
 export type StoreSettings = {
   storeName: LocalizedString;
   tagline: LocalizedString;
@@ -288,6 +314,7 @@ export type StoreSettings = {
     facebook?: string;
     telegram?: string;
   };
+  communication?: CommunicationChannelSettings;
   defaultMarkupPercent?: number;
   updatedAt: string;
 };
@@ -353,7 +380,11 @@ export type BackInStockSubscription = {
   productName: LocalizedString;
   email: string;
   phone?: string;
+  userId?: string;
+  locale?: Locale;
+  visitorId?: string;
   notified: boolean;
+  fulfilledAt?: string;
   createdAt: string;
 };
 
@@ -565,6 +596,152 @@ export type DatabaseBackupPayload = {
 export type AuthResponse = {
   user: User;
   token: string;
+};
+
+export type NotificationChannel = 'email' | 'sms';
+
+export type OutboxStatus = 'queued' | 'sent' | 'failed';
+
+export type NotificationEventGroup =
+  | 'orders'
+  | 'payments'
+  | 'backInStock'
+  | 'callbacks'
+  | 'security';
+
+export type NotificationTemplateKey =
+  | 'order_new'
+  | 'order_confirmed'
+  | 'order_packed'
+  | 'order_shipped'
+  | 'order_delivered'
+  | 'order_cancelled'
+  | 'order_returned'
+  | 'payment_received'
+  | 'payment_refunded'
+  | 'back_in_stock'
+  | 'callback_received'
+  | 'password_reset';
+
+export type NotificationTemplate = {
+  key: NotificationTemplateKey;
+  eventGroup: NotificationEventGroup;
+  emailSubject: LocalizedString;
+  emailBody: LocalizedString;
+  smsBody: LocalizedString;
+  updatedAt: string;
+  updatedBy?: string;
+};
+
+export type OutboxMessage = {
+  id: string;
+  channel: NotificationChannel;
+  recipient: string;
+  userId?: string;
+  templateKey: NotificationTemplateKey;
+  locale: Locale;
+  subject?: string;
+  body: string;
+  status: OutboxStatus;
+  relatedEntityType?: 'order' | 'product' | 'callback' | 'user';
+  relatedEntityId?: string;
+  resentCount?: number;
+  createdAt: string;
+  sentAt?: string;
+};
+
+export type OutboxQueryParams = {
+  channel?: NotificationChannel | 'all';
+  status?: OutboxStatus | 'all';
+  templateKey?: NotificationTemplateKey | 'all';
+  from?: string;
+  to?: string;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export type NotificationPreferenceChannels = {
+  email: boolean;
+  sms: boolean;
+};
+
+export type NotificationPreferences = {
+  id: string;
+  userId?: string;
+  email?: string;
+  phone?: string;
+  orders: NotificationPreferenceChannels;
+  payments: NotificationPreferenceChannels;
+  backInStock: NotificationPreferenceChannels;
+  callbacks: NotificationPreferenceChannels;
+  security: NotificationPreferenceChannels;
+  updatedAt: string;
+};
+
+export type UpdateNotificationPreferencesPayload = {
+  orders: NotificationPreferenceChannels;
+  payments: NotificationPreferenceChannels;
+  backInStock: NotificationPreferenceChannels;
+  callbacks: NotificationPreferenceChannels;
+  security: NotificationPreferenceChannels;
+};
+
+export type InAppNotificationType =
+  | 'back_in_stock'
+  | 'order_status'
+  | 'payment_status'
+  | 'chat_reply';
+
+export type InAppNotification = {
+  id: string;
+  userId?: string;
+  recipientEmail?: string;
+  visitorId?: string;
+  type: InAppNotificationType;
+  title: LocalizedString;
+  body: LocalizedString;
+  linkUrl: string;
+  read: boolean;
+  relatedEntityId?: string;
+  createdAt: string;
+};
+
+export type ChatConversationStatus = 'open' | 'closed';
+
+export type ChatConversation = {
+  id: string;
+  visitorId: string;
+  visitorName: string;
+  visitorContact: string;
+  userId?: string;
+  status: ChatConversationStatus;
+  assignedManagerId?: string;
+  assignedManagerName?: string;
+  internalNotes?: string;
+  unreadByAdmin: number;
+  unreadByVisitor: number;
+  lastMessagePreview?: string;
+  lastMessageAt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ChatMessageSender = 'visitor' | 'admin' | 'system';
+
+export type ChatMessage = {
+  id: string;
+  conversationId: string;
+  senderRole: ChatMessageSender;
+  senderName: string;
+  text: string;
+  createdAt: string;
+};
+
+export type AdminChatsParams = {
+  status?: ChatConversationStatus | 'all';
+  q?: string;
+  assignedManagerId?: string;
 };
 
 export class ApiError extends Error {

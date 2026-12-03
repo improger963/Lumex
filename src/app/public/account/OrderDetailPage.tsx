@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,6 +15,7 @@ import { StatusBadge } from '../../../components/admin/StatusBadge';
 import { Breadcrumbs } from '../../../components/common/Breadcrumbs';
 import { LumexImage } from '../../../components/common/LumexImage';
 import { Money } from '../../../components/common/Money';
+import { MessengerLinks } from '../../../components/communication/MessengerLinks';
 import { OrderTimeline } from '../../../components/order/OrderTimeline';
 import { Button } from '../../../components/ui/button';
 import {
@@ -50,6 +51,7 @@ export function OrderDetailPage() {
   const { t } = useTranslation();
   const { id = '' } = useParams();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const setContactContext = useUiStore((s) => s.setContactContext);
   const headingRef = useFocusHeading();
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 
@@ -77,6 +79,17 @@ export function OrderDetailPage() {
   }, [productsQuery.data]);
 
   const order = orderQuery.data;
+
+  useEffect(() => {
+    if (!order) {
+      setContactContext({ type: 'generic' });
+      return;
+    }
+    setContactContext({ type: 'order', orderId: order.id });
+    return () => {
+      setContactContext({ type: 'generic' });
+    };
+  }, [order, setContactContext]);
 
   const canCancel = useMemo(() => {
     if (!order || order.status !== 'new') return false;
@@ -479,6 +492,15 @@ export function OrderDetailPage() {
             {order.note && <p className="pt-1 text-caption">{order.note}</p>}
           </div>
         </div>
+      </div>
+
+      <div className="rounded-card border border-border-subtle bg-surface p-5 shadow-1">
+        <MessengerLinks
+          context={{ type: 'order', orderId: order.id }}
+          title={t('comm.messengers.askOrderTitle')}
+          showCallUs={false}
+          variant="pills"
+        />
       </div>
 
       {/* Cancel confirmation dialog */}

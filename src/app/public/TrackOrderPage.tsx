@@ -13,12 +13,14 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { MessengerLinks } from '../../components/communication/MessengerLinks';
 import { OrderTimeline } from '../../components/order/OrderTimeline';
 
 export function TrackOrderPage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const setContactContext = useUiStore((s) => s.setContactContext);
 
   const initialOrderId = searchParams.get('orderId') || '';
   const initialPhone = searchParams.get('phone') || '';
@@ -66,6 +68,17 @@ export function TrackOrderPage() {
       void performSearch(initialOrderId, initialPhone);
     }
   }, [initialOrderId, initialPhone]);
+
+  useEffect(() => {
+    if (!order) {
+      setContactContext({ type: 'generic' });
+      return;
+    }
+    setContactContext({ type: 'order', orderId: order.id });
+    return () => {
+      setContactContext({ type: 'generic' });
+    };
+  }, [order, setContactContext]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -186,6 +199,15 @@ export function TrackOrderPage() {
                 </p>
               )}
             </div>
+          </div>
+
+          <div className="border-t border-border-subtle pt-5">
+            <MessengerLinks
+              context={{ type: 'order', orderId: order.id }}
+              title={t('comm.messengers.askOrderTitle')}
+              showCallUs={false}
+              variant="pills"
+            />
           </div>
         </div>
       )}

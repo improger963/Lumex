@@ -26,6 +26,7 @@ import { Label } from '../../components/ui/label';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { Money } from '../../components/common/Money';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { MessengerLinks } from '../../components/communication/MessengerLinks';
 
 export function OrderConfirmationPage() {
   const { t } = useTranslation();
@@ -33,6 +34,7 @@ export function OrderConfirmationPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const setContactContext = useUiStore((s) => s.setContactContext);
   const user = useAuthStore((s) => s.user);
   const checkVariants = useLumexVariants(scaleIn);
 
@@ -90,6 +92,17 @@ export function OrderConfirmationPage() {
       isMounted = false;
     };
   }, [orderId, verifiedPhone, user]);
+
+  useEffect(() => {
+    if (!order) {
+      setContactContext({ type: 'generic' });
+      return;
+    }
+    setContactContext({ type: 'order', orderId: order.id });
+    return () => {
+      setContactContext({ type: 'generic' });
+    };
+  }, [order, setContactContext]);
 
   const handlePhoneSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -332,6 +345,15 @@ export function OrderConfirmationPage() {
               })}
             </p>
           </div>
+        </div>
+
+        <div className="no-print rounded-card border border-border-subtle bg-surface-muted/60 p-4 text-left">
+          <MessengerLinks
+            context={{ type: 'order', orderId: order.id }}
+            title={t('comm.messengers.askOrderTitle')}
+            showCallUs={false}
+            variant="pills"
+          />
         </div>
 
         <div className="no-print flex flex-col gap-2.5 border-t border-border-subtle pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">

@@ -4,6 +4,9 @@ import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronDown,
+  Clock,
+  GitCompareArrows,
+  Heart,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -15,13 +18,19 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLogout } from '../../hooks/useAuth';
+import { useSearchSuggestions, useWishlist } from '../../hooks/useCommerce';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
-import { cn, formatPhone } from '../../lib/utils';
+import { cn, formatPhone, getLocalized } from '../../lib/utils';
+import type { Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
+import { useCompareStore } from '../../store/compareStore';
+import { useRecentSearchesStore } from '../../store/recentSearchesStore';
 import { useUiStore } from '../../store/uiStore';
 import { LanguageSwitch } from '../common/LanguageSwitch';
+import { LumexImage } from '../common/LumexImage';
+import { Money } from '../common/Money';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -46,14 +55,23 @@ export function Header() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+  const lang = useUiStore((s) => s.lang) as Locale;
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [cartBump, setCartBump] = useState(false);
   const [bumpSeq, setBumpSeq] = useState(0);
   const prefersReduced = useLumexReducedMotion();
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
 
   const { data: settings } = useStoreSettings();
   const cartCount = useCartStore((s) => s.count);
+  const { items: wishlistItems } = useWishlist();
+  const compareIds = useCompareStore((s) => s.ids);
+  const recentSearches = useRecentSearchesStore((s) => s.queries);
+  const pushRecentSearch = useRecentSearchesStore((s) => s.push);
+  const clearRecentSearches = useRecentSearchesStore((s) => s.clear);
   const prevCountRef = useRef(cartCount);
 
   const user = useAuthStore((s) => s.user);
@@ -65,6 +83,32 @@ export function Header() {
   const rawPhone = settings?.contactPhone || t('footer.phone');
   const formattedPhone = formatPhone(rawPhone);
   const telHref = `tel:${rawPhone.replace(/[^+\d]/g, '')}`;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchTerm.trim());
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const suggestionsQuery = useSearchSuggestions(debouncedQuery);
+
+  useEffect(() => {
+    setSearchFocused(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(e.target as Node)
+      ) {
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -102,6 +146,10 @@ export function Header() {
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = searchTerm.trim();
+    if (trimmed.length >= 2) {
+      pushRecentSearch(trimmed);
+    }
+    setSearchFocused(false);
     navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : '/search');
     setMobileMenuOpen(false);
   };
@@ -112,6 +160,17 @@ export function Header() {
     toast.success(t('auth.logoutSuccess'));
     navigate('/');
   };
+
+  const suggestions = suggestionsQuery.data;
+  const hasSuggestions =
+    debouncedQuery.length >= 2 &&
+    suggestions &&
+    (suggestions.products.length > 0 ||
+      suggestions.categories.length > 0 ||
+      suggestions.brands.length > 0);
+  const showRecentDropdown =
+    searchFocused && debouncedQuery.length < 2 && recentSearches.length > 0;
+  const showSuggestionsDropdown = searchFocused && hasSuggestions;
 
   return (
     <header
@@ -138,6 +197,12 @@ export function Header() {
           </div>
 
           <div className="flex shrink-0 items-center gap-4">
+            <Link
+              to="/faq"
+              className="hidden text-[12px] font-medium text-alabaster-200 transition-colors hover:text-alabaster-50 whitespace-nowrap md:inline-flex"
+            >
+              {t('trust.faqNav')}
+            </Link>
             <Link
               to="/track-order"
               className="hidden text-[12px] font-medium text-alabaster-200 transition-colors hover:text-alabaster-50 whitespace-nowrap md:inline-flex"
@@ -199,35 +264,188 @@ export function Header() {
             })}
           </nav>
 
-          {/* Centered search input on desktop */}
-          <form
-            onSubmit={handleSearch}
-            className="hidden flex-1 max-w-md items-center gap-1.5 lg:flex"
-          >
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
-                aria-hidden="true"
-              />
-              <Input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={t('nav.searchPlaceholder')}
-                className="h-10 border-alabaster-300 bg-alabaster-100/75 pl-10 text-small focus-visible:bg-alabaster-50"
-                aria-label={t('nav.searchButton')}
-              />
-            </div>
-            <Button
-              type="submit"
-              size="sm"
-              variant="secondary"
-              className="h-10 shrink-0 px-4"
+          {/* Centered Smart Search input on desktop */}
+          <div ref={searchBoxRef} className="relative hidden flex-1 max-w-md lg:block">
+            <form
+              onSubmit={handleSearch}
+              className="flex items-center gap-1.5"
             >
-              {t('nav.searchButton')}
-            </Button>
-          </form>
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={searchTerm}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setSearchFocused(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSearchFocused(false);
+                  }}
+                  placeholder={t('nav.searchPlaceholder')}
+                  className="h-10 border-alabaster-300 bg-alabaster-100/75 pl-10 text-small focus-visible:bg-alabaster-50"
+                  aria-label={t('nav.searchButton')}
+                />
+              </div>
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                className="h-10 shrink-0 px-4"
+              >
+                {t('nav.searchButton')}
+              </Button>
+            </form>
 
-          <div className="flex shrink-0 items-center gap-2">
+            {(showRecentDropdown || showSuggestionsDropdown) && (
+              <div className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-md border border-alabaster-200 bg-alabaster-50 p-3 shadow-3">
+                {showRecentDropdown && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-overline uppercase text-ink-muted">
+                        {t('searchExtra.recentSearches')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={clearRecentSearches}
+                        className="text-caption font-medium text-ink-muted hover:text-ink"
+                      >
+                        {t('searchExtra.clearRecent')}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {recentSearches.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => {
+                            setSearchTerm(q);
+                            setSearchFocused(false);
+                            navigate(`/search?q=${encodeURIComponent(q)}`);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xs border border-alabaster-200 bg-alabaster-100 px-2.5 py-1 text-caption font-medium text-ink hover:border-emerald-600/45"
+                        >
+                          <Clock className="size-3 text-ink-muted" />
+                          <span>{q}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {showSuggestionsDropdown && suggestions && (
+                  <div className="space-y-3">
+                    {suggestions.products.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="px-1 text-overline uppercase text-ink-muted">
+                          {t('searchExtra.suggestionsProducts')}
+                        </p>
+                        {suggestions.products.map((prod) => (
+                          <Link
+                            key={prod.id}
+                            to={`/product/${prod.slug}`}
+                            onClick={() => setSearchFocused(false)}
+                            className="flex items-center gap-3 rounded-xs px-2 py-1.5 transition-colors hover:bg-alabaster-100"
+                          >
+                            <div className="size-10 shrink-0 overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-100">
+                              <LumexImage
+                                src={prod.images[0] ?? ''}
+                                alt={getLocalized(prod.name, lang)}
+                                className="size-full"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-small font-medium text-ink">
+                                {getLocalized(prod.name, lang)}
+                              </p>
+                              <p className="font-mono text-[11px] text-ink-muted">
+                                {prod.sku}
+                              </p>
+                            </div>
+                            <Money
+                              amount={prod.price}
+                              className="shrink-0 font-mono text-small font-semibold text-ink"
+                            />
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+
+                    {suggestions.categories.length > 0 && (
+                      <div className="space-y-1 border-t border-alabaster-200 pt-2">
+                        <p className="px-1 text-overline uppercase text-ink-muted">
+                          {t('searchExtra.suggestionsCategories')}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 px-1">
+                          {suggestions.categories.map((cat) => (
+                            <Link
+                              key={cat.id}
+                              to={`/category/${cat.slug}`}
+                              onClick={() => setSearchFocused(false)}
+                              className="rounded-xs border border-alabaster-200 bg-alabaster-100 px-2.5 py-1 text-caption font-medium text-ink hover:border-emerald-600/45"
+                            >
+                              {getLocalized(cat.name, lang)}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {suggestions.brands.length > 0 && (
+                      <div className="space-y-1 border-t border-alabaster-200 pt-2">
+                        <p className="px-1 text-overline uppercase text-ink-muted">
+                          {t('searchExtra.suggestionsBrands')}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 px-1">
+                          {suggestions.brands.map((b) => (
+                            <Link
+                              key={b.id}
+                              to={`/brand/${b.slug}`}
+                              onClick={() => setSearchFocused(false)}
+                              className="rounded-xs border border-alabaster-200 bg-alabaster-100 px-2.5 py-1 font-mono text-caption font-semibold uppercase text-ink hover:border-emerald-600/45"
+                            >
+                              {b.name}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Link
+              to="/compare"
+              aria-label={t('compare.title')}
+              className="relative hidden size-10 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-alabaster-100 hover:text-ink sm:inline-flex"
+            >
+              <GitCompareArrows className="size-4" />
+              {compareIds.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-xs bg-obsidian-950 px-1 font-mono text-[10px] font-semibold text-alabaster-50 tabular-nums">
+                  {compareIds.length}
+                </span>
+              )}
+            </Link>
+
+            <Link
+              to="/wishlist"
+              aria-label={t('wishlist.title')}
+              className="relative inline-flex size-10 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-alabaster-100 hover:text-ink"
+            >
+              <Heart className="size-4" />
+              {wishlistItems.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-xs bg-emerald-600 px-1 font-mono text-[10px] font-semibold text-alabaster-50 tabular-nums">
+                  {wishlistItems.length}
+                </span>
+              )}
+            </Link>
+
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -264,6 +482,10 @@ export function Header() {
                     <DropdownMenuItem onClick={() => navigate('/account/orders')}>
                       <ShoppingBag className="size-4" />
                       <span>{t('account.sidebar.orders')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate('/wishlist')}>
+                      <Heart className="size-4" />
+                      <span>{t('wishlist.title')}</span>
                     </DropdownMenuItem>
                     {(role === 'admin' || role === 'manager') && (
                       <DropdownMenuItem onClick={() => navigate('/admin')}>
@@ -343,7 +565,7 @@ export function Header() {
                     <Logo size="sm" />
                   </SheetTitle>
                 </SheetHeader>
-                <div className="flex flex-1 flex-col gap-5 p-5">
+                <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
                   <form onSubmit={handleSearch} className="flex gap-2">
                     <Input
                       value={searchTerm}
@@ -376,6 +598,58 @@ export function Header() {
                         {item.label}
                       </NavLink>
                     ))}
+                    <NavLink
+                      to="/wishlist"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center justify-between rounded-md px-3 py-2.5 text-small font-medium transition-colors',
+                          isActive
+                            ? 'border-l-2 border-emerald-600 bg-emerald-50 font-semibold text-ink'
+                            : 'text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                        )
+                      }
+                    >
+                      <span>{t('wishlist.title')}</span>
+                      {wishlistItems.length > 0 && (
+                        <span className="font-mono text-caption text-emerald-700 tabular-nums">
+                          {wishlistItems.length}
+                        </span>
+                      )}
+                    </NavLink>
+                    <NavLink
+                      to="/compare"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center justify-between rounded-md px-3 py-2.5 text-small font-medium transition-colors',
+                          isActive
+                            ? 'border-l-2 border-emerald-600 bg-emerald-50 font-semibold text-ink'
+                            : 'text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                        )
+                      }
+                    >
+                      <span>{t('compare.title')}</span>
+                      {compareIds.length > 0 && (
+                        <span className="font-mono text-caption text-ink-muted tabular-nums">
+                          {compareIds.length}
+                        </span>
+                      )}
+                    </NavLink>
+                    <NavLink
+                      to="/faq"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center rounded-md px-3 py-2.5 text-small font-medium transition-colors',
+                          isActive
+                            ? 'border-l-2 border-emerald-600 bg-emerald-50 font-semibold text-ink'
+                            : 'text-ink-muted hover:bg-alabaster-100 hover:text-ink',
+                        )
+                      }
+                    >
+                      {t('trust.faqTitle')}
+                    </NavLink>
                     <NavLink
                       to="/track-order"
                       onClick={() => setMobileMenuOpen(false)}

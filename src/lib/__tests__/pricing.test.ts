@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calculateShippingCost,
   computeCouponDiscount,
   computeDiscountedPrice,
+  computeFreeShippingProgress,
+  computeIncludedVat,
   computeMargin,
   computeSellingPrice,
   resolveProductPricing,
@@ -16,7 +19,7 @@ describe('pricing utilities', () => {
     expect(marginPercent).toBe(35.5);
   });
 
-  it('handles product discount stacking and scheduling windows cleanly', () => {
+  it('handles product discount stacking, scheduling windows, and category/brand promo rules', () => {
     const now = Date.parse('2026-06-01T12:00:00.000Z');
 
     const activePercent = computeDiscountedPrice(
@@ -63,12 +66,43 @@ describe('pricing utilities', () => {
     );
     expect(expired.price).toBe(20000);
     expect(expired.discountStatus).toBe('expired');
+
+    const bestPromo = resolveProductPricing(
+      {
+        price: 20000,
+        originalPrice: 20000,
+        categoryId: 'cat-drills',
+        brandId: 'brand-bosch',
+        discount: { type: 'percent', value: 10, active: true },
+      },
+      now,
+      [
+        {
+          id: 'r1',
+          targetType: 'category',
+          targetId: 'cat-drills',
+          discount: { type: 'percent', value: 25, active: true },
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'r2',
+          targetType: 'brand',
+          targetId: 'brand-bosch',
+          discount: { type: 'percent', value: 15, active: true },
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    );
+    expect(bestPromo.price).toBe(15000);
+    expect(bestPromo.discountPercent).toBe(25);
+    expect(bestPromo.activePromoSource).toBe('category');
   });
 
-  it('evaluates coupon discounts and enforces minSubtotal, expiry, and caps', () => {
+  it('evaluates coupon discounts and enforces minSubtotal, expiry, usageLimit, and perUserLimit', () => {
     const now = Date.parse('2026-06-01T12:00:00.000Z');
 
-    // Percent coupon meeting minSubtotal
     expect(
       computeCouponDiscount(
         { type: 'percent', value: 10, active: true, minSubtotal: 10000 },
@@ -77,7 +111,6 @@ describe('pricing utilities', () => {
       ),
     ).toEqual({ valid: true, discount: 2500 });
 
-    // Fixed coupon capped at subtotal
     expect(
       computeCouponDiscount(
         { type: 'fixed', value: 5000, active: true },
@@ -86,7 +119,6 @@ describe('pricing utilities', () => {
       ),
     ).toEqual({ valid: true, discount: 3200 });
 
-    // Drops below minSubtotal
     expect(
       computeCouponDiscount(
         { type: 'fixed', value: 5000, active: true, minSubtotal: 35000 },
@@ -95,7 +127,22 @@ describe('pricing utilities', () => {
       ),
     ).toEqual({ valid: false, discount: 0, reason: 'min_subtotal' });
 
-    // Expired coupon
+    expect(
+      computeCouponDiscount(
+        { type: 'percent', value: 15, active: true, usageLimit: 10, usedCount: 10 },
+        50000,
+        now,
+      ),
+    ).toEqual({ valid: false, discount: 0, reason: 'usage_limit' });
+
+    expect(
+      computeCouponDiscount(
+        { type: 'percent', value: 15, active: true, perUserLimit: 1, userUsedCount: 1 },
+        50000,
+        now,
+      ),
+    ).toEqual({ valid: false, discount: 0, reason: 'per_user_limit' });
+
     expect(
       computeCouponDiscount(
         {
@@ -109,7 +156,6 @@ describe('pricing utilities', () => {
       ),
     ).toEqual({ valid: false, discount: 0, reason: 'expired' });
 
-    // Inactive coupon
     expect(
       computeCouponDiscount(
         { type: 'percent', value: 20, active: false },
@@ -117,5 +163,40 @@ describe('pricing utilities', () => {
         now,
       ),
     ).toEqual({ valid: false, discount: 0, reason: 'invalid' });
+  });
+
+  it('computes shipping costs, free shipping threshold progress, and included VAT', () => {
+    expect(
+      calculateShippingCost({
+        method: 'pickup',
+        regionId: 'syunik',
+        subtotal: 12000,
+      }),
+    ).toEqual({ cost: 0 });
+
+    expect(
+      calculateShippingCost({
+        method: 'yerevan_courier',
+        regionId: 'yerevan',
+        subtotal: 30000,
+      }).cost,
+    ).toBe(1000);
+
+    expect(
+      calculateShippingCost({
+        method: 'yerevan_courier',
+        regionId: 'yerevan',
+        subtotal: 55000,
+      }).cost,
+    ).toBe(0);
+
+    expect(computeFreeShippingProgress(35000, 50000)).toEqual({
+      threshold: 50000,
+      remaining: 15000,
+      percent: 70,
+      qualified: false,
+    });
+
+    expect(computeIncludedVat(120000, 20)).toBe(20000);
   });
 });

@@ -2,7 +2,9 @@ import type {
   LocalizedString,
   OrderStatus,
   PaymentMethod,
+  PaymentStatus,
   ShippingMethod,
+  ShippingMethodConfig,
 } from '../services/types';
 
 export type RegionOption = {
@@ -81,42 +83,76 @@ export const ORDER_STATUSES: Record<OrderStatus, OrderStatusConfig> = {
   new: {
     value: 'new',
     label: { hy: 'Նոր պատվեր', ru: 'Новый заказ' },
-    colorClass: 'bg-lumex-mint-soft text-lumex-mint-deep border-lumex-mint/35',
+    colorClass: 'bg-emerald-50 text-emerald-700 border-emerald-500/35',
   },
   confirmed: {
     value: 'confirmed',
     label: { hy: 'Հաստատված', ru: 'Подтверждён' },
-    colorClass: 'bg-lumex-info/15 text-[#255975] border-lumex-info/35',
+    colorClass: 'bg-status-info/15 text-ink border-status-info/35',
+  },
+  packed: {
+    value: 'packed',
+    label: { hy: 'Փաթեթավորված', ru: 'Упакован' },
+    colorClass: 'bg-accent-brass-soft text-ink border-accent-brass/35',
   },
   shipped: {
     value: 'shipped',
     label: { hy: 'Ուղարկված', ru: 'Отправлен' },
-    colorClass: 'bg-lumex-warning/15 text-[#924D03] border-lumex-warning/35',
+    colorClass: 'bg-status-warning/15 text-ink border-status-warning/35',
   },
   delivered: {
     value: 'delivered',
     label: { hy: 'Առաքված', ru: 'Доставлен' },
-    colorClass: 'bg-lumex-success/15 text-[#2E6B49] border-lumex-success/35',
+    colorClass: 'bg-status-success/15 text-emerald-700 border-status-success/35',
   },
   cancelled: {
     value: 'cancelled',
     label: { hy: 'Չեղարկված', ru: 'Отменён' },
-    colorClass: 'bg-lumex-error/15 text-[#8A2B22] border-lumex-error/35',
+    colorClass: 'bg-status-danger/15 text-status-danger border-status-danger/35',
+  },
+  returned: {
+    value: 'returned',
+    label: { hy: 'Վերադարձված', ru: 'Возвращён' },
+    colorClass: 'bg-alabaster-200 text-ink border-alabaster-300',
   },
 };
 
 export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  new: ['confirmed', 'cancelled'],
-  confirmed: ['shipped', 'cancelled'],
-  shipped: ['delivered', 'cancelled'],
-  delivered: [],
+  new: ['confirmed', 'packed', 'cancelled'],
+  confirmed: ['packed', 'shipped', 'cancelled'],
+  packed: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled', 'returned'],
+  delivered: ['returned'],
   cancelled: [],
+  returned: [],
+};
+
+export const PAYMENT_STATUSES: Record<
+  PaymentStatus,
+  { value: PaymentStatus; label: LocalizedString; colorClass: string }
+> = {
+  unpaid: {
+    value: 'unpaid',
+    label: { hy: 'Չվճարված', ru: 'Не оплачен' },
+    colorClass: 'bg-status-warning/15 text-ink border-status-warning/35',
+  },
+  paid: {
+    value: 'paid',
+    label: { hy: 'Վճարված', ru: 'Оплачен' },
+    colorClass: 'bg-status-success/15 text-emerald-700 border-status-success/35',
+  },
+  refunded: {
+    value: 'refunded',
+    label: { hy: 'Վերադարձված', ru: 'Возврат средств' },
+    colorClass: 'bg-alabaster-200 text-ink-muted border-alabaster-300',
+  },
 };
 
 export const PAYMENT_METHODS: {
   id: PaymentMethod;
   label: LocalizedString;
   description: LocalizedString;
+  isOnline?: boolean;
 }[] = [
   {
     id: 'cash_on_delivery',
@@ -125,6 +161,41 @@ export const PAYMENT_METHODS: {
       hy: 'Վճարում առաքիչին կամ ստացման կետում',
       ru: 'Оплата курьеру или в пункте выдачи',
     },
+  },
+  {
+    id: 'card_on_delivery',
+    label: { hy: 'Քարտով առաքման ժամանակ', ru: 'Картой при получении' },
+    description: {
+      hy: 'POS-տերմինալով առաքիչին կամ խանութում',
+      ru: 'Через POS-терминал курьеру или в магазине',
+    },
+  },
+  {
+    id: 'idram',
+    label: { hy: 'Idram առցանց վճարում', ru: 'Онлайн-оплата Idram' },
+    description: {
+      hy: 'Արագ և անվտանգ վճարում Idram դրամապանակով',
+      ru: 'Быстрая оплата через кошелёк Idram',
+    },
+    isOnline: true,
+  },
+  {
+    id: 'telcell',
+    label: { hy: 'Telcell Wallet', ru: 'Telcell Wallet' },
+    description: {
+      hy: 'Առցանց վճարում Telcell հավելվածով',
+      ru: 'Онлайн-оплата через приложение Telcell',
+    },
+    isOnline: true,
+  },
+  {
+    id: 'arca_online',
+    label: { hy: 'ArCa / Visa / Mastercard', ru: 'ArCa / Visa / Mastercard' },
+    description: {
+      hy: 'Անվտանգ բանկային քարտով առցանց վճարում',
+      ru: 'Безопасная онлайн-оплата банковской картой',
+    },
+    isOnline: true,
   },
   {
     id: 'bank_transfer',
@@ -136,17 +207,48 @@ export const PAYMENT_METHODS: {
   },
 ];
 
+export const DEFAULT_SHIPPING_METHODS: ShippingMethodConfig[] = [
+  {
+    id: 'yerevan_courier',
+    enabled: true,
+    cost: 1000,
+    freeAbove: 50000,
+    eta: { hy: 'Երևանում 1–24 ժամ', ru: 'По Еревану 1–24 часа' },
+  },
+  {
+    id: 'regions_courier',
+    enabled: true,
+    cost: 2500,
+    freeAbove: 100000,
+    eta: { hy: 'Մարզերում 1–3 աշխ․ օր', ru: 'По регионам 1–3 раб. дня' },
+  },
+  {
+    id: 'pickup',
+    enabled: true,
+    cost: 0,
+    eta: { hy: 'Այսօր (Արշակունյաց 48)', ru: 'Сегодня (пр. Аршакуняц 48)' },
+  },
+];
+
 export const SHIPPING_METHODS: {
   id: ShippingMethod;
   label: LocalizedString;
   description: LocalizedString;
 }[] = [
   {
-    id: 'courier',
-    label: { hy: 'Առաքում հասցեով', ru: 'Курьерская доставка' },
+    id: 'yerevan_courier',
+    label: { hy: 'Առաքում Երևանում', ru: 'Курьер по Еревану' },
     description: {
-      hy: 'Երևանում 1–24 ժամ, մարզերում 1–3 աշխ․ օր',
-      ru: 'По Еревану 1–24 часа, по регионам 1–3 раб. дня',
+      hy: '1–24 ժամվա ընթացքում · Անվճար 50 000 ֏-ից',
+      ru: 'В течение 1–24 часов · Бесплатно от 50 000 ֏',
+    },
+  },
+  {
+    id: 'regions_courier',
+    label: { hy: 'Առաքում ՀՀ մարզեր', ru: 'Доставка в регионы РА' },
+    description: {
+      hy: '1–3 աշխատանքային օրվա ընթացքում',
+      ru: 'В течение 1–3 рабочих дней',
     },
   },
   {
@@ -158,6 +260,14 @@ export const SHIPPING_METHODS: {
     },
   },
 ];
+
+export function isCourierMethod(method: ShippingMethod): boolean {
+  return (
+    method === 'yerevan_courier' ||
+    method === 'regions_courier' ||
+    method === 'courier'
+  );
+}
 
 export const CATEGORY_SEED_SLUGS = [
   'drills-drivers',

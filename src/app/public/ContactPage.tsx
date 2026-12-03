@@ -1,18 +1,31 @@
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { CheckCircle2, Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { toast } from 'sonner';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { PageTransition } from '../../components/common/PageTransition';
-import { Card, CardContent } from '../../components/ui/card';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent, CardHeader } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { Textarea } from '../../components/ui/textarea';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../../lib/seo';
 import { formatPhone, getLocalized } from '../../lib/utils';
+import { callbackFormSchema, type CallbackFormValues } from '../../lib/validation';
+import { api } from '../../services/apiClient';
 import type { Locale } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
 export function ContactPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const user = useAuthStore((s) => s.user);
   const { data: settings } = useStoreSettings();
+  const [submitted, setSubmitted] = useState(false);
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
@@ -28,13 +41,39 @@ export function ContactPage() {
     ]),
   });
 
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<CallbackFormValues>({
+    resolver: zodResolver(callbackFormSchema),
+    defaultValues: {
+      name: user?.name ?? '',
+      phone: user?.phone ?? '',
+      topic: '',
+      message: '',
+    },
+  });
+
+  const onSubmit = async (values: CallbackFormValues) => {
+    try {
+      await api.createCallbackRequest(values);
+      setSubmitted(true);
+      reset({ name: user?.name ?? '', phone: user?.phone ?? '', topic: '', message: '' });
+      toast.success(t('trust.callbackSuccess'));
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
+  };
+
   const phone = formatPhone(settings?.contactPhone || t('footer.phone'));
   const email = settings?.contactEmail || t('footer.email');
   const address = settings ? getLocalized(settings.address, lang) : t('footer.address');
   const hours = settings ? getLocalized(settings.workingHours, lang) : t('footer.hours');
 
   return (
-    <PageTransition className="space-y-6">
+    <PageTransition className="space-y-8">
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -109,6 +148,76 @@ export function ContactPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Callback Request Form */}
+      <Card className="max-w-2xl">
+        <CardHeader className="space-y-1.5 p-6 pb-2">
+          <h2 className="font-serif text-h3 font-medium text-ink">
+            {t('trust.callbackTitle')}
+          </h2>
+          <p className="text-small text-ink-muted">{t('trust.callbackDesc')}</p>
+        </CardHeader>
+        <CardContent className="p-6 pt-4">
+          {submitted ? (
+            <div className="flex items-center gap-3 rounded-md border border-emerald-600/30 bg-emerald-50 p-4 text-small font-medium text-emerald-700">
+              <CheckCircle2 className="size-5 shrink-0" />
+              <span>{t('trust.callbackSuccess')}</span>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <FieldWrapper
+                  htmlFor="callback-name"
+                  label={t('checkout.fields.name')}
+                  error={errors.name?.message ? t(errors.name.message) : undefined}
+                >
+                  <Input
+                    id="callback-name"
+                    aria-invalid={Boolean(errors.name)}
+                    {...register('name')}
+                  />
+                </FieldWrapper>
+
+                <FieldWrapper
+                  htmlFor="callback-phone"
+                  label={t('checkout.fields.phone')}
+                  error={errors.phone?.message ? t(errors.phone.message) : undefined}
+                >
+                  <Input
+                    id="callback-phone"
+                    inputMode="tel"
+                    placeholder="+374..."
+                    aria-invalid={Boolean(errors.phone)}
+                    {...register('phone')}
+                  />
+                </FieldWrapper>
+              </div>
+
+              <FieldWrapper
+                htmlFor="callback-topic"
+                label={t('trust.callbackTopic')}
+                error={errors.topic?.message ? t(errors.topic.message) : undefined}
+              >
+                <Input id="callback-topic" {...register('topic')} />
+              </FieldWrapper>
+
+              <FieldWrapper
+                htmlFor="callback-message"
+                label={t('checkout.fields.note')}
+                error={errors.message?.message ? t(errors.message.message) : undefined}
+              >
+                <Textarea id="callback-message" rows={3} {...register('message')} />
+              </FieldWrapper>
+
+              <div className="flex justify-end">
+                <Button type="submit" loading={isSubmitting}>
+                  {t('trust.callbackSubmit')}
+                </Button>
+              </div>
+            </form>
+          )}
+        </CardContent>
+      </Card>
     </PageTransition>
   );
 }

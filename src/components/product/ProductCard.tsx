@@ -2,13 +2,15 @@ import { memo, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Plus } from 'lucide-react';
+import { GitCompareArrows, Heart, Plus, Star } from 'lucide-react';
 import { toast } from 'sonner';
+import { useWishlist } from '../../hooks/useCommerce';
 import { resolveProductPricing } from '../../lib/pricing';
 import { cn, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type { Brand, Locale, PublicProduct } from '../../services/types';
 import { useCartStore } from '../../store/cartStore';
+import { useCompareStore } from '../../store/compareStore';
 import { useUiStore } from '../../store/uiStore';
 import { LumexImage } from '../common/LumexImage';
 import { Money } from '../common/Money';
@@ -27,6 +29,9 @@ function ProductCardInner({
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const addToCart = useCartStore((s) => s.add);
+  const { isWishlisted, toggle: toggleWishlist } = useWishlist();
+  const compareIds = useCompareStore((s) => s.ids);
+  const toggleCompare = useCompareStore((s) => s.toggle);
   const queryClient = useQueryClient();
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -46,6 +51,11 @@ function ProductCardInner({
     typeof product.originalPrice === 'number' &&
     product.originalPrice > resolved.price;
   const discountPercent = hasActiveDiscount ? resolved.discountPercent : 0;
+
+  const wishlisted = isWishlisted(product.id);
+  const compared = compareIds.includes(product.id);
+  const reviewCount = product.reviewCount ?? 0;
+  const ratingAvg = product.ratingAvg ?? 0;
 
   const handleMouseEnter = () => {
     if (prefetchTimerRef.current) {
@@ -71,11 +81,61 @@ function ProductCardInner({
     e.preventDefault();
     e.stopPropagation();
     if (isOutOfStock) return;
-    addToCart(product.id, 1);
+    addToCart(product.id, 1, { expectedPrice: resolved.price });
     toast.success(t('toast.addedToCart'));
   };
 
+  const handleToggleWishlist = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void toggleWishlist(product.id).then((added) => {
+      toast.success(added ? t('wishlist.addedToast') : t('wishlist.removedToast'));
+    });
+  };
+
+  const handleToggleCompare = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const res = toggleCompare(product.id);
+    if (res.limitReached) {
+      toast.error(t('compare.limitReached'));
+    }
+  };
+
   const productUrl = `/product/${product.slug}`;
+
+  const actionIconButtons = (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={handleToggleWishlist}
+        aria-label={wishlisted ? t('wishlist.remove') : t('wishlist.add')}
+        aria-pressed={wishlisted}
+        className={cn(
+          'inline-flex size-8 items-center justify-center rounded-xs border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+          wishlisted
+            ? 'border-status-danger/40 bg-alabaster-50 text-status-danger shadow-1'
+            : 'border-alabaster-200 bg-alabaster-50/90 text-ink-muted hover:border-alabaster-300 hover:text-ink shadow-1',
+        )}
+      >
+        <Heart className={cn('size-3.5', wishlisted && 'fill-current')} />
+      </button>
+      <button
+        type="button"
+        onClick={handleToggleCompare}
+        aria-label={compared ? t('compare.remove') : t('compare.add')}
+        aria-pressed={compared}
+        className={cn(
+          'inline-flex size-8 items-center justify-center rounded-xs border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+          compared
+            ? 'border-emerald-600/45 bg-emerald-50 text-emerald-700 shadow-1'
+            : 'border-alabaster-200 bg-alabaster-50/90 text-ink-muted hover:border-alabaster-300 hover:text-ink shadow-1',
+        )}
+      >
+        <GitCompareArrows className="size-3.5" />
+      </button>
+    </div>
+  );
 
   if (variant === 'list') {
     return (
@@ -106,11 +166,22 @@ function ProductCardInner({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          {brand && (
-            <span className="font-mono text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
-              {brand.name}
-            </span>
-          )}
+          <div className="flex items-center justify-between gap-2">
+            {brand ? (
+              <span className="font-mono text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
+                {brand.name}
+              </span>
+            ) : (
+              <span />
+            )}
+            {reviewCount > 0 && (
+              <span className="inline-flex items-center gap-1 font-mono text-caption text-ink-muted tabular-nums">
+                <Star className="size-3 fill-accent-brass text-accent-brass" />
+                <span className="font-semibold text-ink">{ratingAvg.toFixed(1)}</span>
+                <span>({reviewCount})</span>
+              </span>
+            )}
+          </div>
           <Link
             to={productUrl}
             className="line-clamp-2 rounded-xs font-heading text-base font-semibold text-ink transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
@@ -138,21 +209,24 @@ function ProductCardInner({
               />
             )}
           </div>
-          <button
-            type="button"
-            disabled={isOutOfStock}
-            onClick={handleAdd}
-            aria-label={t('product.addToCart')}
-            className={cn(
-              'inline-flex h-11 items-center gap-1.5 rounded-md px-4 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:h-10',
-              isOutOfStock
-                ? 'cursor-not-allowed bg-alabaster-100 text-ink-muted'
-                : 'bg-obsidian-950 text-alabaster-50 hover:bg-emerald-600',
-            )}
-          >
-            <Plus className="size-4 text-emerald-500" />
-            <span>{t('product.addToCart')}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {actionIconButtons}
+            <button
+              type="button"
+              disabled={isOutOfStock}
+              onClick={handleAdd}
+              aria-label={t('product.addToCart')}
+              className={cn(
+                'inline-flex h-11 items-center gap-1.5 rounded-md px-4 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:h-10',
+                isOutOfStock
+                  ? 'cursor-not-allowed bg-alabaster-100 text-ink-muted'
+                  : 'bg-obsidian-950 text-alabaster-50 hover:bg-emerald-600',
+              )}
+            >
+              <Plus className="size-4 text-emerald-500" />
+              <span>{t('product.addToCart')}</span>
+            </button>
+          </div>
         </div>
       </article>
     );
@@ -196,6 +270,10 @@ function ProductCardInner({
           </span>
         )}
 
+        <div className="absolute top-2.5 right-2.5 z-10">
+          {actionIconButtons}
+        </div>
+
         {isOutOfStock && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-obsidian-950/75 px-3 text-center text-small font-semibold text-alabaster-50">
             {t('product.outOfStock')}
@@ -217,11 +295,22 @@ function ProductCardInner({
 
       <div className="flex flex-1 flex-col justify-between gap-2.5 px-4 py-4">
         <div className="space-y-1">
-          {brand && (
-            <p className="truncate font-mono text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
-              {brand.name}
-            </p>
-          )}
+          <div className="flex items-center justify-between gap-2">
+            {brand ? (
+              <p className="truncate font-mono text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
+                {brand.name}
+              </p>
+            ) : (
+              <span />
+            )}
+            {reviewCount > 0 && (
+              <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-ink-muted tabular-nums">
+                <Star className="size-3 fill-accent-brass text-accent-brass" />
+                <span className="font-semibold text-ink">{ratingAvg.toFixed(1)}</span>
+                <span>({reviewCount})</span>
+              </span>
+            )}
+          </div>
           <Link
             to={productUrl}
             className="line-clamp-2 block rounded-xs font-heading text-[15px] leading-snug font-semibold text-ink transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:text-base"

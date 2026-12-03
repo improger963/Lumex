@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2, Upload } from 'lucide-r
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { cn } from '../../lib/utils';
+import { STUDIO_IMAGES_POOL } from '../../lib/studioImages';
 import { LumexImage } from '../common/LumexImage';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -71,7 +72,11 @@ export function ImageUploader({
       toast.warning(t('admin.products.form.maxImagesWarning'));
       return;
     }
-    if (!clean.startsWith('data:image/') && !/^https?:\/\/.+/.test(clean)) {
+    if (
+      !clean.startsWith('data:image/') &&
+      !clean.startsWith('/') &&
+      !/^https?:\/\/.+/.test(clean)
+    ) {
       toast.error(t('validation.urlInvalid'));
       return;
     }
@@ -184,6 +189,40 @@ export function ImageUploader({
             {t('admin.products.form.addImageUrl')}
           </span>
         </Button>
+      </div>
+
+      <div className="space-y-1.5">
+        <p className="text-caption font-medium text-ink-muted">
+          {t('adminExtra.studioImagePicker')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {STUDIO_IMAGES_POOL.map((studioSrc, idx) => {
+            const alreadyAdded = images.includes(studioSrc);
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={alreadyAdded || images.length >= maxImages}
+                onClick={() => onChange([...images, studioSrc])}
+                className={cn(
+                  'size-12 overflow-hidden rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-45',
+                  alreadyAdded
+                    ? 'border-emerald-600 ring-1 ring-emerald-600'
+                    : 'border-alabaster-200 hover:border-emerald-600',
+                )}
+                aria-label={`${t('adminExtra.studioImagePicker')} #${idx + 1}`}
+              >
+                <LumexImage
+                  src={studioSrc}
+                  alt={`Studio #${idx + 1}`}
+                  width={96}
+                  height={96}
+                  className="size-full object-cover"
+                />
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {images.length > 0 && (

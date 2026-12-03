@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -50,6 +50,16 @@ export function LoginPage() {
     }
   }, [user, navigate, t]);
 
+  const [lockSeconds, setLockSeconds] = useState(0);
+
+  useEffect(() => {
+    if (lockSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setLockSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockSeconds]);
+
   const {
     register,
     handleSubmit,
@@ -68,6 +78,12 @@ export function LoginPage() {
       navigate(nextPath, { replace: true });
     } catch (err) {
       justLoggedInRef.current = false;
+      if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
+        const sec = Number(err.details?.retryAfterSeconds ?? 60);
+        setLockSeconds(sec);
+        setError('root', { message: t('authExtra.rateLimited', { seconds: sec }) });
+        return;
+      }
       const msg =
         err instanceof ApiError && err.code === 'USER_BLOCKED'
           ? t('admin.common.blocked')
@@ -104,14 +120,16 @@ export function LoginPage() {
           </CardHeader>
           <CardContent className="p-6 pt-4 sm:p-8 sm:pt-4">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {errors.root?.message && (
+              {(lockSeconds > 0 || errors.root?.message) && (
                 <Alert
                   variant="destructive"
                   className="border-status-danger/30 bg-status-danger/10 text-status-danger"
                 >
                   <AlertCircle className="size-4" aria-hidden="true" />
                   <AlertDescription className="text-small text-status-danger">
-                    {errors.root.message}
+                    {lockSeconds > 0
+                      ? t('authExtra.rateLimited', { seconds: lockSeconds })
+                      : errors.root?.message}
                   </AlertDescription>
                 </Alert>
               )}

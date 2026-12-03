@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { phoneSchema } from '../../lib/validation';
 import { api } from '../../services/apiClient';
 import { getLocalized } from '../../lib/utils';
-import type { Locale, PublicProduct, Order } from '../../services/types';
+import { ApiError, type Locale, type PublicProduct, type Order } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { Button } from '../ui/button';
@@ -25,6 +25,7 @@ import { Money } from '../common/Money';
 
 type QuickOrderModalProps = {
   product: PublicProduct;
+  variantId?: string;
   isOpen: boolean;
   onClose: () => void;
 };
@@ -39,6 +40,7 @@ type QuickOrderValues = z.infer<typeof quickOrderSchema>;
 
 export function QuickOrderModal({
   product,
+  variantId,
   isOpen,
   onClose,
 }: QuickOrderModalProps) {
@@ -52,8 +54,13 @@ export function QuickOrderModal({
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
 
   const name = getLocalized(product.name, lang);
-  const maxStock = Math.max(1, product.stock);
-  const isOutOfStock = product.stock <= 0;
+  const variant = variantId
+    ? product.variants?.find((v) => v.id === variantId)
+    : undefined;
+  const unitPrice = Math.max(10, product.price + (variant?.priceDelta ?? 0));
+  const availableStock = variant?.stock ?? product.stock;
+  const maxStock = Math.max(1, availableStock);
+  const isOutOfStock = availableStock <= 0;
 
   const {
     register,
@@ -95,7 +102,13 @@ export function QuickOrderModal({
     try {
       const order = await api.createOrder({
         ...(user?.id ? { userId: user.id } : {}),
-        items: [{ productId: product.id, qty: Math.min(qty, product.stock) }],
+        items: [
+          {
+            productId: product.id,
+            ...(variant ? { variantId: variant.id } : {}),
+            qty: Math.min(qty, availableStock),
+          },
+        ],
         customer: {
           name: values.name,
           phone: values.phone,
@@ -114,8 +127,12 @@ export function QuickOrderModal({
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['admin'] });
-    } catch (err: any) {
-      setServerError(err?.message || t('common.error'));
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        setServerError(err.message || t('common.error'));
+      } else {
+        setServerError(t('common.error'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -178,8 +195,13 @@ export function QuickOrderModal({
                 <p className="line-clamp-2 text-small font-semibold text-ink">
                   {name}
                 </p>
+                {variant && (
+                  <p className="text-caption text-ink-muted">
+                    {getLocalized(variant.label, lang)}
+                  </p>
+                )}
                 <div className="flex items-center justify-between">
-                  <Money amount={product.price} className="font-bold text-ink" />
+                  <Money amount={unitPrice} className="font-bold text-ink" />
                   <div className="flex items-center gap-1.5 rounded-xs border border-alabaster-300 bg-alabaster-50 p-0.5">
                     <Button
                       type="button"

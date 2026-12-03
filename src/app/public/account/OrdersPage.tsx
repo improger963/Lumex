@@ -25,9 +25,11 @@ const FILTER_TABS: { key: FilterTab; labelKey: string }[] = [
   { key: 'all', labelKey: 'account.orders.filters.all' },
   { key: 'new', labelKey: 'account.orders.filters.new' },
   { key: 'confirmed', labelKey: 'account.orders.filters.confirmed' },
+  { key: 'packed', labelKey: 'order.status.packed' },
   { key: 'shipped', labelKey: 'account.orders.filters.shipped' },
   { key: 'delivered', labelKey: 'account.orders.filters.delivered' },
   { key: 'cancelled', labelKey: 'account.orders.filters.cancelled' },
+  { key: 'returned', labelKey: 'order.status.returned' },
 ];
 
 const VALID_FILTERS = new Set<FilterTab>(FILTER_TABS.map((tab) => tab.key));
@@ -72,9 +74,11 @@ export function OrdersPage() {
       all: allOrders.length,
       new: 0,
       confirmed: 0,
+      packed: 0,
       shipped: 0,
       delivered: 0,
       cancelled: 0,
+      returned: 0,
     };
     for (const order of allOrders) {
       counts[order.status] = (counts[order.status] ?? 0) + 1;

@@ -12,6 +12,12 @@ export {
   useAdminDiscounts,
   useAdminBulkToggleDiscount,
   useAdminBulkDeleteDiscount,
+  useAdminDuplicateProduct,
+  useAdminBulkUpdateProducts,
+  useAdminImportProductsCsv,
+  useAdminStockMovements,
+  useAdminAdjustStock,
+  useAdminUpdateLowStockThreshold,
 } from '../../hooks/admin/useAdminProducts';
 export {
   useAdminCreateCategory,
@@ -31,10 +37,12 @@ export {
   useAdminUpdateOrderNote,
   useAdminCancelOrder,
   useAdminBulkUpdateOrderStatus,
+  useAdminUpdateOrderPaymentStatus,
 } from '../../hooks/admin/useAdminOrders';
 export {
   useAdminUsers,
   useAdminUserOrderCounts,
+  useAdminUserOrderStats,
   useAdminUpdateUserRole,
   useAdminToggleUserBlock,
   useAdminDeleteUser,
@@ -51,3 +59,19 @@ export {
   useStoreSettings,
   useAdminUpdateSettings,
 } from '../../hooks/useStoreSettings';
+export {
+  usePromoRules,
+  useAdminCreatePromoRule,
+  useAdminUpdatePromoRule,
+  useAdminDeletePromoRule,
+  useAdminReviews,
+  useAdminModerateReview,
+  useAdminCallbacks,
+  useAdminHandleCallback,
+  useAdminBackInStock,
+  useAdminMarkBackInStockNotified,
+  useAdminNewsletterSubscribers,
+  useAdminAuditLogs,
+  useAdminExportDatabase,
+  useAdminImportDatabase,
+} from '../../hooks/admin/useAdminExtensions';

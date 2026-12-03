@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/apiClient';
 import type { RegisterPayload, UpdateProfilePayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
+import { useCartStore } from '../store/cartStore';
+import { useWishlistStore } from '../store/wishlistStore';
 
 export function useMe() {
   const token = useAuthStore((s) => s.token);
@@ -21,6 +23,8 @@ export function useLogin() {
       api.login(email, password),
     onSuccess: ({ user, token }) => {
       setAuth(user, token);
+      useCartStore.getState().mergeGuestCart(user.id);
+      void useWishlistStore.getState().mergeOnLogin(user.id).catch(() => {});
       void queryClient.invalidateQueries({ queryKey: ['me'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['my-addresses'] });
@@ -36,6 +40,8 @@ export function useRegister() {
     mutationFn: (payload: RegisterPayload) => api.register(payload),
     onSuccess: ({ user, token }) => {
       setAuth(user, token);
+      useCartStore.getState().mergeGuestCart(user.id);
+      void useWishlistStore.getState().mergeOnLogin(user.id).catch(() => {});
       void queryClient.invalidateQueries({ queryKey: ['me'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['my-addresses'] });

@@ -1,18 +1,48 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { newsletterSchema, type NewsletterFormValues } from '../../lib/validation';
 import { formatPhone, getLocalized } from '../../lib/utils';
+import { api } from '../../services/apiClient';
 import type { Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { GrainOverlay } from '../common/GrainOverlay';
 import { Spark } from '../common/Spark';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
 import { Logo } from './Logo';
 
 export function Footer() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
+  const [subscribed, setSubscribed] = useState(false);
   const year = new Date().getFullYear();
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<NewsletterFormValues>({
+    resolver: zodResolver(newsletterSchema),
+    defaultValues: { email: '' },
+  });
+
+  const onSubscribe = async (values: NewsletterFormValues) => {
+    try {
+      await api.subscribeNewsletter(values.email, lang);
+      setSubscribed(true);
+      reset();
+      toast.success(t('trust.newsletterSuccess'));
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
+  };
 
   const tagline = settings ? getLocalized(settings.tagline, lang) : t('brand.tagline');
   const address = settings ? getLocalized(settings.address, lang) : t('footer.address');
@@ -34,7 +64,7 @@ export function Footer() {
       />
       <div className="relative z-20 mx-auto max-w-[1360px] px-4 py-16 sm:px-6 lg:py-20">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-4 lg:pr-8">
+          <div className="space-y-4 lg:col-span-4 lg:pr-6">
             <div className="flex items-center gap-2.5">
               <Logo size="md" variant="light" />
               <Spark size={12} />
@@ -45,6 +75,48 @@ export function Footer() {
             <p className="text-small leading-relaxed text-ink-subtle">
               {t('brand.about')}
             </p>
+
+            {/* Newsletter signup */}
+            <div className="space-y-2 border-t border-obsidian-800 pt-4">
+              <p className="text-overline uppercase text-accent-brass">
+                {t('trust.newsletterTitle')}
+              </p>
+              <p className="text-caption text-ink-subtle">
+                {t('trust.newsletterDesc')}
+              </p>
+              <form
+                onSubmit={handleSubmit(onSubscribe)}
+                className="flex gap-2"
+                noValidate
+              >
+                <Input
+                  type="email"
+                  placeholder={t('trust.newsletterPlaceholder')}
+                  aria-label={t('trust.newsletterPlaceholder')}
+                  aria-invalid={Boolean(errors.email)}
+                  {...register('email')}
+                  className="h-10 border-obsidian-700 bg-obsidian-900 text-small text-alabaster-50 placeholder:text-ink-subtle focus-visible:ring-emerald-500"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  loading={isSubmitting}
+                  className="h-10 shrink-0 bg-emerald-600 text-alabaster-50 hover:bg-emerald-500"
+                >
+                  {t('trust.newsletterBtn')}
+                </Button>
+              </form>
+              {errors.email?.message && (
+                <p className="text-caption text-status-danger">
+                  {t(errors.email.message)}
+                </p>
+              )}
+              {subscribed && !errors.email && (
+                <p className="text-caption text-emerald-500">
+                  {t('trust.newsletterSuccess')}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="space-y-4 lg:col-span-2 lg:col-start-6">
@@ -63,13 +135,18 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/track-order" className={linkClass}>
-                  {t('nav.trackOrder')}
+                <Link to="/wishlist" className={linkClass}>
+                  {t('wishlist.title')}
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className={linkClass}>
-                  {t('nav.contact')}
+                <Link to="/compare" className={linkClass}>
+                  {t('compare.title')}
+                </Link>
+              </li>
+              <li>
+                <Link to="/track-order" className={linkClass}>
+                  {t('nav.trackOrder')}
                 </Link>
               </li>
             </ul>
@@ -80,6 +157,11 @@ export function Footer() {
               {t('footer.infoGroup')}
             </p>
             <ul className="space-y-2.5 text-small">
+              <li>
+                <Link to="/faq" className={linkClass}>
+                  {t('trust.faqTitle')}
+                </Link>
+              </li>
               <li>
                 <Link to="/legal/delivery" className={linkClass}>
                   {t('pages.deliveryTitle')}
@@ -114,6 +196,11 @@ export function Footer() {
               </li>
               <li>{email}</li>
               <li>{hours}</li>
+              <li>
+                <Link to="/contact" className={linkClass}>
+                  {t('trust.callbackTitle')}
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

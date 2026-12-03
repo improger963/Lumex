@@ -25,6 +25,25 @@ export type ProductDiscount = {
 
 export type DiscountStatus = 'active' | 'scheduled' | 'expired' | 'inactive';
 
+export type ProductVariant = {
+  id: string;
+  label: LocalizedString;
+  priceDelta?: number; // signed AMD delta from base price
+  stock?: number;
+  skuSuffix?: string;
+};
+
+export type PromoRule = {
+  id: string;
+  targetType: 'category' | 'brand';
+  targetId: string;
+  discount: ProductDiscount;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PromoRulePayload = Omit<PromoRule, 'id' | 'createdAt' | 'updatedAt'>;
+
 export type Product = {
   id: string;
   slug: string;
@@ -39,24 +58,31 @@ export type Product = {
   brandId: string;
   images: string[]; // URLs or base64 data URLs
   specs: ProductSpec[];
+  variants?: ProductVariant[];
   stock: number;
+  lowStockThreshold?: number;
   sku: string;
   internalCode: number; // unique auto-increment code starting at 1000 — admin only, NEVER exposed publicly
   active: boolean;
   seo?: ProductSeo;
+  ratingAvg?: number;
+  reviewCount?: number;
   createdAt: string;
 };
 
 export type PublicProduct = Omit<
   Product,
   'cost' | 'markupPercent' | 'internalCode'
->;
+> & {
+  activePromoSource?: 'product' | 'category' | 'brand';
+};
 
 export type AdminProduct = Product & {
   margin: number;
   marginPercent: number;
   discountStatus?: DiscountStatus | null;
   discountPercent?: number;
+  activePromoSource?: 'product' | 'category' | 'brand';
 };
 
 export type Category = {
@@ -78,6 +104,8 @@ export type Brand = {
 
 export type OrderItem = {
   productId: string;
+  variantId?: string;
+  variantLabel?: LocalizedString;
   name: LocalizedString;
   price: number;
   qty: number;
@@ -86,12 +114,35 @@ export type OrderItem = {
 export type OrderStatus =
   | 'new'
   | 'confirmed'
+  | 'packed'
   | 'shipped'
   | 'delivered'
-  | 'cancelled';
+  | 'cancelled'
+  | 'returned';
 
-export type ShippingMethod = 'courier' | 'pickup';
-export type PaymentMethod = 'cash_on_delivery' | 'bank_transfer';
+export type PaymentStatus = 'unpaid' | 'paid' | 'refunded';
+
+export type ShippingMethod =
+  | 'yerevan_courier'
+  | 'regions_courier'
+  | 'pickup'
+  | 'courier';
+
+export type PaymentMethod =
+  | 'cash_on_delivery'
+  | 'card_on_delivery'
+  | 'bank_transfer'
+  | 'idram'
+  | 'telcell'
+  | 'arca_online';
+
+export type OrderStatusHistoryEntry = {
+  status: OrderStatus;
+  changedAt: string;
+  changedBy?: string;
+  changedByRole?: UserRole | 'system' | 'customer';
+  note?: string;
+};
 
 export type Order = {
   id: string; // ORD-XXXXX
@@ -105,17 +156,26 @@ export type Order = {
   shipping: {
     region: string;
     city: string;
+    street?: string;
+    building?: string;
+    apartment?: string;
     address: string;
+    notes?: string;
     method: ShippingMethod;
     cost: number;
+    eta?: LocalizedString;
   };
   payment: PaymentMethod;
+  paymentStatus: PaymentStatus;
   subtotal: number;
   discount: number;
   total: number;
+  vatAmount?: number;
+  vatRate?: number;
   couponCode?: string;
   couponRejected?: boolean;
   status: OrderStatus;
+  statusHistory: OrderStatusHistoryEntry[];
   createdAt: string;
   note?: string;
 };
@@ -154,6 +214,9 @@ export type Address = {
   phone: string;
   region: string;
   city: string;
+  street?: string;
+  building?: string;
+  apartment?: string;
   address: string;
   isDefault: boolean;
   createdAt: string;
@@ -165,6 +228,9 @@ export type AddressPayload = {
   phone: string;
   region: string;
   city: string;
+  street?: string;
+  building?: string;
+  apartment?: string;
   address: string;
   isDefault: boolean;
 };
@@ -184,6 +250,17 @@ export type Coupon = {
   active: boolean;
   expiresAt?: string;
   minSubtotal?: number;
+  usageLimit?: number;
+  perUserLimit?: number;
+  usedCount?: number;
+};
+
+export type ShippingMethodConfig = {
+  id: 'yerevan_courier' | 'regions_courier' | 'pickup';
+  enabled: boolean;
+  cost: number;
+  freeAbove?: number;
+  eta: LocalizedString;
 };
 
 export type StoreSettingsRegion = {
@@ -201,6 +278,11 @@ export type StoreSettings = {
   address: LocalizedString;
   workingHours: LocalizedString;
   regions: StoreSettingsRegion[];
+  shippingMethods?: ShippingMethodConfig[];
+  enabledPaymentMethods?: PaymentMethod[];
+  freeShippingThreshold?: number;
+  defaultLowStockThreshold?: number;
+  vatRate?: number;
   socialLinks: {
     instagram?: string;
     facebook?: string;
@@ -208,6 +290,103 @@ export type StoreSettings = {
   };
   defaultMarkupPercent?: number;
   updatedAt: string;
+};
+
+export type WishlistEntry = {
+  id: string; // `${ownerKey}:${productId}`
+  ownerKey: string;
+  userId?: string;
+  productId: string;
+  createdAt: string;
+};
+
+export type ProductReviewStatus = 'pending' | 'approved' | 'hidden';
+
+export type ProductReview = {
+  id: string;
+  productId: string;
+  userId: string;
+  userName: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  title?: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  status: ProductReviewStatus;
+  createdAt: string;
+};
+
+export type CreateReviewPayload = {
+  productId: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  title?: string;
+  comment: string;
+};
+
+export type StockMovementReason =
+  | 'order'
+  | 'cancel_restore'
+  | 'return_restore'
+  | 'restock'
+  | 'damage'
+  | 'correction';
+
+export type StockMovement = {
+  id: string;
+  productId: string;
+  sku: string;
+  productName: LocalizedString;
+  delta: number;
+  previousStock: number;
+  nextStock: number;
+  reason: StockMovementReason;
+  refOrderId?: string;
+  actorId?: string;
+  actorName?: string;
+  note?: string;
+  createdAt: string;
+};
+
+export type BackInStockSubscription = {
+  id: string;
+  productId: string;
+  sku: string;
+  productName: LocalizedString;
+  email: string;
+  phone?: string;
+  notified: boolean;
+  createdAt: string;
+};
+
+export type CallbackRequest = {
+  id: string;
+  name: string;
+  phone: string;
+  topic?: string;
+  message?: string;
+  status: 'pending' | 'handled';
+  handledBy?: string;
+  handledAt?: string;
+  createdAt: string;
+};
+
+export type NewsletterSubscription = {
+  email: string;
+  locale: Locale;
+  subscribedAt: string;
+};
+
+export type AuditLogEntry = {
+  id: string;
+  actorId: string;
+  actorName: string;
+  actorRole: UserRole;
+  action: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+  before?: unknown;
+  after?: unknown;
+  createdAt: string;
 };
 
 export type Paginated<T> = {
@@ -218,7 +397,14 @@ export type Paginated<T> = {
   totalPages: number;
 };
 
-export type ProductSort = 'new' | 'featured' | 'price_asc' | 'price_desc' | 'name';
+export type ProductSort =
+  | 'new'
+  | 'featured'
+  | 'price_asc'
+  | 'price_desc'
+  | 'name'
+  | 'relevance';
+
 export type AdminProductSort =
   | ProductSort
   | 'name_desc'
@@ -237,6 +423,7 @@ export type GetProductsParams = {
   categoryIds?: string[];
   brandId?: string;
   brandIds?: string[];
+  specKeys?: string[];
   minPrice?: number;
   maxPrice?: number;
   inStock?: boolean;
@@ -259,7 +446,7 @@ export type AdminDiscountsParams = {
 
 export type CreateOrderPayload = {
   userId?: string;
-  items: { productId: string; qty: number }[];
+  items: { productId: string; variantId?: string; qty: number }[];
   customer: {
     name: string;
     phone: string;
@@ -268,7 +455,11 @@ export type CreateOrderPayload = {
   shipping: {
     region: string;
     city: string;
+    street?: string;
+    building?: string;
+    apartment?: string;
     address: string;
+    notes?: string;
     method: ShippingMethod;
   };
   payment: PaymentMethod;
@@ -292,13 +483,18 @@ export type ProductPayload = Omit<
   price?: number;
   originalPrice?: number;
   discount?: ProductDiscount;
+  variants?: ProductVariant[];
+  lowStockThreshold?: number;
 };
+
 export type CategoryPayload = Omit<Category, 'id'>;
 export type BrandPayload = Omit<Brand, 'id'>;
 export type CouponPayload = Omit<Coupon, 'id'>;
 
 export type AdminOrdersParams = {
   status?: OrderStatus;
+  payment?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
   q?: string;
   from?: string;
   to?: string;
@@ -315,11 +511,16 @@ export type AdminUsersParams = {
   pageSize?: number;
 };
 
+export type AdminStatsPeriod = 7 | 30 | 90;
+
 export type AdminStats = {
+  periodDays: AdminStatsPeriod;
   revenue30d: number;
   revenue30dPrev: number;
   orders30d: number;
   orders30dPrev: number;
+  aov: number;
+  aovPrev: number;
   products: {
     total: number;
     active: number;
@@ -330,8 +531,35 @@ export type AdminStats = {
     total: number;
     newThisMonth: number;
   };
+  pendingReviews: number;
+  pendingCallbacks: number;
   avgMarginPercent: number;
-  chart: { date: string; revenue: number }[];
+  chart: { date: string; revenue: number; orders: number }[];
+  topProducts: {
+    productId: string;
+    name: LocalizedString;
+    sku: string;
+    unitsSold: number;
+    revenue: number;
+  }[];
+  recentPendingOrders: Order[];
+  lowStockProducts: AdminProduct[];
+};
+
+export type CartValidationLineIssue = {
+  productId: string;
+  variantId?: string;
+  type: 'unavailable' | 'out_of_stock' | 'qty_reduced' | 'price_changed';
+  previousPrice?: number;
+  currentPrice?: number;
+  requestedQty: number;
+  availableStock: number;
+};
+
+export type DatabaseBackupPayload = {
+  version: number;
+  exportedAt: string;
+  stores: Record<string, unknown[]>;
 };
 
 export type AuthResponse = {
@@ -342,9 +570,14 @@ export type AuthResponse = {
 export class ApiError extends Error {
   status: number;
   code: string;
-  details?: any;
+  details?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string, details?: any) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;

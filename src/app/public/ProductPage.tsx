@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import {
+  Bell,
+  CheckCircle2,
   GitCompareArrows,
+  Heart,
   Minus,
   Plus,
+  Share2,
+  ShieldCheck,
   ShoppingCart,
+  Star,
   Truck,
   Zap,
 } from 'lucide-react';
@@ -14,18 +22,30 @@ import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EditorialHeader } from '../../components/common/EditorialHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
-import { Spark } from '../../components/common/Spark';
 import { StockBadge } from '../../components/common/StockBadge';
 import { ProductGallery } from '../../components/product/ProductGallery';
 import { ProductGrid } from '../../components/product/ProductGrid';
 import { QuickOrderModal } from '../../components/product/QuickOrderModal';
+import { RecentlyViewedStrip } from '../../components/product/RecentlyViewedStrip';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { Checkbox } from '../../components/ui/checkbox';
+import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { Textarea } from '../../components/ui/textarea';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import {
+  useCreateProductReview,
+  useProductReviews,
+  useWishlist,
+} from '../../hooks/useCommerce';
 import { useProduct, useRelatedProducts } from '../../hooks/useProduct';
+import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { resolveProductPricing } from '../../lib/pricing';
 import {
   buildBreadcrumbJsonLd,
@@ -33,8 +53,18 @@ import {
   usePageSeo,
 } from '../../lib/seo';
 import { cn, formatShortDate, getLocalized } from '../../lib/utils';
+import {
+  backInStockSchema,
+  reviewFormSchema,
+  type BackInStockFormValues,
+  type ReviewFormValues,
+} from '../../lib/validation';
+import { api } from '../../services/apiClient';
 import { ApiError, type Brand, type Locale } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
+import { useCompareStore } from '../../store/compareStore';
+import { useRecentlyViewedStore } from '../../store/recentlyViewedStore';
 import { useUiStore } from '../../store/uiStore';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -42,27 +72,80 @@ export function ProductPage() {
   const { t } = useTranslation();
   const { slug = '' } = useParams();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const user = useAuthStore((s) => s.user);
   const addToCart = useCartStore((s) => s.add);
+  const pushRecentlyViewed = useRecentlyViewedStore((s) => s.push);
+  const { isWishlisted, toggle: toggleWishlist } = useWishlist();
+  const compareIds = useCompareStore((s) => s.ids);
+  const toggleCompare = useCompareStore((s) => s.toggle);
 
   const [qty, setQty] = useState(1);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(
+    undefined,
+  );
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
-
-  useEffect(() => {
-    setQty(1);
-  }, [slug]);
+  const [bundleCheckedIds, setBundleCheckedIds] = useState<string[]>([]);
+  const [backInStockSubmitted, setBackInStockSubmitted] = useState(false);
 
   const productQuery = useProduct(slug);
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
+  const { data: settings } = useStoreSettings();
 
   const product = productQuery.data;
   const relatedQuery = useRelatedProducts(product?.id ?? '', 4);
+  const reviewsQuery = useProductReviews(product?.id ?? '');
+  const createReviewMutation = useCreateProductReview(product?.id ?? '');
+
+  useEffect(() => {
+    setQty(1);
+    setBackInStockSubmitted(false);
+  }, [slug]);
+
+  useEffect(() => {
+    if (product?.id) {
+      pushRecentlyViewed(product.id);
+      setSelectedVariantId(product.variants?.[0]?.id);
+    }
+  }, [product?.id, product?.variants, pushRecentlyViewed]);
+
+  const selectedVariant = useMemo(() => {
+    if (!product?.variants || product.variants.length === 0) return undefined;
+    return (
+      product.variants.find((v) => v.id === selectedVariantId) ??
+      product.variants[0]
+    );
+  }, [product?.variants, selectedVariantId]);
+
+  const availableStock = product
+    ? (selectedVariant?.stock ?? product.stock)
+    : 0;
 
   useEffect(() => {
     if (product) {
-      setQty((prev) => Math.min(prev, Math.max(1, product.stock)));
+      setQty((prev) => Math.min(prev, Math.max(1, availableStock)));
     }
-  }, [product?.stock]);
+  }, [product, availableStock]);
+
+  const relatedBundleProducts = useMemo(() => {
+    return (relatedQuery.data ?? [])
+      .filter((p) => p.active && p.stock > 0 && p.id !== product?.id)
+      .slice(0, 3);
+  }, [relatedQuery.data, product?.id]);
+
+  useEffect(() => {
+    setBundleCheckedIds(relatedBundleProducts.map((p) => p.id));
+  }, [relatedBundleProducts]);
+
+  const backInStockForm = useForm<BackInStockFormValues>({
+    resolver: zodResolver(backInStockSchema),
+    defaultValues: { email: user?.email ?? '', phone: user?.phone ?? '' },
+  });
+
+  const reviewForm = useForm<ReviewFormValues>({
+    resolver: zodResolver(reviewFormSchema),
+    defaultValues: { rating: 5, title: '', comment: '' },
+  });
 
   const categories = categoriesQuery.data ?? [];
   const brands = brandsQuery.data ?? [];
@@ -115,6 +198,8 @@ export function ProductPage() {
         priceCurrency: 'AMD',
         inStock: product.stock > 0,
         url: canonical,
+        ratingValue: product.ratingAvg,
+        reviewCount: product.reviewCount,
       }),
       buildBreadcrumbJsonLd(breadcrumbItems),
     ];
@@ -185,24 +270,141 @@ export function ProductPage() {
     );
   }
 
-  const maxStock = Math.max(1, product.stock);
-  const isOutOfStock = product.stock <= 0;
+  const maxStock = Math.max(1, availableStock);
+  const isOutOfStock = availableStock <= 0;
   const resolvedPricing = resolveProductPricing(product);
+  const delta = selectedVariant?.priceDelta ?? 0;
+  const unitPrice = Math.max(10, resolvedPricing.price + delta);
+  const originalUnitPrice =
+    typeof product.originalPrice === 'number'
+      ? Math.max(10, product.originalPrice + delta)
+      : undefined;
   const hasActiveDiscount =
     resolvedPricing.discountStatus === 'active' &&
-    typeof product.originalPrice === 'number' &&
-    product.originalPrice > resolvedPricing.price;
+    originalUnitPrice !== undefined &&
+    originalUnitPrice > unitPrice;
   const discountPercent = hasActiveDiscount ? resolvedPricing.discountPercent : 0;
+  const displaySku = `${product.sku}${selectedVariant?.skuSuffix ?? ''}`;
+
+  const wishlisted = isWishlisted(product.id);
+  const compared = compareIds.includes(product.id);
+  const reviews = reviewsQuery.data ?? [];
+  const reviewCount = product.reviewCount ?? reviews.length;
+  const ratingAvg = product.ratingAvg ?? 0;
+
+  const yerevanShipping = settings?.shippingMethods?.find(
+    (m) => m.id === 'yerevan_courier',
+  );
+  const deliveryEtaText = yerevanShipping
+    ? getLocalized(yerevanShipping.eta, lang)
+    : t('product.deliveryLine');
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
-    addToCart(product.id, qty);
+    addToCart(product.id, qty, {
+      variantId: selectedVariant?.id,
+      expectedPrice: unitPrice,
+    });
     toast.success(t('toast.addedToCart'), {
       action: {
         label: t('toast.open'),
         onClick: () => useUiStore.getState().setCartOpen(true),
       },
     });
+  };
+
+  const handleToggleWishlist = () => {
+    void toggleWishlist(product.id).then((added) => {
+      toast.success(added ? t('wishlist.addedToast') : t('wishlist.removedToast'));
+    });
+  };
+
+  const handleToggleCompare = () => {
+    const res = toggleCompare(product.id);
+    if (res.limitReached) {
+      toast.error(t('compare.limitReached'));
+      return;
+    }
+    if (res.added) {
+      toast.success(t('compare.title'), {
+        action: {
+          label: t('toast.open'),
+          onClick: () => {
+            window.location.assign('/compare');
+          },
+        },
+      });
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(window.location.href);
+        toast.success(t('productExtra.shareCopied'));
+      }
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
+  };
+
+  const handleAddBundle = () => {
+    let added = 0;
+    if (!isOutOfStock) {
+      addToCart(product.id, 1, {
+        variantId: selectedVariant?.id,
+        expectedPrice: unitPrice,
+      });
+      added += 1;
+    }
+    for (const rel of relatedBundleProducts) {
+      if (bundleCheckedIds.includes(rel.id)) {
+        const relResolved = resolveProductPricing(rel);
+        addToCart(rel.id, 1, { expectedPrice: relResolved.price });
+        added += 1;
+      }
+    }
+    if (added > 0) {
+      toast.success(t('toast.addedToCart'), {
+        action: {
+          label: t('toast.open'),
+          onClick: () => useUiStore.getState().setCartOpen(true),
+        },
+      });
+    }
+  };
+
+  const handleBackInStockSubmit = async (values: BackInStockFormValues) => {
+    try {
+      await api.subscribeBackInStock({
+        productId: product.id,
+        email: values.email,
+        phone: values.phone || undefined,
+      });
+      setBackInStockSubmitted(true);
+      toast.success(t('productExtra.notifyMeSuccess'));
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
+  };
+
+  const handleReviewSubmit = async (values: ReviewFormValues) => {
+    try {
+      await createReviewMutation.mutateAsync({
+        productId: product.id,
+        rating: values.rating as 1 | 2 | 3 | 4 | 5,
+        title: values.title || undefined,
+        comment: values.comment,
+      });
+      reviewForm.reset({ rating: 5, title: '', comment: '' });
+      toast.success(t('productExtra.reviewSubmitted'));
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'REVIEW_EXISTS') {
+        toast.error(t('productExtra.reviewAlreadyLeft'));
+        return;
+      }
+      toast.error(t('common.errorDescription'));
+    }
   };
 
   const breadcrumbItems = [
@@ -219,6 +421,12 @@ export function ProductPage() {
     { label: productName },
   ];
 
+  const bundleTotal =
+    (isOutOfStock ? 0 : unitPrice) +
+    relatedBundleProducts
+      .filter((p) => bundleCheckedIds.includes(p.id))
+      .reduce((sum, p) => sum + resolveProductPricing(p).price, 0);
+
   return (
     <div className="space-y-14">
       <div>
@@ -233,33 +441,49 @@ export function ProductPage() {
             {/* Contiguous Architectural Buy Box */}
             <div className="space-y-6 rounded-md border border-alabaster-200 bg-alabaster-50 p-6 shadow-1 sm:p-8">
               <div className="space-y-2.5">
-                {brand && (
-                  <Link
-                    to={`/brand/${brand.slug}`}
-                    className="inline-block rounded-xs font-mono text-overline uppercase text-emerald-700 underline decoration-emerald-600/60 underline-offset-4 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                  >
-                    {brand.name}
-                  </Link>
-                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {brand ? (
+                    <Link
+                      to={`/brand/${brand.slug}`}
+                      className="inline-block rounded-xs font-mono text-overline uppercase text-emerald-700 underline decoration-emerald-600/60 underline-offset-4 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    >
+                      {brand.name}
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
+
+                  {reviewCount > 0 && (
+                    <div className="inline-flex items-center gap-1.5 font-mono text-caption text-ink-muted tabular-nums">
+                      <Star className="size-3.5 fill-accent-brass text-accent-brass" />
+                      <span className="font-semibold text-ink">
+                        {ratingAvg.toFixed(1)}
+                      </span>
+                      <span>
+                        ({t('productExtra.reviewsCount', { count: reviewCount })})
+                      </span>
+                    </div>
+                  )}
+                </div>
 
                 <h1 className="font-serif text-3xl leading-[1.08] font-medium text-ink sm:text-h2">
                   {productName}
                 </h1>
 
                 <p className="font-mono text-caption text-ink-muted">
-                  {t('product.sku')}: {product.sku}
+                  {t('product.sku')}: {displaySku}
                 </p>
               </div>
 
               <div className="space-y-1.5 border-y border-alabaster-200 py-4">
                 <div className="flex flex-wrap items-baseline gap-3">
                   <Money
-                    amount={resolvedPricing.price}
+                    amount={unitPrice}
                     className="text-2xl font-semibold text-ink sm:text-h2"
                   />
-                  {hasActiveDiscount && product.originalPrice && (
+                  {hasActiveDiscount && originalUnitPrice !== undefined && (
                     <Money
-                      amount={product.originalPrice}
+                      amount={originalUnitPrice}
                       className="text-base text-ink-subtle line-through"
                     />
                   )}
@@ -278,75 +502,186 @@ export function ProductPage() {
                 )}
               </div>
 
-              <StockBadge stock={product.stock} />
-
-              {/* Quantity + Primary Actions */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div
-                    className="inline-flex h-12 items-center rounded-md border border-alabaster-300 bg-alabaster-100"
-                    role="group"
-                    aria-label={t('product.qty')}
-                  >
-                    <button
-                      type="button"
-                      disabled={isOutOfStock || qty <= 1}
-                      onClick={() => setQty((prev) => Math.max(1, prev - 1))}
-                      aria-label={t('product.decreaseQty')}
-                      className="inline-flex h-full w-11 items-center justify-center text-ink transition-colors hover:bg-alabaster-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                    >
-                      <Minus className="size-4" aria-hidden="true" />
-                    </button>
-                    <span
-                      data-testid="product-qty-value"
-                      className="min-w-10 px-2 text-center font-mono text-small font-semibold text-ink tabular-nums"
-                    >
-                      {qty}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={isOutOfStock || qty >= maxStock}
-                      onClick={() =>
-                        setQty((prev) => Math.min(maxStock, prev + 1))
-                      }
-                      aria-label={t('product.increaseQty')}
-                      className="inline-flex h-full w-11 items-center justify-center text-ink transition-colors hover:bg-alabaster-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                    >
-                      <Plus className="size-4" aria-hidden="true" />
-                    </button>
+              {/* Product Variants Selector */}
+              {product.variants && product.variants.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-overline uppercase text-ink-muted">
+                    {t('productExtra.variantLabel')}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {product.variants.map((variant) => {
+                      const active = selectedVariant?.id === variant.id;
+                      const variantOut = (variant.stock ?? product.stock) <= 0;
+                      return (
+                        <button
+                          key={variant.id}
+                          type="button"
+                          onClick={() => setSelectedVariantId(variant.id)}
+                          className={cn(
+                            'inline-flex h-9 items-center gap-1.5 rounded-xs border px-3 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                            active
+                              ? 'border-obsidian-950 bg-obsidian-950 text-alabaster-50'
+                              : 'border-alabaster-300 bg-alabaster-50 text-ink hover:border-emerald-600',
+                            variantOut && 'opacity-55',
+                          )}
+                        >
+                          <span>{getLocalized(variant.label, lang)}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-
-                  <Button
-                    type="button"
-                    size="lg"
-                    disabled={isOutOfStock}
-                    onClick={handleAddToCart}
-                    className="min-w-[200px] flex-1"
-                  >
-                    <ShoppingCart className="size-4" aria-hidden="true" />
-                    <span>{t('product.addToCart')}</span>
-                  </Button>
                 </div>
+              )}
 
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="space-y-2">
+                <StockBadge stock={availableStock} />
+                {availableStock > 0 && availableStock <= 5 && (
+                  <p className="text-caption font-semibold text-status-warning">
+                    {t('productExtra.onlyLeftNotice', { count: availableStock })}
+                  </p>
+                )}
+              </div>
+
+              {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
+              {isOutOfStock ? (
+                <div className="space-y-3 rounded-md border border-alabaster-200 bg-alabaster-100/70 p-4">
+                  <div className="flex items-start gap-2.5">
+                    <Bell className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+                    <div className="space-y-1">
+                      <p className="text-small font-semibold text-ink">
+                        {t('productExtra.notifyMeTitle')}
+                      </p>
+                      <p className="text-caption text-ink-muted">
+                        {t('productExtra.notifyMeDesc')}
+                      </p>
+                    </div>
+                  </div>
+                  {backInStockSubmitted ? (
+                    <div className="flex items-center gap-2 rounded-xs border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-caption font-medium text-emerald-700">
+                      <CheckCircle2 className="size-4 shrink-0" />
+                      <span>{t('productExtra.notifyMeSuccess')}</span>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={backInStockForm.handleSubmit(handleBackInStockSubmit)}
+                      className="flex flex-col gap-2 sm:flex-row"
+                      noValidate
+                    >
+                      <div className="flex-1 space-y-1">
+                        <Input
+                          type="email"
+                          placeholder={t('trust.newsletterPlaceholder')}
+                          aria-label={t('auth.emailLabel')}
+                          {...backInStockForm.register('email')}
+                        />
+                        {backInStockForm.formState.errors.email?.message && (
+                          <p className="text-caption text-status-danger">
+                            {t(backInStockForm.formState.errors.email.message)}
+                          </p>
+                        )}
+                      </div>
+                      <Button
+                        type="submit"
+                        loading={backInStockForm.formState.isSubmitting}
+                      >
+                        {t('productExtra.notifyMeSubmit')}
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div
+                      className="inline-flex h-12 items-center rounded-md border border-alabaster-300 bg-alabaster-100"
+                      role="group"
+                      aria-label={t('product.qty')}
+                    >
+                      <button
+                        type="button"
+                        disabled={qty <= 1}
+                        onClick={() => setQty((prev) => Math.max(1, prev - 1))}
+                        aria-label={t('product.decreaseQty')}
+                        className="inline-flex h-full w-11 items-center justify-center text-ink transition-colors hover:bg-alabaster-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                      >
+                        <Minus className="size-4" aria-hidden="true" />
+                      </button>
+                      <span
+                        data-testid="product-qty-value"
+                        className="min-w-10 px-2 text-center font-mono text-small font-semibold text-ink tabular-nums"
+                      >
+                        {qty}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={qty >= maxStock}
+                        onClick={() =>
+                          setQty((prev) => Math.min(maxStock, prev + 1))
+                        }
+                        aria-label={t('product.increaseQty')}
+                        className="inline-flex h-full w-11 items-center justify-center text-ink transition-colors hover:bg-alabaster-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                      >
+                        <Plus className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={handleAddToCart}
+                      className="min-w-[200px] flex-1"
+                    >
+                      <ShoppingCart className="size-4" aria-hidden="true" />
+                      <span>{t('product.addToCart')}</span>
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Secondary Actions */}
+              <div className="flex flex-wrap items-center gap-2">
+                {!isOutOfStock && (
                   <Button
                     type="button"
                     variant="secondary"
                     onClick={() => setQuickOrderOpen(true)}
-                    disabled={isOutOfStock}
                   >
                     <Zap className="size-4 text-emerald-700" aria-hidden="true" />
                     <span>{t('product.quickOrder')}</span>
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => toast.info(t('toast.compareSoon'))}
-                  >
-                    <GitCompareArrows className="size-4" aria-hidden="true" />
-                    <span>{t('product.compare')}</span>
-                  </Button>
-                </div>
+                )}
+                <Button
+                  type="button"
+                  variant={wishlisted ? 'secondary' : 'ghost'}
+                  onClick={handleToggleWishlist}
+                >
+                  <Heart
+                    className={cn(
+                      'size-4',
+                      wishlisted && 'fill-status-danger text-status-danger',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {wishlisted ? t('wishlist.remove') : t('wishlist.add')}
+                  </span>
+                </Button>
+                <Button
+                  type="button"
+                  variant={compared ? 'secondary' : 'ghost'}
+                  onClick={handleToggleCompare}
+                >
+                  <GitCompareArrows className="size-4" aria-hidden="true" />
+                  <span>{compared ? t('compare.remove') : t('product.compare')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void handleShare()}
+                >
+                  <Share2 className="size-4" aria-hidden="true" />
+                  <span>{t('productExtra.share')}</span>
+                </Button>
               </div>
 
               {/* Key Specs Ledger */}
@@ -375,12 +710,80 @@ export function ProductPage() {
 
               <div className="flex items-center gap-2.5 border-t border-alabaster-200 pt-4 text-small text-ink-muted">
                 <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>{t('product.deliveryLine')}</span>
+                <span>{deliveryEtaText}</span>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Frequently Bought Together Bundle */}
+      {relatedBundleProducts.length > 0 && (
+        <section className="space-y-4 rounded-md border border-alabaster-200 bg-alabaster-50 p-6 shadow-1">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="font-serif text-h4 font-medium text-ink">
+              {t('productExtra.frequentlyBought')}
+            </h2>
+            <div className="flex items-center gap-4">
+              <Money amount={bundleTotal} className="text-lg font-bold text-ink" />
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleAddBundle}
+                disabled={isOutOfStock && bundleCheckedIds.length === 0}
+              >
+                <ShoppingCart className="size-4" />
+                <span>{t('productExtra.addSelectedToCart')}</span>
+              </Button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {relatedBundleProducts.map((rel) => {
+              const checked = bundleCheckedIds.includes(rel.id);
+              const relPrice = resolveProductPricing(rel).price;
+              const relName = getLocalized(rel.name, lang);
+              return (
+                <label
+                  key={rel.id}
+                  htmlFor={`bundle-${rel.id}`}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-3 rounded-xs border p-3 transition-colors',
+                    checked
+                      ? 'border-emerald-600/45 bg-emerald-50/30'
+                      : 'border-alabaster-200 bg-alabaster-100/50',
+                  )}
+                >
+                  <Checkbox
+                    id={`bundle-${rel.id}`}
+                    checked={checked}
+                    onCheckedChange={(v) =>
+                      setBundleCheckedIds((prev) =>
+                        v ? [...prev, rel.id] : prev.filter((id) => id !== rel.id),
+                      )
+                    }
+                  />
+                  <div className="size-12 shrink-0 overflow-hidden rounded-xs border border-alabaster-200 bg-alabaster-50">
+                    <LumexImage
+                      src={rel.images[0] ?? ''}
+                      alt={relName}
+                      className="size-full"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-caption font-medium text-ink">
+                      {relName}
+                    </p>
+                    <Money
+                      amount={relPrice}
+                      className="font-mono text-caption font-semibold text-ink"
+                    />
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Product Details Ledger */}
       <section className="rounded-md border border-alabaster-200 bg-alabaster-50 p-6 shadow-1 sm:p-8">
@@ -408,7 +811,7 @@ export function ProductPage() {
               value="reviews"
               className="rounded-none border-b-2 border-transparent px-1 pt-1 pb-3 text-small font-medium text-ink-muted transition-colors hover:text-ink data-active:border-emerald-600 data-active:bg-transparent data-active:font-semibold data-active:text-ink data-active:shadow-none"
             >
-              {t('product.tabs.reviews')}
+              {t('product.tabs.reviews')} ({reviewCount})
             </TabsTrigger>
           </TabsList>
 
@@ -453,11 +856,155 @@ export function ProductPage() {
             </p>
           </TabsContent>
 
-          <TabsContent value="reviews" className="pt-6">
-            <EmptyState
-              title={t('product.tabs.noReviewsTitle')}
-              description={t('product.tabs.noReviewsDesc')}
-            />
+          <TabsContent value="reviews" className="space-y-8 pt-6">
+            {reviewsQuery.isLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-20 w-full rounded-md" />
+                <Skeleton className="h-20 w-full rounded-md" />
+              </div>
+            ) : reviews.length === 0 ? (
+              <EmptyState
+                title={t('product.tabs.noReviewsTitle')}
+                description={t('product.tabs.noReviewsDesc')}
+              />
+            ) : (
+              <div className="space-y-4">
+                {reviews.map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-100/45 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-heading text-small font-semibold text-ink">
+                          {rev.userName}
+                        </span>
+                        {rev.verifiedPurchase && (
+                          <Badge
+                            variant="outline"
+                            className="border-emerald-600/35 bg-emerald-50 text-emerald-700"
+                          >
+                            <ShieldCheck className="mr-1 size-3" />
+                            {t('productExtra.verifiedBuyer')}
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="font-mono text-caption text-ink-muted tabular-nums">
+                        {formatShortDate(rev.createdAt, lang)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1" aria-label={`${rev.rating}/5`}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={cn(
+                            'size-3.5',
+                            star <= rev.rating
+                              ? 'fill-accent-brass text-accent-brass'
+                              : 'text-alabaster-300',
+                          )}
+                        />
+                      ))}
+                    </div>
+                    {rev.title && (
+                      <p className="text-small font-semibold text-ink">
+                        {rev.title}
+                      </p>
+                    )}
+                    <p className="text-small leading-relaxed text-ink-muted">
+                      {rev.comment}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {/* Write review section */}
+            <div className="border-t border-alabaster-200 pt-6">
+              {user ? (
+                <form
+                  onSubmit={reviewForm.handleSubmit(handleReviewSubmit)}
+                  className="max-w-xl space-y-4"
+                  noValidate
+                >
+                  <h3 className="font-serif text-h4 font-medium text-ink">
+                    {t('productExtra.writeReview')}
+                  </h3>
+                  <div className="space-y-1.5">
+                    <span className="text-caption font-medium text-ink-muted">
+                      {t('productExtra.ratingLabel')}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const selected = reviewForm.watch('rating') >= star;
+                        return (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => reviewForm.setValue('rating', star)}
+                            aria-label={`${star}`}
+                            className="p-1"
+                          >
+                            <Star
+                              className={cn(
+                                'size-5 transition-colors',
+                                selected
+                                  ? 'fill-accent-brass text-accent-brass'
+                                  : 'text-alabaster-300 hover:text-accent-brass',
+                              )}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <FieldWrapper
+                    htmlFor="review-title"
+                    label={t('productExtra.reviewTitlePlaceholder')}
+                  >
+                    <Input
+                      id="review-title"
+                      placeholder={t('productExtra.reviewTitlePlaceholder')}
+                      {...reviewForm.register('title')}
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper
+                    htmlFor="review-comment"
+                    label={t('product.tabs.reviews')}
+                    error={
+                      reviewForm.formState.errors.comment?.message
+                        ? t(reviewForm.formState.errors.comment.message)
+                        : undefined
+                    }
+                  >
+                    <Textarea
+                      id="review-comment"
+                      rows={3}
+                      placeholder={t('productExtra.reviewCommentPlaceholder')}
+                      aria-invalid={Boolean(reviewForm.formState.errors.comment)}
+                      {...reviewForm.register('comment')}
+                    />
+                  </FieldWrapper>
+                  <Button
+                    type="submit"
+                    loading={createReviewMutation.isPending}
+                  >
+                    {t('productExtra.writeReview')}
+                  </Button>
+                </form>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-alabaster-200 bg-alabaster-100/70 p-4">
+                  <p className="text-small text-ink-muted">
+                    {t('productExtra.reviewLoginRequired')}
+                  </p>
+                  <Link to="/login">
+                    <Button variant="secondary" size="sm">
+                      {t('nav.login')}
+                    </Button>
+                  </Link>
+                </div>
+              )}
+            </div>
           </TabsContent>
         </Tabs>
       </section>
@@ -479,8 +1026,11 @@ export function ProductPage() {
         )}
       </section>
 
+      <RecentlyViewedStrip excludeProductId={product.id} />
+
       <QuickOrderModal
         product={product}
+        variantId={selectedVariant?.id}
         isOpen={quickOrderOpen}
         onClose={() => setQuickOrderOpen(false)}
       />

@@ -41,6 +41,9 @@ const entries = [];
 entries.push(buildEntry('/', staticDate, 'daily', '1.0'));
 entries.push(buildEntry('/catalog', staticDate, 'daily', '0.9'));
 entries.push(buildEntry('/brands', staticDate, 'weekly', '0.8'));
+entries.push(buildEntry('/wishlist', staticDate, 'weekly', '0.6'));
+entries.push(buildEntry('/compare', staticDate, 'weekly', '0.6'));
+entries.push(buildEntry('/faq', staticDate, 'monthly', '0.6'));
 entries.push(buildEntry('/contact', staticDate, 'monthly', '0.5'));
 
 // Legal pages

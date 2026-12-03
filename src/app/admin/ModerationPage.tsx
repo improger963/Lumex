@@ -1,0 +1,438 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Bell,
+  Check,
+  Download,
+  EyeOff,
+  Mail,
+  MessageSquare,
+  PhoneCall,
+  Star,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
+import { ErrorState } from '../../components/common/ErrorState';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent } from '../../components/ui/card';
+import { Skeleton } from '../../components/ui/skeleton';
+import {
+  useAdminBackInStock,
+  useAdminCallbacks,
+  useAdminHandleCallback,
+  useAdminMarkBackInStockNotified,
+  useAdminModerateReview,
+  useAdminNewsletterSubscribers,
+  useAdminProducts,
+  useAdminReviews,
+} from '../../features/admin';
+import { cn, formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
+import type { AdminProduct, Locale } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
+
+type TabKey = 'reviews' | 'callbacks' | 'backInStock' | 'newsletter';
+
+export function ModerationPage() {
+  const { t } = useTranslation();
+  const lang = useUiStore((s) => s.lang) as Locale;
+  const [tab, setTab] = useState<TabKey>('reviews');
+
+  const reviewsQuery = useAdminReviews();
+  const callbacksQuery = useAdminCallbacks();
+  const backInStockQuery = useAdminBackInStock();
+  const newsletterQuery = useAdminNewsletterSubscribers();
+  const productsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
+
+  const moderateReviewMutation = useAdminModerateReview();
+  const handleCallbackMutation = useAdminHandleCallback();
+  const markNotifiedMutation = useAdminMarkBackInStockNotified();
+
+  const productMap = useMemo(() => {
+    const map = new Map<string, AdminProduct>();
+    for (const p of productsQuery.data?.items ?? []) {
+      map.set(p.id, p);
+    }
+    return map;
+  }, [productsQuery.data]);
+
+  const handleExportNewsletter = () => {
+    const rows = newsletterQuery.data ?? [];
+    const lines = [
+      ['Email', 'Locale', 'SubscribedAt'].join(','),
+      ...rows.map((r) => [r.email, r.locale, r.subscribedAt].join(',')),
+    ];
+    const blob = new Blob([`\uFEFF${lines.join('\n')}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lumex-newsletter-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  if (
+    reviewsQuery.isError ||
+    callbacksQuery.isError ||
+    backInStockQuery.isError ||
+    newsletterQuery.isError
+  ) {
+    return (
+      <ErrorState
+        onRetry={() => {
+          void reviewsQuery.refetch();
+          void callbacksQuery.refetch();
+          void backInStockQuery.refetch();
+          void newsletterQuery.refetch();
+        }}
+      />
+    );
+  }
+
+  const pendingReviews = (reviewsQuery.data ?? []).filter(
+    (r) => r.status === 'pending',
+  ).length;
+  const pendingCallbacks = (callbacksQuery.data ?? []).filter(
+    (c) => c.status === 'pending',
+  ).length;
+
+  const tabs: {
+    key: TabKey;
+    label: string;
+    icon: typeof MessageSquare;
+    badge?: number;
+  }[] = [
+    {
+      key: 'reviews',
+      label: t('adminExtra.tabReviews'),
+      icon: MessageSquare,
+      badge: pendingReviews,
+    },
+    {
+      key: 'callbacks',
+      label: t('adminExtra.tabCallbacks'),
+      icon: PhoneCall,
+      badge: pendingCallbacks,
+    },
+    {
+      key: 'backInStock',
+      label: t('adminExtra.tabBackInStock'),
+      icon: Bell,
+    },
+    {
+      key: 'newsletter',
+      label: t('adminExtra.tabNewsletter'),
+      icon: Mail,
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <AdminPageHeader title={t('adminExtra.moderationTitle')} />
+
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-alabaster-200">
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setTab(item.key)}
+              className={cn(
+                'flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-small font-medium transition-colors whitespace-nowrap',
+                active
+                  ? 'border-emerald-600 text-ink'
+                  : 'border-transparent text-ink-muted hover:text-ink',
+              )}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              <span>{item.label}</span>
+              {typeof item.badge === 'number' && item.badge > 0 && (
+                <Badge variant="default" className="font-mono text-[10px]">
+                  {item.badge}
+                </Badge>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === 'reviews' && (
+        <div className="space-y-3">
+          {reviewsQuery.isLoading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : (reviewsQuery.data ?? []).length === 0 ? (
+            <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
+          ) : (
+            (reviewsQuery.data ?? []).map((rev) => {
+              const prod = productMap.get(rev.productId);
+              return (
+                <Card
+                  key={rev.id}
+                  className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1"
+                >
+                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-ink">
+                          {rev.userName}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 font-mono text-caption text-accent-brass">
+                          {Array.from({ length: rev.rating }).map((_, idx) => (
+                            <Star
+                              key={idx}
+                              className="size-3.5 fill-current"
+                              aria-hidden="true"
+                            />
+                          ))}
+                        </span>
+                        <Badge
+                          variant={
+                            rev.status === 'approved'
+                              ? 'success'
+                              : rev.status === 'hidden'
+                                ? 'secondary'
+                                : 'outline'
+                          }
+                        >
+                          {rev.status}
+                        </Badge>
+                        {rev.verifiedPurchase && (
+                          <Badge variant="outline">
+                            {t('productExtra.verifiedBuyer')}
+                          </Badge>
+                        )}
+                      </div>
+                      {prod && (
+                        <p className="text-caption font-medium text-emerald-700">
+                          {getLocalized(prod.name, lang)} ({prod.sku})
+                        </p>
+                      )}
+                      {rev.title && (
+                        <p className="font-medium text-ink">{rev.title}</p>
+                      )}
+                      <p className="text-small text-ink-muted">{rev.comment}</p>
+                      <p className="font-mono text-caption text-ink-muted">
+                        {formatDateTime(rev.createdAt, lang)}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {rev.status !== 'approved' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={async () => {
+                            await moderateReviewMutation.mutateAsync({
+                              id: rev.id,
+                              status: 'approved',
+                            });
+                            toast.success(t('adminExtra.reviewApprovedToast'));
+                          }}
+                          disabled={moderateReviewMutation.isPending}
+                        >
+                          <Check className="size-3.5" />
+                          <span>{t('adminExtra.approveReview')}</span>
+                        </Button>
+                      )}
+                      {rev.status !== 'hidden' && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={async () => {
+                            await moderateReviewMutation.mutateAsync({
+                              id: rev.id,
+                              status: 'hidden',
+                            });
+                            toast.success(t('adminExtra.reviewHiddenToast'));
+                          }}
+                          disabled={moderateReviewMutation.isPending}
+                        >
+                          <EyeOff className="size-3.5" />
+                          <span>{t('adminExtra.hideReview')}</span>
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {tab === 'callbacks' && (
+        <div className="space-y-3">
+          {callbacksQuery.isLoading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : (callbacksQuery.data ?? []).length === 0 ? (
+            <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
+          ) : (
+            (callbacksQuery.data ?? []).map((cb) => (
+              <Card
+                key={cb.id}
+                className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1"
+              >
+                <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-ink">{cb.name}</span>
+                      <a
+                        href={`tel:${cb.phone}`}
+                        className="font-mono text-small text-emerald-700 hover:underline"
+                      >
+                        {formatPhone(cb.phone)}
+                      </a>
+                      <Badge
+                        variant={cb.status === 'handled' ? 'success' : 'secondary'}
+                      >
+                        {cb.status}
+                      </Badge>
+                    </div>
+                    {cb.topic && (
+                      <p className="text-caption font-medium text-ink">
+                        {cb.topic}
+                      </p>
+                    )}
+                    {cb.message && (
+                      <p className="text-small text-ink-muted">{cb.message}</p>
+                    )}
+                    <p className="font-mono text-caption text-ink-muted">
+                      {formatDateTime(cb.createdAt, lang)}
+                      {cb.handledBy ? ` · ${cb.handledBy}` : ''}
+                    </p>
+                  </div>
+
+                  {cb.status === 'pending' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={async () => {
+                        await handleCallbackMutation.mutateAsync(cb.id);
+                        toast.success(t('adminExtra.callbackHandledToast'));
+                      }}
+                      disabled={handleCallbackMutation.isPending}
+                    >
+                      <Check className="size-3.5" />
+                      <span>{t('adminExtra.markHandled')}</span>
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'backInStock' && (
+        <div className="space-y-3">
+          {backInStockQuery.isLoading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : (backInStockQuery.data ?? []).length === 0 ? (
+            <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
+          ) : (
+            (backInStockQuery.data ?? []).map((sub) => (
+              <Card
+                key={sub.id}
+                className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1"
+              >
+                <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-ink">
+                        {getLocalized(sub.productName, lang)}
+                      </span>
+                      <span className="font-mono text-caption text-ink-muted">
+                        {sub.sku}
+                      </span>
+                      <Badge variant={sub.notified ? 'success' : 'secondary'}>
+                        {sub.notified
+                          ? t('adminExtra.backInStockNotified')
+                          : t('adminExtra.backInStockPending')}
+                      </Badge>
+                    </div>
+                    <p className="text-small text-ink-muted">
+                      {sub.email}
+                      {sub.phone ? ` · ${formatPhone(sub.phone)}` : ''}
+                    </p>
+                    <p className="font-mono text-caption text-ink-muted">
+                      {formatDateTime(sub.createdAt, lang)}
+                    </p>
+                  </div>
+
+                  {!sub.notified && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        await markNotifiedMutation.mutateAsync(sub.id);
+                        toast.success(t('adminExtra.backInStockNotifiedToast'));
+                      }}
+                      disabled={markNotifiedMutation.isPending}
+                    >
+                      <Check className="size-3.5" />
+                      <span>{t('adminExtra.markNotified')}</span>
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'newsletter' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="text-small font-medium text-ink-muted">
+              {t('adminExtra.newsletterCount', {
+                count: newsletterQuery.data?.length ?? 0,
+              })}
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleExportNewsletter}
+              disabled={(newsletterQuery.data?.length ?? 0) === 0}
+            >
+              <Download className="size-4" />
+              <span>{t('adminExtra.newsletterExportCsv')}</span>
+            </Button>
+          </div>
+
+          {(newsletterQuery.data ?? []).length === 0 ? (
+            <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
+          ) : (
+            <div className="divide-y divide-alabaster-200 rounded-md border border-alabaster-200 bg-alabaster-50 shadow-1">
+              {(newsletterQuery.data ?? []).map((entry) => (
+                <div
+                  key={entry.email}
+                  className="flex items-center justify-between px-4 py-3 text-small"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-ink">{entry.email}</span>
+                    <Badge variant="outline" className="uppercase">
+                      {entry.locale}
+                    </Badge>
+                  </div>
+                  <span className="font-mono text-caption text-ink-muted">
+                    {formatDateTime(entry.subscribedAt, lang)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

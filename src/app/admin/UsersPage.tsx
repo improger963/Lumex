@@ -18,9 +18,10 @@ import {
   useAdminToggleUserBlock,
   useAdminUpdateUserRole,
   useAdminUserOrderCounts,
+  useAdminUserOrderStats,
   useAdminUsers,
 } from '../../features/admin';
-import { formatPhone, formatShortDate } from '../../lib/utils';
+import { formatAmd, formatPhone, formatShortDate } from '../../lib/utils';
 import { ApiError, type Locale, type User, type UserRole } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
@@ -98,11 +99,13 @@ export function UsersPage() {
     pageSize,
   });
   const orderCountsQuery = useAdminUserOrderCounts();
+  const orderStatsQuery = useAdminUserOrderStats();
   const updateRoleMutation = useAdminUpdateUserRole();
   const toggleBlockMutation = useAdminToggleUserBlock();
   const deleteUserMutation = useAdminDeleteUser();
 
   const orderCounts = orderCountsQuery.data ?? {};
+  const orderStats = orderStatsQuery.data ?? {};
 
   const handleApiError = (err: unknown) => {
     if (err instanceof ApiError) {
@@ -225,7 +228,17 @@ export function UsersPage() {
         meta: { align: 'center' },
         cell: ({ row }) => (
           <span className="font-mono tabular-nums">
-            {orderCounts[row.original.id] ?? 0}
+            {orderStats[row.original.id]?.count ?? orderCounts[row.original.id] ?? 0}
+          </span>
+        ),
+      },
+      {
+        id: 'ltv',
+        header: t('adminExtra.customerLtv'),
+        meta: { align: 'right' },
+        cell: ({ row }) => (
+          <span className="font-mono font-medium tabular-nums whitespace-nowrap">
+            {formatAmd(orderStats[row.original.id]?.ltv ?? 0)}
           </span>
         ),
       },
@@ -282,7 +295,7 @@ export function UsersPage() {
         },
       },
     ],
-    [t, lang, currentUser?.id, orderCounts, updateRoleMutation.isPending],
+    [t, lang, currentUser?.id, orderCounts, orderStats, updateRoleMutation.isPending],
   );
 
   const hasFilters = Boolean(qParam || roleParam || statusParam !== 'all');

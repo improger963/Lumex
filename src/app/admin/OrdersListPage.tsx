@@ -24,7 +24,7 @@ import {
   useAdminProducts,
   useAdminUpdateOrderStatus,
 } from '../../features/admin';
-import { ORDER_STATUSES } from '../../lib/constants';
+import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import {
@@ -33,15 +33,19 @@ import {
   type Locale,
   type Order,
   type OrderStatus,
+  type PaymentMethod,
+  type PaymentStatus,
 } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
 const ALL_STATUSES: OrderStatus[] = [
   'new',
   'confirmed',
+  'packed',
   'shipped',
   'delivered',
   'cancelled',
+  'returned',
 ];
 
 type OrderSort = 'createdAt_desc' | 'createdAt_asc' | 'total_desc' | 'total_asc';
@@ -82,6 +86,10 @@ export function OrdersListPage() {
 
   const qParam = searchParams.get('q') ?? '';
   const statusParam = (searchParams.get('status') ?? '') as OrderStatus | '';
+  const paymentParam = (searchParams.get('payment') ?? '') as PaymentMethod | '';
+  const paymentStatusParam = (searchParams.get('paymentStatus') ?? '') as
+    | PaymentStatus
+    | '';
   const fromParam = searchParams.get('from') ?? '';
   const toParam = searchParams.get('to') ?? '';
   const sortParam = (searchParams.get('sort') ?? 'createdAt_desc') as OrderSort;
@@ -142,6 +150,8 @@ export function OrdersListPage() {
   const ordersQuery = useAdminOrders({
     q: qParam || undefined,
     status: statusParam || undefined,
+    payment: paymentParam || undefined,
+    paymentStatus: paymentStatusParam || undefined,
     from: fromParam || undefined,
     to: toParam || undefined,
     sort: sortParam,
@@ -151,6 +161,8 @@ export function OrdersListPage() {
 
   const allOrdersForCountsQuery = useAdminOrders({
     q: qParam || undefined,
+    payment: paymentParam || undefined,
+    paymentStatus: paymentStatusParam || undefined,
     from: fromParam || undefined,
     to: toParam || undefined,
     page: 1,
@@ -162,9 +174,11 @@ export function OrdersListPage() {
       all: allOrdersForCountsQuery.data?.total ?? 0,
       new: 0,
       confirmed: 0,
+      packed: 0,
       shipped: 0,
       delivered: 0,
       cancelled: 0,
+      returned: 0,
     };
     for (const o of allOrdersForCountsQuery.data?.items ?? []) {
       counts[o.status] = (counts[o.status] ?? 0) + 1;
@@ -231,6 +245,8 @@ export function OrdersListPage() {
       const firstPage = await api.adminGetOrders({
         q: qParam || undefined,
         status: statusParam || undefined,
+        payment: paymentParam || undefined,
+        paymentStatus: paymentStatusParam || undefined,
         from: fromParam || undefined,
         to: toParam || undefined,
         sort: sortParam,
@@ -242,6 +258,8 @@ export function OrdersListPage() {
         const nextPage = await api.adminGetOrders({
           q: qParam || undefined,
           status: statusParam || undefined,
+          payment: paymentParam || undefined,
+          paymentStatus: paymentStatusParam || undefined,
           from: fromParam || undefined,
           to: toParam || undefined,
           sort: sortParam,
@@ -258,6 +276,7 @@ export function OrdersListPage() {
         'Items',
         'Total AMD',
         'Payment',
+        'Payment Status',
         'Status',
       ];
       const rows = allOrders.map((o) => [
@@ -268,6 +287,7 @@ export function OrdersListPage() {
         escapeCsvCell(o.items.reduce((s, i) => s + i.qty, 0)),
         escapeCsvCell(o.total),
         escapeCsvCell(o.payment),
+        escapeCsvCell(o.paymentStatus ?? 'unpaid'),
         escapeCsvCell(o.status),
       ]);
       const csv = `\uFEFF${[headers.join(','), ...rows.map((r) => r.join(','))].join('\n')}`;
@@ -392,13 +412,23 @@ export function OrdersListPage() {
       {
         id: 'payment',
         header: t('admin.orders.columns.payment'),
-        cell: ({ row }) => (
-          <Badge variant="outline" className="whitespace-nowrap">
-            {row.original.payment === 'cash_on_delivery'
-              ? t('checkout.payment.cash')
-              : t('checkout.payment.transfer')}
-          </Badge>
-        ),
+        cell: ({ row }) => {
+          const pm = PAYMENT_METHODS.find((m) => m.id === row.original.payment);
+          const ps = PAYMENT_STATUSES[row.original.paymentStatus ?? 'unpaid'];
+          return (
+            <div className="flex flex-col items-start gap-1">
+              <Badge variant="outline" className="whitespace-nowrap">
+                {pm ? getLocalized(pm.label, lang) : row.original.payment}
+              </Badge>
+              <Badge
+                variant="outline"
+                className={cn('rounded-xs border text-[11px]', ps.colorClass)}
+              >
+                {getLocalized(ps.label, lang)}
+              </Badge>
+            </div>
+          );
+        },
       },
       {
         id: 'status',
@@ -432,7 +462,9 @@ export function OrdersListPage() {
     [lang, t, navigate, productMap],
   );
 
-  const hasFilters = Boolean(qParam || statusParam || fromParam || toParam);
+  const hasFilters = Boolean(
+    qParam || statusParam || paymentParam || paymentStatusParam || fromParam || toParam,
+  );
 
   if (ordersQuery.isError) {
     return <ErrorState onRetry={() => void ordersQuery.refetch()} />;
@@ -493,7 +525,7 @@ export function OrdersListPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="relative lg:col-span-5">
+        <div className="relative lg:col-span-3">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={searchInput}
@@ -507,7 +539,7 @@ export function OrdersListPage() {
           value={statusParam}
           onChange={(e) => updateParam('status', e.target.value)}
           aria-label={t('admin.orders.columns.status')}
-          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-3"
+          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
         >
           <option value="">
             {t('admin.orders.columns.status')}: {t('admin.common.all')}
@@ -519,13 +551,45 @@ export function OrdersListPage() {
           ))}
         </select>
 
+        <select
+          value={paymentParam}
+          onChange={(e) => updateParam('payment', e.target.value)}
+          aria-label={t('adminExtra.paymentFilter')}
+          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
+        >
+          <option value="">
+            {t('adminExtra.paymentFilter')}: {t('admin.common.all')}
+          </option>
+          {PAYMENT_METHODS.map((pm) => (
+            <option key={pm.id} value={pm.id}>
+              {getLocalized(pm.label, lang)}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={paymentStatusParam}
+          onChange={(e) => updateParam('paymentStatus', e.target.value)}
+          aria-label={t('adminExtra.paymentStatusFilter')}
+          className="h-11 sm:h-10 rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:col-span-2"
+        >
+          <option value="">
+            {t('adminExtra.paymentStatusFilter')}: {t('admin.common.all')}
+          </option>
+          {(['unpaid', 'paid', 'refunded'] as PaymentStatus[]).map((ps) => (
+            <option key={ps} value={ps}>
+              {getLocalized(PAYMENT_STATUSES[ps].label, lang)}
+            </option>
+          ))}
+        </select>
+
         <Input
           type="date"
           value={fromParam}
           onChange={(e) => updateParam('from', e.target.value)}
           aria-label={t('admin.orders.fromDate')}
           title={t('admin.orders.fromDate')}
-          className="h-10 lg:col-span-2"
+          className="h-10 lg:col-span-1"
         />
 
         <div className="flex gap-2 lg:col-span-2">
@@ -608,7 +672,7 @@ export function OrdersListPage() {
               aria-label={t('admin.orders.bulkStatus')}
               className="h-11 sm:h-9 rounded-md border border-obsidian-700 bg-obsidian-800 px-2.5 text-small text-alabaster-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
-              {(['confirmed', 'shipped', 'delivered', 'cancelled'] as OrderStatus[]).map(
+              {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as OrderStatus[]).map(
                 (st) => (
                   <option key={st} value={st}>
                     {getLocalized(ORDER_STATUSES[st].label, lang)}

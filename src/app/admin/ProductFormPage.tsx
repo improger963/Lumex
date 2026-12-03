@@ -7,7 +7,7 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -19,6 +19,7 @@ import {
   ExternalLink,
   Info,
   Lock,
+  Plus,
   Sparkles,
   Trash2,
   Wand2,
@@ -109,6 +110,8 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   images: [],
   specs: [{ key: { hy: '', ru: '' }, value: { hy: '', ru: '' } }],
   stock: 0,
+  lowStockThreshold: undefined,
+  variants: [],
   sku: '',
   active: true,
   seo: {
@@ -155,6 +158,7 @@ export function ProductFormPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     watch,
     setValue,
@@ -162,6 +166,15 @@ export function ProductFormPage() {
     reset,
     formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = form;
+
+  const {
+    fields: variantFields,
+    append: appendVariant,
+    remove: removeVariant,
+  } = useFieldArray({
+    control,
+    name: 'variants',
+  });
 
   useEffect(() => {
     if (!isEdit && settingsQuery.data?.defaultMarkupPercent !== undefined) {
@@ -203,6 +216,8 @@ export function ProductFormPage() {
             ? p.specs
             : [{ key: { hy: '', ru: '' }, value: { hy: '', ru: '' } }],
         stock: p.stock,
+        lowStockThreshold: p.lowStockThreshold,
+        variants: p.variants ?? [],
         sku: p.sku,
         active: p.active,
         seo: {
@@ -451,6 +466,27 @@ export function ProductFormPage() {
       images: values.images,
       specs: values.specs,
       stock: values.stock,
+      lowStockThreshold:
+        typeof values.lowStockThreshold === 'number' &&
+        Number.isFinite(values.lowStockThreshold)
+          ? values.lowStockThreshold
+          : undefined,
+      variants:
+        values.variants && values.variants.length > 0
+          ? values.variants.map((v) => ({
+              id: v.id,
+              label: v.label,
+              priceDelta:
+                typeof v.priceDelta === 'number' && Number.isFinite(v.priceDelta)
+                  ? v.priceDelta
+                  : undefined,
+              stock:
+                typeof v.stock === 'number' && Number.isFinite(v.stock)
+                  ? v.stock
+                  : undefined,
+              skuSuffix: v.skuSuffix?.trim() || undefined,
+            }))
+          : undefined,
       sku: values.sku,
       active: values.active,
       seo: cleanSeo,
@@ -737,6 +773,95 @@ export function ProductFormPage() {
                 }
                 error={specsError}
               />
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
+              <div className="space-y-2">
+                <CardTitle className="font-serif text-xl font-medium text-ink">
+                  {t('adminExtra.variantsTitle')}
+                </CardTitle>
+                <LineAccent animate={false} />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  appendVariant({
+                    id: `var-${Date.now()}-${variantFields.length}`,
+                    label: { hy: '', ru: '' },
+                    priceDelta: 0,
+                    stock: undefined,
+                    skuSuffix: '',
+                  })
+                }
+              >
+                <Plus className="size-4" />
+                <span>{t('adminExtra.addVariant')}</span>
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {variantFields.map((vField, idx) => (
+                <div
+                  key={vField.id}
+                  className="grid grid-cols-1 gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3 sm:grid-cols-12 sm:items-end"
+                >
+                  <div className="space-y-1 sm:col-span-3">
+                    <Label className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
+                    <Input {...register(`variants.${idx}.label.hy`)} />
+                  </div>
+                  <div className="space-y-1 sm:col-span-3">
+                    <Label className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
+                    <Input {...register(`variants.${idx}.label.ru`)} />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
+                    <Input
+                      type="number"
+                      step="10"
+                      {...register(`variants.${idx}.priceDelta`, {
+                        setValueAs: (v) =>
+                          v === '' || v === null || Number.isNaN(Number(v))
+                            ? undefined
+                            : Number(v),
+                      })}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-caption">{t('adminExtra.variantStock')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      {...register(`variants.${idx}.stock`, {
+                        setValueAs: (v) =>
+                          v === '' || v === null || Number.isNaN(Number(v))
+                            ? undefined
+                            : Number(v),
+                      })}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-1">
+                    <Label className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
+                    <Input {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
+                  </div>
+                  <div className="flex justify-end sm:col-span-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => removeVariant(idx)}
+                      aria-label={t('admin.common.delete')}
+                      className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
             </CardContent>
           </Card>
 
@@ -1311,7 +1436,7 @@ export function ProductFormPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <FieldWrapper
                   htmlFor="product-stock"
                   label={t('admin.products.form.stock')}
@@ -1323,6 +1448,29 @@ export function ProductFormPage() {
                     type="number"
                     min={0}
                     {...register('stock', { valueAsNumber: true })}
+                    className="font-mono"
+                  />
+                </FieldWrapper>
+
+                <FieldWrapper
+                  htmlFor="product-low-stock-threshold"
+                  label={t('adminExtra.lowStockThresholdLabel')}
+                  error={
+                    errors.lowStockThreshold?.message
+                      ? t(errors.lowStockThreshold.message)
+                      : undefined
+                  }
+                >
+                  <Input
+                    id="product-low-stock-threshold"
+                    type="number"
+                    min={0}
+                    {...register('lowStockThreshold', {
+                      setValueAs: (v) =>
+                        v === '' || v === null || Number.isNaN(Number(v))
+                          ? undefined
+                          : Number(v),
+                    })}
                     className="font-mono"
                   />
                 </FieldWrapper>

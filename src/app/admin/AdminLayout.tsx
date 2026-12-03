@@ -38,12 +38,17 @@ export function AdminLayout() {
     if (pathname.startsWith('/admin/products')) return t('admin.sidebar.products');
     if (pathname.startsWith('/admin/categories')) return t('admin.sidebar.categories');
     if (pathname.startsWith('/admin/brands')) return t('admin.sidebar.brands');
+    if (pathname.startsWith('/admin/inventory')) return t('adminExtra.inventoryTitle');
     if (pathname.startsWith('/admin/orders/')) return t('admin.orderDetail');
     if (pathname.startsWith('/admin/orders')) return t('admin.sidebar.orders');
+    if (pathname.startsWith('/admin/moderation')) return t('adminExtra.moderationTitle');
     if (pathname.startsWith('/admin/discounts')) return t('admin.sidebar.discounts');
+    if (pathname.startsWith('/admin/promo-rules')) return t('adminExtra.promoRulesTitle');
     if (pathname.startsWith('/admin/coupons')) return t('admin.sidebar.coupons');
     if (pathname.startsWith('/admin/users')) return t('admin.sidebar.users');
     if (pathname.startsWith('/admin/settings')) return t('admin.sidebar.settings');
+    if (pathname.startsWith('/admin/audit')) return t('adminExtra.auditTitle');
+    if (pathname.startsWith('/admin/backup')) return t('adminExtra.backupTitle');
     return t('admin.sidebar.dashboard');
   };
 

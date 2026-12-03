@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { LayoutGrid, List, SlidersHorizontal } from 'lucide-react';
+import type { CatalogPageSize } from '../../hooks/useProductFilters';
 import { cn } from '../../lib/utils';
 import type { ProductSort } from '../../services/types';
 import { Button } from '../ui/button';
@@ -15,6 +16,8 @@ type CatalogToolbarProps = {
   total: number;
   sort: ProductSort;
   onSortChange: (sort: ProductSort) => void;
+  pageSize?: CatalogPageSize;
+  onPageSizeChange?: (size: CatalogPageSize) => void;
   viewMode: 'grid' | 'list';
   onViewModeChange: (mode: 'grid' | 'list') => void;
   onOpenMobileFilters?: () => void;
@@ -26,6 +29,8 @@ export function CatalogToolbar({
   total,
   sort,
   onSortChange,
+  pageSize,
+  onPageSizeChange,
   viewMode,
   onViewModeChange,
   onOpenMobileFilters,
@@ -37,6 +42,7 @@ export function CatalogToolbar({
   const sortLabels: Record<ProductSort, string> = {
     new: t('catalog.sort.new'),
     featured: t('catalog.sort.featured'),
+    relevance: t('searchExtra.sortRelevance'),
     price_asc: t('catalog.sort.price_asc'),
     price_desc: t('catalog.sort.price_desc'),
     name: t('catalog.sort.name'),
@@ -71,7 +77,36 @@ export function CatalogToolbar({
         </p>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {pageSize !== undefined && onPageSizeChange && (
+          <div className="flex items-center gap-1.5">
+            <span className="hidden text-small text-ink-muted md:inline">
+              {t('searchExtra.perPage')}
+            </span>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(value) => {
+                const parsed = Number(value) as CatalogPageSize;
+                if (parsed === 12 || parsed === 24 || parsed === 48) {
+                  onPageSizeChange(parsed);
+                }
+              }}
+            >
+              <SelectTrigger
+                aria-label={t('searchExtra.perPage')}
+                className="h-11 w-[74px] border-alabaster-300 bg-alabaster-50 font-mono text-ink sm:h-9"
+              >
+                <SelectValue>{pageSize}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="12">12</SelectItem>
+                <SelectItem value="24">24</SelectItem>
+                <SelectItem value="48">48</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           <span className="hidden text-small text-ink-muted sm:inline">
             {t('catalog.sort.label')}:
@@ -91,6 +126,7 @@ export function CatalogToolbar({
             <SelectContent align="end">
               <SelectItem value="new">{sortLabels.new}</SelectItem>
               <SelectItem value="featured">{sortLabels.featured}</SelectItem>
+              <SelectItem value="relevance">{sortLabels.relevance}</SelectItem>
               <SelectItem value="price_asc">{sortLabels.price_asc}</SelectItem>
               <SelectItem value="price_desc">
                 {sortLabels.price_desc}

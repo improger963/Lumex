@@ -113,6 +113,8 @@ export function buildProductJsonLd(params: {
   priceCurrency?: string;
   inStock: boolean;
   url: string;
+  ratingValue?: number;
+  reviewCount?: number;
 }): JsonLdSchema {
   return {
     '@context': 'https://schema.org',
@@ -126,6 +128,15 @@ export function buildProductJsonLd(params: {
           brand: {
             '@type': 'Brand',
             name: params.brandName,
+          },
+        }
+      : {}),
+    ...(params.reviewCount && params.reviewCount > 0 && params.ratingValue
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: Number(params.ratingValue.toFixed(1)),
+            reviewCount: params.reviewCount,
           },
         }
       : {}),
@@ -174,6 +185,22 @@ function upsertMeta(
   el.content = content;
   if (!existing) {
     document.head.appendChild(el);
+  }
+}
+
+function upsertAlternateLink(hreflang: string, href?: string) {
+  const selector = `link[rel="alternate"][hreflang="${hreflang}"]`;
+  const existing = document.head.querySelector<HTMLLinkElement>(selector);
+  if (!href) {
+    existing?.remove();
+    return;
+  }
+  const link = existing ?? document.createElement('link');
+  link.rel = 'alternate';
+  link.hreflang = hreflang;
+  link.href = href;
+  if (!existing) {
+    document.head.appendChild(link);
   }
 }
 
@@ -227,8 +254,15 @@ export function usePageSeo({
       if (!existingCanonical) {
         document.head.appendChild(link);
       }
-    } else if (existingCanonical) {
-      existingCanonical.remove();
+      const sep = canonical.includes('?') ? '&' : '?';
+      upsertAlternateLink('hy', `${canonical}${sep}lang=hy`);
+      upsertAlternateLink('ru', `${canonical}${sep}lang=ru`);
+      upsertAlternateLink('x-default', canonical);
+    } else {
+      existingCanonical?.remove();
+      upsertAlternateLink('hy', undefined);
+      upsertAlternateLink('ru', undefined);
+      upsertAlternateLink('x-default', undefined);
     }
 
     const origin = typeof window !== 'undefined' ? window.location.origin : '';

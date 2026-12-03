@@ -61,6 +61,8 @@ export function CouponsPage() {
       type: 'percent',
       value: 10,
       minSubtotal: undefined,
+      usageLimit: undefined,
+      perUserLimit: undefined,
       expiresAt: '',
       active: true,
     },
@@ -83,6 +85,8 @@ export function CouponsPage() {
       type: 'percent',
       value: 10,
       minSubtotal: undefined,
+      usageLimit: undefined,
+      perUserLimit: undefined,
       expiresAt: '',
       active: true,
     });
@@ -96,6 +100,8 @@ export function CouponsPage() {
       type: coupon.type,
       value: coupon.value,
       minSubtotal: coupon.minSubtotal,
+      usageLimit: coupon.usageLimit,
+      perUserLimit: coupon.perUserLimit,
       expiresAt: coupon.expiresAt ? coupon.expiresAt.slice(0, 10) : '',
       active: coupon.active,
     });
@@ -148,6 +154,8 @@ export function CouponsPage() {
         type: values.type,
         value: values.value,
         minSubtotal: values.minSubtotal || undefined,
+        usageLimit: values.usageLimit || undefined,
+        perUserLimit: values.perUserLimit || undefined,
         expiresAt: values.expiresAt
           ? new Date(`${values.expiresAt}T23:59:59.000Z`).toISOString()
           : undefined,
@@ -262,13 +270,14 @@ export function CouponsPage() {
         meta: { align: 'center' },
         cell: ({ row }) => {
           const count = usageMap[row.original.code.toUpperCase()] ?? 0;
+          const limit = row.original.usageLimit;
           return (
             <Badge
               variant="secondary"
               title={t('admin.coupons.usageTooltip', { count })}
               className="bg-alabaster-100 font-mono text-ink-muted"
             >
-              {count}
+              {limit ? `${count} / ${limit}` : count}
             </Badge>
           );
         },
@@ -474,6 +483,49 @@ export function CouponsPage() {
                   {...register('expiresAt')}
                 />
               </FieldWrapper>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-caption font-medium text-ink-muted">
+                {t('adminExtra.usageLimitsTitle')}
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <FieldWrapper
+                  htmlFor="coupon-usage-limit"
+                  label={t('adminExtra.usageLimitLabel')}
+                >
+                  <Input
+                    id="coupon-usage-limit"
+                    type="number"
+                    min={1}
+                    {...register('usageLimit', {
+                      setValueAs: (v) =>
+                        v === '' || v === null || Number.isNaN(Number(v))
+                          ? undefined
+                          : Number(v),
+                    })}
+                    className="font-mono"
+                  />
+                </FieldWrapper>
+
+                <FieldWrapper
+                  htmlFor="coupon-per-user-limit"
+                  label={t('adminExtra.perUserLimitLabel')}
+                >
+                  <Input
+                    id="coupon-per-user-limit"
+                    type="number"
+                    min={1}
+                    {...register('perUserLimit', {
+                      setValueAs: (v) =>
+                        v === '' || v === null || Number.isNaN(Number(v))
+                          ? undefined
+                          : Number(v),
+                    })}
+                    className="font-mono"
+                  />
+                </FieldWrapper>
+              </div>
             </div>
 
             <div className="flex items-center justify-between rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3">

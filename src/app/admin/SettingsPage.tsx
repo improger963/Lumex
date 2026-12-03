@@ -14,17 +14,28 @@ import { LineAccent } from '../../components/common/LineAccent';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Skeleton } from '../../components/ui/skeleton';
+import { Switch } from '../../components/ui/switch';
 import { useAdminUpdateSettings, useStoreSettings } from '../../features/admin';
+import {
+  DEFAULT_SHIPPING_METHODS,
+  PAYMENT_METHODS,
+  SHIPPING_METHODS,
+} from '../../lib/constants';
+import { getLocalized } from '../../lib/utils';
 import {
   settingsFormSchema,
   type SettingsFormValues,
 } from '../../lib/validation';
+import type { Locale, PaymentMethod } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
 
 export function SettingsPage() {
   const { t } = useTranslation();
+  const lang = useUiStore((s) => s.lang) as Locale;
   const settingsQuery = useStoreSettings();
   const updateMutation = useAdminUpdateSettings();
   const [savedBypass, setSavedBypass] = useState(false);
@@ -39,6 +50,11 @@ export function SettingsPage() {
       address: { hy: '', ru: '' },
       workingHours: { hy: '', ru: '' },
       regions: [],
+      shippingMethods: DEFAULT_SHIPPING_METHODS,
+      enabledPaymentMethods: PAYMENT_METHODS.map((m) => m.id),
+      freeShippingThreshold: 50000,
+      defaultLowStockThreshold: 5,
+      vatRate: 20,
       socialLinks: {
         instagram: '',
         facebook: '',
@@ -52,6 +68,8 @@ export function SettingsPage() {
     register,
     control,
     handleSubmit,
+    watch,
+    setValue,
     reset,
     formState: { errors, isDirty, isSubmitting },
   } = form;
@@ -59,6 +77,11 @@ export function SettingsPage() {
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'regions',
+  });
+
+  const { fields: shippingMethodFields } = useFieldArray({
+    control,
+    name: 'shippingMethods',
   });
 
   useEffect(() => {
@@ -72,6 +95,17 @@ export function SettingsPage() {
         address: s.address,
         workingHours: s.workingHours,
         regions: s.regions,
+        shippingMethods:
+          s.shippingMethods && s.shippingMethods.length > 0
+            ? s.shippingMethods
+            : DEFAULT_SHIPPING_METHODS,
+        enabledPaymentMethods:
+          s.enabledPaymentMethods && s.enabledPaymentMethods.length > 0
+            ? s.enabledPaymentMethods
+            : PAYMENT_METHODS.map((m) => m.id),
+        freeShippingThreshold: s.freeShippingThreshold ?? 50000,
+        defaultLowStockThreshold: s.defaultLowStockThreshold ?? 5,
+        vatRate: s.vatRate ?? 20,
         socialLinks: {
           instagram: s.socialLinks.instagram ?? '',
           facebook: s.socialLinks.facebook ?? '',
@@ -408,11 +442,140 @@ export function SettingsPage() {
       <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
         <CardHeader className="space-y-2 pb-4">
           <CardTitle className="font-serif text-xl font-medium text-ink">
+            {t('adminExtra.shippingMethodsTitle')}
+          </CardTitle>
+          <LineAccent animate={false} />
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {shippingMethodFields.map((smField, idx) => {
+            const meta = SHIPPING_METHODS.find((m) => m.id === smField.id);
+            const enabled = Boolean(watch(`shippingMethods.${idx}.enabled`));
+            return (
+              <div
+                key={smField.id}
+                className="space-y-3 rounded-md border border-alabaster-200 bg-alabaster-100/50 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-small font-semibold text-ink">
+                    {meta ? getLocalized(meta.label, lang) : smField.id}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Label
+                      htmlFor={`sm-enabled-${smField.id}`}
+                      className="text-caption text-ink-muted"
+                    >
+                      {t('adminExtra.shippingMethodEnabled')}
+                    </Label>
+                    <Switch
+                      id={`sm-enabled-${smField.id}`}
+                      checked={enabled}
+                      onCheckedChange={(val) =>
+                        setValue(`shippingMethods.${idx}.enabled`, Boolean(val), {
+                          shouldDirty: true,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+                  <div className="space-y-1">
+                    <Label className="text-caption">
+                      {t('admin.settings.fields.shippingCost')}
+                    </Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      {...register(`shippingMethods.${idx}.cost`, {
+                        valueAsNumber: true,
+                      })}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-caption">
+                      {t('admin.settings.fields.freeAbove')}
+                    </Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      {...register(`shippingMethods.${idx}.freeAbove`, {
+                        setValueAs: (v) =>
+                          v === '' || v === null || Number.isNaN(Number(v))
+                            ? undefined
+                            : Number(v),
+                      })}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-caption">
+                      {t('adminExtra.shippingEtaHy')}
+                    </Label>
+                    <Input {...register(`shippingMethods.${idx}.eta.hy`)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-caption">
+                      {t('adminExtra.shippingEtaRu')}
+                    </Label>
+                    <Input {...register(`shippingMethods.${idx}.eta.ru`)} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+        <CardHeader className="space-y-2 pb-4">
+          <CardTitle className="font-serif text-xl font-medium text-ink">
+            {t('adminExtra.paymentMethodsTitle')}
+          </CardTitle>
+          <LineAccent animate={false} />
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {PAYMENT_METHODS.map((pm) => {
+            const current = watch('enabledPaymentMethods') ?? [];
+            const checked = current.includes(pm.id);
+            const toggle = (nextChecked: boolean) => {
+              const set = new Set<PaymentMethod>(current);
+              if (nextChecked) set.add(pm.id);
+              else if (set.size > 1) set.delete(pm.id);
+              setValue('enabledPaymentMethods', Array.from(set), {
+                shouldDirty: true,
+              });
+            };
+            return (
+              <label
+                key={pm.id}
+                className="flex cursor-pointer items-start gap-2.5 rounded-md border border-alabaster-200 bg-alabaster-100/40 p-3 transition-colors hover:border-emerald-600/50"
+              >
+                <Checkbox
+                  checked={checked}
+                  onCheckedChange={(val) => toggle(Boolean(val))}
+                />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-small font-medium text-ink">
+                    {getLocalized(pm.label, lang)}
+                  </p>
+                  <p className="text-caption text-ink-muted">
+                    {getLocalized(pm.description, lang)}
+                  </p>
+                </div>
+              </label>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+        <CardHeader className="space-y-2 pb-4">
+          <CardTitle className="font-serif text-xl font-medium text-ink">
             {t('admin.settings.pricing.title')}
           </CardTitle>
           <LineAccent animate={false} />
         </CardHeader>
-        <CardContent className="max-w-sm">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <FieldWrapper
             htmlFor="settings-default-markup"
             label={t('admin.settings.pricing.defaultMarkup')}
@@ -432,6 +595,74 @@ export function SettingsPage() {
                 max={500}
                 step="0.1"
                 {...register('defaultMarkupPercent', { valueAsNumber: true })}
+                className="pr-8 font-mono"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                %
+              </span>
+            </div>
+          </FieldWrapper>
+
+          <FieldWrapper
+            htmlFor="settings-free-shipping"
+            label={t('adminExtra.freeShippingThresholdLabel')}
+          >
+            <div className="relative">
+              <Input
+                id="settings-free-shipping"
+                type="number"
+                min={0}
+                step="100"
+                {...register('freeShippingThreshold', {
+                  setValueAs: (v) =>
+                    v === '' || v === null || Number.isNaN(Number(v))
+                      ? undefined
+                      : Number(v),
+                })}
+                className="pr-8 font-mono"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                ֏
+              </span>
+            </div>
+          </FieldWrapper>
+
+          <FieldWrapper
+            htmlFor="settings-low-stock"
+            label={t('adminExtra.defaultLowStockThresholdLabel')}
+          >
+            <Input
+              id="settings-low-stock"
+              type="number"
+              min={0}
+              max={100}
+              {...register('defaultLowStockThreshold', {
+                setValueAs: (v) =>
+                  v === '' || v === null || Number.isNaN(Number(v))
+                    ? undefined
+                    : Number(v),
+              })}
+              className="font-mono"
+            />
+          </FieldWrapper>
+
+          <FieldWrapper
+            htmlFor="settings-vat-rate"
+            label={t('adminExtra.vatRateLabel')}
+          >
+            <div className="relative">
+              <Input
+                id="settings-vat-rate"
+                type="number"
+                min={0}
+                max={50}
+                step="0.5"
+                {...register('vatRate', {
+                  setValueAs: (v) =>
+                    v === '' || v === null || Number.isNaN(Number(v))
+                      ? undefined
+                      : Number(v),
+                })}
                 className="pr-8 font-mono"
               />
               <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">

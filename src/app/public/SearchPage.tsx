@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Search } from 'lucide-react';
+import { Clock, Search } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -15,12 +15,14 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import { useSearchSuggestions } from '../../hooks/useCommerce';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import { useProducts } from '../../hooks/useProducts';
 import { useLumexReducedMotion } from '../../lib/motion';
 import { usePageSeo } from '../../lib/seo';
 import { getLocalized } from '../../lib/utils';
 import type { Brand, Locale } from '../../services/types';
+import { useRecentSearchesStore } from '../../store/recentSearchesStore';
 import { useUiStore } from '../../store/uiStore';
 
 export function SearchPage() {
@@ -29,10 +31,21 @@ export function SearchPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const prefersReduced = useLumexReducedMotion();
 
-  const { filters, setQuery, setSort, setPage } = useProductFilters();
+  const {
+    filters,
+    searchParams,
+    setQuery,
+    setSort,
+    setPage,
+    setPageSize,
+  } = useProductFilters();
   const [inputValue, setInputValue] = useState(filters.q);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const recentSearches = useRecentSearchesStore((s) => s.queries);
+  const pushRecentSearch = useRecentSearchesStore((s) => s.push);
+  const clearRecentSearches = useRecentSearchesStore((s) => s.clear);
 
   useEffect(() => {
     setInputValue(filters.q);
@@ -41,23 +54,28 @@ export function SearchPage() {
   useEffect(() => {
     if (!filters.q) {
       inputRef.current?.focus({ preventScroll: true });
+    } else if (filters.q.trim().length >= 2) {
+      pushRecentSearch(filters.q);
     }
-  }, [filters.q]);
+  }, [filters.q, pushRecentSearch]);
 
   const trimmedQuery = filters.q.trim();
   const hasQuery = trimmedQuery.length > 0;
+  const effectiveSort =
+    hasQuery && !searchParams.get('sort') ? 'relevance' : filters.sort;
 
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
   const productsQuery = useProducts(
     {
       page: filters.page,
-      pageSize: 24,
+      pageSize: filters.pageSize,
       q: trimmedQuery,
-      sort: filters.sort,
+      sort: effectiveSort,
     },
     hasQuery,
   );
+  const suggestionsQuery = useSearchSuggestions(trimmedQuery);
 
   const popularCategories = (categoriesQuery.data ?? []).slice(0, 8);
   const brandsById = useMemo(() => {
@@ -77,6 +95,9 @@ export function SearchPage() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (inputValue.trim().length >= 2) {
+      pushRecentSearch(inputValue);
+    }
     setQuery(inputValue);
   };
 
@@ -89,6 +110,40 @@ export function SearchPage() {
       });
     }
   };
+
+  const recentSearchesSection =
+    recentSearches.length > 0 ? (
+      <section className="space-y-3">
+        <div className="flex items-center justify-between max-w-2xl">
+          <h2 className="text-overline uppercase text-ink-muted">
+            {t('searchExtra.recentSearches')}
+          </h2>
+          <button
+            type="button"
+            onClick={clearRecentSearches}
+            className="text-caption font-medium text-ink-muted hover:text-ink"
+          >
+            {t('searchExtra.clearRecent')}
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {recentSearches.map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => {
+                setInputValue(q);
+                setQuery(q);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xs border border-alabaster-200 bg-alabaster-50 px-3 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/45 hover:bg-alabaster-100"
+            >
+              <Clock className="size-3.5 text-ink-muted" />
+              <span>{q}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    ) : null;
 
   const popularCategoriesSection = (
     <section className="space-y-4">
@@ -108,6 +163,12 @@ export function SearchPage() {
       </div>
     </section>
   );
+
+  const fallbackSuggestions = suggestionsQuery.data;
+  const hasFallbackSuggestions =
+    fallbackSuggestions &&
+    (fallbackSuggestions.categories.length > 0 ||
+      fallbackSuggestions.brands.length > 0);
 
   return (
     <div className="space-y-8">
@@ -146,13 +207,18 @@ export function SearchPage() {
       </form>
 
       {!hasQuery ? (
-        popularCategoriesSection
+        <div className="space-y-8">
+          {recentSearchesSection}
+          {popularCategoriesSection}
+        </div>
       ) : (
         <div className="space-y-6">
           <CatalogToolbar
             total={productsQuery.data?.total ?? 0}
-            sort={filters.sort}
+            sort={effectiveSort}
             onSortChange={setSort}
+            pageSize={filters.pageSize}
+            onPageSizeChange={setPageSize}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             showFilterButton={false}
@@ -168,13 +234,41 @@ export function SearchPage() {
               cols={4}
               viewMode={viewMode}
               brandsById={brandsById}
-              staggerKey={`${trimmedQuery}-${filters.page}-${filters.sort}`}
+              staggerKey={`${trimmedQuery}-${filters.page}-${filters.pageSize}-${effectiveSort}`}
               emptyState={
                 <div className="space-y-8">
                   <EmptyState
                     title={t('search.empty.title')}
                     description={t('search.empty.tryOther')}
                   />
+                  {hasFallbackSuggestions && (
+                    <section className="space-y-3">
+                      <h2 className="text-overline uppercase text-ink-muted">
+                        {t('searchExtra.didYouMean')}
+                      </h2>
+                      <div className="flex flex-wrap gap-2">
+                        {fallbackSuggestions.categories.map((cat) => (
+                          <Link
+                            key={cat.id}
+                            to={`/category/${cat.slug}`}
+                            className="inline-flex h-9 items-center rounded-xs border border-emerald-600/35 bg-emerald-50 px-3 text-small font-medium text-emerald-700"
+                          >
+                            {getLocalized(cat.name, lang)}
+                          </Link>
+                        ))}
+                        {fallbackSuggestions.brands.map((b) => (
+                          <Link
+                            key={b.id}
+                            to={`/brand/${b.slug}`}
+                            className="inline-flex h-9 items-center rounded-xs border border-alabaster-300 bg-alabaster-100 px-3 font-mono text-small font-semibold uppercase text-ink"
+                          >
+                            {b.name}
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  {recentSearchesSection}
                   {popularCategoriesSection}
                 </div>
               }

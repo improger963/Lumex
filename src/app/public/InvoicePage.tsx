@@ -1,0 +1,303 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { AlertCircle, ArrowLeft, Printer } from 'lucide-react';
+import { Money } from '../../components/common/Money';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { Button } from '../../components/ui/button';
+import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { PAYMENT_METHODS, PAYMENT_STATUSES, REGIONS, SHIPPING_METHODS } from '../../lib/constants';
+import { computeIncludedVat } from '../../lib/pricing';
+import { usePageSeo } from '../../lib/seo';
+import { formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
+import { api } from '../../services/apiClient';
+import type { Locale, Order } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
+import { useUiStore } from '../../store/uiStore';
+
+export function InvoicePage() {
+  const { t } = useTranslation();
+  const { orderId = '' } = useParams();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const lang = useUiStore((s) => s.lang) as Locale;
+  const user = useAuthStore((s) => s.user);
+  const { data: settings } = useStoreSettings();
+
+  const routeState = location.state as { phone?: string } | null;
+  const phone = routeState?.phone ?? searchParams.get('phone') ?? undefined;
+
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  usePageSeo({
+    title: orderId ? `${t('checkoutExtra.invoiceTitle')} — ${orderId}` : 'LUMEX',
+    description: t('pages.homeSeoDesc'),
+    canonical: null,
+    robots: 'noindex,nofollow',
+  });
+
+  useEffect(() => {
+    if (!orderId) {
+      setLoading(false);
+      setError(true);
+      return;
+    }
+
+    let mounted = true;
+    setLoading(true);
+    setError(false);
+
+    const loadOrder = async () => {
+      if (phone) {
+        return api.getOrder(orderId, phone);
+      }
+      if (user && (user.role === 'admin' || user.role === 'manager')) {
+        try {
+          return await api.adminGetOrder(orderId);
+        } catch {
+          return api.getMyOrder(orderId);
+        }
+      }
+      if (user) {
+        return api.getMyOrder(orderId);
+      }
+      throw new Error('Unauthorized');
+    };
+
+    loadOrder()
+      .then((res) => {
+        if (mounted) setOrder(res);
+      })
+      .catch(() => {
+        if (mounted) setError(true);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [orderId, phone, user]);
+
+  if (loading) {
+    return (
+      <div className="flex h-80 items-center justify-center">
+        <SparkSpinner size={32} />
+      </div>
+    );
+  }
+
+  if (error || !order) {
+    return (
+      <div className="mx-auto max-w-md space-y-5 py-12 text-center">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-lg border border-status-danger/25 bg-status-danger/10 text-status-danger">
+          <AlertCircle className="size-7" strokeWidth={1.5} />
+        </div>
+        <h1 className="font-serif text-2xl font-medium text-ink">
+          {t('order.notFound')}
+        </h1>
+        <Button nativeButton={false} render={<Link to="/track-order" />}>
+          {t('order.track.title')}
+        </Button>
+      </div>
+    );
+  }
+
+  const regions =
+    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+  const regionObj = regions.find((r) => r.id === order.shipping.region);
+  const paymentObj = PAYMENT_METHODS.find((m) => m.id === order.payment);
+  const paymentStatusObj = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
+  const shippingObj = SHIPPING_METHODS.find((m) => m.id === order.shipping.method);
+  const vatRate = order.vatRate ?? settings?.vatRate ?? 20;
+  const vatAmount = order.vatAmount ?? computeIncludedVat(order.total, vatRate);
+  const structuredAddress = [
+    order.shipping.street,
+    order.shipping.building,
+    order.shipping.apartment,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 py-6">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="secondary"
+          nativeButton={false}
+          render={
+            <Link
+              to={
+                phone
+                  ? `/order-confirmation/${order.id}?phone=${encodeURIComponent(phone)}`
+                  : user
+                    ? `/account/orders/${order.id}`
+                    : `/track-order?orderId=${order.id}`
+              }
+            />
+          }
+        >
+          <ArrowLeft className="size-4" strokeWidth={1.5} />
+          <span>{t('common.previous')}</span>
+        </Button>
+
+        <Button type="button" onClick={() => window.print()}>
+          <Printer className="size-4" strokeWidth={1.5} />
+          <span>{t('checkoutExtra.invoicePrint')}</span>
+        </Button>
+      </div>
+
+      <article className="space-y-6 rounded-lg border border-alabaster-200 bg-alabaster-50 p-6 shadow-1 sm:p-10 print:border-none print:p-0 print:shadow-none">
+        <header className="flex flex-col justify-between gap-4 border-b border-alabaster-200 pb-6 sm:flex-row sm:items-start">
+          <div className="space-y-1">
+            <p className="font-serif text-2xl font-medium tracking-tight text-ink">
+              LUMEX
+            </p>
+            <p className="text-small text-ink-muted">
+              {t('checkoutExtra.invoiceCompany')}
+            </p>
+            {settings?.contactPhone && (
+              <p className="font-mono text-caption text-ink-muted">
+                {formatPhone(settings.contactPhone)} · {settings.contactEmail}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1 sm:text-right">
+            <h1 className="font-mono text-base font-bold tracking-wider text-ink">
+              {t('checkoutExtra.invoiceTitle')}
+            </h1>
+            <p className="font-mono text-lg font-semibold text-ink tabular-nums">
+              {order.id}
+            </p>
+            <p className="text-caption text-ink-muted tabular-nums">
+              {formatDateTime(order.createdAt, lang)}
+            </p>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-1 gap-6 border-b border-alabaster-200 pb-6 sm:grid-cols-2">
+          <div className="space-y-1 text-small">
+            <p className="font-heading text-xs font-semibold tracking-wider text-ink-muted uppercase">
+              {t('checkout.shipping')}
+            </p>
+            <p className="font-semibold text-ink">{order.customer.name}</p>
+            <p className="font-mono text-ink-muted">
+              {formatPhone(order.customer.phone)}
+            </p>
+            {order.customer.email && (
+              <p className="text-ink-muted">{order.customer.email}</p>
+            )}
+            <p className="text-ink-muted">
+              {regionObj ? getLocalized(regionObj.name, lang) : order.shipping.region},{' '}
+              {order.shipping.city}
+            </p>
+            <p className="text-ink">
+              {structuredAddress || order.shipping.address}
+            </p>
+            {order.shipping.notes && (
+              <p className="text-caption text-ink-muted">{order.shipping.notes}</p>
+            )}
+          </div>
+
+          <div className="space-y-1 text-small sm:text-right">
+            <p className="font-heading text-xs font-semibold tracking-wider text-ink-muted uppercase">
+              {t('checkout.paymentMethodLabel')}
+            </p>
+            <p className="font-semibold text-ink">
+              {paymentObj ? getLocalized(paymentObj.label, lang) : order.payment}
+            </p>
+            <p className="text-ink-muted">
+              {t('checkoutExtra.paymentStatusLabel')}:{' '}
+              <span className="font-medium text-ink">
+                {getLocalized(paymentStatusObj.label, lang)}
+              </span>
+            </p>
+            <p className="pt-2 text-ink-muted">
+              {shippingObj
+                ? getLocalized(shippingObj.label, lang)
+                : order.shipping.method}
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-small">
+            <thead>
+              <tr className="border-b border-alabaster-200 text-caption font-semibold text-ink-muted uppercase">
+                <th className="py-2 pr-4">{t('admin.orders.columns.items')}</th>
+                <th className="px-3 py-2 text-right">{t('product.qty')}</th>
+                <th className="px-3 py-2 text-right">
+                  {t('admin.products.columns.price')}
+                </th>
+                <th className="py-2 pl-3 text-right">
+                  {t('checkout.summary.total')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-alabaster-200">
+              {order.items.map((item) => (
+                <tr key={`${item.productId}::${item.variantId ?? ''}`}>
+                  <td className="py-3 pr-4">
+                    <p className="font-medium text-ink">
+                      {getLocalized(item.name, lang)}
+                    </p>
+                    {item.variantLabel && (
+                      <p className="text-caption text-ink-muted">
+                        {getLocalized(item.variantLabel, lang)}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums">
+                    {item.qty}
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums">
+                    <Money amount={item.price} />
+                  </td>
+                  <td className="py-3 pl-3 text-right font-mono font-semibold tabular-nums">
+                    <Money amount={item.price * item.qty} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <footer className="space-y-2 border-t border-alabaster-200 pt-5 text-small sm:ml-auto sm:max-w-xs">
+          <div className="flex justify-between text-ink-muted">
+            <span>{t('checkout.summary.subtotal')}</span>
+            <Money amount={order.subtotal} className="font-mono text-ink" />
+          </div>
+          {order.discount > 0 && (
+            <div className="flex justify-between text-emerald-700">
+              <span>{t('checkout.summary.discount')}</span>
+              <span className="font-mono">
+                - <Money amount={order.discount} />
+              </span>
+            </div>
+          )}
+          <div className="flex justify-between text-ink-muted">
+            <span>{t('checkout.summary.shipping')}</span>
+            <span className="font-mono text-ink">
+              {order.shipping.cost === 0 ? (
+                t('checkout.summary.free')
+              ) : (
+                <Money amount={order.shipping.cost} />
+              )}
+            </span>
+          </div>
+          <div className="flex justify-between border-t border-alabaster-300 pt-2.5 font-heading text-base font-bold text-ink">
+            <span>{t('checkout.summary.total')}</span>
+            <Money amount={order.total} className="font-mono text-lg text-ink" />
+          </div>
+          <div className="flex justify-between text-caption text-ink-muted">
+            <span>{t('checkoutExtra.invoiceVatNote', { rate: vatRate })}</span>
+            <Money amount={vatAmount} className="font-mono" />
+          </div>
+        </footer>
+      </article>
+    </div>
+  );
+}

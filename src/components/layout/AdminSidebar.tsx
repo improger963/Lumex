@@ -3,7 +3,11 @@ import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   Award,
+  Boxes,
+  DatabaseBackup,
   FolderTree,
+  History,
+  Inbox,
   LayoutDashboard,
   LogOut,
   Package,
@@ -11,10 +15,12 @@ import {
   Settings,
   ShoppingBag,
   Store,
+  Tags,
   Ticket,
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { useAdminStats } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
@@ -38,6 +44,7 @@ type NavGroup = {
     icon: LucideIcon;
     end: boolean;
     adminOnly?: boolean;
+    badgeKey?: 'moderation';
   }[];
 };
 
@@ -76,6 +83,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Award,
         end: false,
       },
+      {
+        to: '/admin/inventory',
+        labelKey: 'adminExtra.navInventory',
+        icon: Boxes,
+        end: false,
+      },
     ],
   },
   {
@@ -88,6 +101,13 @@ const NAV_GROUPS: NavGroup[] = [
         icon: ShoppingBag,
         end: false,
       },
+      {
+        to: '/admin/moderation',
+        labelKey: 'adminExtra.navModeration',
+        icon: Inbox,
+        end: false,
+        badgeKey: 'moderation',
+      },
     ],
   },
   {
@@ -98,6 +118,12 @@ const NAV_GROUPS: NavGroup[] = [
         to: '/admin/discounts',
         labelKey: 'admin.sidebar.discounts',
         icon: Percent,
+        end: false,
+      },
+      {
+        to: '/admin/promo-rules',
+        labelKey: 'adminExtra.navPromoRules',
+        icon: Tags,
         end: false,
       },
       {
@@ -127,6 +153,20 @@ const NAV_GROUPS: NavGroup[] = [
         end: false,
         adminOnly: true,
       },
+      {
+        to: '/admin/audit',
+        labelKey: 'adminExtra.navAudit',
+        icon: History,
+        end: false,
+        adminOnly: true,
+      },
+      {
+        to: '/admin/backup',
+        labelKey: 'adminExtra.navBackup',
+        icon: DatabaseBackup,
+        end: false,
+        adminOnly: true,
+      },
     ],
   },
 ];
@@ -148,7 +188,12 @@ export function AdminSidebar({
   const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
   const logoutMutation = useLogout();
+  const statsQuery = useAdminStats();
   const prefersReduced = useLumexReducedMotion();
+
+  const pendingModerationCount =
+    (statsQuery.data?.pendingReviews ?? 0) +
+    (statsQuery.data?.pendingCallbacks ?? 0);
 
   const visibleGroups = NAV_GROUPS.filter(
     (group) => !group.adminOnly || role === 'admin',
@@ -242,7 +287,12 @@ export function AdminSidebar({
                         )}
                         aria-hidden="true"
                       />
-                      <span>{t(item.labelKey)}</span>
+                      <span className="flex-1 truncate">{t(item.labelKey)}</span>
+                      {item.badgeKey === 'moderation' && pendingModerationCount > 0 && (
+                        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-xs bg-emerald-600 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-alabaster-50">
+                          {pendingModerationCount}
+                        </span>
+                      )}
                     </NavLink>
                   );
                 })}

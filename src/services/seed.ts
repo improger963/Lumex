@@ -1,4 +1,8 @@
-import { REGIONS } from '../lib/constants';
+import {
+  DEFAULT_SHIPPING_METHODS,
+  PAYMENT_METHODS,
+  REGIONS,
+} from '../lib/constants';
 import {
   computeDiscountedPrice,
   computeMarkupFromPrice,
@@ -21,7 +25,9 @@ import type {
   OrderStatus,
   Product,
   ProductDiscount,
+  ProductReview,
   ProductSpec,
+  ProductVariant,
   StoreSettings,
   StoredUser,
 } from './types';
@@ -36,14 +42,19 @@ export function buildDefaultStoreSettings(nowIso = new Date().toISOString()): St
     contactPhone: '+374 10 55 44 33',
     contactEmail: 'info@lumex.am',
     address: {
-      hy: 'Երևան, Արշակունյաց պող. 57/5',
-      ru: 'Ереван, пр. Аршакуняц 57/5',
+      hy: 'Երևան, Արշակունյաց պող. 48',
+      ru: 'Ереван, пр. Аршакуняц 48',
     },
     workingHours: {
       hy: 'Երկ–Շբթ 09:00–19:00',
       ru: 'Пн–Сб 09:00–19:00',
     },
     regions: REGIONS.map((r) => ({ ...r })),
+    shippingMethods: DEFAULT_SHIPPING_METHODS.map((m) => ({ ...m })),
+    enabledPaymentMethods: PAYMENT_METHODS.map((m) => m.id),
+    freeShippingThreshold: 50000,
+    defaultLowStockThreshold: 3,
+    vatRate: 20,
     socialLinks: {
       instagram: 'https://instagram.com/lumex.armenia',
       facebook: 'https://facebook.com/lumex.armenia',
@@ -190,6 +201,23 @@ function buildSeedProducts(nowMs: number): Product[] {
       nowMs - createdOffsetDays * 24 * 60 * 60 * 1000,
     ).toISOString();
 
+    const variants: ProductVariant[] | undefined =
+      i >= 20 && i < 290 && i % 15 === 0
+        ? [
+            {
+              id: 'std',
+              label: { hy: 'Ստանդարտ կոմպլեկտ', ru: 'Базовая комплектация' },
+              priceDelta: 0,
+            },
+            {
+              id: 'pro',
+              label: { hy: 'Պրոֆեսիոնալ կոմպլեկտ + պատյան', ru: 'Про-набор + кейс' },
+              priceDelta: 12000,
+              skuSuffix: '-PRO',
+            },
+          ]
+        : undefined;
+
     products.push({
       id: `prod-${num}`,
       slug,
@@ -210,6 +238,7 @@ function buildSeedProducts(nowMs: number): Product[] {
       brandId: brand.id,
       images,
       specs,
+      ...(variants ? { variants } : {}),
       stock,
       sku: `LX-${1000 + num}`,
       internalCode: 0,
@@ -464,7 +493,12 @@ function buildSeedOrders(
     });
 
     const subtotal = items.reduce((sum, it) => sum + it.price * it.qty, 0);
-    const method = i % 5 === 0 ? 'pickup' : 'courier';
+    const method =
+      i % 5 === 0
+        ? 'pickup'
+        : region.id === 'yerevan'
+          ? 'yerevan_courier'
+          : 'regions_courier';
     const shippingCost =
       method === 'pickup'
         ? 0
@@ -478,9 +512,16 @@ function buildSeedOrders(
     const createdAt = new Date(
       nowMs - Math.floor(daysAgo * 24 * 60 * 60 * 1000),
     ).toISOString();
+    const paymentStatus =
+      status === 'delivered'
+        ? 'paid'
+        : status === 'cancelled' || status === 'returned'
+          ? 'refunded'
+          : 'unpaid';
 
     orders.push({
       id: `ORD-${10001 + i}`,
+      userId: customer.id,
       items,
       customer: {
         name: customer.name,
@@ -495,11 +536,34 @@ function buildSeedOrders(
         cost: shippingCost,
       },
       payment: i % 3 === 0 ? 'bank_transfer' : 'cash_on_delivery',
+      paymentStatus,
       subtotal,
       discount,
       total,
+      vatRate: 20,
+      vatAmount: Math.round((total * 20) / 120),
       couponCode: discount > 0 ? 'WELCOME10' : undefined,
       status,
+      statusHistory: [
+        {
+          status: 'new',
+          changedAt: createdAt,
+          changedBy: customer.name,
+          changedByRole: 'customer',
+        },
+        ...(status !== 'new'
+          ? [
+              {
+                status,
+                changedAt: new Date(
+                  new Date(createdAt).getTime() + 60 * 60 * 1000,
+                ).toISOString(),
+                changedBy: 'LUMEX Admin',
+                changedByRole: 'admin' as const,
+              },
+            ]
+          : []),
+      ],
       createdAt,
     });
   }
@@ -509,7 +573,41 @@ function buildSeedOrders(
   );
 }
 
-const CURRENT_SEED_VERSION = 8;
+function buildSeedReviews(
+  products: Product[],
+  users: StoredUser[],
+  nowMs: number,
+): ProductReview[] {
+  const customers = users.filter((u) => u.role === 'customer');
+  const reviews: ProductReview[] = [];
+  const sampleComments = [
+    'Շատ հզոր և հարմարավետ գործիք է, խորհուրդ եմ տալիս վարպետներին։',
+    'Отличный инструмент за свою цену, удобный хват и стабильная мощность.',
+    'Օգտագործում ենք շինհրապարակում ամեն օր՝ ոչ մի խնդիր չի եղել։',
+    'Быстрая доставка по Еревану, официальная гарантия на месте.',
+  ];
+  for (let i = 0; i < 16; i++) {
+    const prod = products[20 + i];
+    const cust = customers[i % customers.length];
+    if (!prod || !cust) continue;
+    const rating: 4 | 5 = i % 4 === 0 ? 4 : 5;
+    reviews.push({
+      id: `rev-seed-${i + 1}`,
+      productId: prod.id,
+      userId: cust.id,
+      userName: cust.name,
+      rating,
+      title: i % 2 === 0 ? 'Որակյալ գործիք' : 'Надёжная техника',
+      comment: sampleComments[i % sampleComments.length],
+      verifiedPurchase: true,
+      status: i === 15 ? 'pending' : 'approved',
+      createdAt: new Date(nowMs - (i + 1) * 24 * 60 * 60 * 1000).toISOString(),
+    });
+  }
+  return reviews;
+}
+
+const CURRENT_SEED_VERSION = 9;
 
 let seedingPromise: Promise<void> | null = null;
 
@@ -583,12 +681,18 @@ export async function ensureSeeded(): Promise<void> {
       storedVersion > 0 &&
       storedVersion < CURRENT_SEED_VERSION
     ) {
-      const tx = db.transaction(['products', 'orders', 'meta'], 'readwrite');
+      const tx = db.transaction(
+        ['products', 'orders', 'settings', 'meta'],
+        'readwrite',
+      );
       const productStore = tx.objectStore('products');
+      const orderStore = tx.objectStore('orders');
+      const settingsStore = tx.objectStore('settings');
       const metaStore = tx.objectStore('meta');
-      const [allProducts, orderKeys] = await Promise.all([
+      const [allProducts, allOrders, existingSettings] = await Promise.all([
         productStore.getAll(),
-        tx.objectStore('orders').getAllKeys(),
+        orderStore.getAll(),
+        settingsStore.get('default'),
       ]);
 
       for (const product of allProducts) {
@@ -598,6 +702,54 @@ export async function ensureSeeded(): Promise<void> {
             sku: `LX-${product.sku.slice(3)}`,
           });
         }
+      }
+
+      for (const order of allOrders) {
+        const needsBackfill =
+          !order.paymentStatus || !Array.isArray(order.statusHistory);
+        if (needsBackfill) {
+          await orderStore.put({
+            ...order,
+            paymentStatus:
+              order.paymentStatus ??
+              (order.status === 'delivered'
+                ? 'paid'
+                : order.status === 'cancelled' || order.status === 'returned'
+                  ? 'refunded'
+                  : 'unpaid'),
+            statusHistory:
+              Array.isArray(order.statusHistory) && order.statusHistory.length > 0
+                ? order.statusHistory
+                : [
+                    {
+                      status: order.status,
+                      changedAt: order.createdAt,
+                      changedByRole: 'system',
+                    },
+                  ],
+          });
+        }
+      }
+
+      if (existingSettings) {
+        const defaults = buildDefaultStoreSettings(existingSettings.updatedAt);
+        await settingsStore.put({
+          ...defaults,
+          ...existingSettings,
+          shippingMethods:
+            existingSettings.shippingMethods ?? defaults.shippingMethods,
+          enabledPaymentMethods:
+            existingSettings.enabledPaymentMethods ??
+            defaults.enabledPaymentMethods,
+          freeShippingThreshold:
+            existingSettings.freeShippingThreshold ??
+            defaults.freeShippingThreshold,
+          defaultLowStockThreshold:
+            existingSettings.defaultLowStockThreshold ??
+            defaults.defaultLowStockThreshold,
+          vatRate: existingSettings.vatRate ?? defaults.vatRate,
+          id: 'default',
+        });
       }
 
       if (typeof nextInternalCodeMeta?.value !== 'number') {
@@ -615,6 +767,7 @@ export async function ensureSeeded(): Promise<void> {
       }
 
       if (typeof nextOrderNumberMeta?.value !== 'number') {
+        const orderKeys = allOrders.map((o) => o.id);
         await metaStore.put({
           key: 'nextOrderNumber',
           value: Math.max(10001, computeMaxOrderNum(orderKeys) + 1),
@@ -635,6 +788,26 @@ export async function ensureSeeded(): Promise<void> {
     const addresses = buildSeedAddresses(users, nowMs);
     const coupons = buildSeedCoupons(nowMs);
     const orders = buildSeedOrders(products, users, nowMs);
+    const reviews = buildSeedReviews(products, users, nowMs);
+
+    // Reflect approved seeded review ratings onto products
+    const approvedByProd = new Map<string, ProductReview[]>();
+    for (const r of reviews) {
+      if (r.status !== 'approved') continue;
+      const list = approvedByProd.get(r.productId) ?? [];
+      list.push(r);
+      approvedByProd.set(r.productId, list);
+    }
+    for (const prod of products) {
+      const revs = approvedByProd.get(prod.id);
+      if (revs && revs.length > 0) {
+        prod.reviewCount = revs.length;
+        prod.ratingAvg =
+          Math.round(
+            (revs.reduce((s, r) => s + r.rating, 0) / revs.length) * 10,
+          ) / 10;
+      }
+    }
 
     const tx = db.transaction(
       [
@@ -646,6 +819,7 @@ export async function ensureSeeded(): Promise<void> {
         'addresses',
         'coupons',
         'orders',
+        'reviews',
         'settings',
         'meta',
       ],
@@ -661,6 +835,7 @@ export async function ensureSeeded(): Promise<void> {
       tx.objectStore('addresses').clear(),
       tx.objectStore('coupons').clear(),
       tx.objectStore('orders').clear(),
+      tx.objectStore('reviews').clear(),
       tx.objectStore('settings').clear(),
     ]);
 
@@ -686,6 +861,9 @@ export async function ensureSeeded(): Promise<void> {
     }
     for (const order of orders) {
       ops.push(tx.objectStore('orders').put(order));
+    }
+    for (const review of reviews) {
+      ops.push(tx.objectStore('reviews').put(review));
     }
     ops.push(
       tx.objectStore('settings').put({

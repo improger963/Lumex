@@ -7,15 +7,21 @@ import type {
 } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import {
+  Check,
   Columns3,
   Copy,
+  Download,
+  FolderTree,
   MoreHorizontal,
   Pencil,
   Percent,
   Plus,
   Power,
   Search,
+  Sparkles,
+  Tag,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -53,24 +59,67 @@ import {
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Switch } from '../../components/ui/switch';
+import { Textarea } from '../../components/ui/textarea';
 import {
+  useAdminAdjustStock,
   useAdminBulkDeleteProducts,
   useAdminBulkToggleProducts,
   useAdminBulkUpdateMarkup,
+  useAdminBulkUpdateProducts,
   useAdminDeleteProduct,
+  useAdminDuplicateProduct,
+  useAdminImportProductsCsv,
   useAdminOrderProductIds,
   useAdminProducts,
   useAdminToggleProduct,
 } from '../../features/admin';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
-import { cn, formatAmd, getLocalized } from '../../lib/utils';
+import { cn, formatAmd, getLocalized, slugify } from '../../lib/utils';
+import { api } from '../../services/apiClient';
 import type {
   AdminProduct,
   AdminProductSort,
   Locale,
+  ProductPayload,
 } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
+
+function escapeCsvCell(val: string | number | boolean): string {
+  const s = String(val);
+  if (/[",\n]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+function parseCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      cells.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
 
 function parseSortState(sortParam: string | null): DataTableSortState | null {
   switch (sortParam) {
@@ -129,7 +178,7 @@ export function ProductsListPage() {
   const sortParam = (searchParams.get('sort') ?? 'createdAt_desc') as AdminProductSort;
   const page = Math.max(1, Number(searchParams.get('page') ?? 1) || 1);
   const pageSize = Math.min(
-    100,
+    1000,
     Math.max(20, Number(searchParams.get('pageSize') ?? 20) || 20),
   );
 
@@ -145,6 +194,20 @@ export function ProductsListPage() {
   const [bulkMarkupOpen, setBulkMarkupOpen] = useState(false);
   const [bulkMarkupInput, setBulkMarkupInput] = useState('50');
   const [bulkMarkupError, setBulkMarkupError] = useState<string | null>(null);
+  const [editingCell, setEditingCell] = useState<{
+    id: string;
+    field: 'price' | 'stock';
+    value: string;
+  } | null>(null);
+  const [bulkCategoryOpen, setBulkCategoryOpen] = useState(false);
+  const [bulkCategoryId, setBulkCategoryId] = useState('');
+  const [bulkBrandOpen, setBulkBrandOpen] = useState(false);
+  const [bulkBrandId, setBulkBrandId] = useState('');
+  const [bulkDiscountOpen, setBulkDiscountOpen] = useState(false);
+  const [bulkDiscountType, setBulkDiscountType] = useState<'percent' | 'fixed' | 'none'>('percent');
+  const [bulkDiscountValue, setBulkDiscountValue] = useState('15');
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [csvText, setCsvText] = useState('');
 
   useEffect(() => {
     if (prevQRef.current !== qParam) {
@@ -209,9 +272,13 @@ export function ProductsListPage() {
 
   const toggleMutation = useAdminToggleProduct();
   const deleteMutation = useAdminDeleteProduct();
+  const duplicateMutation = useAdminDuplicateProduct();
   const bulkToggleMutation = useAdminBulkToggleProducts();
   const bulkDeleteMutation = useAdminBulkDeleteProducts();
   const bulkMarkupMutation = useAdminBulkUpdateMarkup();
+  const bulkUpdateMutation = useAdminBulkUpdateProducts();
+  const adjustStockMutation = useAdminAdjustStock();
+  const importCsvMutation = useAdminImportProductsCsv();
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -320,6 +387,306 @@ export function ProductsListPage() {
       );
       setBulkMarkupOpen(false);
       setRowSelection({});
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleDuplicate = async (productId: string) => {
+    try {
+      await duplicateMutation.mutateAsync(productId);
+      toast.success(t('adminExtra.duplicateSuccess'));
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleBulkDuplicate = async () => {
+    if (selectedIds.length === 0) return;
+    try {
+      for (const pid of selectedIds) {
+        await duplicateMutation.mutateAsync(pid);
+      }
+      toast.success(t('adminExtra.duplicateSuccess'));
+      setRowSelection({});
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleSaveInlineEdit = async (product: AdminProduct) => {
+    if (!editingCell || editingCell.id !== product.id) return;
+    const num = Number(editingCell.value);
+    if (!Number.isFinite(num)) {
+      setEditingCell(null);
+      return;
+    }
+    try {
+      if (editingCell.field === 'price') {
+        if (num <= 0) return;
+        await bulkUpdateMutation.mutateAsync({
+          ids: [product.id],
+          patch: { price: num },
+        });
+      } else {
+        const nextStock = Math.max(0, Math.floor(num));
+        const delta = nextStock - product.stock;
+        if (delta !== 0) {
+          await adjustStockMutation.mutateAsync({
+            productId: product.id,
+            delta,
+            reason: 'correction',
+            note: 'Inline edit',
+          });
+        }
+      }
+      toast.success(t('adminExtra.inlineSaved'));
+      setEditingCell(null);
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleBulkCategorySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.length === 0 || !bulkCategoryId) return;
+    try {
+      const updated = await bulkUpdateMutation.mutateAsync({
+        ids: selectedIds,
+        patch: { categoryId: bulkCategoryId },
+      });
+      toast.success(t('adminExtra.bulkUpdateSuccess', { count: updated.length }));
+      setBulkCategoryOpen(false);
+      setRowSelection({});
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleBulkBrandSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.length === 0 || !bulkBrandId) return;
+    try {
+      const updated = await bulkUpdateMutation.mutateAsync({
+        ids: selectedIds,
+        patch: { brandId: bulkBrandId },
+      });
+      toast.success(t('adminExtra.bulkUpdateSuccess', { count: updated.length }));
+      setBulkBrandOpen(false);
+      setRowSelection({});
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleBulkDiscountSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.length === 0) return;
+    const numeric = Number(bulkDiscountValue);
+    if (
+      bulkDiscountType !== 'none' &&
+      (!Number.isFinite(numeric) ||
+        numeric <= 0 ||
+        (bulkDiscountType === 'percent' && numeric > 100))
+    ) {
+      toast.error(t('admin.products.pricing.invalidDiscountValue'));
+      return;
+    }
+    try {
+      const updated = await bulkUpdateMutation.mutateAsync({
+        ids: selectedIds,
+        patch: {
+          discount:
+            bulkDiscountType === 'none'
+              ? null
+              : { type: bulkDiscountType, value: numeric, active: true },
+        },
+      });
+      toast.success(t('adminExtra.bulkUpdateSuccess', { count: updated.length }));
+      setBulkDiscountOpen(false);
+      setRowSelection({});
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      const firstPage = await api.adminGetProducts({
+        q: qParam || undefined,
+        categoryId: categoryId || undefined,
+        brandId: brandId || undefined,
+        status: statusParam,
+        stock: stockParam === 'all' ? undefined : stockParam,
+        sort: sortParam,
+        page: 1,
+        pageSize: 1000,
+      });
+      const all: AdminProduct[] = [...firstPage.items];
+      for (let p = 2; p <= firstPage.totalPages; p++) {
+        const nextPage = await api.adminGetProducts({
+          q: qParam || undefined,
+          categoryId: categoryId || undefined,
+          brandId: brandId || undefined,
+          status: statusParam,
+          stock: stockParam === 'all' ? undefined : stockParam,
+          sort: sortParam,
+          page: p,
+          pageSize: 1000,
+        });
+        all.push(...nextPage.items);
+      }
+      const headers = [
+        'internalCode',
+        'sku',
+        'slug',
+        'name_hy',
+        'name_ru',
+        'categoryId',
+        'brandId',
+        'cost',
+        'markupPercent',
+        'price',
+        'stock',
+        'active',
+      ];
+      const rows = all.map((p) => [
+        escapeCsvCell(p.internalCode),
+        escapeCsvCell(p.sku),
+        escapeCsvCell(p.slug),
+        escapeCsvCell(p.name.hy),
+        escapeCsvCell(p.name.ru),
+        escapeCsvCell(p.categoryId),
+        escapeCsvCell(p.brandId),
+        escapeCsvCell(p.cost),
+        escapeCsvCell(p.markupPercent),
+        escapeCsvCell(p.price),
+        escapeCsvCell(p.stock),
+        escapeCsvCell(p.active),
+      ]);
+      const csv = `\uFEFF${[headers.join(','), ...rows.map((r) => r.join(','))].join('\n')}`;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lumex-products-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(t('admin.orders.exportedToast'));
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const parsedCsv = useMemo(() => {
+    const lines = csvText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2) {
+      return { valid: [] as ProductPayload[], errorLines: [] as number[] };
+    }
+    const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+    const idx = (key: string) => headers.indexOf(key.toLowerCase());
+    const fallbackCategory = categoriesQuery.data?.[0]?.id ?? '';
+    const fallbackBrand = brandsQuery.data?.[0]?.id ?? '';
+    const valid: ProductPayload[] = [];
+    const errorLines: number[] = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      const cells = parseCsvLine(lines[i]);
+      const getVal = (key: string) => {
+        const colIdx = idx(key);
+        return colIdx >= 0 ? (cells[colIdx] ?? '').trim() : '';
+      };
+      const sku = getVal('sku');
+      const nameHy = getVal('name_hy') || getVal('name_ru');
+      const nameRu = getVal('name_ru') || getVal('name_hy');
+      const rawSlug = getVal('slug') || slugify(`${nameHy}-${sku}`);
+      const cost = Number(getVal('cost') || 0);
+      const markupPercent = Number(getVal('markupPercent') || 50);
+      const stock = Number(getVal('stock') || 0);
+      const catId = getVal('categoryId') || fallbackCategory;
+      const brId = getVal('brandId') || fallbackBrand;
+      const activeRaw = getVal('active').toLowerCase();
+      const active = activeRaw === '' ? true : activeRaw !== 'false' && activeRaw !== '0';
+
+      if (
+        !sku ||
+        !nameHy ||
+        !rawSlug ||
+        !catId ||
+        !brId ||
+        !Number.isFinite(cost) ||
+        cost <= 0 ||
+        !Number.isFinite(stock) ||
+        stock < 0
+      ) {
+        errorLines.push(i + 1);
+        continue;
+      }
+
+      valid.push({
+        slug: rawSlug,
+        name: { hy: nameHy, ru: nameRu },
+        description: {
+          hy: getVal('description_hy') || nameHy,
+          ru: getVal('description_ru') || nameRu,
+        },
+        cost,
+        markupPercent: Number.isFinite(markupPercent) ? markupPercent : 50,
+        categoryId: catId,
+        brandId: brId,
+        images: [],
+        specs: [{ key: { hy: 'SKU', ru: 'SKU' }, value: { hy: sku, ru: sku } }],
+        stock: Math.floor(stock),
+        sku,
+        active,
+      });
+    }
+    return { valid, errorLines };
+  }, [csvText, categoriesQuery.data, brandsQuery.data]);
+
+  const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCsvText(reader.result);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleDownloadSampleCsv = () => {
+    const catId = categoriesQuery.data?.[0]?.id ?? 'cat-1';
+    const brId = brandsQuery.data?.[0]?.id ?? 'brand-1';
+    const sample = [
+      'sku,name_hy,name_ru,slug,cost,markupPercent,stock,categoryId,brandId,active',
+      `LMX-DEMO-1,Գայլիկոնիչ 20V,Шуруповёрт 20V,lmx-demo-drill-20v,35000,45,12,${catId},${brId},true`,
+    ].join('\n');
+    const blob = new Blob([`\uFEFF${sample}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'lumex-products-sample.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleConfirmCsvImport = async () => {
+    if (parsedCsv.valid.length === 0) return;
+    try {
+      const created = await importCsvMutation.mutateAsync(parsedCsv.valid);
+      toast.success(t('adminExtra.csvImportSuccess', { count: created.length }));
+      setCsvImportOpen(false);
+      setCsvText('');
     } catch {
       toast.error(t('common.error'));
     }
@@ -437,18 +804,84 @@ export function ProductsListPage() {
         meta: { sortKey: 'price', align: 'right' },
         cell: ({ row }) => {
           const p = row.original;
+          const isEditingThis =
+            editingCell?.id === p.id && editingCell.field === 'price';
+          if (isEditingThis) {
+            return (
+              <div
+                className="flex items-center justify-end gap-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Input
+                  type="number"
+                  min={10}
+                  step="10"
+                  aria-label={t('adminExtra.inlinePriceLabel')}
+                  value={editingCell.value}
+                  onChange={(e) =>
+                    setEditingCell({ ...editingCell, value: e.target.value })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSaveInlineEdit(p);
+                    } else if (e.key === 'Escape') {
+                      setEditingCell(null);
+                    }
+                  }}
+                  className="h-8 w-24 text-right font-mono text-caption"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('adminExtra.inlineSave')}
+                  onClick={() => void handleSaveInlineEdit(p)}
+                >
+                  <Check className="size-3.5 text-status-success" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('admin.common.cancel')}
+                  onClick={() => setEditingCell(null)}
+                >
+                  <X className="size-3.5 text-ink-muted" />
+                </Button>
+              </div>
+            );
+          }
           const hasDiscount =
             typeof p.originalPrice === 'number' && p.originalPrice > p.price;
           return (
-            <div className="text-right font-mono tabular-nums whitespace-nowrap">
-              <span className="font-semibold text-ink">
-                {formatAmd(p.price)}
-              </span>
-              {hasDiscount && (
-                <span className="block text-caption text-ink-muted line-through">
-                  {formatAmd(p.originalPrice!)}
+            <div className="flex items-center justify-end gap-1 text-right font-mono tabular-nums whitespace-nowrap">
+              <div>
+                <span className="font-semibold text-ink">
+                  {formatAmd(p.price)}
                 </span>
-              )}
+                {hasDiscount && (
+                  <span className="block text-caption text-ink-muted line-through">
+                    {formatAmd(p.originalPrice!)}
+                  </span>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('adminExtra.inlinePriceLabel')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditingCell({
+                    id: p.id,
+                    field: 'price',
+                    value: String(p.price),
+                  });
+                }}
+              >
+                <Pencil className="size-3 text-ink-muted" />
+              </Button>
             </div>
           );
         },
@@ -476,14 +909,82 @@ export function ProductsListPage() {
         id: 'stock',
         header: t('admin.products.columns.stock'),
         meta: { sortKey: 'stock', align: 'center' },
-        cell: ({ row }) => (
-          <div className="flex flex-col items-center gap-0.5">
-            <span className="font-mono text-caption font-semibold tabular-nums">
-              {row.original.stock}
-            </span>
-            <StockBadge stock={row.original.stock} />
-          </div>
-        ),
+        cell: ({ row }) => {
+          const p = row.original;
+          const isEditingThis =
+            editingCell?.id === p.id && editingCell.field === 'stock';
+          if (isEditingThis) {
+            return (
+              <div
+                className="flex items-center justify-center gap-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  aria-label={t('adminExtra.inlineStockLabel')}
+                  value={editingCell.value}
+                  onChange={(e) =>
+                    setEditingCell({ ...editingCell, value: e.target.value })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleSaveInlineEdit(p);
+                    } else if (e.key === 'Escape') {
+                      setEditingCell(null);
+                    }
+                  }}
+                  className="h-8 w-20 text-center font-mono text-caption"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('adminExtra.inlineSave')}
+                  onClick={() => void handleSaveInlineEdit(p)}
+                >
+                  <Check className="size-3.5 text-status-success" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('admin.common.cancel')}
+                  onClick={() => setEditingCell(null)}
+                >
+                  <X className="size-3.5 text-ink-muted" />
+                </Button>
+              </div>
+            );
+          }
+          return (
+            <div className="flex flex-col items-center gap-0.5">
+              <div className="flex items-center gap-1">
+                <span className="font-mono text-caption font-semibold tabular-nums">
+                  {p.stock}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('adminExtra.inlineStockLabel')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingCell({
+                      id: p.id,
+                      field: 'stock',
+                      value: String(p.stock),
+                    });
+                  }}
+                >
+                  <Pencil className="size-3 text-ink-muted" />
+                </Button>
+              </div>
+              <StockBadge stock={p.stock} />
+            </div>
+          );
+        },
       },
       {
         id: 'status',
@@ -543,6 +1044,10 @@ export function ProductsListPage() {
                     <Pencil className="mr-2 size-4" />
                     <span>{t('admin.common.edit')}</span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void handleDuplicate(p.id)}>
+                    <Copy className="mr-2 size-4" />
+                    <span>{t('adminExtra.bulkDuplicate')}</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => void handleToggle(p)}>
                     <Power className="mr-2 size-4" />
                     <span>
@@ -565,7 +1070,7 @@ export function ProductsListPage() {
         },
       },
     ],
-    [lang, t, categoryMap, brandMap, navigate, toggleMutation.isPending, toggleMutation.variables],
+    [lang, t, categoryMap, brandMap, navigate, toggleMutation.isPending, toggleMutation.variables, editingCell],
   );
 
   const hasFilters = Boolean(
@@ -590,7 +1095,25 @@ export function ProductsListPage() {
             : t('admin.products.subtitle')
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleExportCsv()}
+            >
+              <Download className="size-4" />
+              <span className="hidden sm:inline">{t('adminExtra.csvExport')}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setCsvImportOpen(true)}
+            >
+              <Upload className="size-4" />
+              <span className="hidden sm:inline">{t('adminExtra.csvImport')}</span>
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -774,6 +1297,7 @@ export function ProductsListPage() {
           pageSize={productsQuery.data.pageSize}
           total={productsQuery.data.total}
           totalPages={productsQuery.data.totalPages}
+          pageSizeOptions={[20, 50, 100]}
           onPageChange={(p) => updateParam('page', String(p), false)}
           onPageSizeChange={(ps) => {
             const next = new URLSearchParams(searchParams);
@@ -787,12 +1311,59 @@ export function ProductsListPage() {
       {selectedIds.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-md border border-obsidian-700 bg-obsidian-950 px-4 py-3 text-alabaster-50 shadow-3 lg:left-[268px]"
+          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 rounded-md border border-obsidian-700 bg-obsidian-950 px-4 py-3 text-alabaster-50 shadow-3 lg:left-[268px]"
         >
           <span className="text-small font-semibold text-alabaster-50">
             {t('admin.common.selected', { count: selectedIds.length })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
+              onClick={() => void handleBulkDuplicate()}
+              disabled={duplicateMutation.isPending}
+            >
+              <Copy className="size-3.5" aria-hidden="true" />
+              <span>{t('adminExtra.bulkDuplicate')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
+              onClick={() => {
+                setBulkCategoryId(categoriesQuery.data?.[0]?.id ?? '');
+                setBulkCategoryOpen(true);
+              }}
+            >
+              <FolderTree className="size-3.5" aria-hidden="true" />
+              <span>{t('adminExtra.bulkChangeCategory')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
+              onClick={() => {
+                setBulkBrandId(brandsQuery.data?.[0]?.id ?? '');
+                setBulkBrandOpen(true);
+              }}
+            >
+              <Tag className="size-3.5" aria-hidden="true" />
+              <span>{t('adminExtra.bulkChangeBrand')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="border-obsidian-700 bg-obsidian-800 text-alabaster-50 hover:bg-obsidian-700 hover:text-alabaster-50"
+              onClick={() => setBulkDiscountOpen(true)}
+            >
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              <span>{t('adminExtra.bulkApplyDiscount')}</span>
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -946,6 +1517,216 @@ export function ProductsListPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bulkCategoryOpen} onOpenChange={setBulkCategoryOpen}>
+        <DialogContent>
+          <form onSubmit={handleBulkCategorySubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>{t('adminExtra.bulkChangeCategory')}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="bulk-category-select">
+                {t('adminExtra.selectCategoryPrompt')}
+              </Label>
+              <select
+                id="bulk-category-select"
+                value={bulkCategoryId}
+                onChange={(e) => setBulkCategoryId(e.target.value)}
+                className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                {(categoriesQuery.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.parentId
+                      ? `— ${getLocalized(c.name, lang)}`
+                      : getLocalized(c.name, lang)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setBulkCategoryOpen(false)}
+              >
+                {t('admin.common.cancel')}
+              </Button>
+              <Button type="submit" disabled={bulkUpdateMutation.isPending}>
+                {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                <span>{t('admin.common.apply')}</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bulkBrandOpen} onOpenChange={setBulkBrandOpen}>
+        <DialogContent>
+          <form onSubmit={handleBulkBrandSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>{t('adminExtra.bulkChangeBrand')}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="bulk-brand-select">
+                {t('adminExtra.selectBrandPrompt')}
+              </Label>
+              <select
+                id="bulk-brand-select"
+                value={bulkBrandId}
+                onChange={(e) => setBulkBrandId(e.target.value)}
+                className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                {(brandsQuery.data ?? []).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setBulkBrandOpen(false)}
+              >
+                {t('admin.common.cancel')}
+              </Button>
+              <Button type="submit" disabled={bulkUpdateMutation.isPending}>
+                {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                <span>{t('admin.common.apply')}</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bulkDiscountOpen} onOpenChange={setBulkDiscountOpen}>
+        <DialogContent>
+          <form onSubmit={handleBulkDiscountSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>{t('adminExtra.bulkApplyDiscount')}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label htmlFor="bulk-discount-type">
+                  {t('adminExtra.discountTypeLabel')}
+                </Label>
+                <select
+                  id="bulk-discount-type"
+                  value={bulkDiscountType}
+                  onChange={(e) =>
+                    setBulkDiscountType(
+                      e.target.value as 'percent' | 'fixed' | 'none',
+                    )
+                  }
+                  className="h-10 w-full rounded-md border border-alabaster-300 bg-alabaster-50 px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                >
+                  <option value="percent">{t('discount.percent')}</option>
+                  <option value="fixed">{t('discount.fixed')}</option>
+                  <option value="none">{t('discount.none')}</option>
+                </select>
+              </div>
+              {bulkDiscountType !== 'none' && (
+                <div className="space-y-1">
+                  <Label htmlFor="bulk-discount-value">
+                    {t('adminExtra.discountValueLabel')}
+                  </Label>
+                  <Input
+                    id="bulk-discount-value"
+                    type="number"
+                    min={1}
+                    max={bulkDiscountType === 'percent' ? 100 : undefined}
+                    value={bulkDiscountValue}
+                    onChange={(e) => setBulkDiscountValue(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setBulkDiscountOpen(false)}
+              >
+                {t('admin.common.cancel')}
+              </Button>
+              <Button type="submit" disabled={bulkUpdateMutation.isPending}>
+                {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                <span>{t('admin.common.apply')}</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={csvImportOpen} onOpenChange={setCsvImportOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t('adminExtra.csvImportTitle')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-caption text-ink-muted">
+              {t('adminExtra.csvImportHint')}
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-alabaster-300 bg-alabaster-50 px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-emerald-600">
+                <Upload className="size-4 text-emerald-700" />
+                <span>{t('adminExtra.csvImportPaste')}</span>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleCsvFileUpload}
+                  className="sr-only"
+                />
+              </label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleDownloadSampleCsv}
+              >
+                <Download className="size-3.5" />
+                <span>{t('adminExtra.csvDownloadSample')}</span>
+              </Button>
+            </div>
+            <Textarea
+              rows={7}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              placeholder={t('adminExtra.csvImportPlaceholder')}
+              className="font-mono text-caption"
+            />
+            {csvText.trim() && (
+              <p className="text-caption font-medium text-ink">
+                {t('adminExtra.csvImportPreview', {
+                  valid: parsedCsv.valid.length,
+                  errors: parsedCsv.errorLines.length,
+                })}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setCsvImportOpen(false)}
+            >
+              {t('admin.common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                parsedCsv.valid.length === 0 || importCsvMutation.isPending
+              }
+              onClick={() => void handleConfirmCsvImport()}
+            >
+              {importCsvMutation.isPending && <SparkSpinner size={16} />}
+              <span>{t('adminExtra.csvImportConfirm')}</span>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

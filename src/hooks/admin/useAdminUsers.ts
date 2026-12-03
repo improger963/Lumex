@@ -22,6 +22,13 @@ export function useAdminUserOrderCounts() {
   });
 }
 
+export function useAdminUserOrderStats() {
+  return useQuery({
+    queryKey: ['admin', 'user-order-stats'],
+    queryFn: () => api.adminGetUserOrderStats(),
+  });
+}
+
 export function useAdminUpdateUserRole() {
   const queryClient = useQueryClient();
   return useMutation({

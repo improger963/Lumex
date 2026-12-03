@@ -2,9 +2,12 @@ import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { ProductSort } from '../services/types';
 
+export type CatalogPageSize = 12 | 24 | 48;
+
 export type ProductFiltersState = {
   categories: string[];
   brands: string[];
+  specKeys: string[];
   minPrice?: number;
   maxPrice?: number;
   inStock: boolean;
@@ -12,6 +15,7 @@ export type ProductFiltersState = {
   q: string;
   sort: ProductSort;
   page: number;
+  pageSize: CatalogPageSize;
 };
 
 export type UseProductFiltersOptions = {
@@ -22,10 +26,13 @@ export type UseProductFiltersOptions = {
 const VALID_SORTS: readonly ProductSort[] = [
   'new',
   'featured',
+  'relevance',
   'price_asc',
   'price_desc',
   'name',
 ];
+
+const VALID_PAGE_SIZES: readonly CatalogPageSize[] = [12, 24, 48];
 
 function parseSlugList(searchParams: URLSearchParams, key: string): string[] {
   const allValues = searchParams.getAll(key);
@@ -33,6 +40,14 @@ function parseSlugList(searchParams: URLSearchParams, key: string): string[] {
     .flatMap((entry) => entry.split(','))
     .map((item) => item.trim())
     .filter(Boolean);
+  return Array.from(new Set(parsed));
+}
+
+function parseSpecList(searchParams: URLSearchParams): string[] {
+  const allValues = searchParams.getAll('spec');
+  const parsed = allValues
+    .map((item) => item.trim())
+    .filter((item) => item.includes('::'));
   return Array.from(new Set(parsed));
 }
 
@@ -54,6 +69,11 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     const rawPage = Number(searchParams.get('page') ?? '1');
     const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
 
+    const rawPageSize = Number(searchParams.get('pageSize') ?? '24') as CatalogPageSize;
+    const pageSize: CatalogPageSize = VALID_PAGE_SIZES.includes(rawPageSize)
+      ? rawPageSize
+      : 24;
+
     const urlCategories = parseSlugList(searchParams, 'category');
     const categories = lockedCategorySlug
       ? [lockedCategorySlug]
@@ -61,6 +81,8 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
 
     const urlBrands = parseSlugList(searchParams, 'brand');
     const brands = lockedBrandSlug ? [lockedBrandSlug] : urlBrands;
+
+    const specKeys = parseSpecList(searchParams);
 
     const minPrice = parseOptionalNumber(searchParams.get('minPrice'));
     const maxPrice = parseOptionalNumber(searchParams.get('maxPrice'));
@@ -73,6 +95,7 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     return {
       categories,
       brands,
+      specKeys,
       minPrice,
       maxPrice,
       inStock,
@@ -80,6 +103,7 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
       q,
       sort,
       page,
+      pageSize,
     };
   }, [searchParams, lockedCategorySlug, lockedBrandSlug]);
 
@@ -131,6 +155,23 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
       });
     },
     [lockedBrandSlug, updateParams],
+  );
+
+  const toggleSpecKey = useCallback(
+    (specKey: string) => {
+      updateParams((next) => {
+        const current = parseSpecList(next);
+        const exists = current.includes(specKey);
+        const updated = exists
+          ? current.filter((item) => item !== specKey)
+          : [...current, specKey];
+        next.delete('spec');
+        for (const item of updated) {
+          next.append('spec', item);
+        }
+      });
+    },
+    [updateParams],
   );
 
   const setPriceRange = useCallback(
@@ -217,11 +258,25 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     [updateParams],
   );
 
+  const setPageSize = useCallback(
+    (pageSize: CatalogPageSize) => {
+      updateParams((next) => {
+        if (pageSize === 24) {
+          next.delete('pageSize');
+        } else {
+          next.set('pageSize', String(pageSize));
+        }
+      });
+    },
+    [updateParams],
+  );
+
   const removeFilter = useCallback(
     (
       type:
         | 'category'
         | 'brand'
+        | 'spec'
         | 'minPrice'
         | 'maxPrice'
         | 'inStock'
@@ -246,11 +301,26 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
         }
         return;
       }
+      if (type === 'spec') {
+        if (slug) {
+          toggleSpecKey(slug);
+        } else {
+          updateParams((next) => next.delete('spec'));
+        }
+        return;
+      }
       updateParams((next) => {
         next.delete(type);
       });
     },
-    [lockedBrandSlug, lockedCategorySlug, toggleBrand, toggleCategory, updateParams],
+    [
+      lockedBrandSlug,
+      lockedCategorySlug,
+      toggleBrand,
+      toggleCategory,
+      toggleSpecKey,
+      updateParams,
+    ],
   );
 
   const clearAll = useCallback(() => {
@@ -268,6 +338,7 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
   const activeFilterCount =
     (lockedCategorySlug ? 0 : filters.categories.length) +
     (lockedBrandSlug ? 0 : filters.brands.length) +
+    filters.specKeys.length +
     (filters.minPrice !== undefined ? 1 : 0) +
     (filters.maxPrice !== undefined ? 1 : 0) +
     (filters.inStock ? 1 : 0) +
@@ -279,12 +350,14 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     activeFilterCount,
     toggleCategory,
     toggleBrand,
+    toggleSpecKey,
     setPriceRange,
     setInStock,
     setDiscounted,
     setSort,
     setQuery,
     setPage,
+    setPageSize,
     removeFilter,
     clearAll,
   };

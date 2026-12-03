@@ -8,14 +8,30 @@ import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Separator } from '../ui/separator';
 
+export type SpecFacetOption = {
+  specKey: string;
+  keyLabel: string;
+  valueLabel: string;
+  count: number;
+};
+
+export type SpecFacetGroup = {
+  groupLabel: string;
+  options: SpecFacetOption[];
+};
+
 type FilterSidebarProps = {
   filters: ProductFiltersState;
   categories: Category[];
   brands: Brand[];
+  categoryCounts?: Record<string, number>;
+  brandCounts?: Record<string, number>;
+  specGroups?: SpecFacetGroup[];
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
   onToggleCategory: (slug: string) => void;
   onToggleBrand: (slug: string) => void;
+  onToggleSpecKey?: (specKey: string) => void;
   onPriceChange: (min?: number, max?: number) => void;
   onInStockChange: (val: boolean) => void;
   onDiscountedChange: (val: boolean) => void;
@@ -27,10 +43,14 @@ export function FilterSidebar({
   filters,
   categories,
   brands,
+  categoryCounts,
+  brandCounts,
+  specGroups = [],
   lockedCategorySlug,
   lockedBrandSlug,
   onToggleCategory,
   onToggleBrand,
+  onToggleSpecKey,
   onPriceChange,
   onInStockChange,
   onDiscountedChange,
@@ -89,28 +109,36 @@ export function FilterSidebar({
               isLocked || filters.categories.includes(category.slug);
             const disabled = Boolean(lockedCategorySlug);
             const checkboxId = `filter-cat-${category.slug}`;
+            const count = categoryCounts?.[category.id];
 
             return (
               <label
                 key={category.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex cursor-pointer items-start gap-2.5 text-small leading-snug text-ink select-none',
+                  'flex cursor-pointer items-start justify-between gap-2 text-small leading-snug text-ink select-none',
                   depth > 0 && 'pl-5',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
                   isLocked && 'font-medium text-emerald-700',
                 )}
               >
-                <Checkbox
-                  id={checkboxId}
-                  checked={checked}
-                  disabled={disabled}
-                  onCheckedChange={() => onToggleCategory(category.slug)}
-                  className="mt-0.5 shrink-0"
-                />
-                <span className="leading-snug">
-                  {getLocalized(category.name, lang)}
+                <span className="flex items-start gap-2.5">
+                  <Checkbox
+                    id={checkboxId}
+                    checked={checked}
+                    disabled={disabled}
+                    onCheckedChange={() => onToggleCategory(category.slug)}
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span className="leading-snug">
+                    {getLocalized(category.name, lang)}
+                  </span>
                 </span>
+                {typeof count === 'number' && (
+                  <span className="shrink-0 font-mono text-[11px] text-ink-subtle tabular-nums">
+                    {count}
+                  </span>
+                )}
               </label>
             );
           })}
@@ -129,24 +157,32 @@ export function FilterSidebar({
             const checked = isLocked || filters.brands.includes(brand.slug);
             const disabled = Boolean(lockedBrandSlug);
             const checkboxId = `filter-brand-${brand.slug}`;
+            const count = brandCounts?.[brand.id];
 
             return (
               <label
                 key={brand.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2.5 text-small text-ink select-none',
+                  'flex cursor-pointer items-center justify-between gap-2 text-small text-ink select-none',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
                   isLocked && 'font-medium text-emerald-700',
                 )}
               >
-                <Checkbox
-                  id={checkboxId}
-                  checked={checked}
-                  disabled={disabled}
-                  onCheckedChange={() => onToggleBrand(brand.slug)}
-                />
-                <span className="truncate">{brand.name}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Checkbox
+                    id={checkboxId}
+                    checked={checked}
+                    disabled={disabled}
+                    onCheckedChange={() => onToggleBrand(brand.slug)}
+                  />
+                  <span className="truncate">{brand.name}</span>
+                </span>
+                {typeof count === 'number' && (
+                  <span className="shrink-0 font-mono text-[11px] text-ink-subtle tabular-nums">
+                    {count}
+                  </span>
+                )}
               </label>
             );
           })}
@@ -165,6 +201,51 @@ export function FilterSidebar({
           onChange={onPriceChange}
         />
       </fieldset>
+
+      {specGroups.length > 0 && onToggleSpecKey && (
+        <>
+          <Separator />
+          <fieldset className="space-y-3">
+            <legend className="text-overline uppercase text-ink-muted">
+              {t('searchExtra.specFilters')}
+            </legend>
+            <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+              {specGroups.map((group) => (
+                <div key={group.groupLabel} className="space-y-1.5">
+                  <p className="text-caption font-semibold text-ink-muted">
+                    {group.groupLabel}
+                  </p>
+                  <div className="space-y-1.5">
+                    {group.options.map((opt) => {
+                      const checked = filters.specKeys.includes(opt.specKey);
+                      const checkboxId = `filter-spec-${opt.specKey}`;
+                      return (
+                        <label
+                          key={opt.specKey}
+                          htmlFor={checkboxId}
+                          className="flex cursor-pointer items-center justify-between gap-2 text-small text-ink select-none"
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <Checkbox
+                              id={checkboxId}
+                              checked={checked}
+                              onCheckedChange={() => onToggleSpecKey(opt.specKey)}
+                            />
+                            <span className="truncate">{opt.valueLabel}</span>
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] text-ink-subtle tabular-nums">
+                            {opt.count}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      )}
 
       <Separator />
 

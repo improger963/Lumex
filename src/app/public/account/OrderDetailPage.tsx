@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
   ArrowLeft,
+  FileText,
   Package,
   RotateCcw,
   Search,
@@ -31,11 +32,13 @@ import { useProductsByIds } from '../../../hooks/useProducts';
 import { useStoreSettings } from '../../../hooks/useStoreSettings';
 import {
   PAYMENT_METHODS,
+  PAYMENT_STATUSES,
   REGIONS,
   SHIPPING_METHODS,
 } from '../../../lib/constants';
+import { computeIncludedVat } from '../../../lib/pricing';
 import { usePageSeo } from '../../../lib/seo';
-import { formatDateTime, formatPhone, getLocalized } from '../../../lib/utils';
+import { formatAmd, formatDateTime, formatPhone, getLocalized } from '../../../lib/utils';
 import { api } from '../../../services/apiClient';
 import type { Locale } from '../../../services/types';
 import { useCartStore } from '../../../store/cartStore';
@@ -101,14 +104,23 @@ export function OrderDetailPage() {
     for (const item of order.items) {
       const product = latestProductsById[item.productId];
       const itemLabel = getLocalized(item.name, lang);
-      if (!product || !product.active || product.stock <= 0) {
+      const variant = item.variantId
+        ? product?.variants?.find((v) => v.id === item.variantId)
+        : undefined;
+      const stock = variant?.stock ?? product?.stock ?? 0;
+
+      if (!product || !product.active || stock <= 0) {
         skippedNames.push(itemLabel);
         continue;
       }
 
       const existingInCart =
-        cartState.items.find((ci) => ci.productId === product.id)?.qty ?? 0;
-      const availableToAdd = Math.max(0, product.stock - existingInCart);
+        cartState.items.find(
+          (ci) =>
+            ci.productId === product.id &&
+            (ci.variantId ?? undefined) === (item.variantId ?? undefined),
+        )?.qty ?? 0;
+      const availableToAdd = Math.max(0, stock - existingInCart);
       const qtyToAdd = Math.min(item.qty, availableToAdd);
 
       if (qtyToAdd <= 0) {
@@ -116,7 +128,10 @@ export function OrderDetailPage() {
         continue;
       }
 
-      cartState.add(product.id, qtyToAdd);
+      cartState.add(product.id, qtyToAdd, {
+        ...(item.variantId ? { variantId: item.variantId } : {}),
+        expectedPrice: item.price,
+      });
       addedCount += 1;
     }
 
@@ -189,7 +204,17 @@ export function OrderDetailPage() {
     (m) => m.id === order.shipping.method,
   );
   const paymentMethodObj = PAYMENT_METHODS.find((p) => p.id === order.payment);
+  const paymentStatusCfg = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
   const formattedDate = formatDateTime(order.createdAt, lang);
+  const vatRate = order.vatRate ?? settings?.vatRate ?? 20;
+  const vatAmount = order.vatAmount ?? computeIncludedVat(order.total, vatRate);
+  const structuredAddress = [
+    order.shipping.street,
+    order.shipping.building,
+    order.shipping.apartment,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <div className="space-y-6">
@@ -222,6 +247,11 @@ export function OrderDetailPage() {
                 {order.id}
               </h1>
               <StatusBadge status={order.status} dot />
+              <span
+                className={`inline-flex items-center rounded-xs border px-2 py-0.5 font-mono text-caption font-semibold ${paymentStatusCfg.colorClass}`}
+              >
+                {getLocalized(paymentStatusCfg.label, lang)}
+              </span>
             </div>
             <p className="text-caption text-ink-muted tabular-nums">
               {formattedDate}
@@ -238,6 +268,16 @@ export function OrderDetailPage() {
             >
               <RotateCcw className="size-4" aria-hidden="true" strokeWidth={1.5} />
               <span>{t('account.orders.repeat')}</span>
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              nativeButton={false}
+              render={<Link to={`/invoice/${order.id}`} />}
+            >
+              <FileText className="size-4" aria-hidden="true" strokeWidth={1.5} />
+              <span>{t('checkoutExtra.invoicePrint')}</span>
             </Button>
 
             <Button
@@ -273,7 +313,11 @@ export function OrderDetailPage() {
           <p className="mb-2 text-small font-semibold text-ink">
             {t('account.order.timeline')}
           </p>
-          <OrderTimeline status={order.status} note={order.note} />
+          <OrderTimeline
+            status={order.status}
+            note={order.note}
+            history={order.statusHistory}
+          />
         </div>
       </div>
 
@@ -289,7 +333,7 @@ export function OrderDetailPage() {
             const itemName = getLocalized(item.name, lang);
             return (
               <div
-                key={item.productId}
+                key={`${item.productId}::${item.variantId ?? ''}`}
                 className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
@@ -315,6 +359,11 @@ export function OrderDetailPage() {
                     ) : (
                       <p className="line-clamp-1 text-small font-medium text-ink">
                         {itemName}
+                      </p>
+                    )}
+                    {item.variantLabel && (
+                      <p className="text-caption text-ink-muted">
+                        {getLocalized(item.variantLabel, lang)}
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted tabular-nums">
@@ -369,6 +418,12 @@ export function OrderDetailPage() {
               <Money amount={order.total} />
             </span>
           </div>
+          <p className="text-caption text-ink-muted">
+            {t('cartExtra.vatIncludedNotice', {
+              rate: vatRate,
+              amount: formatAmd(vatAmount),
+            })}
+          </p>
         </div>
       </div>
 
@@ -388,12 +443,20 @@ export function OrderDetailPage() {
                 : order.shipping.region}
               , {order.shipping.city}
             </p>
-            <p>{order.shipping.address}</p>
+            <p>{structuredAddress || order.shipping.address}</p>
+            {order.shipping.notes && (
+              <p className="text-caption">{order.shipping.notes}</p>
+            )}
             <p className="pt-1 font-medium text-ink">
               {shippingMethodObj
                 ? getLocalized(shippingMethodObj.label, lang)
                 : order.shipping.method}
             </p>
+            {order.shipping.eta && (
+              <p className="text-caption">
+                {t('checkoutExtra.etaLabel')}: {getLocalized(order.shipping.eta, lang)}
+              </p>
+            )}
           </div>
         </div>
 
@@ -406,6 +469,12 @@ export function OrderDetailPage() {
               {paymentMethodObj
                 ? getLocalized(paymentMethodObj.label, lang)
                 : order.payment}
+            </p>
+            <p className="text-caption">
+              {t('checkoutExtra.paymentStatusLabel')}:{' '}
+              <span className="font-medium text-ink">
+                {getLocalized(paymentStatusCfg.label, lang)}
+              </span>
             </p>
             {order.note && <p className="pt-1 text-caption">{order.note}</p>}
           </div>

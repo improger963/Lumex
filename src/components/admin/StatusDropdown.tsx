@@ -21,9 +21,11 @@ type StatusDropdownProps = {
 const ALL_STATUSES: OrderStatus[] = [
   'new',
   'confirmed',
+  'packed',
   'shipped',
   'delivered',
   'cancelled',
+  'returned',
 ];
 
 export function StatusDropdown({

@@ -38,7 +38,10 @@ const imageUrlOrDataSchema = z
   .string()
   .trim()
   .refine(
-    (val) => val.startsWith('data:image/') || /^https?:\/\/.+/.test(val),
+    (val) =>
+      val.startsWith('data:image/') ||
+      val.startsWith('/') ||
+      /^https?:\/\/.+/.test(val),
     { message: 'validation.urlInvalid' },
   );
 
@@ -85,6 +88,26 @@ export const productFormSchema = z
       .array(productSpecSchema)
       .min(1, { message: 'validation.minOneSpec' }),
     stock: z.number().int().min(0, { message: 'validation.stockNonNegative' }),
+    lowStockThreshold: z
+      .number()
+      .int()
+      .min(0, { message: 'validation.stockNonNegative' })
+      .optional(),
+    variants: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          label: localizedStringSchema,
+          priceDelta: z.number().finite().optional(),
+          stock: z
+            .number()
+            .int()
+            .min(0, { message: 'validation.stockNonNegative' })
+            .optional(),
+          skuSuffix: z.string().trim().optional(),
+        }),
+      )
+      .optional(),
     sku: z.string().trim().min(2, { message: 'validation.required' }),
     active: z.boolean(),
     seo: z
@@ -191,6 +214,8 @@ export const couponFormSchema = z
     type: z.enum(['percent', 'fixed']),
     value: z.number().positive({ message: 'validation.pricePositive' }),
     minSubtotal: z.number().min(0).optional(),
+    usageLimit: z.number().int().positive().optional(),
+    perUserLimit: z.number().int().positive().optional(),
     expiresAt: z.string().optional(),
     active: z.boolean(),
   })
@@ -236,6 +261,32 @@ export const settingsFormSchema = z.object({
     .number({ message: 'admin.products.pricing.invalidMarkup' })
     .min(0, { message: 'admin.products.pricing.invalidMarkup' })
     .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
+  shippingMethods: z
+    .array(
+      z.object({
+        id: z.enum(['yerevan_courier', 'regions_courier', 'pickup']),
+        enabled: z.boolean(),
+        cost: z.number().min(0, { message: 'validation.stockNonNegative' }),
+        freeAbove: z.number().positive().optional(),
+        eta: localizedStringSchema,
+      }),
+    )
+    .optional(),
+  enabledPaymentMethods: z
+    .array(
+      z.enum([
+        'cash_on_delivery',
+        'card_on_delivery',
+        'bank_transfer',
+        'idram',
+        'telcell',
+        'arca_online',
+      ]),
+    )
+    .optional(),
+  freeShippingThreshold: z.number().min(0).optional(),
+  defaultLowStockThreshold: z.number().int().min(0).max(100).optional(),
+  vatRate: z.number().min(0).max(50).optional(),
 });
 
 export const orderFormSchema = z
@@ -253,20 +304,46 @@ export const orderFormSchema = z
     shipping: z.object({
       region: z.string().min(1, { message: 'validation.required' }),
       city: z.string().trim().min(2, { message: 'validation.required' }),
+      street: z.string().trim().optional(),
+      building: z.string().trim().optional(),
+      apartment: z.string().trim().optional(),
       address: z.string().trim(),
-      method: z.enum(['courier', 'pickup']),
+      notes: z.string().trim().max(300).optional(),
+      method: z.enum([
+        'yerevan_courier',
+        'regions_courier',
+        'pickup',
+        'courier',
+      ]),
     }),
-    payment: z.enum(['cash_on_delivery', 'bank_transfer']),
+    payment: z.enum([
+      'cash_on_delivery',
+      'card_on_delivery',
+      'bank_transfer',
+      'idram',
+      'telcell',
+      'arca_online',
+    ]),
     couponCode: z.string().trim().optional(),
     note: z.string().trim().max(500).optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.shipping.method === 'courier' && data.shipping.address.length < 4) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['shipping', 'address'],
-        message: 'validation.required',
-      });
+    if (data.shipping.method !== 'pickup') {
+      const combined = [
+        data.shipping.street,
+        data.shipping.building,
+        data.shipping.address,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      if (combined.length < 4) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['shipping', 'address'],
+          message: 'validation.required',
+        });
+      }
     }
   });
 
@@ -306,6 +383,9 @@ export const addressSchema = z.object({
   phone: phoneSchema,
   region: z.string().min(1, { message: 'validation.required' }),
   city: z.string().trim().min(2, { message: 'validation.required' }),
+  street: z.string().trim().optional(),
+  building: z.string().trim().optional(),
+  apartment: z.string().trim().optional(),
   address: z.string().trim().min(4, { message: 'validation.required' }),
   isDefault: z.boolean(),
 });
@@ -321,6 +401,38 @@ export const changePasswordSchema = z
     message: 'auth.register.errors.passwordMismatch',
   });
 
+export const reviewFormSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().max(120).optional(),
+  comment: z.string().trim().min(5, { message: 'validation.required' }).max(1000),
+});
+
+export const callbackFormSchema = z.object({
+  name: z.string().trim().min(2, { message: 'validation.required' }),
+  phone: phoneSchema,
+  topic: z.string().trim().max(120).optional(),
+  message: z.string().trim().max(500).optional(),
+});
+
+export const backInStockSchema = z.object({
+  email: emailSchema,
+  phone: phoneSchema.optional().or(z.literal('')),
+});
+
+export const newsletterSchema = z.object({
+  email: emailSchema,
+});
+
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, { message: 'validation.required' }),
+});
+
+export const stockAdjustmentSchema = z.object({
+  delta: z.number().int().refine((v) => v !== 0, { message: 'validation.required' }),
+  reason: z.enum(['restock', 'damage', 'correction']),
+  note: z.string().trim().max(300).optional(),
+});
+
 export type ProductFormValues = z.infer<typeof productFormSchema>;
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 export type BrandFormValues = z.infer<typeof brandFormSchema>;
@@ -333,3 +445,9 @@ export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
 export type ProfileFormValues = z.infer<typeof profileSchema>;
 export type AddressFormValues = z.infer<typeof addressSchema>;
 export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
+export type ReviewFormValues = z.infer<typeof reviewFormSchema>;
+export type CallbackFormValues = z.infer<typeof callbackFormSchema>;
+export type BackInStockFormValues = z.infer<typeof backInStockSchema>;
+export type NewsletterFormValues = z.infer<typeof newsletterSchema>;
+export type DeleteAccountFormValues = z.infer<typeof deleteAccountSchema>;
+export type StockAdjustmentFormValues = z.infer<typeof stockAdjustmentSchema>;

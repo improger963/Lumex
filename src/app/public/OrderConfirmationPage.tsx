@@ -2,13 +2,20 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer, FileText } from 'lucide-react';
 import { api } from '../../services/apiClient';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
-import { ORDER_STATUSES, PAYMENT_METHODS, SHIPPING_METHODS, REGIONS } from '../../lib/constants';
+import {
+  ORDER_STATUSES,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+  SHIPPING_METHODS,
+  REGIONS,
+} from '../../lib/constants';
+import { computeIncludedVat } from '../../lib/pricing';
 import { scaleIn, useLumexVariants } from '../../lib/motion';
 import { phoneSchema } from '../../lib/validation';
-import { formatPhone, getLocalized } from '../../lib/utils';
+import { formatAmd, formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale, Order } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
@@ -144,9 +151,19 @@ export function OrderConfirmationPage() {
   if (!order) return null;
 
   const statusConfig = ORDER_STATUSES[order.status] || ORDER_STATUSES.new;
+  const paymentStatusCfg = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
   const shippingMethodObj = SHIPPING_METHODS.find((m) => m.id === order.shipping.method);
   const paymentMethodObj = PAYMENT_METHODS.find((p) => p.id === order.payment);
   const regionObj = regions.find((r) => r.id === order.shipping.region);
+  const vatRate = order.vatRate ?? settings?.vatRate ?? 20;
+  const vatAmount = order.vatAmount ?? computeIncludedVat(order.total, vatRate);
+  const structuredAddress = [
+    order.shipping.street,
+    order.shipping.building,
+    order.shipping.apartment,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 py-6">
@@ -178,9 +195,14 @@ export function OrderConfirmationPage() {
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-xs border border-alabaster-200 bg-alabaster-100 px-3.5 py-1 font-mono text-caption font-semibold uppercase tracking-[0.08em] text-ink">
-          <span className={`size-2 rounded-xs ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
-          <span>{getLocalized(statusConfig.label, lang)}</span>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-xs border border-alabaster-200 bg-alabaster-100 px-3.5 py-1 font-mono text-caption font-semibold uppercase tracking-[0.08em] text-ink">
+            <span className={`size-2 rounded-xs ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
+            <span>{getLocalized(statusConfig.label, lang)}</span>
+          </div>
+          <div className={`inline-flex items-center rounded-xs border px-3 py-1 font-mono text-caption font-semibold uppercase tracking-[0.08em] ${paymentStatusCfg.colorClass}`}>
+            {getLocalized(paymentStatusCfg.label, lang)}
+          </div>
         </div>
 
         {user && (
@@ -220,10 +242,18 @@ export function OrderConfirmationPage() {
                 {order.customer.name} ({formatPhone(order.customer.phone)})
               </p>
               <p>{regionObj ? getLocalized(regionObj.name, lang) : order.shipping.region}, {order.shipping.city}</p>
-              <p>{order.shipping.address}</p>
+              <p>{structuredAddress || order.shipping.address}</p>
+              {order.shipping.notes && (
+                <p className="text-caption text-ink-muted">{order.shipping.notes}</p>
+              )}
               <p className="pt-1 font-medium text-ink">
                 {shippingMethodObj ? getLocalized(shippingMethodObj.label, lang) : order.shipping.method}
               </p>
+              {order.shipping.eta && (
+                <p className="text-caption text-ink-muted">
+                  {t('checkoutExtra.etaLabel')}: {getLocalized(order.shipping.eta, lang)}
+                </p>
+              )}
             </div>
           </div>
 
@@ -234,6 +264,12 @@ export function OrderConfirmationPage() {
             <div className="space-y-1 text-small text-ink-muted">
               <p className="font-medium text-ink">
                 {paymentMethodObj ? getLocalized(paymentMethodObj.label, lang) : order.payment}
+              </p>
+              <p className="text-caption">
+                {t('checkoutExtra.paymentStatusLabel')}:{' '}
+                <span className="font-medium text-ink">
+                  {getLocalized(paymentStatusCfg.label, lang)}
+                </span>
               </p>
               {order.payment === 'bank_transfer' && (
                 <p className="text-caption text-ink-muted">
@@ -250,9 +286,17 @@ export function OrderConfirmationPage() {
           </h2>
           <div className="divide-y divide-alabaster-200">
             {order.items.map((item) => (
-              <div key={item.productId} className="flex items-center justify-between py-3 text-small">
+              <div
+                key={`${item.productId}::${item.variantId ?? ''}`}
+                className="flex items-center justify-between py-3 text-small"
+              >
                 <div>
                   <p className="font-medium text-ink">{getLocalized(item.name, lang)}</p>
+                  {item.variantLabel && (
+                    <p className="text-caption text-ink-muted">
+                      {getLocalized(item.variantLabel, lang)}
+                    </p>
+                  )}
                   <p className="text-caption text-ink-muted">x{item.qty} · <Money amount={item.price} /></p>
                 </div>
                 <Money amount={item.price * item.qty} className="font-mono font-semibold text-ink tabular-nums" />
@@ -281,10 +325,16 @@ export function OrderConfirmationPage() {
               <span>{t('checkout.summary.total')}</span>
               <span className="font-mono text-xl text-ink tabular-nums"><Money amount={order.total} /></span>
             </div>
+            <p className="text-caption text-ink-muted">
+              {t('cartExtra.vatIncludedNotice', {
+                rate: vatRate,
+                amount: formatAmd(vatAmount),
+              })}
+            </p>
           </div>
         </div>
 
-        <div className="no-print flex flex-col items-center justify-center gap-3 border-t border-alabaster-200 pt-6 sm:flex-row">
+        <div className="no-print flex flex-wrap items-center justify-center gap-3 border-t border-alabaster-200 pt-6">
           <Button
             type="button"
             variant="secondary"
@@ -292,6 +342,18 @@ export function OrderConfirmationPage() {
           >
             <Printer className="size-4" strokeWidth={1.5} />
             <span>{t('admin.orders.detail.print')}</span>
+          </Button>
+          <Button
+            variant="secondary"
+            nativeButton={false}
+            render={
+              <Link
+                to={`/invoice/${order.id}?phone=${encodeURIComponent(order.customer.phone)}`}
+              />
+            }
+          >
+            <FileText className="size-4" strokeWidth={1.5} />
+            <span>{t('checkoutExtra.invoicePrint')}</span>
           </Button>
           <Button
             variant="secondary"

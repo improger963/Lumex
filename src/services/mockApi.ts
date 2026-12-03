@@ -1,6 +1,8 @@
 import {
+  calculateShippingCost,
   computeCouponDiscount,
   computeDiscountedPrice,
+  computeIncludedVat,
   computeMargin,
   computeMarkupFromPrice,
   computeRawDiscountedPrice,
@@ -8,10 +10,28 @@ import {
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
+import { scoreProductRelevance } from '../lib/search';
 import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
 import { getDb } from './db';
+import {
+  buildStockMovementEntry,
+  CANCEL_WINDOW_MS,
+  isOrderOwnedByUser,
+  normalizeArmenianPhone,
+  normalizePhoneDigits,
+  paginate,
+  recordAuditLog,
+  requireAuthorizedSession,
+  requireSession,
+  SESSION_TTL_MS,
+  simulateNetwork,
+  sleep,
+  stripPassword,
+  toAdminProduct,
+  toPublicProduct,
+} from './mockApiCore';
 import {
   ApiError,
   type Address,
@@ -20,6 +40,7 @@ import {
   type AdminOrdersParams,
   type AdminProduct,
   type AdminStats,
+  type AdminStatsPeriod,
   type AdminUsersParams,
   type AuthResponse,
   type Brand,
@@ -38,6 +59,7 @@ import {
   type Product,
   type ProductDiscount,
   type ProductPayload,
+  type PromoRule,
   type PublicProduct,
   type RegisterPayload,
   type Session,
@@ -48,160 +70,14 @@ import {
   type UserRole,
 } from './types';
 
-const RANDOM_ERROR_RATE =
-  import.meta.env.DEV && import.meta.env.VITE_MOCK_ERRORS === 'true' ? 0.05 : 0;
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const CANCEL_WINDOW_MS = 60 * 60 * 1000;
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function simulateNetwork(allowError = true): Promise<void> {
-  const { ensureSeeded } = await import('./seed');
-  await ensureSeeded();
-  const delay = 200 + Math.floor(Math.random() * 201); // 200–400ms
-  await sleep(delay);
-  if (allowError && Math.random() < RANDOM_ERROR_RATE) {
-    throw new ApiError(
-      503,
-      'TRANSIENT_ERROR',
-      'Temporary network error. Please retry.',
-    );
-  }
-}
-
-function stripPassword(user: StoredUser): User {
-  const {
-    passwordHash: _hashIgnored,
-    passwordSalt: _saltIgnored,
-    ...safeUser
-  } = user;
-  return safeUser;
-}
-
-function toPublicProduct(
-  product: Product,
-  nowMs = Date.now(),
-): PublicProduct {
-  const resolved = resolveProductPricing(product, nowMs);
-  const {
-    cost: _costIgnored,
-    markupPercent: _markupIgnored,
-    internalCode: _internalCodeIgnored,
-    discountStatus: _statusIgnored,
-    discountPercent: _percentIgnored,
-    ...rest
-  } = resolved;
-  const safe = { ...rest } as PublicProduct & {
-    margin?: unknown;
-    marginPercent?: unknown;
-    internalCode?: unknown;
-  };
-  delete safe.margin;
-  delete safe.marginPercent;
-  delete safe.internalCode;
-  return safe;
-}
-
-function toAdminProduct(
-  product: Product,
-  nowMs = Date.now(),
-): AdminProduct {
-  const resolved = resolveProductPricing(product, nowMs);
-  const { margin, marginPercent } = computeMargin(resolved.price, resolved.cost);
-  return {
-    ...resolved,
-    margin,
-    marginPercent,
-  };
-}
-
-function normalizePhoneDigits(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('0') && digits.length === 9) {
-    return `374${digits.slice(1)}`;
-  }
-  return digits;
-}
-
-function normalizeArmenianPhone(phone: string): string {
-  const digits = normalizePhoneDigits(phone);
-  return digits.startsWith('374') ? `+${digits}` : phone.trim();
-}
-
-function isOrderOwnedByUser(order: Order, user: StoredUser | User): boolean {
-  if (order.userId) {
-    return order.userId === user.id;
-  }
-  return (
-    normalizePhoneDigits(order.customer.phone) ===
-    normalizePhoneDigits(user.phone)
-  );
-}
-
-async function requireSession() {
-  const { token } = useAuthStore.getState();
-  if (!token) {
-    throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
-  }
-  const db = await getDb();
-  const session = await db.get('sessions', token);
-  if (!session) {
-    useAuthStore.getState().logout();
-    throw new ApiError(401, 'UNAUTHORIZED', 'Session expired or invalid');
-  }
-  if (new Date(session.expiresAt).getTime() <= Date.now()) {
-    await db.delete('sessions', token);
-    useAuthStore.getState().logout();
-    throw new ApiError(401, 'UNAUTHORIZED', 'Session expired');
-  }
-  const user = await db.get('users', session.userId);
-  if (!user) {
-    await db.delete('sessions', token);
-    useAuthStore.getState().logout();
-    throw new ApiError(401, 'UNAUTHORIZED', 'Account not found');
-  }
-  if (user.blocked) {
-    await db.delete('sessions', token);
-    useAuthStore.getState().logout();
-    throw new ApiError(403, 'USER_BLOCKED', 'Account is blocked');
-  }
-  const authStore = useAuthStore.getState();
-  if (authStore.role !== user.role) {
-    authStore.setAuth(stripPassword(user), session.token);
-  }
-  return { db, user, session };
-}
-
-async function requireAuthorizedSession(allowed: UserRole[]) {
-  const ctx = await requireSession();
-  if (!allowed.includes(ctx.user.role)) {
-    throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions');
-  }
-  return ctx;
-}
-
-function paginate<T>(items: T[], page = 1, pageSize = 20): Paginated<T> {
-  const safePageSize = Math.max(1, Math.min(1000, pageSize));
-  const total = items.length;
-  const totalPages = Math.max(1, Math.ceil(total / safePageSize));
-  const safePage = Math.max(1, Math.min(totalPages, page));
-  const start = (safePage - 1) * safePageSize;
-  return {
-    items: items.slice(start, start + safePageSize),
-    total,
-    page: safePage,
-    pageSize: safePageSize,
-    totalPages,
-  };
-}
-
 function filterAndSortProducts(
   all: Product[],
   params: GetProductsParams = {},
   nowMs = Date.now(),
   allowInternalCodeSearch = false,
+  promoRules: PromoRule[] = [],
+  brandsById?: Map<string, Brand>,
+  categoriesById?: Map<string, Category>,
 ): Product[] {
   const {
     q,
@@ -209,6 +85,7 @@ function filterAndSortProducts(
     categoryIds,
     brandId,
     brandIds,
+    specKeys,
     minPrice,
     maxPrice,
     inStock,
@@ -221,7 +98,10 @@ function filterAndSortProducts(
 
   const query = q?.trim().toLowerCase();
 
-  const resolvedAll = all.map((p) => resolveProductPricing(p, nowMs));
+  const resolvedAll = all.map((p) =>
+    resolveProductPricing(p, nowMs, promoRules),
+  );
+  const relevanceById = new Map<string, number>();
 
   const filtered = resolvedAll.filter((p) => {
     if (activeOnly && !p.active) return false;
@@ -235,6 +115,14 @@ function filterAndSortProducts(
     if (brandIds && brandIds.length > 0 && !brandIds.includes(p.brandId)) {
       return false;
     }
+    if (specKeys && specKeys.length > 0) {
+      const prodSpecs = p.specs.map(
+        (s) => `${s.key.hy}::${s.value.hy}`,
+      );
+      if (!specKeys.some((sk) => prodSpecs.includes(sk))) {
+        return false;
+      }
+    }
     if (inStock && p.stock <= 0) return false;
     if (
       discounted &&
@@ -247,7 +135,7 @@ function filterAndSortProducts(
       return false;
     }
     if (stock === 'out' && p.stock !== 0) return false;
-    if (stock === 'low' && p.stock > 3) return false;
+    if (stock === 'low' && p.stock > (p.lowStockThreshold ?? 3)) return false;
     if (typeof minPrice === 'number' && p.price < minPrice) return false;
     if (typeof maxPrice === 'number' && p.price > maxPrice) return false;
     if (query) {
@@ -257,23 +145,22 @@ function filterAndSortProducts(
         codeDigits.length > 0 &&
         /^\d+$/.test(codeDigits) &&
         String(p.internalCode ?? '').startsWith(codeDigits);
-      const hay = [
-        p.id,
-        p.name.hy,
-        p.name.ru,
-        p.description.hy,
-        p.description.ru,
-        p.sku,
-        p.slug,
-      ]
-        .join(' ')
-        .toLowerCase();
-      if (!matchesInternalCode && !hay.includes(query)) return false;
+      const score = scoreProductRelevance(p, query, {
+        brandName: brandsById?.get(p.brandId)?.name,
+        categoryName: categoriesById?.get(p.categoryId)?.name,
+      });
+      if (!matchesInternalCode && score <= 0) return false;
+      relevanceById.set(p.id, matchesInternalCode ? 150 : score);
     }
     return true;
   });
 
   filtered.sort((a, b) => {
+    if (sort === 'relevance' && query) {
+      const sa = relevanceById.get(a.id) ?? 0;
+      const sb = relevanceById.get(b.id) ?? 0;
+      if (sb !== sa) return sb - sa;
+    }
     switch (sort) {
       case 'featured': {
         const aDisc = a.discountStatus === 'active' ? a.discountPercent : 0;
@@ -320,7 +207,14 @@ export async function getProducts(
 ): Promise<Paginated<PublicProduct>> {
   await simulateNetwork();
   const db = await getDb();
-  const all = await db.getAll('products');
+  const [all, promoRules, brands, categories] = await Promise.all([
+    db.getAll('products'),
+    db.getAll('promoRules'),
+    db.getAll('brands'),
+    db.getAll('categories'),
+  ]);
+  const brandsById = new Map(brands.map((b) => [b.id, b]));
+  const catsById = new Map(categories.map((c) => [c.id, c]));
   const nowMs = Date.now();
   const filtered = filterAndSortProducts(
     all,
@@ -329,9 +223,13 @@ export async function getProducts(
       activeOnly: params.activeOnly ?? true,
     },
     nowMs,
+    false,
+    promoRules,
+    brandsById,
+    catsById,
   );
   return paginate(
-    filtered.map((p) => toPublicProduct(p, nowMs)),
+    filtered.map((p) => toPublicProduct(p, nowMs, promoRules)),
     params.page ?? 1,
     params.pageSize ?? 24,
   );
@@ -340,11 +238,14 @@ export async function getProducts(
 export async function getProduct(slug: string): Promise<PublicProduct> {
   await simulateNetwork();
   const db = await getDb();
-  const product = await db.getFromIndex('products', 'by-slug', slug);
+  const [product, promoRules] = await Promise.all([
+    db.getFromIndex('products', 'by-slug', slug),
+    db.getAll('promoRules'),
+  ]);
   if (!product) {
     throw new ApiError(404, 'NOT_FOUND', `Product "${slug}" not found`);
   }
-  return toPublicProduct(product);
+  return toPublicProduct(product, Date.now(), promoRules);
 }
 
 export async function getProductsByIds(
@@ -356,10 +257,13 @@ export async function getProductsByIds(
   if (uniqueIds.length === 0) return [];
   const db = await getDb();
   const nowMs = Date.now();
-  const rows = await Promise.all(uniqueIds.map((id) => db.get('products', id)));
+  const [rows, promoRules] = await Promise.all([
+    Promise.all(uniqueIds.map((id) => db.get('products', id))),
+    db.getAll('promoRules'),
+  ]);
   return rows
     .filter((p): p is Product => Boolean(p) && (!activeOnly || Boolean(p?.active)))
-    .map((p) => toPublicProduct(p, nowMs));
+    .map((p) => toPublicProduct(p, nowMs, promoRules));
 }
 
 export async function getCategories(): Promise<Category[]> {
@@ -381,18 +285,24 @@ export async function getRelatedProducts(
 ): Promise<PublicProduct[]> {
   await simulateNetwork();
   const db = await getDb();
-  const target = await db.get('products', productId);
+  const [target, all, promoRules] = await Promise.all([
+    db.get('products', productId),
+    db.getAll('products'),
+    db.getAll('promoRules'),
+  ]);
   if (!target) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
-  const all = await db.getAll('products');
+  const nowMs = Date.now();
   const candidates = all.filter(
     (p) => p.active && p.id !== productId && p.categoryId === target.categoryId,
   );
   const fallback = all.filter(
     (p) => p.active && p.id !== productId && p.categoryId !== target.categoryId,
   );
-  return [...candidates, ...fallback].slice(0, limit).map(toPublicProduct);
+  return [...candidates, ...fallback]
+    .slice(0, limit)
+    .map((p) => toPublicProduct(p, nowMs, promoRules));
 }
 
 // ---------------- PUBLIC ORDERS ----------------
@@ -400,6 +310,7 @@ export async function getRelatedProducts(
 export async function validateCoupon(
   code: string,
   subtotal: number,
+  customerPhone?: string,
 ): Promise<{
   valid: boolean;
   type?: 'percent' | 'fixed';
@@ -407,7 +318,12 @@ export async function validateCoupon(
   discount?: number;
   minSubtotal?: number;
   expiresAt?: string;
-  reason?: 'invalid' | 'expired' | 'min_subtotal';
+  reason?:
+    | 'invalid'
+    | 'expired'
+    | 'min_subtotal'
+    | 'usage_limit'
+    | 'per_user_limit';
 }> {
   await simulateNetwork();
   const db = await getDb();
@@ -416,7 +332,26 @@ export async function validateCoupon(
   if (!coupon || !coupon.active) {
     return { valid: false, reason: 'invalid' };
   }
-  const evalResult = computeCouponDiscount(coupon, subtotal);
+  const activeUserId = useAuthStore.getState().user?.id;
+  let userUsedCount = 0;
+  if (coupon.perUserLimit && coupon.perUserLimit > 0) {
+    const orders = await db.getAll('orders');
+    const phoneDigits = customerPhone ? normalizePhoneDigits(customerPhone) : '';
+    userUsedCount = orders.filter(
+      (o) =>
+        o.status !== 'cancelled' &&
+        o.status !== 'returned' &&
+        o.couponCode?.toUpperCase() === cleanCode &&
+        ((activeUserId && o.userId === activeUserId) ||
+          (phoneDigits.length > 0 &&
+            normalizePhoneDigits(o.customer.phone) === phoneDigits)),
+    ).length;
+  }
+
+  const evalResult = computeCouponDiscount(
+    { ...coupon, userUsedCount },
+    subtotal,
+  );
   if (!evalResult.valid) {
     return {
       valid: false,
@@ -444,31 +379,49 @@ export async function createOrder(
     throw new ApiError(400, 'EMPTY_ORDER', 'Order must contain at least 1 item');
   }
 
-  const aggregatedQtyByProduct = new Map<string, number>();
+  const aggregatedByKey = new Map<
+    string,
+    { productId: string; variantId?: string; qty: number }
+  >();
+  const aggregatedProductTotalQty = new Map<string, number>();
+
   for (const reqItem of payload.items) {
     if (!Number.isFinite(reqItem.qty) || reqItem.qty <= 0) {
       throw new ApiError(400, 'INVALID_QTY', 'Quantity must be positive');
     }
     const qty = Math.floor(reqItem.qty);
-    aggregatedQtyByProduct.set(
+    const key = `${reqItem.productId}::${reqItem.variantId ?? ''}`;
+    const prev = aggregatedByKey.get(key);
+    aggregatedByKey.set(key, {
+      productId: reqItem.productId,
+      variantId: reqItem.variantId,
+      qty: (prev?.qty ?? 0) + qty,
+    });
+    aggregatedProductTotalQty.set(
       reqItem.productId,
-      (aggregatedQtyByProduct.get(reqItem.productId) ?? 0) + qty,
+      (aggregatedProductTotalQty.get(reqItem.productId) ?? 0) + qty,
     );
   }
 
   const db = await getDb();
-  const settings = await getOrInitSettings();
+  const [settings, promoRules] = await Promise.all([
+    getOrInitSettings(),
+    db.getAll('promoRules'),
+  ]);
   const tx = db.transaction(
-    ['orders', 'products', 'coupons', 'meta'],
+    ['orders', 'products', 'coupons', 'meta', 'stockMovements'],
     'readwrite',
   );
   const productsStore = tx.objectStore('products');
   const metaStore = tx.objectStore('meta');
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
 
+  const loadedProducts = new Map<string, Product>();
   const resolvedItems: OrderItem[] = [];
   const productsToUpdate: Product[] = [];
 
-  for (const [productId, totalQty] of aggregatedQtyByProduct.entries()) {
+  for (const [productId, totalQty] of aggregatedProductTotalQty.entries()) {
     const product = await productsStore.get(productId);
     if (!product || !product.active) {
       throw new ApiError(
@@ -485,17 +438,29 @@ export async function createOrder(
         { productId: product.id, available: product.stock },
       );
     }
-    // Always recompute discount-aware price from stored product
-    const resolvedProduct = resolveProductPricing(product);
-    resolvedItems.push({
-      productId: product.id,
-      name: product.name,
-      price: resolvedProduct.price,
-      qty: totalQty,
-    });
+    loadedProducts.set(productId, product);
     productsToUpdate.push({
       ...product,
       stock: product.stock - totalQty,
+    });
+  }
+
+  for (const line of aggregatedByKey.values()) {
+    const product = loadedProducts.get(line.productId)!;
+    const resolvedProduct = resolveProductPricing(product, nowMs, promoRules);
+    const variant = line.variantId
+      ? product.variants?.find((v) => v.id === line.variantId)
+      : undefined;
+    const unitPrice = Math.max(
+      10,
+      resolvedProduct.price + (variant?.priceDelta ?? 0),
+    );
+    resolvedItems.push({
+      productId: product.id,
+      ...(variant ? { variantId: variant.id, variantLabel: variant.label } : {}),
+      name: product.name,
+      price: unitPrice,
+      qty: line.qty,
     });
   }
 
@@ -504,33 +469,56 @@ export async function createOrder(
     0,
   );
 
-  const regionObj = settings.regions.find((r) => r.id === payload.shipping.region);
-  const shippingCost =
-    payload.shipping.method === 'pickup'
-      ? 0
-      : !regionObj
-        ? 2500
-        : regionObj.freeAbove && subtotal >= regionObj.freeAbove
-          ? 0
-          : regionObj.shippingCost;
+  const { cost: shippingCost } = calculateShippingCost({
+    method: payload.shipping.method,
+    regionId: payload.shipping.region,
+    subtotal,
+    settings,
+  });
 
+  const activeUserId = payload.userId || useAuthStore.getState().user?.id;
   let discount = 0;
   let appliedCoupon: string | undefined;
   let couponRejected = false;
+  let couponToIncrement: Coupon | null = null;
 
   if (payload.couponCode?.trim()) {
     const code = payload.couponCode.trim().toUpperCase();
     const coupon = await tx.objectStore('coupons').index('by-code').get(code);
-    const couponEval = computeCouponDiscount(coupon, subtotal);
+    let userUsedCount = 0;
+    if (coupon?.perUserLimit && coupon.perUserLimit > 0) {
+      const allOrders = await tx.objectStore('orders').getAll();
+      const phoneDigits = normalizePhoneDigits(payload.customer.phone);
+      userUsedCount = allOrders.filter(
+        (o) =>
+          o.status !== 'cancelled' &&
+          o.status !== 'returned' &&
+          o.couponCode?.toUpperCase() === code &&
+          ((activeUserId && o.userId === activeUserId) ||
+            normalizePhoneDigits(o.customer.phone) === phoneDigits),
+      ).length;
+    }
+    const couponEval = computeCouponDiscount(
+      coupon ? { ...coupon, userUsedCount } : null,
+      subtotal,
+      nowMs,
+    );
     if (coupon && couponEval.valid) {
       discount = couponEval.discount;
       appliedCoupon = code;
+      couponToIncrement = {
+        ...coupon,
+        usedCount: (coupon.usedCount ?? 0) + 1,
+      };
     } else {
       couponRejected = true;
     }
   }
 
   const total = Math.max(0, subtotal - discount + shippingCost);
+  const vatRate = settings.vatRate ?? 20;
+  const vatAmount = computeIncludedVat(total, vatRate);
+
   const [existingOrderKeys, nextOrderMeta] = await Promise.all([
     tx.objectStore('orders').getAllKeys(),
     metaStore.get('nextOrderNumber'),
@@ -553,7 +541,9 @@ export async function createOrder(
   const assignedOrderNum = Math.max(metaNextOrderNum, maxOrderNum + 1);
   const orderId = `ORD-${assignedOrderNum}`;
 
-  const activeUserId = payload.userId || useAuthStore.getState().user?.id;
+  const shippingMethodCfg = settings.shippingMethods?.find(
+    (m) => m.id === payload.shipping.method,
+  );
 
   const order: Order = {
     id: orderId,
@@ -567,18 +557,34 @@ export async function createOrder(
     shipping: {
       region: payload.shipping.region,
       city: payload.shipping.city.trim(),
+      street: payload.shipping.street?.trim() || undefined,
+      building: payload.shipping.building?.trim() || undefined,
+      apartment: payload.shipping.apartment?.trim() || undefined,
       address: payload.shipping.address.trim(),
+      notes: payload.shipping.notes?.trim() || undefined,
       method: payload.shipping.method,
       cost: shippingCost,
+      ...(shippingMethodCfg?.eta ? { eta: shippingMethodCfg.eta } : {}),
     },
     payment: payload.payment,
+    paymentStatus: 'unpaid',
     subtotal,
     discount,
     total,
+    vatRate,
+    vatAmount,
     couponCode: appliedCoupon,
     couponRejected: couponRejected || undefined,
     status: 'new',
-    createdAt: new Date().toISOString(),
+    statusHistory: [
+      {
+        status: 'new',
+        changedAt: nowIso,
+        changedBy: payload.customer.name.trim(),
+        changedByRole: 'customer',
+      },
+    ],
+    createdAt: nowIso,
     note: payload.note?.trim() || undefined,
   };
 
@@ -587,8 +593,24 @@ export async function createOrder(
     key: 'nextOrderNumber',
     value: assignedOrderNum + 1,
   });
+  if (couponToIncrement) {
+    await tx.objectStore('coupons').put(couponToIncrement);
+  }
   for (const updatedProduct of productsToUpdate) {
+    const prevProduct = loadedProducts.get(updatedProduct.id)!;
+    const dec = prevProduct.stock - updatedProduct.stock;
     await productsStore.put(updatedProduct);
+    await tx.objectStore('stockMovements').put(
+      buildStockMovementEntry({
+        product: prevProduct,
+        delta: -dec,
+        previousStock: prevProduct.stock,
+        nextStock: updatedProduct.stock,
+        reason: 'order',
+        refOrderId: orderId,
+        createdAt: nowIso,
+      }),
+    );
   }
   await tx.done;
 
@@ -641,16 +663,66 @@ async function createSessionForUser(userId: string): Promise<Session> {
   return session;
 }
 
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCK_MS = 60 * 1000;
+const LOGIN_ATTEMPT_KEY = 'lumex_login_attempts';
+const memoryLoginAttempts: Record<string, { count: number; lockedUntil: number }> = {};
+
+function readLoginAttempts(): Record<string, { count: number; lockedUntil: number }> {
+  if (typeof window === 'undefined') return memoryLoginAttempts;
+  try {
+    const raw = window.localStorage.getItem(LOGIN_ATTEMPT_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, { count: number; lockedUntil: number }>) : {};
+  } catch {
+    return memoryLoginAttempts;
+  }
+}
+
+function writeLoginAttempts(map: Record<string, { count: number; lockedUntil: number }>) {
+  Object.assign(memoryLoginAttempts, map);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(LOGIN_ATTEMPT_KEY, JSON.stringify(map));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+}
+
 export async function login(
   email: string,
   password: string,
 ): Promise<AuthResponse> {
   await simulateNetwork(false);
-  const db = await getDb();
   const normalizedEmail = email.trim().toLowerCase();
+  const attemptsMap = readLoginAttempts();
+  const attempt = attemptsMap[normalizedEmail];
+  const now = Date.now();
+  if (attempt && attempt.lockedUntil > now) {
+    const retryAfterSeconds = Math.ceil((attempt.lockedUntil - now) / 1000);
+    throw new ApiError(
+      429,
+      'RATE_LIMITED',
+      `Too many login attempts. Try again in ${retryAfterSeconds}s`,
+      { retryAfterSeconds },
+    );
+  }
+
+  const db = await getDb();
   const user = await db.getFromIndex('users', 'by-email', normalizedEmail);
 
+  const recordFailure = () => {
+    const prevCount = attempt && attempt.lockedUntil <= now ? attempt.count : 0;
+    const nextCount = prevCount + 1;
+    attemptsMap[normalizedEmail] = {
+      count: nextCount,
+      lockedUntil: nextCount >= MAX_LOGIN_ATTEMPTS ? Date.now() + LOGIN_LOCK_MS : 0,
+    };
+    writeLoginAttempts(attemptsMap);
+  };
+
   if (!user) {
+    recordFailure();
     await sleep(300);
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
@@ -659,6 +731,7 @@ export async function login(
   const isValid = timingSafeEqual(computedHash, user.passwordHash ?? '');
 
   if (!isValid) {
+    recordFailure();
     await sleep(300);
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
@@ -666,6 +739,9 @@ export async function login(
   if (user.blocked) {
     throw new ApiError(403, 'USER_BLOCKED', 'Account is blocked');
   }
+
+  delete attemptsMap[normalizedEmail];
+  writeLoginAttempts(attemptsMap);
 
   const session = await createSessionForUser(user.id);
   const safeUser = stripPassword(user);
@@ -879,20 +955,45 @@ export async function cancelMyOrder(id: string): Promise<Order> {
     );
   }
 
+  const nowIso = new Date().toISOString();
   const updatedOrder: Order = {
     ...order,
     status: 'cancelled',
+    paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
+    statusHistory: [
+      ...(order.statusHistory ?? []),
+      {
+        status: 'cancelled',
+        changedAt: nowIso,
+        changedBy: user.name,
+        changedByRole: 'customer',
+      },
+    ],
   };
 
-  const tx = db.transaction(['orders', 'products'], 'readwrite');
+  const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   await tx.objectStore('orders').put(updatedOrder);
   for (const item of order.items) {
     const product = await tx.objectStore('products').get(item.productId);
     if (product) {
+      const nextStock = product.stock + item.qty;
       await tx.objectStore('products').put({
         ...product,
-        stock: product.stock + item.qty,
+        stock: nextStock,
       });
+      await tx.objectStore('stockMovements').put(
+        buildStockMovementEntry({
+          product,
+          delta: item.qty,
+          previousStock: product.stock,
+          nextStock,
+          reason: 'cancel_restore',
+          refOrderId: order.id,
+          actorId: user.id,
+          actorName: user.name,
+          createdAt: nowIso,
+        }),
+      );
     }
   }
   await tx.done;
@@ -1065,7 +1166,7 @@ export async function adminUpdateSettings(
   payload: StoreSettings,
 ): Promise<StoreSettings> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin']);
+  const { db, user } = await requireAuthorizedSession(['admin']);
   if (
     payload.defaultMarkupPercent !== undefined &&
     (!Number.isFinite(payload.defaultMarkupPercent) ||
@@ -1078,24 +1179,43 @@ export async function adminUpdateSettings(
       'Default markup must be between 0 and 500',
     );
   }
-  const db = await getDb();
+  const previous = await getOrInitSettings();
   const next: StoreSettings = {
     ...payload,
     defaultMarkupPercent: payload.defaultMarkupPercent ?? 50,
     updatedAt: new Date().toISOString(),
   };
   await db.put('settings', { id: 'default', ...next });
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'update_settings',
+    entityType: 'settings',
+    entityId: 'default',
+    summary: `Updated store settings`,
+    before: {
+      defaultMarkupPercent: previous.defaultMarkupPercent,
+      vatRate: previous.vatRate,
+      freeShippingThreshold: previous.freeShippingThreshold,
+    },
+    after: {
+      defaultMarkupPercent: next.defaultMarkupPercent,
+      vatRate: next.vatRate,
+      freeShippingThreshold: next.freeShippingThreshold,
+    },
+  });
   return next;
 }
 
 // ---------------- ADMIN ----------------
 
 const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  new: ['confirmed', 'cancelled'],
-  confirmed: ['shipped', 'cancelled'],
-  shipped: ['delivered', 'cancelled'],
-  delivered: [],
+  new: ['confirmed', 'packed', 'cancelled'],
+  confirmed: ['packed', 'shipped', 'cancelled'],
+  packed: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled', 'returned'],
+  delivered: ['returned'],
   cancelled: [],
+  returned: [],
 };
 
 export async function adminGetProducts(
@@ -1104,7 +1224,10 @@ export async function adminGetProducts(
   await simulateNetwork(false);
   await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
-  const all = await db.getAll('products');
+  const [all, promoRules] = await Promise.all([
+    db.getAll('products'),
+    db.getAll('promoRules'),
+  ]);
   const nowMs = Date.now();
   const filtered = filterAndSortProducts(
     all,
@@ -1114,9 +1237,10 @@ export async function adminGetProducts(
     },
     nowMs,
     true,
+    promoRules,
   );
   return paginate(
-    filtered.map((p) => toAdminProduct(p, nowMs)),
+    filtered.map((p) => toAdminProduct(p, nowMs, promoRules)),
     params.page ?? 1,
     params.pageSize ?? 20,
   );
@@ -1126,11 +1250,14 @@ export async function adminGetProduct(id: string): Promise<AdminProduct> {
   await simulateNetwork(false);
   await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
-  const product = await db.get('products', id);
+  const [product, promoRules] = await Promise.all([
+    db.get('products', id),
+    db.getAll('promoRules'),
+  ]);
   if (!product) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
-  return toAdminProduct(product);
+  return toAdminProduct(product, Date.now(), promoRules);
 }
 
 function normalizeAndValidateDiscount(
@@ -1209,7 +1336,7 @@ export async function adminCreateProduct(
   payload: ProductPayload,
 ): Promise<AdminProduct> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
+  const { user } = await requireAuthorizedSession(['admin', 'manager']);
 
   if (
     'cost' in payload &&
@@ -1382,7 +1509,16 @@ export async function adminCreateProduct(
   }
 
   await tx.done;
-  return toAdminProduct(product);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'create_product',
+    entityType: 'product',
+    entityId: product.id,
+    summary: `Created product ${product.sku} (#${product.internalCode})`,
+    after: { sku: product.sku, price: product.price, stock: product.stock },
+  });
+  const promoRules = await db.getAll('promoRules');
+  return toAdminProduct(product, Date.now(), promoRules);
 }
 
 export async function adminUpdateProduct(
@@ -1390,8 +1526,7 @@ export async function adminUpdateProduct(
   payload: Partial<ProductPayload>,
 ): Promise<AdminProduct> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('products', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
@@ -1532,31 +1667,57 @@ export async function adminUpdateProduct(
   }
 
   await db.put('products', updated);
-  return toAdminProduct(updated);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'update_product',
+    entityType: 'product',
+    entityId: id,
+    summary: `Updated product ${updated.sku}`,
+    before: { price: existing.price, stock: existing.stock, active: existing.active },
+    after: { price: updated.price, stock: updated.stock, active: updated.active },
+  });
+  const promoRules = await db.getAll('promoRules');
+  return toAdminProduct(updated, Date.now(), promoRules);
 }
 
 export async function adminDeleteProduct(id: string): Promise<void> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('products', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
   await db.delete('products', id);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'delete_product',
+    entityType: 'product',
+    entityId: id,
+    summary: `Deleted product ${existing.sku}`,
+    before: { sku: existing.sku, name: existing.name.hy },
+  });
 }
 
 export async function adminToggleProduct(id: string): Promise<AdminProduct> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('products', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
   const updated: Product = { ...existing, active: !existing.active };
   await db.put('products', updated);
-  return toAdminProduct(updated);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'toggle_product',
+    entityType: 'product',
+    entityId: id,
+    summary: `Toggled ${existing.sku} active -> ${updated.active}`,
+    before: { active: existing.active },
+    after: { active: updated.active },
+  });
+  const promoRules = await db.getAll('promoRules');
+  return toAdminProduct(updated, Date.now(), promoRules);
 }
 
 export async function adminBulkToggleProducts(
@@ -1564,19 +1725,27 @@ export async function adminBulkToggleProducts(
   active: boolean,
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const promoRules = await db.getAll('promoRules');
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
+  const nowMs = Date.now();
   for (const id of ids) {
     const prod = await tx.store.get(id);
     if (prod) {
       const next = { ...prod, active };
       await tx.store.put(next);
-      updated.push(toAdminProduct(next));
+      updated.push(toAdminProduct(next, nowMs, promoRules));
     }
   }
   await tx.done;
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'bulk_toggle_products',
+    entityType: 'product',
+    entityId: ids.join(','),
+    summary: `Bulk set active=${active} for ${updated.length} products`,
+  });
   return updated;
 }
 
@@ -1585,7 +1754,7 @@ export async function adminBulkUpdateMarkup(
   markupPercent: number,
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
 
   if (
     typeof markupPercent !== 'number' ||
@@ -1600,9 +1769,10 @@ export async function adminBulkUpdateMarkup(
     );
   }
 
-  const db = await getDb();
+  const promoRules = await db.getAll('promoRules');
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
+  const nowMs = Date.now();
   for (const id of ids) {
     const prod = await tx.store.get(id);
     if (prod) {
@@ -1638,22 +1808,35 @@ export async function adminBulkUpdateMarkup(
       }
 
       await tx.store.put(next);
-      updated.push(toAdminProduct(next));
+      updated.push(toAdminProduct(next, nowMs, promoRules));
     }
   }
   await tx.done;
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'bulk_update_markup',
+    entityType: 'product',
+    entityId: ids.join(','),
+    summary: `Bulk set markup=${markupPercent}% for ${updated.length} products`,
+  });
   return updated;
 }
 
 export async function adminBulkDeleteProducts(ids: string[]): Promise<void> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const tx = db.transaction('products', 'readwrite');
   for (const id of ids) {
     await tx.store.delete(id);
   }
   await tx.done;
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'bulk_delete_products',
+    entityType: 'product',
+    entityId: ids.join(','),
+    summary: `Bulk deleted ${ids.length} products`,
+  });
 }
 
 // ---------------- ADMIN DISCOUNTS ----------------
@@ -1738,8 +1921,7 @@ export async function adminBulkToggleDiscount(
   active: boolean,
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
   const nowMs = Date.now();
@@ -1768,6 +1950,13 @@ export async function adminBulkToggleDiscount(
   }
 
   await tx.done;
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'bulk_toggle_discount',
+    entityType: 'product',
+    entityId: ids.join(','),
+    summary: `Bulk set discount active=${active} for ${updated.length} products`,
+  });
   return updated;
 }
 
@@ -1775,8 +1964,7 @@ export async function adminBulkDeleteDiscount(
   ids: string[],
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
 
@@ -1798,6 +1986,13 @@ export async function adminBulkDeleteDiscount(
   }
 
   await tx.done;
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'bulk_delete_discount',
+    entityType: 'product',
+    entityId: ids.join(','),
+    summary: `Bulk removed discount for ${updated.length} products`,
+  });
   return updated;
 }
 
@@ -1821,8 +2016,7 @@ export async function adminCreateCategory(
   payload: CategoryPayload,
 ): Promise<Category> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const cleanSlug = payload.slug.trim().toLowerCase();
   const existing = await db.getFromIndex('categories', 'by-slug', cleanSlug);
   if (existing) {
@@ -1848,6 +2042,13 @@ export async function adminCreateCategory(
     order: siblings.length,
   };
   await db.put('categories', category);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'create_category',
+    entityType: 'category',
+    entityId: category.id,
+    summary: `Created category ${category.slug}`,
+  });
   return category;
 }
 
@@ -1856,8 +2057,7 @@ export async function adminUpdateCategory(
   payload: Partial<CategoryPayload>,
 ): Promise<Category> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('categories', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Category not found');
@@ -1896,13 +2096,19 @@ export async function adminUpdateCategory(
     id: existing.id,
   };
   await db.put('categories', updated);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'update_category',
+    entityType: 'category',
+    entityId: id,
+    summary: `Updated category ${updated.slug}`,
+  });
   return updated;
 }
 
 export async function adminDeleteCategory(id: string): Promise<void> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('categories', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Category not found');
@@ -1919,6 +2125,13 @@ export async function adminDeleteCategory(id: string): Promise<void> {
     );
   }
   await db.delete('categories', id);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'delete_category',
+    entityType: 'category',
+    entityId: id,
+    summary: `Deleted category ${existing.slug}`,
+  });
 }
 
 export async function adminReorderCategories(
@@ -1944,8 +2157,7 @@ export async function adminReorderCategories(
 
 export async function adminCreateBrand(payload: BrandPayload): Promise<Brand> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const cleanSlug = payload.slug.trim().toLowerCase();
   const existing = await db.getFromIndex('brands', 'by-slug', cleanSlug);
   if (existing) {
@@ -1958,6 +2170,13 @@ export async function adminCreateBrand(payload: BrandPayload): Promise<Brand> {
     logo: payload.logo || undefined,
   };
   await db.put('brands', brand);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'create_brand',
+    entityType: 'brand',
+    entityId: brand.id,
+    summary: `Created brand ${brand.name}`,
+  });
   return brand;
 }
 
@@ -1966,8 +2185,7 @@ export async function adminUpdateBrand(
   payload: Partial<BrandPayload>,
 ): Promise<Brand> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('brands', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Brand not found');
@@ -1988,13 +2206,19 @@ export async function adminUpdateBrand(
     id: existing.id,
   };
   await db.put('brands', updated);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'update_brand',
+    entityType: 'brand',
+    entityId: id,
+    summary: `Updated brand ${updated.name}`,
+  });
   return updated;
 }
 
 export async function adminDeleteBrand(id: string): Promise<void> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('brands', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Brand not found');
@@ -2008,6 +2232,13 @@ export async function adminDeleteBrand(id: string): Promise<void> {
     );
   }
   await db.delete('brands', id);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'delete_brand',
+    entityType: 'brand',
+    entityId: id,
+    summary: `Deleted brand ${existing.name}`,
+  });
 }
 
 // ---------------- ADMIN ORDERS ----------------
@@ -2040,6 +2271,10 @@ export async function adminGetOrders(
   const filtered = all
     .filter((order) => {
       if (params.status && order.status !== params.status) return false;
+      if (params.payment && order.payment !== params.payment) return false;
+      if (params.paymentStatus && order.paymentStatus !== params.paymentStatus) {
+        return false;
+      }
       const createdMs = new Date(order.createdAt).getTime();
       if (fromMs !== null && !Number.isNaN(fromMs) && createdMs < fromMs) {
         return false;
@@ -2124,40 +2359,95 @@ export async function adminUpdateOrderStatus(
     }
   }
 
-  if (status === 'cancelled' && order.status !== 'cancelled') {
-    const cancelLine = `Cancelled by ${user.name} at ${new Date().toISOString()}`;
+  const nowIso = new Date().toISOString();
+  const shouldRestoreStock =
+    (status === 'cancelled' || status === 'returned') &&
+    order.status !== 'cancelled' &&
+    order.status !== 'returned';
+
+  const historyEntry =
+    order.status !== status
+      ? [
+          {
+            status,
+            changedAt: nowIso,
+            changedBy: user.name,
+            changedByRole: user.role,
+            ...(note ? { note } : {}),
+          },
+        ]
+      : [];
+
+  if (shouldRestoreStock) {
+    const actionLabel = status === 'returned' ? 'Returned' : 'Cancelled';
+    const statusLine = `${actionLabel} by ${user.name} at ${nowIso}`;
     const mergedNote =
       note !== undefined
         ? note
         : order.note
-          ? `${order.note}\n${cancelLine}`
-          : cancelLine;
+          ? `${order.note}\n${statusLine}`
+          : statusLine;
     const updatedOrder: Order = {
       ...order,
-      status: 'cancelled',
+      status,
+      paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
+      statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
       note: mergedNote,
     };
-    const tx = db.transaction(['orders', 'products'], 'readwrite');
+    const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
     await tx.objectStore('orders').put(updatedOrder);
     for (const item of order.items) {
       const product = await tx.objectStore('products').get(item.productId);
       if (product) {
+        const nextStock = product.stock + item.qty;
         await tx.objectStore('products').put({
           ...product,
-          stock: product.stock + item.qty,
+          stock: nextStock,
         });
+        await tx.objectStore('stockMovements').put(
+          buildStockMovementEntry({
+            product,
+            delta: item.qty,
+            previousStock: product.stock,
+            nextStock,
+            reason: status === 'returned' ? 'return_restore' : 'cancel_restore',
+            refOrderId: order.id,
+            actorId: user.id,
+            actorName: user.name,
+            createdAt: nowIso,
+          }),
+        );
       }
     }
     await tx.done;
+    await recordAuditLog(db, {
+      actor: user,
+      action: 'update_order_status',
+      entityType: 'order',
+      entityId: id,
+      summary: `Order ${id}: ${order.status} -> ${status} (stock restored)`,
+      before: { status: order.status },
+      after: { status },
+    });
     return updatedOrder;
   }
 
   const updated: Order = {
     ...order,
     status,
+    statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
     note: note !== undefined ? note : order.note,
   };
   await db.put('orders', updated);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'update_order_status',
+    entityType: 'order',
+    entityId: id,
+    summary: `Order ${id}: ${order.status} -> ${status}`,
+    before: { status: order.status },
+    after: { status },
+  });
   return updated;
 }
 
@@ -2187,7 +2477,11 @@ export async function adminCancelOrder(id: string): Promise<Order> {
   if (!order) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
   }
-  if (order.status === 'cancelled' || order.status === 'delivered') {
+  if (
+    order.status === 'cancelled' ||
+    order.status === 'returned' ||
+    order.status === 'delivered'
+  ) {
     throw new ApiError(
       400,
       'INVALID_STATUS_TRANSITION',
@@ -2195,25 +2489,60 @@ export async function adminCancelOrder(id: string): Promise<Order> {
     );
   }
 
-  const cancelLine = `Cancelled by ${user.name} at ${new Date().toISOString()}`;
+  const nowIso = new Date().toISOString();
+  const cancelLine = `Cancelled by ${user.name} at ${nowIso}`;
   const updatedOrder: Order = {
     ...order,
     status: 'cancelled',
+    paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
+    statusHistory: [
+      ...(order.statusHistory ?? []),
+      {
+        status: 'cancelled',
+        changedAt: nowIso,
+        changedBy: user.name,
+        changedByRole: user.role,
+      },
+    ],
     note: order.note ? `${order.note}\n${cancelLine}` : cancelLine,
   };
 
-  const tx = db.transaction(['orders', 'products'], 'readwrite');
+  const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   await tx.objectStore('orders').put(updatedOrder);
   for (const item of order.items) {
     const product = await tx.objectStore('products').get(item.productId);
     if (product) {
+      const nextStock = product.stock + item.qty;
       await tx.objectStore('products').put({
         ...product,
-        stock: product.stock + item.qty,
+        stock: nextStock,
       });
+      await tx.objectStore('stockMovements').put(
+        buildStockMovementEntry({
+          product,
+          delta: item.qty,
+          previousStock: product.stock,
+          nextStock,
+          reason: 'cancel_restore',
+          refOrderId: order.id,
+          actorId: user.id,
+          actorName: user.name,
+          createdAt: nowIso,
+        }),
+      );
     }
   }
   await tx.done;
+
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'cancel_order',
+    entityType: 'order',
+    entityId: id,
+    summary: `Cancelled order ${id} (stock restored)`,
+    before: { status: order.status },
+    after: { status: 'cancelled' },
+  });
 
   return updatedOrder;
 }
@@ -2242,34 +2571,81 @@ export async function adminBulkUpdateOrderStatus(
     orders.push(order);
   }
 
-  const tx = db.transaction(['orders', 'products'], 'readwrite');
+  const nowIso = new Date().toISOString();
+  const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   const updated: Order[] = [];
   for (const order of orders) {
-    if (status === 'cancelled' && order.status !== 'cancelled') {
-      const cancelLine = `Cancelled by ${user.name} at ${new Date().toISOString()}`;
+    const shouldRestore =
+      (status === 'cancelled' || status === 'returned') &&
+      order.status !== 'cancelled' &&
+      order.status !== 'returned';
+
+    const historyEntry =
+      order.status !== status
+        ? [
+            {
+              status,
+              changedAt: nowIso,
+              changedBy: user.name,
+              changedByRole: user.role,
+            },
+          ]
+        : [];
+
+    if (shouldRestore) {
+      const actionLabel = status === 'returned' ? 'Returned' : 'Cancelled';
+      const statusLine = `${actionLabel} by ${user.name} at ${nowIso}`;
       const next: Order = {
         ...order,
-        status: 'cancelled',
-        note: order.note ? `${order.note}\n${cancelLine}` : cancelLine,
+        status,
+        paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
+        statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
+        note: order.note ? `${order.note}\n${statusLine}` : statusLine,
       };
       await tx.objectStore('orders').put(next);
       for (const item of order.items) {
         const product = await tx.objectStore('products').get(item.productId);
         if (product) {
+          const nextStock = product.stock + item.qty;
           await tx.objectStore('products').put({
             ...product,
-            stock: product.stock + item.qty,
+            stock: nextStock,
           });
+          await tx.objectStore('stockMovements').put(
+            buildStockMovementEntry({
+              product,
+              delta: item.qty,
+              previousStock: product.stock,
+              nextStock,
+              reason: status === 'returned' ? 'return_restore' : 'cancel_restore',
+              refOrderId: order.id,
+              actorId: user.id,
+              actorName: user.name,
+              createdAt: nowIso,
+            }),
+          );
         }
       }
       updated.push(next);
     } else {
-      const next: Order = { ...order, status };
+      const next: Order = {
+        ...order,
+        status,
+        statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
+      };
       await tx.objectStore('orders').put(next);
       updated.push(next);
     }
   }
   await tx.done;
+
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'bulk_update_order_status',
+    entityType: 'order',
+    entityId: ids.join(','),
+    summary: `Bulk updated ${updated.length} orders -> ${status}`,
+  });
   return updated;
 }
 
@@ -2347,6 +2723,15 @@ export async function adminUpdateUserRole(
 
   const updated: StoredUser = { ...target, role };
   await db.put('users', updated);
+  await recordAuditLog(db, {
+    actor: currentUser,
+    action: 'update_user_role',
+    entityType: 'user',
+    entityId: id,
+    summary: `Changed role of ${target.email}: ${target.role} -> ${role}`,
+    before: { role: target.role },
+    after: { role },
+  });
   return stripPassword(updated);
 }
 
@@ -2388,6 +2773,14 @@ export async function adminToggleUserBlock(
   }
   await tx.done;
 
+  await recordAuditLog(db, {
+    actor: currentUser,
+    action: blocked ? 'block_user' : 'unblock_user',
+    entityType: 'user',
+    entityId: id,
+    summary: `${blocked ? 'Blocked' : 'Unblocked'} user ${target.email}`,
+  });
+
   return stripPassword(updated);
 }
 
@@ -2428,6 +2821,14 @@ export async function adminDeleteUser(id: string): Promise<void> {
     await tx.objectStore('addresses').delete(a.id);
   }
   await tx.done;
+
+  await recordAuditLog(db, {
+    actor: currentUser,
+    action: 'delete_user',
+    entityType: 'user',
+    entityId: id,
+    summary: `Deleted user ${target.email}`,
+  });
 }
 
 // ---------------- ADMIN COUPONS ----------------
@@ -2458,8 +2859,7 @@ export async function adminCreateCoupon(
   payload: CouponPayload,
 ): Promise<Coupon> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const code = payload.code.trim().toUpperCase();
   const existing = await db.getFromIndex('coupons', 'by-code', code);
   if (existing) {
@@ -2471,6 +2871,13 @@ export async function adminCreateCoupon(
     id: `cpn-${Date.now()}-${generateSalt().slice(0, 4)}`,
   };
   await db.put('coupons', coupon);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'create_coupon',
+    entityType: 'coupon',
+    entityId: coupon.id,
+    summary: `Created coupon ${coupon.code}`,
+  });
   return coupon;
 }
 
@@ -2479,8 +2886,7 @@ export async function adminUpdateCoupon(
   payload: Partial<CouponPayload>,
 ): Promise<Coupon> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const existing = await db.get('coupons', id);
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Coupon not found');
@@ -2501,75 +2907,115 @@ export async function adminUpdateCoupon(
     id: existing.id,
   };
   await db.put('coupons', updated);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'update_coupon',
+    entityType: 'coupon',
+    entityId: id,
+    summary: `Updated coupon ${updated.code}`,
+  });
   return updated;
 }
 
 export async function adminDeleteCoupon(id: string): Promise<void> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
-  const db = await getDb();
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const existing = await db.get('coupons', id);
   await db.delete('coupons', id);
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'delete_coupon',
+    entityType: 'coupon',
+    entityId: id,
+    summary: `Deleted coupon ${existing?.code ?? id}`,
+  });
 }
 
 // ---------------- ADMIN STATS ----------------
 
-export async function adminGetStats(): Promise<AdminStats> {
+export async function adminGetStats(
+  periodDays: AdminStatsPeriod = 30,
+): Promise<AdminStats> {
   await simulateNetwork(false);
   await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
-  const [orders, products, users] = await Promise.all([
-    db.getAll('orders'),
-    db.getAll('products'),
-    db.getAll('users'),
-  ]);
+  const [orders, products, users, reviews, callbacks, settings, promoRules] =
+    await Promise.all([
+      db.getAll('orders'),
+      db.getAll('products'),
+      db.getAll('users'),
+      db.getAll('reviews'),
+      db.getAll('callbacks'),
+      getOrInitSettings(),
+      db.getAll('promoRules'),
+    ]);
 
   const now = Date.now();
-  const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-  const sixtyDaysMs = 60 * 24 * 60 * 60 * 1000;
+  const dayMs = 24 * 60 * 60 * 1000;
+  const periodMs = periodDays * dayMs;
+  const prevPeriodEndMs = periodMs * 2;
 
   const currentOrders = orders.filter((o) => {
     const age = now - new Date(o.createdAt).getTime();
-    return o.status !== 'cancelled' && age >= 0 && age <= thirtyDaysMs;
+    return (
+      o.status !== 'cancelled' &&
+      o.status !== 'returned' &&
+      age >= 0 &&
+      age <= periodMs
+    );
   });
 
   const prevOrders = orders.filter((o) => {
     const age = now - new Date(o.createdAt).getTime();
-    return o.status !== 'cancelled' && age > thirtyDaysMs && age <= sixtyDaysMs;
+    return (
+      o.status !== 'cancelled' &&
+      o.status !== 'returned' &&
+      age > periodMs &&
+      age <= prevPeriodEndMs
+    );
   });
 
   const revenue30d = currentOrders.reduce((sum, o) => sum + o.total, 0);
   const revenue30dPrev = prevOrders.reduce((sum, o) => sum + o.total, 0);
+  const aov =
+    currentOrders.length > 0 ? Math.round(revenue30d / currentOrders.length) : 0;
+  const aovPrev =
+    prevOrders.length > 0 ? Math.round(revenue30dPrev / prevOrders.length) : 0;
 
-  const dailyBuckets = new Map<string, number>();
-  for (let d = 29; d >= 0; d--) {
-    const day = new Date(now - d * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-    dailyBuckets.set(day, 0);
+  const dailyBuckets = new Map<string, { revenue: number; orders: number }>();
+  for (let d = periodDays - 1; d >= 0; d--) {
+    const day = new Date(now - d * dayMs).toISOString().slice(0, 10);
+    dailyBuckets.set(day, { revenue: 0, orders: 0 });
   }
 
   for (const order of currentOrders) {
     const dayKey = order.createdAt.slice(0, 10);
-    if (dailyBuckets.has(dayKey)) {
-      dailyBuckets.set(dayKey, (dailyBuckets.get(dayKey) ?? 0) + order.total);
+    const bucket = dailyBuckets.get(dayKey);
+    if (bucket) {
+      bucket.revenue += order.total;
+      bucket.orders += 1;
     }
   }
 
-  const chart = Array.from(dailyBuckets.entries()).map(([date, revenue]) => ({
+  const chart = Array.from(dailyBuckets.entries()).map(([date, val]) => ({
     date,
-    revenue,
+    revenue: val.revenue,
+    orders: val.orders,
   }));
 
+  const defaultThreshold = settings.defaultLowStockThreshold ?? 3;
   const activeProductList = products.filter((p) => p.active);
   const activeProducts = activeProductList.length;
   const inactiveProducts = products.length - activeProducts;
-  const lowStockProducts = products.filter((p) => p.stock <= 3).length;
+  const lowStockList = products
+    .filter((p) => p.stock <= (p.lowStockThreshold ?? defaultThreshold))
+    .sort((a, b) => a.stock - b.stock);
 
   const avgMarginPercent =
     activeProductList.length > 0
       ? Math.round(
           (activeProductList.reduce((sum, p) => {
-            const resolved = resolveProductPricing(p, now);
+            const resolved = resolveProductPricing(p, now, promoRules);
             const { marginPercent } = computeMargin(resolved.price, p.cost);
             return sum + marginPercent;
           }, 0) /
@@ -2579,25 +3025,83 @@ export async function adminGetStats(): Promise<AdminStats> {
       : 0;
 
   const newUsersThisMonth = users.filter(
-    (u) => now - new Date(u.createdAt).getTime() <= thirtyDaysMs,
+    (u) => now - new Date(u.createdAt).getTime() <= periodMs,
   ).length;
 
+  const productById = new Map(products.map((p) => [p.id, p]));
+  const productSalesMap = new Map<
+    string,
+    {
+      productId: string;
+      name: Product['name'];
+      sku: string;
+      unitsSold: number;
+      revenue: number;
+    }
+  >();
+
+  for (const order of currentOrders) {
+    for (const item of order.items) {
+      const prod = productById.get(item.productId);
+      const existing = productSalesMap.get(item.productId);
+      if (existing) {
+        existing.unitsSold += item.qty;
+        existing.revenue += item.price * item.qty;
+      } else {
+        productSalesMap.set(item.productId, {
+          productId: item.productId,
+          name: item.name,
+          sku: prod?.sku ?? item.productId,
+          unitsSold: item.qty,
+          revenue: item.price * item.qty,
+        });
+      }
+    }
+  }
+
+  const topProducts = Array.from(productSalesMap.values())
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 5);
+
+  const recentPendingOrders = orders
+    .filter((o) => o.status === 'new' || o.status === 'confirmed')
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .slice(0, 5);
+
+  const pendingReviews = reviews.filter((r) => r.status === 'pending').length;
+  const pendingCallbacks = callbacks.filter((c) => c.status === 'pending').length;
+
   return {
+    periodDays,
     revenue30d,
     revenue30dPrev,
     orders30d: currentOrders.length,
     orders30dPrev: prevOrders.length,
+    aov,
+    aovPrev,
     products: {
       total: products.length,
       active: activeProducts,
       inactive: inactiveProducts,
-      lowStock: lowStockProducts,
+      lowStock: lowStockList.length,
     },
     users: {
       total: users.length,
       newThisMonth: newUsersThisMonth,
     },
+    pendingReviews,
+    pendingCallbacks,
     avgMarginPercent,
     chart,
+    topProducts,
+    recentPendingOrders,
+    lowStockProducts: lowStockList
+      .slice(0, 8)
+      .map((p) => toAdminProduct(p, now, promoRules)),
   };
 }
+
+export * from './mockApiExtensions';

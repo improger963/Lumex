@@ -1,13 +1,23 @@
 import { memo, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucide-react';
+import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
+import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { useCartStore, type CartItem } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
-import { getLocalized } from '../../lib/utils';
-import type { Locale, PublicProduct } from '../../services/types';
+import {
+  computeFreeShippingProgress,
+  computeIncludedVat,
+} from '../../lib/pricing';
+import { formatAmd, getLocalized } from '../../lib/utils';
+import type {
+  CartValidationLineIssue,
+  Locale,
+  PublicProduct,
+} from '../../services/types';
 import { Button } from '../ui/button';
 import {
   Sheet,
@@ -22,17 +32,25 @@ import { Money } from '../common/Money';
 type CartRowProps = {
   item: CartItem;
   product?: PublicProduct;
+  issues: CartValidationLineIssue[];
   lang: Locale;
-  onSetQty: (productId: string, qty: number) => void;
-  onRemove: (productId: string) => void;
+  onSetQty: (productId: string, qty: number, variantId?: string) => void;
+  onRemove: (productId: string, variantId?: string) => void;
+  onDismissPriceChange: (
+    productId: string,
+    variantId: string | undefined,
+    price: number,
+  ) => void;
 };
 
 const CartRow = memo(function CartRow({
   item,
   product,
+  issues,
   lang,
   onSetQty,
   onRemove,
+  onDismissPriceChange,
 }: CartRowProps) {
   const { t } = useTranslation();
   const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -41,14 +59,14 @@ const CartRow = memo(function CartRow({
     return (
       <div className="flex items-center justify-between gap-3 rounded-md border border-status-danger/30 bg-status-danger/5 p-3 text-small">
         <div className="space-y-0.5">
-          <p className="font-medium text-ink">{t('cart.unavailable')}</p>
+          <p className="font-medium text-ink">{t('cartExtra.issueUnavailable')}</p>
           <p className="font-mono text-caption text-ink-muted">ID: {item.productId}</p>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="xs"
-          onClick={() => onRemove(item.productId)}
+          onClick={() => onRemove(item.productId, item.variantId)}
           className="text-status-danger hover:bg-status-danger/10 hover:text-status-danger"
         >
           <Trash2 className="size-4" />
@@ -59,95 +77,167 @@ const CartRow = memo(function CartRow({
   }
 
   const name = getLocalized(product.name, lang);
-  const maxStock = Math.max(1, product.stock);
-  const lineTotal = product.price * item.qty;
+  const variant = item.variantId
+    ? product.variants?.find((v) => v.id === item.variantId)
+    : undefined;
+  const unitPrice = Math.max(10, product.price + (variant?.priceDelta ?? 0));
+  const availableStock = variant?.stock ?? product.stock;
+  const maxStock = Math.max(1, availableStock);
+  const lineTotal = unitPrice * item.qty;
 
   return (
-    <div className="flex items-center gap-3 rounded-md border border-alabaster-200 bg-alabaster-50 p-3 shadow-1 transition-colors">
-      <div className="size-16 shrink-0 overflow-hidden rounded-xs bg-alabaster-100">
-        <LumexImage
-          src={product.images[0] || ''}
-          alt={name}
-          className="size-full object-cover"
-        />
-      </div>
-
-      <div className="min-w-0 flex-1 space-y-1">
-        <Link
-          to={`/product/${product.slug}`}
-          className="line-clamp-2 text-small font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
-        >
-          {name}
-        </Link>
-        <div className="flex items-center justify-between">
-          <Money amount={product.price} className="text-small font-medium text-ink" />
-          <div className="flex items-center gap-1 rounded-xs border border-alabaster-200 bg-alabaster-100 p-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-6 rounded-xs"
-              onClick={() => onSetQty(item.productId, item.qty - 1)}
-              aria-label={t('product.decreaseQty')}
-            >
-              <Minus className="size-3" />
-            </Button>
-            <span className="w-6 text-center font-mono text-small font-medium tabular-nums">
-              {item.qty}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-6 rounded-xs"
-              disabled={item.qty >= maxStock}
-              onClick={() => onSetQty(item.productId, item.qty + 1)}
-              aria-label={t('product.increaseQty')}
-            >
-              <Plus className="size-3" />
-            </Button>
-          </div>
+    <div className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-50 p-3 shadow-1 transition-colors">
+      <div className="flex items-center gap-3">
+        <div className="size-16 shrink-0 overflow-hidden rounded-xs bg-alabaster-100">
+          <LumexImage
+            src={product.images[0] || ''}
+            alt={name}
+            className="size-full object-cover"
+          />
         </div>
-        <div className="flex items-center justify-between pt-1">
-          <span className="text-caption font-medium text-ink">
-            <Money amount={lineTotal} />
-          </span>
 
-          {confirmingRemove ? (
-            <div className="flex items-center gap-1">
-              <span className="text-caption font-medium text-status-danger">
-                {t('cart.removeConfirm')}?
+        <div className="min-w-0 flex-1 space-y-1">
+          <Link
+            to={`/product/${product.slug}`}
+            className="line-clamp-2 text-small font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
+          >
+            {name}
+          </Link>
+          {variant && (
+            <p className="text-caption text-ink-muted">
+              {getLocalized(variant.label, lang)}
+            </p>
+          )}
+          <div className="flex items-center justify-between">
+            <Money amount={unitPrice} className="text-small font-medium text-ink" />
+            <div className="flex items-center gap-1 rounded-xs border border-alabaster-200 bg-alabaster-100 p-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-6 rounded-xs"
+                onClick={() => onSetQty(item.productId, item.qty - 1, item.variantId)}
+                aria-label={t('product.decreaseQty')}
+              >
+                <Minus className="size-3" />
+              </Button>
+              <span className="w-6 text-center font-mono text-small font-medium tabular-nums">
+                {item.qty}
               </span>
               <Button
                 type="button"
-                variant="destructive"
-                size="xs"
-                onClick={() => onRemove(item.productId)}
+                variant="ghost"
+                size="icon"
+                className="size-6 rounded-xs"
+                disabled={availableStock <= 0 || item.qty >= maxStock}
+                onClick={() => onSetQty(item.productId, item.qty + 1, item.variantId)}
+                aria-label={t('product.increaseQty')}
               >
-                {t('common.apply')}
+                <Plus className="size-3" />
               </Button>
+            </div>
+          </div>
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-caption font-medium text-ink">
+              <Money amount={lineTotal} />
+            </span>
+
+            {confirmingRemove ? (
+              <div className="flex items-center gap-1">
+                <span className="text-caption font-medium text-status-danger">
+                  {t('cart.removeConfirm')}?
+                </span>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="xs"
+                  onClick={() => onRemove(item.productId, item.variantId)}
+                >
+                  {t('common.apply')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setConfirmingRemove(false)}
+                >
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            ) : (
               <Button
                 type="button"
                 variant="ghost"
                 size="xs"
-                onClick={() => setConfirmingRemove(false)}
+                className="h-7 text-ink-muted hover:text-status-danger"
+                onClick={() => setConfirmingRemove(true)}
               >
-                {t('common.cancel')}
+                <Trash2 className="size-3.5" />
               </Button>
-            </div>
-          ) : (
+            )}
+          </div>
+        </div>
+      </div>
+
+      {issues.map((issue) => (
+        <div
+          key={`${issue.type}-${issue.availableStock}-${issue.currentPrice ?? 0}`}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-status-warning/35 bg-status-warning/10 px-2.5 py-1.5 text-caption text-ink"
+        >
+          <span className="flex items-center gap-1.5">
+            <AlertTriangle className="size-3.5 shrink-0 text-status-warning" />
+            {issue.type === 'out_of_stock' && t('cartExtra.issueOutOfStock')}
+            {issue.type === 'qty_reduced' &&
+              t('cartExtra.issueQtyReduced', { available: issue.availableStock })}
+            {issue.type === 'price_changed' &&
+              t('cartExtra.issuePriceChanged', {
+                oldPrice: formatAmd(issue.previousPrice ?? 0),
+                newPrice: formatAmd(issue.currentPrice ?? unitPrice),
+              })}
+          </span>
+          {issue.type === 'out_of_stock' && (
             <Button
               type="button"
               variant="ghost"
               size="xs"
-              className="h-7 text-ink-muted hover:text-status-danger"
-              onClick={() => setConfirmingRemove(true)}
+              onClick={() => onRemove(item.productId, item.variantId)}
+              className="h-6 px-2 text-status-danger"
             >
-              <Trash2 className="size-3.5" />
+              {t('cart.remove')}
+            </Button>
+          )}
+          {issue.type === 'qty_reduced' && issue.availableStock > 0 && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="xs"
+              onClick={() =>
+                onSetQty(item.productId, issue.availableStock, item.variantId)
+              }
+              className="h-6 px-2"
+            >
+              {t('common.apply')} ({issue.availableStock})
+            </Button>
+          )}
+          {issue.type === 'price_changed' && issue.currentPrice !== undefined && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() =>
+                onDismissPriceChange(
+                  item.productId,
+                  item.variantId,
+                  issue.currentPrice!,
+                )
+              }
+              className="h-6 px-2"
+            >
+              {t('cartExtra.dismissNotice')}
             </Button>
           )}
         </div>
-      </div>
+      ))}
     </div>
   );
 });
@@ -162,27 +252,48 @@ export function CartDrawer() {
   const items = useCartStore((s) => s.items);
   const remove = useCartStore((s) => s.remove);
   const setQty = useCartStore((s) => s.setQty);
+  const updateExpectedPrice = useCartStore((s) => s.updateExpectedPrice);
 
   const cartProductIds = useMemo(
     () => items.map((i) => i.productId),
     [items],
   );
   const productsQuery = useProductsByIds(cartProductIds);
-  const allProducts = productsQuery.data ?? [];
+  const validationQuery = useCartValidation(items, cartOpen);
+  const { data: settings } = useStoreSettings();
 
+  const allProducts = productsQuery.data ?? [];
   const productsById: Record<string, PublicProduct> = {};
   for (const p of allProducts) {
     productsById[p.id] = p;
   }
 
+  const issues = validationQuery.data?.issues ?? [];
+  const hasBlockingIssues = issues.some(
+    (issue) =>
+      issue.type === 'unavailable' ||
+      issue.type === 'out_of_stock' ||
+      issue.type === 'qty_reduced',
+  );
+
   const validItems = items.filter((i) => {
     const p = productsById[i.productId];
-    return p && p.active;
+    if (!p || !p.active) return false;
+    const variant = i.variantId
+      ? p.variants?.find((v) => v.id === i.variantId)
+      : undefined;
+    const stock = variant?.stock ?? p.stock;
+    return stock > 0;
   });
 
   const subtotal = validItems.reduce((sum, item) => {
     const p = productsById[item.productId];
-    return p ? sum + p.price * item.qty : sum;
+    if (!p) return sum;
+    const variant = item.variantId
+      ? p.variants?.find((v) => v.id === item.variantId)
+      : undefined;
+    const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
+    return sum + unitPrice * item.qty;
   }, 0);
 
   const { coupon, discount } = useCartCouponSync({
@@ -190,6 +301,12 @@ export function CartDrawer() {
     productsReady: productsQuery.isSuccess,
   });
   const total = Math.max(0, subtotal - discount);
+  const vatRate = settings?.vatRate ?? 20;
+  const vatAmount = computeIncludedVat(total, vatRate);
+  const freeShipping = computeFreeShippingProgress(
+    subtotal,
+    settings?.freeShippingThreshold ?? 50000,
+  );
 
   const handleCheckout = () => {
     setCartOpen(false);
@@ -223,6 +340,27 @@ export function CartDrawer() {
           </Button>
         </SheetHeader>
 
+        {items.length > 0 && freeShipping.threshold > 0 && (
+          <div className="space-y-1.5 border-b border-alabaster-200 bg-alabaster-100 px-5 py-3">
+            <div className="flex items-center gap-2 text-caption font-medium text-ink">
+              <Truck className="size-3.5 shrink-0 text-emerald-700" />
+              <span>
+                {freeShipping.qualified
+                  ? t('cartExtra.freeShippingUnlocked')
+                  : t('cartExtra.freeShippingProgress', {
+                      amount: formatAmd(freeShipping.remaining),
+                    })}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-xs bg-alabaster-200">
+              <div
+                className="h-full bg-emerald-600 transition-all duration-300"
+                style={{ width: `${freeShipping.percent}%` }}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto overscroll-contain p-5">
           {items.length === 0 ? (
             <div className="flex h-full items-center justify-center py-8">
@@ -246,23 +384,33 @@ export function CartDrawer() {
             <div className="space-y-3">
               {items.map((item) => (
                 <div
-                  key={item.productId}
+                  key={`${item.productId}::${item.variantId ?? ''}`}
                   className="h-24 animate-pulse rounded-md border border-alabaster-200 bg-alabaster-100"
                 />
               ))}
             </div>
           ) : (
             <div className="space-y-3">
-              {items.map((item) => (
-                <CartRow
-                  key={item.productId}
-                  item={item}
-                  product={productsById[item.productId]}
-                  lang={lang}
-                  onSetQty={setQty}
-                  onRemove={remove}
-                />
-              ))}
+              {items.map((item) => {
+                const rowIssues = issues.filter(
+                  (issue) =>
+                    issue.productId === item.productId &&
+                    (issue.variantId ?? undefined) ===
+                      (item.variantId ?? undefined),
+                );
+                return (
+                  <CartRow
+                    key={`${item.productId}::${item.variantId ?? ''}`}
+                    item={item}
+                    product={productsById[item.productId]}
+                    issues={rowIssues}
+                    lang={lang}
+                    onSetQty={setQty}
+                    onRemove={remove}
+                    onDismissPriceChange={updateExpectedPrice}
+                  />
+                );
+              })}
             </div>
           )}
         </div>
@@ -305,6 +453,12 @@ export function CartDrawer() {
                 </>
               )}
               <p className="text-caption text-ink-muted">
+                {t('cartExtra.vatIncludedNotice', {
+                  rate: vatRate,
+                  amount: formatAmd(vatAmount),
+                })}
+              </p>
+              <p className="text-caption text-ink-muted">
                 {t('cart.shippingNote')}
               </p>
             </div>
@@ -313,7 +467,7 @@ export function CartDrawer() {
               <Button
                 type="button"
                 size="lg"
-                disabled={validItems.length === 0}
+                disabled={validItems.length === 0 || hasBlockingIssues}
                 onClick={handleCheckout}
                 className="w-full"
               >

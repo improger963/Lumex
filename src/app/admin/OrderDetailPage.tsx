@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Phone, Printer, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, FileText, Phone, Printer, RotateCcw, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -21,12 +21,20 @@ import {
   useAdminOrder,
   useAdminProducts,
   useAdminUpdateOrderNote,
+  useAdminUpdateOrderPaymentStatus,
   useAdminUpdateOrderStatus,
   useStoreSettings,
 } from '../../features/admin';
-import { ORDER_STATUSES, ORDER_TRANSITIONS, REGIONS } from '../../lib/constants';
-import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
-import { ApiError, type Locale, type OrderStatus, type Product } from '../../services/types';
+import {
+  ORDER_STATUSES,
+  ORDER_TRANSITIONS,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+  REGIONS,
+  SHIPPING_METHODS,
+} from '../../lib/constants';
+import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
+import { ApiError, type Locale, type OrderStatus, type PaymentStatus, type Product } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
 export function OrderDetailPage() {
@@ -38,6 +46,7 @@ export function OrderDetailPage() {
   const productsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
   const settingsQuery = useStoreSettings();
   const updateStatusMutation = useAdminUpdateOrderStatus();
+  const updatePaymentStatusMutation = useAdminUpdateOrderPaymentStatus();
   const updateNoteMutation = useAdminUpdateOrderNote();
   const cancelOrderMutation = useAdminCancelOrder();
 
@@ -88,6 +97,20 @@ export function OrderDetailPage() {
     ? getLocalized(regionObj.name, lang)
     : order.shipping.region;
 
+  const paymentMethodMeta = PAYMENT_METHODS.find((m) => m.id === order.payment);
+  const paymentMethodLabel = paymentMethodMeta
+    ? getLocalized(paymentMethodMeta.label, lang)
+    : order.payment;
+  const paymentStatusMeta = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
+  const shippingMethodMeta = SHIPPING_METHODS.find(
+    (m) => m.id === order.shipping.method,
+  );
+  const shippingMethodLabel = shippingMethodMeta
+    ? getLocalized(shippingMethodMeta.label, lang)
+    : order.shipping.method === 'pickup'
+      ? t('checkout.delivery.pickup')
+      : t('checkout.delivery.courier');
+
   const handleApplyStatus = async () => {
     if (!selectedStatus) return;
     try {
@@ -103,6 +126,18 @@ export function OrderDetailPage() {
           ? t('admin.orders.invalidTransition')
           : t('common.error'),
       );
+    }
+  };
+
+  const handlePaymentStatusChange = async (paymentStatus: PaymentStatus) => {
+    try {
+      await updatePaymentStatusMutation.mutateAsync({
+        id: order.id,
+        paymentStatus,
+      });
+      toast.success(t('adminExtra.paymentUpdatedToast'));
+    } catch {
+      toast.error(t('common.error'));
     }
   };
 
@@ -147,6 +182,16 @@ export function OrderDetailPage() {
             >
               <ArrowLeft className="size-4" />
               <span>{t('admin.orders.title')}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              nativeButton={false}
+              render={<Link to={`/invoice/${order.id}`} />}
+            >
+              <FileText className="size-4" />
+              <span>{t('adminExtra.printInvoice')}</span>
             </Button>
             <Button
               type="button"
@@ -200,7 +245,7 @@ export function OrderDetailPage() {
                     {order.items.map((item) => {
                       const prod = productMap.get(item.productId);
                       return (
-                        <tr key={item.productId}>
+                        <tr key={`${item.productId}-${item.variantId ?? 'base'}`}>
                           <td className="px-3 py-3 font-mono text-caption font-medium text-ink tabular-nums whitespace-nowrap">
                             {prod?.internalCode ? `#${prod.internalCode}` : '—'}
                           </td>
@@ -217,6 +262,11 @@ export function OrderDetailPage() {
                                 <p className="font-medium text-ink">
                                   {getLocalized(item.name, lang)}
                                 </p>
+                                {item.variantLabel && (
+                                  <p className="text-caption font-medium text-emerald-700">
+                                    {getLocalized(item.variantLabel, lang)}
+                                  </p>
+                                )}
                                 {(prod?.internalCode || prod?.sku) && (
                                   <p className="font-mono text-caption text-ink-muted">
                                     {[
@@ -277,6 +327,18 @@ export function OrderDetailPage() {
                       : formatAmd(order.shipping.cost)}
                   </span>
                 </div>
+                {typeof order.vatAmount === 'number' && order.vatAmount > 0 && (
+                  <div className="flex justify-between text-caption text-ink-muted">
+                    <span>
+                      {t('checkoutExtra.invoiceVatNote', {
+                        rate: order.vatRate ?? 20,
+                      })}
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      {formatAmd(order.vatAmount)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t-2 border-emerald-600/35 pt-3 text-price-lg font-semibold text-ink">
                   <span>{t('checkout.summary.total')}</span>
                   <span className="font-mono tabular-nums">{formatAmd(order.total)}</span>
@@ -319,20 +381,33 @@ export function OrderDetailPage() {
                 <LineAccent animate={false} />
               </CardHeader>
               <CardContent className="space-y-1.5 text-small">
-                <p className="font-medium text-ink">
-                  {order.shipping.method === 'pickup'
-                    ? t('checkout.delivery.pickup')
-                    : t('checkout.delivery.courier')}
-                </p>
+                <p className="font-medium text-ink">{shippingMethodLabel}</p>
                 <p className="text-ink-muted">
                   {regionLabel}, {order.shipping.city}
                 </p>
                 <p className="text-ink">{order.shipping.address}</p>
-                <p className="pt-1 text-caption font-medium text-ink-muted">
-                  {order.payment === 'cash_on_delivery'
-                    ? t('checkout.payment.cash')
-                    : t('checkout.payment.transfer')}
-                </p>
+                {order.shipping.eta && (
+                  <p className="text-caption text-ink-muted">
+                    {t('checkoutExtra.etaLabel')}:{' '}
+                    {getLocalized(order.shipping.eta, lang)}
+                  </p>
+                )}
+                {order.shipping.notes && (
+                  <p className="text-caption text-ink-muted">
+                    {order.shipping.notes}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <span className="text-caption font-medium text-ink-muted">
+                    {paymentMethodLabel}
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className={cn('rounded-xs border', paymentStatusMeta.colorClass)}
+                  >
+                    {getLocalized(paymentStatusMeta.label, lang)}
+                  </Badge>
+                </div>
               </CardContent>
             </Card>
           </div>
@@ -347,7 +422,11 @@ export function OrderDetailPage() {
               <LineAccent animate={false} />
             </CardHeader>
             <CardContent>
-              <OrderTimeline status={order.status} note={order.note} />
+              <OrderTimeline
+                status={order.status}
+                note={order.note}
+                history={order.statusHistory}
+              />
             </CardContent>
           </Card>
 
@@ -394,6 +473,38 @@ export function OrderDetailPage() {
                   </div>
                 </div>
               )}
+
+              <div className="space-y-2 border-t border-alabaster-200 pt-4">
+                <p className="text-caption font-medium text-ink-muted">
+                  {t('checkoutExtra.paymentStatusLabel')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {order.paymentStatus !== 'paid' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={updatePaymentStatusMutation.isPending}
+                      onClick={() => void handlePaymentStatusChange('paid')}
+                    >
+                      <CheckCircle2 className="size-3.5 text-status-success" />
+                      <span>{t('adminExtra.markPaid')}</span>
+                    </Button>
+                  )}
+                  {order.paymentStatus !== 'refunded' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={updatePaymentStatusMutation.isPending}
+                      onClick={() => void handlePaymentStatusChange('refunded')}
+                    >
+                      <RotateCcw className="size-3.5 text-ink-muted" />
+                      <span>{t('adminExtra.markRefunded')}</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
 
               <div className="space-y-2 border-t border-alabaster-200 pt-4">
                 <div className="flex items-center justify-between gap-2">

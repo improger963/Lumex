@@ -10,12 +10,14 @@ type ActiveFilterChipsProps = {
   filters: ProductFiltersState;
   categoriesBySlug: Record<string, Category>;
   brandsBySlug: Record<string, Brand>;
+  specLabelsByKey?: Record<string, string>;
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
   onRemove: (
     type:
       | 'category'
       | 'brand'
+      | 'spec'
       | 'minPrice'
       | 'maxPrice'
       | 'inStock'
@@ -29,6 +31,7 @@ export function ActiveFilterChips({
   filters,
   categoriesBySlug,
   brandsBySlug,
+  specLabelsByKey = {},
   lockedCategorySlug,
   lockedBrandSlug,
   onRemove,
@@ -40,6 +43,7 @@ export function ActiveFilterChips({
   const hasRemovable =
     (!lockedCategorySlug && filters.categories.length > 0) ||
     (!lockedBrandSlug && filters.brands.length > 0) ||
+    filters.specKeys.length > 0 ||
     filters.minPrice !== undefined ||
     filters.maxPrice !== undefined ||
     filters.inStock ||
@@ -113,6 +117,22 @@ export function ActiveFilterChips({
             </button>
           );
         })}
+
+      {filters.specKeys.map((specKey) => {
+        const label =
+          specLabelsByKey[specKey] ?? specKey.split('::').join(': ');
+        return (
+          <button
+            key={`spec-${specKey}`}
+            type="button"
+            onClick={() => onRemove('spec', specKey)}
+            className={chipBtnClass}
+          >
+            <span>{label}</span>
+            <X className="size-3.5 text-ink-muted" />
+          </button>
+        );
+      })}
 
       {filters.minPrice !== undefined && (
         <button

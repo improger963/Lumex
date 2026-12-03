@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   ArrowRight,
   Banknote,
+  Clock,
+  MessageSquareWarning,
   Package,
   Percent,
   Plus,
+  Receipt,
   ShoppingBag,
   Ticket,
   Users,
@@ -24,6 +28,7 @@ import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { StatsCard } from '../../components/admin/StatsCard';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { ErrorState } from '../../components/common/ErrorState';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -33,8 +38,8 @@ import {
   useAdminStats,
 } from '../../features/admin';
 import { useLumexReducedMotion } from '../../lib/motion';
-import { formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
-import type { Locale } from '../../services/types';
+import { cn, formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
+import type { AdminStatsPeriod, Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
 function computePercentDelta(current: number, previous: number): number | null {
@@ -44,13 +49,20 @@ function computePercentDelta(current: number, previous: number): number | null {
   return ((current - previous) / previous) * 100;
 }
 
+const PERIOD_OPTIONS: { value: AdminStatsPeriod; labelKey: string }[] = [
+  { value: 7, labelKey: 'adminExtra.period7' },
+  { value: 30, labelKey: 'adminExtra.period30' },
+  { value: 90, labelKey: 'adminExtra.period90' },
+];
+
 export function DashboardPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const lang = useUiStore((s) => s.lang) as Locale;
   const prefersReduced = useLumexReducedMotion();
+  const [period, setPeriod] = useState<AdminStatsPeriod>(30);
 
-  const statsQuery = useAdminStats();
+  const statsQuery = useAdminStats(period);
   const recentOrdersQuery = useAdminOrders({
     page: 1,
     pageSize: 5,
@@ -81,6 +93,12 @@ export function DashboardPage() {
   const ordersDelta = stats
     ? computePercentDelta(stats.orders30d, stats.orders30dPrev)
     : null;
+  const aovDelta = stats
+    ? computePercentDelta(stats.aov, stats.aovPrev)
+    : null;
+  const totalModerationPending = stats
+    ? stats.pendingReviews + stats.pendingCallbacks
+    : 0;
 
   const quickActionCards = [
     {
@@ -109,7 +127,28 @@ export function DashboardPage() {
         title={t('admin.dashboard.title')}
         subtitle={t('admin.dashboard.subtitle')}
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label={t('admin.dashboard.chartTitle')}
+              className="inline-flex rounded-md border border-alabaster-200 bg-alabaster-50 p-0.5 shadow-1"
+            >
+              {PERIOD_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setPeriod(opt.value)}
+                  className={cn(
+                    'rounded-xs px-2.5 py-1 text-caption font-semibold transition-colors',
+                    period === opt.value
+                      ? 'bg-emerald-600 text-alabaster-50'
+                      : 'text-ink-muted hover:text-ink',
+                  )}
+                >
+                  {t(opt.labelKey)}
+                </button>
+              ))}
+            </div>
             <Button
               size="sm"
               variant="default"
@@ -128,19 +167,19 @@ export function DashboardPage() {
               <ShoppingBag className="size-4" />
               <span>{t('admin.dashboard.quickActions.viewOrders')}</span>
             </Button>
-          </>
+          </div>
         }
       />
 
       {statsQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, i) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-32 rounded-md" />
           ))}
         </div>
       ) : (
         stats && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <StatsCard
               icon={Banknote}
               label={t('admin.dashboard.stats.revenue30d')}
@@ -153,6 +192,13 @@ export function DashboardPage() {
               label={t('admin.dashboard.stats.orders30d')}
               value={formatNumber(stats.orders30d)}
               delta={ordersDelta}
+              deltaLabel={t('admin.dashboard.stats.vsPrev')}
+            />
+            <StatsCard
+              icon={Receipt}
+              label={t('adminExtra.aovLabel')}
+              value={formatAmd(stats.aov)}
+              delta={aovDelta}
               deltaLabel={t('admin.dashboard.stats.vsPrev')}
             />
             <StatsCard
@@ -179,6 +225,27 @@ export function DashboardPage() {
             />
           </div>
         )
+      )}
+
+      {stats && totalModerationPending > 0 && (
+        <Link
+          to="/admin/moderation"
+          className="flex items-center justify-between gap-3 rounded-md border border-emerald-600/30 bg-emerald-50/70 px-4 py-3 text-small text-ink transition-colors hover:border-emerald-600"
+        >
+          <span className="flex items-center gap-2.5 font-medium">
+            <MessageSquareWarning className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+            <span>
+              {t('adminExtra.moderationPendingNotice', {
+                reviews: stats.pendingReviews,
+                callbacks: stats.pendingCallbacks,
+              })}
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-caption font-semibold text-emerald-700">
+            <span>{t('adminExtra.navModeration')}</span>
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </span>
+        </Link>
       )}
 
       {stats && stats.products.lowStock > 0 && (
@@ -218,7 +285,7 @@ export function DashboardPage() {
           </div>
 
           <Link
-            to="/admin/products?stock=low"
+            to="/admin/inventory?low=1"
             className="inline-flex shrink-0 items-center gap-1 rounded-md border border-alabaster-200 bg-alabaster-50 px-3 py-1.5 text-caption font-semibold text-emerald-700 shadow-1 transition-colors hover:border-emerald-600 hover:bg-emerald-50"
           >
             <span>{t('admin.dashboard.lowStockViewAll')}</span>
@@ -378,6 +445,107 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {stats && (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="font-serif text-xl font-semibold text-ink">
+                {t('adminExtra.topProductsTitle')}
+              </CardTitle>
+              <Link
+                to="/admin/products"
+                className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+              >
+                {t('common.viewAll')}
+              </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              {stats.topProducts.length === 0 ? (
+                <p className="p-6 text-small text-ink-muted">
+                  {t('admin.common.noResults')}
+                </p>
+              ) : (
+                <div className="divide-y divide-alabaster-200">
+                  {stats.topProducts.map((tp) => (
+                    <Link
+                      key={tp.productId}
+                      to={`/admin/products/${tp.productId}/edit`}
+                      className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-emerald-50/70"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-small font-medium text-ink">
+                          {getLocalized(tp.name, lang)}
+                        </p>
+                        <p className="font-mono text-caption text-ink-muted">
+                          {tp.sku}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-mono text-small font-semibold tabular-nums text-ink">
+                          {formatAmd(tp.revenue)}
+                        </p>
+                        <Badge variant="secondary" className="font-mono text-[11px]">
+                          {t('adminExtra.unitsSold', { count: tp.unitsSold })}
+                        </Badge>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-md border-alabaster-200 bg-alabaster-50 shadow-1">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="font-serif text-xl font-semibold text-ink">
+                {t('adminExtra.pendingOrdersTitle')}
+              </CardTitle>
+              <Link
+                to="/admin/orders?status=new"
+                className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+              >
+                {t('common.viewAll')}
+              </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              {stats.recentPendingOrders.length === 0 ? (
+                <p className="p-6 text-small text-ink-muted">
+                  {t('admin.orders.empty')}
+                </p>
+              ) : (
+                <div className="divide-y divide-alabaster-200">
+                  {stats.recentPendingOrders.map((po) => (
+                    <Link
+                      key={po.id}
+                      to={`/admin/orders/${po.id}`}
+                      className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-emerald-50/70"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Clock className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <p className="font-mono text-small font-semibold text-ink">
+                            {po.id}
+                          </p>
+                          <p className="truncate text-caption text-ink-muted">
+                            {po.customer.name} · {formatShortDate(po.createdAt, lang)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-mono text-small font-semibold tabular-nums text-ink">
+                          {formatAmd(po.total)}
+                        </span>
+                        <StatusBadge status={po.status} dot />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {quickActionCards.map((card) => {

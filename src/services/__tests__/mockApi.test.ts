@@ -117,7 +117,7 @@ describe('mockApi functional hardening', () => {
     expect(upgradedP1?.sku).toBe('LX-1001');
 
     const versionMeta = await db.get('meta', 'seedVersion');
-    expect(versionMeta?.value).toBe(8);
+    expect(versionMeta?.value).toBe(9);
 
     const nextOrderMeta = await db.get('meta', 'nextOrderNumber');
     expect(typeof nextOrderMeta?.value).toBe('number');
@@ -157,5 +157,89 @@ describe('mockApi functional hardening', () => {
       Array.from({ length: 25 }, () => mockApi.getCategories()),
     );
     expect(responses).toHaveLength(25);
+  });
+
+  it('decrements stock atomically on order and restores stock with StockMovement ledger on cancel', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+
+    const catalog = await mockApi.getProducts({ page: 1, pageSize: 20, inStock: true });
+    const target = catalog.items.find((p) => p.stock >= 5)!;
+    const initialStock = target.stock;
+
+    const order = await mockApi.createOrder({
+      items: [{ productId: target.id, qty: 2 }],
+      customer: { name: 'Պողոս', phone: '+37491123456' },
+      shipping: {
+        region: 'yerevan',
+        city: 'Երևան',
+        address: 'Տիգրան Մեծ 12',
+        method: 'yerevan_courier',
+      },
+      payment: 'cash_on_delivery',
+    });
+
+    const db = await getDb();
+    const afterOrder = await db.get('products', target.id);
+    expect(afterOrder?.stock).toBe(initialStock - 2);
+
+    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled');
+    const afterCancel = await db.get('products', target.id);
+    expect(afterCancel?.stock).toBe(initialStock);
+
+    const movements = await mockApi.adminGetStockMovements(target.id);
+    expect(movements.some((m) => m.reason === 'order' && m.delta === -2 && m.refOrderId === order.id)).toBe(true);
+    expect(movements.some((m) => m.reason === 'cancel_restore' && m.delta === 2 && m.refOrderId === order.id)).toBe(true);
+  });
+
+  it('validates cart lines against current price, stock, and inactive product state', async () => {
+    await ensureSeeded();
+    const db = await getDb();
+    const all = await db.getAll('products');
+    const inStockProd = all.find((p) => p.active && p.stock >= 3)!;
+    const zeroStockProd = all.find((p) => p.active && p.stock === 0) ?? all[all.length - 1];
+    if (zeroStockProd.stock !== 0 || !zeroStockProd.active) {
+      await db.put('products', { ...zeroStockProd, active: true, stock: 0 });
+    }
+    const inactiveProd = all.find((p) => !p.active)!;
+
+    const result = await mockApi.validateCartLines([
+      {
+        productId: inStockProd.id,
+        qty: inStockProd.stock + 5,
+        expectedPrice: inStockProd.price + 1000,
+      },
+      { productId: zeroStockProd.id, qty: 1 },
+      { productId: inactiveProd.id, qty: 1 },
+    ]);
+
+    expect(result.issues.some((i) => i.productId === inStockProd.id && i.type === 'qty_reduced')).toBe(true);
+    expect(result.issues.some((i) => i.productId === inStockProd.id && i.type === 'price_changed')).toBe(true);
+    expect(result.issues.some((i) => i.productId === zeroStockProd.id && i.type === 'out_of_stock')).toBe(true);
+    expect(result.issues.some((i) => i.productId === inactiveProd.id && i.type === 'unavailable')).toBe(true);
+  });
+
+  it('applies brand/category promo rules to public pricing and enforces manager vs admin RBAC', async () => {
+    await ensureSeeded();
+    const managerRes = await mockApi.login('manager@lumex.am', 'manager123');
+    useAuthStore.getState().setAuth(managerRes.user, managerRes.token);
+
+    const brands = await mockApi.getBrands();
+    const rule = await mockApi.adminCreatePromoRule({
+      targetType: 'brand',
+      targetId: brands[0].id,
+      discount: { type: 'percent', value: 20, active: true },
+    });
+    expect(rule.id).toBeTruthy();
+
+    const products = await mockApi.getProducts({ brandId: brands[0].id, pageSize: 5 });
+    expect(products.items.some((p) => p.activePromoSource === 'brand' || p.activePromoSource === 'product')).toBe(true);
+
+    // Manager is denied admin-only endpoints (403 FORBIDDEN)
+    await expect(mockApi.adminGetAuditLogs()).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    await expect(mockApi.adminUpdateUserRole(managerRes.user.id, 'admin')).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
   });
 });

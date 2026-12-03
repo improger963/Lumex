@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -42,6 +42,16 @@ export function AdminLoginPage() {
     }
   }, [role, navigate]);
 
+  const [lockSeconds, setLockSeconds] = useState(0);
+
+  useEffect(() => {
+    if (lockSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setLockSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockSeconds]);
+
   const {
     register,
     handleSubmit,
@@ -63,6 +73,12 @@ export function AdminLoginPage() {
       toast.success(t('auth.loginSuccess'));
       navigate('/admin', { replace: true });
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
+        const sec = Number(err.details?.retryAfterSeconds ?? 60);
+        setLockSeconds(sec);
+        setError('root', { message: t('authExtra.rateLimited', { seconds: sec }) });
+        return;
+      }
       const msg =
         err instanceof ApiError && err.code === 'USER_BLOCKED'
           ? t('admin.common.blocked')
@@ -127,12 +143,14 @@ export function AdminLoginPage() {
                 />
               </FieldWrapper>
 
-              {errors.root?.message && (
+              {(lockSeconds > 0 || errors.root?.message) && (
                 <p
                   className="rounded-md border border-status-danger/30 bg-status-danger/10 px-3 py-2 text-caption font-medium text-status-danger"
                   role="alert"
                 >
-                  {errors.root.message}
+                  {lockSeconds > 0
+                    ? t('authExtra.rateLimited', { seconds: lockSeconds })
+                    : errors.root?.message}
                 </p>
               )}
 

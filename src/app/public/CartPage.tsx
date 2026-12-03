@@ -1,16 +1,31 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Minus, Plus, Trash2, ArrowRight, Check, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  Minus,
+  Plus,
+  Trash2,
+  Truck,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useBrands } from '../../hooks/useBrands';
+import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { useUiStore } from '../../store/uiStore';
 import { api } from '../../services/apiClient';
-import { getLocalized } from '../../lib/utils';
+import {
+  computeFreeShippingProgress,
+  computeIncludedVat,
+} from '../../lib/pricing';
+import { formatAmd, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale, PublicProduct } from '../../services/types';
 import { Button } from '../../components/ui/button';
@@ -19,6 +34,7 @@ import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
+import { RecentlyViewedStrip } from '../../components/product/RecentlyViewedStrip';
 
 export function CartPage() {
   const { t } = useTranslation();
@@ -35,6 +51,7 @@ export function CartPage() {
   const items = useCartStore((s) => s.items);
   const remove = useCartStore((s) => s.remove);
   const setQty = useCartStore((s) => s.setQty);
+  const updateExpectedPrice = useCartStore((s) => s.updateExpectedPrice);
 
   const setCoupon = useCheckoutStore((s) => s.setCoupon);
   const clearCoupon = useCheckoutStore((s) => s.clearCoupon);
@@ -48,7 +65,10 @@ export function CartPage() {
     [items],
   );
   const productsQuery = useProductsByIds(cartProductIds);
+  const validationQuery = useCartValidation(items);
   const brandsQuery = useBrands();
+  const { data: settings } = useStoreSettings();
+
   const allProducts = productsQuery.data ?? [];
   const brands = brandsQuery.data ?? [];
   const brandsById = Object.fromEntries(brands.map((b) => [b.id, b]));
@@ -58,23 +78,52 @@ export function CartPage() {
     productsById[p.id] = p;
   }
 
+  const issues = validationQuery.data?.issues ?? [];
+  const hasBlockingIssues = issues.some(
+    (issue) =>
+      issue.type === 'unavailable' ||
+      issue.type === 'out_of_stock' ||
+      issue.type === 'qty_reduced',
+  );
+
   const validItems = items.filter((i) => {
     const p = productsById[i.productId];
-    return p && p.active;
+    if (!p || !p.active) return false;
+    const variant = i.variantId
+      ? p.variants?.find((v) => v.id === i.variantId)
+      : undefined;
+    const stock = variant?.stock ?? p.stock;
+    return stock > 0;
   });
 
   const subtotal = validItems.reduce((sum, item) => {
     const p = productsById[item.productId];
-    return p ? sum + p.price * item.qty : sum;
+    if (!p) return sum;
+    const variant = item.variantId
+      ? p.variants?.find((v) => v.id === item.variantId)
+      : undefined;
+    const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
+    return sum + unitPrice * item.qty;
   }, 0);
 
   const handleCouponAutoRemoved = useCallback(
-    (reason: 'invalid' | 'expired' | 'min_subtotal') => {
-      setCouponError(
-        reason === 'min_subtotal'
-          ? t('cart.coupon.minSubtotal')
-          : t('cart.coupon.invalid'),
-      );
+    (
+      reason:
+        | 'invalid'
+        | 'expired'
+        | 'min_subtotal'
+        | 'usage_limit'
+        | 'per_user_limit',
+    ) => {
+      if (reason === 'min_subtotal') {
+        setCouponError(t('cart.coupon.minSubtotal'));
+      } else if (reason === 'usage_limit') {
+        setCouponError(t('checkoutExtra.couponLimitReached'));
+      } else if (reason === 'per_user_limit') {
+        setCouponError(t('checkoutExtra.couponPerUserReached'));
+      } else {
+        setCouponError(t('cart.coupon.invalid'));
+      }
     },
     [t],
   );
@@ -86,6 +135,12 @@ export function CartPage() {
   });
 
   const total = Math.max(0, subtotal - discount);
+  const vatRate = settings?.vatRate ?? 20;
+  const vatAmount = computeIncludedVat(total, vatRate);
+  const freeShipping = computeFreeShippingProgress(
+    subtotal,
+    settings?.freeShippingThreshold ?? 50000,
+  );
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,7 +150,12 @@ export function CartPage() {
     setCouponError(null);
     try {
       const res = await api.validateCoupon(code, subtotal);
-      if (res.valid && res.discount !== undefined && res.type && res.value !== undefined) {
+      if (
+        res.valid &&
+        res.discount !== undefined &&
+        res.type &&
+        res.value !== undefined
+      ) {
         setCoupon({
           code: code.toUpperCase(),
           type: res.type,
@@ -106,12 +166,14 @@ export function CartPage() {
         });
         setCouponInput('');
         toast.success(t('cart.coupon.success'));
+      } else if (res.reason === 'min_subtotal') {
+        setCouponError(t('cart.coupon.minSubtotal'));
+      } else if (res.reason === 'usage_limit') {
+        setCouponError(t('checkoutExtra.couponLimitReached'));
+      } else if (res.reason === 'per_user_limit') {
+        setCouponError(t('checkoutExtra.couponPerUserReached'));
       } else {
-        if (res.reason === 'min_subtotal') {
-          setCouponError(t('cart.coupon.minSubtotal'));
-        } else {
-          setCouponError(t('cart.coupon.invalid'));
-        }
+        setCouponError(t('cart.coupon.invalid'));
       }
     } catch {
       setCouponError(t('cart.coupon.invalid'));
@@ -126,7 +188,7 @@ export function CartPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -162,24 +224,53 @@ export function CartPage() {
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
           <div className="space-y-4 lg:col-span-2">
+            {freeShipping.threshold > 0 && (
+              <div className="space-y-2 rounded-md border border-alabaster-200 bg-alabaster-100 p-4">
+                <div className="flex items-center gap-2 text-small font-medium text-ink">
+                  <Truck className="size-4 shrink-0 text-emerald-700" />
+                  <span>
+                    {freeShipping.qualified
+                      ? t('cartExtra.freeShippingUnlocked')
+                      : t('cartExtra.freeShippingProgress', {
+                          amount: formatAmd(freeShipping.remaining),
+                        })}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-xs bg-alabaster-200">
+                  <div
+                    className="h-full bg-emerald-600 transition-all duration-300"
+                    style={{ width: `${freeShipping.percent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
             {productsQuery.isLoading && allProducts.length === 0
               ? items.map((item) => (
                   <div
-                    key={item.productId}
+                    key={`${item.productId}::${item.variantId ?? ''}`}
                     className="h-28 animate-pulse rounded-md border border-alabaster-200 bg-alabaster-100"
                   />
                 ))
               : items.map((item) => {
+                  const lineKey = `${item.productId}::${item.variantId ?? ''}`;
                   const product = productsById[item.productId];
+                  const rowIssues = issues.filter(
+                    (issue) =>
+                      issue.productId === item.productId &&
+                      (issue.variantId ?? undefined) ===
+                        (item.variantId ?? undefined),
+                  );
+
                   if (!product || !product.active) {
                     return (
                       <div
-                        key={item.productId}
+                        key={lineKey}
                         className="flex items-center justify-between gap-4 rounded-md border border-status-danger/30 bg-status-danger/5 p-4"
                       >
                         <div>
                           <p className="font-medium text-ink">
-                            {t('cart.unavailable')}
+                            {t('cartExtra.issueUnavailable')}
                           </p>
                           <p className="font-mono text-caption text-ink-muted">
                             ID: {item.productId}
@@ -189,7 +280,7 @@ export function CartPage() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => remove(item.productId)}
+                          onClick={() => remove(item.productId, item.variantId)}
                           className="text-status-danger hover:text-status-danger"
                         >
                           <Trash2 className="mr-1.5 size-4" />
@@ -201,81 +292,175 @@ export function CartPage() {
 
                   const name = getLocalized(product.name, lang);
                   const brand = brandsById[product.brandId]?.name;
-                  const maxStock = Math.max(1, product.stock);
-                  const lineTotal = product.price * item.qty;
+                  const variant = item.variantId
+                    ? product.variants?.find((v) => v.id === item.variantId)
+                    : undefined;
+                  const unitPrice = Math.max(
+                    10,
+                    product.price + (variant?.priceDelta ?? 0),
+                  );
+                  const availableStock = variant?.stock ?? product.stock;
+                  const maxStock = Math.max(1, availableStock);
+                  const lineTotal = unitPrice * item.qty;
 
                   return (
                     <div
-                      key={item.productId}
-                      className="flex flex-col items-start justify-between gap-4 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1 sm:flex-row sm:items-center"
+                      key={lineKey}
+                      className="space-y-3 rounded-md border border-alabaster-200 bg-alabaster-50 p-4 shadow-1"
                     >
-                      <div className="flex min-w-0 items-center gap-4">
-                        <div className="size-20 shrink-0 overflow-hidden rounded-xs bg-alabaster-100">
-                          <LumexImage
-                            src={product.images[0] || ''}
-                            alt={name}
-                            className="size-full object-cover"
-                          />
+                      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                        <div className="flex min-w-0 items-center gap-4">
+                          <div className="size-20 shrink-0 overflow-hidden rounded-xs bg-alabaster-100">
+                            <LumexImage
+                              src={product.images[0] || ''}
+                              alt={name}
+                              className="size-full object-cover"
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            {brand && (
+                              <span className="font-mono text-caption uppercase tracking-wider text-ink-muted">
+                                {brand}
+                              </span>
+                            )}
+                            <Link
+                              to={`/product/${product.slug}`}
+                              className="line-clamp-2 font-heading text-base font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
+                            >
+                              {name}
+                            </Link>
+                            {variant && (
+                              <p className="text-caption text-ink-muted">
+                                {getLocalized(variant.label, lang)}
+                              </p>
+                            )}
+                            <Money
+                              amount={unitPrice}
+                              className="text-small text-ink-muted"
+                            />
+                          </div>
                         </div>
-                        <div className="min-w-0 space-y-1">
-                          {brand && (
-                            <span className="font-mono text-caption uppercase tracking-wider text-ink-muted">
-                              {brand}
+
+                        <div className="flex w-full items-center justify-between gap-6 border-t border-alabaster-200 pt-2 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
+                          <div className="flex items-center gap-1 rounded-xs border border-alabaster-200 bg-alabaster-100 p-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-11 rounded-xs sm:size-8"
+                              onClick={() =>
+                                setQty(item.productId, item.qty - 1, item.variantId)
+                              }
+                              aria-label={t('product.decreaseQty')}
+                            >
+                              <Minus className="size-3.5" />
+                            </Button>
+                            <span className="w-8 text-center font-mono text-small font-semibold tabular-nums">
+                              {item.qty}
                             </span>
-                          )}
-                          <Link
-                            to={`/product/${product.slug}`}
-                            className="line-clamp-2 font-heading text-base font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-11 rounded-xs sm:size-8"
+                              disabled={availableStock <= 0 || item.qty >= maxStock}
+                              onClick={() =>
+                                setQty(item.productId, item.qty + 1, item.variantId)
+                              }
+                              aria-label={t('product.increaseQty')}
+                            >
+                              <Plus className="size-3.5" />
+                            </Button>
+                          </div>
+
+                          <div className="min-w-[90px] text-right">
+                            <Money
+                              amount={lineTotal}
+                              className="font-mono text-base font-semibold text-ink"
+                            />
+                          </div>
+
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="text-ink-muted hover:text-status-danger"
+                            onClick={() => remove(item.productId, item.variantId)}
+                            aria-label={t('cart.remove')}
                           >
-                            {name}
-                          </Link>
-                          <Money amount={product.price} className="text-small text-ink-muted" />
+                            <Trash2 className="size-4" />
+                          </Button>
                         </div>
                       </div>
 
-                      <div className="flex w-full items-center justify-between gap-6 border-t border-alabaster-200 pt-2 sm:w-auto sm:justify-end sm:border-0 sm:pt-0">
-                        <div className="flex items-center gap-1 rounded-xs border border-alabaster-200 bg-alabaster-100 p-0.5">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-11 rounded-xs sm:size-8"
-                            onClick={() => setQty(item.productId, item.qty - 1)}
-                            aria-label={t('product.decreaseQty')}
-                          >
-                            <Minus className="size-3.5" />
-                          </Button>
-                          <span className="w-8 text-center font-mono text-small font-semibold tabular-nums">
-                            {item.qty}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-11 rounded-xs sm:size-8"
-                            disabled={item.qty >= maxStock}
-                            onClick={() => setQty(item.productId, item.qty + 1)}
-                            aria-label={t('product.increaseQty')}
-                          >
-                            <Plus className="size-3.5" />
-                          </Button>
-                        </div>
-
-                        <div className="min-w-[90px] text-right">
-                          <Money amount={lineTotal} className="font-mono text-base font-semibold text-ink" />
-                        </div>
-
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="text-ink-muted hover:text-status-danger"
-                          onClick={() => remove(item.productId)}
-                          aria-label={t('cart.remove')}
+                      {rowIssues.map((issue) => (
+                        <div
+                          key={`${issue.type}-${issue.availableStock}-${issue.currentPrice ?? 0}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-status-warning/35 bg-status-warning/10 px-3 py-2 text-small text-ink"
                         >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
+                          <span className="flex items-center gap-2">
+                            <AlertTriangle className="size-4 shrink-0 text-status-warning" />
+                            {issue.type === 'out_of_stock' &&
+                              t('cartExtra.issueOutOfStock')}
+                            {issue.type === 'qty_reduced' &&
+                              t('cartExtra.issueQtyReduced', {
+                                available: issue.availableStock,
+                              })}
+                            {issue.type === 'price_changed' &&
+                              t('cartExtra.issuePriceChanged', {
+                                oldPrice: formatAmd(issue.previousPrice ?? 0),
+                                newPrice: formatAmd(issue.currentPrice ?? unitPrice),
+                              })}
+                          </span>
+                          {issue.type === 'out_of_stock' && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              onClick={() =>
+                                remove(item.productId, item.variantId)
+                              }
+                              className="text-status-danger"
+                            >
+                              {t('cart.remove')}
+                            </Button>
+                          )}
+                          {issue.type === 'qty_reduced' &&
+                            issue.availableStock > 0 && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="xs"
+                                onClick={() =>
+                                  setQty(
+                                    item.productId,
+                                    issue.availableStock,
+                                    item.variantId,
+                                  )
+                                }
+                              >
+                                {t('common.apply')} ({issue.availableStock})
+                              </Button>
+                            )}
+                          {issue.type === 'price_changed' &&
+                            issue.currentPrice !== undefined && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                onClick={() =>
+                                  updateExpectedPrice(
+                                    item.productId,
+                                    item.variantId,
+                                    issue.currentPrice!,
+                                  )
+                                }
+                              >
+                                {t('cartExtra.dismissNotice')}
+                              </Button>
+                            )}
+                        </div>
+                      ))}
                     </div>
                   );
                 })}
@@ -371,12 +556,19 @@ export function CartPage() {
                   <Money amount={total} />
                 </span>
               </div>
+
+              <p className="text-caption text-ink-muted">
+                {t('cartExtra.vatIncludedNotice', {
+                  rate: vatRate,
+                  amount: formatAmd(vatAmount),
+                })}
+              </p>
             </div>
 
             <Button
               type="button"
               size="lg"
-              disabled={validItems.length === 0}
+              disabled={validItems.length === 0 || hasBlockingIssues}
               onClick={() => navigate('/checkout')}
               className="w-full"
             >
@@ -386,6 +578,8 @@ export function CartPage() {
           </div>
         </div>
       )}
+
+      <RecentlyViewedStrip />
     </div>
   );
 }

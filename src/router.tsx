@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { createBrowserRouter, Outlet } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, useParams } from 'react-router-dom';
 import { RequireAdminRole } from './components/admin/RequireAdminRole';
 import { RequireAuth } from './components/auth/RequireAuth';
 import { PageLoader } from './components/common/PageLoader';
@@ -14,6 +14,11 @@ function RootLayout() {
       <Outlet />
     </>
   );
+}
+
+function BrandsSlugRedirect() {
+  const { slug } = useParams();
+  return <Navigate to={slug ? `/brand/${slug}` : '/brands'} replace />;
 }
 
 const HomePage = lazy(() =>
@@ -34,6 +39,15 @@ const ProductPage = lazy(() =>
 const SearchPage = lazy(() =>
   import('./app/public/SearchPage').then((m) => ({ default: m.SearchPage })),
 );
+const WishlistPage = lazy(() =>
+  import('./app/public/WishlistPage').then((m) => ({ default: m.WishlistPage })),
+);
+const ComparePage = lazy(() =>
+  import('./app/public/ComparePage').then((m) => ({ default: m.ComparePage })),
+);
+const FaqPage = lazy(() =>
+  import('./app/public/FaqPage').then((m) => ({ default: m.FaqPage })),
+);
 const CartPage = lazy(() =>
   import('./app/public/CartPage').then((m) => ({ default: m.CartPage })),
 );
@@ -43,6 +57,16 @@ const CheckoutPage = lazy(() =>
 const OrderConfirmationPage = lazy(() =>
   import('./app/public/OrderConfirmationPage').then((m) => ({
     default: m.OrderConfirmationPage,
+  })),
+);
+const PaymentSimulatorPage = lazy(() =>
+  import('./app/public/PaymentSimulatorPage').then((m) => ({
+    default: m.PaymentSimulatorPage,
+  })),
+);
+const InvoicePage = lazy(() =>
+  import('./app/public/InvoicePage').then((m) => ({
+    default: m.InvoicePage,
   })),
 );
 const TrackOrderPage = lazy(() =>
@@ -115,6 +139,9 @@ const TermsPage = lazy(() =>
 const NotFoundPage = lazy(() =>
   import('./app/public/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
+const ForbiddenPage = lazy(() =>
+  import('./app/public/ForbiddenPage').then((m) => ({ default: m.ForbiddenPage })),
+);
 
 export const router = createBrowserRouter([
   {
@@ -130,12 +157,17 @@ export const router = createBrowserRouter([
       { path: 'catalog', element: <CatalogPage /> },
       { path: 'category/:slug', element: <CategoryPage /> },
       { path: 'brands', element: <BrandPage /> },
-      { path: 'brands/:slug', element: <BrandPage /> },
+      { path: 'brands/:slug', element: <BrandsSlugRedirect /> },
       { path: 'brand/:slug', element: <BrandPage /> },
       { path: 'product/:slug', element: <ProductPage /> },
       { path: 'search', element: <SearchPage /> },
+      { path: 'wishlist', element: <WishlistPage /> },
+      { path: 'compare', element: <ComparePage /> },
+      { path: 'faq', element: <FaqPage /> },
       { path: 'cart', element: <CartPage /> },
       { path: 'checkout', element: <CheckoutPage /> },
+      { path: 'payment-simulator/:orderId', element: <PaymentSimulatorPage /> },
+      { path: 'invoice/:orderId', element: <InvoicePage /> },
       { path: 'order-confirmation', element: <OrderConfirmationPage /> },
       { path: 'order-confirmation/:orderId', element: <OrderConfirmationPage /> },
       { path: 'track-order', element: <TrackOrderPage /> },
@@ -162,6 +194,7 @@ export const router = createBrowserRouter([
       { path: 'legal/returns', element: <ReturnsPage /> },
       { path: 'legal/privacy', element: <PrivacyPage /> },
       { path: 'legal/terms', element: <TermsPage /> },
+      { path: '403', element: <ForbiddenPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
@@ -271,6 +304,27 @@ export const router = createBrowserRouter([
         },
       },
       {
+        path: 'inventory',
+        lazy: async () => {
+          const { InventoryPage } = await import('./app/admin/InventoryPage');
+          return { Component: InventoryPage };
+        },
+      },
+      {
+        path: 'promo-rules',
+        lazy: async () => {
+          const { PromoRulesPage } = await import('./app/admin/PromoRulesPage');
+          return { Component: PromoRulesPage };
+        },
+      },
+      {
+        path: 'moderation',
+        lazy: async () => {
+          const { ModerationPage } = await import('./app/admin/ModerationPage');
+          return { Component: ModerationPage };
+        },
+      },
+      {
         path: 'users',
         lazy: async () => {
           const { UsersPage } = await import('./app/admin/UsersPage');
@@ -292,6 +346,30 @@ export const router = createBrowserRouter([
             </RequireAdminRole>
           );
           return { Component: GuardedSettings };
+        },
+      },
+      {
+        path: 'audit',
+        lazy: async () => {
+          const { AuditLogPage } = await import('./app/admin/AuditLogPage');
+          const GuardedAudit = () => (
+            <RequireAdminRole allowed={['admin']}>
+              <AuditLogPage />
+            </RequireAdminRole>
+          );
+          return { Component: GuardedAudit };
+        },
+      },
+      {
+        path: 'backup',
+        lazy: async () => {
+          const { BackupPage } = await import('./app/admin/BackupPage');
+          const GuardedBackup = () => (
+            <RequireAdminRole allowed={['admin']}>
+              <BackupPage />
+            </RequireAdminRole>
+          );
+          return { Component: GuardedBackup };
         },
       },
     ],

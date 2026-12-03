@@ -1,4 +1,12 @@
-import type { DiscountStatus, Product, ProductDiscount } from '../services/types';
+import type {
+  DiscountStatus,
+  Product,
+  ProductDiscount,
+  PromoRule,
+  ShippingMethod,
+  StoreSettings,
+} from '../services/types';
+import { DEFAULT_SHIPPING_METHODS, REGIONS } from './constants';
 
 export function roundTo10(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
@@ -27,7 +35,7 @@ export function computeMargin(
     return { margin: 0, marginPercent: 0 };
   }
   const margin = price - cost;
-  const marginPercent = Math.round(((margin / price) * 100) * 10) / 10;
+  const marginPercent = Math.round((margin / price) * 100 * 10) / 10;
   return { margin, marginPercent };
 }
 
@@ -35,14 +43,10 @@ export function computeMarkupFromPrice(
   sellingPrice: number,
   cost: number,
 ): number {
-  if (
-    !Number.isFinite(cost) ||
-    cost <= 0 ||
-    !Number.isFinite(sellingPrice)
-  ) {
+  if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(sellingPrice)) {
     return 0;
   }
-  return Math.round((((sellingPrice / cost) - 1) * 100) * 10) / 10;
+  return Math.round((sellingPrice / cost - 1) * 100 * 10) / 10;
 }
 
 export function getDiscountStatus(
@@ -138,30 +142,75 @@ export function computeDiscountedPrice(
 }
 
 export function resolveProductPricing<
-  T extends Pick<Product, 'price' | 'originalPrice' | 'discount'>,
+  T extends Pick<Product, 'price' | 'originalPrice' | 'discount'> & {
+    categoryId?: string;
+    brandId?: string;
+  },
 >(
   product: T,
   nowMs = Date.now(),
+  promoRules: PromoRule[] = [],
 ): T & {
   discountStatus: DiscountStatus | null;
   discountPercent: number;
+  activePromoSource?: 'product' | 'category' | 'brand';
 } {
-  if (product.discount && product.originalPrice && product.originalPrice > 0) {
-    const { price, discountPercent, status } = computeDiscountedPrice(
-      product.originalPrice,
+  const baseOriginal =
+    product.originalPrice && product.originalPrice > 0
+      ? product.originalPrice
+      : product.price;
+
+  let bestPrice = baseOriginal;
+  let bestPercent = 0;
+  let bestSource: 'product' | 'category' | 'brand' | undefined;
+  let resolvedStatus: DiscountStatus | null = product.discount
+    ? getDiscountStatus(product.discount, nowMs)
+    : null;
+
+  if (product.discount && baseOriginal > 0) {
+    const productEval = computeDiscountedPrice(
+      baseOriginal,
       product.discount,
       nowMs,
     );
+    if (productEval.isDiscountActive && productEval.price < bestPrice) {
+      bestPrice = productEval.price;
+      bestPercent = productEval.discountPercent;
+      bestSource = 'product';
+      resolvedStatus = productEval.status;
+    }
+  }
+
+  for (const rule of promoRules) {
+    const matchesTarget =
+      (rule.targetType === 'category' && product.categoryId === rule.targetId) ||
+      (rule.targetType === 'brand' && product.brandId === rule.targetId);
+    if (!matchesTarget) continue;
+
+    const ruleEval = computeDiscountedPrice(baseOriginal, rule.discount, nowMs);
+    if (ruleEval.isDiscountActive && ruleEval.price < bestPrice) {
+      bestPrice = ruleEval.price;
+      bestPercent = ruleEval.discountPercent;
+      bestSource = rule.targetType;
+      resolvedStatus = 'active';
+    }
+  }
+
+  if (bestSource) {
     return {
       ...product,
-      price,
-      discountStatus: status,
-      discountPercent,
+      originalPrice: baseOriginal,
+      price: bestPrice,
+      discountStatus: resolvedStatus,
+      discountPercent: bestPercent,
+      activePromoSource: bestSource,
     };
   }
+
   return {
     ...product,
-    discountStatus: null,
+    price: product.discount && product.originalPrice ? baseOriginal : product.price,
+    discountStatus: resolvedStatus,
     discountPercent: 0,
   };
 }
@@ -172,12 +221,21 @@ export type CouponEvaluationInput = {
   active?: boolean;
   expiresAt?: string;
   minSubtotal?: number;
+  usageLimit?: number;
+  usedCount?: number;
+  perUserLimit?: number;
+  userUsedCount?: number;
 };
 
 export type CouponEvaluationResult = {
   valid: boolean;
   discount: number;
-  reason?: 'invalid' | 'expired' | 'min_subtotal';
+  reason?:
+    | 'invalid'
+    | 'expired'
+    | 'min_subtotal'
+    | 'usage_limit'
+    | 'per_user_limit';
 };
 
 export function computeCouponDiscount(
@@ -193,6 +251,20 @@ export function computeCouponDiscount(
     if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
       return { valid: false, discount: 0, reason: 'expired' };
     }
+  }
+  if (
+    typeof coupon.usageLimit === 'number' &&
+    coupon.usageLimit > 0 &&
+    (coupon.usedCount ?? 0) >= coupon.usageLimit
+  ) {
+    return { valid: false, discount: 0, reason: 'usage_limit' };
+  }
+  if (
+    typeof coupon.perUserLimit === 'number' &&
+    coupon.perUserLimit > 0 &&
+    (coupon.userUsedCount ?? 0) >= coupon.perUserLimit
+  ) {
+    return { valid: false, discount: 0, reason: 'per_user_limit' };
   }
   if (
     typeof coupon.minSubtotal === 'number' &&
@@ -211,5 +283,79 @@ export function computeCouponDiscount(
   return {
     valid: true,
     discount: Math.max(0, Math.min(subtotal, raw)),
+  };
+}
+
+export function calculateShippingCost(params: {
+  method: ShippingMethod;
+  regionId: string;
+  subtotal: number;
+  settings?: Partial<StoreSettings> | null;
+}): { cost: number; freeAbove?: number } {
+  const { method, regionId, subtotal, settings } = params;
+  if (method === 'pickup') {
+    return { cost: 0 };
+  }
+
+  const regions =
+    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+  const regionObj = regions.find((r) => r.id === regionId);
+  const methodConfigs =
+    settings?.shippingMethods && settings.shippingMethods.length > 0
+      ? settings.shippingMethods
+      : DEFAULT_SHIPPING_METHODS;
+
+  const effectiveMethodId =
+    method === 'courier'
+      ? regionId === 'yerevan'
+        ? 'yerevan_courier'
+        : 'regions_courier'
+      : method;
+  const methodCfg = methodConfigs.find((m) => m.id === effectiveMethodId);
+
+  const freeThreshold =
+    regionObj?.freeAbove ??
+    methodCfg?.freeAbove ??
+    settings?.freeShippingThreshold ??
+    (regionId === 'yerevan' ? 50000 : undefined);
+
+  if (freeThreshold && freeThreshold > 0 && subtotal >= freeThreshold) {
+    return { cost: 0, freeAbove: freeThreshold };
+  }
+
+  const baseCost = regionObj?.shippingCost ?? methodCfg?.cost ?? 2500;
+  return { cost: baseCost, freeAbove: freeThreshold };
+}
+
+/**
+ * Extracts VAT included inside a VAT-inclusive Armenian total price (default 20% VAT).
+ */
+export function computeIncludedVat(totalAmount: number, vatRate = 20): number {
+  if (!Number.isFinite(totalAmount) || totalAmount <= 0 || vatRate <= 0) {
+    return 0;
+  }
+  return Math.round((totalAmount * vatRate) / (100 + vatRate));
+}
+
+export function computeFreeShippingProgress(
+  subtotal: number,
+  threshold = 50000,
+): {
+  threshold: number;
+  remaining: number;
+  percent: number;
+  qualified: boolean;
+} {
+  if (!Number.isFinite(threshold) || threshold <= 0) {
+    return { threshold: 0, remaining: 0, percent: 100, qualified: true };
+  }
+  const safeSubtotal = Math.max(0, subtotal);
+  const remaining = Math.max(0, threshold - safeSubtotal);
+  const percent = Math.min(100, Math.round((safeSubtotal / threshold) * 100));
+  return {
+    threshold,
+    remaining,
+    percent,
+    qualified: remaining === 0 && safeSubtotal > 0,
   };
 }

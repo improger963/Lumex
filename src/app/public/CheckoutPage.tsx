@@ -1,25 +1,37 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
+import { useCartValidation } from '../../hooks/useCommerce';
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
+import { useWishlistStore } from '../../store/wishlistStore';
 import { useMyAddresses } from '../../hooks/useAddresses';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { api } from '../../services/apiClient';
-import { REGIONS, PAYMENT_METHODS, SHIPPING_METHODS } from '../../lib/constants';
+import {
+  DEFAULT_SHIPPING_METHODS,
+  isCourierMethod,
+  PAYMENT_METHODS,
+  REGIONS,
+  SHIPPING_METHODS,
+} from '../../lib/constants';
+import {
+  calculateShippingCost,
+  computeIncludedVat,
+} from '../../lib/pricing';
 import { orderFormSchema, type OrderFormValues } from '../../lib/validation';
-import { getLocalized, formatAmd, cn } from '../../lib/utils';
+import { formatAmd, getLocalized, cn } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
-import type { Locale } from '../../services/types';
+import { ApiError, type Locale } from '../../services/types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -35,6 +47,7 @@ export function CheckoutPage() {
   const queryClient = useQueryClient();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
+  const setAuth = useAuthStore((s) => s.setAuth);
 
   usePageSeo({
     title: `${t('checkout.title')} — LUMEX`,
@@ -53,26 +66,72 @@ export function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [createAccount, setCreateAccount] = useState(false);
+  const [accountPassword, setAccountPassword] = useState('');
+  const [accountPasswordError, setAccountPasswordError] = useState<string | null>(
+    null,
+  );
+  const orderCompletedRef = useRef(false);
 
   const addressesQuery = useMyAddresses();
   const savedAddresses = addressesQuery.data ?? [];
   const { data: settings } = useStoreSettings();
-  const regions = settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+  const regions =
+    settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+
+  const shippingMethodConfigs =
+    settings?.shippingMethods && settings.shippingMethods.length > 0
+      ? settings.shippingMethods
+      : DEFAULT_SHIPPING_METHODS;
+
+  const visibleShippingMethods = useMemo(() => {
+    const enabledSet = new Set(
+      shippingMethodConfigs.filter((m) => m.enabled).map((m) => m.id),
+    );
+    const filtered = SHIPPING_METHODS.filter((m) =>
+      enabledSet.has(m.id as 'yerevan_courier' | 'regions_courier' | 'pickup'),
+    );
+    return filtered.length > 0 ? filtered : SHIPPING_METHODS;
+  }, [shippingMethodConfigs]);
+
+  const visiblePaymentMethods = useMemo(() => {
+    const enabled = settings?.enabledPaymentMethods;
+    if (!enabled || enabled.length === 0) return PAYMENT_METHODS;
+    const set = new Set(enabled);
+    const filtered = PAYMENT_METHODS.filter((m) => set.has(m.id));
+    return filtered.length > 0 ? filtered : PAYMENT_METHODS;
+  }, [settings?.enabledPaymentMethods]);
+
   const cartProductIds = useMemo(
     () => items.map((i) => i.productId),
     [items],
   );
   const productsQuery = useProductsByIds(cartProductIds);
+  const validationQuery = useCartValidation(items);
+
   const allProducts = productsQuery.data ?? [];
   const productsById = Object.fromEntries(allProducts.map((p) => [p.id, p]));
 
+  const validationIssues = validationQuery.data?.issues ?? [];
+  const hasBlockingIssues = validationIssues.some(
+    (issue) =>
+      issue.type === 'unavailable' ||
+      issue.type === 'out_of_stock' ||
+      issue.type === 'qty_reduced',
+  );
+
   const validItems = items.filter((i) => {
     const p = productsById[i.productId];
-    return p && p.active;
+    if (!p || !p.active) return false;
+    const variant = i.variantId
+      ? p.variants?.find((v) => v.id === i.variantId)
+      : undefined;
+    const stock = variant?.stock ?? p.stock;
+    return stock > 0;
   });
 
   useEffect(() => {
-    if (items.length === 0) {
+    if (items.length === 0 && !orderCompletedRef.current) {
       toast.info(t('checkout.errors.emptyCart'));
       navigate('/cart', { replace: true });
     }
@@ -83,8 +142,10 @@ export function CheckoutPage() {
     const savedDraft = sessionStorage.getItem(DRAFT_KEY);
     if (!savedDraft) return null;
     try {
-      const parsed = JSON.parse(savedDraft);
-      return parsed && typeof parsed === 'object' ? parsed : null;
+      const parsed: unknown = JSON.parse(savedDraft);
+      return parsed && typeof parsed === 'object'
+        ? (parsed as Partial<OrderFormValues>)
+        : null;
     } catch {
       sessionStorage.removeItem(DRAFT_KEY);
       return null;
@@ -92,6 +153,10 @@ export function CheckoutPage() {
   }, []);
 
   const defaultCity = lang === 'ru' ? 'Ереван' : 'Երևան';
+  const defaultShippingMethod =
+    visibleShippingMethods[0]?.id ?? 'yerevan_courier';
+  const defaultPaymentMethod =
+    visiblePaymentMethods[0]?.id ?? 'cash_on_delivery';
 
   const {
     register,
@@ -112,10 +177,14 @@ export function CheckoutPage() {
       shipping: {
         region: 'yerevan',
         city: defaultCity,
+        street: '',
+        building: '',
+        apartment: '',
         address: '',
-        method: 'courier',
+        notes: '',
+        method: defaultShippingMethod,
       },
-      payment: 'cash_on_delivery',
+      payment: defaultPaymentMethod,
       couponCode: storedCoupon?.code || '',
       note: '',
     },
@@ -146,30 +215,35 @@ export function CheckoutPage() {
 
   const subtotal = validItems.reduce((sum, item) => {
     const p = productsById[item.productId];
-    return p ? sum + p.price * item.qty : sum;
+    if (!p) return sum;
+    const variant = item.variantId
+      ? p.variants?.find((v) => v.id === item.variantId)
+      : undefined;
+    const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
+    return sum + unitPrice * item.qty;
   }, 0);
 
   const selectedRegionId = watchedValues.shipping?.region || 'yerevan';
-  const selectedMethod = watchedValues.shipping?.method || 'courier';
+  const selectedMethod = watchedValues.shipping?.method || defaultShippingMethod;
   const regionObj = regions.find((r) => r.id === selectedRegionId);
 
-  const shippingCost =
-    selectedMethod === 'pickup'
-      ? 0
-      : !regionObj
-        ? 2500
-        : regionObj.freeAbove && subtotal >= regionObj.freeAbove
-          ? 0
-          : regionObj.shippingCost;
+  const { cost: shippingCost } = calculateShippingCost({
+    method: selectedMethod,
+    regionId: selectedRegionId,
+    subtotal,
+    settings,
+  });
 
   const { coupon, discount } = useCartCouponSync({
     subtotal,
     productsReady: productsQuery.isSuccess,
   });
   const total = Math.max(0, subtotal - discount + shippingCost);
+  const vatRate = settings?.vatRate ?? 20;
+  const vatAmount = computeIncludedVat(total, vatRate);
 
   const handleStepComplete = async (step: 1 | 2 | 3) => {
-    let fieldsToVerify: (keyof OrderFormValues | `customer.${keyof OrderFormValues['customer']}` | `shipping.${keyof OrderFormValues['shipping']}`)[] = [];
+    let fieldsToVerify: FieldPath<OrderFormValues>[] = [];
     if (step === 1) {
       fieldsToVerify = ['customer.name', 'customer.phone', 'customer.email'];
     } else if (step === 2) {
@@ -177,39 +251,90 @@ export function CheckoutPage() {
         'shipping.region',
         'shipping.city',
         'shipping.method',
-        ...(selectedMethod === 'courier' ? (['shipping.address'] as const) : []),
+        ...(isCourierMethod(selectedMethod)
+          ? (['shipping.street', 'shipping.building', 'shipping.address'] as const)
+          : []),
       ];
     } else {
       fieldsToVerify = ['payment'];
     }
 
-    const isValid = await trigger(fieldsToVerify as any);
+    const isValid = await trigger(fieldsToVerify);
     if (isValid) {
       if (!completedSteps.includes(step)) {
         setCompletedSteps((prev) => [...prev, step]);
       }
       if (step < 3) {
-        setActiveStep((s) => (s + 1) as any);
+        setActiveStep((step + 1) as 2 | 3);
       }
     }
   };
 
   const onSubmit = async (values: OrderFormValues) => {
-    if (productsQuery.isLoading || validItems.length === 0) return;
+    if (productsQuery.isLoading || validItems.length === 0 || hasBlockingIssues) {
+      return;
+    }
+
+    setAccountPasswordError(null);
+    let activeUserId = user?.id;
+
+    if (!user && createAccount) {
+      if (!values.customer.email?.trim()) {
+        setServerError(t('validation.emailInvalid'));
+        setActiveStep(1);
+        return;
+      }
+      if (accountPassword.length < 8) {
+        setAccountPasswordError(t('validation.passwordMin'));
+        setActiveStep(1);
+        return;
+      }
+    }
+
     setSubmitting(true);
     setServerError(null);
+
     try {
+      if (!user && createAccount && values.customer.email?.trim()) {
+        const reg = await api.register({
+          name: values.customer.name.trim(),
+          email: values.customer.email.trim(),
+          phone: values.customer.phone.trim(),
+          password: accountPassword,
+        });
+        setAuth(reg.user, reg.token);
+        useCartStore.getState().mergeGuestCart(reg.user.id);
+        void useWishlistStore.getState().mergeOnLogin(reg.user.id).catch(() => {});
+        activeUserId = reg.user.id;
+      }
+
+      const structuredParts = [
+        values.shipping.street?.trim(),
+        values.shipping.building?.trim(),
+        values.shipping.apartment?.trim(),
+      ].filter(Boolean);
+
+      const composedAddress =
+        values.shipping.method === 'pickup'
+          ? t('checkout.delivery.pickupAddress')
+          : structuredParts.join(', ') || values.shipping.address.trim();
+
       const payload = {
-        ...(user?.id ? { userId: user.id } : {}),
-        items: validItems.map((i) => ({ productId: i.productId, qty: i.qty })),
+        ...(activeUserId ? { userId: activeUserId } : {}),
+        items: validItems.map((i) => ({
+          productId: i.productId,
+          ...(i.variantId ? { variantId: i.variantId } : {}),
+          qty: i.qty,
+        })),
         customer: values.customer,
         shipping: {
           region: values.shipping.region,
           city: values.shipping.city,
-          address:
-            values.shipping.method === 'pickup'
-              ? t('checkout.delivery.pickupAddress')
-              : values.shipping.address,
+          street: values.shipping.street?.trim() || undefined,
+          building: values.shipping.building?.trim() || undefined,
+          apartment: values.shipping.apartment?.trim() || undefined,
+          address: composedAddress,
+          notes: values.shipping.notes?.trim() || undefined,
           method: values.shipping.method,
         },
         payment: values.payment,
@@ -225,6 +350,23 @@ export function CheckoutPage() {
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
       void queryClient.invalidateQueries({ queryKey: ['admin'] });
 
+      orderCompletedRef.current = true;
+      clearCart();
+      clearCoupon();
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem(DRAFT_KEY);
+      }
+
+      const selectedPaymentMeta = PAYMENT_METHODS.find(
+        (m) => m.id === values.payment,
+      );
+      if (selectedPaymentMeta?.isOnline) {
+        navigate(`/payment-simulator/${order.id}`, {
+          state: { phone: values.customer.phone, priceChanged },
+        });
+        return;
+      }
+
       if (priceChanged) {
         toast.warning(t('checkout.errors.priceChanged'));
       }
@@ -234,22 +376,29 @@ export function CheckoutPage() {
         toast.success(t('toast.orderPlaced'));
       }
 
-      clearCart();
-      clearCoupon();
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem(DRAFT_KEY);
-      }
-
       navigate(`/order-confirmation/${order.id}`, {
         state: { phone: values.customer.phone, priceChanged },
       });
-    } catch (err: any) {
-      if (err?.code === 'OUT_OF_STOCK') {
-        setServerError(t('checkout.errors.outOfStock'));
-        toast.error(t('checkout.errors.outOfStock'));
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        if (err.code === 'OUT_OF_STOCK') {
+          setServerError(t('checkout.errors.outOfStock'));
+          toast.error(t('checkout.errors.outOfStock'));
+        } else if (err.code === 'EMAIL_EXISTS') {
+          const msg = t('auth.register.errors.emailTaken');
+          setServerError(msg);
+          toast.error(msg);
+        } else if (err.code === 'PHONE_EXISTS') {
+          const msg = t('auth.register.errors.phoneTaken');
+          setServerError(msg);
+          toast.error(msg);
+        } else {
+          setServerError(err.message || t('common.error'));
+          toast.error(err.message || t('common.error'));
+        }
       } else {
-        setServerError(err?.message || t('common.error'));
-        toast.error(err?.message || t('common.error'));
+        setServerError(t('common.error'));
+        toast.error(t('common.error'));
       }
     } finally {
       setSubmitting(false);
@@ -271,6 +420,23 @@ export function CheckoutPage() {
           {t('checkout.title')}
         </h1>
       </div>
+
+      {hasBlockingIssues && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-warning/40 bg-status-warning/10 p-4 text-small text-ink">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0 text-status-warning" />
+            <span>{t('checkout.errors.outOfStock')}</span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            nativeButton={false}
+            render={<Link to="/cart" />}
+          >
+            {t('cart.openPage')}
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
         <div className="space-y-4 lg:col-span-2">
@@ -306,20 +472,21 @@ export function CheckoutPage() {
                     <span className="block">{t('checkout.steps.contact')}</span>
                     {activeStep !== 1 && completedSteps.includes(1) && (
                       <span className="block truncate font-sans text-caption font-normal text-ink-muted">
-                        {[watchedValues.customer?.name, watchedValues.customer?.phone].filter(Boolean).join(' · ')}
+                        {[watchedValues.customer?.name, watchedValues.customer?.phone]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                     )}
                   </div>
                 </div>
-                {activeStep !== 1 && (
-                  completedSteps.includes(1) ? (
+                {activeStep !== 1 &&
+                  (completedSteps.includes(1) ? (
                     <span className="shrink-0 font-sans text-small font-medium text-emerald-700 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
                     <ChevronDown className="size-5 shrink-0 text-ink-muted" />
-                  )
-                )}
+                  ))}
               </button>
 
               {activeStep === 1 && (
@@ -393,6 +560,44 @@ export function CheckoutPage() {
                     />
                   </FieldWrapper>
 
+                  {!user && (
+                    <div className="space-y-3 rounded-md border border-alabaster-200 bg-alabaster-100 p-4">
+                      <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink">
+                        <input
+                          type="checkbox"
+                          checked={createAccount}
+                          onChange={(e) => {
+                            setCreateAccount(e.target.checked);
+                            if (!e.target.checked) setAccountPasswordError(null);
+                          }}
+                          className="accent-emerald-600"
+                        />
+                        <span>{t('checkoutExtra.createAccountCheck')}</span>
+                      </label>
+                      {createAccount && (
+                        <FieldWrapper
+                          label={t('checkoutExtra.createAccountPassword')}
+                          htmlFor="checkout-create-password"
+                          error={accountPasswordError ?? undefined}
+                        >
+                          <Input
+                            id="checkout-create-password"
+                            type="password"
+                            autoComplete="new-password"
+                            value={accountPassword}
+                            onChange={(e) => {
+                              setAccountPassword(e.target.value);
+                              if (accountPasswordError) {
+                                setAccountPasswordError(null);
+                              }
+                            }}
+                            placeholder="••••••••"
+                          />
+                        </FieldWrapper>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex justify-end pt-2">
                     <Button
                       type="button"
@@ -433,9 +638,12 @@ export function CheckoutPage() {
                         {selectedMethod === 'pickup'
                           ? t('checkout.delivery.pickup')
                           : [
-                              regionObj ? getLocalized(regionObj.name, lang) : selectedRegionId,
+                              regionObj
+                                ? getLocalized(regionObj.name, lang)
+                                : selectedRegionId,
                               watchedValues.shipping?.city,
-                              watchedValues.shipping?.address,
+                              watchedValues.shipping?.street ||
+                                watchedValues.shipping?.address,
                             ]
                               .filter(Boolean)
                               .join(', ')}
@@ -443,47 +651,53 @@ export function CheckoutPage() {
                     )}
                   </div>
                 </div>
-                {activeStep !== 2 && (
-                  completedSteps.includes(2) ? (
+                {activeStep !== 2 &&
+                  (completedSteps.includes(2) ? (
                     <span className="shrink-0 font-sans text-small font-medium text-emerald-700 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
                     <ChevronDown className="size-5 shrink-0 text-ink-muted" />
-                  )
-                )}
+                  ))}
               </button>
 
               {activeStep === 2 && (
                 <div className="space-y-4 border-t border-alabaster-200 p-6">
                   <FieldWrapper label={t('checkout.fields.method')}>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {SHIPPING_METHODS.map((m) => (
-                        <label
-                          key={m.id}
-                          className={cn(
-                            'flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors',
-                            selectedMethod === m.id
-                              ? 'border-emerald-600 bg-emerald-50'
-                              : 'border-alabaster-200 bg-alabaster-50 hover:border-alabaster-300',
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            value={m.id}
-                            {...register('shipping.method')}
-                            className="mt-1 accent-emerald-600"
-                          />
-                          <div className="space-y-1">
-                            <span className="font-semibold text-ink">
-                              {getLocalized(m.label, lang)}
-                            </span>
-                            <p className="text-caption text-ink-muted">
-                              {getLocalized(m.description, lang)}
-                            </p>
-                          </div>
-                        </label>
-                      ))}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      {visibleShippingMethods.map((m) => {
+                        const cfg = shippingMethodConfigs.find(
+                          (c) => c.id === m.id,
+                        );
+                        return (
+                          <label
+                            key={m.id}
+                            className={cn(
+                              'flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors',
+                              selectedMethod === m.id
+                                ? 'border-emerald-600 bg-emerald-50'
+                                : 'border-alabaster-200 bg-alabaster-50 hover:border-alabaster-300',
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              value={m.id}
+                              {...register('shipping.method')}
+                              className="mt-1 accent-emerald-600"
+                            />
+                            <div className="space-y-1">
+                              <span className="font-semibold text-ink">
+                                {getLocalized(m.label, lang)}
+                              </span>
+                              <p className="text-caption text-ink-muted">
+                                {cfg
+                                  ? `${t('checkoutExtra.etaLabel')}: ${getLocalized(cfg.eta, lang)}`
+                                  : getLocalized(m.description, lang)}
+                              </p>
+                            </div>
+                          </label>
+                        );
+                      })}
                     </div>
                   </FieldWrapper>
 
@@ -507,6 +721,15 @@ export function CheckoutPage() {
                             });
                             setValue('shipping.city', chosen.city, {
                               shouldValidate: true,
+                            });
+                            setValue('shipping.street', chosen.street || '', {
+                              shouldValidate: false,
+                            });
+                            setValue('shipping.building', chosen.building || '', {
+                              shouldValidate: false,
+                            });
+                            setValue('shipping.apartment', chosen.apartment || '', {
+                              shouldValidate: false,
                             });
                             setValue('shipping.address', chosen.address, {
                               shouldValidate: true,
@@ -536,56 +759,109 @@ export function CheckoutPage() {
                     </FieldWrapper>
                   )}
 
-                  <FieldWrapper
-                    label={t('checkout.fields.region')}
-                    htmlFor="checkout-region"
-                  >
-                    <select
-                      id="checkout-region"
-                      {...register('shipping.region')}
-                      className="flex h-12 w-full rounded-xs border border-alabaster-300 bg-alabaster-50 px-3.5 py-2 text-small text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-                    >
-                      {regions.map((reg) => (
-                        <option key={reg.id} value={reg.id}>
-                          {getLocalized(reg.name, lang)} ({formatAmd(reg.shippingCost)}
-                          {reg.freeAbove ? `, ${t('checkout.summary.free')} > ${formatAmd(reg.freeAbove)}` : ''})
-                        </option>
-                      ))}
-                    </select>
-                  </FieldWrapper>
-
-                  <FieldWrapper
-                    label={t('checkout.fields.city')}
-                    htmlFor="checkout-city"
-                  >
-                    <Input
-                      id="checkout-city"
-                      {...register('shipping.city')}
-                      placeholder={t('checkout.fields.city')}
-                    />
-                  </FieldWrapper>
-
-                  {selectedMethod === 'courier' ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FieldWrapper
-                      label={t('checkout.fields.address')}
-                      htmlFor="checkout-address"
-                      error={
-                        errors.shipping?.address
-                          ? t(errors.shipping.address.message || 'validation.required')
-                          : undefined
-                      }
+                      label={t('checkout.fields.region')}
+                      htmlFor="checkout-region"
+                    >
+                      <select
+                        id="checkout-region"
+                        {...register('shipping.region')}
+                        className="flex h-12 w-full rounded-xs border border-alabaster-300 bg-alabaster-50 px-3.5 py-2 text-small text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                      >
+                        {regions.map((reg) => (
+                          <option key={reg.id} value={reg.id}>
+                            {getLocalized(reg.name, lang)} ({formatAmd(reg.shippingCost)}
+                            {reg.freeAbove
+                              ? `, ${t('checkout.summary.free')} > ${formatAmd(reg.freeAbove)}`
+                              : ''}
+                            )
+                          </option>
+                        ))}
+                      </select>
+                    </FieldWrapper>
+
+                    <FieldWrapper
+                      label={t('checkout.fields.city')}
+                      htmlFor="checkout-city"
                     >
                       <Input
-                        id="checkout-address"
-                        autoComplete="street-address"
-                        error={Boolean(errors.shipping?.address)}
-                        {...register('shipping.address')}
-                        placeholder={t('checkout.fields.address')}
+                        id="checkout-city"
+                        {...register('shipping.city')}
+                        placeholder={t('checkout.fields.city')}
                       />
                     </FieldWrapper>
+                  </div>
+
+                  {isCourierMethod(selectedMethod) ? (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <FieldWrapper
+                          label={t('checkoutExtra.streetLabel')}
+                          htmlFor="checkout-street"
+                        >
+                          <Input
+                            id="checkout-street"
+                            {...register('shipping.street')}
+                            placeholder={t('checkoutExtra.streetLabel')}
+                          />
+                        </FieldWrapper>
+                        <FieldWrapper
+                          label={t('checkoutExtra.buildingLabel')}
+                          htmlFor="checkout-building"
+                        >
+                          <Input
+                            id="checkout-building"
+                            {...register('shipping.building')}
+                            placeholder={t('checkoutExtra.buildingLabel')}
+                          />
+                        </FieldWrapper>
+                        <FieldWrapper
+                          label={t('checkoutExtra.apartmentLabel')}
+                          htmlFor="checkout-apartment"
+                        >
+                          <Input
+                            id="checkout-apartment"
+                            {...register('shipping.apartment')}
+                            placeholder={t('checkoutExtra.apartmentLabel')}
+                          />
+                        </FieldWrapper>
+                      </div>
+
+                      <FieldWrapper
+                        label={t('checkout.fields.address')}
+                        htmlFor="checkout-address"
+                        error={
+                          errors.shipping?.address
+                            ? t(errors.shipping.address.message || 'validation.required')
+                            : undefined
+                        }
+                      >
+                        <Input
+                          id="checkout-address"
+                          autoComplete="street-address"
+                          error={Boolean(errors.shipping?.address)}
+                          {...register('shipping.address')}
+                          placeholder={t('checkout.fields.address')}
+                        />
+                      </FieldWrapper>
+
+                      <FieldWrapper
+                        label={t('checkoutExtra.deliveryNotesLabel')}
+                        htmlFor="checkout-delivery-notes"
+                      >
+                        <Input
+                          id="checkout-delivery-notes"
+                          {...register('shipping.notes')}
+                          placeholder="..."
+                        />
+                      </FieldWrapper>
+                    </div>
                   ) : (
                     <div className="space-y-1 rounded-md border border-alabaster-200 bg-alabaster-100 p-4 text-small text-ink-muted">
-                      <p className="font-semibold text-ink">{t('checkout.delivery.pickup')}</p>
+                      <p className="font-semibold text-ink">
+                        {t('checkout.delivery.pickup')}
+                      </p>
                       <p>{t('checkout.delivery.pickupAddress')}</p>
                     </div>
                   )}
@@ -636,7 +912,9 @@ export function CheckoutPage() {
                       <span className="block truncate font-sans text-caption font-normal text-ink-muted">
                         {PAYMENT_METHODS.find((p) => p.id === watchedValues.payment)
                           ? getLocalized(
-                              PAYMENT_METHODS.find((p) => p.id === watchedValues.payment)!.label,
+                              PAYMENT_METHODS.find(
+                                (p) => p.id === watchedValues.payment,
+                              )!.label,
                               lang,
                             )
                           : watchedValues.payment}
@@ -644,21 +922,20 @@ export function CheckoutPage() {
                     )}
                   </div>
                 </div>
-                {activeStep !== 3 && (
-                  completedSteps.includes(3) ? (
+                {activeStep !== 3 &&
+                  (completedSteps.includes(3) ? (
                     <span className="shrink-0 font-sans text-small font-medium text-emerald-700 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
                     <ChevronDown className="size-5 shrink-0 text-ink-muted" />
-                  )
-                )}
+                  ))}
               </button>
 
               {activeStep === 3 && (
                 <div className="space-y-4 border-t border-alabaster-200 p-6">
                   <div className="space-y-3">
-                    {PAYMENT_METHODS.map((p) => (
+                    {visiblePaymentMethods.map((p) => (
                       <label
                         key={p.id}
                         className={cn(
@@ -681,11 +958,12 @@ export function CheckoutPage() {
                           <p className="text-caption text-ink-muted">
                             {getLocalized(p.description, lang)}
                           </p>
-                          {p.id === 'bank_transfer' && watchedValues.payment === 'bank_transfer' && (
-                            <p className="pt-2 text-small font-medium text-ink">
-                              {t('checkout.payment.transferNote')}
-                            </p>
-                          )}
+                          {p.id === 'bank_transfer' &&
+                            watchedValues.payment === 'bank_transfer' && (
+                              <p className="pt-2 text-small font-medium text-ink">
+                                {t('checkout.payment.transferNote')}
+                              </p>
+                            )}
                         </div>
                       </label>
                     ))}
@@ -711,7 +989,8 @@ export function CheckoutPage() {
                 disabled={
                   completedSteps.length < 3 ||
                   productsQuery.isLoading ||
-                  validItems.length === 0
+                  validItems.length === 0 ||
+                  hasBlockingIssues
                 }
                 className="h-14 w-full text-base font-semibold"
               >
@@ -734,16 +1013,39 @@ export function CheckoutPage() {
               const p = productsById[item.productId];
               if (!p) return null;
               const name = getLocalized(p.name, lang);
+              const variant = item.variantId
+                ? p.variants?.find((v) => v.id === item.variantId)
+                : undefined;
+              const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
               return (
-                <div key={item.productId} className="flex items-center gap-3 pt-3 first:pt-0">
+                <div
+                  key={`${item.productId}::${item.variantId ?? ''}`}
+                  className="flex items-center gap-3 pt-3 first:pt-0"
+                >
                   <div className="size-12 shrink-0 overflow-hidden rounded-xs bg-alabaster-50">
-                    <LumexImage src={p.images[0] || ''} alt={name} className="size-full object-cover" />
+                    <LumexImage
+                      src={p.images[0] || ''}
+                      alt={name}
+                      className="size-full object-cover"
+                    />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-1 text-small font-medium text-ink">{name}</p>
-                    <p className="font-mono text-caption text-ink-muted">x{item.qty}</p>
+                    <p className="line-clamp-1 text-small font-medium text-ink">
+                      {name}
+                    </p>
+                    {variant && (
+                      <p className="truncate text-caption text-ink-muted">
+                        {getLocalized(variant.label, lang)}
+                      </p>
+                    )}
+                    <p className="font-mono text-caption text-ink-muted">
+                      x{item.qty}
+                    </p>
                   </div>
-                  <Money amount={p.price * item.qty} className="font-mono text-small font-semibold text-ink" />
+                  <Money
+                    amount={unitPrice * item.qty}
+                    className="font-mono text-small font-semibold text-ink"
+                  />
                 </div>
               );
             })}
@@ -759,7 +1061,9 @@ export function CheckoutPage() {
 
             {coupon && (
               <div className="flex items-center justify-between text-emerald-700">
-                <span>{t('checkout.summary.discount')} ({coupon.code})</span>
+                <span>
+                  {t('checkout.summary.discount')} ({coupon.code})
+                </span>
                 <span className="font-mono font-medium">
                   - <Money amount={discount} />
                 </span>
@@ -769,7 +1073,11 @@ export function CheckoutPage() {
             <div className="flex items-center justify-between text-ink-muted">
               <span>{t('checkout.summary.shipping')}</span>
               <span className="font-mono font-medium text-ink">
-                {shippingCost === 0 ? t('checkout.summary.free') : <Money amount={shippingCost} />}
+                {shippingCost === 0 ? (
+                  t('checkout.summary.free')
+                ) : (
+                  <Money amount={shippingCost} />
+                )}
               </span>
             </div>
 
@@ -779,6 +1087,13 @@ export function CheckoutPage() {
                 <Money amount={total} />
               </span>
             </div>
+
+            <p className="text-caption text-ink-muted">
+              {t('cartExtra.vatIncludedNotice', {
+                rate: vatRate,
+                amount: formatAmd(vatAmount),
+              })}
+            </p>
           </div>
         </div>
       </div>

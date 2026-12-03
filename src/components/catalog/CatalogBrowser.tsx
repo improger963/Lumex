@@ -6,7 +6,9 @@ import { useCategories } from '../../hooks/useCategories';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import { useProducts } from '../../hooks/useProducts';
 import { useLumexReducedMotion } from '../../lib/motion';
-import type { Brand, Category, PublicProduct } from '../../services/types';
+import { getLocalized } from '../../lib/utils';
+import type { Brand, Category, Locale, PublicProduct } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
 import { EmptyState } from '../common/EmptyState';
 import { ErrorState } from '../common/ErrorState';
 import { Pagination, buildPaginationHref } from '../common/Pagination';
@@ -20,7 +22,7 @@ import {
 } from '../ui/sheet';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { CatalogToolbar } from './CatalogToolbar';
-import { FilterSidebar } from './FilterSidebar';
+import { FilterSidebar, type SpecFacetGroup } from './FilterSidebar';
 
 type CatalogBrowserProps = {
   lockedCategorySlug?: string;
@@ -39,6 +41,7 @@ export function CatalogBrowser({
 }: CatalogBrowserProps) {
   const { t } = useTranslation();
   const location = useLocation();
+  const lang = useUiStore((s) => s.lang) as Locale;
   const prefersReduced = useLumexReducedMotion();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -72,11 +75,13 @@ export function CatalogBrowser({
     activeFilterCount,
     toggleCategory,
     toggleBrand,
+    toggleSpecKey,
     setPriceRange,
     setInStock,
     setDiscounted,
     setSort,
     setPage,
+    setPageSize,
     removeFilter,
     clearAll,
   } = useProductFilters({ lockedCategorySlug, lockedBrandSlug });
@@ -114,16 +119,112 @@ export function CatalogBrowser({
 
   const productsQuery = useProducts({
     page: filters.page,
-    pageSize: 24,
+    pageSize: filters.pageSize,
     q: filters.q.trim() || undefined,
     categoryIds: resolvedCategoryIds,
     brandIds: resolvedBrandIds,
+    specKeys: filters.specKeys.length > 0 ? filters.specKeys : undefined,
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
     inStock: filters.inStock || undefined,
     discounted: filters.discounted || undefined,
     sort: filters.sort,
   });
+
+  // Facet pool for counts and technical spec facets
+  const facetPoolQuery = useProducts({
+    page: 1,
+    pageSize: 1000,
+    activeOnly: true,
+    categoryIds: lockedCategorySlug ? resolvedCategoryIds : undefined,
+    brandIds: lockedBrandSlug ? resolvedBrandIds : undefined,
+  });
+
+  const { categoryCounts, brandCounts, specGroups, specLabelsByKey } = useMemo(() => {
+    const allPool = facetPoolQuery.data?.items ?? [];
+    const catCounts: Record<string, number> = {};
+    const brCounts: Record<string, number> = {};
+
+    for (const p of allPool) {
+      catCounts[p.categoryId] = (catCounts[p.categoryId] ?? 0) + 1;
+      brCounts[p.brandId] = (brCounts[p.brandId] ?? 0) + 1;
+    }
+    // Add child counts into parent categories
+    for (const cat of categories) {
+      if (cat.parentId) {
+        catCounts[cat.parentId] = (catCounts[cat.parentId] ?? 0) + (catCounts[cat.id] ?? 0);
+      }
+    }
+
+    // Scope specs to currently selected categories/brands when chosen
+    const specPool = allPool.filter((p) => {
+      if (resolvedCategoryIds && !resolvedCategoryIds.includes(p.categoryId)) {
+        return false;
+      }
+      if (resolvedBrandIds && !resolvedBrandIds.includes(p.brandId)) {
+        return false;
+      }
+      return true;
+    });
+
+    const specMap = new Map<
+      string,
+      {
+        groupLabel: string;
+        options: Map<
+          string,
+          { specKey: string; keyLabel: string; valueLabel: string; count: number }
+        >;
+      }
+    >();
+    const labelsByKey: Record<string, string> = {};
+
+    for (const p of specPool) {
+      const seenForProduct = new Set<string>();
+      for (const spec of p.specs) {
+        const specKey = `${spec.key.hy}::${spec.value.hy}`;
+        const keyLabel = getLocalized(spec.key, lang);
+        const valueLabel = getLocalized(spec.value, lang);
+        labelsByKey[specKey] = `${keyLabel}: ${valueLabel}`;
+        if (seenForProduct.has(specKey)) continue;
+        seenForProduct.add(specKey);
+
+        let group = specMap.get(spec.key.hy);
+        if (!group) {
+          group = { groupLabel: keyLabel, options: new Map() };
+          specMap.set(spec.key.hy, group);
+        }
+        const existing = group.options.get(specKey);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          group.options.set(specKey, {
+            specKey,
+            keyLabel,
+            valueLabel,
+            count: 1,
+          });
+        }
+      }
+    }
+
+    const groups: SpecFacetGroup[] = Array.from(specMap.values())
+      .map((g) => ({
+        groupLabel: g.groupLabel,
+        options: Array.from(g.options.values())
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 6),
+      }))
+      .filter((g) => g.options.length >= 2)
+      .slice(0, 4);
+
+    return {
+      categoryCounts: catCounts,
+      brandCounts: brCounts,
+      specGroups: groups,
+      specLabelsByKey: labelsByKey,
+    };
+  }, [facetPoolQuery.data?.items, categories, resolvedCategoryIds, resolvedBrandIds, lang]);
 
   const handlePageChange = (nextPage: number) => {
     setPage(nextPage);
@@ -154,10 +255,14 @@ export function CatalogBrowser({
       filters={filters}
       categories={categories}
       brands={brands}
+      categoryCounts={categoryCounts}
+      brandCounts={brandCounts}
+      specGroups={specGroups}
       lockedCategorySlug={lockedCategorySlug}
       lockedBrandSlug={lockedBrandSlug}
       onToggleCategory={toggleCategory}
       onToggleBrand={toggleBrand}
+      onToggleSpecKey={toggleSpecKey}
       onPriceChange={setPriceRange}
       onInStockChange={setInStock}
       onDiscountedChange={setDiscounted}
@@ -177,6 +282,8 @@ export function CatalogBrowser({
           total={total}
           sort={filters.sort}
           onSortChange={setSort}
+          pageSize={filters.pageSize}
+          onPageSizeChange={setPageSize}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onOpenMobileFilters={() => setMobileFiltersOpen(true)}
@@ -187,6 +294,7 @@ export function CatalogBrowser({
           filters={filters}
           categoriesBySlug={categoriesBySlug}
           brandsBySlug={brandsBySlug}
+          specLabelsByKey={specLabelsByKey}
           lockedCategorySlug={lockedCategorySlug}
           lockedBrandSlug={lockedBrandSlug}
           onRemove={removeFilter}
@@ -203,7 +311,7 @@ export function CatalogBrowser({
             cols={3}
             viewMode={viewMode}
             brandsById={brandsById}
-            staggerKey={`${filters.page}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.inStock}-${filters.discounted}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`}
+            staggerKey={`${filters.page}-${filters.pageSize}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.specKeys.join(',')}-${filters.inStock}-${filters.discounted}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`}
             emptyState={
               <EmptyState
                 title={t('catalog.empty.title')}

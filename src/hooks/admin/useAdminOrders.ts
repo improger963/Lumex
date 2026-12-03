@@ -10,6 +10,7 @@ import type {
   Order,
   OrderStatus,
   Paginated,
+  PaymentStatus,
 } from '../../services/types';
 
 export function useAdminOrders(params: AdminOrdersParams = {}) {
@@ -133,6 +134,29 @@ export function useAdminBulkUpdateOrderStatus() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
     },
   });
 }
+
+export function useAdminUpdateOrderPaymentStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      paymentStatus,
+    }: {
+      id: string;
+      paymentStatus: PaymentStatus;
+    }) => api.adminUpdateOrderPaymentStatus(id, paymentStatus),
+    onSuccess: (updated, vars) => {
+      queryClient.setQueryData(['admin', 'order', vars.id], updated);
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-order', vars.id] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] });
+    },
+  });
+}
+

@@ -31,7 +31,7 @@ export function RequireAdminRole({ allowed, children }: RequireAdminRoleProps) {
   }
 
   if (!isAllowed) {
-    return <Navigate to="/admin" replace />;
+    return <Navigate to="/403" replace />;
   }
 
   return <>{children}</>;

@@ -6,10 +6,17 @@ import { formatAmd } from '../lib/utils';
 import { api } from '../services/apiClient';
 import { useCheckoutStore, type AppliedCoupon } from '../store/checkoutStore';
 
+type CouponRemovalReason =
+  | 'invalid'
+  | 'expired'
+  | 'min_subtotal'
+  | 'usage_limit'
+  | 'per_user_limit';
+
 type UseCartCouponSyncOptions = {
   subtotal: number;
   productsReady: boolean;
-  onAutoRemoved?: (reason: 'invalid' | 'expired' | 'min_subtotal') => void;
+  onAutoRemoved?: (reason: CouponRemovalReason) => void;
 };
 
 export function useCartCouponSync({
@@ -41,7 +48,7 @@ export function useCartCouponSync({
     if (!coupon || !productsReady) return;
 
     const removeOnceWithToast = (
-      reason: 'invalid' | 'expired' | 'min_subtotal',
+      reason: CouponRemovalReason,
       minSubtotal?: number,
     ) => {
       // Guard against duplicate toasts when multiple consumers (CartDrawer + CartPage/CheckoutPage) are mounted
@@ -63,6 +70,10 @@ export function useCartCouponSync({
           } else {
             toast.warning(t('cart.coupon.minSubtotal'));
           }
+        } else if (reason === 'usage_limit') {
+          toast.warning(t('checkoutExtra.couponLimitReached'));
+        } else if (reason === 'per_user_limit') {
+          toast.warning(t('checkoutExtra.couponPerUserReached'));
         } else {
           toast.warning(t('toast.couponRejected'));
         }

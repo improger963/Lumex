@@ -22,6 +22,7 @@ import { Section } from '../common/Section';
 import { Spark } from '../common/Spark';
 import { StaggerItem, StaggerList } from '../common/StaggerList';
 import { ProductGrid } from '../product/ProductGrid';
+import { RecentlyViewedStrip } from '../product/RecentlyViewedStrip';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Skeleton } from '../ui/skeleton';
@@ -31,12 +32,14 @@ import { useProducts } from '../../hooks/useProducts';
 import { getCategoryStudioImage } from '../../lib/studioImages';
 import { getLocalized } from '../../lib/utils';
 import type { Brand, Locale } from '../../services/types';
+import { useRecentlyViewedStore } from '../../store/recentlyViewedStore';
 import { useUiStore } from '../../store/uiStore';
 
 export function HomeBelowFold() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const recentViewedIds = useRecentlyViewedStore((s) => s.ids);
   const [bannerQuery, setBannerQuery] = useState('');
 
   const brandsStripRef = useRef<HTMLDivElement | null>(null);
@@ -320,6 +323,12 @@ export function HomeBelowFold() {
           </StaggerList>
         </div>
       </Section>
+
+      {recentViewedIds.length > 0 && (
+        <Section className="border-t border-alabaster-200 bg-alabaster-50">
+          <RecentlyViewedStrip />
+        </Section>
+      )}
 
       {/* 6. Obsidian Architectural Concierge Search Band */}
       <Section className="border-t border-alabaster-200 bg-alabaster-50 py-14 md:py-24">

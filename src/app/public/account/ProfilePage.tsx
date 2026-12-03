@@ -1,14 +1,24 @@
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { Lock } from 'lucide-react';
+import { AlertTriangle, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { FieldWrapper } from '../../../components/common/FieldWrapper';
 import { LineAccent } from '../../../components/common/LineAccent';
 import { Money } from '../../../components/common/Money';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardHeader } from '../../../components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../components/ui/dialog';
 import { Input } from '../../../components/ui/input';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useUpdateProfile } from '../../../hooks/useAuth';
@@ -16,7 +26,13 @@ import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useMyOrders } from '../../../hooks/useOrders';
 import { usePageSeo } from '../../../lib/seo';
 import { formatShortDate } from '../../../lib/utils';
-import { profileSchema, type ProfileFormValues } from '../../../lib/validation';
+import {
+  deleteAccountSchema,
+  profileSchema,
+  type DeleteAccountFormValues,
+  type ProfileFormValues,
+} from '../../../lib/validation';
+import { api } from '../../../services/apiClient';
 import { ApiError, type Locale, type User } from '../../../services/types';
 import { useAuthStore } from '../../../store/authStore';
 import { useUiStore } from '../../../store/uiStore';
@@ -130,10 +146,18 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
 
 export function ProfilePage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const lang = useUiStore((s) => s.lang) as Locale;
   const ordersQuery = useMyOrders();
   const headingRef = useFocusHeading();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  const deleteForm = useForm<DeleteAccountFormValues>({
+    resolver: zodResolver(deleteAccountSchema),
+    defaultValues: { password: '' },
+  });
 
   usePageSeo({
     title: `${t('account.profile.title')} — LUMEX`,
@@ -148,12 +172,37 @@ export function ProfilePage() {
   const totalOrders = orders.length;
   const activeOrders = orders.filter(
     (o) =>
-      o.status === 'new' || o.status === 'confirmed' || o.status === 'shipped',
+      o.status === 'new' ||
+      o.status === 'confirmed' ||
+      o.status === 'packed' ||
+      o.status === 'shipped',
   ).length;
   const totalSpent = orders
-    .filter((o) => o.status !== 'cancelled')
+    .filter((o) => o.status !== 'cancelled' && o.status !== 'returned')
     .reduce((sum, o) => sum + o.total, 0);
   const memberSince = formatShortDate(user.createdAt, lang);
+
+  const handleDeleteAccount = async (values: DeleteAccountFormValues) => {
+    try {
+      await api.deleteMyAccount(values.password);
+      queryClient.clear();
+      setDeleteDialogOpen(false);
+      toast.success(t('accountExtra.deleteAccountSuccess'));
+      navigate('/');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'WRONG_PASSWORD') {
+        deleteForm.setError('password', {
+          message: 'accountExtra.deleteAccountWrongPassword',
+        });
+        return;
+      }
+      if (err instanceof ApiError && err.code === 'LAST_ADMIN') {
+        toast.error(t('accountExtra.deleteAccountLastAdmin'));
+        return;
+      }
+      toast.error(t('common.errorDescription'));
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -222,6 +271,87 @@ export function ProfilePage() {
           </p>
         </div>
       </div>
+
+      {/* Danger zone: delete account */}
+      <Card className="border-status-danger/30">
+        <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 font-heading text-base font-semibold text-status-danger">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+              <span>{t('accountExtra.deleteAccountTitle')}</span>
+            </h2>
+            <p className="text-small text-ink-muted">
+              {t('accountExtra.deleteAccountDesc')}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              deleteForm.reset({ password: '' });
+              setDeleteDialogOpen(true);
+            }}
+            className="shrink-0 border-status-danger/40 text-status-danger hover:bg-status-danger/10"
+          >
+            {t('accountExtra.deleteAccountConfirm')}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl font-medium text-ink">
+              {t('accountExtra.deleteAccountTitle')}
+            </DialogTitle>
+            <DialogDescription>
+              {t('accountExtra.deleteAccountDesc')}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={deleteForm.handleSubmit(handleDeleteAccount)}
+            className="space-y-4"
+            noValidate
+          >
+            <FieldWrapper
+              htmlFor="delete-account-password"
+              label={t('auth.passwordLabel')}
+              error={
+                deleteForm.formState.errors.password?.message
+                  ? t(deleteForm.formState.errors.password.message)
+                  : undefined
+              }
+            >
+              <Input
+                id="delete-account-password"
+                type="password"
+                autoComplete="current-password"
+                aria-invalid={Boolean(deleteForm.formState.errors.password)}
+                {...deleteForm.register('password')}
+              />
+            </FieldWrapper>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteDialogOpen(false)}
+                disabled={deleteForm.formState.isSubmitting}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                loading={deleteForm.formState.isSubmitting}
+              >
+                {t('accountExtra.deleteAccountConfirm')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

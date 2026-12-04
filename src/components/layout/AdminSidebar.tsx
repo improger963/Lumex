@@ -273,15 +273,19 @@ export function AdminSidebar({
               onClick={() => {
                 if (isMobile) onMobileOpenChange(false);
               }}
-              className="flex min-w-0 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex shrink-0 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <Logo size="sm" variant="dark" />
             </Link>
           )}
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             {!isCompact && (
-              <Badge variant="default" className="h-5 px-2 text-[10px] font-bold uppercase tracking-wider">
-                {roleLabel}
+              <Badge
+                variant="default"
+                title={roleLabel}
+                className="h-5 max-w-[92px] overflow-hidden px-2 text-[10px] font-bold uppercase tracking-wider"
+              >
+                <span className="truncate">{roleLabel}</span>
               </Badge>
             )}
             {!isMobile && (
@@ -321,7 +325,7 @@ export function AdminSidebar({
                 )}
               >
                 {!isCompact && (
-                  <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+                  <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-muted">
                     {t(group.labelKey)}
                   </p>
                 )}
@@ -378,7 +382,7 @@ export function AdminSidebar({
                           <span className="relative z-10 flex-1 truncate">{label}</span>
                         )}
                         {!isCompact && getBadgeCount(item.badgeKey) > 0 && (
-                          <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                          <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
                             {getBadgeCount(item.badgeKey)}
                           </span>
                         )}

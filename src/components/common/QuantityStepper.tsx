@@ -1,0 +1,91 @@
+import { Minus, Plus } from 'lucide-react';
+import { cn } from '../../lib/utils';
+
+export type QuantityStepperProps = {
+  value: number;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+  onChange: (next: number) => void;
+  size?: 'sm' | 'md';
+  decreaseLabel: string;
+  increaseLabel: string;
+  groupLabel?: string;
+  valueTestId?: string;
+  className?: string;
+};
+
+export function QuantityStepper({
+  value,
+  min = 1,
+  max,
+  disabled = false,
+  onChange,
+  size = 'md',
+  decreaseLabel,
+  increaseLabel,
+  groupLabel,
+  valueTestId,
+  className,
+}: QuantityStepperProps) {
+  const canDecrease = !disabled && value > min;
+  const canIncrease = !disabled && (max === undefined || value < max);
+
+  const containerHeight = size === 'sm' ? 'h-10 sm:h-9' : 'h-12';
+  const btnSize =
+    size === 'sm'
+      ? 'size-9 sm:size-7 [@media(pointer:coarse)]:size-11'
+      : 'size-10 [@media(pointer:coarse)]:size-11';
+  const iconSize = size === 'sm' ? 'size-3.5 sm:size-3' : 'size-4';
+  const valueWidth = size === 'sm' ? 'min-w-7 px-1' : 'min-w-10 px-2';
+
+  return (
+    <div
+      data-testid="quantity-stepper"
+      role="group"
+      aria-label={groupLabel}
+      className={cn(
+        'inline-flex items-center gap-0.5 rounded-full border border-border-strong bg-surface-muted p-0.5 [@media(pointer:coarse)]:h-12',
+        containerHeight,
+        className,
+      )}
+    >
+      <button
+        type="button"
+        disabled={!canDecrease}
+        onClick={() => onChange(Math.max(min, value - 1))}
+        aria-label={decreaseLabel}
+        className={cn(
+          'inline-flex items-center justify-center rounded-full text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          btnSize,
+        )}
+      >
+        <Minus className={iconSize} aria-hidden="true" />
+      </button>
+      <span
+        data-testid={valueTestId}
+        className={cn(
+          'text-center text-small font-semibold text-ink tabular-nums select-none',
+          valueWidth,
+        )}
+      >
+        {value}
+      </span>
+      <button
+        type="button"
+        disabled={!canIncrease}
+        onClick={() => {
+          const next = value + 1;
+          onChange(max !== undefined ? Math.min(max, next) : next);
+        }}
+        aria-label={increaseLabel}
+        className={cn(
+          'inline-flex items-center justify-center rounded-full text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          btnSize,
+        )}
+      >
+        <Plus className={iconSize} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

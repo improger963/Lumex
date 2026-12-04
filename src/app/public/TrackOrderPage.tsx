@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
 import { useTrackOrder } from '../../hooks/useOrders';
-import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
+import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { phoneSchema } from '../../lib/validation';
-import { formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
+import { cn, formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
-import type { Locale } from '../../services/types';
+import type { Locale, OrderStatus, PaymentStatus } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
+import { StatusBadge } from '../../components/admin/StatusBadge';
+import { StatusPill } from '../../components/admin/StatusPill';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -62,12 +64,43 @@ export function TrackOrderPage() {
     }
   }, [initialOrderId, initialPhone, t]);
 
+  const [liveUpdated, setLiveUpdated] = useState(false);
+  const prevStatusRef = useRef<{
+    id: string;
+    status: OrderStatus;
+    paymentStatus: PaymentStatus;
+  } | null>(null);
+
   useEffect(() => {
     if (!order) {
       setContactContext({ type: 'generic' });
+      prevStatusRef.current = null;
       return;
     }
     setContactContext({ type: 'order', orderId: order.id });
+    const prev = prevStatusRef.current;
+    if (
+      prev &&
+      prev.id === order.id &&
+      (prev.status !== order.status || prev.paymentStatus !== order.paymentStatus)
+    ) {
+      setLiveUpdated(true);
+      const timer = window.setTimeout(() => setLiveUpdated(false), 4500);
+      prevStatusRef.current = {
+        id: order.id,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+      };
+      return () => {
+        window.clearTimeout(timer);
+        setContactContext({ type: 'generic' });
+      };
+    }
+    prevStatusRef.current = {
+      id: order.id,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+    };
     return () => {
       setContactContext({ type: 'generic' });
     };
@@ -157,7 +190,12 @@ export function TrackOrderPage() {
       </form>
 
       {order && (
-        <div className="space-y-8 rounded-hero border border-border-subtle bg-surface p-4 shadow-2 sm:p-8">
+        <div
+          className={cn(
+            'space-y-8 rounded-hero border bg-surface p-4 shadow-2 transition-colors duration-500 motion-reduce:transition-none sm:p-8',
+            liveUpdated ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-border-subtle',
+          )}
+        >
           <div className="flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-center">
             <div>
               <p className="font-mono text-xl font-bold text-ink tabular-nums">{order.id}</p>
@@ -165,13 +203,18 @@ export function TrackOrderPage() {
                 {formatDateTime(order.createdAt, lang)}
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.06em] text-ink">
-              <span className={`size-2 rounded-full ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
-              <span>
-                {ORDER_STATUSES[order.status]
-                  ? getLocalized(ORDER_STATUSES[order.status].label, lang)
-                  : order.status}
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {liveUpdated && (
+                <StatusPill
+                  tone="emerald"
+                  dot
+                  data-testid="order-live-updated-badge"
+                  className="text-[11px]"
+                >
+                  {t('realtimeUi.updatedJustNow')}
+                </StatusPill>
+              )}
+              <StatusBadge status={order.status} dot />
             </div>
           </div>
 

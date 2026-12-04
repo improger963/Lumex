@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
 import { LumexImage } from '../../components/common/LumexImage';
-import { Money } from '../../components/common/Money';
+import { PriceBlock } from '../../components/common/PriceBlock';
 import { Section } from '../../components/common/Section';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useProducts } from '../../hooks/useProducts';
@@ -143,7 +143,7 @@ export function HomePage() {
           {/* Right Marketplace Deal Spotlight Card */}
           <div className="lg:col-span-4 xl:col-span-3">
             {dealQuery.isLoading ? (
-              <div className="flex h-full flex-col justify-between rounded-hero border border-border-subtle bg-surface p-5 shadow-1">
+              <div className="flex h-full min-h-[248px] flex-col justify-between rounded-hero border border-border-subtle bg-surface p-5 shadow-1">
                 <Skeleton className="h-4 w-28 lumex-shimmer" />
                 <Skeleton className="my-3 h-36 w-full rounded-card lumex-shimmer" />
                 <Skeleton className="h-5 w-3/4 lumex-shimmer" />
@@ -193,19 +193,10 @@ export function HomePage() {
                   </h2>
 
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <Money
-                        amount={dealProduct.price}
-                        className="text-price font-extrabold text-ink tabular-nums"
-                      />
-                      {dealProduct.originalPrice &&
-                        dealProduct.originalPrice > dealProduct.price && (
-                          <Money
-                            amount={dealProduct.originalPrice}
-                            className="text-caption text-ink-subtle line-through tabular-nums"
-                          />
-                        )}
-                    </div>
+                    <PriceBlock
+                      price={dealProduct.price}
+                      originalPrice={dealProduct.originalPrice}
+                    />
                     <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </span>

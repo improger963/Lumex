@@ -11,7 +11,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-emerald-600 text-white shadow-1 hover:bg-emerald-700 hover:shadow-2 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:hover:bg-emerald-600 disabled:hover:shadow-1 aria-disabled:hover:bg-emerald-600',
+          'bg-emerald-700 text-white shadow-1 hover:bg-emerald-800 hover:shadow-2 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:hover:bg-emerald-700 disabled:hover:shadow-1 aria-disabled:hover:bg-emerald-700',
         obsidian:
           'bg-obsidian-900 text-white shadow-1 hover:bg-obsidian-800 hover:shadow-2 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]',
         secondary:
@@ -68,7 +68,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const isDisabled = Boolean(disabled || loading);
     const content = loading ? (
       <>
-        <SparkSpinner size={16} />
+        <SparkSpinner size={16} className="text-current" />
         {children}
       </>
     ) : (

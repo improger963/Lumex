@@ -30,7 +30,7 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `obsidian-900` | `--obsidian-900` | `#0E1512` | Footer & single dark CTA band only |
 | `status-success` | `--status-success` | `#1F9D6B` | Success indicator |
 | `status-warning` | `--status-warning` | `#D98A1B` | Warning indicator |
-| `status-danger` | `--status-danger` | `#D64545` | Danger / error indicator |
+| `status-danger` | `--status-danger` | `#C93636` | Danger / error indicator (`4.91:1` with white) |
 | `status-info` | `--status-info` | `#3B82F6` | Info indicator |
 
 ---
@@ -69,3 +69,10 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `lg` | `1024–1279px` | Tablets landscape (`1024+`) & small laptops | 4-col storefront grids, sticky catalog sidebar, collapsible admin icon-rail sidebar |
 | `xl` | `1280–1535px` | Standard desktops & laptops (`1280`, `1366`, `1440`) | Persistent full admin sidebar (`256px`), desktop mega-menu, two-col checkout |
 | `2xl` | `1536px+` | Large desktops & ultrawide (`1920`, `2560`, `3440`) | Centered `1280px` storefront (`1440px` admin) container with generous outer whitespace; no stretched rows; up to 5–6 cols in catalog/category strips |
+
+---
+
+## 6. Component Contracts & Live Styleguide (`/dev/styleguide`)
+- **Consolidated Primitives**: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `RadioGroup`, `Switch`, `Badge`, `StatusPill` (single source of status/stock/payment tone mapping), `Card`, `Tabs`, `Table`/`DataTable` (supports `comfortable` and `compact` densities), `Dialog`/`Sheet`, `Skeleton` (`lumex-shimmer`), `EmptyState`, `Breadcrumbs`, `Pagination`, `Stepper`, `QuantityStepper` (`44px` coarse-pointer buttons + `tabular-nums`), and `PriceBlock`.
+- **Live Verification Route**: Visit `/dev/styleguide` to inspect all component variants, states (default, hover, focus, active, disabled, loading, error), and Armenian/Russian typography side by side.
+

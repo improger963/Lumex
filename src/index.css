@@ -139,7 +139,7 @@
 
   --status-success: #1F9D6B;
   --status-warning: #D98A1B;
-  --status-danger: #D64545;
+  --status-danger: #C93636;
   --status-info: #3B82F6;
 
   --shadow-level-1: 0 1px 2px rgba(14, 21, 18, 0.05);
@@ -154,7 +154,7 @@
   --card-foreground: var(--ink);
   --popover: var(--surface);
   --popover-foreground: var(--ink);
-  --primary: var(--emerald-600);
+  --primary: var(--emerald-700);
   --primary-foreground: #FFFFFF;
   --secondary: var(--surface-muted);
   --secondary-foreground: var(--ink);

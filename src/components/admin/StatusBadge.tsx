@@ -1,8 +1,8 @@
 import { ORDER_STATUSES } from '../../lib/constants';
-import { cn, getLocalized } from '../../lib/utils';
+import { getLocalized } from '../../lib/utils';
 import type { Locale, OrderStatus } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
-import { Badge } from '../ui/badge';
+import { StatusPill, type StatusPillTone } from './StatusPill';
 
 type StatusBadgeProps = {
   status: OrderStatus;
@@ -10,24 +10,14 @@ type StatusBadgeProps = {
   className?: string;
 };
 
-const BADGE_CLASSES: Record<OrderStatus, string> = {
-  new: 'border-emerald-100 bg-emerald-50 text-emerald-800',
-  confirmed: 'border-status-info/25 bg-status-info/10 text-lumex-info-text',
-  packed: 'border-status-warning/25 bg-status-warning/15 text-lumex-warning-text',
-  shipped: 'border-status-warning/25 bg-status-warning/15 text-lumex-warning-text',
-  delivered: 'border-emerald-100 bg-emerald-100 text-emerald-800',
-  cancelled: 'border-status-danger/25 bg-status-danger/10 text-lumex-error-text',
-  returned: 'border-border-subtle bg-surface-muted text-ink-muted',
-};
-
-const DOT_COLORS: Record<OrderStatus, string> = {
-  new: 'bg-emerald-600',
-  confirmed: 'bg-status-info',
-  packed: 'bg-status-warning',
-  shipped: 'bg-status-warning',
-  delivered: 'bg-emerald-700',
-  cancelled: 'bg-status-danger',
-  returned: 'bg-ink-subtle',
+const ORDER_STATUS_TONES: Record<OrderStatus, StatusPillTone> = {
+  new: 'emerald',
+  confirmed: 'info',
+  packed: 'warning',
+  shipped: 'warning',
+  delivered: 'success',
+  cancelled: 'danger',
+  returned: 'neutral',
 };
 
 export function StatusBadge({ status, dot = false, className }: StatusBadgeProps) {
@@ -35,21 +25,13 @@ export function StatusBadge({ status, dot = false, className }: StatusBadgeProps
   const cfg = ORDER_STATUSES[status] ?? ORDER_STATUSES.new;
 
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        'gap-1.5 rounded-full border text-caption font-semibold whitespace-nowrap',
-        BADGE_CLASSES[status] ?? BADGE_CLASSES.new,
-        className,
-      )}
+    <StatusPill
+      tone={ORDER_STATUS_TONES[status] ?? 'emerald'}
+      dot={dot}
+      className={className}
     >
-      {dot && (
-        <span
-          aria-hidden="true"
-          className={cn('size-1.5 shrink-0 rounded-full', DOT_COLORS[status] ?? 'bg-emerald-600')}
-        />
-      )}
-      <span>{getLocalized(cfg.label, lang)}</span>
-    </Badge>
+      {getLocalized(cfg.label, lang)}
+    </StatusPill>
   );
 }
+

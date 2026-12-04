@@ -450,7 +450,7 @@ export function LiveChatWidget({
                       className={cn(
                         'max-w-[85%] rounded-card px-3.5 py-2.5 text-small shadow-1',
                         isVisitor
-                          ? 'bg-emerald-600 text-white'
+                          ? 'bg-emerald-700 text-white'
                           : 'border border-border-subtle bg-surface text-ink',
                       )}
                     >
@@ -458,7 +458,7 @@ export function LiveChatWidget({
                         {msg.text}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 px-1 text-[11px] text-ink-subtle tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 px-1 text-[11px] text-ink-muted tabular-nums">
                       <span>
                         {msg.senderName} · {formatTime(msg.createdAt, lang)}
                       </span>
@@ -483,12 +483,12 @@ export function LiveChatWidget({
                       'max-w-[85%] rounded-card px-3.5 py-2.5 text-small shadow-1',
                       pm.status === 'failed'
                         ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
-                        : 'bg-emerald-600/80 text-white',
+                        : 'bg-emerald-700/85 text-white',
                     )}
                   >
                     <p className="whitespace-pre-wrap break-words">{pm.text}</p>
                   </div>
-                  <div className="flex items-center gap-2 px-1 text-[11px] text-ink-subtle">
+                  <div className="flex items-center gap-2 px-1 text-[11px] text-ink-muted">
                     <span>
                       {pm.status === 'sending'
                         ? t('comm.chat.sendingStatus')
@@ -512,9 +512,16 @@ export function LiveChatWidget({
               {remoteTypingName && (
                 <div
                   data-testid="chat-typing-indicator"
-                  className="flex items-center gap-2 px-1 text-caption italic text-ink-muted"
+                  className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-caption text-ink-muted shadow-1"
                 >
-                  <span>{t('comm.chat.typingIndicator', { name: remoteTypingName })}</span>
+                  <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    <span className="size-1.5 animate-bounce rounded-full bg-emerald-600 [animation-delay:0ms] motion-reduce:animate-none" />
+                    <span className="size-1.5 animate-bounce rounded-full bg-emerald-600 [animation-delay:150ms] motion-reduce:animate-none" />
+                    <span className="size-1.5 animate-bounce rounded-full bg-emerald-600 [animation-delay:300ms] motion-reduce:animate-none" />
+                  </span>
+                  <span className="italic">
+                    {t('comm.chat.typingIndicator', { name: remoteTypingName })}
+                  </span>
                 </div>
               )}
 
@@ -530,9 +537,9 @@ export function LiveChatWidget({
                 type="button"
                 onClick={() => scrollToBottom(true)}
                 aria-label={t('comm.chat.scrollToLatest')}
-                className="absolute right-3 bottom-3 inline-flex size-9 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 hover:bg-emerald-50 hover:text-emerald-700"
+                className="absolute right-3 bottom-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-caption font-semibold text-ink shadow-2 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800"
               >
-                <ArrowDown className="size-4" aria-hidden="true" />
+                <ArrowDown className="size-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -587,7 +594,7 @@ export function LiveChatWidget({
                       void msgForm.handleSubmit(handleSendSubmit)();
                     }
                   }}
-                  className="w-full resize-none rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-small text-ink placeholder:text-ink-subtle focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="w-full resize-none rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 md:text-small"
                   {...textFieldReg}
                   onChange={(e) => {
                     void textFieldReg.onChange(e);
@@ -602,7 +609,7 @@ export function LiveChatWidget({
                     emitTyping(false);
                   }}
                 />
-                <span className="block pt-0.5 text-right text-[10px] text-ink-subtle tabular-nums">
+                <span className="block pt-0.5 text-right text-[10px] text-ink-muted tabular-nums">
                   {t('comm.chat.charsCount', { count: currentText.length })}
                 </span>
               </div>

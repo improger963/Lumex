@@ -39,6 +39,7 @@ import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
+import { Stepper } from '../../components/common/Stepper';
 
 const DRAFT_KEY = 'lumex_checkout_draft';
 
@@ -86,6 +87,12 @@ export function CheckoutPage() {
   }, [cartSignature]);
 
   useEffect(() => {
+    const isCoarse =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+    if (!isCoarse) return;
+
     const onFocusIn = (e: FocusEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
@@ -571,44 +578,21 @@ export function CheckoutPage() {
           <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
             {t('checkout.title')}
           </h1>
-          <span className="text-caption font-semibold text-emerald-700 tabular-nums sm:hidden">
+          <span className="shrink-0 whitespace-nowrap text-caption font-semibold text-emerald-800 tabular-nums sm:hidden">
             {t('checkout.stepCounter', { current: activeStep, total: 3 })}
           </span>
         </div>
 
-        <nav
-          aria-label={t('checkout.title')}
-          className="inline-flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-full border border-border-subtle bg-surface p-1.5 shadow-1 sm:gap-2"
-        >
-          {stepMeta.map((item, idx) => {
-            const done = completedSteps.includes(item.step);
-            const active = activeStep === item.step;
-            return (
-              <div key={item.step} className="flex items-center gap-1.5 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(item.step)}
-                  className={cn(
-                    'inline-flex min-h-9 items-center gap-2 rounded-full px-3 py-1.5 text-caption font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
-                    active
-                      ? 'bg-emerald-600 text-white shadow-1'
-                      : done
-                        ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                        : 'text-ink-muted hover:text-ink',
-                  )}
-                >
-                  <span className="inline-flex size-5 items-center justify-center rounded-full bg-surface/20 text-[11px] font-bold tabular-nums">
-                    {done ? <Check className="size-3" /> : item.step}
-                  </span>
-                  <span className="hidden sm:inline">{item.label}</span>
-                </button>
-                {idx < stepMeta.length - 1 && (
-                  <span className="h-px w-3 bg-border-subtle sm:w-4" aria-hidden="true" />
-                )}
-              </div>
-            );
-          })}
-        </nav>
+        <Stepper
+          ariaLabel={t('checkout.title')}
+          activeId={activeStep}
+          onStepClick={(id) => setActiveStep(Number(id) as 1 | 2 | 3)}
+          steps={stepMeta.map((item) => ({
+            id: item.step,
+            label: item.label,
+            done: completedSteps.includes(item.step),
+          }))}
+        />
       </div>
 
       {/* Mobile / Tablet Collapsible Order Summary Accordion */}
@@ -707,7 +691,7 @@ export function CheckoutPage() {
                       completedSteps.includes(1)
                         ? 'bg-emerald-100 text-emerald-800'
                         : activeStep === 1
-                          ? 'bg-emerald-600 text-white ring-4 ring-emerald-500/15'
+                          ? 'bg-emerald-700 text-white ring-4 ring-emerald-500/15'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -846,7 +830,7 @@ export function CheckoutPage() {
                     </div>
                   )}
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex scroll-mb-28 justify-end pt-2">
                     <Button
                       type="button"
                       onClick={() => void handleStepComplete(1)}
@@ -873,7 +857,7 @@ export function CheckoutPage() {
                       completedSteps.includes(2)
                         ? 'bg-emerald-100 text-emerald-800'
                         : activeStep === 2
-                          ? 'bg-emerald-600 text-white ring-4 ring-emerald-500/15'
+                          ? 'bg-emerald-700 text-white ring-4 ring-emerald-500/15'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -984,7 +968,7 @@ export function CheckoutPage() {
                             });
                           }
                         }}
-                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
                       >
                         <option value="">
                           {t('checkout.pickAddressPlaceholder')}
@@ -1015,7 +999,7 @@ export function CheckoutPage() {
                       <select
                         id="checkout-region"
                         {...register('shipping.region')}
-                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
                       >
                         {regions.map((reg) => (
                           <option key={reg.id} value={reg.id}>
@@ -1121,7 +1105,7 @@ export function CheckoutPage() {
                     <Input id="checkout-note" {...register('note')} placeholder="..." />
                   </FieldWrapper>
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex scroll-mb-28 justify-end pt-2">
                     <Button
                       type="button"
                       onClick={() => void handleStepComplete(2)}
@@ -1148,7 +1132,7 @@ export function CheckoutPage() {
                       completedSteps.includes(3)
                         ? 'bg-emerald-100 text-emerald-800'
                         : activeStep === 3
-                          ? 'bg-emerald-600 text-white ring-4 ring-emerald-500/15'
+                          ? 'bg-emerald-700 text-white ring-4 ring-emerald-500/15'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >

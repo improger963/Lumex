@@ -13,7 +13,7 @@ import { useCartStore } from '../../store/cartStore';
 import { useCompareStore } from '../../store/compareStore';
 import { useUiStore } from '../../store/uiStore';
 import { LumexImage } from '../common/LumexImage';
-import { Money } from '../common/Money';
+import { PriceBlock } from '../common/PriceBlock';
 
 type ProductCardProps = {
   product: PublicProduct;
@@ -197,18 +197,12 @@ function ProductCardInner({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
-          <div className="flex flex-col sm:items-end">
-            <Money
-              amount={resolved.price}
-              className="text-price font-extrabold text-ink"
-            />
-            {hasActiveDiscount && product.originalPrice && (
-              <Money
-                amount={product.originalPrice}
-                className="text-caption text-ink-muted line-through"
-              />
-            )}
-          </div>
+          <PriceBlock
+            price={resolved.price}
+            originalPrice={hasActiveDiscount ? product.originalPrice : undefined}
+            layout="column"
+            align="end"
+          />
           <div className="flex flex-wrap items-center gap-2">
             {actionIconButtons}
             <button
@@ -220,7 +214,7 @@ function ProductCardInner({
                 'inline-flex h-11 items-center gap-1.5 rounded-control px-4 text-small font-semibold transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10',
                 isOutOfStock
                   ? 'cursor-not-allowed bg-surface-muted text-ink-muted'
-                  : 'bg-emerald-600 text-white shadow-1 hover:bg-emerald-700',
+                  : 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-800',
               )}
             >
               <Plus className="size-4" />
@@ -286,7 +280,7 @@ function ProductCardInner({
               type="button"
               onClick={handleAdd}
               aria-label={t('product.addToCart')}
-              className="pointer-events-auto flex h-11 w-full items-center justify-center gap-1.5 rounded-control bg-emerald-600 px-3 text-center text-xs font-semibold text-white shadow-2 transition-all hover:bg-emerald-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:text-small"
+              className="pointer-events-auto flex h-11 w-full items-center justify-center gap-1.5 rounded-control bg-emerald-700 px-3 text-center text-xs font-semibold text-white shadow-2 transition-all hover:bg-emerald-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:text-small"
             >
               <Plus className="size-4 shrink-0" />
               <span className="truncate">{t('product.addToCart')}</span>
@@ -321,18 +315,11 @@ function ProductCardInner({
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-border-subtle pt-2.5 sm:pt-3">
-          <Money
-            amount={resolved.price}
-            className="text-price font-extrabold text-ink"
-          />
-          {hasActiveDiscount && product.originalPrice && (
-            <Money
-              amount={product.originalPrice}
-              className="text-caption text-ink-muted line-through"
-            />
-          )}
-        </div>
+        <PriceBlock
+          price={resolved.price}
+          originalPrice={hasActiveDiscount ? product.originalPrice : undefined}
+          className="border-t border-border-subtle pt-2.5 sm:pt-3"
+        />
       </div>
     </article>
   );

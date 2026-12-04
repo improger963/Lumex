@@ -116,7 +116,7 @@ export function MobileBottomNav() {
           <span className="relative inline-flex">
             <ShoppingCart className={cn('size-5', isCart && 'text-emerald-600')} aria-hidden="true" />
             {cartCount > 0 && (
-              <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
+              <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
                 {cartCount}
               </span>
             )}

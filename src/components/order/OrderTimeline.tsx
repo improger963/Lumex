@@ -58,8 +58,8 @@ export function OrderTimeline({ status, note, history }: OrderTimelineProps) {
           className={cn(
             'flex items-center gap-3 rounded-card border p-4',
             isReturned
-              ? 'border-status-warning/30 bg-status-warning/10 text-status-warning'
-              : 'border-status-danger/25 bg-status-danger/10 text-status-danger',
+              ? 'border-status-warning/30 bg-status-warning/10 text-lumex-warning-text'
+              : 'border-status-danger/25 bg-status-danger/10 text-lumex-error-text',
           )}
         >
           {isReturned ? (
@@ -114,7 +114,7 @@ export function OrderTimeline({ status, note, history }: OrderTimelineProps) {
                     'flex size-11 shrink-0 items-center justify-center rounded-full border',
                     !prefersReduced && 'transition-colors duration-200',
                     isDone
-                      ? 'border-emerald-600 bg-emerald-600 text-white shadow-1'
+                      ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
                       : 'border-border-strong bg-surface text-ink-muted',
                     isCurrent &&
                       status !== 'delivered' &&

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
+import { StatusPill, type StatusPillTone } from '../admin/StatusPill';
 
 type StockBadgeProps = {
   stock: number;
@@ -9,52 +10,24 @@ type StockBadgeProps = {
 export function StockBadge({ stock, className }: StockBadgeProps) {
   const { t } = useTranslation();
 
-  if (stock <= 0) {
-    return (
-      <span
-        className={cn(
-          'inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-3 py-1 font-sans text-caption font-semibold text-ink-muted',
-          className,
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className="size-2 shrink-0 rounded-full bg-ink-subtle"
-        />
-        <span>{t('product.outOfStock')}</span>
-      </span>
-    );
-  }
+  const tone: StatusPillTone =
+    stock <= 0 ? 'neutral' : stock <= 3 ? 'warning' : 'emerald';
 
-  if (stock <= 3) {
-    return (
-      <span
-        className={cn(
-          'inline-flex items-center gap-2 rounded-full border border-status-warning/25 bg-status-warning/15 px-3 py-1 font-sans text-caption font-semibold text-lumex-warning-text',
-          className,
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className="size-2 shrink-0 rounded-full bg-status-warning"
-        />
-        <span>{t('product.lowStock', { count: stock })}</span>
-      </span>
-    );
-  }
+  const label =
+    stock <= 0
+      ? t('product.outOfStock')
+      : stock <= 3
+        ? t('product.lowStock', { count: stock })
+        : t('product.inStock');
 
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 font-sans text-caption font-semibold text-emerald-800',
-        className,
-      )}
+    <StatusPill
+      tone={tone}
+      dot
+      className={cn('gap-2 px-3 py-1 font-sans', className)}
     >
-      <span
-        aria-hidden="true"
-        className="size-2 shrink-0 rounded-full bg-emerald-600"
-      />
-      <span>{t('product.inStock')}</span>
-    </span>
+      {label}
+    </StatusPill>
   );
 }
+

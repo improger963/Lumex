@@ -62,7 +62,7 @@ export function CatalogToolbar({
             <SlidersHorizontal className="size-4" />
             <span>{t('catalog.filters.mobileButton')}</span>
             {activeFilterCount > 0 && (
-              <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-xs font-bold text-white tabular-nums">
+              <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 text-xs font-bold text-white tabular-nums">
                 {activeFilterCount}
               </span>
             )}

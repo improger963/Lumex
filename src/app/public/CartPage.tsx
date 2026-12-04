@@ -5,8 +5,6 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
-  Minus,
-  Plus,
   Trash2,
   Truck,
   X,
@@ -30,10 +28,12 @@ import { usePageSeo } from '../../lib/seo';
 import type { Locale, PublicProduct } from '../../services/types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { Skeleton } from '../../components/ui/skeleton';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
+import { QuantityStepper } from '../../components/common/QuantityStepper';
 import { RecentlyViewedStrip } from '../../components/product/RecentlyViewedStrip';
 
 export function CartPage() {
@@ -267,9 +267,9 @@ export function CartPage() {
 
             {productsQuery.isLoading && allProducts.length === 0
               ? items.map((item) => (
-                  <div
+                  <Skeleton
                     key={`${item.productId}::${item.variantId ?? ''}`}
-                    className="h-28 animate-pulse rounded-card border border-border-subtle bg-surface-muted"
+                    className="h-28 rounded-card border border-border-subtle"
                   />
                 ))
               : items.map((item) => {
@@ -362,36 +362,19 @@ export function CartPage() {
                         </div>
 
                         <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3 sm:w-auto sm:flex-nowrap sm:justify-end sm:gap-5 sm:border-0 sm:pt-0">
-                          <div className="flex items-center gap-1 rounded-full border border-border-strong bg-surface-muted p-0.5">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-10 rounded-full sm:size-8 [@media(pointer:coarse)]:size-11"
-                              onClick={() =>
-                                setQty(item.productId, item.qty - 1, item.variantId)
-                              }
-                              aria-label={t('product.decreaseQty')}
-                            >
-                              <Minus className="size-3.5" />
-                            </Button>
-                            <span className="w-8 text-center text-small font-semibold tabular-nums">
-                              {item.qty}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-10 rounded-full sm:size-8 [@media(pointer:coarse)]:size-11"
-                              disabled={availableStock <= 0 || item.qty >= maxStock}
-                              onClick={() =>
-                                setQty(item.productId, item.qty + 1, item.variantId)
-                              }
-                              aria-label={t('product.increaseQty')}
-                            >
-                              <Plus className="size-3.5" />
-                            </Button>
-                          </div>
+                          <QuantityStepper
+                            size="sm"
+                            value={item.qty}
+                            min={0}
+                            max={maxStock}
+                            disabled={availableStock <= 0}
+                            onChange={(next) =>
+                              setQty(item.productId, next, item.variantId)
+                            }
+                            decreaseLabel={t('product.decreaseQty')}
+                            increaseLabel={t('product.increaseQty')}
+                            groupLabel={t('product.qty')}
+                          />
 
                           <div className="min-w-0 text-right sm:min-w-[90px]">
                             <Money

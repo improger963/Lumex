@@ -147,6 +147,9 @@ const NotFoundPage = lazy(() =>
 const ForbiddenPage = lazy(() =>
   import('./app/public/ForbiddenPage').then((m) => ({ default: m.ForbiddenPage })),
 );
+const StyleguidePage = lazy(() =>
+  import('./app/public/StyleguidePage').then((m) => ({ default: m.StyleguidePage })),
+);
 
 export const router = createBrowserRouter([
   {
@@ -200,6 +203,7 @@ export const router = createBrowserRouter([
       { path: 'legal/returns', element: <ReturnsPage /> },
       { path: 'legal/privacy', element: <PrivacyPage /> },
       { path: 'legal/terms', element: <TermsPage /> },
+      { path: 'dev/styleguide', element: <StyleguidePage /> },
       { path: '403', element: <ForbiddenPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

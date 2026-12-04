@@ -50,12 +50,15 @@ export function StatusDropdown({
               type="button"
               data-stop-row-click
               className="group inline-flex items-center gap-1 rounded-full pr-1.5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-              aria-label={t('admin.orders.detail.changeStatus')}
             />
           }
         >
           <StatusBadge status={status} dot />
-          <ChevronDown className="size-3.5 text-ink-muted transition-transform group-data-[state=open]:rotate-180" />
+          <ChevronDown
+            className="size-3.5 text-ink-muted transition-transform group-data-[state=open]:rotate-180"
+            aria-hidden="true"
+          />
+          <span className="sr-only"> — {t('admin.orders.detail.changeStatus')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-48">
           {ALL_STATUSES.map((candidate) => {

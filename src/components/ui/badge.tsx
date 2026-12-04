@@ -10,7 +10,7 @@ const badgeVariants = cva(
       variant: {
         default: 'border-emerald-100 bg-emerald-50 text-emerald-800',
         secondary: 'border-border-subtle bg-surface-muted text-ink-muted',
-        status: 'border-emerald-600 bg-emerald-600 text-white',
+        status: 'border-emerald-700 bg-emerald-700 text-white',
         discount: 'border-status-danger bg-status-danger text-white font-bold',
         success: 'border-emerald-100 bg-emerald-100 text-emerald-800',
         warning: 'border-status-warning/25 bg-status-warning/15 text-lumex-warning-text',

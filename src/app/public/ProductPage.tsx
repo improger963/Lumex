@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,8 +9,6 @@ import {
   CheckCircle2,
   GitCompareArrows,
   Heart,
-  Minus,
-  Plus,
   Share2,
   ShieldCheck,
   ShoppingCart,
@@ -19,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { StatusPill } from '../../components/admin/StatusPill';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EditorialHeader } from '../../components/common/EditorialHeader';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -26,6 +25,8 @@ import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
+import { PriceBlock } from '../../components/common/PriceBlock';
+import { QuantityStepper } from '../../components/common/QuantityStepper';
 import { StockBadge } from '../../components/common/StockBadge';
 import { MessengerLinks } from '../../components/communication/MessengerLinks';
 import { ProductGallery } from '../../components/product/ProductGallery';
@@ -100,6 +101,10 @@ export function ProductPage() {
   const [loadedSnapshotSlug, setLoadedSnapshotSlug] = useState<string | null>(
     null,
   );
+  const [liveUpdated, setLiveUpdated] = useState(false);
+  const liveSnapshotRef = useRef<{ id: string; price: number; stock: number } | null>(
+    null,
+  );
   const setContactContext = useUiStore((s) => s.setContactContext);
 
   useEffect(() => {
@@ -132,13 +137,19 @@ export function ProductPage() {
     setQty(1);
     setBackInStockSubmitted(false);
     setLoadedSnapshotSlug(null);
+    setLiveUpdated(false);
+    liveSnapshotRef.current = null;
   }, [slug]);
 
   useEffect(() => {
     if (product?.id && product.slug === slug) {
       setLoadedSnapshotSlug(slug);
       pushRecentlyViewed(product.id);
-      setSelectedVariantId(product.variants?.[0]?.id);
+      setSelectedVariantId((prev) =>
+        prev && product.variants?.some((v) => v.id === prev)
+          ? prev
+          : product.variants?.[0]?.id,
+      );
     }
   }, [product?.id, product?.slug, product?.variants, slug, pushRecentlyViewed]);
 
@@ -153,6 +164,30 @@ export function ProductPage() {
   const availableStock = product
     ? (selectedVariant?.stock ?? product.stock)
     : 0;
+
+  useEffect(() => {
+    if (!product) return;
+    const prev = liveSnapshotRef.current;
+    if (
+      prev &&
+      prev.id === product.id &&
+      (prev.price !== product.price || prev.stock !== product.stock)
+    ) {
+      setLiveUpdated(true);
+      const timer = window.setTimeout(() => setLiveUpdated(false), 4500);
+      liveSnapshotRef.current = {
+        id: product.id,
+        price: product.price,
+        stock: product.stock,
+      };
+      return () => window.clearTimeout(timer);
+    }
+    liveSnapshotRef.current = {
+      id: product.id,
+      price: product.price,
+      stock: product.stock,
+    };
+  }, [product?.id, product?.price, product?.stock]);
 
   useEffect(() => {
     if (product) {
@@ -557,22 +592,28 @@ export function ProductPage() {
                 </p>
               </div>
 
-              <div className="space-y-1.5 border-y border-border-subtle py-4">
-                <div className="flex flex-wrap items-baseline gap-3">
-                  <Money
-                    amount={unitPrice}
-                    className="text-price-lg text-ink"
+              <div
+                className={cn(
+                  'space-y-1.5 border-y border-border-subtle py-4 transition-colors duration-500 motion-reduce:transition-none',
+                  liveUpdated && 'rounded-control bg-emerald-50/60 px-3 -mx-3 ring-1 ring-emerald-500/40',
+                )}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <PriceBlock
+                    price={unitPrice}
+                    originalPrice={hasActiveDiscount ? originalUnitPrice : undefined}
+                    discountPercent={discountPercent}
+                    size="lg"
                   />
-                  {hasActiveDiscount && originalUnitPrice !== undefined && (
-                    <Money
-                      amount={originalUnitPrice}
-                      className="text-base text-ink-subtle line-through"
-                    />
-                  )}
-                  {discountPercent > 0 && (
-                    <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-caption font-bold text-emerald-800 tabular-nums">
-                      -{discountPercent}%
-                    </span>
+                  {liveUpdated && (
+                    <StatusPill
+                      tone="emerald"
+                      dot
+                      data-testid="live-updated-badge"
+                      className="text-[11px]"
+                    >
+                      {t('realtimeUi.updatedJustNow')}
+                    </StatusPill>
                   )}
                 </div>
                 {hasActiveDiscount && product.discount?.endsAt && (
@@ -602,7 +643,7 @@ export function ProductPage() {
                           className={cn(
                             'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
                             active
-                              ? 'border-emerald-600 bg-emerald-600 text-white shadow-1'
+                              ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
                               : 'border-border-strong bg-surface text-ink hover:border-emerald-400',
                             variantOut && 'opacity-55',
                           )}
@@ -615,8 +656,20 @@ export function ProductPage() {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <StockBadge stock={availableStock} />
+              <div
+                className={cn(
+                  'space-y-2 transition-colors duration-500 motion-reduce:transition-none',
+                  liveUpdated && 'rounded-control bg-emerald-50/45 px-2.5 py-1.5 -mx-2.5',
+                )}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <StockBadge stock={availableStock} />
+                  {liveUpdated && (
+                    <span className="text-caption font-semibold text-emerald-700">
+                      {t('realtimeUi.updatedJustNow')}
+                    </span>
+                  )}
+                </div>
                 {availableStock > 0 && availableStock <= 5 && (
                   <p className="text-caption font-semibold text-status-warning">
                     {t('productExtra.onlyLeftNotice', { count: availableStock })}
@@ -713,38 +766,16 @@ export function ProductPage() {
               ) : (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <div
-                      className="inline-flex h-12 items-center rounded-full border border-border-strong bg-surface-muted p-1"
-                      role="group"
-                      aria-label={t('product.qty')}
-                    >
-                      <button
-                        type="button"
-                        disabled={qty <= 1}
-                        onClick={() => setQty((prev) => Math.max(1, prev - 1))}
-                        aria-label={t('product.decreaseQty')}
-                        className="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                      >
-                        <Minus className="size-4" aria-hidden="true" />
-                      </button>
-                      <span
-                        data-testid="product-qty-value"
-                        className="min-w-10 px-2 text-center text-small font-semibold text-ink tabular-nums"
-                      >
-                        {qty}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={qty >= maxStock}
-                        onClick={() =>
-                          setQty((prev) => Math.min(maxStock, prev + 1))
-                        }
-                        aria-label={t('product.increaseQty')}
-                        className="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                      >
-                        <Plus className="size-4" aria-hidden="true" />
-                      </button>
-                    </div>
+                    <QuantityStepper
+                      value={qty}
+                      min={1}
+                      max={maxStock}
+                      onChange={setQty}
+                      valueTestId="product-qty-value"
+                      decreaseLabel={t('product.decreaseQty')}
+                      increaseLabel={t('product.increaseQty')}
+                      groupLabel={t('product.qty')}
+                    />
 
                     <Button
                       type="button"
@@ -1186,34 +1217,21 @@ export function ProductPage() {
             {hasActiveDiscount && originalUnitPrice !== undefined && (
               <Money
                 amount={originalUnitPrice}
-                className="block text-caption text-ink-subtle line-through"
+                className="block text-caption text-ink-muted line-through"
               />
             )}
           </div>
           <div className="flex items-center gap-2">
-            <div className="inline-flex h-11 items-center rounded-full border border-border-strong bg-surface-muted p-0.5">
-              <button
-                type="button"
-                disabled={qty <= 1}
-                onClick={() => setQty((prev) => Math.max(1, prev - 1))}
-                aria-label={t('product.decreaseQty')}
-                className="inline-flex size-10 items-center justify-center rounded-full text-ink disabled:opacity-40"
-              >
-                <Minus className="size-3.5" aria-hidden="true" />
-              </button>
-              <span className="min-w-6 text-center text-small font-bold tabular-nums text-ink">
-                {qty}
-              </span>
-              <button
-                type="button"
-                disabled={qty >= maxStock}
-                onClick={() => setQty((prev) => Math.min(maxStock, prev + 1))}
-                aria-label={t('product.increaseQty')}
-                className="inline-flex size-10 items-center justify-center rounded-full text-ink disabled:opacity-40"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-              </button>
-            </div>
+            <QuantityStepper
+              size="sm"
+              value={qty}
+              min={1}
+              max={maxStock}
+              onChange={setQty}
+              decreaseLabel={t('product.decreaseQty')}
+              increaseLabel={t('product.increaseQty')}
+              groupLabel={t('product.qty')}
+            />
             <Button
               type="button"
               size="md"

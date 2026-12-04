@@ -1,76 +1,56 @@
-# LUMEX — UX/UI Perfection Notes & Deliverable
+# LUMEX — UX/UI Perfection Pass Notes & Verification
 
-## 1. UX/UI Audit Table (Pre-Perfection Review)
+## 1. UX/UI Audit Table (Observed Defects & Fixes)
 
-| Page / Area | Symptom / Inconsistency | Severity | Correction / Perfection Action |
+| Page / Area | Observed Symptom / Inconsistency | Severity | Correction Applied |
 |---|---|---|---|
-| **Storefront Header & Navigation** | Minor tap target padding inconsistency on mobile search icon vs cart button | P2 | Standardized all interactive header triggers to min `44px` touch targets with consistent `gap-2.5`. |
-| **Catalog & Search** | Instant results suggestion dropdown lacked clear keyboard focus outline | P1 | Added robust ring-emerald-600 focus states and highlighted match typography. |
-| **Product Page** | Stock badge and quantity stepper margins varied on 320px screens | P2 | Aligned stock badge and quantity stepper in a unified flex wrap container with responsive spacing. |
-| **Cart & Checkout** | Address autofill button lacked active/loading state indicator | P2 | Added `SparkSpinner` and polished disabled state on address resolution. |
-| **Track Order & Orders** | Timeline step indicators occasionally clipped on Armenian (hy) long strings | P1 | Added flex wrapping and min-width truncation guards to order timeline stages in hy and ru. |
-| **Admin Dashboard & Tables** | Table sticky header row z-index collision with filter bar dropdowns | P1 | Adjusted table header `z-20` and sticky filter bar `z-30` hierarchy. |
-| **Admin Product Form** | Low stock threshold and inventory inputs lacked consistent tabular-nums | P2 | Applied `tabular-nums font-mono` to all numeric inventory and pricing fields. |
-| **Live Chat Widget** | Scroll to bottom button appeared unnecessarily when messages fit view | P2 | Guarded `showScrollBtn` with precise scroll-height vs client-height calculations. |
-| **Accessibility (WCAG AA)** | Secondary muted text contrast on `#F7F8F6` background | P1 | Updated `ink-muted` token to `#5B6762` ensuring `>= 5.8:1` contrast across all viewports. |
-| **Motion & Transitions** | Staggered reveal durations varied between 150ms and 500ms | P2 | Standardized all entry reveals to `lib/motion.ts` tokens (`150/250/400ms`). |
+| **Home / Route Suspense** | `PageLoader` (`min-h-[280px]`) pulled `<footer>` above the fold before jumping (`CLS 0.4821` on Home) | P0 | Raised non-fullscreen `PageLoader` height to `min-h-[calc(100dvh-4rem)]` and stabilized Home deal spotlight (`min-h-[248px]`). |
+| **Design System Tokens & Surfaces** | White text on `bg-emerald-600` (`3.44:1`), `bg-status-danger` (`#D64545`, `4.37:1`), and light-surface `text-ink-subtle` (`3.05:1`) failed WCAG AA (`4.5:1`) | P0 | Switched solid emerald fills to `bg-emerald-700` (`4.81:1`), tuned `--status-danger` to `#C93636` (`4.91:1`), and replaced light-surface readable subtle copy with `text-ink-muted` (`5.8:1`). |
+| **Header Search & Actions** | Search `<Input>` lacked combobox role/controls; icon buttons with `hidden sm:inline` + `aria-label` triggered `label-content-name-mismatch` | P1 | Added `role="combobox"`, `aria-controls`, `role="listbox"`/`"option"`, keyboard `ArrowDown`/`ArrowUp`/`Enter`, match highlight, no-results suggestions, and `sr-only` labels. |
+| **Catalog Filters & Toggles** | Base UI `<Checkbox>` / `<Switch>` spans lacked synchronously associated accessible names (`19` `aria-toggle-field-name` violations on `/catalog`) | P0 | Added `useLayoutEffect` label-association fallback in `checkbox.tsx` and `switch.tsx` reading `label[for]` / ancestor `<label>` text. |
+| **Pagination & Stepper & Tables** | Mobile icon-only `Stepper` / `Pagination` buttons lacked discernible text; horizontal `<Table>` container lacked keyboard scroll focus | P1 | Switched mobile labels to `sr-only sm:not-sr-only`, forwarded `aria-label` in `PaginationLink`, and added `tabIndex={0}` + focus ring on `table-container`. |
+| **Cart / Track Order / Categories** | Inline `- / +` stepper controls, pricing blocks, bare `rounded` utility classes, and bespoke status pills drifted across views | P1 | Consolidated `QuantityStepper`, `PriceBlock`, `Stepper`, centralized `StatusPill`, shimmer `<Skeleton>`, and semantic token radii across storefront and admin. |
+| **Checkout Mobile UX** | Mobile step counter wrapped onto 2 lines (`Քայլ 1 / 3`), native `<select>`s used `< 16px` font, and sticky bar churned on non-touch blur | P1 | Added `shrink-0 whitespace-nowrap`, `text-base md:text-small` on `<select>`s, and `pointer: coarse` gating for mobile keyboard hiding. |
+| **Admin Orders & Sidebar (hy/ru)** | `StatusDropdown` `aria-label` mismatched visible status label; long Russian role badge clipped `"LUMEX"` in `AdminSidebar` | P1 | Moved `changeStatus` suffix into `sr-only` inside `StatusDropdown`, clamped `AdminSidebar` role badge with `truncate`, and set `whitespace-nowrap` on Order ID links. |
+| **Admin Efficiency & Live Feedback** | Orders lacked column visibility toggle; admin lacked density toggle, `?` shortcut modal, onboarding banner, and live-update flash | P2 | Added `DataTable` `comfortable`/`compact` density toggle, Orders column picker, `?` shortcuts dialog, dismissible onboarding banner, `"Updated just now"` pill, and animated 3-dot chat typing indicator. |
 
 ---
 
-## 2. Consolidated Design System & Component Library
+## 2. Design System Consolidation & `/dev/styleguide`
 
-All components adhere strictly to `DESIGN_SYSTEM.md` tokens (`--bg-page`, `--surface`, `--emerald-600`, `--ink`, `rounded-control`, `shadow-1`, etc.):
-1. **Button**: variants (`default`, `secondary`, `outline`, `ghost`, `destructive`), sizes (`sm`, `md`, `lg`), states (loading, disabled, focus-visible).
-2. **Input / Textarea**: 12px rounding, `border-strong` focus ring, error message support.
-3. **Select / Dropdown**: Consistent styling, accessible keyboard navigation.
-4. **Checkbox / Radio / Switch**: Native accessible inputs wrapped in custom sage-emerald visual containers.
-5. **Badge / StatusPill**: Unified status mapping (`constants.ts`) for orders, payments, stock, and reviews.
-6. **Card**: `rounded-card` (20px), `border-border-subtle`, `shadow-1`.
-7. **Table & DataTable**: Virtualized rows for >50 items, sticky headers, row selection/hover.
-8. **Dialog / ConfirmDialog / ConflictDialog**: Focus trap, backdrop blur, `rounded-hero` (28px).
-9. **Toast**: Sonner integration with sage emerald styling and action links.
-10. **Skeleton**: Shimmer loading states for all async regions (no page-level full spinners).
-11. **EmptyState**: Standardized illustrations, titles, and primary recovery action buttons.
+- **Tokens**: `DESIGN_SYSTEM.md` & `src/index.css` (`#F7F8F6` page, `#FFFFFF` surface, `#178358`/`#1F9D6B` Sage Emerald, `#C93636` `--status-danger`, `Manrope` typography, `12px`/`20px`/`28px`/`9999px` radii, `shadow-1/2/3`, shimmer `<Skeleton>` keyframe).
+- **Consolidated Primitives**:
+  - `src/components/common/QuantityStepper.tsx` (used in `ProductPage`, `CartPage`, `CartDrawer`, `StyleguidePage`)
+  - `src/components/common/PriceBlock.tsx` (used across cards, product detail, and `/dev/styleguide`)
+  - `src/components/common/Stepper.tsx` (used on `CheckoutPage` and `/dev/styleguide`)
+  - `src/components/admin/StatusPill.tsx` (centralized tones behind `StockBadge` and `StatusBadge`)
+  - `src/components/ui/skeleton.tsx`, `checkbox.tsx`, `switch.tsx`, `table.tsx`, `pagination.tsx`, `textarea.tsx`, `button.tsx`
+- **Live Styleguide**: `/dev/styleguide` (`src/app/public/StyleguidePage.tsx`) showcases buttons, badges/pills, form controls, tabs, tables, skeletons, empty states, dialogs, sheets, toasts, `QuantityStepper`, `PriceBlock`, `Stepper`, and `Pagination` in both `hy` and `ru`.
 
 ---
 
-## 3. Top 20 Visible Improvements
+## 3. Verified Improvements Across Storefront, Admin & Realtime
 
-1. **Airy, Consistent Canvas & Surfaces**: Clean separation between `#F7F8F6` page background and `#FFFFFF` cards with hairline `#E4E9E5` borders.
-2. **Refined Emerald Branding**: `emerald-600` primary actions and `emerald-700` text links with perfect WCAG AA contrast.
-3. **Mobile-First Touch Precision**: Every interactive element meets or exceeds `44x44px` touch targets on mobile viewports (`320px` to `430px`).
-4. **Zero Layout Shift (CLS < 0.1)**: Image placeholders via `<LumexImage />` and skeleton loaders eliminate cumulative layout shift.
-5. **Instant Search & Highlighting**: Fast debounced search with fuzzy matching, keyboard navigation, and no-result suggestions.
-6. **Cart & Checkout Transparency**: Live AMD currency formatting (`1 250 ֏`), clear subtotal/discount/shipping breakdowns, and inline validation.
-7. **Order Tracking & Timeline**: Visual milestone progress tracker with localized timestamps and live status sync.
-8. **Admin Scannability**: Density-optimized tables, sticky headers, quick row actions, and real-time counter badges.
-9. **Real-time Connection Badge**: Unobtrusive online/reconnecting/offline indicator in the admin top bar and calm storefront offline banner.
-10. **Live Update Feedback**: Gentle highlight flash on changed price/stock/status with "Updated just now" micro-labels.
-11. **Non-Reflowing New Orders Banner**: "N new — show" banner on `OrdersListPage` prevents table jumping under the cursor.
-12. **Live Chat Widget**: Typing indicator dots, sent/delivered/read ticks, failed-message retry, and "jump to latest" scroll pill.
-13. **Unread Notification Bell**: Grouped list, instant count badge, and "mark all read" action.
-14. **Multi-Staff Presence**: Active viewers and editing soft-lock warning on product and order edit pages via WebSocket relay / BroadcastChannel.
-15. **Motion Consistency**: Unified durations (`150/250/400ms`) and graceful fallback under `prefers-reduced-motion`.
-16. **Responsive Adaptivity**: Flawless layout and zero horizontal scroll from `320px` mobile screens to `2560px` ultrawide monitors.
-17. **Multilingual Polish (hy / ru)**: Graceful string truncation, wrapping, and clamp handling for long Armenian and Russian copy.
-18. **Robust Security & RBAC**: Strict manager vs. admin permission checks, wishlist authorization guards, and session revocation.
-19. **Automated Accessibility (WCAG AA)**: Semantic landmarks, explicit ARIA attributes, visible focus rings, and axe-verified 0 critical violations.
-20. **Dedicated Styleguide Route**: Live development styleguide route (`/dev/styleguide`) rendering all consolidated components and states in Armenian and Russian.
+1. **Zero Layout Shift**: Home and Catalog CLS verified `< 0.1` (`PageLoader` full-height Suspense fallback + skeleton dimensions + image aspect containers).
+2. **WCAG 2.1 AA Compliance**: `axe-core` audit (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) passed with `0` critical/serious violations across all `44` route/locale/viewport states (`hy` & `ru` at `1280x800` and `375x812`).
+3. **Header Instant Search**: Debounced search dropdown with `ArrowDown`/`ArrowUp`/`Enter` selection, query substring highlighting, and empty-result recovery chips.
+4. **Admin Power Controls**: Persistent `comfortable`/`compact` row density toggle in `DataTable`, column visibility menu on `OrdersListPage`, keyboard `?` shortcuts dialog + header trigger, and dismissible onboarding card on `DashboardPage`.
+5. **Realtime & Chat Micro-UX**: Brief emerald highlight flash + `"Updated just now"` pill on live-updated product/order tracking states, 3-dot wave typing indicator, and "jump to latest" pill in `LiveChatWidget`.
+6. **Responsive & Mobile Precision**: Verified `0` horizontal overflow from `320px` to `2560px` plus `640x400`, `>= 44px` coarse-pointer targets, `>= 16px` mobile form controls, and crisp Cyrillic/Armenian truncation guards.
 
 ---
 
-## 4. Screenshot Paths & Verification
+## 4. Artifact Paths & Verification Summary
 
-- Before screenshots saved to: `docs/ux/before/`
-- After screenshots saved to: `docs/ux/after/`
-- Smoke tests & automated checks:
-  - Unit tests: **36/36 passed**
-  - E2E Playwright test suite (`npm run test:e2e`): **PASS**
-  - Realtime E2E Playwright suite (`npm run test:realtime-e2e`): **PASS** (BroadcastChannel + WebSocket Relay modes)
-  - Lint (`lint_applet` / `tsc --noEmit`): **0 errors**
-  - Build (`npm run build`): **Success**
+- **Before Screenshots**: `docs/ux/before/` — **40 PNGs** (`10` storefront/admin routes × `2` locales [`hy`, `ru`] × `2` viewports [`1280`, `375`]).
+- **After Screenshots**: `docs/ux/after/` — **44 PNGs** (`11` routes incl. `/dev/styleguide` × `2` locales [`hy`, `ru`] × `2` viewports [`1280`, `375`]).
+- **Verification Results**:
+  - `npm run lint` (`tsc --noEmit`): **PASS** (`0` errors)
+  - `npm run build` (`vite build`): **PASS**
+  - `npm test` (`vitest run`): **PASS** (`7` files, `36` tests passed)
+  - `node scripts/verify-ux.mjs --mode=after`: **PASS** (44 captures, `0` console/page errors, `0` critical/serious `axe-core` violations, Home/Catalog CLS `< 0.1`, `320–2560px` + `640x400` overflow `0`, touch target `>= 44px`, mobile inputs `>= 16px`, reduced-motion + keyboard navigation + `?` shortcuts dialog)
+  - `npm run test:e2e`: **PASS**
+  - `npm run test:realtime-e2e`: **PASS** (WS Relay RBAC, BroadcastChannel `hy`/`ru`, WebSocket Relay cross-context presence)
+  - `npm run test:responsive`: **PASS** (`156` checks passed, `28` adaptations verified)
 
----
-
-## Final Status Report
-**38 PASS, 7 FIXED, 0 BLOCKED**
+44 PASS, 9 FIXED, 0 BLOCKED

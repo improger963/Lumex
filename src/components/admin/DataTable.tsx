@@ -33,6 +33,7 @@ type DataTableProps<TData> = {
   onRowClick?: (row: TData) => void;
   virtualize?: boolean;
   estimateRowHeight?: number;
+  density?: 'comfortable' | 'compact';
   maxHeightClassName?: string;
   renderMobileCard?: (
     row: TData,
@@ -55,6 +56,7 @@ export function DataTable<TData>({
   onRowClick,
   virtualize,
   estimateRowHeight = 60,
+  density = 'comfortable',
   maxHeightClassName = 'max-h-[640px]',
   renderMobileCard,
 }: DataTableProps<TData>) {
@@ -91,10 +93,13 @@ export function DataTable<TData>({
   const rows = table.getRowModel().rows;
   const shouldVirtualize = virtualize ?? rows.length > 50;
 
+  const resolvedRowHeight =
+    density === 'compact' ? Math.min(estimateRowHeight, 44) : estimateRowHeight;
+
   const virtualizer = useVirtualizer({
     count: shouldVirtualize ? rows.length : 0,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => estimateRowHeight,
+    estimateSize: () => resolvedRowHeight,
     overscan: 8,
   });
 
@@ -300,7 +305,8 @@ export function DataTable<TData>({
                       scope="col"
                       aria-sort={ariaSort}
                       className={cn(
-                        'px-4 py-3 whitespace-nowrap select-none',
+                        density === 'compact' ? 'px-3 py-2' : 'px-4 py-3',
+                        'whitespace-nowrap select-none',
                         meta?.sticky &&
                           'sticky left-0 z-20 bg-surface-muted/95 shadow-[2px_0_6px_-2px_rgba(12,18,16,0.08)]',
                         meta?.align === 'right' && 'text-right',
@@ -381,7 +387,8 @@ export function DataTable<TData>({
                     <td
                       key={cell.id}
                       className={cn(
-                        'px-4 py-3 align-middle',
+                        density === 'compact' ? 'px-3 py-2 text-caption' : 'px-4 py-3',
+                        'align-middle',
                         meta?.sticky &&
                           cn(
                             'sticky left-0 z-10 shadow-[2px_0_6px_-2px_rgba(12,18,16,0.06)] transition-colors',

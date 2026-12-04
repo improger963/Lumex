@@ -17,6 +17,7 @@ import {
   Percent,
   Plus,
   Power,
+  Rows3,
   Search,
   Sparkles,
   Tag,
@@ -170,6 +171,24 @@ export function ProductsListPage() {
     cost: true,
     margin: true,
   });
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
+    try {
+      return localStorage.getItem('lumex_admin_table_density') === 'compact'
+        ? 'compact'
+        : 'comfortable';
+    } catch {
+      return 'comfortable';
+    }
+  });
+  const toggleDensity = () => {
+    setDensity((prev) => {
+      const next = prev === 'comfortable' ? 'compact' : 'comfortable';
+      try {
+        localStorage.setItem('lumex_admin_table_density', next);
+      } catch {}
+      return next;
+    });
+  };
   const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkMarkupOpen, setBulkMarkupOpen] = useState(false);
@@ -1099,8 +1118,8 @@ export function ProductsListPage() {
             size="sm"
             onClick={() => void handleExportCsv()}
           >
-            <Download className="size-4" />
-            <span className="hidden sm:inline">{t('adminExtra.csvExport')}</span>
+            <Download className="size-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">{t('adminExtra.csvExport')}</span>
           </Button>
           <Button
             type="button"
@@ -1108,8 +1127,22 @@ export function ProductsListPage() {
             size="sm"
             onClick={() => setCsvImportOpen(true)}
           >
-            <Upload className="size-4" />
-            <span className="hidden sm:inline">{t('adminExtra.csvImport')}</span>
+            <Upload className="size-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">{t('adminExtra.csvImport')}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={toggleDensity}
+            title={t('admin.perfection.densityLabel')}
+          >
+            <Rows3 className="size-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">
+              {density === 'compact'
+                ? t('admin.perfection.densityCompact')
+                : t('admin.perfection.densityComfortable')}
+            </span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -1117,8 +1150,8 @@ export function ProductsListPage() {
                 <Button type="button" variant="secondary" size="sm" />
               }
             >
-              <Columns3 className="size-4" />
-              <span className="hidden sm:inline">
+              <Columns3 className="size-4" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">
                 {t('admin.products.columns.visibility')}
               </span>
             </DropdownMenuTrigger>
@@ -1299,6 +1332,7 @@ export function ProductsListPage() {
           onColumnVisibilityChange={setColumnVisibility}
           sort={parseSortState(sortParam)}
           onSortChange={(next) => updateParam('sort', toApiSort(next), false)}
+          density={density}
           virtualize={products.length > 25}
           maxHeightClassName="max-h-[680px]"
           renderMobileCard={(prod, { isSelected, onToggleSelect }) => {
@@ -1837,7 +1871,7 @@ export function ProductsListPage() {
                   {csvValidationResult.errors.length > 0 && (
                     <div className="max-h-40 overflow-y-auto space-y-1.5 pt-1 font-mono text-caption">
                       {csvValidationResult.errors.map((err, idx) => (
-                        <div key={idx} className="flex items-center justify-between rounded bg-surface p-2 text-status-danger">
+                        <div key={idx} className="flex items-center justify-between rounded-control bg-surface p-2 text-status-danger">
                           <span>
                             Row {err.rowNumber} {err.sku ? `(${err.sku})` : ''}
                           </span>

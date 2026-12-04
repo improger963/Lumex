@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucide-react';
+import { AlertTriangle, ShoppingBag, Trash2, Truck, X } from 'lucide-react';
 import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
@@ -25,9 +25,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../ui/sheet';
+import { Skeleton } from '../ui/skeleton';
 import { EmptyState } from '../common/EmptyState';
 import { LumexImage } from '../common/LumexImage';
 import { Money } from '../common/Money';
+import { QuantityStepper } from '../common/QuantityStepper';
 
 type CartRowProps = {
   item: CartItem;
@@ -108,34 +110,19 @@ const CartRow = memo(function CartRow({
               {getLocalized(variant.label, lang)}
             </p>
           )}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <Money amount={unitPrice} className="text-small font-medium text-ink-muted" />
-            <div className="flex items-center gap-1 rounded-full border border-border-strong bg-surface-muted p-0.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-9 rounded-full sm:size-7 [@media(pointer:coarse)]:size-11"
-                onClick={() => onSetQty(item.productId, item.qty - 1, item.variantId)}
-                aria-label={t('product.decreaseQty')}
-              >
-                <Minus className="size-3.5 sm:size-3" />
-              </Button>
-              <span className="w-7 text-center text-small font-semibold tabular-nums">
-                {item.qty}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-9 rounded-full sm:size-7 [@media(pointer:coarse)]:size-11"
-                disabled={availableStock <= 0 || item.qty >= maxStock}
-                onClick={() => onSetQty(item.productId, item.qty + 1, item.variantId)}
-                aria-label={t('product.increaseQty')}
-              >
-                <Plus className="size-3.5 sm:size-3" />
-              </Button>
-            </div>
+            <QuantityStepper
+              size="sm"
+              value={item.qty}
+              min={0}
+              max={maxStock}
+              disabled={availableStock <= 0}
+              onChange={(next) => onSetQty(item.productId, next, item.variantId)}
+              decreaseLabel={t('product.decreaseQty')}
+              increaseLabel={t('product.increaseQty')}
+              groupLabel={t('product.qty')}
+            />
           </div>
           <div className="flex items-center justify-between pt-0.5">
             <span className="text-small font-bold text-ink">
@@ -385,9 +372,9 @@ export function CartDrawer() {
           ) : productsQuery.isLoading && allProducts.length === 0 ? (
             <div className="space-y-3">
               {items.map((item) => (
-                <div
+                <Skeleton
                   key={`${item.productId}::${item.variantId ?? ''}`}
-                  className="h-24 animate-pulse rounded-card border border-border-subtle bg-surface-muted"
+                  className="h-24 rounded-card border border-border-subtle"
                 />
               ))}
             </div>

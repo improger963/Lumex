@@ -15,8 +15,10 @@ import {
   Receipt,
   RotateCcw,
   ShoppingBag,
+  Sparkles,
   Ticket,
   Users,
+  X,
 } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { StatsCard } from '../../components/admin/StatsCard';
@@ -60,6 +62,20 @@ export function DashboardPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const prefersReduced = useLumexReducedMotion();
   const [period, setPeriod] = useState<AdminStatsPeriod>(30);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
+    try {
+      return localStorage.getItem('lumex_admin_onboarding_v1') === 'dismissed';
+    } catch {
+      return false;
+    }
+  });
+
+  const dismissOnboarding = () => {
+    setOnboardingDismissed(true);
+    try {
+      localStorage.setItem('lumex_admin_onboarding_v1', 'dismissed');
+    } catch {}
+  };
 
   const statsQuery = useAdminStats(period);
   const recentOrdersQuery = useAdminOrders({
@@ -141,7 +157,7 @@ export function DashboardPage() {
                 className={cn(
                   'min-h-9 rounded-control px-2.5 py-1 text-caption font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
                   period === opt.value
-                    ? 'bg-emerald-600 text-white shadow-1'
+                    ? 'bg-emerald-700 text-white shadow-1'
                     : 'text-ink-muted hover:text-ink',
                 )}
               >
@@ -170,6 +186,36 @@ export function DashboardPage() {
         </div>
       }
     >
+      {!onboardingDismissed && (
+        <div
+          data-testid="admin-onboarding-banner"
+          className="flex flex-col gap-3 rounded-card border border-emerald-200 bg-emerald-50/75 p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-control bg-emerald-700 text-white">
+              <Sparkles className="size-4" aria-hidden="true" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-small font-bold text-ink">
+                {t('admin.perfection.onboardingTitle')}
+              </p>
+              <p className="text-caption text-ink-muted">
+                {t('admin.perfection.onboardingDesc')}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={dismissOnboarding}
+            className="shrink-0 self-start sm:self-center"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+            <span>{t('admin.perfection.onboardingDismiss')}</span>
+          </Button>
+        </div>
+      )}
       {statsQuery.isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -648,7 +694,7 @@ export function DashboardPage() {
               className="group flex items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2"
             >
               <div className="flex min-w-0 items-center gap-4">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-700 group-hover:text-white">
                   <Icon className="size-5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 space-y-0.5">

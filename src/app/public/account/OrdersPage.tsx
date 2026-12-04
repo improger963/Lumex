@@ -162,7 +162,7 @@ export function OrdersPage() {
                   className={cn(
                     'rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums',
                     active
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : 'bg-surface-muted text-ink-muted',
                   )}
                 >

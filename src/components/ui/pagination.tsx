@@ -55,7 +55,7 @@ function PaginationLink({
   const sharedClassName = cn(
     'min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 rounded-full font-sans tabular-nums',
     isActive &&
-      'bg-emerald-600 text-white hover:bg-emerald-700 hover:text-white shadow-1',
+      'bg-emerald-700 text-white hover:bg-emerald-800 hover:text-white shadow-1',
     disabled && 'pointer-events-none cursor-not-allowed opacity-45',
     className,
   );
@@ -92,6 +92,7 @@ function PaginationLink({
       size={size}
       disabled={disabled}
       aria-current={isActive ? 'page' : undefined}
+      aria-label={props['aria-label']}
       data-slot="pagination-link"
       data-active={isActive}
       className={sharedClassName}
@@ -111,13 +112,12 @@ function PaginationPrevious({
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label={text}
       size="default"
       className={cn('px-3.5 sm:px-3', className)}
       {...props}
     >
       <ChevronLeftIcon data-icon="inline-start" aria-hidden="true" />
-      <span className="hidden sm:inline">{text}</span>
+      <span className="sr-only sm:not-sr-only">{text}</span>
     </PaginationLink>
   );
 }
@@ -129,12 +129,11 @@ function PaginationNext({
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label={text}
       size="default"
       className={cn('px-3.5 sm:px-3', className)}
       {...props}
     >
-      <span className="hidden sm:inline">{text}</span>
+      <span className="sr-only sm:not-sr-only">{text}</span>
       <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
     </PaginationLink>
   );

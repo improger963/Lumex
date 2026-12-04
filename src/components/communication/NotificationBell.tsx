@@ -59,7 +59,7 @@ export function NotificationBell() {
         {totalUnread > 0 && (
           <span
             data-testid="notification-bell-badge"
-            className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 font-sans text-[10px] font-bold text-white tabular-nums"
+            className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-[10px] font-bold text-white tabular-nums"
           >
             {totalUnread > 99 ? '99+' : totalUnread}
           </span>
@@ -121,7 +121,7 @@ export function NotificationBell() {
                   <p className="line-clamp-2 text-caption text-ink-muted">
                     {item.body[lang] || item.body.hy}
                   </p>
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-ink-subtle tabular-nums">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums">
                     <span>{formatDateTime(item.createdAt, lang)}</span>
                     {item.linkUrl && (
                       <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">

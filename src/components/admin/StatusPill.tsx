@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 
@@ -10,7 +10,7 @@ export type StatusPillTone =
   | 'info'
   | 'neutral';
 
-type StatusPillProps = {
+type StatusPillProps = Omit<ComponentProps<typeof Badge>, 'variant' | 'children'> & {
   tone?: StatusPillTone;
   dot?: boolean;
   children: ReactNode;
@@ -40,6 +40,7 @@ export function StatusPill({
   dot = false,
   children,
   className,
+  ...props
 }: StatusPillProps) {
   return (
     <Badge
@@ -49,6 +50,7 @@ export function StatusPill({
         TONE_CLASSES[tone],
         className,
       )}
+      {...props}
     >
       {dot && (
         <span
@@ -60,3 +62,4 @@ export function StatusPill({
     </Badge>
   );
 }
+

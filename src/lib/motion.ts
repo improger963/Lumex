@@ -70,8 +70,8 @@ export const staggerContainer: Variants = {
   hidden: {},
   visible: {
     transition: {
-      staggerChildren: 0.05,
-      delayChildren: 0.02,
+      staggerChildren: 0.02,
+      delayChildren: 0,
     },
   },
 };
@@ -81,7 +81,7 @@ export const staggerItem: Variants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.3, ease: LUMEX_EASE },
+    transition: { duration: 0.22, ease: LUMEX_EASE },
   },
 };
 

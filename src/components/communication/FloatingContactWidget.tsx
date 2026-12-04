@@ -262,15 +262,14 @@ export function FloatingContactWidget({
               type="button"
               data-testid="floating-chat-trigger"
               aria-expanded={chatOpen}
-              aria-label={t('comm.chat.openButton')}
               onClick={() => {
                 setMenuOpen(false);
                 setChatOpen((prev) => !prev);
               }}
-              className="relative inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-emerald-600 px-3.5 text-small font-semibold text-white shadow-3 transition-all hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="relative inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-emerald-700 px-3.5 text-small font-semibold text-white shadow-3 transition-all hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{t('comm.chat.openButton')}</span>
+              <span className="sr-only sm:not-sr-only">{t('comm.chat.openButton')}</span>
               {unreadChat > 0 && (
                 <span
                   data-testid="floating-chat-unread-badge"

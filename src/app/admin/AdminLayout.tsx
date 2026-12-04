@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bell, LogOut, Menu, Search } from 'lucide-react';
+import { Bell, HelpCircle, LogOut, Menu, Search } from 'lucide-react';
 import {
   AdminBreadcrumb,
   type AdminBreadcrumbItem,
@@ -13,6 +13,13 @@ import { PageTransition } from '../../components/common/PageTransition';
 import { AdminSidebar } from '../../components/layout/AdminSidebar';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog';
 import { useAdminStats } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
 import { useCrossTabSync } from '../../hooks/useCommunication';
@@ -33,6 +40,7 @@ export function AdminLayout() {
   const { status: realtimeStatus, mode: realtimeMode } = useRealtimeStatus();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   useCrossTabSync();
 
@@ -59,6 +67,24 @@ export function AdminLayout() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (
+        !isEditable &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        (e.key === '?' || (e.shiftKey && (e.key === '/' || e.code === 'Slash')))
+      ) {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -138,7 +164,7 @@ export function AdminLayout() {
     <div className="flex min-h-dvh bg-bg-page text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-control focus:bg-emerald-600 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-control focus:bg-emerald-700 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
       >
         {t('accessibility.skipToContent')}
       </a>
@@ -175,11 +201,11 @@ export function AdminLayout() {
               variant="secondary"
               size="sm"
               onClick={() => setSearchOpen(true)}
-              aria-label={t('admin.perfection.globalSearchTitle')}
               className="size-11 px-0 sm:h-9 sm:w-auto sm:px-3"
             >
               <Search className="size-4 text-ink-muted" aria-hidden="true" />
-              <span className="hidden text-caption text-ink-muted md:inline">
+              <span className="sr-only">{t('admin.perfection.globalSearchTitle')}</span>
+              <span className="hidden text-caption text-ink-muted md:inline" aria-hidden="true">
                 {t('admin.perfection.searchShortcut')}
               </span>
             </Button>
@@ -231,6 +257,17 @@ export function AdminLayout() {
                 {roleLabel}
               </Badge>
             </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-11 sm:size-9"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label={t('admin.perfection.shortcutsTitle')}
+              title={`${t('admin.perfection.shortcutsTitle')} (?)`}
+            >
+              <HelpCircle className="size-4 text-ink-muted" aria-hidden="true" />
+            </Button>
             <LanguageSwitch />
             <Button
               variant="ghost"
@@ -239,7 +276,7 @@ export function AdminLayout() {
               disabled={logoutMutation.isPending}
             >
               <LogOut className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{t('auth.logout')}</span>
+              <span className="sr-only sm:not-sr-only">{t('auth.logout')}</span>
             </Button>
           </div>
         </header>
@@ -258,6 +295,35 @@ export function AdminLayout() {
         </main>
       </div>
       <GlobalSearchModal open={searchOpen} onOpenChange={setSearchOpen} />
+
+      <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
+        <DialogContent data-testid="admin-shortcuts-dialog" className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('admin.perfection.shortcutsTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('admin.perfection.shortcutsSubtitle')}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="divide-y divide-border-subtle text-small">
+            {[
+              { keys: 'Ctrl / ⌘ + K', label: t('admin.perfection.shortcutGlobalSearch') },
+              { keys: '?', label: t('admin.perfection.shortcutHelp') },
+              { keys: 'Esc', label: t('admin.perfection.shortcutCloseDialog') },
+              { keys: 'Enter / Esc', label: t('admin.perfection.shortcutInlineSave') },
+            ].map((item) => (
+              <div
+                key={item.keys}
+                className="flex items-center justify-between gap-3 py-2.5"
+              >
+                <span className="text-ink-muted">{item.label}</span>
+                <kbd className="rounded-control border border-border-strong bg-surface-muted px-2 py-0.5 font-mono text-caption font-semibold text-ink">
+                  {item.keys}
+                </kbd>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

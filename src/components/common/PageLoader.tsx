@@ -20,7 +20,7 @@ export function PageLoader({
       className={
         fullScreen
           ? 'fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-page px-4 text-center'
-          : 'flex min-h-[280px] w-full flex-col items-center justify-center px-4 py-12 text-center'
+          : 'flex min-h-[calc(100dvh-4rem)] w-full flex-col items-center justify-center px-4 py-12 text-center'
       }
       role="status"
       aria-live="polite"

@@ -62,6 +62,24 @@ import {
 import { Skeleton } from '../ui/skeleton';
 import { Logo } from './Logo';
 
+function highlightMatch(text: string, query: string) {
+  const q = query.trim();
+  if (q.length < 2) return text;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx === -1) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="bg-emerald-100 px-0.5 font-bold text-emerald-900">
+        {text.slice(idx, idx + q.length)}
+      </mark>
+      {text.slice(idx + q.length)}
+    </>
+  );
+}
+
+const POPULAR_SEARCH_TERMS = ['Bosch', 'DeWalt', 'Makita', 'GSR'];
+
 export function Header() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -70,6 +88,7 @@ export function Header() {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(-1);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
   const [activeParentId, setActiveParentId] = useState<string | null>(null);
@@ -148,9 +167,14 @@ export function Header() {
 
   useEffect(() => {
     setSearchFocused(false);
+    setActiveSuggestionIdx(-1);
     setMobileSearchOpen(false);
     setMegaOpen(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    setActiveSuggestionIdx(-1);
+  }, [debouncedQuery, searchFocused]);
 
   useEffect(() => {
     if (mobileSearchOpen) {
@@ -265,6 +289,24 @@ export function Header() {
         suggestions.categories.length > 0 ||
         suggestions.brands.length > 0),
   );
+  const keyboardNavItems = useMemo(() => {
+    if (!hasSuggestions || !suggestions) return [];
+    const items: { url: string; pushRecent?: boolean }[] = [];
+    for (const p of suggestions.products) {
+      items.push({ url: `/product/${p.slug}` });
+    }
+    for (const c of suggestions.categories) {
+      items.push({ url: `/catalog?category=${c.slug}` });
+    }
+    for (const b of suggestions.brands) {
+      items.push({ url: `/catalog?brand=${b.slug}` });
+    }
+    items.push({
+      url: `/catalog?q=${encodeURIComponent(debouncedQuery)}`,
+      pushRecent: true,
+    });
+    return items;
+  }, [hasSuggestions, suggestions, debouncedQuery]);
   const showIdleDropdown =
     searchFocused &&
     debouncedQuery.length < 2 &&
@@ -337,8 +379,8 @@ export function Header() {
               className={cn(
                 'hidden h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-small font-semibold shadow-1 transition-all duration-150 whitespace-nowrap md:inline-flex lg:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
                 megaOpen
-                  ? 'bg-emerald-700 text-white'
-                  : 'bg-emerald-600 text-white hover:bg-emerald-700',
+                  ? 'bg-emerald-800 text-white'
+                  : 'bg-emerald-700 text-white hover:bg-emerald-800',
               )}
             >
               <LayoutGrid className="size-4 shrink-0" aria-hidden="true" />
@@ -372,8 +414,40 @@ export function Header() {
                   setSearchFocused(true);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setSearchFocused(false);
+                  if (e.key === 'Escape') {
+                    setSearchFocused(false);
+                    setActiveSuggestionIdx(-1);
+                    return;
+                  }
+                  if (showQueryDropdown && keyboardNavItems.length > 0) {
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setActiveSuggestionIdx((prev) =>
+                        prev + 1 >= keyboardNavItems.length ? 0 : prev + 1,
+                      );
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setActiveSuggestionIdx((prev) =>
+                        prev <= 0 ? keyboardNavItems.length - 1 : prev - 1,
+                      );
+                    } else if (e.key === 'Enter' && activeSuggestionIdx >= 0) {
+                      const picked = keyboardNavItems[activeSuggestionIdx];
+                      if (picked) {
+                        e.preventDefault();
+                        if (picked.pushRecent && debouncedQuery.length >= 2) {
+                          pushRecentSearch(debouncedQuery);
+                        }
+                        setSearchFocused(false);
+                        setActiveSuggestionIdx(-1);
+                        navigate(picked.url);
+                      }
+                    }
+                  }
                 }}
+                role="combobox"
+                aria-expanded={showSearchDropdown}
+                aria-autocomplete="list"
+                aria-controls="header-search-listbox"
                 placeholder={t('nav.searchPlaceholder')}
                 className="h-11 rounded-full border-border-strong/75 bg-surface-muted/85 pr-11 pl-10 text-small shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:ring-4 focus-visible:ring-emerald-600/12 focus-visible:shadow-2 lg:pl-11 xl:pr-36"
                 aria-label={t('nav.searchButton')}
@@ -395,17 +469,20 @@ export function Header() {
                 )}
                 <button
                   type="submit"
-                  aria-label={t('nav.searchButton')}
-                  className="inline-flex size-8 items-center justify-center gap-1.5 rounded-full bg-emerald-600 text-caption font-semibold text-white shadow-1 transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 xl:h-8 xl:w-auto xl:px-4"
+                  className="inline-flex size-8 items-center justify-center gap-1.5 rounded-full bg-emerald-700 text-caption font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 xl:h-8 xl:w-auto xl:px-4"
                 >
                   <Search className="size-3.5" aria-hidden="true" />
-                  <span className="hidden xl:inline">{t('nav.searchButton')}</span>
+                  <span className="sr-only xl:not-sr-only">{t('nav.searchButton')}</span>
                 </button>
               </div>
             </form>
 
             {showSearchDropdown && (
-              <div className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-card border border-border-subtle bg-surface p-3.5 shadow-3">
+              <div
+                id="header-search-listbox"
+                role={showQueryDropdown && hasSuggestions ? 'listbox' : undefined}
+                className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-card border border-border-subtle bg-surface p-3.5 shadow-3"
+              >
                 {showIdleDropdown && (
                   <div className="space-y-4">
                     {recentSearches.length > 0 && (
@@ -488,89 +565,125 @@ export function Header() {
                     {hasSuggestions && suggestions && (
                       <>
                         {suggestions.products.length > 0 && (
-                          <div className="space-y-1">
-                            <p className="px-1 text-overline uppercase text-ink-muted">
+                          <div role="group" aria-label={t('searchExtra.suggestionsProducts')} className="space-y-1">
+                            <p role="presentation" className="px-1 text-overline uppercase text-ink-muted">
                               {t('searchExtra.suggestionsProducts')}
                             </p>
-                            {suggestions.products.map((prod) => (
-                              <Link
-                                key={prod.id}
-                                to={`/product/${prod.slug}`}
-                                onClick={() => setSearchFocused(false)}
-                                className="flex items-center gap-3 rounded-control px-2.5 py-2 transition-colors hover:bg-surface-muted"
-                              >
-                                <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
-                                  <LumexImage
-                                    src={prod.images[0] ?? ''}
-                                    alt={getLocalized(prod.name, lang)}
-                                    className="size-full"
+                            {suggestions.products.map((prod, idx) => {
+                              const isSelected = activeSuggestionIdx === idx;
+                              const prodName = getLocalized(prod.name, lang);
+                              return (
+                                <Link
+                                  key={prod.id}
+                                  role="option"
+                                  to={`/product/${prod.slug}`}
+                                  aria-selected={isSelected}
+                                  onClick={() => setSearchFocused(false)}
+                                  className={cn(
+                                    'flex items-center gap-3 rounded-control px-2.5 py-2 transition-colors hover:bg-surface-muted',
+                                    isSelected && 'bg-emerald-50 ring-1 ring-emerald-600/50',
+                                  )}
+                                >
+                                  <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                                    <LumexImage
+                                      src={prod.images[0] ?? ''}
+                                      alt={prodName}
+                                      className="size-full"
+                                    />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-small font-semibold text-ink">
+                                      {highlightMatch(prodName, debouncedQuery)}
+                                    </p>
+                                    <p className="font-mono text-[11px] text-ink-muted">
+                                      {highlightMatch(prod.sku, debouncedQuery)}
+                                    </p>
+                                  </div>
+                                  <Money
+                                    amount={prod.price}
+                                    className="shrink-0 text-small font-bold text-ink"
                                   />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate text-small font-semibold text-ink">
-                                    {getLocalized(prod.name, lang)}
-                                  </p>
-                                  <p className="font-mono text-[11px] text-ink-muted">
-                                    {prod.sku}
-                                  </p>
-                                </div>
-                                <Money
-                                  amount={prod.price}
-                                  className="shrink-0 text-small font-bold text-ink"
-                                />
-                              </Link>
-                            ))}
+                                </Link>
+                              );
+                            })}
                           </div>
                         )}
 
                         {suggestions.categories.length > 0 && (
-                          <div className="space-y-1 border-t border-border-subtle pt-2.5">
-                            <p className="px-1 text-overline uppercase text-ink-muted">
+                          <div role="group" aria-label={t('searchExtra.suggestionsCategories')} className="space-y-1 border-t border-border-subtle pt-2.5">
+                            <p role="presentation" className="px-1 text-overline uppercase text-ink-muted">
                               {t('searchExtra.suggestionsCategories')}
                             </p>
                             <div className="flex flex-wrap gap-1.5 px-1">
-                              {suggestions.categories.map((cat) => (
-                                <Link
-                                  key={cat.id}
-                                  to={`/catalog?category=${cat.slug}`}
-                                  onClick={() => setSearchFocused(false)}
-                                  className="rounded-full border border-border-subtle bg-surface-muted px-3 py-1 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50"
-                                >
-                                  {getLocalized(cat.name, lang)}
-                                </Link>
-                              ))}
+                              {suggestions.categories.map((cat, cIdx) => {
+                                const navIdx = suggestions.products.length + cIdx;
+                                const isSelected = activeSuggestionIdx === navIdx;
+                                return (
+                                  <Link
+                                    key={cat.id}
+                                    role="option"
+                                    to={`/catalog?category=${cat.slug}`}
+                                    aria-selected={isSelected}
+                                    onClick={() => setSearchFocused(false)}
+                                    className={cn(
+                                      'rounded-full border border-border-subtle bg-surface-muted px-3 py-1 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50',
+                                      isSelected && 'border-emerald-600 bg-emerald-50 text-emerald-800',
+                                    )}
+                                  >
+                                    {highlightMatch(getLocalized(cat.name, lang), debouncedQuery)}
+                                  </Link>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
 
                         {suggestions.brands.length > 0 && (
-                          <div className="space-y-1 border-t border-border-subtle pt-2.5">
-                            <p className="px-1 text-overline uppercase text-ink-muted">
+                          <div role="group" aria-label={t('searchExtra.suggestionsBrands')} className="space-y-1 border-t border-border-subtle pt-2.5">
+                            <p role="presentation" className="px-1 text-overline uppercase text-ink-muted">
                               {t('searchExtra.suggestionsBrands')}
                             </p>
                             <div className="flex flex-wrap gap-1.5 px-1">
-                              {suggestions.brands.map((b) => (
-                                <Link
-                                  key={b.id}
-                                  to={`/catalog?brand=${b.slug}`}
-                                  onClick={() => setSearchFocused(false)}
-                                  className="rounded-full border border-border-subtle bg-surface-muted px-3 py-1 font-sans text-caption font-semibold text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50"
-                                >
-                                  {b.name}
-                                </Link>
-                              ))}
+                              {suggestions.brands.map((b, bIdx) => {
+                                const navIdx =
+                                  suggestions.products.length +
+                                  suggestions.categories.length +
+                                  bIdx;
+                                const isSelected = activeSuggestionIdx === navIdx;
+                                return (
+                                  <Link
+                                    key={b.id}
+                                    role="option"
+                                    to={`/catalog?brand=${b.slug}`}
+                                    aria-selected={isSelected}
+                                    onClick={() => setSearchFocused(false)}
+                                    className={cn(
+                                      'rounded-full border border-border-subtle bg-surface-muted px-3 py-1 font-sans text-caption font-semibold text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50',
+                                      isSelected && 'border-emerald-600 bg-emerald-50 text-emerald-800',
+                                    )}
+                                  >
+                                    {highlightMatch(b.name, debouncedQuery)}
+                                  </Link>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
 
                         <div className="border-t border-border-subtle pt-2.5">
                           <Link
+                            role="option"
                             to={`/catalog?q=${encodeURIComponent(debouncedQuery)}`}
+                            aria-selected={activeSuggestionIdx === keyboardNavItems.length - 1}
                             onClick={() => {
                               pushRecentSearch(debouncedQuery);
                               setSearchFocused(false);
                             }}
-                            className="flex items-center justify-between rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+                            className={cn(
+                              'flex items-center justify-between rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-100',
+                              activeSuggestionIdx === keyboardNavItems.length - 1 &&
+                                'ring-2 ring-emerald-600',
+                            )}
                           >
                             <span className="truncate">
                               {t('searchExtra.viewAllResults', { query: debouncedQuery })}
@@ -582,10 +695,45 @@ export function Header() {
                     )}
 
                     {!hasSuggestions && suggestionsQuery.isFetched && (
-                      <div className="space-y-2 py-2 text-center">
-                        <p className="text-small text-ink-muted">
-                          {t('searchExtra.noSuggestions')}
-                        </p>
+                      <div className="space-y-3 py-2">
+                        <div className="text-center">
+                          <p className="text-small font-medium text-ink">
+                            {t('searchExtra.noSuggestions')}
+                          </p>
+                          <p className="mt-0.5 text-caption text-ink-muted">
+                            {t('searchExtra.tryPopularCategories')}
+                          </p>
+                        </div>
+                        <div className="space-y-1.5 border-t border-border-subtle pt-2.5">
+                          <p className="px-1 text-overline uppercase text-ink-muted">
+                            {t('searchExtra.popularQueriesLabel')}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5 px-1">
+                            {POPULAR_SEARCH_TERMS.map((term) => (
+                              <button
+                                key={term}
+                                type="button"
+                                onClick={() => {
+                                  setSearchTerm(term);
+                                  setDebouncedQuery(term);
+                                }}
+                                className="rounded-full border border-border-subtle bg-surface-muted px-3 py-1 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50"
+                              >
+                                {term}
+                              </button>
+                            ))}
+                            {topCategories.slice(0, 3).map((cat) => (
+                              <Link
+                                key={cat.id}
+                                to={`/catalog?category=${cat.slug}`}
+                                onClick={() => setSearchFocused(false)}
+                                className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-caption font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
+                              >
+                                {getLocalized(cat.name, lang)}
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -601,7 +749,7 @@ export function Header() {
               className={cn(
                 'hidden h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-small font-semibold shadow-1 transition-all duration-200 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                 isTrackActive
-                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  ? 'border-emerald-700 bg-emerald-700 text-white'
                   : 'border-emerald-100 bg-emerald-50 text-emerald-800 hover:-translate-y-px hover:border-emerald-600/40 hover:bg-emerald-100 hover:shadow-2',
               )}
             >
@@ -652,7 +800,7 @@ export function Header() {
             >
               <Heart className="size-4" />
               {wishlistItems.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
                   {wishlistItems.length}
                 </span>
               )}
@@ -668,11 +816,11 @@ export function Header() {
                       variant="ghost"
                       size="sm"
                       className="hidden h-11 gap-1.5 rounded-full px-2.5 text-ink whitespace-nowrap shrink-0 sm:inline-flex sm:px-3"
-                      aria-label={t('nav.account')}
                     />
                   }
                 >
                   <User className="size-4 text-ink-muted" />
+                  <span className="sr-only xl:hidden">{t('nav.account')}</span>
                   <span className="hidden xl:inline font-semibold">
                     {user.name.split(' ')[0]}
                   </span>
@@ -726,24 +874,22 @@ export function Header() {
             ) : (
               <Link
                 to="/login"
-                aria-label={t('nav.login')}
                 className="hidden h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink whitespace-nowrap sm:inline-flex sm:px-3"
               >
                 <User className="size-4" />
-                <span className="hidden xl:inline">{t('nav.login')}</span>
+                <span className="sr-only xl:not-sr-only">{t('nav.login')}</span>
               </Link>
             )}
 
             <Link
               to="/cart"
-              aria-label={t('nav.cart')}
               className={cn(
                 'relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-small font-semibold text-ink shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface-muted whitespace-nowrap sm:gap-2 sm:px-3.5',
                 cartBump && 'border-emerald-600 bg-emerald-50',
               )}
             >
               <ShoppingCart className="size-4 text-ink" strokeWidth={1.75} />
-              <span className="hidden lg:inline">{t('nav.cart')}</span>
+              <span className="sr-only lg:not-sr-only">{t('nav.cart')}</span>
               <motion.span
                 key={bumpSeq}
                 data-testid="cart-count"
@@ -758,7 +904,7 @@ export function Header() {
                     ? { duration: 0 }
                     : { duration: 0.3, ease: LUMEX_EASE }
                 }
-                className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 font-sans text-[11px] font-bold text-white tabular-nums"
+                className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 font-sans text-[11px] font-bold text-white tabular-nums"
               >
                 {cartCount}
               </motion.span>
@@ -803,7 +949,7 @@ export function Header() {
                     <Link
                       to="/catalog"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center justify-between rounded-card bg-emerald-600 px-4 py-3 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-700"
+                      className="flex items-center justify-between rounded-card bg-emerald-700 px-4 py-3 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
                     >
                       <span className="inline-flex items-center gap-2.5">
                         <LayoutGrid className="size-4" aria-hidden="true" />
@@ -889,7 +1035,7 @@ export function Header() {
                     className={cn(
                       'flex items-center justify-between rounded-card border px-4 py-3 text-small font-semibold shadow-1 transition-colors',
                       isTrackActive
-                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        ? 'border-emerald-700 bg-emerald-700 text-white'
                         : 'border-emerald-100 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
                     )}
                   >
@@ -1029,7 +1175,7 @@ export function Header() {
                     <Link
                       to="/catalog"
                       onClick={() => setMegaOpen(false)}
-                      className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-1.5 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-700"
+                      className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-4 py-1.5 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
                     >
                       <LayoutGrid className="size-3.5" aria-hidden="true" />
                       <span>{t('nav.allProducts')}</span>
@@ -1243,7 +1389,7 @@ export function Header() {
                                         {prod.originalPrice && prod.originalPrice > prod.price && (
                                           <Money
                                             amount={prod.originalPrice}
-                                            className="text-caption text-ink-subtle line-through"
+                                            className="text-caption text-ink-muted line-through"
                                           />
                                         )}
                                       </div>

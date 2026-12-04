@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
+import type {
+  ColumnDef,
+  RowSelectionState,
+  VisibilityState,
+} from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { Download, Eye, FileText, Phone, Search, X } from 'lucide-react';
+import { Columns3, Download, Eye, FileText, Phone, Rows3, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminFilters } from '../../components/admin/AdminFilters';
 import { AdminPage } from '../../components/admin/AdminPage';
@@ -16,9 +20,18 @@ import {
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { StatusDropdown } from '../../components/admin/StatusDropdown';
+import { StatusPill, type StatusPillTone } from '../../components/admin/StatusPill';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
 import {
   Sheet,
@@ -56,6 +69,12 @@ const ALL_STATUSES: OrderStatus[] = [
   'cancelled',
   'returned',
 ];
+
+const PAYMENT_STATUS_TONES: Record<PaymentStatus, StatusPillTone> = {
+  unpaid: 'warning',
+  paid: 'success',
+  refunded: 'neutral',
+};
 
 type OrderSort = 'createdAt_desc' | 'createdAt_asc' | 'total_desc' | 'total_asc';
 
@@ -109,6 +128,29 @@ export function OrdersListPage() {
   const [searchInput, setSearchInput] = useState(qParam);
   const prevQRef = useRef(qParam);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({
+    createdAt: true,
+    items: true,
+    payment: true,
+  });
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
+    try {
+      return localStorage.getItem('lumex_admin_table_density') === 'compact'
+        ? 'compact'
+        : 'comfortable';
+    } catch {
+      return 'comfortable';
+    }
+  });
+  const toggleDensity = () => {
+    setDensity((prev) => {
+      const next = prev === 'comfortable' ? 'compact' : 'comfortable';
+      try {
+        localStorage.setItem('lumex_admin_table_density', next);
+      } catch {}
+      return next;
+    });
+  };
   const [pendingNewOrders, setPendingNewOrders] = useState(0);
   const [statusChangeTarget, setStatusChangeTarget] = useState<{
     order: Order;
@@ -355,7 +397,7 @@ export function OrdersListPage() {
           <Link
             to={`/admin/orders/${row.original.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="font-mono font-semibold text-emerald-700 hover:underline"
+            className="font-mono font-semibold whitespace-nowrap text-emerald-700 hover:underline"
           >
             {row.original.id}
           </Link>
@@ -422,12 +464,12 @@ export function OrdersListPage() {
               <Badge variant="outline" className="whitespace-nowrap">
                 {pm ? getLocalized(pm.label, lang) : row.original.payment}
               </Badge>
-              <Badge
-                variant="outline"
-                className={cn('rounded-full border text-[11px]', ps.colorClass)}
+              <StatusPill
+                tone={PAYMENT_STATUS_TONES[row.original.paymentStatus ?? 'unpaid']}
+                className="text-[11px]"
               >
                 {getLocalized(ps.label, lang)}
-              </Badge>
+              </StatusPill>
             </div>
           );
         },
@@ -494,15 +536,82 @@ export function OrdersListPage() {
       title={t('admin.orders.title')}
       subtitle={t('admin.orders.subtitle')}
       actions={
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => void handleExportCsv()}
-        >
-          <Download className="size-4" />
-          <span>{t('admin.orders.exportCsv')}</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleExportCsv()}
+          >
+            <Download className="size-4" />
+            <span>{t('admin.orders.exportCsv')}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={toggleDensity}
+            title={t('admin.perfection.densityLabel')}
+          >
+            <Rows3 className="size-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">
+              {density === 'compact'
+                ? t('admin.perfection.densityCompact')
+                : t('admin.perfection.densityComfortable')}
+            </span>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button type="button" variant="secondary" size="sm" />
+              }
+            >
+              <Columns3 className="size-4" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">
+                {t('admin.perfection.columnsVisibility')}
+              </span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuLabel>
+                {t('admin.perfection.columnsVisibility')}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={columnVisibility.createdAt !== false}
+                onCheckedChange={(checked) =>
+                  setColumnVisibility((prev) => ({
+                    ...prev,
+                    createdAt: Boolean(checked),
+                  }))
+                }
+              >
+                {t('admin.orders.columns.date')}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={columnVisibility.items !== false}
+                onCheckedChange={(checked) =>
+                  setColumnVisibility((prev) => ({
+                    ...prev,
+                    items: Boolean(checked),
+                  }))
+                }
+              >
+                {t('admin.orders.columns.items')}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={columnVisibility.payment !== false}
+                onCheckedChange={(checked) =>
+                  setColumnVisibility((prev) => ({
+                    ...prev,
+                    payment: Boolean(checked),
+                  }))
+                }
+              >
+                {t('admin.orders.columns.payment')}
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       }
     >
       <div className="space-y-4 pb-20">
@@ -531,7 +640,7 @@ export function OrdersListPage() {
                   className={cn(
                     'rounded-full px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums',
                     active
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : 'bg-surface-muted text-ink-muted',
                   )}
                 >
@@ -654,6 +763,9 @@ export function OrdersListPage() {
           isLoading={ordersQuery.isLoading}
           rowSelection={rowSelection}
           onRowSelectionChange={setRowSelection}
+          columnVisibility={columnVisibility}
+          onColumnVisibilityChange={setColumnVisibility}
+          density={density}
           sort={parseOrderSort(sortParam)}
           onSortChange={(next) => updateParam('sort', toOrderSort(next), false)}
           onRowClick={(order) => setQuickViewOrder(order)}
@@ -709,12 +821,12 @@ export function OrdersListPage() {
                   <Badge variant="outline" className="text-[11px]">
                     {pm ? getLocalized(pm.label, lang) : order.payment}
                   </Badge>
-                  <Badge
-                    variant="outline"
-                    className={cn('rounded-full border text-[11px]', ps.colorClass)}
+                  <StatusPill
+                    tone={PAYMENT_STATUS_TONES[order.paymentStatus ?? 'unpaid']}
+                    className="text-[11px]"
                   >
                     {getLocalized(ps.label, lang)}
-                  </Badge>
+                  </StatusPill>
                 </div>
               </div>
             );

@@ -1303,7 +1303,7 @@ export function ProductFormPage() {
                             <label
                               key={optionType}
                               className={cn(
-                                'flex cursor-pointer items-center justify-center rounded-control border px-2 py-2 text-center text-caption font-medium transition-colors',
+                                'flex min-h-11 cursor-pointer items-center justify-center rounded-control border px-1.5 py-2 text-center text-xs font-medium transition-colors sm:min-h-9 sm:text-caption',
                                 selected
                                   ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
                                   : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
@@ -1315,7 +1315,7 @@ export function ProductFormPage() {
                                 {...register('discountType')}
                                 className="sr-only"
                               />
-                              <span>{t(`discount.${optionType}`)}</span>
+                              <span className="truncate">{t(`discount.${optionType}`)}</span>
                             </label>
                           );
                         })}

@@ -45,9 +45,9 @@ export function LoginPage() {
   useEffect(() => {
     if (user && !justLoggedInRef.current) {
       toast.info(t('auth.alreadyLoggedIn'));
-      navigate('/account', { replace: true });
+      navigate(nextPath, { replace: true });
     }
-  }, [user, navigate, t]);
+  }, [user, navigate, nextPath, t]);
 
   const [lockSeconds, setLockSeconds] = useState(0);
 

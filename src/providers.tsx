@@ -15,9 +15,11 @@ import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
 import i18n from './lib/i18n';
 import { useLumexReducedMotion } from './lib/motion';
+import { getOrCreateVisitorId } from './lib/notifications';
 import { notifySessionExpired } from './lib/queryKeys';
 import { cn } from './lib/utils';
 import { api } from './services/apiClient';
+import { getRealtimeClient } from './services/realtime';
 import { ApiError } from './services/types';
 import { useAuthStore } from './store/authStore';
 
@@ -80,6 +82,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 5 * 60 * 1000,
+      gcTime: 10 * 60 * 1000,
       retry: 1,
       refetchOnWindowFocus: false,
     },
@@ -203,6 +206,34 @@ function AuthHydrator() {
   );
 }
 
+function RealtimeBridge() {
+  const userId = useAuthStore((s) => s.user?.id);
+  const role = useAuthStore((s) => s.role);
+
+  useEffect(() => {
+    const client = getRealtimeClient();
+    client.attachQueryClient(queryClient);
+    client.setSessionResolver(() => {
+      const state = useAuthStore.getState();
+      return {
+        userId: state.user?.id ?? null,
+        role: state.role ?? 'visitor',
+        visitorId: getOrCreateVisitorId(),
+      };
+    });
+    void client.start();
+    return () => {
+      client.stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    getRealtimeClient().syncSubscriptions();
+  }, [userId, role]);
+
+  return null;
+}
+
 function SeedGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [ready, setReady] = useState(false);
@@ -247,6 +278,7 @@ function SeedGate({ children }: { children: ReactNode }) {
     <>
       <OfflineBanner />
       <AuthHydrator />
+      <RealtimeBridge />
       {children}
     </>
   );

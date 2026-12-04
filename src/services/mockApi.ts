@@ -10,8 +10,9 @@ import {
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
-import { broadcastCommEvent } from '../lib/notifications';
+import { sanitizePlainText } from '../lib/notifications';
 import { scoreProductRelevance } from '../lib/search';
+import { getCategoryStudioImage } from '../lib/studioImages';
 import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
@@ -461,7 +462,6 @@ export async function createOrder(
     string,
     { productId: string; variantId?: string; qty: number }
   >();
-  const aggregatedProductTotalQty = new Map<string, number>();
 
   for (const reqItem of payload.items) {
     if (!Number.isFinite(reqItem.qty) || reqItem.qty <= 0) {
@@ -475,11 +475,9 @@ export async function createOrder(
       variantId: reqItem.variantId,
       qty: (prev?.qty ?? 0) + qty,
     });
-    aggregatedProductTotalQty.set(
-      reqItem.productId,
-      (aggregatedProductTotalQty.get(reqItem.productId) ?? 0) + qty,
-    );
   }
+
+  const cleanIdempotencyKey = payload.idempotencyKey?.trim() || undefined;
 
   const db = await getDb();
   const [settings, promoRules] = await Promise.all([
@@ -495,52 +493,129 @@ export async function createOrder(
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
 
-  const loadedProducts = new Map<string, Product>();
-  const resolvedItems: OrderItem[] = [];
-  const productsToUpdate: Product[] = [];
+  if (cleanIdempotencyKey) {
+    try {
+      const existingByIdem = await tx
+        .objectStore('orders')
+        .index('by-idempotency')
+        .get(cleanIdempotencyKey);
+      if (existingByIdem) {
+        await tx.done;
+        return existingByIdem;
+      }
+    } catch {
+      // ignore if index unavailable in partial test mocks
+    }
+  }
 
-  for (const [productId, totalQty] of aggregatedProductTotalQty.entries()) {
-    const product = await productsStore.get(productId);
-    if (!product || !product.active) {
+  const originalProducts = new Map<string, Product>();
+  const workingProducts = new Map<string, Product>();
+  const lineMovements: {
+    product: Product;
+    delta: number;
+    prevStock: number;
+    nextStock: number;
+    variantId?: string;
+  }[] = [];
+  const resolvedItems: OrderItem[] = [];
+
+  for (const line of aggregatedByKey.values()) {
+    let working = workingProducts.get(line.productId);
+    if (!working) {
+      const fetched = await productsStore.get(line.productId);
+      if (!fetched || !fetched.active) {
+        throw new ApiError(
+          400,
+          'PRODUCT_UNAVAILABLE',
+          `Product ${line.productId} is unavailable`,
+        );
+      }
+      originalProducts.set(line.productId, fetched);
+      working = {
+        ...fetched,
+        variants: fetched.variants?.map((v) => ({ ...v })),
+      };
+      workingProducts.set(line.productId, working);
+    }
+
+    const variant = line.variantId
+      ? working.variants?.find((v) => v.id === line.variantId)
+      : undefined;
+
+    if (line.variantId && working.variants && working.variants.length > 0 && !variant) {
       throw new ApiError(
         400,
         'PRODUCT_UNAVAILABLE',
-        `Product ${productId} is unavailable`,
+        `Variant ${line.variantId} for ${working.sku} is unavailable`,
       );
     }
-    if (product.stock < totalQty) {
-      throw new ApiError(
-        409,
-        'OUT_OF_STOCK',
-        `Insufficient stock for ${product.sku}`,
-        { productId: product.id, available: product.stock },
-      );
-    }
-    loadedProducts.set(productId, product);
-    productsToUpdate.push({
-      ...product,
-      stock: product.stock - totalQty,
-    });
-  }
 
-  for (const line of aggregatedByKey.values()) {
-    const product = loadedProducts.get(line.productId)!;
-    const resolvedProduct = resolveProductPricing(product, nowMs, promoRules);
-    const variant = line.variantId
-      ? product.variants?.find((v) => v.id === line.variantId)
-      : undefined;
+    if (variant && typeof variant.stock === 'number') {
+      if (variant.stock < line.qty) {
+        throw new ApiError(
+          409,
+          'OUT_OF_STOCK',
+          `Insufficient stock for ${working.sku}${variant.skuSuffix ?? ''}`,
+          {
+            productId: working.id,
+            variantId: variant.id,
+            available: variant.stock,
+          },
+        );
+      }
+      const prevStock = variant.stock;
+      variant.stock -= line.qty;
+      working.stock = Math.max(0, working.stock - line.qty);
+      lineMovements.push({
+        product: working,
+        delta: -line.qty,
+        prevStock,
+        nextStock: variant.stock,
+        variantId: variant.id,
+      });
+    } else {
+      if (working.stock < line.qty) {
+        throw new ApiError(
+          409,
+          'OUT_OF_STOCK',
+          `Insufficient stock for ${working.sku}`,
+          { productId: working.id, available: working.stock },
+        );
+      }
+      const prevStock = working.stock;
+      working.stock -= line.qty;
+      lineMovements.push({
+        product: working,
+        delta: -line.qty,
+        prevStock,
+        nextStock: working.stock,
+      });
+    }
+
+    const resolvedProduct = resolveProductPricing(
+      originalProducts.get(line.productId)!,
+      nowMs,
+      promoRules,
+    );
     const unitPrice = Math.max(
       10,
       resolvedProduct.price + (variant?.priceDelta ?? 0),
     );
     resolvedItems.push({
-      productId: product.id,
+      productId: working.id,
       ...(variant ? { variantId: variant.id, variantLabel: variant.label } : {}),
-      name: product.name,
+      name: working.name,
       price: unitPrice,
       qty: line.qty,
     });
   }
+
+  const productsToUpdate: Product[] = Array.from(workingProducts.values()).map(
+    (p) => ({
+      ...p,
+      version: nextVersion(originalProducts.get(p.id)?.version),
+    }),
+  );
 
   const subtotal = resolvedItems.reduce(
     (sum, item) => sum + item.price * item.qty,
@@ -561,7 +636,7 @@ export async function createOrder(
   let couponToIncrement: Coupon | null = null;
 
   if (payload.couponCode?.trim()) {
-    const code = payload.couponCode.trim().toUpperCase();
+    const code = sanitizePlainText(payload.couponCode, 60).toUpperCase();
     const coupon = await tx.objectStore('coupons').index('by-code').get(code);
     let userUsedCount = 0;
     if (coupon?.perUserLimit && coupon.perUserLimit > 0) {
@@ -587,6 +662,7 @@ export async function createOrder(
       couponToIncrement = {
         ...coupon,
         usedCount: (coupon.usedCount ?? 0) + 1,
+        version: nextVersion(coupon.version),
       };
     } else {
       couponRejected = true;
@@ -623,23 +699,47 @@ export async function createOrder(
     (m) => m.id === payload.shipping.method,
   );
 
+  const cleanCustomerName = sanitizePlainText(payload.customer.name, 120);
+  const cleanCustomerPhone = sanitizePlainText(payload.customer.phone, 40);
+  const cleanCustomerEmail = payload.customer.email
+    ? sanitizePlainText(payload.customer.email, 160) || undefined
+    : undefined;
+  const cleanCity = sanitizePlainText(payload.shipping.city, 100);
+  const cleanStreet = payload.shipping.street
+    ? sanitizePlainText(payload.shipping.street, 200) || undefined
+    : undefined;
+  const cleanBuilding = payload.shipping.building
+    ? sanitizePlainText(payload.shipping.building, 60) || undefined
+    : undefined;
+  const cleanApartment = payload.shipping.apartment
+    ? sanitizePlainText(payload.shipping.apartment, 60) || undefined
+    : undefined;
+  const cleanAddress = sanitizePlainText(payload.shipping.address, 300);
+  const cleanShippingNotes = payload.shipping.notes
+    ? sanitizePlainText(payload.shipping.notes, 500) || undefined
+    : undefined;
+  const cleanNote = payload.note
+    ? sanitizePlainText(payload.note, 1000) || undefined
+    : undefined;
+
   const order: Order = {
     id: orderId,
     ...(activeUserId ? { userId: activeUserId } : {}),
+    ...(payload.visitorId ? { visitorId: payload.visitorId } : {}),
     items: resolvedItems,
     customer: {
-      name: payload.customer.name.trim(),
-      phone: payload.customer.phone.trim(),
-      email: payload.customer.email?.trim() || undefined,
+      name: cleanCustomerName,
+      phone: cleanCustomerPhone,
+      email: cleanCustomerEmail,
     },
     shipping: {
       region: payload.shipping.region,
-      city: payload.shipping.city.trim(),
-      street: payload.shipping.street?.trim() || undefined,
-      building: payload.shipping.building?.trim() || undefined,
-      apartment: payload.shipping.apartment?.trim() || undefined,
-      address: payload.shipping.address.trim(),
-      notes: payload.shipping.notes?.trim() || undefined,
+      city: cleanCity,
+      street: cleanStreet,
+      building: cleanBuilding,
+      apartment: cleanApartment,
+      address: cleanAddress,
+      notes: cleanShippingNotes,
       method: payload.shipping.method,
       cost: shippingCost,
       ...(shippingMethodCfg?.eta ? { eta: shippingMethodCfg.eta } : {}),
@@ -658,12 +758,14 @@ export async function createOrder(
       {
         status: 'new',
         changedAt: nowIso,
-        changedBy: payload.customer.name.trim(),
+        changedBy: cleanCustomerName,
         changedByRole: 'customer',
       },
     ],
     createdAt: nowIso,
-    note: payload.note?.trim() || undefined,
+    note: cleanNote,
+    version: 1,
+    ...(cleanIdempotencyKey ? { idempotencyKey: cleanIdempotencyKey } : {}),
   };
 
   await tx.objectStore('orders').put(order);
@@ -675,17 +777,18 @@ export async function createOrder(
     await tx.objectStore('coupons').put(couponToIncrement);
   }
   for (const updatedProduct of productsToUpdate) {
-    const prevProduct = loadedProducts.get(updatedProduct.id)!;
-    const dec = prevProduct.stock - updatedProduct.stock;
     await productsStore.put(updatedProduct);
+  }
+  for (const mv of lineMovements) {
     await tx.objectStore('stockMovements').put(
       buildStockMovementEntry({
-        product: prevProduct,
-        delta: -dec,
-        previousStock: prevProduct.stock,
-        nextStock: updatedProduct.stock,
+        product: originalProducts.get(mv.product.id)!,
+        delta: mv.delta,
+        previousStock: mv.prevStock,
+        nextStock: mv.nextStock,
         reason: 'order',
         refOrderId: orderId,
+        variantId: mv.variantId,
         createdAt: nowIso,
       }),
     );
@@ -1059,35 +1162,61 @@ export async function cancelMyOrder(id: string): Promise<Order> {
         changedByRole: 'customer',
       },
     ],
+    version: nextVersion(order.version),
   };
 
   const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   await tx.objectStore('orders').put(updatedOrder);
-  const restoredProducts: { prev: Product; next: Product }[] = [];
+  const productCache = new Map<string, { prev: Product; current: Product }>();
   for (const item of order.items) {
-    const product = await tx.objectStore('products').get(item.productId);
-    if (product) {
-      const nextStock = product.stock + item.qty;
-      const nextProduct: Product = {
-        ...product,
-        stock: nextStock,
-      };
-      await tx.objectStore('products').put(nextProduct);
-      restoredProducts.push({ prev: product, next: nextProduct });
+    let entry = productCache.get(item.productId);
+    if (!entry) {
+      const fetched = await tx.objectStore('products').get(item.productId);
+      if (fetched) {
+        entry = {
+          prev: fetched,
+          current: {
+            ...fetched,
+            variants: fetched.variants?.map((v) => ({ ...v })),
+            version: nextVersion(fetched.version),
+          },
+        };
+        productCache.set(item.productId, entry);
+      }
+    }
+    if (entry) {
+      const prod = entry.current;
+      const variant = item.variantId
+        ? prod.variants?.find((v) => v.id === item.variantId)
+        : undefined;
+      let prevStock = prod.stock;
+      let nextStock = prod.stock + item.qty;
+      prod.stock = nextStock;
+      if (variant && typeof variant.stock === 'number') {
+        prevStock = variant.stock;
+        variant.stock += item.qty;
+        nextStock = variant.stock;
+      }
       await tx.objectStore('stockMovements').put(
         buildStockMovementEntry({
-          product,
+          product: entry.prev,
           delta: item.qty,
-          previousStock: product.stock,
+          previousStock: prevStock,
           nextStock,
           reason: 'cancel_restore',
           refOrderId: order.id,
           actorId: user.id,
           actorName: user.name,
+          variantId: item.variantId,
           createdAt: nowIso,
         }),
       );
     }
+  }
+  const restoredProducts: { prev: Product; next: Product }[] = [];
+  for (const { prev, current } of productCache.values()) {
+    await tx.objectStore('products').put(current);
+    restoredProducts.push({ prev, next: current });
   }
   await tx.done;
 
@@ -1310,7 +1439,6 @@ export async function adminUpdateSettings(
       version: next.version,
     },
   });
-  broadcastCommEvent({ type: 'SETTINGS_UPDATED' });
   return next;
 }
 
@@ -1869,7 +1997,7 @@ export async function adminBulkToggleProducts(
   for (const id of ids) {
     const prod = await tx.store.get(id);
     if (prod) {
-      const next = { ...prod, active };
+      const next = { ...prod, active, version: nextVersion(prod.version) };
       await tx.store.put(next);
       updated.push(toAdminProduct(next, nowMs, promoRules));
     }
@@ -1931,6 +2059,7 @@ export async function adminBulkUpdateMarkup(
         ...prod,
         markupPercent,
         price: nextPrice,
+        version: nextVersion(prod.version),
       };
       if (nextOriginalPrice !== undefined) {
         next.originalPrice = nextOriginalPrice;
@@ -2080,6 +2209,7 @@ export async function adminBulkToggleDiscount(
       originalPrice: baseOrig,
       discount: nextDiscount,
       price: nextPrice,
+      version: nextVersion(prod.version),
     };
     await tx.store.put(next);
     updated.push(toAdminProduct(next, nowMs));
@@ -2114,6 +2244,7 @@ export async function adminBulkDeleteDiscount(
     const next: Product = {
       ...prod,
       price: resetPrice,
+      version: nextVersion(prod.version),
     };
     delete next.discount;
     delete next.originalPrice;
@@ -2558,32 +2689,56 @@ export async function adminUpdateOrderStatus(
     };
     const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
     await tx.objectStore('orders').put(updatedOrder);
-    const restoredProducts: { prev: Product; next: Product }[] = [];
+    const productCache = new Map<string, { prev: Product; current: Product }>();
     for (const item of order.items) {
-      const product = await tx.objectStore('products').get(item.productId);
-      if (product) {
-        const nextStock = product.stock + item.qty;
-        const nextProduct: Product = {
-          ...product,
-          stock: nextStock,
-          version: nextVersion(product.version),
-        };
-        await tx.objectStore('products').put(nextProduct);
-        restoredProducts.push({ prev: product, next: nextProduct });
+      let entry = productCache.get(item.productId);
+      if (!entry) {
+        const fetched = await tx.objectStore('products').get(item.productId);
+        if (fetched) {
+          entry = {
+            prev: fetched,
+            current: {
+              ...fetched,
+              variants: fetched.variants?.map((v) => ({ ...v })),
+              version: nextVersion(fetched.version),
+            },
+          };
+          productCache.set(item.productId, entry);
+        }
+      }
+      if (entry) {
+        const prod = entry.current;
+        const variant = item.variantId
+          ? prod.variants?.find((v) => v.id === item.variantId)
+          : undefined;
+        let prevStock = prod.stock;
+        let nextStock = prod.stock + item.qty;
+        prod.stock = nextStock;
+        if (variant && typeof variant.stock === 'number') {
+          prevStock = variant.stock;
+          variant.stock += item.qty;
+          nextStock = variant.stock;
+        }
         await tx.objectStore('stockMovements').put(
           buildStockMovementEntry({
-            product,
+            product: entry.prev,
             delta: item.qty,
-            previousStock: product.stock,
+            previousStock: prevStock,
             nextStock,
             reason: status === 'returned' ? 'return_restore' : 'cancel_restore',
             refOrderId: order.id,
             actorId: user.id,
             actorName: user.name,
+            variantId: item.variantId,
             createdAt: nowIso,
           }),
         );
       }
+    }
+    const restoredProducts: { prev: Product; next: Product }[] = [];
+    for (const { prev, current } of productCache.values()) {
+      await tx.objectStore('products').put(current);
+      restoredProducts.push({ prev, next: current });
     }
     await tx.done;
     await recordAuditLog(db, {
@@ -2650,7 +2805,7 @@ export async function adminUpdateOrderNote(
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
   }
   assertExpectedVersion(order, options?.expectedVersion);
-  const cleanNote = note.trim() || undefined;
+  const cleanNote = note ? sanitizePlainText(note, 1000) || undefined : undefined;
   const updated: Order = {
     ...order,
     note: cleanNote,
@@ -2704,35 +2859,61 @@ export async function adminCancelOrder(id: string): Promise<Order> {
       },
     ],
     note: order.note ? `${order.note}\n${cancelLine}` : cancelLine,
+    version: nextVersion(order.version),
   };
 
   const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   await tx.objectStore('orders').put(updatedOrder);
-  const restoredProducts: { prev: Product; next: Product }[] = [];
+  const productCache = new Map<string, { prev: Product; current: Product }>();
   for (const item of order.items) {
-    const product = await tx.objectStore('products').get(item.productId);
-    if (product) {
-      const nextStock = product.stock + item.qty;
-      const nextProduct: Product = {
-        ...product,
-        stock: nextStock,
-      };
-      await tx.objectStore('products').put(nextProduct);
-      restoredProducts.push({ prev: product, next: nextProduct });
+    let entry = productCache.get(item.productId);
+    if (!entry) {
+      const fetched = await tx.objectStore('products').get(item.productId);
+      if (fetched) {
+        entry = {
+          prev: fetched,
+          current: {
+            ...fetched,
+            variants: fetched.variants?.map((v) => ({ ...v })),
+            version: nextVersion(fetched.version),
+          },
+        };
+        productCache.set(item.productId, entry);
+      }
+    }
+    if (entry) {
+      const prod = entry.current;
+      const variant = item.variantId
+        ? prod.variants?.find((v) => v.id === item.variantId)
+        : undefined;
+      let prevStock = prod.stock;
+      let nextStock = prod.stock + item.qty;
+      prod.stock = nextStock;
+      if (variant && typeof variant.stock === 'number') {
+        prevStock = variant.stock;
+        variant.stock += item.qty;
+        nextStock = variant.stock;
+      }
       await tx.objectStore('stockMovements').put(
         buildStockMovementEntry({
-          product,
+          product: entry.prev,
           delta: item.qty,
-          previousStock: product.stock,
+          previousStock: prevStock,
           nextStock,
           reason: 'cancel_restore',
           refOrderId: order.id,
           actorId: user.id,
           actorName: user.name,
+          variantId: item.variantId,
           createdAt: nowIso,
         }),
       );
     }
+  }
+  const restoredProducts: { prev: Product; next: Product }[] = [];
+  for (const { prev, current } of productCache.values()) {
+    await tx.objectStore('products').put(current);
+    restoredProducts.push({ prev, next: current });
   }
   await tx.done;
 
@@ -2786,7 +2967,7 @@ export async function adminBulkUpdateOrderStatus(
   const updated: Order[] = [];
   const changedOrders: Order[] = [];
   const refundedOrders: Order[] = [];
-  const restoredProducts: { prev: Product; next: Product }[] = [];
+  const productCache = new Map<string, { prev: Product; current: Product }>();
 
   for (const order of orders) {
     const shouldRestore =
@@ -2815,28 +2996,49 @@ export async function adminBulkUpdateOrderStatus(
         paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
         statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
         note: order.note ? `${order.note}\n${statusLine}` : statusLine,
+        version: nextVersion(order.version),
       };
       await tx.objectStore('orders').put(next);
       for (const item of order.items) {
-        const product = await tx.objectStore('products').get(item.productId);
-        if (product) {
-          const nextStock = product.stock + item.qty;
-          const nextProduct: Product = {
-            ...product,
-            stock: nextStock,
-          };
-          await tx.objectStore('products').put(nextProduct);
-          restoredProducts.push({ prev: product, next: nextProduct });
+        let entry = productCache.get(item.productId);
+        if (!entry) {
+          const fetched = await tx.objectStore('products').get(item.productId);
+          if (fetched) {
+            entry = {
+              prev: fetched,
+              current: {
+                ...fetched,
+                variants: fetched.variants?.map((v) => ({ ...v })),
+                version: nextVersion(fetched.version),
+              },
+            };
+            productCache.set(item.productId, entry);
+          }
+        }
+        if (entry) {
+          const prod = entry.current;
+          const variant = item.variantId
+            ? prod.variants?.find((v) => v.id === item.variantId)
+            : undefined;
+          let prevStock = prod.stock;
+          let nextStock = prod.stock + item.qty;
+          prod.stock = nextStock;
+          if (variant && typeof variant.stock === 'number') {
+            prevStock = variant.stock;
+            variant.stock += item.qty;
+            nextStock = variant.stock;
+          }
           await tx.objectStore('stockMovements').put(
             buildStockMovementEntry({
-              product,
+              product: entry.prev,
               delta: item.qty,
-              previousStock: product.stock,
+              previousStock: prevStock,
               nextStock,
               reason: status === 'returned' ? 'return_restore' : 'cancel_restore',
               refOrderId: order.id,
               actorId: user.id,
               actorName: user.name,
+              variantId: item.variantId,
               createdAt: nowIso,
             }),
           );
@@ -2852,11 +3054,17 @@ export async function adminBulkUpdateOrderStatus(
         ...order,
         status,
         statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
+        version: nextVersion(order.version),
       };
       await tx.objectStore('orders').put(next);
       updated.push(next);
       if (statusChanged) changedOrders.push(next);
     }
+  }
+  const restoredProducts: { prev: Product; next: Product }[] = [];
+  for (const { prev, current } of productCache.values()) {
+    await tx.objectStore('products').put(current);
+    restoredProducts.push({ prev, next: current });
   }
   await tx.done;
 

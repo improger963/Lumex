@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, MessagesSquare, Send, X } from 'lucide-react';
+import { ArrowDown, CheckCheck, MessagesSquare, RotateCcw, Send, X } from 'lucide-react';
 import {
   useMarkVisitorChatRead,
   useSendVisitorChatMessage,
@@ -21,6 +21,11 @@ import {
   type ChatMessageValues,
   type ChatVisitorStartValues,
 } from '../../lib/validation';
+import {
+  getRealtimeClient,
+  useRealtimeEvent,
+  useTopic,
+} from '../../services/realtime';
 import { ApiError, type Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
@@ -33,6 +38,13 @@ type LiveChatWidgetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   bottomOffsetPx: number;
+};
+
+type LocalPendingMessage = {
+  localId: string;
+  text: string;
+  createdAt: string;
+  status: 'sending' | 'failed';
 };
 
 export function LiveChatWidget({
@@ -55,9 +67,16 @@ export function LiveChatWidget({
   const messages = chatData?.messages ?? [];
   const withinHours = isWithinWorkingHours(settings);
 
+  useTopic(conversation?.id ? `chat:${conversation.id}` : null, Boolean(conversation?.id));
+
   const listRef = useRef<HTMLDivElement | null>(null);
+  const lastTypingEmitRef = useRef(0);
+  const typingExpireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
+  const [remoteTypingName, setRemoteTypingName] = useState<string | null>(null);
+  const [staffReadAt, setStaffReadAt] = useState<string | null>(null);
+  const [pendingMessages, setPendingMessages] = useState<LocalPendingMessage[]>([]);
 
   const startForm = useForm<ChatVisitorStartValues>({
     resolver: zodResolver(chatVisitorStartSchema),
@@ -85,6 +104,81 @@ export function LiveChatWidget({
 
   const currentText = msgForm.watch('text') ?? '';
 
+  const emitTyping = useCallback(
+    (isTyping: boolean) => {
+      if (!conversation?.id) return;
+      const now = Date.now();
+      if (isTyping && now - lastTypingEmitRef.current < 1500) {
+        return;
+      }
+      lastTypingEmitRef.current = isTyping ? now : 0;
+      const client = getRealtimeClient();
+      client.registerOwnedChatConversation(conversation.id);
+      const actor = client.buildActor({ name: conversation.visitorName });
+      const baseEvent = {
+        type: 'chat.typing' as const,
+        ts: now,
+        actor,
+        payload: {
+          conversationId: conversation.id,
+          senderRole: 'visitor' as const,
+          senderName: conversation.visitorName,
+          isTyping,
+        },
+      };
+      void client.publish({
+        ...baseEvent,
+        id: crypto.randomUUID(),
+        topic: `chat:${conversation.id}`,
+        seq: client.nextSeq(`chat:${conversation.id}`),
+      });
+      void client.publish({
+        ...baseEvent,
+        id: crypto.randomUUID(),
+        topic: 'admin',
+        seq: client.nextSeq('admin'),
+      });
+    },
+    [conversation?.id, conversation?.visitorName],
+  );
+
+  useRealtimeEvent('chat.typing', (event) => {
+    if (!conversation?.id || event.payload.conversationId !== conversation.id) {
+      return;
+    }
+    if (event.payload.senderRole !== 'staff') return;
+    if (typingExpireTimerRef.current) {
+      clearTimeout(typingExpireTimerRef.current);
+      typingExpireTimerRef.current = null;
+    }
+    if (!event.payload.isTyping) {
+      setRemoteTypingName(null);
+      return;
+    }
+    setRemoteTypingName(event.payload.senderName || t('comm.chat.operatorLabel'));
+    typingExpireTimerRef.current = setTimeout(() => {
+      setRemoteTypingName(null);
+      typingExpireTimerRef.current = null;
+    }, 4000);
+  });
+
+  useRealtimeEvent('chat.read', (event) => {
+    if (!conversation?.id || event.payload.conversationId !== conversation.id) {
+      return;
+    }
+    if (event.payload.readerRole === 'staff') {
+      setStaffReadAt(event.payload.readAt);
+    }
+  });
+
+  useEffect(() => {
+    return () => {
+      if (typingExpireTimerRef.current) {
+        clearTimeout(typingExpireTimerRef.current);
+      }
+    };
+  }, []);
+
   const scrollToBottom = (smooth = true) => {
     const el = listRef.current;
     if (!el) return;
@@ -105,10 +199,10 @@ export function LiveChatWidget({
   }, [open, conversation?.unreadByVisitor, visitorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (open && messages.length > 0) {
+    if (open && (messages.length > 0 || pendingMessages.length > 0)) {
       scrollToBottom(true);
     }
-  }, [messages.length, open]);
+  }, [messages.length, pendingMessages.length, open]);
 
   if (!open) {
     return null;
@@ -130,18 +224,41 @@ export function LiveChatWidget({
     });
   };
 
-  const sendPlainText = async (text: string) => {
+  const sendPlainText = async (text: string, existingLocalId?: string) => {
+    const clean = text.trim();
+    if (!clean) return;
     setRateLimitMessage(null);
+    emitTyping(false);
+
+    const localId = existingLocalId ?? `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    if (existingLocalId) {
+      setPendingMessages((prev) =>
+        prev.map((m) => (m.localId === existingLocalId ? { ...m, status: 'sending' } : m)),
+      );
+    } else {
+      setPendingMessages((prev) => [
+        ...prev,
+        {
+          localId,
+          text: clean,
+          createdAt: new Date().toISOString(),
+          status: 'sending',
+        },
+      ]);
+      msgForm.reset({ text: '' });
+    }
+
     try {
       await sendMessage.mutateAsync({
         visitorId,
-        text,
+        text: clean,
         locale: lang,
       });
-      msgForm.reset({ text: '' });
+      setPendingMessages((prev) => prev.filter((m) => m.localId !== localId));
       scrollToBottom(true);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
+        setPendingMessages((prev) => prev.filter((m) => m.localId !== localId));
         const seconds =
           typeof err.details?.retryAfterSeconds === 'number'
             ? err.details.retryAfterSeconds
@@ -149,6 +266,9 @@ export function LiveChatWidget({
         setRateLimitMessage(t('comm.chat.rateLimitError', { seconds }));
         return;
       }
+      setPendingMessages((prev) =>
+        prev.map((m) => (m.localId === localId ? { ...m, status: 'failed' } : m)),
+      );
       setRateLimitMessage(t('common.errorDescription'));
     }
   };
@@ -163,6 +283,17 @@ export function LiveChatWidget({
     t('comm.chat.quickReplies.warranty'),
     t('comm.chat.quickReplies.orderStatus'),
   ];
+
+  const lastVisitorMsgId = [...messages]
+    .reverse()
+    .find((m) => m.senderRole === 'visitor')?.id;
+  const isLatestVisitorMsgRead = Boolean(
+    lastVisitorMsgId &&
+      conversation &&
+      (conversation.unreadByAdmin === 0 || Boolean(staffReadAt)),
+  );
+
+  const textFieldReg = msgForm.register('text');
 
   return (
     <section
@@ -305,9 +436,11 @@ export function LiveChatWidget({
 
               {messages.map((msg) => {
                 const isVisitor = msg.senderRole === 'visitor';
+                const showRead = isVisitor && msg.id === lastVisitorMsgId && isLatestVisitorMsgRead;
                 return (
                   <div
                     key={msg.id}
+                    data-message-status="persisted"
                     className={cn(
                       'flex flex-col gap-1',
                       isVisitor ? 'items-end' : 'items-start',
@@ -325,14 +458,67 @@ export function LiveChatWidget({
                         {msg.text}
                       </p>
                     </div>
-                    <span className="px-1 text-[11px] text-ink-subtle tabular-nums">
-                      {msg.senderName} · {formatTime(msg.createdAt, lang)}
+                    <span className="inline-flex items-center gap-1.5 px-1 text-[11px] text-ink-subtle tabular-nums">
+                      <span>
+                        {msg.senderName} · {formatTime(msg.createdAt, lang)}
+                      </span>
+                      {showRead && (
+                        <span
+                          data-testid="chat-read-receipt"
+                          className="inline-flex items-center gap-0.5 font-medium text-emerald-700"
+                        >
+                          <CheckCheck className="size-3" aria-hidden="true" />
+                          <span>{t('comm.chat.readStatus')}</span>
+                        </span>
+                      )}
                     </span>
                   </div>
                 );
               })}
 
-              {messages.length === 0 && (
+              {pendingMessages.map((pm) => (
+                <div key={pm.localId} data-message-status={pm.status} className="flex flex-col items-end gap-1">
+                  <div
+                    className={cn(
+                      'max-w-[85%] rounded-card px-3.5 py-2.5 text-small shadow-1',
+                      pm.status === 'failed'
+                        ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
+                        : 'bg-emerald-600/80 text-white',
+                    )}
+                  >
+                    <p className="whitespace-pre-wrap break-words">{pm.text}</p>
+                  </div>
+                  <div className="flex items-center gap-2 px-1 text-[11px] text-ink-subtle">
+                    <span>
+                      {pm.status === 'sending'
+                        ? t('comm.chat.sendingStatus')
+                        : t('comm.chat.failedStatus')}
+                    </span>
+                    {pm.status === 'failed' && (
+                      <button
+                        type="button"
+                        data-testid="chat-retry-btn"
+                        onClick={() => void sendPlainText(pm.text, pm.localId)}
+                        className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
+                      >
+                        <RotateCcw className="size-3" aria-hidden="true" />
+                        <span>{t('comm.chat.retrySend')}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {remoteTypingName && (
+                <div
+                  data-testid="chat-typing-indicator"
+                  className="flex items-center gap-2 px-1 text-caption italic text-ink-muted"
+                >
+                  <span>{t('comm.chat.typingIndicator', { name: remoteTypingName })}</span>
+                </div>
+              )}
+
+              {messages.length === 0 && pendingMessages.length === 0 && (
                 <p className="py-8 text-center text-caption text-ink-muted">
                   {t('comm.chat.typingHint')}
                 </p>
@@ -402,7 +588,19 @@ export function LiveChatWidget({
                     }
                   }}
                   className="w-full resize-none rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-small text-ink placeholder:text-ink-subtle focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
-                  {...msgForm.register('text')}
+                  {...textFieldReg}
+                  onChange={(e) => {
+                    void textFieldReg.onChange(e);
+                    if (e.target.value.trim().length > 0) {
+                      emitTyping(true);
+                    } else {
+                      emitTyping(false);
+                    }
+                  }}
+                  onBlur={(e) => {
+                    void textFieldReg.onBlur(e);
+                    emitTyping(false);
+                  }}
                 />
                 <span className="block pt-0.5 text-right text-[10px] text-ink-subtle tabular-nums">
                   {t('comm.chat.charsCount', { count: currentText.length })}

@@ -5,8 +5,9 @@ import {
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
-import { getOrCreateVisitorId } from '../lib/notifications';
+import { getOrCreateVisitorId, sanitizePlainText } from '../lib/notifications';
 import { buildSearchSuggestions } from '../lib/search';
+import { getCategoryStudioImage } from '../lib/studioImages';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
@@ -253,8 +254,18 @@ export async function deleteMyAccount(password: string): Promise<{ ok: true }> {
 
 // ---------------- WISHLIST ----------------
 
+async function assertWishlistAccess(ownerKey: string): Promise<void> {
+  if (!ownerKey.startsWith('user:')) return;
+  const targetUserId = ownerKey.slice('user:'.length);
+  const { user } = await requireSession();
+  if (user.id !== targetUserId && user.role !== 'admin') {
+    throw new ApiError(403, 'FORBIDDEN', 'Wishlist access denied');
+  }
+}
+
 export async function getWishlist(ownerKey: string): Promise<string[]> {
   await simulateNetwork(false);
+  await assertWishlistAccess(ownerKey);
   const db = await getDb();
   const rows = await db.getAllFromIndex('wishlist', 'by-owner', ownerKey);
   return rows
@@ -271,6 +282,7 @@ export async function toggleWishlist(
   userId?: string,
 ): Promise<{ added: boolean; items: string[] }> {
   await simulateNetwork(false);
+  await assertWishlistAccess(ownerKey);
   const db = await getDb();
   const id = `${ownerKey}:${productId}`;
   const existing = await db.get('wishlist', id);
@@ -299,7 +311,10 @@ export async function mergeWishlist(
   userId: string,
 ): Promise<string[]> {
   await simulateNetwork(false);
-  const db = await getDb();
+  const { db, user } = await requireSession();
+  if (user.id !== userId && user.role !== 'admin') {
+    throw new ApiError(403, 'FORBIDDEN', 'Wishlist merge access denied');
+  }
   const userOwnerKey = `user:${userId}`;
   const guestRows = await db.getAllFromIndex(
     'wishlist',
@@ -402,8 +417,8 @@ export async function createProductReview(
     userId: user.id,
     userName: user.name,
     rating: payload.rating,
-    title: payload.title?.trim() || undefined,
-    comment: payload.comment.trim(),
+    title: payload.title ? sanitizePlainText(payload.title, 150) || undefined : undefined,
+    comment: sanitizePlainText(payload.comment, 2000),
     verifiedPurchase,
     status: 'pending',
     createdAt: new Date().toISOString(),
@@ -478,6 +493,7 @@ export async function simulateOrderPayment(
           ? `${order.note}\n[Online payment confirmed via ${order.payment}]`
           : `[Online payment confirmed via ${order.payment}]`
         : order.note,
+    version: nextVersion(order.version),
   };
   await db.put('orders', updated);
   if (outcome === 'paid' && order.paymentStatus !== 'paid') {
@@ -593,10 +609,10 @@ export async function createCallbackRequest(payload: {
   const activeUser = useAuthStore.getState().user;
   const entry: CallbackRequest = {
     id: `cb-${Date.now()}-${generateSalt().slice(0, 6)}`,
-    name: payload.name.trim(),
-    phone: payload.phone.trim(),
-    topic: payload.topic?.trim() || undefined,
-    message: payload.message?.trim() || undefined,
+    name: sanitizePlainText(payload.name, 120),
+    phone: sanitizePlainText(payload.phone, 40),
+    topic: payload.topic ? sanitizePlainText(payload.topic, 150) || undefined : undefined,
+    message: payload.message ? sanitizePlainText(payload.message, 1000) || undefined : undefined,
     status: 'pending',
     createdAt: new Date().toISOString(),
   };
@@ -695,7 +711,11 @@ export async function adminAdjustStock(params: {
       'Resulting stock cannot be negative',
     );
   }
-  const updated: Product = { ...product, stock: nextStock };
+  const updated: Product = {
+    ...product,
+    stock: nextStock,
+    version: nextVersion(product.version),
+  };
   const movement = buildStockMovementEntry({
     product,
     delta: params.delta,
@@ -704,7 +724,7 @@ export async function adminAdjustStock(params: {
     reason: params.reason,
     actorId: user.id,
     actorName: user.name,
-    note: params.note,
+    note: params.note ? sanitizePlainText(params.note, 500) || undefined : undefined,
   });
 
   const tx = db.transaction(['products', 'stockMovements'], 'readwrite');
@@ -754,6 +774,7 @@ export async function adminUpdateLowStockThreshold(
   const updated: Product = {
     ...product,
     lowStockThreshold: Math.max(0, Math.floor(threshold)),
+    version: nextVersion(product.version),
   };
   await db.put('products', updated);
   await recordAuditLog(db, {
@@ -869,6 +890,7 @@ export async function adminDuplicateProduct(id: string): Promise<AdminProduct> {
     active: false,
     reviewCount: 0,
     ratingAvg: 0,
+    version: 1,
     createdAt: new Date().toISOString(),
   };
   const tx = db.transaction(['products', 'meta'], 'readwrite');
@@ -902,13 +924,15 @@ export async function adminBulkUpdateProducts(
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
-  const tx = db.transaction('products', 'readwrite');
+  const tx = db.transaction(['products', 'stockMovements'], 'readwrite');
+  const prodStore = tx.objectStore('products');
+  const movStore = tx.objectStore('stockMovements');
   const updated: AdminProduct[] = [];
   const restockTransitions: { prev: Product; next: Product }[] = [];
   const nowMs = Date.now();
 
   for (const id of ids) {
-    const prod = await tx.store.get(id);
+    const prod = await prodStore.get(id);
     if (!prod) continue;
     let next: Product = {
       ...prod,
@@ -918,6 +942,7 @@ export async function adminBulkUpdateProducts(
       ...(typeof patch.stock === 'number'
         ? { stock: Math.max(0, Math.floor(patch.stock)) }
         : {}),
+      version: nextVersion(prod.version),
     };
     if (typeof patch.price === 'number' && patch.price > 0) {
       const rounded = roundTo10(patch.price);
@@ -942,7 +967,21 @@ export async function adminBulkUpdateProducts(
       next.discount = patch.discount;
       next.price = calc.price;
     }
-    await tx.store.put(next);
+    await prodStore.put(next);
+    if (next.stock !== prod.stock) {
+      await movStore.put(
+        buildStockMovementEntry({
+          product: next,
+          delta: next.stock - prod.stock,
+          previousStock: prod.stock,
+          nextStock: next.stock,
+          reason: 'correction',
+          actorId: user.id,
+          actorName: user.name,
+          note: 'Bulk stock update',
+        }),
+      );
+    }
     restockTransitions.push({ prev: prod, next });
     updated.push(toAdminProduct(next, nowMs));
   }
@@ -999,8 +1038,14 @@ export async function adminImportProductsCsv(
     const product: Product = {
       id: `prod-${Date.now()}-${generateSalt().slice(0, 6)}`,
       slug,
-      name: row.name,
-      description: row.description,
+      name: {
+        hy: sanitizePlainText(row.name.hy, 200),
+        ru: sanitizePlainText(row.name.ru, 200),
+      },
+      description: {
+        hy: sanitizePlainText(row.description.hy, 4000),
+        ru: sanitizePlainText(row.description.ru, 4000),
+      },
       cost,
       price,
       markupPercent,
@@ -1009,12 +1054,13 @@ export async function adminImportProductsCsv(
       images:
         row.images && row.images.length > 0
           ? row.images
-          : [`https://picsum.photos/seed/${slug}/800/800`],
+          : [getCategoryStudioImage(slug)],
       specs: row.specs ?? [],
       stock: Math.max(0, Math.floor(row.stock ?? 0)),
-      sku: row.sku.trim(),
+      sku: sanitizePlainText(row.sku, 64),
       internalCode: nextCode++,
       active: Boolean(row.active),
+      version: 1,
       createdAt: new Date().toISOString(),
     };
     await tx.objectStore('products').put(product);
@@ -1377,7 +1423,7 @@ export async function adminExportDatabase(): Promise<DatabaseBackupPayload> {
     summary: `Exported JSON database backup (${BACKUP_STORE_NAMES.length} stores)`,
   });
   return {
-    version: 6,
+    version: 7,
     exportedAt: new Date().toISOString(),
     stores,
   };

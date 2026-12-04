@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Minus, Plus } from 'lucide-react';
 import { z } from 'zod';
+import { invalidateDomain } from '../../lib/queryKeys';
 import { phoneSchema } from '../../lib/validation';
 import { api } from '../../services/apiClient';
 import { getLocalized } from '../../lib/utils';
@@ -52,6 +53,7 @@ export function QuickOrderModal({
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
+  const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
 
   const name = getLocalized(product.name, lang);
   const variant = variantId
@@ -78,6 +80,7 @@ export function QuickOrderModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    idempotencyKeyRef.current = crypto.randomUUID();
     setQty(1);
     setServerError(null);
     setSuccessOrder(null);
@@ -86,7 +89,7 @@ export function QuickOrderModal({
       phone: user?.phone || '',
       comment: '',
     });
-  }, [isOpen, product.id, user?.name, user?.phone, reset]);
+  }, [isOpen, product.id, variantId, user?.name, user?.phone, reset]);
 
   useEffect(() => {
     setQty((prev) => Math.min(prev, maxStock));
@@ -121,12 +124,10 @@ export function QuickOrderModal({
         },
         payment: 'cash_on_delivery',
         note: values.comment,
+        idempotencyKey: idempotencyKeyRef.current,
       });
       setSuccessOrder(order);
-      void queryClient.invalidateQueries({ queryKey: ['product', product.slug] });
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+      invalidateDomain(queryClient, 'orderChanged', { entityId: order.id });
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         setServerError(err.message || t('common.error'));

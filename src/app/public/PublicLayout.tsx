@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { WifiOff } from 'lucide-react';
+import { toast } from 'sonner';
 import { PageLoader } from '../../components/common/PageLoader';
 import { PageTransition } from '../../components/common/PageTransition';
 import { FloatingContactWidget } from '../../components/communication/FloatingContactWidget';
@@ -11,13 +12,19 @@ import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
 import { CartDrawer } from '../../components/cart/CartDrawer';
 import { Button } from '../../components/ui/button';
 import { useCommunicationSync } from '../../hooks/useCommunication';
+import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { cn } from '../../lib/utils';
+import { useRealtimeEvent } from '../../services/realtime';
+import type { Locale } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
 
 const COOKIE_CONSENT_KEY = 'lumex_cookie_consent';
 
 export function PublicLayout() {
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
+  const lang = useUiStore((s) => s.lang) as Locale;
   const isHome = location.pathname === '/';
   const isAuthPage =
     location.pathname === '/login' ||
@@ -25,6 +32,50 @@ export function PublicLayout() {
     location.pathname === '/forgot-password';
 
   useCommunicationSync();
+
+  useRealtimeEvent('notification.new', (event) => {
+    const notif = event.payload.notification;
+    if (!notif) return;
+    const title = notif.title[lang] || notif.title.hy;
+    const description = notif.body[lang] || notif.body.hy;
+    toast.info(title, {
+      description,
+      ...(notif.linkUrl
+        ? {
+            action: {
+              label: t('comm.bell.openItem'),
+              onClick: () => {
+                if (notif.linkUrl === '#open-chat') {
+                  window.dispatchEvent(new CustomEvent('lumex:open-chat'));
+                } else if (notif.linkUrl) {
+                  navigate(notif.linkUrl);
+                }
+              },
+            },
+          }
+        : {}),
+    });
+  });
+
+  useEffect(() => {
+    return subscribeSessionExpired(() => {
+      if (location.pathname.startsWith('/account')) {
+        const nextTarget = encodeURIComponent(`${location.pathname}${location.search}`);
+        navigate(`/login?next=${nextTarget}`, { replace: true });
+      }
+    });
+  }, [location.pathname, location.search, navigate]);
+
+  useEffect(() => {
+    const onAppNavigate = (event: Event) => {
+      const detail = (event as CustomEvent<{ to?: string }>).detail;
+      if (detail?.to && detail.to.startsWith('/') && !detail.to.startsWith('/admin')) {
+        navigate(detail.to);
+      }
+    };
+    window.addEventListener('lumex:navigate', onAppNavigate);
+    return () => window.removeEventListener('lumex:navigate', onAppNavigate);
+  }, [navigate]);
 
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false,

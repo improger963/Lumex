@@ -10,6 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
+  AlertTriangle,
   ArrowLeft,
   Calculator,
   Check,
@@ -22,6 +23,7 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  Users,
   Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -56,6 +58,7 @@ import {
   useAdminUpdateProduct,
   useStoreSettings,
 } from '../../features/admin';
+import { useAdminPresence } from '../../hooks/admin/useAdminPresence';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import {
@@ -171,6 +174,12 @@ export function ProductFormPage() {
     reset,
     formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = form;
+
+  const { viewers, editingPeers } = useAdminPresence(
+    'product',
+    isEdit ? id : undefined,
+    isDirty,
+  );
 
   const {
     fields: variantFields,
@@ -690,6 +699,40 @@ export function ProductFormPage() {
       }
     >
       <form noValidate id="product-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
+        {isEdit && viewers.length > 0 && (
+          <div className="space-y-2">
+            <div
+              data-testid="presence-viewers"
+              className="flex flex-wrap items-center gap-2 text-caption text-ink-muted"
+            >
+              <Users className="size-3.5 text-emerald-700" aria-hidden="true" />
+              <span>{t('admin.realtime.activeViewers')}:</span>
+              {viewers.map((peer) => (
+                <Badge
+                  key={`${peer.userId}-${peer.tabId ?? 'tab'}`}
+                  variant={peer.editing ? 'warning' : 'secondary'}
+                  className="text-[11px]"
+                >
+                  {peer.userName}
+                </Badge>
+              ))}
+            </div>
+            {editingPeers.length > 0 && (
+              <div
+                role="status"
+                data-testid="presence-editing-warning"
+                className="flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-3.5 py-2 text-small font-medium text-ink"
+              >
+                <AlertTriangle className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
+                <span>
+                  {t('admin.realtime.editingLockWarning', {
+                    name: editingPeers.map((p) => p.userName).join(', '),
+                  })}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
         <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-control border border-border-subtle bg-surface p-2 lg:hidden">
           <a href="#sec-main" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
             {t('admin.products.form.mainInfo')}

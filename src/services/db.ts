@@ -65,6 +65,8 @@ export interface LumexDB extends DBSchema {
     indexes: {
       'by-status': string;
       'by-created': string;
+      'by-user': string;
+      'by-idempotency': string;
     };
   };
   users: {
@@ -218,7 +220,7 @@ export interface LumexDB extends DBSchema {
 }
 
 export const DB_NAME = 'lumex_db';
-export const DB_VERSION = 6;
+export const DB_VERSION = 7;
 
 let dbPromise: Promise<IDBPDatabase<LumexDB>> | null = null;
 
@@ -265,6 +267,16 @@ export function getDb(): Promise<IDBPDatabase<LumexDB>> {
           });
           orderStore.createIndex('by-status', 'status');
           orderStore.createIndex('by-created', 'createdAt');
+          orderStore.createIndex('by-user', 'userId');
+          orderStore.createIndex('by-idempotency', 'idempotencyKey');
+        } else {
+          const orderStore = transaction.objectStore('orders');
+          if (!orderStore.indexNames.contains('by-user')) {
+            orderStore.createIndex('by-user', 'userId');
+          }
+          if (!orderStore.indexNames.contains('by-idempotency')) {
+            orderStore.createIndex('by-idempotency', 'idempotencyKey');
+          }
         }
 
         if (!db.objectStoreNames.contains('users')) {

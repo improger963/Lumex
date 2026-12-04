@@ -237,9 +237,97 @@ describe('mockApi functional hardening', () => {
 
     // Manager is denied admin-only endpoints (403 FORBIDDEN)
     await expect(mockApi.adminGetAuditLogs()).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    await expect(mockApi.adminGetUsers()).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
     await expect(mockApi.adminUpdateUserRole(managerRes.user.id, 'admin')).rejects.toMatchObject({
       status: 403,
       code: 'FORBIDDEN',
+    });
+    await expect(mockApi.adminToggleUserBlock(managerRes.user.id, true)).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    await expect(mockApi.adminDeleteUser(managerRes.user.id)).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+    await expect(mockApi.adminExportDatabase()).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+
+    const settings = await mockApi.adminGetSettings();
+    await expect(mockApi.adminUpdateSettings(settings)).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+  });
+
+  it('prevents duplicate orders with idempotencyKey and restores variant stock atomically on cancel', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+
+    const db = await getDb();
+    const all = await db.getAll('products');
+    const baseProd = all.find((p) => p.active)!;
+    const withVariant = {
+      ...baseProd,
+      stock: 5,
+      variants: [
+        {
+          id: 'var-test-1',
+          label: { hy: 'Կարմիր', ru: 'Красный' },
+          skuSuffix: 'RED',
+          stock: 4,
+          priceDelta: 500,
+        },
+      ],
+    };
+    await db.put('products', withVariant);
+
+    const idemKey = 'idem-checkout-test-1';
+    const payload = {
+      idempotencyKey: idemKey,
+      items: [{ productId: withVariant.id, variantId: 'var-test-1', qty: 2 }],
+      customer: { name: 'Անի', phone: '+37491554433' },
+      shipping: {
+        region: 'yerevan',
+        city: 'Երևան',
+        address: 'Մաշտոց 5',
+        method: 'yerevan_courier' as const,
+      },
+      payment: 'cash_on_delivery' as const,
+    };
+
+    const first = await mockApi.createOrder(payload);
+    const second = await mockApi.createOrder(payload);
+    expect(second.id).toBe(first.id);
+
+    const afterOrder = await db.get('products', withVariant.id);
+    expect(afterOrder?.stock).toBe(3);
+    expect(afterOrder?.variants?.[0].stock).toBe(2);
+
+    await mockApi.adminUpdateOrderStatus(first.id, 'cancelled');
+    const afterCancel = await db.get('products', withVariant.id);
+    expect(afterCancel?.stock).toBe(5);
+    expect(afterCancel?.variants?.[0].stock).toBe(4);
+  });
+
+  it('throttles repeated failed login attempts and blocks unauthorized user wishlist access', async () => {
+    await ensureSeeded();
+
+    for (let i = 0; i < 5; i += 1) {
+      await expect(mockApi.login('customer1@lumex.am', 'wrong-password')).rejects.toMatchObject({
+        status: 401,
+        code: 'INVALID_CREDENTIALS',
+      });
+    }
+    await expect(mockApi.login('customer1@lumex.am', 'customer123')).rejects.toMatchObject({
+      status: 429,
+      code: 'RATE_LIMITED',
+    });
+
+    await expect(mockApi.getWishlist('user:user-admin')).rejects.toMatchObject({
+      status: 401,
     });
   });
 });

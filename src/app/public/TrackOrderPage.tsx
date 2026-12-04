@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Search } from 'lucide-react';
-import { api } from '../../services/apiClient';
+import { useTrackOrder } from '../../hooks/useOrders';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { phoneSchema } from '../../lib/validation';
 import { formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
-import type { Locale, Order } from '../../services/types';
+import type { Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -22,15 +22,28 @@ export function TrackOrderPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const setContactContext = useUiStore((s) => s.setContactContext);
 
-  const initialOrderId = searchParams.get('orderId') || '';
-  const initialPhone = searchParams.get('phone') || '';
+  const initialOrderId = (searchParams.get('orderId') || '').trim().toUpperCase();
+  const initialPhone = (searchParams.get('phone') || '').trim();
+  const initialPhoneCheck = initialPhone ? phoneSchema.safeParse(initialPhone) : null;
 
   const [orderIdInput, setOrderIdInput] = useState(initialOrderId);
   const [phoneInput, setPhoneInput] = useState(initialPhone);
+  const [validationError, setValidationError] = useState<string | null>(
+    initialOrderId && initialPhone && initialPhoneCheck && !initialPhoneCheck.success
+      ? t('validation.phoneInvalid')
+      : null,
+  );
 
-  const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const activeOrderId =
+    initialOrderId && initialPhoneCheck?.success ? initialOrderId : '';
+  const activePhone =
+    initialOrderId && initialPhoneCheck?.success ? initialPhoneCheck.data : '';
+
+  const trackQuery = useTrackOrder(activeOrderId, activePhone);
+  const order = trackQuery.data ?? null;
+  const loading = trackQuery.isLoading || trackQuery.isFetching;
+  const error =
+    validationError ?? (trackQuery.isError ? t('order.notFound') : null);
 
   usePageSeo({
     title: `${t('nav.trackOrder')} — LUMEX`,
@@ -39,35 +52,15 @@ export function TrackOrderPage() {
     robots: 'noindex,nofollow',
   });
 
-  const performSearch = async (id: string, ph: string) => {
-    if (!id.trim() || !ph.trim()) return;
-    const parsedPhone = phoneSchema.safeParse(ph);
-    if (!parsedPhone.success) {
-      setError(t('validation.phoneInvalid'));
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.getOrder(id, parsedPhone.data);
-      setOrder(res);
-      setSearchParams({ orderId: id.trim().toUpperCase(), phone: parsedPhone.data });
-    } catch {
-      setError(t('order.notFound'));
-      setOrder(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
     setOrderIdInput(initialOrderId);
     setPhoneInput(initialPhone);
-    if (initialOrderId && initialPhone) {
-      void performSearch(initialOrderId, initialPhone);
+    if (initialOrderId && initialPhone && initialPhoneCheck && !initialPhoneCheck.success) {
+      setValidationError(t('validation.phoneInvalid'));
+    } else {
+      setValidationError(null);
     }
-  }, [initialOrderId, initialPhone]);
+  }, [initialOrderId, initialPhone, t]);
 
   useEffect(() => {
     if (!order) {
@@ -82,7 +75,20 @@ export function TrackOrderPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void performSearch(orderIdInput, phoneInput);
+    const id = orderIdInput.trim().toUpperCase();
+    const ph = phoneInput.trim();
+    if (!id || !ph) return;
+    const parsedPhone = phoneSchema.safeParse(ph);
+    if (!parsedPhone.success) {
+      setValidationError(t('validation.phoneInvalid'));
+      return;
+    }
+    setValidationError(null);
+    if (id === activeOrderId && parsedPhone.data === activePhone) {
+      void trackQuery.refetch();
+    } else {
+      setSearchParams({ orderId: id, phone: parsedPhone.data });
+    }
   };
 
   const paymentMethodMeta = order

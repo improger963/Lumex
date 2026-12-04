@@ -1,6 +1,5 @@
 import type { IDBPDatabase } from 'idb';
 import {
-  broadcastCommEvent,
   checkChatRateLimit,
   isWithinWorkingHours,
   renderNotificationTemplate,
@@ -158,7 +157,6 @@ function scheduleSimulatedDelivery(messageId: string): void {
           status: 'sent',
           sentAt: new Date().toISOString(),
         });
-        broadcastCommEvent({ type: 'OUTBOX_CREATED' });
       } catch {
         // Ignore cleanup/teardown errors in tests
       }
@@ -251,10 +249,16 @@ export async function enqueueOutboxNotifications(
     }
   }
 
-  if (created.length > 0) {
-    broadcastCommEvent({ type: 'OUTBOX_CREATED' });
-  }
   return created;
+}
+
+export type InAppNotificationListener = (notification: InAppNotification) => void;
+let inAppNotificationListener: InAppNotificationListener | null = null;
+
+export function registerInAppNotificationListener(
+  listener: InAppNotificationListener | null,
+): void {
+  inAppNotificationListener = listener;
 }
 
 export async function createInAppNotification(
@@ -271,12 +275,11 @@ export async function createInAppNotification(
     ...entry,
   };
   await db.put('inAppNotifications', notification);
-  broadcastCommEvent({
-    type: 'NOTIFICATION_CREATED',
-    notificationId: notification.id,
-    visitorId: notification.visitorId,
-    userId: notification.userId,
-  });
+  try {
+    inAppNotificationListener?.(notification);
+  } catch {
+    // notification hook must never break transaction
+  }
   return notification;
 }
 
@@ -729,7 +732,6 @@ export async function adminResendOutboxMessage(
     before: { originalId: existing.id },
     after: { resentId: resent.id },
   });
-  broadcastCommEvent({ type: 'OUTBOX_CREATED' });
   return resent;
 }
 
@@ -906,11 +908,6 @@ export async function startOrUpdateVisitorChat(payload: {
   }
 
   const messages = await getChatMessagesSorted(db, conversation.id);
-  broadcastCommEvent({
-    type: 'CHAT_UPDATED',
-    conversationId: conversation.id,
-    visitorId: payload.visitorId,
-  });
   return { conversation, messages, withinWorkingHours };
 }
 
@@ -1063,12 +1060,6 @@ export async function sendVisitorChatMessage(payload: {
   };
   await db.put('chatConversations', updatedConversation);
 
-  broadcastCommEvent({
-    type: 'CHAT_UPDATED',
-    conversationId: updatedConversation.id,
-    visitorId: payload.visitorId,
-  });
-
   const messages = await getChatMessagesSorted(db, updatedConversation.id);
   return {
     conversation: updatedConversation,
@@ -1211,12 +1202,6 @@ export async function adminReplyChatMessage(
     summary: `Replied to visitor chat ${conv.visitorName}`,
   });
 
-  broadcastCommEvent({
-    type: 'CHAT_UPDATED',
-    conversationId,
-    visitorId: conv.visitorId,
-  });
-
   return { conversation: updated, message };
 }
 
@@ -1277,12 +1262,6 @@ export async function adminUpdateChatConversation(
       status: updated.status,
       assignedManagerId: updated.assignedManagerId,
     },
-  });
-
-  broadcastCommEvent({
-    type: 'CHAT_UPDATED',
-    conversationId,
-    visitorId: conv.visitorId,
   });
 
   return updated;

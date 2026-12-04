@@ -1,7 +1,1053 @@
+import { getOrCreateVisitorId } from '../lib/notifications';
 import * as mock from './mockApi';
+import { registerInAppNotificationListener } from './mockApiCommunication';
+import {
+  getRealtimeClient,
+  type RealtimeEvent,
+  type RealtimeTopic,
+} from './realtime';
+import type { Order } from './types';
+
+function makeEventId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `evt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function publishRealtime(
+  partial: Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>,
+): void {
+  const client = getRealtimeClient();
+  const fullEvent = {
+    ...partial,
+    id: makeEventId(),
+    ts: Date.now(),
+    actor: client.buildActor(),
+    seq: client.nextSeq(partial.topic),
+  } as RealtimeEvent;
+  void client.publish(fullEvent);
+}
+
+function getOrderCustomerTopic(
+  order: Pick<Order, 'userId' | 'visitorId'>,
+): RealtimeTopic | null {
+  if (order.userId) return `customer:${order.userId}`;
+  if (order.visitorId) return `customer:visitor:${order.visitorId}`;
+  return null;
+}
+
+registerInAppNotificationListener((notification) => {
+  const topic: RealtimeTopic | null = notification.userId
+    ? `customer:${notification.userId}`
+    : notification.visitorId
+      ? `customer:visitor:${notification.visitorId}`
+      : null;
+
+  if (!topic) return;
+
+  publishRealtime({
+    type: 'notification.new',
+    topic,
+    payload: {
+      notification,
+      targetUserId: notification.userId,
+      targetVisitorId: notification.visitorId,
+    },
+  } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+});
 
 /**
- * Thin API facade. Currently delegates to the IndexedDB-backed mockApi.
- * Can be swapped to a real fetch-based implementation without touching hooks or UI.
+ * Unified API facade over IndexedDB mockApi with post-commit realtime event publishing.
+ * Swappable to a REST/HTTP implementation without changing hooks or UI components.
  */
-export const api = { ...mock };
+export const api = {
+  ...mock,
+
+  // ---------------- ORDERS & CHECKOUT ----------------
+
+  async createOrder(payload: Parameters<typeof mock.createOrder>[0]) {
+    const visitorId = payload.visitorId || getOrCreateVisitorId();
+    const order = await mock.createOrder({ ...payload, visitorId });
+
+    publishRealtime({
+      type: 'order.created',
+      topic: 'admin',
+      entityIds: [order.id],
+      hint: {
+        userId: order.userId,
+        visitorId: order.visitorId,
+        status: order.status,
+        total: order.total,
+      },
+      version: order.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    const customerTopic = getOrderCustomerTopic(order);
+    if (customerTopic) {
+      publishRealtime({
+        type: 'order.created',
+        topic: customerTopic,
+        entityIds: [order.id],
+        hint: { userId: order.userId, status: order.status, total: order.total },
+        version: order.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+
+    publishRealtime({
+      type: 'stock.changed',
+      topic: 'public',
+      entityIds: Array.from(new Set(order.items.map((i) => i.productId))),
+      changedFields: ['stock'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    return order;
+  },
+
+  async cancelMyOrder(...args: Parameters<typeof mock.cancelMyOrder>) {
+    const order = await mock.cancelMyOrder(...args);
+    publishRealtime({
+      type: 'order.status',
+      topic: 'admin',
+      entityIds: [order.id],
+      changedFields: ['status'],
+      hint: { userId: order.userId, status: order.status },
+      version: order.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    const customerTopic = getOrderCustomerTopic(order);
+    if (customerTopic) {
+      publishRealtime({
+        type: 'order.status',
+        topic: customerTopic,
+        entityIds: [order.id],
+        changedFields: ['status'],
+        hint: { userId: order.userId, status: order.status },
+        version: order.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+
+    publishRealtime({
+      type: 'stock.changed',
+      topic: 'public',
+      entityIds: Array.from(new Set(order.items.map((i) => i.productId))),
+      changedFields: ['stock'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    return order;
+  },
+
+  async adminUpdateOrderStatus(
+    ...args: Parameters<typeof mock.adminUpdateOrderStatus>
+  ) {
+    const order = await mock.adminUpdateOrderStatus(...args);
+    const status = args[1];
+    publishRealtime({
+      type: 'order.status',
+      topic: 'admin',
+      entityIds: [order.id],
+      changedFields: ['status'],
+      hint: { userId: order.userId, status: order.status },
+      version: order.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    const customerTopic = getOrderCustomerTopic(order);
+    if (customerTopic) {
+      publishRealtime({
+        type: 'order.status',
+        topic: customerTopic,
+        entityIds: [order.id],
+        changedFields: ['status'],
+        hint: { userId: order.userId, status: order.status },
+        version: order.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+
+    if (status === 'cancelled' || status === 'returned') {
+      publishRealtime({
+        type: 'stock.changed',
+        topic: 'public',
+        entityIds: Array.from(new Set(order.items.map((i) => i.productId))),
+        changedFields: ['stock'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+
+    return order;
+  },
+
+  async adminUpdateOrderNote(
+    ...args: Parameters<typeof mock.adminUpdateOrderNote>
+  ) {
+    const order = await mock.adminUpdateOrderNote(...args);
+    publishRealtime({
+      type: 'order.status',
+      topic: 'admin',
+      entityIds: [order.id],
+      changedFields: ['note'],
+      hint: { userId: order.userId, status: order.status },
+      version: order.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return order;
+  },
+
+  async adminCancelOrder(...args: Parameters<typeof mock.adminCancelOrder>) {
+    const order = await mock.adminCancelOrder(...args);
+    publishRealtime({
+      type: 'order.status',
+      topic: 'admin',
+      entityIds: [order.id],
+      changedFields: ['status'],
+      hint: { userId: order.userId, status: order.status },
+      version: order.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    const customerTopic = getOrderCustomerTopic(order);
+    if (customerTopic) {
+      publishRealtime({
+        type: 'order.status',
+        topic: customerTopic,
+        entityIds: [order.id],
+        changedFields: ['status'],
+        hint: { userId: order.userId, status: order.status },
+        version: order.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+
+    publishRealtime({
+      type: 'stock.changed',
+      topic: 'public',
+      entityIds: Array.from(new Set(order.items.map((i) => i.productId))),
+      changedFields: ['stock'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    return order;
+  },
+
+  async adminBulkUpdateOrderStatus(
+    ...args: Parameters<typeof mock.adminBulkUpdateOrderStatus>
+  ) {
+    const updatedOrders = await mock.adminBulkUpdateOrderStatus(...args);
+    const status = args[1];
+    publishRealtime({
+      type: 'order.status',
+      topic: 'admin',
+      entityIds: updatedOrders.map((o) => o.id),
+      changedFields: ['status'],
+      hint: { status },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    const customerTopics = new Set<RealtimeTopic>();
+    const restockedProducts = new Set<string>();
+    for (const order of updatedOrders) {
+      const topic = getOrderCustomerTopic(order);
+      if (topic) customerTopics.add(topic);
+      if (status === 'cancelled' || status === 'returned') {
+        for (const item of order.items) restockedProducts.add(item.productId);
+      }
+    }
+    for (const topic of customerTopics) {
+      publishRealtime({
+        type: 'order.status',
+        topic,
+        entityIds: updatedOrders.map((o) => o.id),
+        changedFields: ['status'],
+        hint: { status },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    if (restockedProducts.size > 0) {
+      publishRealtime({
+        type: 'stock.changed',
+        topic: 'public',
+        entityIds: Array.from(restockedProducts),
+        changedFields: ['stock'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return updatedOrders;
+  },
+
+  async simulateOrderPayment(
+    ...args: Parameters<typeof mock.simulateOrderPayment>
+  ) {
+    const order = await mock.simulateOrderPayment(...args);
+    publishRealtime({
+      type: 'payment.status',
+      topic: 'admin',
+      entityIds: [order.id],
+      changedFields: ['paymentStatus'],
+      hint: { userId: order.userId, paymentStatus: order.paymentStatus },
+      version: order.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    const customerTopic = getOrderCustomerTopic(order);
+    if (customerTopic) {
+      publishRealtime({
+        type: 'payment.status',
+        topic: customerTopic,
+        entityIds: [order.id],
+        changedFields: ['paymentStatus'],
+        hint: { userId: order.userId, paymentStatus: order.paymentStatus },
+        version: order.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return order;
+  },
+
+  async adminUpdateOrderPaymentStatus(
+    ...args: Parameters<typeof mock.adminUpdateOrderPaymentStatus>
+  ) {
+    const order = await mock.adminUpdateOrderPaymentStatus(...args);
+    publishRealtime({
+      type: 'payment.status',
+      topic: 'admin',
+      entityIds: [order.id],
+      changedFields: ['paymentStatus'],
+      hint: { userId: order.userId, paymentStatus: order.paymentStatus },
+      version: order.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    const customerTopic = getOrderCustomerTopic(order);
+    if (customerTopic) {
+      publishRealtime({
+        type: 'payment.status',
+        topic: customerTopic,
+        entityIds: [order.id],
+        changedFields: ['paymentStatus'],
+        hint: { userId: order.userId, paymentStatus: order.paymentStatus },
+        version: order.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return order;
+  },
+
+  // ---------------- PRODUCTS, PRICING & STOCK ----------------
+
+  async adminCreateProduct(
+    ...args: Parameters<typeof mock.adminCreateProduct>
+  ) {
+    const created = await mock.adminCreateProduct(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: [created.id],
+      hint: {
+        slug: created.slug,
+        active: created.active,
+        price: created.price,
+        stock: created.stock,
+      },
+      version: created.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return created;
+  },
+
+  async adminUpdateProduct(
+    ...args: Parameters<typeof mock.adminUpdateProduct>
+  ) {
+    const updated = await mock.adminUpdateProduct(...args);
+    const payload = args[1];
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: [updated.id],
+      changedFields: Object.keys(payload),
+      hint: {
+        slug: updated.slug,
+        active: updated.active,
+        price: updated.price,
+        originalPrice: updated.originalPrice,
+        stock: updated.stock,
+      },
+      version: updated.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminDeleteProduct(
+    ...args: Parameters<typeof mock.adminDeleteProduct>
+  ) {
+    await mock.adminDeleteProduct(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: [args[0]],
+      changedFields: ['deleted'],
+      hint: { active: false },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  },
+
+  async adminToggleProduct(
+    ...args: Parameters<typeof mock.adminToggleProduct>
+  ) {
+    const updated = await mock.adminToggleProduct(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: [updated.id],
+      changedFields: ['active'],
+      hint: { slug: updated.slug, active: updated.active },
+      version: updated.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminBulkToggleProducts(
+    ...args: Parameters<typeof mock.adminBulkToggleProducts>
+  ) {
+    await mock.adminBulkToggleProducts(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: args[0],
+      changedFields: ['active'],
+      hint: { active: args[1] },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  },
+
+  async adminBulkUpdateMarkup(
+    ...args: Parameters<typeof mock.adminBulkUpdateMarkup>
+  ) {
+    const updated = await mock.adminBulkUpdateMarkup(...args);
+    publishRealtime({
+      type: 'price.changed',
+      topic: 'public',
+      entityIds: args[0],
+      changedFields: ['markupPercent', 'price'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminBulkDeleteProducts(
+    ...args: Parameters<typeof mock.adminBulkDeleteProducts>
+  ) {
+    await mock.adminBulkDeleteProducts(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: args[0],
+      changedFields: ['deleted'],
+      hint: { active: false },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  },
+
+  async adminDuplicateProduct(
+    ...args: Parameters<typeof mock.adminDuplicateProduct>
+  ) {
+    const created = await mock.adminDuplicateProduct(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: [created.id],
+      hint: { slug: created.slug, active: created.active },
+      version: created.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return created;
+  },
+
+  async adminBulkUpdateProducts(
+    ...args: Parameters<typeof mock.adminBulkUpdateProducts>
+  ) {
+    const updated = await mock.adminBulkUpdateProducts(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: updated.map((p) => p.id),
+      changedFields: Object.keys(args[1]),
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminImportProductsCsv(
+    ...args: Parameters<typeof mock.adminImportProductsCsv>
+  ) {
+    const created = await mock.adminImportProductsCsv(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: created.map((p) => p.id),
+      changedFields: ['imported'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return created;
+  },
+
+  async adminRestoreProducts(
+    ...args: Parameters<typeof mock.adminRestoreProducts>
+  ) {
+    const restored = await mock.adminRestoreProducts(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: restored.map((p) => p.id),
+      changedFields: ['restored'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return restored;
+  },
+
+  async adminAdjustStock(...args: Parameters<typeof mock.adminAdjustStock>) {
+    const updated = await mock.adminAdjustStock(...args);
+    publishRealtime({
+      type: 'stock.changed',
+      topic: 'public',
+      entityIds: [updated.id],
+      changedFields: ['stock'],
+      hint: { slug: updated.slug, stock: updated.stock },
+      version: updated.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminUpdateLowStockThreshold(
+    ...args: Parameters<typeof mock.adminUpdateLowStockThreshold>
+  ) {
+    const updated = await mock.adminUpdateLowStockThreshold(...args);
+    publishRealtime({
+      type: 'stock.changed',
+      topic: 'admin',
+      entityIds: [updated.id],
+      changedFields: ['lowStockThreshold'],
+      version: updated.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  // ---------------- DISCOUNTS, PROMO RULES, COUPONS ----------------
+
+  async adminBulkToggleDiscount(
+    ...args: Parameters<typeof mock.adminBulkToggleDiscount>
+  ) {
+    const updated = await mock.adminBulkToggleDiscount(...args);
+    publishRealtime({
+      type: 'discount.changed',
+      topic: 'public',
+      entityIds: args[0],
+      changedFields: ['discount.active'],
+      hint: { productIds: args[0], active: args[1] },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminBulkDeleteDiscount(
+    ...args: Parameters<typeof mock.adminBulkDeleteDiscount>
+  ) {
+    const updated = await mock.adminBulkDeleteDiscount(...args);
+    publishRealtime({
+      type: 'discount.changed',
+      topic: 'public',
+      entityIds: args[0],
+      changedFields: ['discount'],
+      hint: { productIds: args[0] },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminCreatePromoRule(
+    ...args: Parameters<typeof mock.adminCreatePromoRule>
+  ) {
+    const rule = await mock.adminCreatePromoRule(...args);
+    publishRealtime({
+      type: 'discount.changed',
+      topic: 'public',
+      entityIds: [rule.id],
+      changedFields: ['promoRules'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return rule;
+  },
+
+  async adminUpdatePromoRule(
+    ...args: Parameters<typeof mock.adminUpdatePromoRule>
+  ) {
+    const rule = await mock.adminUpdatePromoRule(...args);
+    publishRealtime({
+      type: 'discount.changed',
+      topic: 'public',
+      entityIds: [rule.id],
+      changedFields: ['promoRules'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return rule;
+  },
+
+  async adminDeletePromoRule(
+    ...args: Parameters<typeof mock.adminDeletePromoRule>
+  ) {
+    await mock.adminDeletePromoRule(...args);
+    publishRealtime({
+      type: 'discount.changed',
+      topic: 'public',
+      entityIds: [args[0]],
+      changedFields: ['promoRules'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  },
+
+  async adminCreateCoupon(...args: Parameters<typeof mock.adminCreateCoupon>) {
+    const coupon = await mock.adminCreateCoupon(...args);
+    publishRealtime({
+      type: 'coupon.changed',
+      topic: 'public',
+      entityIds: [coupon.id],
+      hint: { code: coupon.code, active: coupon.active },
+      version: coupon.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return coupon;
+  },
+
+  async adminUpdateCoupon(...args: Parameters<typeof mock.adminUpdateCoupon>) {
+    const coupon = await mock.adminUpdateCoupon(...args);
+    publishRealtime({
+      type: 'coupon.changed',
+      topic: 'public',
+      entityIds: [coupon.id],
+      hint: { code: coupon.code, active: coupon.active },
+      version: coupon.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return coupon;
+  },
+
+  async adminDeleteCoupon(...args: Parameters<typeof mock.adminDeleteCoupon>) {
+    await mock.adminDeleteCoupon(...args);
+    publishRealtime({
+      type: 'coupon.changed',
+      topic: 'public',
+      entityIds: [args[0]],
+      changedFields: ['deleted'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  },
+
+  // ---------------- CATEGORIES & BRANDS ----------------
+
+  async adminCreateCategory(
+    ...args: Parameters<typeof mock.adminCreateCategory>
+  ) {
+    const cat = await mock.adminCreateCategory(...args);
+    publishRealtime({
+      type: 'category.changed',
+      topic: 'public',
+      entityIds: [cat.id],
+      version: cat.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return cat;
+  },
+
+  async adminUpdateCategory(
+    ...args: Parameters<typeof mock.adminUpdateCategory>
+  ) {
+    const cat = await mock.adminUpdateCategory(...args);
+    publishRealtime({
+      type: 'category.changed',
+      topic: 'public',
+      entityIds: [cat.id],
+      version: cat.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return cat;
+  },
+
+  async adminDeleteCategory(
+    ...args: Parameters<typeof mock.adminDeleteCategory>
+  ) {
+    await mock.adminDeleteCategory(...args);
+    publishRealtime({
+      type: 'category.changed',
+      topic: 'public',
+      entityIds: [args[0]],
+      changedFields: ['deleted'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  },
+
+  async adminReorderCategories(
+    ...args: Parameters<typeof mock.adminReorderCategories>
+  ) {
+    const categories = await mock.adminReorderCategories(...args);
+    publishRealtime({
+      type: 'category.changed',
+      topic: 'public',
+      entityIds: args[1],
+      changedFields: ['order'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return categories;
+  },
+
+  async adminCreateBrand(...args: Parameters<typeof mock.adminCreateBrand>) {
+    const brand = await mock.adminCreateBrand(...args);
+    publishRealtime({
+      type: 'brand.changed',
+      topic: 'public',
+      entityIds: [brand.id],
+      version: brand.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return brand;
+  },
+
+  async adminUpdateBrand(...args: Parameters<typeof mock.adminUpdateBrand>) {
+    const brand = await mock.adminUpdateBrand(...args);
+    publishRealtime({
+      type: 'brand.changed',
+      topic: 'public',
+      entityIds: [brand.id],
+      version: brand.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return brand;
+  },
+
+  async adminDeleteBrand(...args: Parameters<typeof mock.adminDeleteBrand>) {
+    await mock.adminDeleteBrand(...args);
+    publishRealtime({
+      type: 'brand.changed',
+      topic: 'public',
+      entityIds: [args[0]],
+      changedFields: ['deleted'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  },
+
+  // ---------------- SETTINGS & USERS ----------------
+
+  async adminUpdateSettings(
+    ...args: Parameters<typeof mock.adminUpdateSettings>
+  ) {
+    const next = await mock.adminUpdateSettings(...args);
+    publishRealtime({
+      type: 'settings.changed',
+      topic: 'public',
+      entityIds: ['default'],
+      changedFields: [
+        'freeShippingThreshold',
+        'shippingMethods',
+        'paymentMethods',
+        'communication',
+        'vatRate',
+      ],
+      hint: { publicSafe: true },
+      version: next.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return next;
+  },
+
+  async adminUpdateUserRole(
+    ...args: Parameters<typeof mock.adminUpdateUserRole>
+  ) {
+    const updated = await mock.adminUpdateUserRole(...args);
+    publishRealtime({
+      type: 'user.changed',
+      topic: 'admin',
+      entityIds: [updated.id],
+      changedFields: ['role'],
+      hint: { adminOnly: true },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminToggleUserBlock(
+    ...args: Parameters<typeof mock.adminToggleUserBlock>
+  ) {
+    const updated = await mock.adminToggleUserBlock(...args);
+    publishRealtime({
+      type: 'user.changed',
+      topic: 'admin',
+      entityIds: [updated.id],
+      changedFields: ['blocked'],
+      hint: { adminOnly: true },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async adminDeleteUser(...args: Parameters<typeof mock.adminDeleteUser>) {
+    await mock.adminDeleteUser(...args);
+    publishRealtime({
+      type: 'user.changed',
+      topic: 'admin',
+      entityIds: [args[0]],
+      changedFields: ['deleted'],
+      hint: { adminOnly: true },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  },
+
+  async adminUpdateUserNote(
+    ...args: Parameters<typeof mock.adminUpdateUserNote>
+  ) {
+    const updated = await mock.adminUpdateUserNote(...args);
+    publishRealtime({
+      type: 'user.changed',
+      topic: 'admin',
+      entityIds: [updated.id],
+      changedFields: ['note'],
+      hint: { adminOnly: true },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  // ---------------- REVIEWS, CALLBACKS & BACK IN STOCK ----------------
+
+  async createProductReview(
+    ...args: Parameters<typeof mock.createProductReview>
+  ) {
+    const review = await mock.createProductReview(...args);
+    publishRealtime({
+      type: 'review.changed',
+      topic: 'admin',
+      entityIds: [review.id],
+      hint: { productId: review.productId, status: review.status },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    if (review.status === 'approved') {
+      publishRealtime({
+        type: 'review.changed',
+        topic: 'public',
+        entityIds: [review.id],
+        hint: { productId: review.productId, status: review.status },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return review;
+  },
+
+  async adminModerateReview(
+    ...args: Parameters<typeof mock.adminModerateReview>
+  ) {
+    const review = await mock.adminModerateReview(...args);
+    publishRealtime({
+      type: 'review.changed',
+      topic: 'public',
+      entityIds: [review.id],
+      hint: { productId: review.productId, status: review.status },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    publishRealtime({
+      type: 'review.changed',
+      topic: 'admin',
+      entityIds: [review.id],
+      hint: { productId: review.productId, status: review.status },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return review;
+  },
+
+  async createCallbackRequest(
+    ...args: Parameters<typeof mock.createCallbackRequest>
+  ) {
+    const callback = await mock.createCallbackRequest(...args);
+    publishRealtime({
+      type: 'review.changed',
+      topic: 'admin',
+      entityIds: [callback.id],
+      changedFields: ['callback'],
+      hint: { productId: 'callback', status: callback.status },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return callback;
+  },
+
+  async adminHandleCallback(
+    ...args: Parameters<typeof mock.adminHandleCallback>
+  ) {
+    const callback = await mock.adminHandleCallback(...args);
+    publishRealtime({
+      type: 'review.changed',
+      topic: 'admin',
+      entityIds: [callback.id],
+      changedFields: ['callback'],
+      hint: { productId: 'callback', status: callback.status },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return callback;
+  },
+
+  async subscribeBackInStock(
+    ...args: Parameters<typeof mock.subscribeBackInStock>
+  ) {
+    const entry = await mock.subscribeBackInStock(...args);
+    publishRealtime({
+      type: 'stock.changed',
+      topic: 'admin',
+      entityIds: [entry.productId],
+      changedFields: ['backInStock'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return entry;
+  },
+
+  async adminMarkBackInStockNotified(
+    ...args: Parameters<typeof mock.adminMarkBackInStockNotified>
+  ) {
+    const updated = await mock.adminMarkBackInStockNotified(...args);
+    publishRealtime({
+      type: 'stock.changed',
+      topic: 'admin',
+      entityIds: [updated.productId],
+      changedFields: ['backInStock'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  // ---------------- LIVE CHAT ----------------
+
+  async sendVisitorChatMessage(
+    ...args: Parameters<typeof mock.sendVisitorChatMessage>
+  ) {
+    const res = await mock.sendVisitorChatMessage(...args);
+    getRealtimeClient().registerOwnedChatConversation(res.conversation.id);
+    const latestMsg = res.messages[res.messages.length - 1];
+    if (latestMsg) {
+      publishRealtime({
+        type: 'chat.message',
+        topic: 'admin',
+        payload: {
+          conversationId: res.conversation.id,
+          visitorId: res.conversation.visitorId,
+          userId: res.conversation.userId,
+          message: latestMsg,
+          unreadByAdmin: res.conversation.unreadByAdmin,
+          unreadByVisitor: res.conversation.unreadByVisitor,
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+      publishRealtime({
+        type: 'chat.message',
+        topic: `chat:${res.conversation.id}`,
+        payload: {
+          conversationId: res.conversation.id,
+          visitorId: res.conversation.visitorId,
+          userId: res.conversation.userId,
+          message: latestMsg,
+          unreadByAdmin: res.conversation.unreadByAdmin,
+          unreadByVisitor: res.conversation.unreadByVisitor,
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return res;
+  },
+
+  async adminReplyChatMessage(
+    ...args: Parameters<typeof mock.adminReplyChatMessage>
+  ) {
+    const res = await mock.adminReplyChatMessage(...args);
+    publishRealtime({
+      type: 'chat.message',
+      topic: 'admin',
+      payload: {
+        conversationId: res.conversation.id,
+        visitorId: res.conversation.visitorId,
+        userId: res.conversation.userId,
+        message: res.message,
+        unreadByAdmin: res.conversation.unreadByAdmin,
+        unreadByVisitor: res.conversation.unreadByVisitor,
+      },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    publishRealtime({
+      type: 'chat.message',
+      topic: `chat:${res.conversation.id}`,
+      payload: {
+        conversationId: res.conversation.id,
+        visitorId: res.conversation.visitorId,
+        userId: res.conversation.userId,
+        message: res.message,
+        unreadByAdmin: res.conversation.unreadByAdmin,
+        unreadByVisitor: res.conversation.unreadByVisitor,
+      },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return res;
+  },
+
+  async adminUpdateChatConversation(
+    ...args: Parameters<typeof mock.adminUpdateChatConversation>
+  ) {
+    const updated = await mock.adminUpdateChatConversation(...args);
+    publishRealtime({
+      type: 'chat.read',
+      topic: 'admin',
+      payload: {
+        conversationId: updated.id,
+        visitorId: updated.visitorId,
+        readerRole: 'staff',
+        readAt: new Date().toISOString(),
+      },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    publishRealtime({
+      type: 'chat.read',
+      topic: `chat:${updated.id}`,
+      payload: {
+        conversationId: updated.id,
+        visitorId: updated.visitorId,
+        readerRole: 'staff',
+        readAt: new Date().toISOString(),
+      },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return updated;
+  },
+
+  async markVisitorChatRead(
+    ...args: Parameters<typeof mock.markVisitorChatRead>
+  ) {
+    const visitorId = args[0];
+    const res = await mock.getVisitorChatConversation(visitorId);
+    await mock.markVisitorChatRead(visitorId);
+    if (res.conversation) {
+      getRealtimeClient().registerOwnedChatConversation(res.conversation.id);
+      publishRealtime({
+        type: 'chat.read',
+        topic: 'admin',
+        payload: {
+          conversationId: res.conversation.id,
+          visitorId,
+          readerRole: 'visitor',
+          readAt: new Date().toISOString(),
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+      publishRealtime({
+        type: 'chat.read',
+        topic: `chat:${res.conversation.id}`,
+        payload: {
+          conversationId: res.conversation.id,
+          visitorId,
+          readerRole: 'visitor',
+          readAt: new Date().toISOString(),
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+  },
+
+  async adminGetChatMessages(
+    ...args: Parameters<typeof mock.adminGetChatMessages>
+  ) {
+    const conversationId = args[0];
+    const res = await mock.adminGetChatMessages(conversationId);
+    publishRealtime({
+      type: 'chat.read',
+      topic: 'admin',
+      payload: {
+        conversationId,
+        visitorId: res.conversation.visitorId,
+        readerRole: 'staff',
+        readAt: new Date().toISOString(),
+      },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    publishRealtime({
+      type: 'chat.read',
+      topic: `chat:${conversationId}`,
+      payload: {
+        conversationId,
+        visitorId: res.conversation.visitorId,
+        readerRole: 'staff',
+        readAt: new Date().toISOString(),
+      },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return res;
+  },
+
+  async adminImportDatabase(
+    ...args: Parameters<typeof mock.adminImportDatabase>
+  ) {
+    const res = await mock.adminImportDatabase(...args);
+    publishRealtime({
+      type: 'product.changed',
+      topic: 'public',
+      entityIds: ['backup'],
+      changedFields: ['backupRestored'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    publishRealtime({
+      type: 'settings.changed',
+      topic: 'public',
+      entityIds: ['default'],
+      changedFields: ['backupRestored'],
+      hint: { publicSafe: true },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    publishRealtime({
+      type: 'user.changed',
+      topic: 'admin',
+      entityIds: ['backup'],
+      changedFields: ['backup'],
+      hint: { adminOnly: true },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return res;
+  },
+};

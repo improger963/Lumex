@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -17,17 +17,25 @@ import {
 } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { useLogin } from '../../hooks/useAuth';
+import { getSafeRedirectPath } from '../../lib/authRedirect';
 import { usePageSeo } from '../../lib/seo';
 import { loginFormSchema, type LoginFormValues } from '../../lib/validation';
+import { api } from '../../services/apiClient';
 import { ApiError } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 
 export function AdminLoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const role = useAuthStore((s) => s.role);
-  const logout = useAuthStore((s) => s.logout);
   const loginMutation = useLogin();
+
+  const rawNext = searchParams.get('next');
+  const nextPath =
+    rawNext && rawNext.startsWith('/admin')
+      ? getSafeRedirectPath(rawNext, '/admin')
+      : '/admin';
 
   usePageSeo({
     title: `${t('auth.adminLoginTitle')} — LUMEX`,
@@ -37,9 +45,9 @@ export function AdminLoginPage() {
 
   useEffect(() => {
     if (role === 'admin' || role === 'manager') {
-      navigate('/admin', { replace: true });
+      navigate(nextPath, { replace: true });
     }
-  }, [role, navigate]);
+  }, [role, navigate, nextPath]);
 
   const [lockSeconds, setLockSeconds] = useState(0);
 
@@ -65,12 +73,12 @@ export function AdminLoginPage() {
     try {
       const { user } = await loginMutation.mutateAsync(values);
       if (user.role !== 'admin' && user.role !== 'manager') {
-        logout();
+        await api.logout();
         setError('root', { message: t('auth.invalidCredentials') });
         return;
       }
       toast.success(t('auth.loginSuccess'));
-      navigate('/admin', { replace: true });
+      navigate(nextPath, { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'RATE_LIMITED') {
         const sec = Number(err.details?.retryAfterSeconds ?? 60);

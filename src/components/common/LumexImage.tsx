@@ -23,23 +23,25 @@ export function LumexImage({
 }: LumexImageProps) {
   const resolvedSrc = resolveStudioImageSrc(src);
   const [loaded, setLoaded] = useState(false);
-  const [errored, setErrored] = useState(false);
+  const [errored, setErrored] = useState(() => !resolvedSrc);
 
   useEffect(() => {
     setLoaded(false);
     setErrored(!resolvedSrc);
   }, [resolvedSrc]);
 
+  const showFallback = errored || !resolvedSrc;
+
   return (
     <div className={cn('relative overflow-hidden bg-surface-muted', className)}>
-      {!loaded && !errored && (
+      {!loaded && !showFallback && (
         <div
           aria-hidden="true"
           className="lumex-shimmer absolute inset-0 bg-surface-muted"
         />
       )}
 
-      {errored ? (
+      {showFallback ? (
         <div
           role="img"
           aria-label={alt}

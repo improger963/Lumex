@@ -156,6 +156,7 @@ export type OrderStatusHistoryEntry = {
 export type Order = {
   id: string; // ORD-XXXXX
   userId?: string;
+  visitorId?: string;
   items: OrderItem[];
   customer: {
     name: string;
@@ -188,6 +189,7 @@ export type Order = {
   createdAt: string;
   note?: string;
   version?: number;
+  idempotencyKey?: string;
 };
 
 export type UserRole = 'customer' | 'manager' | 'admin';
@@ -384,6 +386,7 @@ export type StockMovement = {
   actorId?: string;
   actorName?: string;
   note?: string;
+  variantId?: string;
   createdAt: string;
 };
 
@@ -491,6 +494,7 @@ export type AdminDiscountsParams = {
 
 export type CreateOrderPayload = {
   userId?: string;
+  visitorId?: string;
   items: { productId: string; variantId?: string; qty: number }[];
   customer: {
     name: string;
@@ -510,6 +514,7 @@ export type CreateOrderPayload = {
   payment: PaymentMethod;
   couponCode?: string;
   note?: string;
+  idempotencyKey?: string;
 };
 
 export type RegisterPayload = {

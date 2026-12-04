@@ -9,14 +9,13 @@ import {
   getOrCreateVisitorId,
   isNotificationLocallyPushed,
   showLocalWebPushNotification,
-  subscribeCommEvents,
 } from '../lib/notifications';
 import {
   invalidateDomain,
   queryKeys,
-  subscribeCrossTabDomainSync,
 } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
+import { getRealtimeClient, useTopic } from '../services/realtime';
 import type {
   AdminChatsParams,
   ChatConversationStatus,
@@ -66,8 +65,7 @@ export function useInAppNotifications() {
   return useQuery({
     queryKey: queryKeys.inAppNotifications(userId, visitorId),
     queryFn: () => api.getInAppNotifications({ visitorId }),
-    staleTime: 10_000,
-    refetchInterval: 30_000,
+    staleTime: 60_000,
   });
 }
 
@@ -204,7 +202,7 @@ export function useAdminChatConversations(params: AdminChatsParams = {}) {
   return useQuery({
     queryKey: queryKeys.admin.chatsList(params),
     queryFn: () => api.adminGetChatConversations(params),
-    refetchInterval: 15_000,
+    staleTime: 30_000,
   });
 }
 
@@ -263,49 +261,32 @@ export function useAdminStaffUsers() {
 // ---------------- CROSS-TAB SYNC, WEB PUSH DELIVERY & DOCUMENT TITLE ----------------
 
 export function useCrossTabSync(): void {
-  const queryClient = useQueryClient();
+  const role = useAuthStore((s) => s.role);
+  const isStaff = role === 'admin' || role === 'manager';
 
-  useEffect(() => {
-    return subscribeCrossTabDomainSync(queryClient);
-  }, [queryClient]);
+  useTopic('public');
+  useTopic('admin', isStaff);
 }
 
 export function useCommunicationSync() {
-  const queryClient = useQueryClient();
   const lang = useUiStore((s) => s.lang);
+  const userId = useAuthStore((s) => s.user?.id);
   const visitorId = getOrCreateVisitorId();
   const { data: notifications = [] } = useInAppNotifications();
   const { data: visitorChat } = useVisitorChat(visitorId);
 
   useCrossTabSync();
-
+  useTopic(userId ? `customer:${userId}` : `customer:visitor:${visitorId}`);
+  const activeConversationId = visitorChat?.conversation?.id;
   useEffect(() => {
-    return subscribeCommEvents((event) => {
-      if (event.type === 'CHAT_UPDATED') {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.visitorChat() });
-        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.chats });
-        if (event.conversationId) {
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.admin.chatMessages(event.conversationId),
-          });
-        }
-      } else if (event.type === 'NOTIFICATION_CREATED') {
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.inAppNotifications(),
-        });
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.admin.backInStock,
-        });
-      } else if (event.type === 'OUTBOX_CREATED') {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.outbox });
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.myMessageHistory(),
-        });
-      } else if (event.type === 'SETTINGS_UPDATED') {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.storeSettings });
-      }
-    });
-  }, [queryClient]);
+    if (activeConversationId) {
+      getRealtimeClient().registerOwnedChatConversation(activeConversationId);
+    }
+  }, [activeConversationId]);
+  useTopic(
+    activeConversationId ? `chat:${activeConversationId}` : null,
+    Boolean(activeConversationId),
+  );
 
   // Deliver local Web Push notifications for unread unpushed back-in-stock alerts
   useEffect(() => {

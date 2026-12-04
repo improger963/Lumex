@@ -253,6 +253,7 @@ export function buildStockMovementEntry(params: {
   actorId?: string;
   actorName?: string;
   note?: string;
+  variantId?: string;
   createdAt?: string;
 }): StockMovement {
   return {
@@ -268,6 +269,7 @@ export function buildStockMovementEntry(params: {
     actorId: params.actorId,
     actorName: params.actorName,
     note: params.note,
+    ...(params.variantId ? { variantId: params.variantId } : {}),
     createdAt: params.createdAt ?? new Date().toISOString(),
   };
 }

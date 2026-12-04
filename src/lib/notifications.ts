@@ -355,7 +355,9 @@ export function showLocalWebPushNotification(params: {
         try {
           window.focus();
           if (params.linkUrl?.startsWith('/')) {
-            window.location.assign(params.linkUrl);
+            window.dispatchEvent(
+              new CustomEvent('lumex:navigate', { detail: { to: params.linkUrl } }),
+            );
           }
         } catch {
           // ignore navigation errors

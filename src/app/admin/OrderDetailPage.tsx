@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, CheckCircle2, FileText, Phone, Printer, RotateCcw, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, Phone, Printer, RotateCcw, Users, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -25,6 +25,7 @@ import {
   useAdminUpdateOrderStatus,
   useStoreSettings,
 } from '../../features/admin';
+import { useAdminPresence } from '../../hooks/admin/useAdminPresence';
 import {
   ORDER_STATUSES,
   ORDER_TRANSITIONS,
@@ -56,6 +57,17 @@ export function OrderDetailPage() {
   const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [conflictOpen, setConflictOpen] = useState(false);
+
+  const isLocalEditing = Boolean(
+    statusConfirmOpen ||
+      cancelConfirmOpen ||
+      (orderQuery.data && noteInput !== (orderQuery.data.note ?? '')),
+  );
+  const { viewers, editingPeers } = useAdminPresence(
+    'order',
+    orderQuery.data?.id,
+    isLocalEditing,
+  );
 
   const productMap = useMemo(() => {
     const map = new Map<string, Product>();
@@ -236,6 +248,40 @@ export function OrderDetailPage() {
       }
     >
       <div className="space-y-6">
+        {viewers.length > 0 && (
+          <div className="space-y-2">
+            <div
+              data-testid="presence-viewers"
+              className="flex flex-wrap items-center gap-2 text-caption text-ink-muted"
+            >
+              <Users className="size-3.5 text-emerald-700" aria-hidden="true" />
+              <span>{t('admin.realtime.activeViewers')}:</span>
+              {viewers.map((peer) => (
+                <Badge
+                  key={`${peer.userId}-${peer.tabId ?? 'tab'}`}
+                  variant={peer.editing ? 'warning' : 'secondary'}
+                  className="text-[11px]"
+                >
+                  {peer.userName}
+                </Badge>
+              ))}
+            </div>
+            {editingPeers.length > 0 && (
+              <div
+                role="status"
+                data-testid="presence-editing-warning"
+                className="flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-3.5 py-2 text-small font-medium text-ink"
+              >
+                <AlertTriangle className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
+                <span>
+                  {t('admin.realtime.editingLockWarning', {
+                    name: editingPeers.map((p) => p.userName).join(', '),
+                  })}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="space-y-6">
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">

@@ -417,7 +417,7 @@ export function invalidateDomain(
   options?: { broadcast?: boolean; entityId?: string },
 ): void {
   applyDomainInvalidation(queryClient, event);
-  if (options?.broadcast !== false) {
+  if (options?.broadcast === true) {
     broadcastDomainEvent(event, options?.entityId);
   }
 }

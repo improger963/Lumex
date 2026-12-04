@@ -30,6 +30,7 @@ import {
 } from '../../lib/pricing';
 import { orderFormSchema, type OrderFormValues } from '../../lib/validation';
 import { formatAmd, getLocalized, cn } from '../../lib/utils';
+import { invalidateDomain } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { ApiError, type Locale } from '../../services/types';
 import { Button } from '../../components/ui/button';
@@ -74,6 +75,15 @@ export function CheckoutPage() {
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const orderCompletedRef = useRef(false);
+  const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
+
+  const cartSignature = items
+    .map((i) => `${i.productId}:${i.variantId ?? ''}:${i.qty}`)
+    .join('|');
+
+  useEffect(() => {
+    idempotencyKeyRef.current = crypto.randomUUID();
+  }, [cartSignature]);
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
@@ -131,6 +141,9 @@ export function CheckoutPage() {
   const productsById = Object.fromEntries(allProducts.map((p) => [p.id, p]));
 
   const validationIssues = validationQuery.data?.issues ?? [];
+  const priceChangeIssues = validationIssues.filter(
+    (issue) => issue.type === 'price_changed',
+  );
   const hasBlockingIssues = validationIssues.some(
     (issue) =>
       issue.type === 'unavailable' ||
@@ -243,7 +256,30 @@ export function CheckoutPage() {
 
   const selectedRegionId = watchedValues.shipping?.region || 'yerevan';
   const selectedMethod = watchedValues.shipping?.method || defaultShippingMethod;
+  const selectedPayment = watchedValues.payment || defaultPaymentMethod;
   const regionObj = regions.find((r) => r.id === selectedRegionId);
+
+  useEffect(() => {
+    if (
+      visibleShippingMethods.length > 0 &&
+      !visibleShippingMethods.some((m) => m.id === selectedMethod)
+    ) {
+      setValue('shipping.method', visibleShippingMethods[0].id, {
+        shouldValidate: true,
+      });
+    }
+  }, [visibleShippingMethods, selectedMethod, setValue]);
+
+  useEffect(() => {
+    if (
+      visiblePaymentMethods.length > 0 &&
+      !visiblePaymentMethods.some((m) => m.id === selectedPayment)
+    ) {
+      setValue('payment', visiblePaymentMethods[0].id, {
+        shouldValidate: true,
+      });
+    }
+  }, [visiblePaymentMethods, selectedPayment, setValue]);
 
   const { cost: shippingCost } = calculateShippingCost({
     method: selectedMethod,
@@ -358,17 +394,16 @@ export function CheckoutPage() {
         payment: values.payment,
         couponCode: coupon?.code,
         note: values.note,
+        idempotencyKey: idempotencyKeyRef.current,
       };
 
       const order = await api.createOrder(payload);
       const priceChanged = order.subtotal !== subtotal;
 
-      void queryClient.invalidateQueries({ queryKey: ['products'] });
-      void queryClient.invalidateQueries({ queryKey: ['product'] });
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+      invalidateDomain(queryClient, 'orderChanged', { entityId: order.id });
 
       orderCompletedRef.current = true;
+      idempotencyKeyRef.current = crypto.randomUUID();
       clearCart();
       clearCoupon();
       if (typeof window !== 'undefined') {
@@ -609,10 +644,33 @@ export function CheckoutPage() {
       </div>
 
       {hasBlockingIssues && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-status-warning/40 bg-status-warning/10 p-4 text-small text-ink">
+        <div
+          data-testid="checkout-blocking-issues"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-status-warning/40 bg-status-warning/10 p-4 text-small text-ink"
+        >
           <div className="flex items-center gap-2">
             <AlertTriangle className="size-4 shrink-0 text-status-warning" />
             <span>{t('checkout.errors.outOfStock')}</span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            nativeButton={false}
+            render={<Link to="/cart" />}
+          >
+            {t('cart.openPage')}
+          </Button>
+        </div>
+      )}
+
+      {!hasBlockingIssues && priceChangeIssues.length > 0 && (
+        <div
+          data-testid="checkout-price-changed-banner"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-status-warning/40 bg-status-warning/10 p-4 text-small text-ink"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0 text-status-warning" />
+            <span>{t('checkoutExtra.liveNoticeUpdated')}</span>
           </div>
           <Button
             variant="secondary"

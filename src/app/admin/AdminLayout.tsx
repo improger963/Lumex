@@ -18,6 +18,8 @@ import { useLogout } from '../../hooks/useAuth';
 import { useCrossTabSync } from '../../hooks/useCommunication';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
+import { cn } from '../../lib/utils';
+import { useRealtimeStatus } from '../../services/realtime';
 import { useAuthStore } from '../../store/authStore';
 
 export function AdminLayout() {
@@ -28,6 +30,7 @@ export function AdminLayout() {
   const role = useAuthStore((s) => s.role);
   const logoutMutation = useLogout();
   const statsQuery = useAdminStats();
+  const { status: realtimeStatus, mode: realtimeMode } = useRealtimeStatus();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -35,8 +38,20 @@ export function AdminLayout() {
 
   useEffect(() => {
     return subscribeSessionExpired(() => {
-      navigate('/admin/login', { replace: true });
+      const nextTarget = encodeURIComponent(`${location.pathname}${location.search}`);
+      navigate(`/admin/login?next=${nextTarget}`, { replace: true });
     });
+  }, [navigate, location.pathname, location.search]);
+
+  useEffect(() => {
+    const onAppNavigate = (event: Event) => {
+      const detail = (event as CustomEvent<{ to?: string }>).detail;
+      if (detail?.to && detail.to.startsWith('/admin')) {
+        navigate(detail.to);
+      }
+    };
+    window.addEventListener('lumex:navigate', onAppNavigate);
+    return () => window.removeEventListener('lumex:navigate', onAppNavigate);
   }, [navigate]);
 
   useEffect(() => {
@@ -102,7 +117,8 @@ export function AdminLayout() {
   }, [location.pathname, t]);
 
   if (!user || (role !== 'admin' && role !== 'manager')) {
-    return <Navigate to="/admin/login" replace />;
+    const nextTarget = encodeURIComponent(`${location.pathname}${location.search}`);
+    return <Navigate to={`/admin/login?next=${nextTarget}`} replace />;
   }
 
   const handleLogout = async () => {
@@ -189,6 +205,25 @@ export function AdminLayout() {
                 />
               )}
             </Button>
+
+            <div
+              data-testid="admin-realtime-status"
+              title={`${realtimeMode === 'websocket' ? t('admin.realtime.modeWs') : t('admin.realtime.modeBroadcast')}: ${t(`admin.realtime.${realtimeStatus}`)}`}
+              className="hidden items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted/80 px-2.5 py-1 text-[11px] font-medium text-ink-muted sm:inline-flex"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-2 rounded-full',
+                  realtimeStatus === 'online'
+                    ? 'bg-emerald-500'
+                    : realtimeStatus === 'reconnecting' || realtimeStatus === 'connecting'
+                      ? 'bg-status-warning animate-pulse'
+                      : 'bg-status-danger',
+                )}
+              />
+              <span>{t(`admin.realtime.${realtimeStatus}`)}</span>
+            </div>
 
             <div className="hidden items-center gap-2 text-small md:flex">
               <span className="font-semibold text-ink">{user.name}</span>

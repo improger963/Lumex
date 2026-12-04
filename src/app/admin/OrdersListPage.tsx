@@ -29,15 +29,16 @@ import {
 import {
   useAdminBulkUpdateOrderStatus,
   useAdminOrders,
-  useAdminProducts,
   useAdminUpdateOrderStatus,
 } from '../../features/admin';
+import { useQueryClient } from '@tanstack/react-query';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
+import { queryKeys } from '../../lib/queryKeys';
 import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
+import { getRealtimeClient, useRealtimeEvent } from '../../services/realtime';
 import {
   ApiError,
-  type AdminProduct,
   type Locale,
   type Order,
   type OrderStatus,
@@ -89,6 +90,7 @@ function escapeCsvCell(val: string | number): string {
 export function OrdersListPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
 
@@ -107,6 +109,7 @@ export function OrdersListPage() {
   const [searchInput, setSearchInput] = useState(qParam);
   const prevQRef = useRef(qParam);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [pendingNewOrders, setPendingNewOrders] = useState(0);
   const [statusChangeTarget, setStatusChangeTarget] = useState<{
     order: Order;
     nextStatus: OrderStatus;
@@ -114,6 +117,24 @@ export function OrdersListPage() {
   const [bulkStatus, setBulkStatus] = useState<OrderStatus>('confirmed');
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [quickViewOrder, setQuickViewOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    const client = getRealtimeClient();
+    client.suppressAutoQueryInvalidation('order.created', true);
+    return () => {
+      client.suppressAutoQueryInvalidation('order.created', false);
+    };
+  }, []);
+
+  useRealtimeEvent('order.created', () => {
+    setPendingNewOrders((count) => count + 1);
+  });
+
+  const handleShowNewOrders = () => {
+    setPendingNewOrders(0);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.admin.orders });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() });
+  };
 
   useEffect(() => {
     if (prevQRef.current !== qParam) {
@@ -194,15 +215,6 @@ export function OrdersListPage() {
     }
     return counts;
   }, [allOrdersForCountsQuery.data]);
-
-  const productsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
-  const productMap = useMemo(() => {
-    const map = new Map<string, AdminProduct>();
-    for (const p of productsQuery.data?.items ?? []) {
-      map.set(p.id, p);
-    }
-    return map;
-  }, [productsQuery.data]);
 
   const updateStatusMutation = useAdminUpdateOrderStatus();
   const bulkUpdateMutation = useAdminBulkUpdateOrderStatus();
@@ -383,7 +395,7 @@ export function OrdersListPage() {
           return (
             <div className="min-w-[120px]">
               <span className="font-sans font-semibold tabular-nums text-ink">
-                {totalQty} items
+                {t('admin.orders.itemsCount', { count: totalQty })}
               </span>
             </div>
           );
@@ -615,6 +627,26 @@ export function OrdersListPage() {
           }
         />
 
+        {pendingNewOrders > 0 && (
+          <div
+            role="status"
+            data-testid="new-orders-banner"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-small text-emerald-900 shadow-1"
+          >
+            <span className="font-medium">
+              {t('admin.realtime.newOrdersBanner', { count: pendingNewOrders })}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              data-testid="show-new-orders-btn"
+              onClick={handleShowNewOrders}
+            >
+              {t('admin.realtime.showNewOrders')}
+            </Button>
+          </div>
+        )}
+
         <AdminTable
           data={ordersQuery.data?.items ?? []}
           columns={columns}
@@ -668,7 +700,7 @@ export function OrdersListPage() {
                       {formatAmd(order.total)}
                     </p>
                     <p className="text-caption text-ink-muted">
-                      {totalQty} items
+                      {t('admin.orders.itemsCount', { count: totalQty })}
                     </p>
                   </div>
                 </div>

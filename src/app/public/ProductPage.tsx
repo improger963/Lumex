@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import {
+  AlertTriangle,
   Bell,
   CheckCircle2,
   GitCompareArrows,
@@ -75,6 +76,7 @@ import { NotFoundPage } from './NotFoundPage';
 
 export function ProductPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { slug = '' } = useParams();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
@@ -95,6 +97,9 @@ export function ProductPage() {
     NotificationPermission | 'unsupported'
   >(() => getWebPushPermission());
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [loadedSnapshotSlug, setLoadedSnapshotSlug] = useState<string | null>(
+    null,
+  );
   const setContactContext = useUiStore((s) => s.setContactContext);
 
   useEffect(() => {
@@ -126,14 +131,16 @@ export function ProductPage() {
   useEffect(() => {
     setQty(1);
     setBackInStockSubmitted(false);
+    setLoadedSnapshotSlug(null);
   }, [slug]);
 
   useEffect(() => {
-    if (product?.id) {
+    if (product?.id && product.slug === slug) {
+      setLoadedSnapshotSlug(slug);
       pushRecentlyViewed(product.id);
       setSelectedVariantId(product.variants?.[0]?.id);
     }
-  }, [product?.id, product?.variants, pushRecentlyViewed]);
+  }, [product?.id, product?.slug, product?.variants, slug, pushRecentlyViewed]);
 
   const selectedVariant = useMemo(() => {
     if (!product?.variants || product.variants.length === 0) return undefined;
@@ -282,6 +289,32 @@ export function ProductPage() {
       productQuery.error instanceof ApiError &&
       productQuery.error.status === 404
     ) {
+      if (loadedSnapshotSlug === slug) {
+        return (
+          <div
+            data-testid="product-unavailable-live"
+            className="mx-auto max-w-xl rounded-hero border border-status-warning/35 bg-surface p-8 text-center shadow-2"
+          >
+            <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-status-warning/15 text-lumex-warning-text">
+              <AlertTriangle className="size-6" aria-hidden="true" />
+            </div>
+            <h1 className="font-heading text-h3 font-bold text-ink">
+              {t('productExtra.unavailableLiveTitle')}
+            </h1>
+            <p className="mt-2 text-body text-ink-muted">
+              {t('productExtra.unavailableLiveDesc')}
+            </p>
+            <div className="mt-6">
+              <Button
+                nativeButton={false}
+                render={<Link to="/catalog" />}
+              >
+                {t('productExtra.backToCatalog')}
+              </Button>
+            </div>
+          </div>
+        );
+      }
       return <NotFoundPage />;
     }
     return <ErrorState onRetry={() => void productQuery.refetch()} />;
@@ -373,7 +406,7 @@ export function ProductPage() {
         action: {
           label: t('toast.open'),
           onClick: () => {
-            window.location.assign('/compare');
+            navigate('/compare');
           },
         },
       });

@@ -150,9 +150,11 @@ export function BackupPage() {
               <div className="rounded-control border border-emerald-600/30 bg-emerald-50 p-3 text-caption text-emerald-700">
                 <p className="font-semibold">{t('adminExtra.backupSuccess')}</p>
                 <p className="mt-1 font-sans tabular-nums">
-                  products: {restoredCounts.products ?? 0} · orders:{' '}
-                  {restoredCounts.orders ?? 0} · users:{' '}
-                  {restoredCounts.users ?? 0}
+                  {t('adminExtra.backupCounts', {
+                    products: restoredCounts.products ?? 0,
+                    orders: restoredCounts.orders ?? 0,
+                    users: restoredCounts.users ?? 0,
+                  })}
                 </p>
               </div>
             )}

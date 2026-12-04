@@ -351,7 +351,7 @@ async function run() {
     await page.locator('[data-testid="live-chat-send-btn"]').click();
 
     await page
-      .locator(`[data-testid="chat-messages-list"] >> text=${xssPayload}`)
+      .locator(`[data-testid="chat-messages-list"] [data-message-status="persisted"] >> text=${xssPayload}`)
       .waitFor({ state: 'visible', timeout: 8000 });
     assert(unexpectedDialogs.length === 0, `XSS alert fired: ${unexpectedDialogs.join(', ')}`);
 
@@ -408,7 +408,7 @@ async function run() {
     await page.fill('[data-testid="admin-chat-reply-input"]', 'Մենեջերը պատասխանեց Ձեզ');
     await page.locator('[data-testid="admin-chat-reply-send"]').click();
     await page
-      .locator('[data-testid="admin-chat-messages"] >> text=Մենեջերը պատասխանեց Ձեզ')
+      .locator('[data-testid="admin-chat-messages"] [data-message-status="persisted"] >> text=Մենեջերը պատասխանեց Ձեզ')
       .waitFor({ state: 'visible', timeout: 8000 });
 
     // Visitor sees unread badge and admin reply on storefront

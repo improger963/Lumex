@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
+  CheckCheck,
   CheckCircle2,
   MessagesSquare,
   RotateCcw,
@@ -28,12 +29,25 @@ import {
   useCommunicationSync,
 } from '../../hooks/useCommunication';
 import { cn, formatDateTime, formatTime } from '../../lib/utils';
+import {
+  getRealtimeClient,
+  useRealtimeEvent,
+  useTopic,
+} from '../../services/realtime';
 import type { ChatConversationStatus, Locale } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
+
+type LocalPendingReply = {
+  localId: string;
+  text: string;
+  status: 'sending' | 'failed';
+};
 
 export function ChatsPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const user = useAuthStore((s) => s.user);
 
   useCommunicationSync();
 
@@ -42,6 +56,14 @@ export function ChatsPage() {
   const [selectedId, setSelectedId] = useState<string>('');
   const [replyText, setReplyText] = useState('');
   const [notesDraft, setNotesDraft] = useState('');
+  const [visitorTypingName, setVisitorTypingName] = useState<string | null>(null);
+  const [visitorReadMap, setVisitorReadMap] = useState<Record<string, string>>({});
+  const [pendingReplies, setPendingReplies] = useState<LocalPendingReply[]>([]);
+
+  const lastTypingEmitRef = useRef(0);
+  const typingExpireRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useTopic(selectedId ? `chat:${selectedId}` : null, Boolean(selectedId));
 
   const convsQuery = useAdminChatConversations({
     ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
@@ -62,20 +84,106 @@ export function ChatsPage() {
     } else {
       setNotesDraft('');
     }
+    setVisitorTypingName(null);
+    setPendingReplies([]);
   }, [selectedConversation?.id, selectedConversation?.internalNotes]);
+
+  useEffect(() => {
+    return () => {
+      if (typingExpireRef.current) {
+        clearTimeout(typingExpireRef.current);
+      }
+    };
+  }, []);
+
+  const emitStaffTyping = useCallback(
+    (isTyping: boolean) => {
+      if (!selectedConversation?.id) return;
+      const now = Date.now();
+      if (isTyping && now - lastTypingEmitRef.current < 1500) return;
+      lastTypingEmitRef.current = isTyping ? now : 0;
+      const client = getRealtimeClient();
+      const staffName = user?.name || t('comm.chat.operatorLabel');
+      const actor = client.buildActor({ name: staffName });
+      const topic = `chat:${selectedConversation.id}` as const;
+      void client.publish({
+        id: crypto.randomUUID(),
+        type: 'chat.typing',
+        topic,
+        ts: now,
+        actor,
+        seq: client.nextSeq(topic),
+        payload: {
+          conversationId: selectedConversation.id,
+          senderRole: 'staff',
+          senderName: staffName,
+          isTyping,
+        },
+      });
+    },
+    [selectedConversation?.id, user?.name, t],
+  );
+
+  useRealtimeEvent('chat.typing', (event) => {
+    if (!selectedId || event.payload.conversationId !== selectedId) return;
+    if (event.payload.senderRole !== 'visitor') return;
+    if (typingExpireRef.current) {
+      clearTimeout(typingExpireRef.current);
+      typingExpireRef.current = null;
+    }
+    if (!event.payload.isTyping) {
+      setVisitorTypingName(null);
+      return;
+    }
+    setVisitorTypingName(event.payload.senderName || t('comm.chat.customerLabel'));
+    typingExpireRef.current = setTimeout(() => {
+      setVisitorTypingName(null);
+      typingExpireRef.current = null;
+    }, 4000);
+  });
+
+  useRealtimeEvent('chat.read', (event) => {
+    if (event.payload.readerRole === 'visitor') {
+      setVisitorReadMap((prev) => ({
+        ...prev,
+        [event.payload.conversationId]: event.payload.readAt,
+      }));
+    }
+  });
+
+  const submitReplyText = async (text: string, existingLocalId?: string) => {
+    const clean = text.trim();
+    if (!selectedConversation || !clean) return;
+    emitStaffTyping(false);
+
+    const localId = existingLocalId ?? `adm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    if (existingLocalId) {
+      setPendingReplies((prev) =>
+        prev.map((p) => (p.localId === existingLocalId ? { ...p, status: 'sending' } : p)),
+      );
+    } else {
+      setPendingReplies((prev) => [...prev, { localId, text: clean, status: 'sending' }]);
+      setReplyText('');
+    }
+
+    try {
+      await replyMutation.mutateAsync({
+        conversationId: selectedConversation.id,
+        text: clean,
+      });
+      setPendingReplies((prev) => prev.filter((p) => p.localId !== localId));
+    } catch {
+      setPendingReplies((prev) =>
+        prev.map((p) => (p.localId === localId ? { ...p, status: 'failed' } : p)),
+      );
+      toast.error(t('common.errorDescription'));
+    }
+  };
 
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedConversation || !replyText.trim()) return;
-    try {
-      await replyMutation.mutateAsync({
-        conversationId: selectedConversation.id,
-        text: replyText.trim(),
-      });
-      setReplyText('');
-    } catch {
-      toast.error(t('common.errorDescription'));
-    }
+    await submitReplyText(replyText);
   };
 
   const handleStatusToggle = async () => {
@@ -121,6 +229,15 @@ export function ChatsPage() {
 
   const staff = staffQuery.data ?? [];
   const messages = messagesQuery.data?.messages ?? [];
+  const latestStaffMsgId = [...messages]
+    .reverse()
+    .find((m) => m.senderRole === 'admin')?.id;
+  const isLatestStaffMsgRead = Boolean(
+    latestStaffMsgId &&
+      selectedConversation &&
+      (selectedConversation.unreadByVisitor === 0 ||
+        Boolean(visitorReadMap[selectedConversation.id])),
+  );
 
   return (
     <div className="space-y-5">
@@ -344,9 +461,12 @@ export function ChatsPage() {
               >
                 {messages.map((msg) => {
                   const isStaff = msg.senderRole === 'admin';
+                  const showRead =
+                    isStaff && msg.id === latestStaffMsgId && isLatestStaffMsgRead;
                   return (
                     <div
                       key={msg.id}
+                      data-message-status="persisted"
                       className={cn(
                         'flex flex-col gap-1',
                         isStaff ? 'items-end' : 'items-start',
@@ -366,15 +486,69 @@ export function ChatsPage() {
                           {msg.text}
                         </p>
                       </div>
-                      <span className="px-1 text-[11px] text-ink-subtle tabular-nums">
-                        {msg.senderRole === 'system'
-                          ? t('comm.chatsAdmin.systemLabel')
-                          : msg.senderName}{' '}
-                        · {formatTime(msg.createdAt, lang)}
+                      <span className="inline-flex items-center gap-1.5 px-1 text-[11px] text-ink-subtle tabular-nums">
+                        <span>
+                          {msg.senderRole === 'system'
+                            ? t('comm.chatsAdmin.systemLabel')
+                            : msg.senderName}{' '}
+                          · {formatTime(msg.createdAt, lang)}
+                        </span>
+                        {showRead && (
+                          <span
+                            data-testid="admin-chat-read-receipt"
+                            className="inline-flex items-center gap-0.5 font-medium text-emerald-700"
+                          >
+                            <CheckCheck className="size-3" aria-hidden="true" />
+                            <span>{t('comm.chat.readStatus')}</span>
+                          </span>
+                        )}
                       </span>
                     </div>
                   );
                 })}
+
+                {pendingReplies.map((pm) => (
+                  <div key={pm.localId} data-message-status={pm.status} className="flex flex-col items-end gap-1">
+                    <div
+                      className={cn(
+                        'max-w-[80%] rounded-card px-3.5 py-2.5 text-small shadow-1',
+                        pm.status === 'failed'
+                          ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
+                          : 'bg-emerald-600/80 text-white',
+                      )}
+                    >
+                      <p className="whitespace-pre-wrap break-words">{pm.text}</p>
+                    </div>
+                    <div className="flex items-center gap-2 px-1 text-[11px] text-ink-subtle">
+                      <span>
+                        {pm.status === 'sending'
+                          ? t('comm.chat.sendingStatus')
+                          : t('comm.chat.failedStatus')}
+                      </span>
+                      {pm.status === 'failed' && (
+                        <button
+                          type="button"
+                          onClick={() => void submitReplyText(pm.text, pm.localId)}
+                          className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
+                        >
+                          <RotateCcw className="size-3" aria-hidden="true" />
+                          <span>{t('comm.chat.retrySend')}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+
+                {visitorTypingName && (
+                  <div
+                    data-testid="admin-chat-typing-indicator"
+                    className="flex items-center gap-2 px-1 text-caption italic text-ink-muted"
+                  >
+                    <span>
+                      {t('comm.chat.typingIndicator', { name: visitorTypingName })}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Reply Box */}
@@ -386,7 +560,13 @@ export function ChatsPage() {
                   rows={2}
                   maxLength={2000}
                   value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setReplyText(next);
+                    if (next.trim().length > 0) emitStaffTyping(true);
+                    else emitStaffTyping(false);
+                  }}
+                  onBlur={() => emitStaffTyping(false)}
                   placeholder={t('comm.chatsAdmin.replyPlaceholder')}
                   data-testid="admin-chat-reply-input"
                   className="flex-1 resize-none"

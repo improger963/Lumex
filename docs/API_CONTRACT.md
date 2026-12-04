@@ -145,3 +145,22 @@ All frontend hooks and components consume a single API boundary (`api` exported 
 - **Automatic Restock & Event Triggers**:
   - Order lifecycle (`order_new`, `order_confirmed`, `order_packed`, `order_shipped`, `order_delivered`, `order_cancelled`, `order_returned`), payment lifecycle (`payment_received`, `payment_refunded`), callbacks (`callback_received`), password reset (`password_reset`), and restock (`back_in_stock`) automatically enqueue email/SMS outbox items respecting per-customer preferences and simulate `queued -> sent` delivery.
   - Restocking a product from `<= 0` to `> 0` (`adminUpdateProduct`, `adminAdjustStock`, `adminBulkUpdateProducts`, `adminImportProductsCsv`, `adminCancelOrder`, `cancelMyOrder`, `adminUpdateOrderStatus`, `adminBulkUpdateOrderStatus`) automatically sends `back_in_stock` outbox + `InAppNotification` records and marks subscriptions fulfilled (`notified = true`, `fulfilledAt`).
+
+---
+
+## 4. Realtime Sync, Idempotency & Security Hardening
+
+- **Single Commit-After-Publish Boundary**: Every mutating method in `src/services/apiClient.ts` awaits persistence first and publishes typed events (`src/services/realtime/types.ts`) through `RealtimeClient` once after commit (`product.changed`, `price.changed`, `stock.changed`, `discount.changed`, `coupon.changed`, `category.changed`, `brand.changed`, `settings.changed`, `order.created`, `order.status`, `payment.status`, `review.changed`, `user.changed`, `notification.new`, `chat.message`, `chat.typing`, `chat.read`, `presence.update`).
+- **Central Query Invalidation**: `src/services/realtime/RealtimeClient.ts` maps incoming events exclusively via `applyDomainInvalidation()` in `src/lib/queryKeys.ts`, suppresses own-tab echoes, collapses bursts (`> 20` events per `200ms`), and never re-publishes on invalidation.
+- **Order Idempotency & Atomic Variant Stock**:
+  - `CreateOrderPayload` supports an optional `idempotencyKey`. Concurrent or retried `api.createOrder()` calls with the same non-empty key return the persisted order without duplicating stock deductions or order IDs.
+  - Order creation and cancellation atomically decrement/restore matching `product.variants[i].stock` when `variantId` is supplied, in addition to top-level `product.stock`, recording `StockMovement` audit rows.
+- **Wishlist Authorization Guard**:
+  - `getWishlist(ownerKey)` and `toggleWishlist(ownerKey, productId)` enforce authenticated session ownership whenever `ownerKey` begins with `user:` (allowing only `user:<currentUserId>` or `admin`).
+  - `mergeWishlist(guestKey, userId)` requires an active session matching `userId` (or `admin`).
+- **Session Expiry & Revocation**:
+  - `requireSession()` clears invalid/expired/blocked tokens and invokes `emitSessionExpired()`.
+  - `PublicLayout` and `AdminLayout` automatically clear client auth state and preserve the intended `location.pathname + search` across redirect to `/login` or `/admin/login`.
+  - Non-staff accounts authenticating on `/admin/login` have their token revoked immediately via `api.logout()`.
+- **Reference**: See `docs/REALTIME.md` for full transport specs, topic RBAC matrix, `server/dev-relay.mjs`, and production WebSocket integration steps.
+

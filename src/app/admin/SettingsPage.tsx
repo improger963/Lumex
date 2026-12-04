@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, Plus, Trash2, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { BilingualInput } from '../../components/admin/BilingualInput';
@@ -19,18 +19,74 @@ import { Label } from '../../components/ui/label';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Switch } from '../../components/ui/switch';
 import { useAdminUpdateSettings, useStoreSettings } from '../../features/admin';
+import { useDeliveryNow, useDeliveryRangeLabel } from '../../hooks/useDelivery';
 import {
   DEFAULT_SHIPPING_METHODS,
   PAYMENT_METHODS,
   SHIPPING_METHODS,
 } from '../../lib/constants';
-import { getLocalized } from '../../lib/utils';
+import { estimateDelivery, getDefaultDeliverySettings } from '../../lib/delivery';
+import { cn, getLocalized } from '../../lib/utils';
 import {
   settingsFormSchema,
   type SettingsFormValues,
 } from '../../lib/validation';
-import type { Locale, PaymentMethod } from '../../services/types';
+import type {
+  DeliverySettings,
+  Locale,
+  PaymentMethod,
+} from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
+
+const WEEKDAY_ORDER: Array<{ day: number; key: string }> = [
+  { day: 1, key: 'mon' },
+  { day: 2, key: 'tue' },
+  { day: 3, key: 'wed' },
+  { day: 4, key: 'thu' },
+  { day: 5, key: 'fri' },
+  { day: 6, key: 'sat' },
+  { day: 0, key: 'sun' },
+];
+
+function RangeField({
+  idPrefix,
+  label,
+  error,
+  minField,
+  maxField,
+}: {
+  idPrefix: string;
+  label: string;
+  error?: string;
+  minField: ReactNode;
+  maxField: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={`${idPrefix}-min`}>{label}</Label>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <span className="text-caption text-ink-muted">
+            {t('delivery.admin.minLabel')}
+          </span>
+          {minField}
+        </div>
+        <div className="space-y-1">
+          <span className="text-caption text-ink-muted">
+            {t('delivery.admin.maxLabel')}
+          </span>
+          {maxField}
+        </div>
+      </div>
+      {error && (
+        <p className="text-small text-status-danger" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -60,6 +116,24 @@ export function SettingsPage() {
         telegram: '',
       },
       defaultMarkupPercent: 50,
+      delivery: {
+        cutoffTime: '17:00',
+        workingDays: [1, 2, 3, 4, 5, 6],
+        holidays: [],
+        handlingDaysMin: 0,
+        handlingDaysMax: 0,
+        defaultLeadMin: 5,
+        defaultLeadMax: 7,
+        pickupReadyMin: 0,
+        pickupReadyMax: 1,
+        yerevanTransitMin: 0,
+        yerevanTransitMax: 1,
+        regionsTransitMin: 1,
+        regionsTransitMax: 3,
+        allowOnOrderPurchases: true,
+        splitShipments: false,
+        regionTransit: [],
+      },
       communication: {
         telegram: { enabled: true, username: 'lumex_am' },
         viber: { enabled: true, number: '+37410554433' },
@@ -95,6 +169,120 @@ export function SettingsPage() {
     name: 'shippingMethods',
   });
 
+  const { fields: regionTransitFields } = useFieldArray({
+    control,
+    name: 'delivery.regionTransit',
+  });
+
+  const [holidayInput, setHolidayInput] = useState('');
+  const watchedDelivery = watch('delivery');
+  const regionsWatched = watch('regions');
+  const holidayList = watchedDelivery?.holidays ?? [];
+  const workingDayList = watchedDelivery?.workingDays ?? [];
+  const previewNow = useDeliveryNow();
+  const previewDelivery: DeliverySettings | null = watchedDelivery
+    ? {
+        timezone: 'Asia/Yerevan',
+        cutoffTime: watchedDelivery.cutoffTime,
+        workingDays: watchedDelivery.workingDays,
+        holidays: watchedDelivery.holidays,
+        handlingDaysInStock: {
+          min: watchedDelivery.handlingDaysMin,
+          max: watchedDelivery.handlingDaysMax,
+        },
+        defaultSupplierLeadTime: {
+          min: watchedDelivery.defaultLeadMin,
+          max: watchedDelivery.defaultLeadMax,
+        },
+        pickupReadyDays: {
+          min: watchedDelivery.pickupReadyMin,
+          max: watchedDelivery.pickupReadyMax,
+        },
+        allowOnOrderPurchases: watchedDelivery.allowOnOrderPurchases,
+        splitShipments: watchedDelivery.splitShipments,
+      }
+    : null;
+  const previewSettings =
+    settingsQuery.data && previewDelivery
+      ? { ...settingsQuery.data, delivery: previewDelivery }
+      : null;
+  const previewInStockEstimate =
+    previewSettings && previewDelivery
+      ? estimateDelivery(
+          { stock: 5, availabilityType: 'in_stock', pickupReady: true },
+          1,
+          'yerevan_courier',
+          '',
+          previewNow,
+          previewSettings,
+        )
+      : null;
+  const previewOnOrderEstimate =
+    previewSettings && previewDelivery
+      ? estimateDelivery(
+          {
+            stock: 0,
+            availabilityType: 'on_order',
+            leadTimeDays: previewDelivery.defaultSupplierLeadTime,
+          },
+          1,
+          'yerevan_courier',
+          '',
+          previewNow,
+          previewSettings,
+        )
+      : null;
+  const previewPickupEstimate =
+    previewSettings && previewDelivery
+      ? estimateDelivery(
+          { stock: 5, availabilityType: 'in_stock', pickupReady: true },
+          1,
+          'pickup',
+          '',
+          previewNow,
+          previewSettings,
+        )
+      : null;
+  const previewInStockLabel = useDeliveryRangeLabel(previewInStockEstimate);
+  const previewOnOrderLabel = useDeliveryRangeLabel(previewOnOrderEstimate);
+  const previewPickupLabel = useDeliveryRangeLabel(previewPickupEstimate);
+  const deliveryErrors = errors.delivery;
+
+  const toggleWorkingDay = (day: number) => {
+    const next = workingDayList.includes(day)
+      ? workingDayList.filter((d) => d !== day)
+      : [...workingDayList, day].sort((a, b) => a - b);
+    setValue('delivery.workingDays', next, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const addHoliday = () => {
+    const value = holidayInput.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      toast.error(t('delivery.admin.holidayInvalid'));
+      return;
+    }
+    if (holidayList.includes(value)) {
+      setHolidayInput('');
+      return;
+    }
+    setValue('delivery.holidays', [...holidayList, value].sort(), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setHolidayInput('');
+  };
+
+  const removeHoliday = (day: string) => {
+    setValue(
+      'delivery.holidays',
+      holidayList.filter((d) => d !== day),
+      { shouldDirty: true, shouldValidate: true },
+    );
+  };
+
   useEffect(() => {
     if (settingsQuery.data) {
       const s = settingsQuery.data;
@@ -123,6 +311,50 @@ export function SettingsPage() {
           telegram: s.socialLinks.telegram ?? '',
         },
         defaultMarkupPercent: s.defaultMarkupPercent ?? 50,
+        delivery: (() => {
+          const deliveryDefaults = s.delivery ?? getDefaultDeliverySettings();
+          const methods = s.shippingMethods ?? DEFAULT_SHIPPING_METHODS;
+          const yerevanWindow =
+            methods.find((m) => m.id === 'yerevan_courier')?.transitDays ?? {
+              min: 0,
+              max: 1,
+            };
+          const regionsWindow =
+            methods.find((m) => m.id === 'regions_courier')?.transitDays ?? {
+              min: 1,
+              max: 3,
+            };
+          const regionsMethod = methods.find((m) => m.id === 'regions_courier');
+          const pickupWindow =
+            methods.find((m) => m.id === 'pickup')?.pickupReadyDays ??
+            deliveryDefaults.pickupReadyDays;
+          return {
+            cutoffTime: deliveryDefaults.cutoffTime,
+            workingDays: deliveryDefaults.workingDays,
+            holidays: deliveryDefaults.holidays,
+            handlingDaysMin: deliveryDefaults.handlingDaysInStock.min,
+            handlingDaysMax: deliveryDefaults.handlingDaysInStock.max,
+            defaultLeadMin: deliveryDefaults.defaultSupplierLeadTime.min,
+            defaultLeadMax: deliveryDefaults.defaultSupplierLeadTime.max,
+            pickupReadyMin: pickupWindow.min,
+            pickupReadyMax: pickupWindow.max,
+            yerevanTransitMin: yerevanWindow.min,
+            yerevanTransitMax: yerevanWindow.max,
+            regionsTransitMin: regionsWindow.min,
+            regionsTransitMax: regionsWindow.max,
+            allowOnOrderPurchases: deliveryDefaults.allowOnOrderPurchases,
+            splitShipments: deliveryDefaults.splitShipments,
+            regionTransit: s.regions.map((region) => {
+              const override = regionsMethod?.regionTransitDays?.[region.id];
+              return {
+                regionId: region.id,
+                enabled: Boolean(override),
+                min: override?.min ?? regionsWindow.min,
+                max: override?.max ?? regionsWindow.max,
+              };
+            }),
+          };
+        })(),
         communication: {
           telegram: {
             enabled: s.communication?.telegram?.enabled ?? true,
@@ -160,10 +392,72 @@ export function SettingsPage() {
   const saving = isSubmitting || updateMutation.isPending;
 
   const onSubmit = async (values: SettingsFormValues) => {
+    const formDelivery = values.delivery;
+    const delivery: DeliverySettings | undefined = formDelivery
+      ? {
+          timezone: 'Asia/Yerevan',
+          cutoffTime: formDelivery.cutoffTime,
+          workingDays: formDelivery.workingDays,
+          holidays: formDelivery.holidays,
+          handlingDaysInStock: {
+            min: formDelivery.handlingDaysMin,
+            max: formDelivery.handlingDaysMax,
+          },
+          defaultSupplierLeadTime: {
+            min: formDelivery.defaultLeadMin,
+            max: formDelivery.defaultLeadMax,
+          },
+          pickupReadyDays: {
+            min: formDelivery.pickupReadyMin,
+            max: formDelivery.pickupReadyMax,
+          },
+          allowOnOrderPurchases: formDelivery.allowOnOrderPurchases,
+          splitShipments: formDelivery.splitShipments,
+        }
+      : undefined;
+    const shippingMethods = (values.shippingMethods ?? []).map((method) => {
+      if (!formDelivery) return method;
+      if (method.id === 'yerevan_courier') {
+        return {
+          ...method,
+          transitDays: {
+            min: formDelivery.yerevanTransitMin,
+            max: formDelivery.yerevanTransitMax,
+          },
+          cutoffTime: formDelivery.cutoffTime,
+        };
+      }
+      if (method.id === 'regions_courier') {
+        return {
+          ...method,
+          transitDays: {
+            min: formDelivery.regionsTransitMin,
+            max: formDelivery.regionsTransitMax,
+          },
+          regionTransitDays: Object.fromEntries(
+            (formDelivery.regionTransit ?? [])
+              .filter((row) => row.enabled)
+              .map((row) => [row.regionId, { min: row.min, max: row.max }]),
+          ),
+        };
+      }
+      if (method.id === 'pickup') {
+        return {
+          ...method,
+          pickupReadyDays: {
+            min: formDelivery.pickupReadyMin,
+            max: formDelivery.pickupReadyMax,
+          },
+        };
+      }
+      return method;
+    });
     try {
       setSavedBypass(true);
       await updateMutation.mutateAsync({
         ...values,
+        shippingMethods,
+        delivery,
         socialLinks: {
           instagram: values.socialLinks.instagram || undefined,
           facebook: values.socialLinks.facebook || undefined,
@@ -413,6 +707,374 @@ export function SettingsPage() {
               </div>
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+        <CardHeader className="border-b border-border-subtle pb-4">
+          <CardTitle className="flex items-center gap-2 font-heading text-lg font-bold tracking-tight text-ink">
+            <Truck className="size-4 text-emerald-700" aria-hidden="true" />
+            {t('delivery.admin.settingsTitle')}
+          </CardTitle>
+          <p className="mt-1 text-small text-ink-muted">
+            {t('delivery.admin.settingsSubtitle')}
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-5 pt-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <FieldWrapper
+              htmlFor="delivery-cutoff"
+              label={t('delivery.admin.cutoffTime', { timezone: 'Asia/Yerevan' })}
+              error={
+                deliveryErrors?.cutoffTime?.message
+                  ? t(String(deliveryErrors.cutoffTime.message))
+                  : undefined
+              }
+            >
+              <Input
+                id="delivery-cutoff"
+                type="time"
+                {...register('delivery.cutoffTime')}
+                className="w-full font-mono sm:w-40"
+              />
+            </FieldWrapper>
+            <div className="space-y-2">
+              <Label>{t('delivery.admin.workingDays')}</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAY_ORDER.map(({ day, key }) => {
+                  const active = workingDayList.includes(day);
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleWorkingDay(day)}
+                      className={cn(
+                        'h-10 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                        active
+                          ? 'border-emerald-700 bg-emerald-50 text-emerald-800'
+                          : 'border-border-subtle bg-surface text-ink-muted hover:text-ink',
+                      )}
+                    >
+                      {t(`delivery.admin.weekdays.${key}`)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="delivery-holiday-input">
+              {t('delivery.admin.holidays')}
+            </Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id="delivery-holiday-input"
+                type="date"
+                value={holidayInput}
+                onChange={(e) => setHolidayInput(e.target.value)}
+                className="w-full font-mono sm:w-44"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={addHoliday}
+                disabled={!holidayInput}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                <span>{t('delivery.admin.holidayAdd')}</span>
+              </Button>
+            </div>
+            {holidayList.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {holidayList.map((day) => (
+                  <span
+                    key={day}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-3 text-caption font-semibold text-ink tabular-nums"
+                  >
+                    {day}
+                    <button
+                      type="button"
+                      onClick={() => removeHoliday(day)}
+                      aria-label={`${t('delivery.admin.holidayRemove')} ${day}`}
+                      className="text-ink-muted transition-colors hover:text-lumex-error-text"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-caption text-ink-muted">
+                {t('delivery.admin.holidaysHint')}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <RangeField
+              idPrefix="delivery-handling"
+              label={t('delivery.admin.handlingInStock')}
+              minField={
+                <Input
+                  id="delivery-handling-min"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.handlingDaysMin', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+              maxField={
+                <Input
+                  id="delivery-handling-max"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.handlingDaysMax', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+            />
+            <RangeField
+              idPrefix="delivery-lead"
+              label={t('delivery.admin.defaultLead')}
+              minField={
+                <Input
+                  id="delivery-lead-min"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.defaultLeadMin', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+              maxField={
+                <Input
+                  id="delivery-lead-max"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.defaultLeadMax', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+            />
+            <RangeField
+              idPrefix="delivery-pickup"
+              label={t('delivery.admin.pickupReadyDays')}
+              minField={
+                <Input
+                  id="delivery-pickup-min"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.pickupReadyMin', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+              maxField={
+                <Input
+                  id="delivery-pickup-max"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.pickupReadyMax', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+            />
+            <RangeField
+              idPrefix="delivery-yerevan"
+              label={t('delivery.admin.transitYerevan')}
+              minField={
+                <Input
+                  id="delivery-yerevan-min"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.yerevanTransitMin', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+              maxField={
+                <Input
+                  id="delivery-yerevan-max"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.yerevanTransitMax', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+            />
+            <RangeField
+              idPrefix="delivery-regions"
+              label={t('delivery.admin.transitRegions')}
+              minField={
+                <Input
+                  id="delivery-regions-min"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.regionsTransitMin', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+              maxField={
+                <Input
+                  id="delivery-regions-max"
+                  type="number"
+                  min={0}
+                  max={365}
+                  {...register('delivery.regionsTransitMax', { valueAsNumber: true })}
+                  className="font-mono"
+                />
+              }
+            />
+          </div>
+          {Boolean(
+            deliveryErrors?.handlingDaysMin ||
+              deliveryErrors?.handlingDaysMax ||
+              deliveryErrors?.defaultLeadMin ||
+              deliveryErrors?.defaultLeadMax ||
+              deliveryErrors?.pickupReadyMin ||
+              deliveryErrors?.pickupReadyMax ||
+              deliveryErrors?.yerevanTransitMin ||
+              deliveryErrors?.yerevanTransitMax ||
+              deliveryErrors?.regionsTransitMin ||
+              deliveryErrors?.regionsTransitMax,
+          ) && (
+            <p className="text-small text-status-danger" role="alert">
+              {t('delivery.admin.rangeInvalid')}
+            </p>
+          )}
+
+          {regionTransitFields.length > 0 && (
+            <div className="space-y-2">
+              <Label>{t('delivery.admin.regionTransitTitle')}</Label>
+              <div className="space-y-2">
+                {regionTransitFields.map((row, index) => {
+                  const regionName = regionsWatched.find(
+                    (r) => r.id === row.regionId,
+                  )?.name;
+                  return (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-1 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/40 p-2.5 sm:grid-cols-[1fr_auto_auto]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          id={`region-transit-${row.id}`}
+                          checked={Boolean(
+                            watch(`delivery.regionTransit.${index}.enabled`),
+                          )}
+                          onCheckedChange={(val) =>
+                            setValue(
+                              `delivery.regionTransit.${index}.enabled`,
+                              Boolean(val),
+                              { shouldDirty: true },
+                            )
+                          }
+                        />
+                        <Label
+                          htmlFor={`region-transit-${row.id}`}
+                          className="cursor-pointer text-small"
+                        >
+                          {regionName
+                            ? getLocalized(regionName, lang)
+                            : row.regionId}
+                        </Label>
+                      </div>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={365}
+                        aria-label={`${t('delivery.admin.minLabel')} ${
+                          regionName ? getLocalized(regionName, lang) : row.regionId
+                        }`}
+                        {...register(`delivery.regionTransit.${index}.min`, {
+                          valueAsNumber: true,
+                        })}
+                        className="font-mono sm:w-24"
+                      />
+                      <Input
+                        type="number"
+                        min={0}
+                        max={365}
+                        aria-label={`${t('delivery.admin.maxLabel')} ${
+                          regionName ? getLocalized(regionName, lang) : row.regionId
+                        }`}
+                        {...register(`delivery.regionTransit.${index}.max`, {
+                          valueAsNumber: true,
+                        })}
+                        className="font-mono sm:w-24"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+              <Label htmlFor="delivery-allow-on-order" className="cursor-pointer">
+                {t('delivery.admin.allowOnOrder')}
+              </Label>
+              <Switch
+                id="delivery-allow-on-order"
+                checked={Boolean(watchedDelivery?.allowOnOrderPurchases)}
+                onCheckedChange={(val) =>
+                  setValue('delivery.allowOnOrderPurchases', Boolean(val), {
+                    shouldDirty: true,
+                  })
+                }
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+              <Label htmlFor="delivery-split-shipments" className="cursor-pointer">
+                {t('delivery.admin.splitShipments')}
+              </Label>
+              <Switch
+                id="delivery-split-shipments"
+                checked={Boolean(watchedDelivery?.splitShipments)}
+                onCheckedChange={(val) =>
+                  setValue('delivery.splitShipments', Boolean(val), {
+                    shouldDirty: true,
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3.5">
+            <p className="text-small font-semibold text-ink">
+              {t('delivery.admin.previewTitle')}
+            </p>
+            <dl className="space-y-1 text-small">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-ink-muted">{t('delivery.admin.previewInStock')}</dt>
+                <dd className="font-semibold text-ink tabular-nums">
+                  {previewInStockLabel || '—'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-ink-muted">{t('delivery.admin.previewOnOrder')}</dt>
+                <dd className="font-semibold text-ink tabular-nums">
+                  {previewOnOrderLabel || '—'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-ink-muted">{t('delivery.method.pickup')}</dt>
+                <dd className="font-semibold text-ink tabular-nums">
+                  {previewPickupLabel || '—'}
+                </dd>
+              </div>
+            </dl>
+          </div>
         </CardContent>
       </Card>
 

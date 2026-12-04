@@ -43,17 +43,45 @@ type OrderTimelineProps = {
   status: OrderStatus;
   note?: string;
   history?: OrderStatusHistoryEntry[];
+  /** Frozen promised window, formatted for the current language. */
+  promisedLabel?: string;
+  /** True when an admin moved the promise after placement. */
+  promisedAdjusted?: boolean;
 };
 
-export function OrderTimeline({ status, note, history }: OrderTimelineProps) {
+export function OrderTimeline({
+  status,
+  note,
+  history,
+  promisedLabel,
+  promisedAdjusted = false,
+}: OrderTimelineProps) {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const prefersReduced = useLumexReducedMotion();
+
+  const deliveryCard = promisedLabel ? (
+    <div
+      data-testid="order-timeline-delivery"
+      className="flex items-start gap-3 rounded-card border border-border-subtle bg-surface-muted/70 p-4"
+    >
+      <Truck className="mt-0.5 size-5 shrink-0 text-emerald-700" strokeWidth={1.75} />
+      <div className="min-w-0 space-y-0.5">
+        <p className="text-caption font-semibold uppercase tracking-wider text-ink-muted">
+          {t(promisedAdjusted ? 'delivery.order.promisedAdjusted' : 'delivery.order.promisedTitle')}
+        </p>
+        <p className="text-small font-semibold text-ink">
+          {t('delivery.order.deliveryEntry', { range: promisedLabel })}
+        </p>
+      </div>
+    </div>
+  ) : null;
 
   if (status === 'cancelled' || status === 'returned') {
     const isReturned = status === 'returned';
     return (
       <div className="space-y-3">
+        {deliveryCard}
         <div
           className={cn(
             'flex items-center gap-3 rounded-card border p-4',
@@ -86,6 +114,7 @@ export function OrderTimeline({ status, note, history }: OrderTimelineProps) {
 
   return (
     <div className="space-y-4">
+      {deliveryCard}
       <div className="relative py-4">
         <div className="absolute top-1/2 right-8 left-8 hidden h-[2px] -translate-y-1/2 rounded-full bg-border-subtle sm:block" />
         <div
@@ -158,20 +187,30 @@ function OrderHistoryList({
         {t('accountExtra.statusTimelineTitle')}
       </p>
       <ul className="space-y-1.5 text-caption text-ink">
-        {history.map((entry, idx) => (
-          <li
-            key={`${entry.status}-${entry.changedAt}-${idx}`}
-            className="flex flex-wrap items-center justify-between gap-2"
-          >
-            <span className="font-medium">
-              {t(`order.status.${entry.status}`)}
-              {entry.changedBy ? ` — ${entry.changedBy}` : ''}
-            </span>
-            <span className="text-ink-muted tabular-nums">
-              {formatDateTime(entry.changedAt, lang)}
-            </span>
-          </li>
-        ))}
+        {history.map((entry, idx) => {
+          const isDelivery = entry.kind === 'delivery';
+          return (
+            <li
+              key={`${entry.kind ?? 'status'}-${entry.status}-${entry.changedAt}-${idx}`}
+              className="flex flex-wrap items-center justify-between gap-2"
+            >
+              <span className={cn('font-medium', isDelivery && 'inline-flex items-center gap-1.5')}>
+                {isDelivery && <Truck className="size-3.5 shrink-0 text-emerald-700" aria-hidden="true" />}
+                <span>
+                  {isDelivery
+                    ? entry.note
+                      ? t('delivery.order.adjustedEntry', { range: entry.note })
+                      : t('delivery.order.promisedTitle')
+                    : t(`order.status.${entry.status}`)}
+                  {!isDelivery && entry.changedBy ? ` — ${entry.changedBy}` : ''}
+                </span>
+              </span>
+              <span className="text-ink-muted tabular-nums">
+                {formatDateTime(entry.changedAt, lang)}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

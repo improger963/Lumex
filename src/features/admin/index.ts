@@ -44,6 +44,7 @@ export {
   useAdminOrder,
   useAdminUpdateOrderStatus,
   useAdminUpdateOrderNote,
+  useAdminAdjustOrderPromise,
   useAdminCancelOrder,
   useAdminBulkUpdateOrderStatus,
   useAdminUpdateOrderPaymentStatus,

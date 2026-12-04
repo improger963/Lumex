@@ -6,6 +6,7 @@ import { Money } from '../../components/common/Money';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { usePromisedLabel } from '../../hooks/useDelivery';
 import { PAYMENT_METHODS, PAYMENT_STATUSES, REGIONS, SHIPPING_METHODS } from '../../lib/constants';
 import { computeIncludedVat } from '../../lib/pricing';
 import { usePageSeo } from '../../lib/seo';
@@ -30,6 +31,17 @@ export function InvoicePage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+
+  // Frozen at placement, so later setting changes never rewrite this invoice.
+  const promisedLabel = usePromisedLabel(
+    order?.promisedMinDate && order?.promisedMaxDate
+      ? {
+          minDate: order.promisedMinDate,
+          maxDate: order.promisedMaxDate,
+          mode: order.promisedMode,
+        }
+      : null,
+  );
 
   usePageSeo({
     title: orderId ? `${t('checkoutExtra.invoiceTitle')} — ${orderId}` : 'LUMEX',
@@ -199,6 +211,14 @@ export function InvoicePage() {
             </p>
             {order.shipping.notes && (
               <p className="text-caption text-ink-muted">{order.shipping.notes}</p>
+            )}
+            {promisedLabel && (
+              <p
+                data-testid="invoice-promised-delivery"
+                className="pt-1 font-semibold text-ink"
+              >
+                {t('delivery.order.promisedTitle')}: {promisedLabel}
+              </p>
             )}
           </div>
 

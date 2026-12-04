@@ -1,22 +1,9 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { resolveExecutablePath } from './lib/resolve-browser.mjs';
 
 const BASE_URL = 'http://127.0.0.1:4179';
-const EXECUTABLE_PATHS = [
-  process.env.PLAYWRIGHT_EXECUTABLE_PATH,
-  '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
-  '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell',
-].filter(Boolean);
-
-function resolveExecutablePath() {
-  for (const candidate of EXECUTABLE_PATHS) {
-    if (candidate && fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return undefined;
-}
 
 async function waitForServer(url, timeoutMs = 20000) {
   const started = Date.now();

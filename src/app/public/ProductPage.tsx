@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Star,
-  Truck,
+  Store,
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -29,6 +29,7 @@ import { PriceBlock } from '../../components/common/PriceBlock';
 import { QuantityStepper } from '../../components/common/QuantityStepper';
 import { StockBadge } from '../../components/common/StockBadge';
 import { MessengerLinks } from '../../components/communication/MessengerLinks';
+import { ProductDeliveryBlock } from '../../components/delivery/ProductDeliveryBlock';
 import { ProductGallery } from '../../components/product/ProductGallery';
 import { ProductGrid } from '../../components/product/ProductGrid';
 import { QuickOrderModal } from '../../components/product/QuickOrderModal';
@@ -48,7 +49,15 @@ import {
   useWishlist,
 } from '../../hooks/useCommerce';
 import { useProduct, useRelatedProducts } from '../../hooks/useProduct';
+import {
+  useDeliveryRangeLabel,
+  useProductDeliveryEstimate,
+} from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import {
+  resolveDeliverySettings,
+  resolveShippingMethodConfig,
+} from '../../lib/delivery';
 import {
   getWebPushPermission,
   requestWebPushPermission,
@@ -129,6 +138,8 @@ export function ProductPage() {
   const { data: settings } = useStoreSettings();
 
   const product = productQuery.data;
+  const deliveryEstimate = useProductDeliveryEstimate(product, Math.max(1, qty));
+  const deliveryRangeLabel = useDeliveryRangeLabel(deliveryEstimate);
   const relatedQuery = useRelatedProducts(product?.id ?? '', 4);
   const reviewsQuery = useProductReviews(product?.id ?? '');
   const createReviewMutation = useCreateProductReview(product?.id ?? '');
@@ -259,6 +270,40 @@ export function ProductPage() {
 
   const jsonLd = useMemo(() => {
     if (!product || !canonical) return undefined;
+    const deliverySettings = resolveDeliverySettings(settings);
+    const yerevanMethod = resolveShippingMethodConfig('yerevan_courier', settings);
+    const handlingMin = Math.max(
+      0,
+      Math.round(product.handlingDays ?? deliverySettings.handlingDaysInStock.min),
+    );
+    const handlingMax = Math.max(
+      handlingMin,
+      Math.round(
+        product.handlingDays ??
+          Math.max(
+            deliverySettings.handlingDaysInStock.min,
+            deliverySettings.handlingDaysInStock.max,
+          ),
+      ),
+    );
+    const schemaShipping = {
+      handlingMinDays: handlingMin,
+      handlingMaxDays: handlingMax,
+      transitMinDays: Math.max(0, Math.round(yerevanMethod.transitDays?.min ?? 0)),
+      transitMaxDays: Math.max(0, Math.round(yerevanMethod.transitDays?.max ?? 1)),
+    };
+    const schemaAvailability = !deliveryEstimate
+      ? product.stock > 0
+        ? 'InStock'
+        : 'OutOfStock'
+      : deliveryEstimate.mode === 'discontinued'
+        ? 'Discontinued'
+        : !deliveryEstimate.available
+          ? 'OutOfStock'
+          : deliveryEstimate.mode === 'on_order' ||
+              deliveryEstimate.mode === 'out_of_stock'
+            ? 'PreOrder'
+            : 'InStock';
     const breadcrumbItems = [
       { name: t('common.breadcrumbHome'), url: `${origin}/` },
       { name: t('nav.catalog'), url: `${origin}/catalog` },
@@ -282,6 +327,8 @@ export function ProductPage() {
         price: product.price,
         priceCurrency: 'AMD',
         inStock: product.stock > 0,
+        availability: schemaAvailability,
+        shippingDetails: schemaShipping,
         url: canonical,
         ratingValue: product.ratingAvg,
         reviewCount: product.reviewCount,
@@ -298,6 +345,8 @@ export function ProductPage() {
     lang,
     origin,
     t,
+    deliveryEstimate,
+    settings,
   ]);
 
   usePageSeo({
@@ -382,7 +431,13 @@ export function ProductPage() {
   }
 
   const maxStock = Math.max(1, availableStock);
-  const isOutOfStock = availableStock <= 0;
+  // Backorders: an on-order item stays buyable while the store allows it, even
+  // with zero stock on hand. The estimate is the single source of that truth.
+  const purchasable = deliveryEstimate
+    ? deliveryEstimate.available
+    : availableStock > 0;
+  const isOutOfStock = !purchasable;
+  const needsBackInStock = availableStock <= 0;
   const resolvedPricing = resolveProductPricing(product);
   const delta = selectedVariant?.priceDelta ?? 0;
   const unitPrice = Math.max(10, resolvedPricing.price + delta);
@@ -403,15 +458,8 @@ export function ProductPage() {
   const reviewCount = product.reviewCount ?? reviews.length;
   const ratingAvg = product.ratingAvg ?? 0;
 
-  const yerevanShipping = settings?.shippingMethods?.find(
-    (m) => m.id === 'yerevan_courier',
-  );
-  const deliveryEtaText = yerevanShipping
-    ? getLocalized(yerevanShipping.eta, lang)
-    : t('product.deliveryLine');
-
   const handleAddToCart = () => {
-    if (isOutOfStock) return;
+    if (!purchasable) return;
     addToCart(product.id, qty, {
       variantId: selectedVariant?.id,
       expectedPrice: unitPrice,
@@ -678,7 +726,7 @@ export function ProductPage() {
               </div>
 
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
-              {isOutOfStock ? (
+              {needsBackInStock ? (
                 <div className="space-y-3 rounded-card border border-border-subtle bg-surface-muted p-4">
                   <div className="flex items-start gap-2.5">
                     <Bell className="mt-0.5 size-4 shrink-0 text-emerald-700" />
@@ -761,6 +809,22 @@ export function ProductPage() {
                         {t('productExtra.notifyMeSubmit')}
                       </Button>
                     </form>
+                  )}
+                  {purchasable && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="w-full"
+                      data-testid="order-anyway-btn"
+                      onClick={handleAddToCart}
+                    >
+                      <Store className="size-4" aria-hidden="true" />
+                      <span>
+                        {t('delivery.product.orderAnyway', {
+                          range: deliveryRangeLabel,
+                        })}
+                      </span>
+                    </Button>
                   )}
                 </div>
               ) : (
@@ -875,10 +939,7 @@ export function ProductPage() {
                 </div>
               )}
 
-              <div className="flex items-center gap-2.5 rounded-control border border-border-subtle bg-surface-muted px-3.5 py-3 text-small text-ink-muted">
-                <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>{deliveryEtaText}</span>
-              </div>
+              <ProductDeliveryBlock product={product} quantity={qty} />
             </div>
           </div>
         </div>

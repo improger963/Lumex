@@ -23,6 +23,7 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  Truck,
   Users,
   Wand2,
 } from 'lucide-react';
@@ -98,6 +99,12 @@ function localInputToIso(val?: string): string | undefined {
   return d.toISOString();
 }
 
+function optionalIntInput(value: unknown): number | undefined {
+  if (value === '' || value === null || value === undefined) return undefined;
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.round(num) : undefined;
+}
+
 const EMPTY_DEFAULTS: ProductFormValues = {
   slug: '',
   name: { hy: '', ru: '' },
@@ -119,6 +126,10 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   variants: [],
   sku: '',
   active: true,
+  availabilityType: 'in_stock',
+  leadTimeDays: { min: undefined, max: undefined },
+  handlingDays: undefined,
+  pickupReady: true,
   seo: {
     title: { hy: '', ru: '' },
     description: { hy: '', ru: '' },
@@ -234,6 +245,14 @@ export function ProductFormPage() {
         variants: p.variants ?? [],
         sku: p.sku,
         active: p.active,
+        availabilityType:
+          p.availabilityType ?? (p.stock > 0 ? 'in_stock' : 'on_order'),
+        leadTimeDays: {
+          min: p.leadTimeDays?.min,
+          max: p.leadTimeDays?.max,
+        },
+        handlingDays: p.handlingDays,
+        pickupReady: p.pickupReady ?? true,
         seo: {
           title: p.seo?.title ?? { hy: '', ru: '' },
           description: p.seo?.description ?? { hy: '', ru: '' },
@@ -491,6 +510,17 @@ export function ProductFormPage() {
           }
         : undefined;
 
+    const leadMin = values.leadTimeDays?.min;
+    const leadMax = values.leadTimeDays?.max;
+    const leadTimePayload =
+      typeof leadMin === 'number' && typeof leadMax === 'number'
+        ? { min: leadMin, max: leadMax }
+        : undefined;
+    const handlingDaysPayload =
+      typeof values.handlingDays === 'number' && Number.isFinite(values.handlingDays)
+        ? values.handlingDays
+        : undefined;
+
     const payload: ProductPayload & { expectedVersion?: number } = {
       slug: values.slug,
       name: values.name,
@@ -527,6 +557,11 @@ export function ProductFormPage() {
           : undefined,
       sku: values.sku,
       active: values.active,
+      availabilityType:
+        values.availabilityType ?? (values.stock > 0 ? 'in_stock' : 'on_order'),
+      leadTimeDays: leadTimePayload,
+      handlingDays: handlingDaysPayload,
+      pickupReady: values.pickupReady ?? true,
       seo: cleanSeo,
       expectedVersion:
         isEdit && !bypassVersion && productQuery.data?.version !== undefined
@@ -1584,6 +1619,119 @@ export function ProductFormPage() {
                       setValue('active', Boolean(val), { shouldDirty: true })
                     }
                   />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Truck className="h-4 w-4 text-emerald-700" aria-hidden />
+                  {t('delivery.admin.sectionTitle')}
+                </CardTitle>
+                <p className="text-small text-ink-muted">
+                  {t('delivery.admin.sectionSubtitle')}
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <FieldWrapper
+                    htmlFor="product-availability"
+                    label={t('delivery.admin.availabilityType')}
+                  >
+                    <select
+                      id="product-availability"
+                      {...register('availabilityType')}
+                      className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    >
+                      <option value="in_stock">
+                        {t('delivery.admin.availabilityInStock')}
+                      </option>
+                      <option value="on_order">
+                        {t('delivery.admin.availabilityOnOrder')}
+                      </option>
+                      <option value="out_of_stock">
+                        {t('delivery.admin.availabilityOutOfStock')}
+                      </option>
+                      <option value="discontinued">
+                        {t('delivery.admin.availabilityDiscontinued')}
+                      </option>
+                    </select>
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    htmlFor="product-pickup-ready"
+                    label={t('delivery.admin.pickupReady')}
+                    hint={t('delivery.admin.pickupReadyHint')}
+                  >
+                    <Switch
+                      id="product-pickup-ready"
+                      checked={Boolean(watch('pickupReady'))}
+                      onCheckedChange={(val) =>
+                        setValue('pickupReady', Boolean(val), { shouldDirty: true })
+                      }
+                    />
+                  </FieldWrapper>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <FieldWrapper
+                    htmlFor="product-lead-min"
+                    label={t('delivery.admin.leadMin')}
+                    error={
+                      errors.leadTimeDays?.min?.message
+                        ? t(errors.leadTimeDays.min.message)
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="product-lead-min"
+                      type="number"
+                      min={0}
+                      max={365}
+                      {...register('leadTimeDays.min', { setValueAs: optionalIntInput })}
+                      className="font-mono"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    htmlFor="product-lead-max"
+                    label={t('delivery.admin.leadMax')}
+                    error={
+                      errors.leadTimeDays?.max?.message
+                        ? t(errors.leadTimeDays.max.message)
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="product-lead-max"
+                      type="number"
+                      min={0}
+                      max={365}
+                      {...register('leadTimeDays.max', { setValueAs: optionalIntInput })}
+                      className="font-mono"
+                    />
+                  </FieldWrapper>
+
+                  <FieldWrapper
+                    htmlFor="product-handling-days"
+                    label={t('delivery.admin.handlingOverride')}
+                    hint={t('delivery.admin.handlingOverrideHint')}
+                    error={
+                      errors.handlingDays?.message
+                        ? t(errors.handlingDays.message)
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id="product-handling-days"
+                      type="number"
+                      min={0}
+                      max={60}
+                      {...register('handlingDays', { setValueAs: optionalIntInput })}
+                      className="font-mono"
+                    />
+                  </FieldWrapper>
                 </div>
               </CardContent>
             </Card>

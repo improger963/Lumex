@@ -22,6 +22,7 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Truck,
   Upload,
   X,
 } from 'lucide-react';
@@ -87,6 +88,7 @@ import type {
   AdminProductSort,
   CsvImportValidationResult,
   Locale,
+  ProductAvailabilityType,
   ProductPayload,
 } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -206,6 +208,10 @@ export function ProductsListPage() {
   const [bulkDiscountOpen, setBulkDiscountOpen] = useState(false);
   const [bulkDiscountType, setBulkDiscountType] = useState<'percent' | 'fixed' | 'none'>('percent');
   const [bulkDiscountValue, setBulkDiscountValue] = useState('15');
+  const [bulkDeliveryOpen, setBulkDeliveryOpen] = useState(false);
+  const [bulkAvailability, setBulkAvailability] = useState<ProductAvailabilityType | ''>('');
+  const [bulkLeadMin, setBulkLeadMin] = useState('');
+  const [bulkLeadMax, setBulkLeadMax] = useState('');
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
   const [csvValidationResult, setCsvValidationResult] =
@@ -553,6 +559,42 @@ export function ProductsListPage() {
     }
   };
 
+  const handleBulkDeliverySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.length === 0) return;
+    const patch: Parameters<typeof api.adminBulkUpdateProducts>[1] = {};
+    if (bulkAvailability) patch.availabilityType = bulkAvailability;
+    if (bulkLeadMin.trim() !== '' || bulkLeadMax.trim() !== '') {
+      const min = Number(bulkLeadMin);
+      const max = Number(bulkLeadMax);
+      if (
+        bulkLeadMin.trim() === '' ||
+        bulkLeadMax.trim() === '' ||
+        !Number.isInteger(min) ||
+        !Number.isInteger(max) ||
+        min < 0 ||
+        max > 365 ||
+        min > max
+      ) {
+        toast.error(t('delivery.admin.leadRangeInvalid'));
+        return;
+      }
+      patch.leadTimeDays = { min, max };
+    }
+    if (Object.keys(patch).length === 0) return;
+    try {
+      const updated = await bulkUpdateMutation.mutateAsync({
+        ids: selectedIds,
+        patch,
+      });
+      toast.success(t('adminExtra.bulkUpdateSuccess', { count: updated.length }));
+      setBulkDeliveryOpen(false);
+      setRowSelection({});
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
   const handleExportCsv = async () => {
     try {
       const firstPage = await api.adminGetProducts({
@@ -596,6 +638,11 @@ export function ProductsListPage() {
         'price',
         'stock',
         'active',
+        'availabilityType',
+        'leadMin',
+        'leadMax',
+        'handlingDays',
+        'pickupReady',
       ];
       const rows = all.map((p) => [
         escapeCell(p.internalCode),
@@ -610,6 +657,11 @@ export function ProductsListPage() {
         escapeCell(p.price),
         escapeCell(p.stock),
         escapeCell(p.active),
+        escapeCell(p.availabilityType ?? ''),
+        escapeCell(p.leadTimeDays?.min ?? ''),
+        escapeCell(p.leadTimeDays?.max ?? ''),
+        escapeCell(p.handlingDays ?? ''),
+        escapeCell(p.pickupReady ?? ''),
       ]);
       const csv = `\uFEFF${[headers.join(','), ...rows.map((r) => r.join(','))].join('\n')}`;
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -676,8 +728,8 @@ export function ProductsListPage() {
     const catId = categoriesQuery.data?.[0]?.id ?? 'cat-1';
     const brId = brandsQuery.data?.[0]?.id ?? 'brand-1';
     const sample = [
-      'sku,name_hy,name_ru,slug,cost,markupPercent,stock,categoryId,brandId,active',
-      `LMX-DEMO-1,Գայլիկոնիչ 20V,Шуруповёрт 20V,lmx-demo-drill-20v,35000,45,12,${catId},${brId},true`,
+      'sku,name_hy,name_ru,slug,cost,markupPercent,stock,categoryId,brandId,active,availabilityType,leadMin,leadMax,handlingDays,pickupReady',
+      `LMX-DEMO-1,Գայլիկոնիչ 20V,Шуруповёрт 20V,lmx-demo-drill-20v,35000,45,12,${catId},${brId},true,in_stock,,,1,true`,
     ].join('\n');
     const blob = new Blob([`\uFEFF${sample}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -1000,6 +1052,46 @@ export function ProductsListPage() {
         },
       },
       {
+        id: 'delivery',
+        header: t('delivery.filters.group'),
+        meta: { align: 'center' },
+        cell: ({ row }) => {
+          const p = row.original;
+          const availability =
+            p.availabilityType ?? (p.stock > 0 ? 'in_stock' : 'on_order');
+          const availabilityLabel =
+            availability === 'in_stock'
+              ? t('delivery.admin.availabilityInStock')
+              : availability === 'on_order'
+                ? t('delivery.admin.availabilityOnOrder')
+                : availability === 'out_of_stock'
+                  ? t('delivery.admin.availabilityOutOfStock')
+                  : t('delivery.admin.availabilityDiscontinued');
+          const variant =
+            availability === 'in_stock'
+              ? 'success'
+              : availability === 'on_order'
+                ? 'warning'
+                : 'secondary';
+          return (
+            <div className="flex flex-col items-center gap-0.5">
+              <Badge variant={variant}>{availabilityLabel}</Badge>
+              {p.leadTimeDays && availability !== 'in_stock' && (
+                <span className="font-sans text-caption text-ink-muted tabular-nums">
+                  {p.leadTimeDays.min}–{p.leadTimeDays.max}{' '}
+                  {t('delivery.admin.daysUnit')}
+                </span>
+              )}
+              {p.pickupReady === false && (
+                <span className="text-caption text-lumex-warning-text">
+                  {t('delivery.product.pickupUnavailable')}
+                </span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
         id: 'status',
         header: t('admin.products.columns.status'),
         meta: { align: 'center' },
@@ -1207,6 +1299,7 @@ export function ProductsListPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t('admin.products.searchPlaceholder')}
+                data-testid="admin-products-search"
                 className="h-10 pl-10"
               />
             </div>
@@ -1524,6 +1617,22 @@ export function ProductsListPage() {
               <Button
                 type="button"
                 size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setBulkAvailability('');
+                  setBulkLeadMin('');
+                  setBulkLeadMax('');
+                  setBulkDeliveryOpen(true);
+                }}
+                disabled={bulkUpdateMutation.isPending}
+                data-testid="admin-bulk-delivery"
+              >
+                <Truck className="size-3.5" aria-hidden="true" />
+                <span>{t('delivery.admin.bulkTitle')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 variant="default"
                 onClick={() => void handleBulkToggle(true)}
                 disabled={bulkToggleMutation.isPending}
@@ -1735,6 +1844,91 @@ export function ProductsListPage() {
                   {t('admin.common.cancel')}
                 </Button>
                 <Button type="submit" disabled={bulkUpdateMutation.isPending}>
+                  {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                  <span>{t('admin.common.apply')}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={bulkDeliveryOpen} onOpenChange={setBulkDeliveryOpen}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
+            <form onSubmit={handleBulkDeliverySubmit} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>{t('delivery.admin.bulkTitle')}</DialogTitle>
+              </DialogHeader>
+              <p className="text-caption text-ink-muted">
+                {t('delivery.admin.bulkSelected', { count: selectedIds.length })}
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="bulk-availability-select">
+                  {t('delivery.admin.bulkAvailability')}
+                </Label>
+                <select
+                  id="bulk-availability-select"
+                  value={bulkAvailability}
+                  onChange={(e) =>
+                    setBulkAvailability(e.target.value as ProductAvailabilityType | '')
+                  }
+                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                >
+                  <option value="">{t('delivery.admin.bulkUnchanged')}</option>
+                  <option value="in_stock">
+                    {t('delivery.admin.availabilityInStock')}
+                  </option>
+                  <option value="on_order">
+                    {t('delivery.admin.availabilityOnOrder')}
+                  </option>
+                  <option value="out_of_stock">
+                    {t('delivery.admin.availabilityOutOfStock')}
+                  </option>
+                  <option value="discontinued">
+                    {t('delivery.admin.availabilityDiscontinued')}
+                  </option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label>{t('delivery.admin.bulkLead')}</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={bulkLeadMin}
+                    onChange={(e) => setBulkLeadMin(e.target.value)}
+                    placeholder={t('delivery.admin.leadMin')}
+                    aria-label={t('delivery.admin.leadMin')}
+                    data-testid="admin-bulk-lead-min"
+                    className="font-mono"
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={bulkLeadMax}
+                    onChange={(e) => setBulkLeadMax(e.target.value)}
+                    placeholder={t('delivery.admin.leadMax')}
+                    aria-label={t('delivery.admin.leadMax')}
+                    data-testid="admin-bulk-lead-max"
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setBulkDeliveryOpen(false)}
+                  disabled={bulkUpdateMutation.isPending}
+                >
+                  {t('admin.common.cancel')}
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={bulkUpdateMutation.isPending}
+                  data-testid="admin-bulk-delivery-apply"
+                >
                   {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
                   <span>{t('admin.common.apply')}</span>
                 </Button>

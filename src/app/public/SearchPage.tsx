@@ -72,6 +72,12 @@ export function SearchPage() {
       pageSize: filters.pageSize,
       q: trimmedQuery,
       sort: effectiveSort,
+      deliverySpeed: filters.deliverySpeed,
+      deliveryRegion: filters.region,
+      pickupToday: filters.pickupToday || undefined,
+      freeShipping: filters.freeShipping || undefined,
+      onOrder: filters.onOrder || undefined,
+      inStock: filters.inStock || undefined,
     },
     hasQuery,
   );

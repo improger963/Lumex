@@ -50,6 +50,83 @@ export type PromoRulePayload = Omit<
   expectedVersion?: number;
 };
 
+export type ProductAvailabilityType =
+  | 'in_stock'
+  | 'on_order'
+  | 'out_of_stock'
+  | 'discontinued';
+
+/** Inclusive working-day range, e.g. { min: 2, max: 4 }. */
+export type DayRange = {
+  min: number;
+  max: number;
+};
+
+/** Delivery-speed filter bucket used by catalog, category and search pages. */
+export type DeliverySpeedFilter =
+  | 'today'
+  | 'tomorrow'
+  | 'upto3'
+  | 'upto7'
+  | 'any';
+
+export type DeliveryFilters = {
+  speed?: DeliverySpeedFilter;
+  inStockOnly?: boolean;
+  pickupToday?: boolean;
+  freeShipping?: boolean;
+  onOrder?: boolean;
+  region?: string;
+};
+
+/**
+ * Global delivery configuration. All day ranges are working-day counts inside
+ * the store timezone; holidays are `YYYY-MM-DD` keys in that same timezone.
+ */
+export type DeliverySettings = {
+  timezone: string; // e.g. 'Asia/Yerevan'
+  cutoffTime: string; // 'HH:mm' — orders after this count from the next working day
+  workingDays: number[]; // 0=Sun .. 6=Sat
+  holidays: string[]; // 'YYYY-MM-DD' in store timezone
+  handlingDaysInStock: DayRange;
+  defaultSupplierLeadTime: DayRange;
+  pickupReadyDays: DayRange;
+  allowOnOrderPurchases: boolean;
+  splitShipments: boolean;
+};
+
+export type DeliveryMode =
+  | 'in_stock'
+  | 'on_order'
+  | 'out_of_stock'
+  | 'pickup'
+  | 'discontinued';
+
+export type DeliveryBucket = 'today' | 'tomorrow' | 'upto3' | 'upto7' | 'later';
+
+/** Structural input accepted by the single delivery calculation. */
+export type DeliveryProductInput = {
+  stock: number;
+  availabilityType?: ProductAvailabilityType;
+  leadTimeDays?: DayRange;
+  handlingDays?: number;
+  pickupReady?: boolean;
+};
+
+/** Result of the single delivery calculation (see lib/delivery.ts). */
+export type DeliveryEstimate = {
+  minDate: string; // 'YYYY-MM-DD' in store timezone
+  maxDate: string; // 'YYYY-MM-DD' in store timezone
+  minDays: number; // calendar-day offset from `now` (0 = today)
+  maxDays: number;
+  mode: DeliveryMode;
+  methodId: ShippingMethod;
+  available: boolean;
+  cutoffPassed: boolean;
+  labelKey: string;
+  labelParams: Record<string, string | number>;
+};
+
 export type Product = {
   id: string;
   slug: string;
@@ -71,6 +148,12 @@ export type Product = {
   internalCode: number; // unique auto-increment code starting at 1000 — admin only, NEVER exposed publicly
   active: boolean;
   seo?: ProductSeo;
+  availabilityType?: ProductAvailabilityType;
+  /** Supplier lead time used when the item is on order. */
+  leadTimeDays?: DayRange;
+  /** Overrides the global in-stock handling time for this product. */
+  handlingDays?: number;
+  pickupReady?: boolean;
   ratingAvg?: number;
   reviewCount?: number;
   version?: number;
@@ -151,6 +234,8 @@ export type OrderStatusHistoryEntry = {
   changedBy?: string;
   changedByRole?: UserRole | 'system' | 'customer';
   note?: string;
+  /** 'delivery' entries record promised-date changes instead of status moves. */
+  kind?: 'status' | 'delivery';
 };
 
 export type Order = {
@@ -186,6 +271,14 @@ export type Order = {
   couponRejected?: boolean;
   status: OrderStatus;
   statusHistory: OrderStatusHistoryEntry[];
+  /** Delivery promise snapshot taken at placement — never rewritten later. */
+  promisedMinDate?: string;
+  promisedMaxDate?: string;
+  promisedMode?: DeliveryMode;
+  promisedMethod?: ShippingMethod;
+  promisedLabel?: LocalizedString;
+  promisedAdjustedAt?: string;
+  promisedAdjustmentReason?: string;
   createdAt: string;
   note?: string;
   version?: number;
@@ -276,6 +369,14 @@ export type ShippingMethodConfig = {
   cost: number;
   freeAbove?: number;
   eta: LocalizedString;
+  /** Transit working days after the parcel leaves the warehouse. */
+  transitDays?: DayRange;
+  /** Per-region transit override, keyed by `StoreSettingsRegion.id`. */
+  regionTransitDays?: Record<string, DayRange>;
+  /** Overrides the global pickup-ready range for this method. */
+  pickupReadyDays?: DayRange;
+  /** Overrides the global cutoff time for this method. */
+  cutoffTime?: string;
 };
 
 export type StoreSettingsRegion = {
@@ -331,6 +432,7 @@ export type StoreSettings = {
   };
   communication?: CommunicationChannelSettings;
   defaultMarkupPercent?: number;
+  delivery?: DeliverySettings;
   updatedAt: string;
   version?: number;
 };
@@ -451,7 +553,8 @@ export type ProductSort =
   | 'price_asc'
   | 'price_desc'
   | 'name'
-  | 'relevance';
+  | 'relevance'
+  | 'delivery_asc';
 
 export type AdminProductSort =
   | ProductSort
@@ -480,6 +583,13 @@ export type GetProductsParams = {
   status?: 'all' | 'active' | 'inactive';
   sort?: AdminProductSort;
   activeOnly?: boolean;
+  /** Delivery-speed filter (inclusive: `tomorrow` also matches same-day). */
+  deliverySpeed?: DeliverySpeedFilter;
+  /** Region used for the delivery calculation (defaults to Yerevan). */
+  deliveryRegion?: string;
+  pickupToday?: boolean;
+  freeShipping?: boolean;
+  onOrder?: boolean;
 };
 
 export type AdminDiscountsParams = {
@@ -558,6 +668,10 @@ export type AdminOrdersParams = {
   sort?: 'createdAt_desc' | 'createdAt_asc' | 'total_desc' | 'total_asc';
   page?: number;
   pageSize?: number;
+  /** Only orders whose promised window has already passed and is unresolved. */
+  lateOnly?: boolean;
+  /** Only orders at risk (promise ends within the next 2 days). */
+  atRiskOnly?: boolean;
 };
 
 export type AdminUsersParams = {
@@ -600,6 +714,8 @@ export type AdminStats = {
   };
   pendingReviews: number;
   pendingCallbacks: number;
+  /** Orders whose promised delivery date is in the past but still open. */
+  ordersAtRisk: number;
   unreadChats: number;
   queuedOutbox: number;
   failedOutbox: number;
@@ -690,6 +806,7 @@ export type NotificationTemplateKey =
   | 'order_delivered'
   | 'order_cancelled'
   | 'order_returned'
+  | 'order_delivery_updated'
   | 'payment_received'
   | 'payment_refunded'
   | 'back_in_stock'

@@ -98,7 +98,7 @@ describe('mockApi functional hardening', () => {
     expect(exact.minSubtotal).toBe(35000);
   });
 
-  it('migrates v7 seeded DBs to v8 in-place without clearing users, sessions, orders, or carts', async () => {
+  it('migrates legacy seeded DBs in-place without clearing users, sessions, orders, or carts', async () => {
     await ensureSeeded();
     const { token, user } = await loginAsAdmin();
 
@@ -117,7 +117,7 @@ describe('mockApi functional hardening', () => {
     expect(upgradedP1?.sku).toBe('LX-1001');
 
     const versionMeta = await db.get('meta', 'seedVersion');
-    expect(versionMeta?.value).toBe(10);
+    expect(versionMeta?.value).toBe(11);
 
     const nextOrderMeta = await db.get('meta', 'nextOrderNumber');
     expect(typeof nextOrderMeta?.value).toBe('number');

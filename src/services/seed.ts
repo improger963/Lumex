@@ -3,6 +3,7 @@ import {
   PAYMENT_METHODS,
   REGIONS,
 } from '../lib/constants';
+import { getDefaultDeliverySettings } from '../lib/delivery';
 import {
   computeDiscountedPrice,
   computeMarkupFromPrice,
@@ -25,6 +26,7 @@ import type {
   Order,
   OrderStatus,
   Product,
+  ProductAvailabilityType,
   ProductDiscount,
   ProductReview,
   ProductSpec,
@@ -86,6 +88,7 @@ export function buildDefaultStoreSettings(nowIso = new Date().toISOString()): St
       },
     },
     defaultMarkupPercent: 50,
+    delivery: getDefaultDeliverySettings(),
     updatedAt: nowIso,
   };
 }
@@ -210,6 +213,23 @@ export function buildDefaultNotificationTemplates(
       smsBody: {
         hy: 'LUMEX: Պատվեր {{orderId}} վերադարձված է։ {{trackingUrl}}',
         ru: 'LUMEX: Возврат по заказу {{orderId}} оформлен. {{trackingUrl}}',
+      },
+      updatedAt: nowIso,
+    },
+    {
+      key: 'order_delivery_updated',
+      eventGroup: 'orders',
+      emailSubject: {
+        hy: 'LUMEX — Առաքման ժամկետը թարմացվել է ({{orderId}})',
+        ru: 'LUMEX — Срок доставки по заказу {{orderId}} обновлён',
+      },
+      emailBody: {
+        hy: 'Բարև ձեզ, {{customerName}}։ Ձեր {{orderId}} պատվերի առաքման նոր ժամկետն է՝ {{promisedRange}}։ Պատճառ՝ {{reason}}։ Մանրամասներ՝ {{trackingUrl}}',
+        ru: 'Здравствуйте, {{customerName}}! Новый срок доставки по заказу {{orderId}}: {{promisedRange}}. Причина: {{reason}}. Подробнее: {{trackingUrl}}',
+      },
+      smsBody: {
+        hy: 'LUMEX: Պատվեր {{orderId}} — առաքում {{promisedRange}}։ {{trackingUrl}}',
+        ru: 'LUMEX: Заказ {{orderId}} — доставка {{promisedRange}}. {{trackingUrl}}',
       },
       updatedAt: nowIso,
     },
@@ -397,6 +417,10 @@ function buildSeedProducts(nowMs: number): Product[] {
     // ~20 out of stock, ~10 inactive
     const stock = i < 20 ? 0 : 2 + ((i * 7) % 49);
     const active = i >= 290 ? false : true;
+    const availabilityType: ProductAvailabilityType =
+      stock > 0 ? 'in_stock' : i % 7 === 0 ? 'out_of_stock' : 'on_order';
+    const leadTimeDays = stock > 0 ? undefined : { min: 4 + (i % 3), max: 7 + (i % 4) };
+    const pickupReady = i % 17 !== 0;
 
     const powerW = 550 + ((i * 150) % 1850);
     const weightKg = (1.2 + ((i * 7) % 45) / 10).toFixed(1);
@@ -479,6 +503,9 @@ function buildSeedProducts(nowMs: number): Product[] {
       sku: `LX-${1000 + num}`,
       internalCode: 0,
       active,
+      availabilityType,
+      ...(leadTimeDays ? { leadTimeDays } : {}),
+      pickupReady,
       createdAt,
     });
   }
@@ -843,7 +870,7 @@ function buildSeedReviews(
   return reviews;
 }
 
-const CURRENT_SEED_VERSION = 10;
+const CURRENT_SEED_VERSION = 11;
 
 let seedingPromise: Promise<void> | null = null;
 
@@ -935,11 +962,27 @@ export async function ensureSeeded(): Promise<void> {
         ]);
 
       for (const product of allProducts) {
-        if (product.sku.startsWith('PG-')) {
-          await productStore.put({
-            ...product,
-            sku: `LX-${product.sku.slice(3)}`,
-          });
+        const sku = product.sku.startsWith('PG-')
+          ? `LX-${product.sku.slice(3)}`
+          : product.sku;
+        // Delivery backfill: stock > 0 -> in_stock, stock = 0 -> on_order with the
+        // default supplier lead time. Imported supplier rows (LX-...) stay on order
+        // until an admin edits them explicitly.
+        const availabilityType =
+          product.availabilityType ??
+          (product.stock > 0 ? 'in_stock' : 'on_order');
+        const needsDelivery = product.availabilityType === undefined || sku !== product.sku;
+        const patch = {
+          ...product,
+          sku,
+          availabilityType,
+          leadTimeDays:
+            product.leadTimeDays ??
+            (product.stock > 0 ? undefined : { min: 5, max: 7 }),
+          pickupReady: product.pickupReady ?? true,
+        };
+        if (needsDelivery) {
+          await productStore.put(patch);
         }
       }
 
@@ -989,6 +1032,9 @@ export async function ensureSeeded(): Promise<void> {
           vatRate: existingSettings.vatRate ?? defaults.vatRate,
           communication:
             existingSettings.communication ?? defaults.communication,
+          delivery: existingSettings.delivery
+            ? { ...getDefaultDeliverySettings(), ...existingSettings.delivery }
+            : getDefaultDeliverySettings(),
           id: 'default',
         });
       }

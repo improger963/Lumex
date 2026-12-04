@@ -43,9 +43,11 @@ import {
   useAdminBulkUpdateOrderStatus,
   useAdminOrders,
   useAdminUpdateOrderStatus,
+  useStoreSettings,
 } from '../../features/admin';
 import { useQueryClient } from '@tanstack/react-query';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
+import { formatDeliveryDate, isPromiseAtRisk, isPromiseOverdue } from '../../lib/delivery';
 import { queryKeys } from '../../lib/queryKeys';
 import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
@@ -121,6 +123,8 @@ export function OrdersListPage() {
     | '';
   const fromParam = searchParams.get('from') ?? '';
   const toParam = searchParams.get('to') ?? '';
+  const lateParam = searchParams.get('late') === '1';
+  const atRiskParam = searchParams.get('atRisk') === '1';
   const sortParam = (searchParams.get('sort') ?? 'createdAt_desc') as OrderSort;
   const page = Math.max(1, Number(searchParams.get('page') ?? 1) || 1);
   const pageSize = Math.min(100, Math.max(20, Number(searchParams.get('pageSize') ?? 20) || 20));
@@ -219,6 +223,8 @@ export function OrdersListPage() {
     setRowSelection({});
   };
 
+  const { data: storeSettings } = useStoreSettings();
+
   const ordersQuery = useAdminOrders({
     q: qParam || undefined,
     status: statusParam || undefined,
@@ -226,6 +232,8 @@ export function OrdersListPage() {
     paymentStatus: paymentStatusParam || undefined,
     from: fromParam || undefined,
     to: toParam || undefined,
+    lateOnly: lateParam || undefined,
+    atRiskOnly: atRiskParam || undefined,
     sort: sortParam,
     page,
     pageSize,
@@ -305,28 +313,27 @@ export function OrdersListPage() {
   };
 
   const handleExportCsv = async () => {
+    const baseParams = {
+      q: qParam || undefined,
+      status: statusParam || undefined,
+      payment: paymentParam || undefined,
+      paymentStatus: paymentStatusParam || undefined,
+      from: fromParam || undefined,
+      to: toParam || undefined,
+      lateOnly: lateParam || undefined,
+      atRiskOnly: atRiskParam || undefined,
+      sort: sortParam,
+    };
     try {
       const firstPage = await api.adminGetOrders({
-        q: qParam || undefined,
-        status: statusParam || undefined,
-        payment: paymentParam || undefined,
-        paymentStatus: paymentStatusParam || undefined,
-        from: fromParam || undefined,
-        to: toParam || undefined,
-        sort: sortParam,
+        ...baseParams,
         page: 1,
         pageSize: 1000,
       });
       const allOrders: Order[] = [...firstPage.items];
       for (let p = 2; p <= firstPage.totalPages; p++) {
         const nextPage = await api.adminGetOrders({
-          q: qParam || undefined,
-          status: statusParam || undefined,
-          payment: paymentParam || undefined,
-          paymentStatus: paymentStatusParam || undefined,
-          from: fromParam || undefined,
-          to: toParam || undefined,
-          sort: sortParam,
+          ...baseParams,
           page: p,
           pageSize: 1000,
         });
@@ -342,6 +349,8 @@ export function OrdersListPage() {
         'Payment',
         'Payment Status',
         'Status',
+        'Promised Min',
+        'Promised Max',
       ];
       const rows = allOrders.map((o) => [
         escapeCsvCell(o.id),
@@ -353,6 +362,8 @@ export function OrdersListPage() {
         escapeCsvCell(o.payment),
         escapeCsvCell(o.paymentStatus ?? 'unpaid'),
         escapeCsvCell(o.status),
+        escapeCsvCell(o.promisedMinDate ?? ''),
+        escapeCsvCell(o.promisedMaxDate ?? ''),
       ]);
       const csv = `\uFEFF${[headers.join(','), ...rows.map((r) => r.join(','))].join('\n')}`;
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -475,6 +486,38 @@ export function OrdersListPage() {
         },
       },
       {
+        id: 'promise',
+        header: t('delivery.order.promisedTitle'),
+        cell: ({ row }) => {
+          const order = row.original;
+          if (!order.promisedMaxDate) {
+            return <span className="text-caption text-ink-subtle">—</span>;
+          }
+          const isLate = isPromiseOverdue(order, new Date(), storeSettings);
+          const atRisk = !isLate && isPromiseAtRisk(order, 2, new Date(), storeSettings);
+          return (
+            <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+              <span className="text-caption font-medium text-ink tabular-nums">
+                {formatDeliveryDate(order.promisedMinDate ?? order.promisedMaxDate, lang)}
+                {order.promisedMinDate && order.promisedMinDate !== order.promisedMaxDate
+                  ? ` – ${formatDeliveryDate(order.promisedMaxDate, lang)}`
+                  : ''}
+              </span>
+              {isLate && (
+                <Badge variant="destructive" className="text-[11px]">
+                  {t('delivery.order.late')}
+                </Badge>
+              )}
+              {atRisk && (
+                <Badge variant="warning" className="text-[11px]">
+                  {t('delivery.order.atRisk')}
+                </Badge>
+              )}
+            </div>
+          );
+        },
+      },
+      {
         id: 'status',
         header: t('admin.orders.columns.status'),
         cell: ({ row }) => (
@@ -515,7 +558,7 @@ export function OrdersListPage() {
         ),
       },
     ],
-    [lang, t, navigate],
+    [lang, t, navigate, storeSettings],
   );
 
   const activeFiltersCount = [
@@ -525,6 +568,8 @@ export function OrdersListPage() {
     paymentStatusParam,
     fromParam,
     toParam,
+    lateParam ? '1' : '',
+    atRiskParam ? '1' : '',
   ].filter(Boolean).length;
 
   if (ordersQuery.isError) {
@@ -732,6 +777,28 @@ export function OrdersListPage() {
                 title={t('admin.orders.toDate')}
                 className="h-10"
               />
+
+              <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3 text-small text-ink">
+                <input
+                  type="checkbox"
+                  checked={lateParam}
+                  onChange={(e) => updateParam('late', e.target.checked ? '1' : '')}
+                  className="size-4 accent-emerald-700"
+                  data-testid="orders-filter-late"
+                />
+                <span>{t('delivery.order.lateFilter')}</span>
+              </label>
+
+              <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3 text-small text-ink">
+                <input
+                  type="checkbox"
+                  checked={atRiskParam}
+                  onChange={(e) => updateParam('atRisk', e.target.checked ? '1' : '')}
+                  className="size-4 accent-emerald-700"
+                  data-testid="orders-filter-at-risk"
+                />
+                <span>{t('delivery.order.atRiskOnly')}</span>
+              </label>
             </>
           }
         />

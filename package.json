@@ -11,10 +11,15 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "check:guards": "node scripts/check-guards.mjs",
     "test": "vitest run",
     "test:e2e": "node scripts/run-e2e.mjs",
+    "test:e2e:delivery": "node scripts/run-delivery-e2e.mjs",
     "test:realtime-e2e": "node scripts/run-realtime-e2e.mjs",
-    "test:responsive": "node scripts/test-responsive.mjs"
+    "test:responsive": "node scripts/test-responsive.mjs",
+    "test:a11y": "node scripts/verify-ux.mjs --mode=after",
+    "verify:ux": "node scripts/verify-ux.mjs --mode=after",
+    "verify:ux:before": "node scripts/verify-ux.mjs --mode=before"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

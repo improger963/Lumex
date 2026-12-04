@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Check, ChevronDown } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCartValidation } from '../../hooks/useCommerce';
 import { useCartStore } from '../../store/cartStore';
@@ -15,6 +15,10 @@ import { useWishlistStore } from '../../store/wishlistStore';
 import { useMyAddresses } from '../../hooks/useAddresses';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useProductsByIds } from '../../hooks/useProducts';
+import {
+  useDeliveryNow,
+  useDeliveryTranslate,
+} from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { api } from '../../services/apiClient';
 import {
@@ -28,11 +32,18 @@ import {
   calculateShippingCost,
   computeIncludedVat,
 } from '../../lib/pricing';
+import {
+  deliveryEstimateSignature,
+  estimateCartDelivery,
+  estimateDelivery,
+  formatDeliveryLabel,
+  resolveShippingMethodConfig,
+} from '../../lib/delivery';
 import { orderFormSchema, type OrderFormValues } from '../../lib/validation';
 import { formatAmd, getLocalized, cn } from '../../lib/utils';
 import { invalidateDomain } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
-import { ApiError, type Locale } from '../../services/types';
+import { ApiError, type Locale, type PublicProduct } from '../../services/types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -164,8 +175,10 @@ export function CheckoutPage() {
     const variant = i.variantId
       ? p.variants?.find((v) => v.id === i.variantId)
       : undefined;
-    const stock = variant?.stock ?? p.stock;
-    return stock > 0;
+    if (variant && typeof variant.stock === 'number') return variant.stock > 0;
+    // Zero stock is still sellable when the store allows pre-orders.
+    return estimateDelivery(p, i.qty, 'yerevan_courier', null, undefined, settings)
+      .available;
   });
 
   useEffect(() => {
@@ -265,6 +278,109 @@ export function CheckoutPage() {
   const selectedMethod = watchedValues.shipping?.method || defaultShippingMethod;
   const selectedPayment = watchedValues.payment || defaultPaymentMethod;
   const regionObj = regions.find((r) => r.id === selectedRegionId);
+
+  // ---------------- delivery promise (single calculation source) ----------------
+  const deliveryNow = useDeliveryNow();
+  const deliveryTranslate = useDeliveryTranslate();
+
+  const deliveryLines = useMemo(() => {
+    const lines: { product: PublicProduct; quantity: number }[] = [];
+    for (const item of validItems) {
+      const p = productsById[item.productId];
+      if (p) lines.push({ product: p, quantity: item.qty });
+    }
+    return lines;
+  }, [validItems, productsById]);
+
+  const cartPromise = useMemo(
+    () =>
+      estimateCartDelivery(
+        deliveryLines,
+        resolveShippingMethodConfig(selectedMethod, settings),
+        selectedRegionId,
+        deliveryNow,
+        settings,
+      ),
+    [deliveryLines, selectedMethod, selectedRegionId, deliveryNow, settings],
+  );
+  const cartPromiseLabel = cartPromise
+    ? formatDeliveryLabel(cartPromise, deliveryTranslate, lang)
+    : '';
+
+  // Per-line windows, shown inside the order summary next to each item.
+  const lineLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of validItems) {
+      const p = productsById[item.productId];
+      if (!p) continue;
+      const estimate = estimateDelivery(
+        p,
+        item.qty,
+        selectedMethod,
+        selectedRegionId,
+        deliveryNow,
+        settings,
+      );
+      map.set(
+        `${item.productId}::${item.variantId ?? ''}`,
+        formatDeliveryLabel(estimate, deliveryTranslate, lang),
+      );
+    }
+    return map;
+  }, [
+    validItems,
+    productsById,
+    selectedMethod,
+    selectedRegionId,
+    deliveryNow,
+    settings,
+    deliveryTranslate,
+    lang,
+  ]);
+
+  // Each method gets its own honest window so the choice is comparable.
+  const methodEstimates = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of visibleShippingMethods) {
+      const estimate = estimateCartDelivery(
+        deliveryLines,
+        resolveShippingMethodConfig(m.id, settings),
+        selectedRegionId,
+        deliveryNow,
+        settings,
+      );
+      if (estimate) {
+        map.set(m.id, formatDeliveryLabel(estimate, deliveryTranslate, lang));
+      }
+    }
+    return map;
+  }, [
+    visibleShippingMethods,
+    deliveryLines,
+    selectedRegionId,
+    deliveryNow,
+    settings,
+    deliveryTranslate,
+    lang,
+  ]);
+
+  const promiseSnapshotRef = useRef<{ sig: string; label: string } | null>(null);
+  const [promiseChange, setPromiseChange] = useState<{
+    from: string;
+    to: string;
+  } | null>(null);
+
+  // Re-validation notice: if an admin changes stock, lead time or shipping rules
+  // while this checkout is open, the promise updates and we tell the customer.
+  useEffect(() => {
+    if (!cartPromise || !cartPromiseLabel) return;
+    const sig = deliveryEstimateSignature(cartPromise);
+    const previous = promiseSnapshotRef.current;
+    if (previous && previous.sig !== sig) {
+      setPromiseChange({ from: previous.label, to: cartPromiseLabel });
+    }
+    promiseSnapshotRef.current = { sig, label: cartPromiseLabel };
+  }, [cartPromise, cartPromiseLabel]);
 
   useEffect(() => {
     if (
@@ -506,6 +622,15 @@ export function CheckoutPage() {
                 <p className="text-caption text-ink-muted tabular-nums">
                   x{item.qty}
                 </p>
+                {lineLabels.get(`${item.productId}::${item.variantId ?? ''}`) && (
+                  <p className="text-caption text-ink-muted">
+                    {t('delivery.cart.lineEstimate', {
+                      label: lineLabels.get(
+                        `${item.productId}::${item.variantId ?? ''}`,
+                      ),
+                    })}
+                  </p>
+                )}
               </div>
               <Money
                 amount={unitPrice * item.qty}
@@ -545,6 +670,42 @@ export function CheckoutPage() {
             )}
           </span>
         </div>
+
+        {cartPromiseLabel && (
+          <div
+            data-testid="checkout-delivery-estimate"
+            className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted px-3 py-2"
+          >
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-ink-muted">
+              <Truck className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t('delivery.checkout.deliveryEstimate')}</span>
+            </span>
+            <span className="shrink-0 text-right font-semibold text-ink">
+              {cartPromiseLabel}
+            </span>
+          </div>
+        )}
+
+        {promiseChange && (
+          <div
+            data-testid="checkout-delivery-changed"
+            className="flex items-start gap-2 rounded-control border border-status-warning/35 bg-status-warning/10 px-3 py-2 text-small text-ink"
+          >
+            <AlertTriangle
+              className="mt-0.5 size-4 shrink-0 text-status-warning"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="font-semibold">{t('delivery.cart.estimateChanged')}</p>
+              <p className="text-caption text-ink-muted">
+                {t('delivery.cart.estimateChangedBody', {
+                  from: promiseChange.from,
+                  to: promiseChange.to,
+                })}
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center justify-between border-t border-border-subtle pt-3 font-heading text-xl font-bold text-ink">
           <span>{t('checkout.summary.total')}</span>
@@ -922,9 +1083,10 @@ export function CheckoutPage() {
                                 {getLocalized(m.label, lang)}
                               </span>
                               <p className="text-caption text-ink-muted">
-                                {cfg
-                                  ? `${t('checkoutExtra.etaLabel')}: ${getLocalized(cfg.eta, lang)}`
-                                  : getLocalized(m.description, lang)}
+                                {methodEstimates.get(m.id) ??
+                                  (cfg
+                                    ? `${t('checkoutExtra.etaLabel')}: ${getLocalized(cfg.eta, lang)}`
+                                    : getLocalized(m.description, lang))}
                               </p>
                             </div>
                           </label>

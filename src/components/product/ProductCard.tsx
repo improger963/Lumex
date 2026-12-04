@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { GitCompareArrows, Heart, Plus, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWishlist } from '../../hooks/useCommerce';
+import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
 import { resolveProductPricing } from '../../lib/pricing';
 import { cn, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
@@ -14,6 +15,7 @@ import { useCompareStore } from '../../store/compareStore';
 import { useUiStore } from '../../store/uiStore';
 import { LumexImage } from '../common/LumexImage';
 import { PriceBlock } from '../common/PriceBlock';
+import { DeliveryChipView } from '../delivery/DeliveryChip';
 
 type ProductCardProps = {
   product: PublicProduct;
@@ -44,7 +46,13 @@ function ProductCardInner({
   }, []);
 
   const name = getLocalized(product.name, lang);
-  const isOutOfStock = product.stock <= 0;
+  // A single estimate feeds both the delivery chip and purchase availability:
+  // on-order items stay buyable only while the store allows backorders.
+  const deliveryEstimate = useProductDeliveryEstimate(product, 1);
+  const isDiscontinued = product.availabilityType === 'discontinued';
+  const isOutOfStock = deliveryEstimate
+    ? !deliveryEstimate.available
+    : product.stock <= 0;
   const resolved = resolveProductPricing(product);
   const hasActiveDiscount =
     resolved.discountStatus === 'active' &&
@@ -160,7 +168,9 @@ function ProductCardInner({
           )}
           {isOutOfStock && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-obsidian-900/70 px-2 text-center text-caption font-semibold text-white">
-              {t('product.outOfStock')}
+              {isDiscontinued
+                ? t('delivery.admin.availabilityDiscontinued')
+                : t('product.outOfStock')}
             </div>
           )}
         </div>
@@ -191,9 +201,12 @@ function ProductCardInner({
           <p className="line-clamp-2 text-small text-ink-muted">
             {getLocalized(product.description, lang)}
           </p>
-          <span className="font-mono text-caption text-ink-muted">
-            {t('product.sku')}: {product.sku}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-caption text-ink-muted">
+              {t('product.sku')}: {product.sku}
+            </span>
+            <DeliveryChipView estimate={deliveryEstimate} variant="inline" />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
@@ -270,7 +283,9 @@ function ProductCardInner({
 
         {isOutOfStock && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-obsidian-900/70 px-3 text-center text-small font-semibold text-white">
-            {t('product.outOfStock')}
+            {isDiscontinued
+              ? t('delivery.admin.availabilityDiscontinued')
+              : t('product.outOfStock')}
           </div>
         )}
 
@@ -313,6 +328,7 @@ function ProductCardInner({
           >
             {name}
           </Link>
+          <DeliveryChipView estimate={deliveryEstimate} className="mt-0.5" />
         </div>
 
         <PriceBlock

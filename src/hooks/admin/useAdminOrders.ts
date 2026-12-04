@@ -112,6 +112,30 @@ export function useAdminUpdateOrderNote() {
   });
 }
 
+export function useAdminAdjustOrderPromise() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      minDate,
+      maxDate,
+      reason,
+      expectedVersion,
+    }: {
+      id: string;
+      minDate: string;
+      maxDate: string;
+      reason: string;
+      expectedVersion?: number;
+    }) =>
+      api.adminAdjustOrderPromise(id, { minDate, maxDate, reason }, { expectedVersion }),
+    onSuccess: (updated, vars) => {
+      queryClient.setQueryData(queryKeys.admin.order(vars.id), updated);
+      invalidateDomain(queryClient, 'deliveryChanged', { entityId: vars.id });
+    },
+  });
+}
+
 export function useAdminCancelOrder() {
   const queryClient = useQueryClient();
   return useMutation({

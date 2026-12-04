@@ -190,14 +190,14 @@ export function StyleguidePage() {
               <FieldWrapper htmlFor="sg-input-disabled" label={t('styleguide.sampleDisabled')}>
                 <Input id="sg-input-disabled" disabled value="LX-1004" />
               </FieldWrapper>
-              <FieldWrapper htmlFor="sg-textarea" label={t('contact.messageLabel')}>
-                <Textarea id="sg-textarea" rows={3} placeholder={t('contact.messagePlaceholder')} />
+              <FieldWrapper htmlFor="sg-textarea" label={t('styleguide.sampleTextarea')}>
+                <Textarea id="sg-textarea" rows={3} placeholder={t('styleguide.sampleTextareaPlaceholder')} />
               </FieldWrapper>
             </div>
 
             <div className="space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="sg-select">{t('catalog.categories')}</Label>
+                <Label htmlFor="sg-select">{t('catalog.filters.category')}</Label>
                 <Select value={selectVal} onValueChange={(v) => v && setSelectVal(v)}>
                   <SelectTrigger id="sg-select" className="w-full">
                     <SelectValue />
@@ -212,7 +212,7 @@ export function StyleguidePage() {
 
               <div className="flex items-center justify-between rounded-control border border-border-subtle p-3">
                 <Label htmlFor="sg-checkbox" className="cursor-pointer">
-                  {t('catalog.inStockOnly')}
+                  {t('catalog.filters.inStockOnly')}
                 </Label>
                 <Checkbox
                   id="sg-checkbox"
@@ -223,7 +223,7 @@ export function StyleguidePage() {
 
               <div className="flex items-center justify-between rounded-control border border-border-subtle p-3">
                 <Label htmlFor="sg-switch" className="cursor-pointer">
-                  {t('catalog.discountOnly')}
+                  {t('catalog.filterDiscounted')}
                 </Label>
                 <Switch
                   id="sg-switch"
@@ -235,11 +235,11 @@ export function StyleguidePage() {
               <RadioGroup value={radioVal} onValueChange={setRadioVal} className="space-y-2">
                 <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-border-subtle p-3 text-small">
                   <RadioGroupItem value="opt-1" />
-                  <span>{t('checkout.payment.cash.title')}</span>
+                  <span>{t('checkout.payment.cash')}</span>
                 </label>
                 <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-border-subtle p-3 text-small">
                   <RadioGroupItem value="opt-2" />
-                  <span>{t('checkout.payment.card.title')}</span>
+                  <span>{t('checkout.payment.transfer')}</span>
                 </label>
               </RadioGroup>
             </div>
@@ -375,7 +375,7 @@ export function StyleguidePage() {
               activeId={stepId}
               onStepClick={setStepId}
               steps={[
-                { id: 1, label: t('checkout.steps.customer'), done: true },
+                { id: 1, label: t('checkout.steps.contact'), done: true },
                 { id: 2, label: t('checkout.steps.shipping') },
                 { id: 3, label: t('checkout.steps.payment') },
               ]}

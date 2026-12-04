@@ -190,6 +190,33 @@ export const api = {
     return order;
   },
 
+  async adminAdjustOrderPromise(
+    ...args: Parameters<typeof mock.adminAdjustOrderPromise>
+  ) {
+    const order = await mock.adminAdjustOrderPromise(...args);
+    publishRealtime({
+      type: 'order.status',
+      topic: 'admin',
+      entityIds: [order.id],
+      changedFields: ['promisedDate'],
+      hint: { userId: order.userId, status: order.status },
+      version: order.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+
+    const customerTopic = getOrderCustomerTopic(order);
+    if (customerTopic) {
+      publishRealtime({
+        type: 'order.status',
+        topic: customerTopic,
+        entityIds: [order.id],
+        changedFields: ['promisedDate'],
+        hint: { userId: order.userId, status: order.status },
+        version: order.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return order;
+  },
+
   async adminCancelOrder(...args: Parameters<typeof mock.adminCancelOrder>) {
     const order = await mock.adminCancelOrder(...args);
     publishRealtime({
@@ -712,6 +739,9 @@ export const api = {
         'paymentMethods',
         'communication',
         'vatRate',
+        // Marked so the realtime client also refreshes delivery-derived views
+        // (chips, filter counts, cart and an open checkout).
+        'delivery',
       ],
       hint: { publicSafe: true },
       version: next.version,

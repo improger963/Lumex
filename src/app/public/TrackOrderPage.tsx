@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Search } from 'lucide-react';
+import { Search, Truck } from 'lucide-react';
 import { useTrackOrder } from '../../hooks/useOrders';
+import { usePromisedLabel } from '../../hooks/useDelivery';
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { phoneSchema } from '../../lib/validation';
 import { cn, formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
@@ -46,6 +47,17 @@ export function TrackOrderPage() {
   const loading = trackQuery.isLoading || trackQuery.isFetching;
   const error =
     validationError ?? (trackQuery.isError ? t('order.notFound') : null);
+
+  // Frozen at placement, so later setting changes never rewrite this order.
+  const promisedLabel = usePromisedLabel(
+    order?.promisedMinDate && order?.promisedMaxDate
+      ? {
+          minDate: order.promisedMinDate,
+          maxDate: order.promisedMaxDate,
+          mode: order.promisedMode,
+        }
+      : null,
+  );
 
   usePageSeo({
     title: `${t('nav.trackOrder')} — LUMEX`,
@@ -217,6 +229,28 @@ export function TrackOrderPage() {
               <StatusBadge status={order.status} dot />
             </div>
           </div>
+
+          {promisedLabel && (
+            <div
+              data-testid="track-order-promised-delivery"
+              className={cn(
+                'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-small font-semibold',
+                order.promisedAdjustedAt
+                  ? 'border-status-warning/40 bg-status-warning/10 text-lumex-warning-text'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-800',
+              )}
+            >
+              <Truck className="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t(
+                  order.promisedAdjustedAt
+                    ? 'delivery.order.promisedAdjusted'
+                    : 'delivery.order.promisedTitle',
+                )}
+                : {promisedLabel}
+              </span>
+            </div>
+          )}
 
           <OrderTimeline
             status={order.status}

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer, FileText } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer, FileText, Truck } from 'lucide-react';
 import { api } from '../../services/apiClient';
+import { usePromisedLabel } from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import {
   ORDER_STATUSES,
@@ -53,6 +54,17 @@ export function OrderConfirmationPage() {
   const { data: settings } = useStoreSettings();
   const regions =
     settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+
+  // Frozen at placement, so later setting changes never rewrite this order.
+  const promisedLabel = usePromisedLabel(
+    order?.promisedMinDate && order?.promisedMaxDate
+      ? {
+          minDate: order.promisedMinDate,
+          maxDate: order.promisedMaxDate,
+          mode: order.promisedMode,
+        }
+      : null,
+  );
 
   usePageSeo({
     title: orderId
@@ -218,6 +230,18 @@ export function OrderConfirmationPage() {
           </div>
         </div>
 
+        {promisedLabel && (
+          <div
+            data-testid="order-promised-delivery"
+            className="mx-auto inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-small font-semibold text-emerald-800"
+          >
+            <Truck className="size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {t('delivery.order.promisedTitle')}: {promisedLabel}
+            </span>
+          </div>
+        )}
+
         {user && (
           <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-left text-small">
             <span className="font-medium text-ink">
@@ -265,6 +289,17 @@ export function OrderConfirmationPage() {
               {order.shipping.eta && (
                 <p className="text-caption text-ink-muted">
                   {t('checkoutExtra.etaLabel')}: {getLocalized(order.shipping.eta, lang)}
+                </p>
+              )}
+              {promisedLabel && (
+                <p
+                  data-testid="order-promised-inline"
+                  className="inline-flex flex-wrap items-center gap-1.5 pt-1 text-small font-semibold text-emerald-800"
+                >
+                  <Truck className="size-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t('delivery.order.promisedTitle')}: {promisedLabel}
+                  </span>
                 </p>
               )}
             </div>

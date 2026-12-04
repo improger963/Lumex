@@ -32,6 +32,16 @@ const DEFAULT_REORDER_TIMEOUT_MS = 120;
 const DEFAULT_MAX_REORDER_BUFFER = 32;
 const DEFAULT_VISIBILITY_PAUSE_MS = 5 * 60 * 1000;
 
+/** Product fields that can move a delivery promise (chips, filters, cart). */
+const DELIVERY_PRODUCT_FIELDS = new Set([
+  'stock',
+  'availabilityType',
+  'leadTimeDays',
+  'handlingDays',
+  'pickupReady',
+  'active',
+]);
+
 function generateUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -515,6 +525,11 @@ export class RealtimeClient {
     switch (event.type) {
       case 'product.changed':
         this.queuedDomains.add('productChanged');
+        if (
+          event.changedFields?.some((field) => DELIVERY_PRODUCT_FIELDS.has(field))
+        ) {
+          this.queuedDomains.add('deliveryChanged');
+        }
         if (event.hint?.slug) {
           this.addQueryKey(queryKeys.product(event.hint.slug));
         }
@@ -527,6 +542,7 @@ export class RealtimeClient {
         break;
       case 'stock.changed':
         this.queuedDomains.add('stockChanged');
+        this.queuedDomains.add('deliveryChanged');
         if (event.changedFields?.includes('backInStock')) {
           this.queuedDomains.add('moderationChanged');
         }
@@ -551,6 +567,9 @@ export class RealtimeClient {
         break;
       case 'settings.changed':
         this.queuedDomains.add('settingsChanged');
+        if (event.changedFields?.includes('delivery')) {
+          this.queuedDomains.add('deliveryChanged');
+        }
         break;
       case 'order.created':
       case 'order.status':

@@ -11,6 +11,20 @@ import {
   roundTo10,
 } from '../lib/pricing';
 import { sanitizePlainText } from '../lib/notifications';
+import {
+  dateKeyToUtcMs,
+  estimateCartDelivery,
+  estimateDelivery,
+  formatPromiseRangeNeutral,
+  isPickupReadyToday,
+  isPromiseAtRisk,
+  isPromiseOverdue,
+  isValidDateKey,
+  matchesDeliverySpeed,
+  getStoreDateKey,
+  resolveMethodForRegion,
+  resolveShippingMethodConfig,
+} from '../lib/delivery';
 import { scoreProductRelevance } from '../lib/search';
 import { getCategoryStudioImage } from '../lib/studioImages';
 import { passwordSchema } from '../lib/validation';
@@ -60,11 +74,13 @@ import {
   type CouponPayload,
   type CreateOrderPayload,
   type DiscountStatus,
+  type DeliveryEstimate,
   type GetProductsParams,
   type NotificationTemplateKey,
   type Order,
   type OrderItem,
   type OrderStatus,
+  type OrderStatusHistoryEntry,
   type Paginated,
   type Product,
   type ProductDiscount,
@@ -89,6 +105,10 @@ function filterAndSortProducts(
   promoRules: PromoRule[] = [],
   brandsById?: Map<string, Brand>,
   categoriesById?: Map<string, Category>,
+  delivery?: {
+    settings: Partial<StoreSettings>;
+    now: Date;
+  },
 ): Product[] {
   const {
     q,
@@ -105,9 +125,34 @@ function filterAndSortProducts(
     status,
     sort = 'new',
     activeOnly = true,
+    deliverySpeed,
+    deliveryRegion,
+    pickupToday,
+    freeShipping,
+    onOrder,
   } = params;
 
   const query = q?.trim().toLowerCase();
+
+  const deliveryNow = delivery?.now ?? new Date(nowMs);
+  const deliverySettings = delivery?.settings;
+  const methodId = resolveMethodForRegion(deliveryRegion);
+  const estimateCache = new Map<string, DeliveryEstimate>();
+  // Every delivery-aware decision (filter counts, results, sort) uses this one map.
+  const estimateOf = (p: Product): DeliveryEstimate => {
+    const cached = estimateCache.get(p.id);
+    if (cached) return cached;
+    const estimate = estimateDelivery(
+      p,
+      1,
+      methodId,
+      deliveryRegion,
+      deliveryNow,
+      deliverySettings,
+    );
+    estimateCache.set(p.id, estimate);
+    return estimate;
+  };
 
   const resolvedAll = all.map((p) =>
     resolveProductPricing(p, nowMs, promoRules),
@@ -147,6 +192,24 @@ function filterAndSortProducts(
     }
     if (stock === 'out' && p.stock !== 0) return false;
     if (stock === 'low' && p.stock > (p.lowStockThreshold ?? 3)) return false;
+    if (onOrder) {
+      const mode = estimateOf(p).mode;
+      if (mode !== 'on_order' && mode !== 'out_of_stock') return false;
+    }
+    if (pickupToday && !isPickupReadyToday(p, deliveryNow, deliverySettings)) return false;
+    if (
+      deliverySpeed &&
+      deliverySpeed !== 'any' &&
+      !matchesDeliverySpeed(estimateOf(p), deliverySpeed)
+    ) {
+      return false;
+    }
+    if (freeShipping) {
+      const threshold = deliverySettings?.freeShippingThreshold;
+      if (typeof threshold === 'number' && threshold > 0 && p.price < threshold) {
+        return false;
+      }
+    }
     if (typeof minPrice === 'number' && p.price < minPrice) return false;
     if (typeof maxPrice === 'number' && p.price > maxPrice) return false;
     if (query) {
@@ -173,6 +236,13 @@ function filterAndSortProducts(
       if (sb !== sa) return sb - sa;
     }
     switch (sort) {
+      case 'delivery_asc': {
+        const ea = estimateOf(a);
+        const eb = estimateOf(b);
+        if (ea.maxDays !== eb.maxDays) return ea.maxDays - eb.maxDays;
+        if (ea.minDays !== eb.minDays) return ea.minDays - eb.minDays;
+        return a.price - b.price;
+      }
       case 'featured': {
         const aDisc = a.discountStatus === 'active' ? a.discountPercent : 0;
         const bDisc = b.discountStatus === 'active' ? b.discountPercent : 0;
@@ -208,6 +278,22 @@ function filterAndSortProducts(
     }
   });
 
+  // Default catalog order keeps on-order items last so the first screen is
+  // always honest about what can actually ship now.
+  if (sort === 'new' && !onOrder) {
+    const ready: Product[] = [];
+    const delayed: Product[] = [];
+    for (const p of filtered) {
+      const mode = estimateOf(p).mode;
+      if (mode === 'on_order' || mode === 'out_of_stock') {
+        delayed.push(p);
+      } else {
+        ready.push(p);
+      }
+    }
+    return ready.concat(delayed);
+  }
+
   return filtered;
 }
 
@@ -218,11 +304,12 @@ export async function getProducts(
 ): Promise<Paginated<PublicProduct>> {
   await simulateNetwork();
   const db = await getDb();
-  const [all, promoRules, brands, categories] = await Promise.all([
+  const [all, promoRules, brands, categories, settings] = await Promise.all([
     db.getAll('products'),
     db.getAll('promoRules'),
     db.getAll('brands'),
     db.getAll('categories'),
+    getOrInitSettings(),
   ]);
   const brandsById = new Map(brands.map((b) => [b.id, b]));
   const catsById = new Map(categories.map((c) => [c.id, c]));
@@ -238,6 +325,7 @@ export async function getProducts(
     promoRules,
     brandsById,
     catsById,
+    { settings, now: new Date(nowMs) },
   );
   return paginate(
     filtered.map((p) => toPublicProduct(p, nowMs, promoRules)),
@@ -574,7 +662,12 @@ export async function createOrder(
         variantId: variant.id,
       });
     } else {
-      if (working.stock < line.qty) {
+      const canBackorder =
+        working.stock < line.qty &&
+        (working.availabilityType === 'on_order' ||
+          working.availabilityType === 'out_of_stock') &&
+        (settings.delivery?.allowOnOrderPurchases ?? true);
+      if (working.stock < line.qty && !canBackorder) {
         throw new ApiError(
           409,
           'OUT_OF_STOCK',
@@ -583,13 +676,16 @@ export async function createOrder(
         );
       }
       const prevStock = working.stock;
-      working.stock -= line.qty;
-      lineMovements.push({
-        product: working,
-        delta: -line.qty,
-        prevStock,
-        nextStock: working.stock,
-      });
+      const fromStock = Math.min(working.stock, line.qty);
+      working.stock = Math.max(0, working.stock - fromStock);
+      if (fromStock > 0) {
+        lineMovements.push({
+          product: working,
+          delta: -fromStock,
+          prevStock,
+          nextStock: working.stock,
+        });
+      }
     }
 
     const resolvedProduct = resolveProductPricing(
@@ -699,6 +795,30 @@ export async function createOrder(
     (m) => m.id === payload.shipping.method,
   );
 
+  // Freeze the delivery promise at placement. Later setting changes must never
+  // rewrite this order, so both date keys are stored on the record.
+  const promise = estimateCartDelivery(
+    resolvedItems.map((item) => ({
+      product: originalProducts.get(item.productId) ?? { stock: item.qty },
+      quantity: item.qty,
+    })),
+    resolveShippingMethodConfig(shippingMethodCfg ?? payload.shipping.method, settings),
+    payload.shipping.region,
+    new Date(nowMs),
+    settings,
+  );
+  const promiseHistory: OrderStatusHistoryEntry[] = promise
+    ? [
+        {
+          status: 'new',
+          kind: 'delivery',
+          changedAt: nowIso,
+          changedByRole: 'system',
+          note: formatPromiseRangeNeutral(promise.minDate, promise.maxDate),
+        },
+      ]
+    : [];
+
   const cleanCustomerName = sanitizePlainText(payload.customer.name, 120);
   const cleanCustomerPhone = sanitizePlainText(payload.customer.phone, 40);
   const cleanCustomerEmail = payload.customer.email
@@ -761,7 +881,16 @@ export async function createOrder(
         changedBy: cleanCustomerName,
         changedByRole: 'customer',
       },
+      ...promiseHistory,
     ],
+    ...(promise
+      ? {
+          promisedMinDate: promise.minDate,
+          promisedMaxDate: promise.maxDate,
+          promisedMode: promise.mode,
+          promisedMethod: payload.shipping.method,
+        }
+      : {}),
     createdAt: nowIso,
     note: cleanNote,
     version: 1,
@@ -2558,11 +2687,23 @@ export async function adminGetOrders(
     ? new Date(`${params.to.slice(0, 10)}T23:59:59.999Z`).getTime()
     : null;
 
+  let promiseSettings: StoreSettings | null = null;
+  if (params.lateOnly || params.atRiskOnly) {
+    promiseSettings = await getOrInitSettings();
+  }
+  const promiseNow = new Date();
+
   const filtered = all
     .filter((order) => {
       if (params.status && order.status !== params.status) return false;
       if (params.payment && order.payment !== params.payment) return false;
       if (params.paymentStatus && order.paymentStatus !== params.paymentStatus) {
+        return false;
+      }
+      if (params.lateOnly && !isPromiseOverdue(order, promiseNow, promiseSettings)) {
+        return false;
+      }
+      if (params.atRiskOnly && !isPromiseAtRisk(order, 2, promiseNow, promiseSettings)) {
         return false;
       }
       const createdMs = new Date(order.createdAt).getTime();
@@ -2821,6 +2962,76 @@ export async function adminUpdateOrderNote(
     before: { note: order.note ?? '' },
     after: { note: cleanNote ?? '' },
   });
+  return updated;
+}
+
+export async function adminAdjustOrderPromise(
+  id: string,
+  payload: { minDate: string; maxDate: string; reason: string },
+  options?: { expectedVersion?: number },
+): Promise<Order> {
+  await simulateNetwork(false);
+  // Managers may adjust a promise; shipping rules stay admin-only.
+  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const order = await db.get('orders', id);
+  if (!order) {
+    throw new ApiError(404, 'NOT_FOUND', 'Order not found');
+  }
+  assertExpectedVersion(order, options?.expectedVersion);
+
+  const minDate = payload.minDate.trim();
+  const maxDate = payload.maxDate.trim();
+  if (!isValidDateKey(minDate) || !isValidDateKey(maxDate)) {
+    throw new ApiError(400, 'INVALID_DATE', 'Promise dates must be YYYY-MM-DD');
+  }
+  if (dateKeyToUtcMs(minDate) > dateKeyToUtcMs(maxDate)) {
+    throw new ApiError(400, 'INVALID_DATE', 'Promise min date is after max date');
+  }
+  const cleanReason = sanitizePlainText(payload.reason, 300);
+  if (!cleanReason || cleanReason.length < 3) {
+    throw new ApiError(400, 'REASON_REQUIRED', 'A reason is required');
+  }
+
+  const nowIso = new Date().toISOString();
+  const rangeNote = formatPromiseRangeNeutral(minDate, maxDate);
+  const updated: Order = {
+    ...order,
+    promisedMinDate: minDate,
+    promisedMaxDate: maxDate,
+    promisedAdjustedAt: nowIso,
+    promisedAdjustmentReason: cleanReason,
+    statusHistory: [
+      ...(order.statusHistory ?? []),
+      {
+        status: order.status,
+        kind: 'delivery',
+        changedAt: nowIso,
+        changedBy: user.name,
+        changedByRole: user.role,
+        note: rangeNote,
+      },
+    ],
+    version: nextVersion(order.version),
+  };
+  await db.put('orders', updated);
+
+  await recordAuditLog(db, {
+    actor: user,
+    action: 'adjust_order_promise',
+    entityType: 'order',
+    entityId: id,
+    summary: `Order ${id}: promised delivery ${rangeNote} (${cleanReason})`,
+    before: {
+      promisedMinDate: order.promisedMinDate ?? '',
+      promisedMaxDate: order.promisedMaxDate ?? '',
+    },
+    after: { promisedMinDate: minDate, promisedMaxDate: maxDate, reason: cleanReason },
+  });
+
+  await emitOrderOutboxAndNotification(db, updated, 'order_delivery_updated', {
+    extraVars: { promisedRange: rangeNote, reason: cleanReason },
+  });
+
   return updated;
 }
 
@@ -3688,6 +3899,16 @@ export async function adminGetStats(
   const queuedOutbox = outbox.filter((m) => m.status === 'queued').length;
   const failedOutbox = outbox.filter((m) => m.status === 'failed').length;
 
+  const nowKey = getStoreDateKey(new Date(), settings);
+  const ordersAtRisk = orders.filter(
+    (o) =>
+      o.promisedMaxDate !== undefined &&
+      o.promisedMaxDate < nowKey &&
+      o.status !== 'delivered' &&
+      o.status !== 'cancelled' &&
+      o.status !== 'returned',
+  ).length;
+
   return {
     periodDays: period,
     revenue30d,
@@ -3713,6 +3934,7 @@ export async function adminGetStats(
     },
     pendingReviews,
     pendingCallbacks,
+    ordersAtRisk,
     unreadChats,
     queuedOutbox,
     failedOutbox,

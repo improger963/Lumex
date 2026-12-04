@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { ProductSort } from '../services/types';
+import type { DeliverySpeedFilter, ProductSort } from '../services/types';
 
 export type CatalogPageSize = 12 | 24 | 48;
 
@@ -12,6 +12,11 @@ export type ProductFiltersState = {
   maxPrice?: number;
   inStock: boolean;
   discounted: boolean;
+  deliverySpeed: DeliverySpeedFilter;
+  pickupToday: boolean;
+  freeShipping: boolean;
+  onOrder: boolean;
+  region: string;
   q: string;
   sort: ProductSort;
   page: number;
@@ -30,7 +35,18 @@ const VALID_SORTS: readonly ProductSort[] = [
   'price_asc',
   'price_desc',
   'name',
+  'delivery_asc',
 ];
+
+const VALID_DELIVERY_SPEEDS: readonly DeliverySpeedFilter[] = [
+  'today',
+  'tomorrow',
+  'upto3',
+  'upto7',
+  'any',
+];
+
+export const DEFAULT_DELIVERY_REGION = 'yerevan';
 
 const VALID_PAGE_SIZES: readonly CatalogPageSize[] = [12, 24, 48];
 
@@ -90,6 +106,13 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     const inStock = inStockRaw === 'true' || inStockRaw === '1';
     const discountedRaw = searchParams.get('discounted');
     const discounted = discountedRaw === 'true' || discountedRaw === '1';
+    const rawSpeed = searchParams.get('delivery') as DeliverySpeedFilter | null;
+    const deliverySpeed: DeliverySpeedFilter =
+      rawSpeed && VALID_DELIVERY_SPEEDS.includes(rawSpeed) ? rawSpeed : 'any';
+    const pickupToday = searchParams.get('pickupToday') === '1';
+    const freeShipping = searchParams.get('freeShipping') === '1';
+    const onOrder = searchParams.get('onOrder') === '1';
+    const region = searchParams.get('region')?.trim() || DEFAULT_DELIVERY_REGION;
     const q = searchParams.get('q') ?? '';
 
     return {
@@ -100,6 +123,11 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
       maxPrice,
       inStock,
       discounted,
+      deliverySpeed,
+      pickupToday,
+      freeShipping,
+      onOrder,
+      region,
       q,
       sort,
       page,
@@ -231,6 +259,46 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     [updateParams],
   );
 
+  const setDeliverySpeed = useCallback(
+    (speed: DeliverySpeedFilter) => {
+      updateParams((next) => {
+        if (speed === 'any') {
+          next.delete('delivery');
+        } else {
+          next.set('delivery', speed);
+        }
+      });
+    },
+    [updateParams],
+  );
+
+  const setDeliveryFlag = useCallback(
+    (key: 'pickupToday' | 'freeShipping' | 'onOrder', value: boolean) => {
+      updateParams((next) => {
+        if (value) {
+          next.set(key, '1');
+        } else {
+          next.delete(key);
+        }
+      });
+    },
+    [updateParams],
+  );
+
+  const setDeliveryRegion = useCallback(
+    (region: string) => {
+      updateParams((next) => {
+        const trimmed = region.trim();
+        if (!trimmed || trimmed === DEFAULT_DELIVERY_REGION) {
+          next.delete('region');
+        } else {
+          next.set('region', trimmed);
+        }
+      });
+    },
+    [updateParams],
+  );
+
   const setQuery = useCallback(
     (q: string) => {
       updateParams((next) => {
@@ -281,11 +349,24 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
         | 'minPrice'
         | 'maxPrice'
         | 'inStock'
-        | 'discounted',
+        | 'discounted'
+        | 'delivery'
+        | 'pickupToday'
+        | 'freeShipping'
+        | 'onOrder'
+        | 'region',
       slug?: string,
     ) => {
       if (type === 'q') {
         updateParams((next) => next.delete('q'));
+        return;
+      }
+      if (type === 'delivery' || type === 'region') {
+        updateParams((next) => next.delete(type));
+        return;
+      }
+      if (type === 'pickupToday' || type === 'freeShipping' || type === 'onOrder') {
+        setDeliveryFlag(type, false);
         return;
       }
       if (type === 'category') {
@@ -321,6 +402,7 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     [
       lockedBrandSlug,
       lockedCategorySlug,
+      setDeliveryFlag,
       toggleBrand,
       toggleCategory,
       toggleSpecKey,
@@ -347,7 +429,11 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     (filters.minPrice !== undefined ? 1 : 0) +
     (filters.maxPrice !== undefined ? 1 : 0) +
     (filters.inStock ? 1 : 0) +
-    (filters.discounted ? 1 : 0);
+    (filters.discounted ? 1 : 0) +
+    (filters.deliverySpeed !== 'any' ? 1 : 0) +
+    (filters.pickupToday ? 1 : 0) +
+    (filters.freeShipping ? 1 : 0) +
+    (filters.onOrder ? 1 : 0);
 
   return {
     filters,
@@ -359,6 +445,11 @@ export function useProductFilters(options: UseProductFiltersOptions = {}) {
     setPriceRange,
     setInStock,
     setDiscounted,
+    setDeliverySpeed,
+    setPickupToday: (value: boolean) => setDeliveryFlag('pickupToday', value),
+    setFreeShipping: (value: boolean) => setDeliveryFlag('freeShipping', value),
+    setOnOrder: (value: boolean) => setDeliveryFlag('onOrder', value),
+    setDeliveryRegion,
     setSort,
     setQuery,
     setPage,

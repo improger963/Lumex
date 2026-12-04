@@ -180,6 +180,7 @@ export type DomainEvent =
   | 'moderationChanged'
   | 'chatChanged'
   | 'outboxChanged'
+  | 'deliveryChanged'
   | 'backupRestored';
 
 export const DOMAIN_INVALIDATION_MAP: Record<
@@ -314,6 +315,28 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.stats(),
     queryKeys.visitorChat(),
     queryKeys.admin.auditLogs,
+  ],
+  // Any change that can move a delivery promise: stock, lead time, shipping
+  // rules, holidays or the cutoff time. Keeps chips, filters, cart and an open
+  // checkout in sync without a reload.
+  deliveryChanged: [
+    queryKeys.storeSettings,
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.relatedProducts(),
+    queryKeys.searchSuggestions(),
+    queryKeys.cartValidation(),
+    queryKeys.myOrders(),
+    queryKeys.myOrder(),
+    queryKeys.trackOrder(),
+    queryKeys.inAppNotifications(),
+    queryKeys.admin.products,
+    queryKeys.admin.product(),
+    queryKeys.admin.orders,
+    queryKeys.admin.order(),
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+    queryKeys.admin.outbox,
   ],
   reviewChanged: [
     queryKeys.reviews(),

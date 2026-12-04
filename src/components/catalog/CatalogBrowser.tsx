@@ -3,11 +3,26 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import { useDeliveryContext } from '../../hooks/useDelivery';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import { useProducts } from '../../hooks/useProducts';
+import { REGIONS } from '../../lib/constants';
+import {
+  estimateDelivery,
+  isPickupReadyToday,
+  matchesDeliverySpeed,
+  resolveMethodForRegion,
+} from '../../lib/delivery';
 import { useLumexReducedMotion } from '../../lib/motion';
 import { getLocalized } from '../../lib/utils';
-import type { Brand, Category, Locale, PublicProduct } from '../../services/types';
+import type {
+  Brand,
+  Category,
+  DeliveryEstimate,
+  DeliverySpeedFilter,
+  Locale,
+  PublicProduct,
+} from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { EmptyState } from '../common/EmptyState';
 import { ErrorState } from '../common/ErrorState';
@@ -22,7 +37,11 @@ import {
 } from '../ui/sheet';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { CatalogToolbar } from './CatalogToolbar';
-import { FilterSidebar, type SpecFacetGroup } from './FilterSidebar';
+import {
+  FilterSidebar,
+  type DeliveryFilterCounts,
+  type SpecFacetGroup,
+} from './FilterSidebar';
 
 type CatalogBrowserProps = {
   lockedCategorySlug?: string;
@@ -79,12 +98,23 @@ export function CatalogBrowser({
     setPriceRange,
     setInStock,
     setDiscounted,
+    setDeliverySpeed,
+    setPickupToday,
+    setFreeShipping,
+    setOnOrder,
+    setDeliveryRegion,
     setSort,
     setPage,
     setPageSize,
     removeFilter,
     clearAll,
   } = useProductFilters({ lockedCategorySlug, lockedBrandSlug });
+
+  const { settings: storeSettings, now: deliveryNow } = useDeliveryContext();
+  const deliveryRegions =
+    storeSettings.regions && storeSettings.regions.length > 0
+      ? storeSettings.regions
+      : REGIONS;
 
   const resolvedCategoryIds = useMemo(() => {
     if (filters.categories.length === 0) return undefined;
@@ -129,6 +159,27 @@ export function CatalogBrowser({
     inStock: filters.inStock || undefined,
     discounted: filters.discounted || undefined,
     sort: filters.sort,
+    deliverySpeed: filters.deliverySpeed,
+    deliveryRegion: filters.region,
+    pickupToday: filters.pickupToday || undefined,
+    freeShipping: filters.freeShipping || undefined,
+    onOrder: filters.onOrder || undefined,
+  });
+
+  // Same filters minus the delivery constraints: the delivery group counts are
+  // bucketed from this list, so they always match what the grid will show.
+  const deliveryPoolQuery = useProducts({
+    page: 1,
+    pageSize: 1000,
+    q: filters.q.trim() || undefined,
+    categoryIds: resolvedCategoryIds,
+    brandIds: resolvedBrandIds,
+    specKeys: filters.specKeys.length > 0 ? filters.specKeys : undefined,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+    inStock: filters.inStock || undefined,
+    discounted: filters.discounted || undefined,
+    sort: 'new',
   });
 
   const facetPoolQuery = useProducts({
@@ -223,6 +274,59 @@ export function CatalogBrowser({
     };
   }, [facetPoolQuery.data?.items, categories, resolvedCategoryIds, resolvedBrandIds, lang]);
 
+  // Delivery group counts — one estimate per product, the same function the API
+  // uses to filter, so the badge always equals the number of visible cards.
+  const deliveryCounts = useMemo<DeliveryFilterCounts>(() => {
+    const pool = deliveryPoolQuery.data?.items ?? [];
+    const methodId = resolveMethodForRegion(filters.region);
+    const estimateCache = new Map<string, DeliveryEstimate>();
+    const estimateOf = (product: PublicProduct): DeliveryEstimate => {
+      const cached = estimateCache.get(product.id);
+      if (cached) return cached;
+      const estimate = estimateDelivery(
+        product,
+        1,
+        methodId,
+        filters.region,
+        deliveryNow,
+        storeSettings,
+      );
+      estimateCache.set(product.id, estimate);
+      return estimate;
+    };
+
+    const speed: Record<DeliverySpeedFilter, number> = {
+      any: pool.length,
+      today: 0,
+      tomorrow: 0,
+      upto3: 0,
+      upto7: 0,
+    };
+    let inStock = 0;
+    let pickupToday = 0;
+    let freeShipping = 0;
+    let onOrder = 0;
+    const freeThreshold = storeSettings.freeShippingThreshold;
+
+    for (const product of pool) {
+      const estimate = estimateOf(product);
+      if (estimate.available) {
+        if (matchesDeliverySpeed(estimate, 'today')) speed.today += 1;
+        if (matchesDeliverySpeed(estimate, 'tomorrow')) speed.tomorrow += 1;
+        if (matchesDeliverySpeed(estimate, 'upto3')) speed.upto3 += 1;
+        if (matchesDeliverySpeed(estimate, 'upto7')) speed.upto7 += 1;
+      }
+      if (product.stock > 0) inStock += 1;
+      if (isPickupReadyToday(product, deliveryNow, storeSettings)) pickupToday += 1;
+      if (typeof freeThreshold !== 'number' || freeThreshold <= 0 || product.price >= freeThreshold) {
+        freeShipping += 1;
+      }
+      if (estimate.mode === 'on_order' || estimate.mode === 'out_of_stock') onOrder += 1;
+    }
+
+    return { speed, inStock, pickupToday, freeShipping, onOrder };
+  }, [deliveryPoolQuery.data?.items, filters.region, deliveryNow, storeSettings]);
+
   const handlePageChange = (nextPage: number) => {
     setPage(nextPage);
     if (typeof window !== 'undefined') {
@@ -265,6 +369,13 @@ export function CatalogBrowser({
       onDiscountedChange={setDiscounted}
       onClearAll={clearAll}
       activeFilterCount={activeFilterCount}
+      deliveryCounts={deliveryCounts}
+      regions={deliveryRegions}
+      onDeliverySpeedChange={setDeliverySpeed}
+      onPickupTodayChange={setPickupToday}
+      onFreeShippingChange={setFreeShipping}
+      onOnOrderChange={setOnOrder}
+      onRegionChange={setDeliveryRegion}
     />
   );
 
@@ -292,6 +403,7 @@ export function CatalogBrowser({
           categoriesBySlug={categoriesBySlug}
           brandsBySlug={brandsBySlug}
           specLabelsByKey={specLabelsByKey}
+          regions={deliveryRegions}
           lockedCategorySlug={lockedCategorySlug}
           lockedBrandSlug={lockedBrandSlug}
           onRemove={removeFilter}
@@ -308,7 +420,7 @@ export function CatalogBrowser({
             cols={3}
             viewMode={viewMode}
             brandsById={brandsById}
-            staggerKey={`${filters.page}-${filters.pageSize}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.specKeys.join(',')}-${filters.inStock}-${filters.discounted}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`}
+            staggerKey={`${filters.page}-${filters.pageSize}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.specKeys.join(',')}-${filters.inStock}-${filters.discounted}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}-${filters.deliverySpeed}-${filters.region}-${filters.pickupToday}-${filters.freeShipping}-${filters.onOrder}`}
             emptyState={
               <EmptyState
                 title={t('catalog.empty.title')}

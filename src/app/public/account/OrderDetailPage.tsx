@@ -28,6 +28,7 @@ import {
 } from '../../../components/ui/dialog';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
+import { usePromisedLabel } from '../../../hooks/useDelivery';
 import { useCancelMyOrder, useMyOrder } from '../../../hooks/useOrders';
 import { useProductsByIds } from '../../../hooks/useProducts';
 import { useStoreSettings } from '../../../hooks/useStoreSettings';
@@ -79,6 +80,16 @@ export function OrderDetailPage() {
   }, [productsQuery.data]);
 
   const order = orderQuery.data;
+
+  const promisedLabel = usePromisedLabel(
+    order?.promisedMinDate && order?.promisedMaxDate
+      ? {
+          minDate: order.promisedMinDate,
+          maxDate: order.promisedMaxDate,
+          mode: order.promisedMode,
+        }
+      : null,
+  );
 
   useEffect(() => {
     if (!order) {
@@ -330,6 +341,8 @@ export function OrderDetailPage() {
             status={order.status}
             note={order.note}
             history={order.statusHistory}
+            promisedLabel={promisedLabel ?? undefined}
+            promisedAdjusted={Boolean(order.promisedAdjustedAt)}
           />
         </div>
       </div>

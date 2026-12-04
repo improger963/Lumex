@@ -1,27 +1,12 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { WebSocket } from 'ws';
+import { resolveExecutablePath } from './lib/resolve-browser.mjs';
 
 const RELAY_PORT = 3011;
 const RELAY_URL = `ws://127.0.0.1:${RELAY_PORT}`;
 const DEV_DEMO_SECRET = 'lumex-dev-relay-demo-secret-not-for-prod';
-
-const EXECUTABLE_PATHS = [
-  process.env.PLAYWRIGHT_EXECUTABLE_PATH,
-  '/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell',
-  '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell',
-].filter(Boolean);
-
-function resolveExecutablePath() {
-  for (const candidate of EXECUTABLE_PATHS) {
-    if (candidate && fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return undefined;
-}
 
 function assert(condition, message) {
   if (!condition) {

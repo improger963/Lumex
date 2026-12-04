@@ -287,7 +287,12 @@ export async function emitOrderOutboxAndNotification(
   db: IDBPDatabase<LumexDB>,
   order: Order,
   templateKey: NotificationTemplateKey,
-  options?: { locale?: Locale; includeInApp?: boolean },
+  options?: {
+    locale?: Locale;
+    includeInApp?: boolean;
+    /** Extra template variables (e.g. promisedRange / reason). */
+    extraVars?: Partial<TemplateRenderVariables>;
+  },
 ): Promise<void> {
   const locale = resolveActiveLocale(options?.locale);
   const trackingUrl = `${getBaseOrigin()}/track-order?orderId=${encodeURIComponent(order.id)}`;
@@ -305,12 +310,15 @@ export async function emitOrderOutboxAndNotification(
       total: order.total,
       orderStatus: order.status,
       trackingUrl,
+      ...options?.extraVars,
     },
   });
 
   if (options?.includeInApp !== false && (order.userId || order.customer.email)) {
     const isPayment =
       templateKey === 'payment_received' || templateKey === 'payment_refunded';
+    const isDelivery = templateKey === 'order_delivery_updated';
+    const promisedRange = options?.extraVars?.promisedRange ?? '';
     const linkUrl = order.userId
       ? `/account/orders/${order.id}`
       : `/track-order?orderId=${encodeURIComponent(order.id)}`;
@@ -321,10 +329,14 @@ export async function emitOrderOutboxAndNotification(
       title: {
         hy: isPayment
           ? `Վճարման թարմացում · ${order.id}`
-          : `Պատվերի կարգավիճակ · ${order.id}`,
+          : isDelivery
+            ? `Առաքման ժամկետ · ${order.id}`
+            : `Պատվերի կարգավիճակ · ${order.id}`,
         ru: isPayment
           ? `Обновление оплаты · ${order.id}`
-          : `Статус заказа · ${order.id}`,
+          : isDelivery
+            ? `Срок доставки · ${order.id}`
+            : `Статус заказа · ${order.id}`,
       },
       body: {
         hy:
@@ -332,13 +344,17 @@ export async function emitOrderOutboxAndNotification(
             ? `${order.id} պատվերի վճարումը ստացված է։`
             : templateKey === 'payment_refunded'
               ? `${order.id} պատվերի գումարը վերադարձված է։`
-              : `${order.id} պատվերի կարգավիճակը թարմացվել է։`,
+              : isDelivery
+                ? `${order.id} պատվերի առաքման նոր ժամկետն է՝ ${promisedRange}։`
+                : `${order.id} պատվերի կարգավիճակը թարմացվել է։`,
         ru:
           templateKey === 'payment_received'
             ? `Оплата по заказу ${order.id} получена.`
             : templateKey === 'payment_refunded'
               ? `Возврат средств по заказу ${order.id} выполнен.`
-              : `Статус заказа ${order.id} обновлён.`,
+              : isDelivery
+                ? `Новый срок доставки по заказу ${order.id}: ${promisedRange}.`
+                : `Статус заказа ${order.id} обновлён.`,
       },
       linkUrl,
       relatedEntityId: order.id,

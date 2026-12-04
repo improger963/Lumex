@@ -92,6 +92,15 @@ export const TEMPLATE_VARIABLES_BY_KEY: Record<
   order_delivered: ['customerName', 'orderId', 'total', 'status', 'trackingUrl'],
   order_cancelled: ['customerName', 'orderId', 'total', 'status', 'trackingUrl'],
   order_returned: ['customerName', 'orderId', 'total', 'status', 'trackingUrl'],
+  order_delivery_updated: [
+    'customerName',
+    'orderId',
+    'total',
+    'status',
+    'trackingUrl',
+    'promisedRange',
+    'reason',
+  ],
   payment_received: ['customerName', 'orderId', 'total', 'status', 'trackingUrl'],
   payment_refunded: ['customerName', 'orderId', 'total', 'status', 'trackingUrl'],
   back_in_stock: ['customerName', 'productName', 'sku', 'productUrl'],
@@ -109,6 +118,8 @@ export type TemplateRenderVariables = {
   productName?: string;
   sku?: string;
   productUrl?: string;
+  promisedRange?: string;
+  reason?: string;
 };
 
 export function renderNotificationTemplateText(
@@ -134,6 +145,8 @@ export function renderNotificationTemplateText(
     productName: vars.productName ?? '',
     sku: vars.sku ?? '',
     productUrl: vars.productUrl ?? '',
+    promisedRange: vars.promisedRange ?? '',
+    reason: vars.reason ?? '',
   };
 
   return text.replace(/\{\{(\w+)\}\}/g, (_match, key: string) =>

@@ -46,6 +46,7 @@ export function CatalogToolbar({
     price_asc: t('catalog.sort.price_asc'),
     price_desc: t('catalog.sort.price_desc'),
     name: t('catalog.sort.name'),
+    delivery_asc: t('delivery.filters.sortFastest'),
   };
 
   return (
@@ -132,6 +133,7 @@ export function CatalogToolbar({
                 {sortLabels.price_desc}
               </SelectItem>
               <SelectItem value="name">{sortLabels.name}</SelectItem>
+              <SelectItem value="delivery_asc">{sortLabels.delivery_asc}</SelectItem>
             </SelectContent>
           </Select>
         </div>

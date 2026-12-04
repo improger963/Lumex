@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Lock, X } from 'lucide-react';
 import type { ProductFiltersState } from '../../hooks/useProductFilters';
+import type { RegionOption } from '../../lib/constants';
 import { formatAmd, getLocalized } from '../../lib/utils';
 import type { Brand, Category, Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -11,6 +12,7 @@ type ActiveFilterChipsProps = {
   categoriesBySlug: Record<string, Category>;
   brandsBySlug: Record<string, Brand>;
   specLabelsByKey?: Record<string, string>;
+  regions?: RegionOption[];
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
   onRemove: (
@@ -22,7 +24,12 @@ type ActiveFilterChipsProps = {
       | 'minPrice'
       | 'maxPrice'
       | 'inStock'
-      | 'discounted',
+      | 'discounted'
+      | 'delivery'
+      | 'pickupToday'
+      | 'freeShipping'
+      | 'onOrder'
+      | 'region',
     slug?: string,
   ) => void;
   onClearAll: () => void;
@@ -33,6 +40,7 @@ export function ActiveFilterChips({
   categoriesBySlug,
   brandsBySlug,
   specLabelsByKey = {},
+  regions = [],
   lockedCategorySlug,
   lockedBrandSlug,
   onRemove,
@@ -42,6 +50,7 @@ export function ActiveFilterChips({
   const lang = useUiStore((s) => s.lang) as Locale;
 
   const trimmedQ = filters.q.trim();
+  const activeRegion = regions.find((region) => region.id === filters.region);
   const hasRemovable =
     Boolean(trimmedQ) ||
     (!lockedCategorySlug && filters.categories.length > 0) ||
@@ -50,7 +59,12 @@ export function ActiveFilterChips({
     filters.minPrice !== undefined ||
     filters.maxPrice !== undefined ||
     filters.inStock ||
-    filters.discounted;
+    filters.discounted ||
+    filters.deliverySpeed !== 'any' ||
+    filters.pickupToday ||
+    filters.freeShipping ||
+    filters.onOrder ||
+    Boolean(activeRegion);
 
   if (!hasRemovable && !lockedCategorySlug && !lockedBrandSlug) {
     return null;
@@ -191,6 +205,68 @@ export function ActiveFilterChips({
           className={chipBtnClass}
         >
           <span>{t('catalog.filterDiscounted')}</span>
+          <X className="size-3.5 text-ink-muted" />
+        </button>
+      )}
+
+      {filters.deliverySpeed !== 'any' && (
+        <button
+          type="button"
+          onClick={() => onRemove('delivery')}
+          className={chipBtnClass}
+          data-testid="delivery-chip-speed"
+        >
+          <span>
+            {t('delivery.filters.activePrefix')}:{' '}
+            {t(`delivery.filters.${filters.deliverySpeed}`)}
+          </span>
+          <X className="size-3.5 text-ink-muted" />
+        </button>
+      )}
+
+      {filters.pickupToday && (
+        <button
+          type="button"
+          onClick={() => onRemove('pickupToday')}
+          className={chipBtnClass}
+        >
+          <span>{t('delivery.filters.pickupToday')}</span>
+          <X className="size-3.5 text-ink-muted" />
+        </button>
+      )}
+
+      {filters.freeShipping && (
+        <button
+          type="button"
+          onClick={() => onRemove('freeShipping')}
+          className={chipBtnClass}
+        >
+          <span>{t('delivery.filters.freeShipping')}</span>
+          <X className="size-3.5 text-ink-muted" />
+        </button>
+      )}
+
+      {filters.onOrder && (
+        <button
+          type="button"
+          onClick={() => onRemove('onOrder')}
+          className={chipBtnClass}
+        >
+          <span>{t('delivery.filters.onOrder')}</span>
+          <X className="size-3.5 text-ink-muted" />
+        </button>
+      )}
+
+      {activeRegion && (
+        <button
+          type="button"
+          onClick={() => onRemove('region')}
+          className={chipBtnClass}
+        >
+          <span>
+            {t('delivery.filters.regionLabel')}:{' '}
+            {getLocalized(activeRegion.name, lang)}
+          </span>
           <X className="size-3.5 text-ink-muted" />
         </button>
       )}

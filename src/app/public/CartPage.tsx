@@ -12,6 +12,11 @@ import {
 import { toast } from 'sonner';
 import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
+import {
+  useDeliveryContext,
+  useDeliveryLanguage,
+  useDeliveryTranslate,
+} from '../../hooks/useDelivery';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useBrands } from '../../hooks/useBrands';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
@@ -23,6 +28,13 @@ import {
   computeFreeShippingProgress,
   computeIncludedVat,
 } from '../../lib/pricing';
+import {
+  estimateCartDelivery,
+  estimateDelivery,
+  formatDeliveryLabel,
+  resolveMethodForRegion,
+  resolveShippingMethodConfig,
+} from '../../lib/delivery';
 import { cn, formatAmd, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale, PublicProduct } from '../../services/types';
@@ -85,6 +97,9 @@ export function CartPage() {
   const validationQuery = useCartValidation(items);
   const brandsQuery = useBrands();
   const { data: settings } = useStoreSettings();
+  const { settings: deliveryStore, region, now } = useDeliveryContext();
+  const deliveryTranslate = useDeliveryTranslate();
+  const deliveryLang = useDeliveryLanguage();
 
   const allProducts = productsQuery.data ?? [];
   const brands = brandsQuery.data ?? [];
@@ -109,9 +124,66 @@ export function CartPage() {
     const variant = i.variantId
       ? p.variants?.find((v) => v.id === i.variantId)
       : undefined;
-    const stock = variant?.stock ?? p.stock;
-    return stock > 0;
+    if (variant && typeof variant.stock === 'number') return variant.stock > 0;
+    // Zero stock is still sellable when the store allows pre-orders.
+    return estimateDelivery(
+      p,
+      i.qty,
+      resolveMethodForRegion(region),
+      region,
+      now,
+      deliveryStore,
+    ).available;
   });
+
+  // Per-line estimates + the cart-level promise (the slowest line), computed
+  // with the exact function order placement uses.
+  const lineDeliveries = useMemo(() => {
+    const method = resolveShippingMethodConfig(
+      resolveMethodForRegion(region),
+      deliveryStore,
+    );
+    const map = new Map<string, { label: string; available: boolean }>();
+    for (const item of items) {
+      const p = productsById[item.productId];
+      if (!p) continue;
+      const estimate = estimateDelivery(
+        p,
+        item.qty,
+        method,
+        region,
+        now,
+        deliveryStore,
+      );
+      map.set(`${item.productId}::${item.variantId ?? ''}`, {
+        label: formatDeliveryLabel(estimate, deliveryTranslate, deliveryLang),
+        available: estimate.available,
+      });
+    }
+    return map;
+  }, [items, productsById, region, now, deliveryStore, deliveryTranslate, deliveryLang]);
+
+  const cartPromise = useMemo(() => {
+    const lines = validItems
+      .map((item) => {
+        const p = productsById[item.productId];
+        return p ? { product: p, quantity: item.qty } : null;
+      })
+      .filter((line): line is { product: PublicProduct; quantity: number } =>
+        Boolean(line),
+      );
+    return estimateCartDelivery(
+      lines,
+      resolveShippingMethodConfig(resolveMethodForRegion(region), deliveryStore),
+      region,
+      now,
+      deliveryStore,
+    );
+  }, [validItems, productsById, region, now, deliveryStore]);
+
+  const cartPromiseLabel = cartPromise
+    ? formatDeliveryLabel(cartPromise, deliveryTranslate, deliveryLang)
+    : '';
 
   const subtotal = validItems.reduce((sum, item) => {
     const p = productsById[item.productId];
@@ -320,7 +392,13 @@ export function CartPage() {
                     product.price + (variant?.priceDelta ?? 0),
                   );
                   const availableStock = variant?.stock ?? product.stock;
-                  const maxStock = Math.max(1, availableStock);
+                  const lineDelivery = lineDeliveries.get(lineKey);
+                  const maxStock =
+                    availableStock > 0
+                      ? Math.max(1, availableStock)
+                      : lineDelivery?.available
+                        ? 10
+                        : 1;
                   const lineTotal = unitPrice * item.qty;
 
                   return (
@@ -358,6 +436,20 @@ export function CartPage() {
                               amount={unitPrice}
                               className="text-small text-ink-muted"
                             />
+                            {lineDelivery?.label && (
+                              <p
+                                data-testid={`cart-line-delivery-${product.id}`}
+                                className="inline-flex items-center gap-1.5 text-caption text-ink-muted"
+                              >
+                                <Truck
+                                  className="size-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                {t('delivery.cart.lineEstimate', {
+                                  label: lineDelivery.label,
+                                })}
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -367,7 +459,7 @@ export function CartPage() {
                             value={item.qty}
                             min={0}
                             max={maxStock}
-                            disabled={availableStock <= 0}
+                            disabled={availableStock <= 0 && !lineDelivery?.available}
                             onChange={(next) =>
                               setQty(item.productId, next, item.variantId)
                             }
@@ -552,6 +644,23 @@ export function CartPage() {
                   {t('cart.shippingNote')}
                 </span>
               </div>
+
+              {cartPromiseLabel && (
+                <div
+                  data-testid="cart-delivery-estimate"
+                  className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted px-3 py-2"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-ink-muted">
+                    <Truck className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {t('delivery.cart.overallEstimate')}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right font-semibold text-ink">
+                    {cartPromiseLabel}
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-center justify-between border-t border-border-subtle pt-3 font-heading text-lg font-bold text-ink">
                 <span>{t('checkout.summary.total')}</span>

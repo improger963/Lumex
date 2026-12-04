@@ -103,6 +103,20 @@ export function buildBreadcrumbJsonLd(
   };
 }
 
+export type ProductSchemaAvailability =
+  | 'InStock'
+  | 'PreOrder'
+  | 'OutOfStock'
+  | 'Discontinued';
+
+export type ProductShippingDetails = {
+  handlingMinDays: number;
+  handlingMaxDays: number;
+  transitMinDays: number;
+  transitMaxDays: number;
+  countryCode?: string;
+};
+
 export function buildProductJsonLd(params: {
   name: string;
   description: string;
@@ -112,6 +126,9 @@ export function buildProductJsonLd(params: {
   price: number;
   priceCurrency?: string;
   inStock: boolean;
+  /** Overrides the InStock/OutOfStock default derived from `inStock`. */
+  availability?: ProductSchemaAvailability;
+  shippingDetails?: ProductShippingDetails;
   url: string;
   ratingValue?: number;
   reviewCount?: number;
@@ -144,10 +161,36 @@ export function buildProductJsonLd(params: {
       '@type': 'Offer',
       price: params.price,
       priceCurrency: params.priceCurrency ?? 'AMD',
-      availability: params.inStock
-        ? 'https://schema.org/InStock'
-        : 'https://schema.org/OutOfStock',
+      availability: `https://schema.org/${
+        params.availability ?? (params.inStock ? 'InStock' : 'OutOfStock')
+      }`,
       url: params.url,
+      ...(params.shippingDetails
+        ? {
+            shippingDetails: {
+              '@type': 'OfferShippingDetails',
+              shippingDestination: {
+                '@type': 'DefinedRegion',
+                addressCountry: params.shippingDetails.countryCode ?? 'AM',
+              },
+              deliveryTime: {
+                '@type': 'ShippingDeliveryTime',
+                handlingTime: {
+                  '@type': 'QuantitativeValue',
+                  minValue: params.shippingDetails.handlingMinDays,
+                  maxValue: params.shippingDetails.handlingMaxDays,
+                  unitCode: 'DAY',
+                },
+                transitTime: {
+                  '@type': 'QuantitativeValue',
+                  minValue: params.shippingDetails.transitMinDays,
+                  maxValue: params.shippingDetails.transitMaxDays,
+                  unitCode: 'DAY',
+                },
+              },
+            },
+          }
+        : {}),
     },
   };
 }

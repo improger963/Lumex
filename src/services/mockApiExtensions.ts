@@ -43,12 +43,14 @@ import {
   type CsvImportRowError,
   type CsvImportValidationResult,
   type DatabaseBackupPayload,
+  type DayRange,
   type Locale,
   type NewsletterSubscription,
   type Order,
   type Paginated,
   type PaymentStatus,
   type Product,
+  type ProductAvailabilityType,
   type ProductDiscount,
   type ProductPayload,
   type ProductReview,
@@ -920,6 +922,10 @@ export async function adminBulkUpdateProducts(
     discount?: ProductDiscount | null;
     stock?: number;
     price?: number;
+    availabilityType?: ProductAvailabilityType;
+    leadTimeDays?: DayRange | null;
+    handlingDays?: number | null;
+    pickupReady?: boolean;
   },
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
@@ -942,8 +948,24 @@ export async function adminBulkUpdateProducts(
       ...(typeof patch.stock === 'number'
         ? { stock: Math.max(0, Math.floor(patch.stock)) }
         : {}),
+      ...(patch.availabilityType ? { availabilityType: patch.availabilityType } : {}),
+      ...(typeof patch.pickupReady === 'boolean'
+        ? { pickupReady: patch.pickupReady }
+        : {}),
       version: nextVersion(prod.version),
     };
+    if (patch.leadTimeDays === null) {
+      delete next.leadTimeDays;
+    } else if (patch.leadTimeDays) {
+      const min = Math.max(0, Math.floor(patch.leadTimeDays.min));
+      const max = Math.max(min, Math.floor(patch.leadTimeDays.max));
+      next.leadTimeDays = { min, max };
+    }
+    if (patch.handlingDays === null) {
+      delete next.handlingDays;
+    } else if (typeof patch.handlingDays === 'number') {
+      next.handlingDays = Math.max(0, Math.floor(patch.handlingDays));
+    }
     if (typeof patch.price === 'number' && patch.price > 0) {
       const rounded = roundTo10(patch.price);
       next.price = rounded;
@@ -1060,6 +1082,16 @@ export async function adminImportProductsCsv(
       sku: sanitizePlainText(row.sku, 64),
       internalCode: nextCode++,
       active: Boolean(row.active),
+      // Imported supplier rows default to on order until an admin edits them.
+      availabilityType:
+        row.availabilityType ?? ((row.stock ?? 0) > 0 ? 'in_stock' : 'on_order'),
+      ...(row.leadTimeDays
+        ? { leadTimeDays: row.leadTimeDays }
+        : (row.stock ?? 0) > 0
+          ? {}
+          : { leadTimeDays: { min: 5, max: 7 } }),
+      ...(typeof row.handlingDays === 'number' ? { handlingDays: row.handlingDays } : {}),
+      pickupReady: row.pickupReady ?? true,
       version: 1,
       createdAt: new Date().toISOString(),
     };
@@ -1223,6 +1255,85 @@ export async function adminValidateProductsCsv(
       : slugRaw;
     existingSlugs.add(uniqueSlug);
 
+    // Delivery columns (all optional — defaults keep the current behaviour).
+    const availabilityRaw = (
+      raw.availabilitytype ??
+      raw.availability ??
+      ''
+    )
+      .trim()
+      .toLowerCase();
+    const AVAILABILITY_VALUES = [
+      'in_stock',
+      'on_order',
+      'out_of_stock',
+      'discontinued',
+    ] as const;
+    if (availabilityRaw && !AVAILABILITY_VALUES.includes(
+      availabilityRaw as (typeof AVAILABILITY_VALUES)[number],
+    )) {
+      errors.push({
+        rowNumber,
+        sku,
+        messageKey: 'admin.csv.errInvalidAvailability',
+        field: 'availabilityType',
+        detail: availabilityRaw,
+      });
+      return;
+    }
+
+    const leadMinRaw = raw.leadmin ?? raw.lead_min ?? '';
+    const leadMaxRaw = raw.leadmax ?? raw.lead_max ?? '';
+    let leadRange: { min: number; max: number } | undefined;
+    if (leadMinRaw !== '' || leadMaxRaw !== '') {
+      const parsedMin = Number(leadMinRaw);
+      const parsedMax = Number(leadMaxRaw === '' ? leadMinRaw : leadMaxRaw);
+      if (
+        !Number.isFinite(parsedMin) ||
+        !Number.isFinite(parsedMax) ||
+        parsedMin < 0 ||
+        parsedMax < 0 ||
+        parsedMin > parsedMax ||
+        parsedMax > 365
+      ) {
+        errors.push({
+          rowNumber,
+          sku,
+          messageKey: 'admin.csv.errInvalidLead',
+          field: 'leadTimeDays',
+          detail: `${leadMinRaw}-${leadMaxRaw}`,
+        });
+        return;
+      }
+      leadRange = {
+        min: Math.floor(parsedMin),
+        max: Math.floor(parsedMax),
+      };
+    }
+
+    const handlingRaw = (raw.handlingdays ?? raw.handling_days ?? '').trim();
+    let handlingDays: number | undefined;
+    if (handlingRaw !== '') {
+      const parsedHandling = Number(handlingRaw);
+      if (
+        !Number.isFinite(parsedHandling) ||
+        parsedHandling < 0 ||
+        parsedHandling > 60
+      ) {
+        errors.push({
+          rowNumber,
+          sku,
+          messageKey: 'admin.csv.errInvalidHandling',
+          field: 'handlingDays',
+          detail: handlingRaw,
+        });
+        return;
+      }
+      handlingDays = Math.floor(parsedHandling);
+    }
+
+    const pickupRaw = (raw.pickupready ?? raw.pickup_ready ?? '').trim().toLowerCase();
+
     validRows.push({
       sku,
       slug: uniqueSlug,
@@ -1240,6 +1351,17 @@ export async function adminValidateProductsCsv(
       images: [],
       specs: [],
       active: raw.active !== 'false' && raw.active !== '0',
+      ...(availabilityRaw
+        ? {
+            availabilityType:
+              availabilityRaw as (typeof AVAILABILITY_VALUES)[number],
+          }
+        : {}),
+      ...(leadRange ? { leadTimeDays: leadRange } : {}),
+      ...(handlingDays !== undefined ? { handlingDays } : {}),
+      ...(pickupRaw !== ''
+        ? { pickupReady: pickupRaw !== 'false' && pickupRaw !== '0' }
+        : {}),
     });
   });
 

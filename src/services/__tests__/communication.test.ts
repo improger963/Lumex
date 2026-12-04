@@ -205,7 +205,8 @@ describe('communication pack mockApi', () => {
     const outbox = await mockApi.adminGetOutbox();
     expect(Array.isArray(outbox.items)).toBe(true);
     const templates = await mockApi.adminGetNotificationTemplates();
-    expect(templates).toHaveLength(12);
+    expect(templates).toHaveLength(13);
+    expect(templates.map((template) => template.key)).toContain('order_delivery_updated');
 
     // Manager CANNOT edit notification templates or settings (403)
     await expect(

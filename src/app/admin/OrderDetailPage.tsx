@@ -10,6 +10,7 @@ import { StatusBadge } from '../../components/admin/StatusBadge';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { OrderPromiseCard } from '../../components/admin/OrderPromiseCard';
 import { OrderTimeline } from '../../components/order/OrderTimeline';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -475,6 +476,8 @@ export function OrderDetailPage() {
           </div>
 
           <div className="space-y-6 lg:sticky lg:top-24">
+            <OrderPromiseCard order={order} />
+
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-3">
                 <CardTitle className="font-heading text-base font-bold text-ink">

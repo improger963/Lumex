@@ -110,6 +110,32 @@ export const productFormSchema = z
       .optional(),
     sku: z.string().trim().min(2, { message: 'validation.required' }),
     active: z.boolean(),
+    availabilityType: z
+      .enum(['in_stock', 'on_order', 'out_of_stock', 'discontinued'])
+      .optional(),
+    leadTimeDays: z
+      .object({
+        min: z
+          .number()
+          .int()
+          .min(0, { message: 'delivery.admin.leadRangeInvalid' })
+          .max(365, { message: 'delivery.admin.leadRangeInvalid' })
+          .optional(),
+        max: z
+          .number()
+          .int()
+          .min(0, { message: 'delivery.admin.leadRangeInvalid' })
+          .max(365, { message: 'delivery.admin.leadRangeInvalid' })
+          .optional(),
+      })
+      .optional(),
+    handlingDays: z
+      .number()
+      .int()
+      .min(0, { message: 'delivery.admin.handlingRangeInvalid' })
+      .max(60, { message: 'delivery.admin.handlingRangeInvalid' })
+      .optional(),
+    pickupReady: z.boolean().optional(),
     seo: z
       .object({
         title: optionalLocalizedSchema,
@@ -181,6 +207,24 @@ export const productFormSchema = z
         }
       }
     }
+
+    const leadMin = data.leadTimeDays?.min;
+    const leadMax = data.leadTimeDays?.max;
+    if (leadMin !== undefined || leadMax !== undefined) {
+      if (leadMin === undefined || leadMax === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['leadTimeDays', leadMin === undefined ? 'min' : 'max'],
+          message: 'validation.required',
+        });
+      } else if (leadMin > leadMax) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['leadTimeDays', 'min'],
+          message: 'delivery.admin.leadRangeInvalid',
+        });
+      }
+    }
   });
 
 export const categoryFormSchema = z.object({
@@ -235,6 +279,12 @@ const optionalUrlSchema = z
   })
   .optional();
 
+const dayInputSchema = z
+  .number()
+  .int()
+  .min(0, { message: 'delivery.admin.rangeInvalid' })
+  .max(365, { message: 'delivery.admin.rangeInvalid' });
+
 export const settingsFormSchema = z.object({
   storeName: localizedStringSchema,
   tagline: localizedStringSchema,
@@ -261,6 +311,70 @@ export const settingsFormSchema = z.object({
     .number({ message: 'admin.products.pricing.invalidMarkup' })
     .min(0, { message: 'admin.products.pricing.invalidMarkup' })
     .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
+  delivery: z
+    .object({
+      cutoffTime: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/, {
+          message: 'delivery.admin.cutoffInvalid',
+        }),
+      workingDays: z.array(z.number().int().min(0).max(6)),
+      holidays: z.array(
+        z.string().regex(/^\d{4}-\d{2}-\d{2}$/, {
+          message: 'delivery.admin.holidayInvalid',
+        }),
+      ),
+      handlingDaysMin: dayInputSchema,
+      handlingDaysMax: dayInputSchema,
+      defaultLeadMin: dayInputSchema,
+      defaultLeadMax: dayInputSchema,
+      pickupReadyMin: dayInputSchema,
+      pickupReadyMax: dayInputSchema,
+      yerevanTransitMin: dayInputSchema,
+      yerevanTransitMax: dayInputSchema,
+      regionsTransitMin: dayInputSchema,
+      regionsTransitMax: dayInputSchema,
+      allowOnOrderPurchases: z.boolean(),
+      splitShipments: z.boolean(),
+      regionTransit: z
+        .array(
+          z.object({
+            regionId: z.string().min(1),
+            enabled: z.boolean(),
+            min: dayInputSchema,
+            max: dayInputSchema,
+          }),
+        )
+        .optional(),
+    })
+    .superRefine((val, ctx) => {
+      const pairs = [
+        ['handlingDaysMin', 'handlingDaysMax'],
+        ['defaultLeadMin', 'defaultLeadMax'],
+        ['pickupReadyMin', 'pickupReadyMax'],
+        ['yerevanTransitMin', 'yerevanTransitMax'],
+        ['regionsTransitMin', 'regionsTransitMax'],
+      ] as const;
+      for (const [minKey, maxKey] of pairs) {
+        if (val[minKey] > val[maxKey]) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [maxKey],
+            message: 'delivery.admin.rangeInvalid',
+          });
+        }
+      }
+      val.regionTransit?.forEach((row, index) => {
+        if (row.min > row.max) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['regionTransit', index, 'max'],
+            message: 'delivery.admin.rangeInvalid',
+          });
+        }
+      });
+    })
+    .optional(),
   shippingMethods: z
     .array(
       z.object({

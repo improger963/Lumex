@@ -89,6 +89,9 @@ export function DashboardPage() {
     stock: 'low',
     sort: 'stock_asc',
   });
+  // Orders whose promised window ends within 2 days or has already passed while
+  // still open — `isPromiseAtRisk` treats an overdue promise as at risk too.
+  const atRiskOrdersQuery = useAdminOrders({ page: 1, pageSize: 1, atRiskOnly: true });
 
   if (statsQuery.isError) {
     return (
@@ -116,6 +119,7 @@ export function DashboardPage() {
     : 0;
   const totalChatsQueued = stats?.unreadChats ?? 0;
   const totalOutboxQueued = (stats?.queuedOutbox ?? 0) + (stats?.failedOutbox ?? 0);
+  const atRiskOrdersCount = atRiskOrdersQuery.data?.total ?? 0;
 
   const quickActionCards = [
     {
@@ -296,6 +300,18 @@ export function DashboardPage() {
       )}
 
       <div className="flex flex-wrap items-center gap-3">
+        {atRiskOrdersCount > 0 && (
+          <Link
+            to="/admin/orders?atRisk=1"
+            data-testid="dashboard-late-orders"
+            className="inline-flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-3.5 py-2 text-small font-medium text-lumex-warning-text transition-colors hover:bg-status-warning/15"
+          >
+            <AlertTriangle className="size-4" />
+            <span>{t('delivery.admin.ordersAtRiskCount', { count: atRiskOrdersCount })}</span>
+            <Badge variant="warning" className="ml-1">{atRiskOrdersCount}</Badge>
+          </Link>
+        )}
+
         {stats && totalModerationPending > 0 && (
           <Link
             to="/admin/moderation"

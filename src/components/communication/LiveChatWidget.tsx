@@ -179,7 +179,7 @@ export function LiveChatWidget({
     };
   }, []);
 
-  const scrollToBottom = (smooth = true) => {
+  const scrollToBottom = useCallback((smooth = true) => {
     const el = listRef.current;
     if (!el) return;
     el.scrollTo({
@@ -187,7 +187,7 @@ export function LiveChatWidget({
       behavior: smooth ? 'smooth' : 'auto',
     });
     setShowScrollBtn(false);
-  };
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -196,13 +196,13 @@ export function LiveChatWidget({
         markRead.mutate(visitorId);
       }
     }
-  }, [open, conversation?.unreadByVisitor, visitorId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, conversation?.unreadByVisitor, visitorId, scrollToBottom, markRead.mutate]);
 
   useEffect(() => {
     if (open && (messages.length > 0 || pendingMessages.length > 0)) {
       scrollToBottom(true);
     }
-  }, [messages.length, pendingMessages.length, open]);
+  }, [messages.length, pendingMessages.length, open, scrollToBottom]);
 
   if (!open) {
     return null;

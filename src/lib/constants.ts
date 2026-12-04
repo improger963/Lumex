@@ -214,6 +214,8 @@ export const DEFAULT_SHIPPING_METHODS: ShippingMethodConfig[] = [
     cost: 1000,
     freeAbove: 50000,
     eta: { hy: 'Երևանում 1–24 ժամ', ru: 'По Еревану 1–24 часа' },
+    transitDays: { min: 0, max: 1 },
+    cutoffTime: '17:00',
   },
   {
     id: 'regions_courier',
@@ -221,12 +223,17 @@ export const DEFAULT_SHIPPING_METHODS: ShippingMethodConfig[] = [
     cost: 2500,
     freeAbove: 100000,
     eta: { hy: 'Մարզերում 1–3 աշխ․ օր', ru: 'По регионам 1–3 раб. дня' },
+    transitDays: { min: 1, max: 3 },
+    regionTransitDays: {},
+    cutoffTime: '17:00',
   },
   {
     id: 'pickup',
     enabled: true,
     cost: 0,
     eta: { hy: 'Այսօր (Արշակունյաց 48)', ru: 'Сегодня (пр. Аршакуняц 48)' },
+    transitDays: { min: 0, max: 0 },
+    pickupReadyDays: { min: 0, max: 0 },
   },
 ];
 

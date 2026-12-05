@@ -28,7 +28,7 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
         type="button"
         onClick={() => setLang('hy')}
         className={cn(
-          'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all',
+          'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
           lang === 'hy'
             ? isDark
               ? 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-600'
@@ -44,7 +44,7 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
         type="button"
         onClick={() => setLang('ru')}
         className={cn(
-          'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all',
+          'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
           lang === 'ru'
             ? isDark
               ? 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-600'

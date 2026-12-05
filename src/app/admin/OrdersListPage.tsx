@@ -425,8 +425,8 @@ export function OrdersListPage() {
         id: 'customer',
         header: t('admin.orders.columns.customer'),
         cell: ({ row }) => (
-          <div className="min-w-[140px]">
-            <p className="font-semibold text-ink">
+          <div className="min-w-[112px]">
+            <p className="max-w-[180px] truncate font-semibold text-ink" title={row.original.customer.name}>
               {row.original.customer.name}
             </p>
             <p className="font-mono text-caption text-ink-muted">
@@ -443,11 +443,9 @@ export function OrdersListPage() {
           const orderItems = row.original.items;
           const totalQty = orderItems.reduce((sum, i) => sum + i.qty, 0);
           return (
-            <div className="min-w-[120px]">
-              <span className="font-sans font-semibold tabular-nums text-ink">
-                {t('admin.orders.itemsCount', { count: totalQty })}
-              </span>
-            </div>
+            <span className="whitespace-nowrap font-sans font-semibold tabular-nums text-ink">
+              {t('admin.orders.itemsCount', { count: totalQty })}
+            </span>
           );
         },
       },

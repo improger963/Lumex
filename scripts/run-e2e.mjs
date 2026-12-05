@@ -188,11 +188,16 @@ async function run() {
 
     const firstCard = cards.first();
     await firstCard.locator('button[aria-pressed]').nth(0).click();
-    await page.locator('header a[href="/wishlist"] span').waitFor({ state: 'visible', timeout: 8000 });
+    // The header badge renders twice (sr-only label + visual count) — target the visual one.
+    await page
+      .locator('header a[href="/wishlist"] span[aria-hidden="true"]')
+      .waitFor({ state: 'visible', timeout: 8000 });
     await firstCard.locator('button[aria-pressed]').nth(1).click();
     const secondCard = cards.nth(1);
     await secondCard.locator('button[aria-pressed]').nth(1).click();
-    await page.locator('header a[href="/compare"] span').waitFor({ state: 'visible', timeout: 8000 });
+    await page
+      .locator('header a[href="/compare"] span[aria-hidden="true"]')
+      .waitFor({ state: 'visible', timeout: 8000 });
 
     await page.goto(`${BASE_URL}/wishlist`, { waitUntil: 'networkidle' });
     await page.locator('a[href^="/product/"]').first().waitFor({ state: 'visible' });

@@ -212,7 +212,7 @@ export function HomeBelowFold() {
                       />
                       <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
                         <div className="min-w-0">
-                          <h3 className="line-clamp-2 font-heading text-small leading-tight font-bold text-white sm:text-h4">
+                          <h3 className="line-clamp-2 font-heading text-small leading-tight font-bold break-words text-white sm:text-h4">
                             {catName}
                           </h3>
                           {typeof count === 'number' && count > 0 && (

@@ -73,6 +73,15 @@ export function AccountLayout() {
   const roleLabel =
     role === 'admin' ? t('admin.roleAdmin') : t('admin.roleManager');
 
+  const initials = user.name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase() || 'L';
+
   return (
     <div className="space-y-8">
       <Breadcrumbs
@@ -150,6 +159,24 @@ export function AccountLayout() {
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
         {/* Desktop sidebar */}
         <aside className="hidden w-[260px] shrink-0 rounded-card border border-border-subtle bg-surface p-3 shadow-1 lg:sticky lg:top-28 lg:block">
+          {/* Who the settings belong to — identity first, then navigation. */}
+          <div className="mb-3 flex items-center gap-3 rounded-control bg-surface-muted/70 p-3">
+            <span
+              aria-hidden="true"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-small font-bold text-white tabular-nums"
+            >
+              {initials}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-small font-semibold text-ink">
+                {user.name}
+              </p>
+              <p className="truncate text-caption text-ink-muted">
+                {user.email}
+              </p>
+            </div>
+          </div>
+          <div className="mb-2 border-t border-border-subtle" />
           <nav aria-label={t('pages.accountTitle')} className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;

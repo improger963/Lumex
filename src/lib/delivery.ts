@@ -1,3 +1,5 @@
+import { format } from 'date-fns';
+import { hy as hyLocale, ru as ruLocale } from 'date-fns/locale';
 import type {
   DayRange,
   DeliveryBucket,
@@ -709,36 +711,20 @@ export function isPickupReadyToday(
 
 // ---------------- labels ----------------
 
-const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
-
-function getDateFormatter(lang: Locale): Intl.DateTimeFormat {
-  const cached = dateFormatterCache.get(lang);
-  if (cached) return cached;
-  const locales = lang === 'hy' ? ['hy-AM', 'en-GB'] : ['ru-RU', 'en-GB'];
-  let formatter: Intl.DateTimeFormat;
-  try {
-    formatter = new Intl.DateTimeFormat(locales, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    });
-  } catch {
-    formatter = new Intl.DateTimeFormat('en-GB', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    });
-  }
-  dateFormatterCache.set(lang, formatter);
-  return formatter;
-}
-
-/** Format a `YYYY-MM-DD` store-timezone key for the active locale. */
+/**
+ * Promised-date formatting is driven by date-fns locales, not `Intl`.
+ *
+ * Small-ICU browser builds (headless Chromium, embedded webviews) silently
+ * fall back to English for `hy-AM`, which printed `Mon 7 Dec` inside an
+ * Armenian page. date-fns ships the locale data with the bundle, so the
+ * weekday/month names are correct in every build and match the rest of the
+ * app's `formatShortDate()` output.
+ */
 export function formatDeliveryDate(key: string, lang: Locale): string {
   const noonUtc = dateKeyToUtcMs(key) + 12 * HOUR_MS;
-  return getDateFormatter(lang).format(new Date(noonUtc));
+  const date = new Date(noonUtc);
+  if (Number.isNaN(date.getTime())) return key;
+  return format(date, 'EEE, d MMM', { locale: lang === 'ru' ? ruLocale : hyLocale });
 }
 
 /**

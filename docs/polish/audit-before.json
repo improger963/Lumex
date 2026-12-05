@@ -1,0 +1,912 @@
+{
+  "timestamp": "2026-12-05T21:57:18.614Z",
+  "intlHy": "Mon 7 Dec",
+  "interactions": {
+    "hover": [
+      {
+        "kind": "button",
+        "total": 33,
+        "sampled": 8,
+        "changed": 7
+      },
+      {
+        "kind": "link",
+        "total": 1,
+        "sampled": 1,
+        "changed": 1
+      },
+      {
+        "kind": "tab",
+        "total": 4,
+        "sampled": 4,
+        "changed": 3
+      },
+      {
+        "kind": "checkbox",
+        "total": 1,
+        "sampled": 1,
+        "changed": 0
+      },
+      {
+        "kind": "switch",
+        "total": 1,
+        "sampled": 1,
+        "changed": 0
+      },
+      {
+        "kind": "input",
+        "total": 7,
+        "sampled": 7,
+        "changed": 2
+      }
+    ],
+    "focus": {
+      "total": 40,
+      "withIndicator": 34
+    }
+  },
+  "routes": [
+    {
+      "route": "home",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Անլար պտուտակադարձիչներ",
+          "scrollWidth": 222,
+          "clientWidth": 215,
+          "path": "a.group/cat.relative.flex > div.relative.aspect-[4/3].w-full > div.absolute.inset-x-0.bottom-0 > div.min-w-0 > h3.line-clamp-2.font-heading.text-small"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": [
+        {
+          "widget": "html > body > div > div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4",
+          "control": "a \"Բոլոր ապրանքները\"",
+          "overlap": "80x27"
+        }
+      ]
+    },
+    {
+      "route": "catalog",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Զեղչված",
+          "scrollWidth": 66,
+          "clientWidth": 1,
+          "path": "div.flex.flex-col.gap-6 > aside.hidden.w-68.shrink-0 > div.space-y-5 > fieldset.space-y-3 > legend.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "product",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Զեղչված",
+          "scrollWidth": 66,
+          "clientWidth": 1,
+          "path": "div.flex.flex-col.gap-6 > aside.hidden.w-68.shrink-0 > div.space-y-5 > fieldset.space-y-3 > legend.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "cart",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "checkout",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 6,
+          "prop": "rowGap",
+          "fontSize": 13,
+          "path": "body > div > section > ol.toaster.group > li.cn-toast.rounded-card.border"
+        },
+        {
+          "px": 6,
+          "prop": "columnGap",
+          "fontSize": 13,
+          "path": "body > div > section > ol.toaster.group > li.cn-toast.rounded-card.border"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "contact",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 14,
+          "prop": "rowGap",
+          "fontSize": 15,
+          "path": "div.min-w-0.w-full > div.min-w-0.w-full.space-y-8 > div.grid.grid-cols-1.gap-4 > div.rounded-card.border.border-border-subtle > div.flex.items-start.gap-3.5"
+        },
+        {
+          "px": 14,
+          "prop": "columnGap",
+          "fontSize": 15,
+          "path": "div.min-w-0.w-full > div.min-w-0.w-full.space-y-8 > div.grid.grid-cols-1.gap-4 > div.rounded-card.border.border-border-subtle > div.flex.items-start.gap-3.5"
+        },
+        {
+          "px": 14,
+          "prop": "rowGap",
+          "fontSize": 15,
+          "path": "div.min-w-0.w-full > div.min-w-0.w-full.space-y-8 > div.grid.grid-cols-1.gap-4 > div.rounded-card.border.border-border-subtle > div.flex.items-start.gap-3.5"
+        },
+        {
+          "px": 14,
+          "prop": "columnGap",
+          "fontSize": 15,
+          "path": "div.min-w-0.w-full > div.min-w-0.w-full.space-y-8 > div.grid.grid-cols-1.gap-4 > div.rounded-card.border.border-border-subtle > div.flex.items-start.gap-3.5"
+        },
+        {
+          "px": 14,
+          "prop": "rowGap",
+          "fontSize": 15,
+          "path": "div.min-w-0.w-full > div.min-w-0.w-full.space-y-8 > div.grid.grid-cols-1.gap-4 > div.rounded-card.border.border-border-subtle > div.flex.items-start.gap-3.5"
+        },
+        {
+          "px": 14,
+          "prop": "columnGap",
+          "fontSize": 15,
+          "path": "div.min-w-0.w-full > div.min-w-0.w-full.space-y-8 > div.grid.grid-cols-1.gap-4 > div.rounded-card.border.border-border-subtle > div.flex.items-start.gap-3.5"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "track-order",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "styleguide",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": [
+        {
+          "widget": "html > body > div > div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4",
+          "control": "button \"cordless▼\"",
+          "overlap": "55x13"
+        }
+      ]
+    },
+    {
+      "route": "cart-filled",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "checkout-filled",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 38.4,
+          "prop": "paddingTop",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 38.4,
+          "prop": "paddingBottom",
+          "fontSize": 15,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > main.w-full.flex-1.outline-none"
+        },
+        {
+          "px": 6,
+          "prop": "rowGap",
+          "fontSize": 13,
+          "path": "body > div > section > ol.toaster.group > li.cn-toast.rounded-card.border"
+        },
+        {
+          "px": 6,
+          "prop": "columnGap",
+          "fontSize": 13,
+          "path": "body > div > section > ol.toaster.group > li.cn-toast.rounded-card.border"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.flex-col > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Ապրանքների համեմատություն",
+          "scrollWidth": 233,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Նախընտրածներ",
+          "scrollWidth": 127,
+          "clientWidth": 1,
+          "path": "div.relative.border-b.border-border-subtle > div.lumex-container.lumex-header-bar.flex > div.flex.shrink-0.items-center > a.relative.hidden.size-11 > span.sr-only"
+        },
+        {
+          "text": "Կապ մեզ հետ",
+          "scrollWidth": 99,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-contact-trigger].inline-flex.size-11.items-center > span.sr-only"
+        },
+        {
+          "text": "Առցանց չատ",
+          "scrollWidth": 95,
+          "clientWidth": 1,
+          "path": "div.flex.min-h-dvh.flex-col > div[floating-contact-dock].no-print.fixed.right-4 > div.flex.items-center.gap-2 > button[floating-chat-trigger].relative.inline-flex.size-11 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "admin-dashboard",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.bg-bg-page > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Գլոբալ որոնում",
+          "scrollWidth": 110,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only"
+        },
+        {
+          "text": "Դուրս գալ",
+          "scrollWidth": 72,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only.2xl:not-sr-only"
+        },
+        {
+          "text": "Գևորգ Պետրոսյան",
+          "scrollWidth": 133,
+          "clientWidth": 130,
+          "path": "table.w-full.border-collapse.text-left > tbody.divide-y.divide-border-subtle > tr.cursor-pointer.transition-colors.hover:bg-emerald-50/45 > td.px-3.py-3 > p.max-w-[130px].truncate.font-medium"
+        },
+        {
+          "text": "Տիգրան Ավետիսյան",
+          "scrollWidth": 143,
+          "clientWidth": 130,
+          "path": "table.w-full.border-collapse.text-left > tbody.divide-y.divide-border-subtle > tr.cursor-pointer.transition-colors.hover:bg-emerald-50/45 > td.px-3.py-3 > p.max-w-[130px].truncate.font-medium"
+        },
+        {
+          "text": "Վահե Հովհաննիսյան",
+          "scrollWidth": 149,
+          "clientWidth": 130,
+          "path": "table.w-full.border-collapse.text-left > tbody.divide-y.divide-border-subtle > tr.cursor-pointer.transition-colors.hover:bg-emerald-50/45 > td.px-3.py-3 > p.max-w-[130px].truncate.font-medium"
+        },
+        {
+          "text": "Ապրանքների կատալոգի, գների և պահեստի կառավարում",
+          "scrollWidth": 385,
+          "clientWidth": 171,
+          "path": "div.grid.grid-cols-1.gap-4 > a.group.flex.items-center > div.flex.min-w-0.items-center > div.min-w-0.space-y-1 > p.truncate.text-caption.text-ink-muted"
+        },
+        {
+          "text": "Պատվերների ընդունում, կարգավիճակներ և առաքում",
+          "scrollWidth": 355,
+          "clientWidth": 171,
+          "path": "div.grid.grid-cols-1.gap-4 > a.group.flex.items-center > div.flex.min-w-0.items-center > div.min-w-0.space-y-1 > p.truncate.text-caption.text-ink-muted"
+        },
+        {
+          "text": "Զեղչի պրոմոկոդերի կառավարում և կիրառման վիճակագր",
+          "scrollWidth": 431,
+          "clientWidth": 171,
+          "path": "div.grid.grid-cols-1.gap-4 > a.group.flex.items-center > div.flex.min-w-0.items-center > div.min-w-0.space-y-1 > p.truncate.text-caption.text-ink-muted"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "admin-orders",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.bg-bg-page > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Գլոբալ որոնում",
+          "scrollWidth": 110,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only"
+        },
+        {
+          "text": "Դուրս գալ",
+          "scrollWidth": 72,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only.2xl:not-sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        },
+        {
+          "text": "— Փոխել կարգավիճակը",
+          "scrollWidth": 171,
+          "clientWidth": 1,
+          "path": "tr.group.transition-colors.hover:bg-emerald-50/45 > td.px-4.py-3.align-middle > div > button.group.inline-flex.min-h-9 > span.sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "admin-products",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [
+        {
+          "px": 69.3,
+          "prop": "marginLeft",
+          "fontSize": 15,
+          "path": "div.min-w-0.w-full > div.min-w-0.w-full.space-y-6 > div.space-y-3.border-b.border-border-subtle > div.flex.flex-col.gap-4 > div.ml-auto.flex.min-w-0"
+        }
+      ],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.bg-bg-page > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Գլոբալ որոնում",
+          "scrollWidth": 110,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only"
+        },
+        {
+          "text": "Դուրս գալ",
+          "scrollWidth": 72,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only.2xl:not-sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "admin-users",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.bg-bg-page > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Գլոբալ որոնում",
+          "scrollWidth": 110,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only"
+        },
+        {
+          "text": "Դուրս գալ",
+          "scrollWidth": 72,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only.2xl:not-sr-only"
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "route": "admin-settings",
+      "intlHy": "Mon 7 Dec",
+      "offenders": [],
+      "clipped": [
+        {
+          "text": "Անցնել բովանդակությանը",
+          "scrollWidth": 197,
+          "clientWidth": 1,
+          "path": "html > body > div > div.flex.min-h-dvh.bg-bg-page > a.sr-only.focus:not-sr-only.focus:fixed"
+        },
+        {
+          "text": "Գլոբալ որոնում",
+          "scrollWidth": 110,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only"
+        },
+        {
+          "text": "Դուրս գալ",
+          "scrollWidth": 72,
+          "clientWidth": 1,
+          "path": "div.flex.min-w-0.flex-1 > header.sticky.top-0.z-30 > div.flex.shrink-0.items-center > button.inline-flex.cursor-pointer.items-center > span.sr-only.2xl:not-sr-only"
+        }
+      ],
+      "collisions": []
+    }
+  ]
+}

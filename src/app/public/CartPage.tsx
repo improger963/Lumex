@@ -449,10 +449,17 @@ export function CartPage() {
                                 {getLocalized(variant.label, lang)}
                               </p>
                             )}
-                            <Money
-                              amount={unitPrice}
-                              className="text-small text-ink-muted"
-                            />
+                            {/* The line total is already loud on the right; repeating
+                                the same number as a muted unit price reads as a duplicate
+                                whenever qty is 1. Show the multiplier only when it matters. */}
+                            {item.qty > 1 && (
+                              <p className="flex items-baseline gap-1 text-small text-ink-muted">
+                                <Money amount={unitPrice} />
+                                <span className="tabular-nums">
+                                  {t('cart.qtyTimes', { count: item.qty })}
+                                </span>
+                              </p>
+                            )}
                             {lineDelivery?.label && (
                               <p
                                 data-testid={`cart-line-delivery-${product.id}`}
@@ -670,16 +677,14 @@ export function CartPage() {
               {cartPromiseLabel && (
                 <div
                   data-testid="cart-delivery-estimate"
-                  className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted px-3 py-2"
+                  className="space-y-1.5 rounded-control border border-border-subtle bg-surface-muted px-4 py-3"
                 >
-                  <span className="inline-flex min-w-0 items-center gap-2 text-ink-muted">
+                  <span className="flex items-center gap-2 text-caption font-medium text-ink-muted">
                     <Truck className="size-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">
-                      {t('delivery.cart.overallEstimate')}
-                    </span>
+                    {t('delivery.cart.overallEstimate')}
                   </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block font-semibold text-ink">{cartPromiseLabel}</span>
+                  <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-small">
+                    <span className="font-semibold text-ink">{cartPromiseLabel}</span>
                     <PromisedDates
                       minDate={cartPromise?.minDate}
                       maxDate={cartPromise?.maxDate}

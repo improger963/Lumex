@@ -235,7 +235,6 @@ export function DashboardPage() {
             >
               <AlertTriangle className="size-4 shrink-0" />
               <span>{t('delivery.admin.ordersAtRiskCount', { count: atRiskOrdersCount })}</span>
-              <span className="font-mono text-caption font-bold tabular-nums">({atRiskOrdersCount})</span>
             </Link>
           )}
 
@@ -262,7 +261,6 @@ export function DashboardPage() {
             >
               <MessageSquareWarning className="size-4 shrink-0 text-emerald-600" />
               <span>{t('adminExtra.chatsUnreadCount', { count: totalChatsQueued })}</span>
-              <span className="font-mono text-caption font-bold text-emerald-800 tabular-nums">({totalChatsQueued})</span>
             </Link>
           )}
 
@@ -273,7 +271,6 @@ export function DashboardPage() {
             >
               <Clock className="size-4 shrink-0 text-emerald-600" />
               <span>{t('adminExtra.outboxQueuedCount', { count: totalOutboxQueued })}</span>
-              <span className="font-mono text-caption font-bold text-ink-muted tabular-nums">({totalOutboxQueued})</span>
             </Link>
           )}
         </div>
@@ -503,7 +500,7 @@ export function DashboardPage() {
                             </p>
                           </td>
                           <td className="px-3 py-3">
-                            <p className="max-w-[130px] truncate font-medium text-ink">
+                            <p className="min-w-0 truncate font-medium text-ink" title={order.customer.name}>
                               {order.customer.name}
                             </p>
                           </td>
@@ -724,7 +721,7 @@ export function DashboardPage() {
                   <p className="font-heading text-small font-bold text-ink">
                     {card.title}
                   </p>
-                  <p className="truncate text-caption text-ink-muted">
+                  <p className="line-clamp-2 text-caption text-ink-muted">
                     {card.desc}
                   </p>
                 </div>

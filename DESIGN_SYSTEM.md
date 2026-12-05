@@ -60,6 +60,7 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `text-micro` | Manrope | `11px` | `1.35` / `0.01em` | `500` | Count badges, chips, table-head uppercase labels, timestamps |
 | `text-price` | Manrope (`tabular-nums`) | `18px` / `24px` (`text-price-lg`) | `1.2` / `-0.01em` | `700` | All product & cart prices |
 | `text-metric` | Manrope (`tabular-nums`) | `18–26px` (`clamp(1.125rem,2.2vw,1.625rem)`) | `1.12` / `-0.02em` | `800` | KPI/stat figures only (admin dashboard, account stats) |
+| `text-display` | Manrope | `34–56px` (`clamp(2.125rem,3.5vw,3.5rem)`) | `1.08` / `-0.02em` | `800` | Storefront hero headline only — never inside admin |
 | `text-overline` | Manrope | `12px` | `1.4` / `0.08em` | `600` | Uppercase eyebrow & table-column labels (never combined with `tracking-wider` twice) |
 | `font-mono` | JetBrains Mono | `12–13px` (`tabular-nums`) | `1.4` / `normal` | `500` | Strictly SKU, `internalCode`, order IDs |
 
@@ -91,6 +92,6 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 - **Consolidated Primitives**: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `RadioGroup`, `Switch`, `Badge`, `StatusPill` (single source of status/stock/payment tone mapping), `Card`, `Tabs`, `Table`/`DataTable` (supports `comfortable` and `compact` densities), `Dialog`/`Sheet`, `Skeleton` (`lumex-shimmer`), `EmptyState`, `Breadcrumbs`, `Pagination`, `Stepper`, `QuantityStepper` (`44px` coarse-pointer buttons + `tabular-nums`), and `PriceBlock`.
 - **No Primitive Re-Declaration**: primitives already own their tokens (`Card` = `rounded-card border-border-subtle bg-surface shadow-1`; `CardTitle` = `font-heading text-h4 font-bold tracking-[-0.01em] text-ink`). Call sites must not repeat those utilities or override the type scale with `text-lg`/`text-base`/`text-xs`/`text-2xl` — if a smaller or larger step is needed, use the nearest scale token (`text-h4`, `text-small`, `text-caption`, `text-micro`, `text-metric`, `text-price-lg`).
 - **Page Headers**: `AdminPageHeader` keeps the H1 at `text-h2` with `min-w-[16rem]`; action clusters wrap to their own row (`sm:flex-wrap` + `ml-auto`) instead of squeezing the title into vertical one-character lines.
-- **Floating Actions**: the contact and chat launchers are `44px` icon-only circles (`title` + `aria-label` for naming) so they never cover a primary CTA such as “Add to cart”.
+- **Floating Actions**: the contact and chat launchers are `44px` icon-only circles (`title` + `aria-label` for naming) so they never cover a primary CTA such as “Add to cart”. The dock is suppressed on `/cart`, `/checkout`, `/payment-simulator` and `/invoice`, where a sticky primary CTA owns the bottom-right corner; support stays reachable from the header contact link and the footer.
 - **Live Verification Route**: Visit `/dev/styleguide` to inspect all component variants, states (default, hover, focus, active, disabled, loading, error), and Armenian/Russian typography side by side.
 

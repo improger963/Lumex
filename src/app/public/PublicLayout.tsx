@@ -131,7 +131,7 @@ export function PublicLayout() {
         tabIndex={-1}
         className={cn(
           'w-full flex-1 outline-none',
-          !isHome && !isAuthPage && 'lumex-container py-[clamp(1.5rem,3vw,2.5rem)]',
+          !isHome && !isAuthPage && 'lumex-container py-6 md:py-8 lg:py-10',
         )}
       >
         <PageTransition key={location.pathname}>

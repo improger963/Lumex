@@ -110,7 +110,7 @@ export function ContactPage() {
         </Card>
 
         <Card>
-          <CardContent className="flex items-start gap-3.5 p-4 sm:p-6">
+          <CardContent className="flex items-start gap-4 p-4 sm:p-6">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800">
               <Mail className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
@@ -124,7 +124,7 @@ export function ContactPage() {
         </Card>
 
         <Card>
-          <CardContent className="flex items-start gap-3.5 p-4 sm:p-6">
+          <CardContent className="flex items-start gap-4 p-4 sm:p-6">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800">
               <MapPin className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
@@ -138,7 +138,7 @@ export function ContactPage() {
         </Card>
 
         <Card>
-          <CardContent className="flex items-start gap-3.5 p-4 sm:p-6">
+          <CardContent className="flex items-start gap-4 p-4 sm:p-6">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800">
               <Clock className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>

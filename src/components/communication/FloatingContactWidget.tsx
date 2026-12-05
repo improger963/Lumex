@@ -159,7 +159,15 @@ export function FloatingContactWidget({
     };
   }, [location.pathname, keyboardOpen, cookieBannerEl, channels.length, rawPhone]);
 
-  if (location.pathname.startsWith('/invoice')) {
+  // The funnel steps and the invoice view either own the bottom-right corner
+  // with a sticky primary CTA or are deliberately support-free, so the dock
+  // never competes with the action the customer is about to take.
+  if (
+    location.pathname.startsWith('/invoice') ||
+    location.pathname.startsWith('/payment-simulator') ||
+    location.pathname === '/cart' ||
+    location.pathname === '/checkout'
+  ) {
     return null;
   }
 

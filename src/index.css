@@ -245,7 +245,7 @@
 @layer base {
   * {
     @apply border-border outline-ring/60;
-  }
+  } 
   html {
     font-family: var(--font-sans);
     background-color: var(--bg-page);
@@ -435,6 +435,16 @@
   transition: opacity 150ms ease;
 }
 
+/* Sonner ships a 6px stack gap; the 4px grid and our toast rhythm need 8px.
+   `html` raises specificity above the runtime-injected stylesheet. */
+html [data-sonner-toaster] {
+  gap: 8px;
+  --gap: 8px;
+}
+
+html [data-sonner-toaster] [data-sonner-toast] {
+  gap: 8px;
+}
 @media (hover: hover) and (pointer: fine) {
   .group:hover .lumex-touch-reveal,
   .group:focus-within .lumex-touch-reveal {

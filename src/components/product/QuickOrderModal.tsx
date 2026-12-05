@@ -165,14 +165,14 @@ export function QuickOrderModal({
             <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="size-9" strokeWidth={1.75} />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <h2 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
                 {t('quickOrder.successTitle')}
               </h2>
               <p className="text-small text-ink-muted">
                 {t('quickOrder.successDesc')}
               </p>
-              <p className="pt-2 font-mono text-base font-semibold text-ink tabular-nums">
+              <p className="pt-2 font-mono text-small font-semibold text-ink tabular-nums">
                 {successOrder.id}
               </p>
             </div>
@@ -185,11 +185,13 @@ export function QuickOrderModal({
         ) : (
           <div className="space-y-5">
             <div className="flex items-center gap-3 rounded-card border border-border-subtle bg-surface-muted p-3">
-              <div className="size-16 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
+              <div className="size-16 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                 <LumexImage
                   src={product.images[0] || ''}
                   alt={name}
-                  className="size-full object-cover"
+                  fit="contain"
+                  sizes="64px"
+                  className="size-full"
                 />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
@@ -203,12 +205,12 @@ export function QuickOrderModal({
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Money amount={unitPrice} className="font-bold text-ink" />
-                  <div className="flex items-center gap-1 rounded-full border border-border-strong bg-surface p-0.5">
+                  <div className="flex items-center gap-1 rounded-control border border-border-strong bg-surface p-1">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-8 rounded-full no-underline sm:size-7 [@media(pointer:coarse)]:size-11"
+                      className="size-8 rounded-control no-underline sm:size-7 [@media(pointer:coarse)]:size-11"
                       disabled={qty <= 1}
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
                     >
@@ -221,7 +223,7 @@ export function QuickOrderModal({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-8 rounded-full no-underline sm:size-7 [@media(pointer:coarse)]:size-11"
+                      className="size-8 rounded-control no-underline sm:size-7 [@media(pointer:coarse)]:size-11"
                       disabled={qty >= maxStock}
                       onClick={() => setQty((q) => Math.min(maxStock, q + 1))}
                     >
@@ -233,7 +235,7 @@ export function QuickOrderModal({
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="quick-name">{t('quickOrder.name')}</Label>
                 <Input
                   id="quick-name"
@@ -247,7 +249,7 @@ export function QuickOrderModal({
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="quick-phone">{t('quickOrder.phone')}</Label>
                 <Input
                   id="quick-phone"
@@ -263,7 +265,7 @@ export function QuickOrderModal({
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="quick-comment">{t('quickOrder.comment')}</Label>
                 <Input
                   id="quick-comment"

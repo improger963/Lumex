@@ -85,9 +85,9 @@ export function AccountLayout() {
       {/* Account Header */}
       <header className="flex flex-col gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-2">
-          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
+          <p className="text-overline uppercase text-emerald-800">
             {t('account.eyebrow')}
-          </span>
+          </p>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <p className="min-w-0 break-words font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
               {t('account.greeting', { name: user.name })}
@@ -112,10 +112,10 @@ export function AccountLayout() {
         </Button>
       </header>
 
-      {/* Mobile horizontal pill tabs */}
+      {/* Mobile horizontal navigation tabs */}
       <nav
         aria-label={t('pages.accountTitle')}
-        className="lumex-no-scrollbar -mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
+        className="lumex-no-scrollbar -mt-4 flex items-center gap-2 overflow-x-auto pb-1 lg:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -127,7 +127,7 @@ export function AccountLayout() {
               end={item.end}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-small whitespace-nowrap transition-colors',
+                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small whitespace-nowrap transition-colors',
                 active
                   ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -136,7 +136,7 @@ export function AccountLayout() {
               <Icon
                 className={cn(
                   'size-4 shrink-0',
-                  active ? 'text-emerald-700' : 'text-ink-muted',
+                  active ? 'text-emerald-800' : 'text-ink-muted',
                 )}
                 aria-hidden="true"
                 strokeWidth={1.75}
@@ -161,7 +161,7 @@ export function AccountLayout() {
                   end={item.end}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative flex items-center gap-3 rounded-control px-3.5 py-2.5 text-small font-medium whitespace-nowrap transition-colors',
+                    'relative flex items-center gap-3 rounded-control px-3 py-3 text-small font-medium whitespace-nowrap transition-colors',
                     active
                       ? 'bg-emerald-50 font-semibold text-emerald-800'
                       : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -183,7 +183,7 @@ export function AccountLayout() {
                   <Icon
                     className={cn(
                       'size-[18px] shrink-0',
-                      active ? 'text-emerald-700' : 'text-ink-muted',
+                      active ? 'text-emerald-800' : 'text-ink-muted',
                     )}
                     aria-hidden="true"
                     strokeWidth={1.75}
@@ -199,7 +199,7 @@ export function AccountLayout() {
               type="button"
               onClick={() => void handleLogout()}
               disabled={logoutMutation.isPending}
-              className="flex w-full items-center gap-3 rounded-control px-3.5 py-2.5 text-left text-small font-medium text-ink-muted transition-colors hover:bg-status-danger/10 hover:text-status-danger disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-control px-3 py-3 text-left text-small font-medium text-ink-muted transition-colors hover:bg-status-danger/10 hover:text-status-danger disabled:opacity-50"
             >
               <LogOut className="size-[18px] shrink-0" aria-hidden="true" strokeWidth={1.75} />
               <span>{t('account.sidebar.logout')}</span>

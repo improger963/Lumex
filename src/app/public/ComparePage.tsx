@@ -157,11 +157,13 @@ export function ComparePage() {
                         <div className="flex items-start justify-between gap-2">
                           <Link
                             to={`/product/${product.slug}`}
-                            className="block size-20 overflow-hidden rounded-control border border-border-subtle bg-surface-muted"
+                            className="block size-20 overflow-hidden rounded-control border border-border-subtle bg-surface p-1"
                           >
                             <LumexImage
                               src={product.images[0] ?? ''}
                               alt={name}
+                              fit="contain"
+                              sizes="80px"
                               className="size-full"
                             />
                           </Link>

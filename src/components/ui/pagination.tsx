@@ -26,7 +26,7 @@ function PaginationContent({
   return (
     <ul
       data-slot="pagination-content"
-      className={cn('flex flex-wrap items-center justify-center gap-1.5', className)}
+      className={cn('flex flex-wrap items-center justify-center gap-2', className)}
       {...props}
     />
   );
@@ -113,7 +113,7 @@ function PaginationPrevious({
   return (
     <PaginationLink
       size="default"
-      className={cn('px-3.5 sm:px-3', className)}
+      className={cn('px-4 sm:px-3', className)}
       {...props}
     >
       <ChevronLeftIcon data-icon="inline-start" aria-hidden="true" />
@@ -130,7 +130,7 @@ function PaginationNext({
   return (
     <PaginationLink
       size="default"
-      className={cn('px-3.5 sm:px-3', className)}
+      className={cn('px-4 sm:px-3', className)}
       {...props}
     >
       <span className="sr-only sm:not-sr-only">{text}</span>

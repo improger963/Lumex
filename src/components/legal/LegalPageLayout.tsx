@@ -61,9 +61,9 @@ export function LegalPageLayout({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="flex min-h-11 items-center rounded-control px-2 py-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-emerald-700"
+                    className="flex min-h-11 items-center rounded-control px-2 py-2 text-ink-muted transition-colors hover:bg-surface-muted hover:text-emerald-800"
                   >
-                    <span className="mr-1.5 text-caption font-bold text-emerald-700 tabular-nums">
+                    <span className="mr-2 text-caption font-bold text-emerald-800 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
                     <span className="min-w-0 break-words">{section.title}</span>
@@ -83,14 +83,14 @@ export function LegalPageLayout({
             <p className="mb-3 text-overline uppercase text-ink">
               {t('legal.tocTitle')}
             </p>
-            <ol className="space-y-1.5 text-small">
+            <ol className="space-y-2 text-small">
               {sections.map((section, idx) => (
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="block rounded-control px-2 py-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    className="block rounded-control px-2 py-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
-                    <span className="mr-1.5 text-caption font-bold text-emerald-700 tabular-nums">
+                    <span className="mr-2 text-caption font-bold text-emerald-800 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
                     {section.title}
@@ -147,7 +147,7 @@ export function LegalPageLayout({
                   </p>
                 ))}
                 {section.bullets && section.bullets.length > 0 && (
-                  <ul className="list-disc space-y-1.5 pl-5 text-body leading-relaxed text-ink/90 marker:text-emerald-600">
+                  <ul className="list-disc space-y-2 pl-5 text-body leading-relaxed text-ink/90 marker:text-emerald-600">
                     {section.bullets.map((bullet, idx) => (
                       <li key={idx}>{bullet}</li>
                     ))}
@@ -164,17 +164,17 @@ export function LegalPageLayout({
             <h2 className="font-heading text-h4 text-ink">
               {t('footer.contactGroup')}
             </h2>
-            <div className="grid grid-cols-1 gap-2.5 text-small text-ink-muted sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 text-small text-ink-muted sm:grid-cols-3">
               <p className="flex min-w-0 items-center gap-2 text-ink">
-                <Phone className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+                <Phone className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
                 <span className="tabular-nums">{storePhone}</span>
               </p>
               <p className="flex min-w-0 items-center gap-2 text-ink">
-                <Mail className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+                <Mail className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
                 <span className="min-w-0 break-all">{storeEmail}</span>
               </p>
               <p className="flex min-w-0 items-center gap-2 text-ink">
-                <MapPin className="size-4 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+                <MapPin className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
                 <span className="min-w-0 break-words">{storeAddress}</span>
               </p>
             </div>

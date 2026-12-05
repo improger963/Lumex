@@ -70,7 +70,7 @@ function highlightMatch(text: string, query: string) {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-emerald-100 px-0.5 font-bold text-emerald-900">
+      <mark className="bg-emerald-100 px-1 font-bold text-emerald-900">
         {text.slice(idx, idx + q.length)}
       </mark>
       {text.slice(idx + q.length)}
@@ -327,7 +327,7 @@ export function Header() {
           <div className="flex min-w-0 items-center gap-3 text-caption">
             <a
               href={telHref}
-              className="inline-flex items-center gap-1.5 font-sans text-caption font-semibold text-ink tabular-nums transition-colors hover:text-emerald-700 whitespace-nowrap"
+              className="inline-flex items-center gap-2 font-sans text-caption font-semibold text-ink tabular-nums transition-colors hover:text-emerald-700 whitespace-nowrap"
             >
               <Phone className="size-3.5 text-emerald-600" aria-hidden="true" />
               <span>{formattedPhone}</span>
@@ -377,7 +377,7 @@ export function Header() {
               aria-expanded={megaOpen}
               aria-haspopup="true"
               className={cn(
-                'hidden h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-small font-semibold shadow-1 transition-all duration-150 whitespace-nowrap md:inline-flex lg:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
+                'hidden h-10 shrink-0 items-center gap-2 rounded-control px-4 text-small font-semibold shadow-1 transition-all duration-150 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
                 megaOpen
                   ? 'bg-emerald-800 text-white'
                   : 'bg-emerald-700 text-white hover:bg-emerald-800',
@@ -449,10 +449,10 @@ export function Header() {
                 aria-autocomplete="list"
                 aria-controls="header-search-listbox"
                 placeholder={t('nav.searchPlaceholder')}
-                className="h-11 rounded-full border-border-strong/75 bg-surface-muted/85 pr-11 pl-10 text-small shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:ring-4 focus-visible:ring-emerald-600/12 focus-visible:shadow-2 lg:pl-11 xl:pr-36"
+                className="h-11 rounded-full border-border-strong/75 bg-surface-muted/85 pr-12 pl-10 text-small shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:ring-4 focus-visible:ring-emerald-600/12 focus-visible:shadow-2 lg:pl-11 xl:pr-44"
                 aria-label={t('nav.searchButton')}
               />
-              <div className="absolute right-1.5 flex items-center gap-1.5">
+              <div className="absolute right-2 flex items-center gap-2">
                 {searchTerm.length > 0 ? (
                   <button
                     type="button"
@@ -463,13 +463,13 @@ export function Header() {
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
                 ) : (
-                  <kbd className="pointer-events-none hidden items-center rounded-full border border-border-subtle bg-surface px-2 py-0.5 font-mono text-micro font-semibold text-ink-muted xl:inline-flex">
+                  <kbd className="pointer-events-none hidden h-5 items-center rounded-full border border-border-subtle bg-surface px-2 font-mono text-micro font-semibold text-ink-muted xl:inline-flex">
                     ⌘K
                   </kbd>
                 )}
                 <button
                   type="submit"
-                  className="inline-flex size-8 items-center justify-center gap-1.5 rounded-full bg-emerald-700 text-caption font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 xl:h-8 xl:w-auto xl:px-4"
+                  className="inline-flex size-8 items-center justify-center gap-2 rounded-full bg-emerald-700 text-caption font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 xl:h-8 xl:w-auto xl:px-4"
                 >
                   <Search className="size-3.5" aria-hidden="true" />
                   <span className="sr-only xl:not-sr-only">{t('nav.searchButton')}</span>
@@ -481,7 +481,7 @@ export function Header() {
               <div
                 id="header-search-listbox"
                 role={showQueryDropdown && hasSuggestions ? 'listbox' : undefined}
-                className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-card border border-border-subtle bg-surface p-3.5 shadow-3"
+                className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-card border border-border-subtle bg-surface p-4 shadow-3"
               >
                 {showIdleDropdown && (
                   <div className="space-y-4">
@@ -499,7 +499,7 @@ export function Header() {
                             {t('searchExtra.clearRecent')}
                           </button>
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-2">
                           {recentSearches.map((q) => (
                             <button
                               key={q}
@@ -509,7 +509,7 @@ export function Header() {
                                 setSearchFocused(false);
                                 navigate(`/catalog?q=${encodeURIComponent(q)}`);
                               }}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-3 py-1 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50"
+                              className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-3 py-1 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50"
                             >
                               <Clock className="size-3 text-ink-muted" />
                               <span>{q}</span>
@@ -529,7 +529,7 @@ export function Header() {
                         <p className="px-1 text-overline uppercase text-ink-muted">
                           {t('searchExtra.popularCategories')}
                         </p>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-2">
                           {topCategories.map((cat) => (
                             <Link
                               key={cat.id}
@@ -553,7 +553,7 @@ export function Header() {
                         {Array.from({ length: 3 }).map((_, idx) => (
                           <div key={idx} className="flex items-center gap-3">
                             <Skeleton className="size-10 shrink-0 rounded-control lumex-shimmer" />
-                            <div className="flex-1 space-y-1.5">
+                            <div className="flex-1 space-y-2">
                               <Skeleton className="h-4 w-2/3 lumex-shimmer" />
                               <Skeleton className="h-3 w-1/3 lumex-shimmer" />
                             </div>
@@ -580,14 +580,16 @@ export function Header() {
                                   aria-selected={isSelected}
                                   onClick={() => setSearchFocused(false)}
                                   className={cn(
-                                    'flex items-center gap-3 rounded-control px-2.5 py-2 transition-colors hover:bg-surface-muted',
+                                    'flex items-center gap-3 rounded-control px-3 py-2 transition-colors hover:bg-surface-muted',
                                     isSelected && 'bg-emerald-50 ring-1 ring-emerald-600/50',
                                   )}
                                 >
-                                  <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                                  <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                                     <LumexImage
                                       src={prod.images[0] ?? ''}
                                       alt={prodName}
+                                      fit="contain"
+                                      sizes="40px"
                                       className="size-full"
                                     />
                                   </div>
@@ -610,11 +612,11 @@ export function Header() {
                         )}
 
                         {suggestions.categories.length > 0 && (
-                          <div role="group" aria-label={t('searchExtra.suggestionsCategories')} className="space-y-1 border-t border-border-subtle pt-2.5">
+                          <div role="group" aria-label={t('searchExtra.suggestionsCategories')} className="space-y-1 border-t border-border-subtle pt-3">
                             <p role="presentation" className="px-1 text-overline uppercase text-ink-muted">
                               {t('searchExtra.suggestionsCategories')}
                             </p>
-                            <div className="flex flex-wrap gap-1.5 px-1">
+                            <div className="flex flex-wrap gap-2 px-1">
                               {suggestions.categories.map((cat, cIdx) => {
                                 const navIdx = suggestions.products.length + cIdx;
                                 const isSelected = activeSuggestionIdx === navIdx;
@@ -639,11 +641,11 @@ export function Header() {
                         )}
 
                         {suggestions.brands.length > 0 && (
-                          <div role="group" aria-label={t('searchExtra.suggestionsBrands')} className="space-y-1 border-t border-border-subtle pt-2.5">
+                          <div role="group" aria-label={t('searchExtra.suggestionsBrands')} className="space-y-1 border-t border-border-subtle pt-3">
                             <p role="presentation" className="px-1 text-overline uppercase text-ink-muted">
                               {t('searchExtra.suggestionsBrands')}
                             </p>
-                            <div className="flex flex-wrap gap-1.5 px-1">
+                            <div className="flex flex-wrap gap-2 px-1">
                               {suggestions.brands.map((b, bIdx) => {
                                 const navIdx =
                                   suggestions.products.length +
@@ -670,7 +672,7 @@ export function Header() {
                           </div>
                         )}
 
-                        <div className="border-t border-border-subtle pt-2.5">
+                        <div className="border-t border-border-subtle pt-3">
                           <Link
                             role="option"
                             to={`/catalog?q=${encodeURIComponent(debouncedQuery)}`}
@@ -700,15 +702,15 @@ export function Header() {
                           <p className="text-small font-medium text-ink">
                             {t('searchExtra.noSuggestions')}
                           </p>
-                          <p className="mt-0.5 text-caption text-ink-muted">
+                          <p className="mt-1 text-caption text-ink-muted">
                             {t('searchExtra.tryPopularCategories')}
                           </p>
                         </div>
-                        <div className="space-y-1.5 border-t border-border-subtle pt-2.5">
+                        <div className="space-y-2 border-t border-border-subtle pt-3">
                           <p className="px-1 text-overline uppercase text-ink-muted">
                             {t('searchExtra.popularQueriesLabel')}
                           </p>
-                          <div className="flex flex-wrap gap-1.5 px-1">
+                          <div className="flex flex-wrap gap-2 px-1">
                             {POPULAR_SEARCH_TERMS.map((term) => (
                               <button
                                 key={term}
@@ -747,7 +749,7 @@ export function Header() {
             <Link
               to="/track-order"
               className={cn(
-                'hidden h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-small font-semibold shadow-1 transition-all duration-200 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                'hidden h-10 shrink-0 items-center gap-2 rounded-control border px-4 text-small font-semibold shadow-1 transition-all duration-200 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                 isTrackActive
                   ? 'border-emerald-700 bg-emerald-700 text-white'
                   : 'border-emerald-100 bg-emerald-50 text-emerald-800 hover:-translate-y-px hover:border-emerald-600/40 hover:bg-emerald-100 hover:shadow-2',
@@ -769,7 +771,7 @@ export function Header() {
               className={cn(
                 'inline-flex size-11 items-center justify-center rounded-full transition-colors md:hidden',
                 mobileSearchOpen
-                  ? 'bg-emerald-50 text-emerald-700'
+                  ? 'bg-emerald-50 text-emerald-800'
                   : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
               )}
             >
@@ -787,7 +789,7 @@ export function Header() {
             >
               <GitCompareArrows className="size-4" />
               {compareIds.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-obsidian-900 px-1 font-sans text-micro font-bold text-white tabular-nums">
+                <span aria-hidden="true" className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-obsidian-900 px-1 font-sans text-micro font-bold text-white tabular-nums">
                   {compareIds.length}
                 </span>
               )}
@@ -800,7 +802,7 @@ export function Header() {
             >
               <Heart className="size-4" />
               {wishlistItems.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
+                <span aria-hidden="true" className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
                   {wishlistItems.length}
                 </span>
               )}
@@ -815,7 +817,7 @@ export function Header() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="hidden h-11 gap-1.5 rounded-full px-2.5 text-ink whitespace-nowrap shrink-0 sm:inline-flex sm:px-3"
+                      className="hidden h-11 gap-2 rounded-full px-3 text-ink whitespace-nowrap shrink-0 sm:inline-flex"
                     />
                   }
                 >
@@ -828,7 +830,7 @@ export function Header() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuGroup>
-                    <DropdownMenuLabel className="space-y-0.5">
+                    <DropdownMenuLabel className="space-y-1">
                       <p className="truncate font-semibold text-ink">
                         {user.name}
                       </p>
@@ -874,7 +876,7 @@ export function Header() {
             ) : (
               <Link
                 to="/login"
-                className="hidden h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink whitespace-nowrap sm:inline-flex sm:px-3"
+                className="hidden h-11 shrink-0 items-center gap-2 rounded-full px-3 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink whitespace-nowrap sm:inline-flex"
               >
                 <User className="size-4" />
                 <span className="sr-only xl:not-sr-only">{t('nav.login')}</span>
@@ -884,7 +886,7 @@ export function Header() {
             <Link
               to="/cart"
               className={cn(
-                'relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-small font-semibold text-ink shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface-muted whitespace-nowrap sm:gap-2 sm:px-3.5',
+                'relative inline-flex h-11 shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 text-small font-semibold text-ink shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface-muted whitespace-nowrap sm:px-4',
                 cartBump && 'border-emerald-600 bg-emerald-50',
               )}
             >
@@ -904,7 +906,7 @@ export function Header() {
                     ? { duration: 0 }
                     : { duration: 0.3, ease: LUMEX_EASE }
                 }
-                className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 font-sans text-micro font-bold text-white tabular-nums"
+                className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 font-sans text-micro font-bold text-white tabular-nums"
               >
                 {cartCount}
               </motion.span>
@@ -951,7 +953,7 @@ export function Header() {
                       onClick={() => setMobileMenuOpen(false)}
                       className="flex items-center justify-between rounded-card bg-emerald-700 px-4 py-3 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
                     >
-                      <span className="inline-flex items-center gap-2.5">
+                      <span className="inline-flex items-center gap-3">
                         <LayoutGrid className="size-4" aria-hidden="true" />
                         <span>{t('nav.allProducts')}</span>
                       </span>
@@ -972,7 +974,7 @@ export function Header() {
                               <Link
                                 to={`/catalog?category=${cat.slug}`}
                                 onClick={() => setMobileMenuOpen(false)}
-                                className="flex min-w-0 flex-1 items-center gap-2.5"
+                                className="flex min-w-0 flex-1 items-center gap-3"
                               >
                                 <span className="size-8 shrink-0 overflow-hidden rounded-control bg-surface-muted">
                                   <LumexImage
@@ -994,7 +996,7 @@ export function Header() {
                                   onClick={() =>
                                     setMobileOpenCatId(isOpen ? null : cat.id)
                                   }
-                                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink"
+                                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink"
                                 >
                                   <ChevronDown
                                     className={cn(
@@ -1012,7 +1014,7 @@ export function Header() {
                                     key={sub.id}
                                     to={`/catalog?category=${sub.slug}`}
                                     onClick={() => setMobileMenuOpen(false)}
-                                    className="flex items-center justify-between rounded-control px-2 py-1.5 text-caption font-medium text-ink-muted hover:bg-surface hover:text-ink"
+                                    className="flex min-h-11 items-center justify-between rounded-control px-2 py-2 text-caption font-medium text-ink-muted hover:bg-surface hover:text-ink"
                                   >
                                     <span className="truncate">
                                       {getLocalized(sub.name, lang)}
@@ -1039,7 +1041,7 @@ export function Header() {
                         : 'border-emerald-100 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
                     )}
                   >
-                    <span className="inline-flex items-center gap-2.5">
+                    <span className="inline-flex items-center gap-3">
                       <PackageSearch
                         className={cn('size-4', isTrackActive ? 'text-white' : 'text-emerald-600')}
                         aria-hidden="true"
@@ -1055,7 +1057,7 @@ export function Header() {
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex items-center justify-between rounded-control px-3.5 py-2.5 text-small font-medium transition-colors',
+                          'flex items-center justify-between rounded-control px-4 py-3 text-small font-medium transition-colors',
                           isActive
                             ? 'bg-emerald-50 font-semibold text-emerald-800'
                             : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -1064,7 +1066,7 @@ export function Header() {
                     >
                       <span>{t('wishlist.title')}</span>
                       {wishlistItems.length > 0 && (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-caption font-bold text-emerald-800 tabular-nums">
+                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-100 px-2 text-caption font-bold text-emerald-800 tabular-nums">
                           {wishlistItems.length}
                         </span>
                       )}
@@ -1074,7 +1076,7 @@ export function Header() {
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         cn(
-                          'flex items-center justify-between rounded-control px-3.5 py-2.5 text-small font-medium transition-colors',
+                          'flex items-center justify-between rounded-control px-4 py-3 text-small font-medium transition-colors',
                           isActive
                             ? 'bg-emerald-50 font-semibold text-emerald-800'
                             : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -1083,7 +1085,7 @@ export function Header() {
                     >
                       <span>{t('compare.title')}</span>
                       {compareIds.length > 0 && (
-                        <span className="rounded-full bg-surface-muted px-2 py-0.5 text-caption font-semibold text-ink-muted tabular-nums">
+                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-muted px-2 text-caption font-semibold text-ink-muted tabular-nums">
                           {compareIds.length}
                         </span>
                       )}
@@ -1093,7 +1095,7 @@ export function Header() {
                   <div className="flex flex-col gap-3 border-t border-border-subtle pt-4">
                     <LanguageSwitch />
                     {user ? (
-                      <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-2">
                         <div className="px-3 py-1">
                           <p className="truncate text-small font-semibold text-ink">
                             {user.name}
@@ -1105,21 +1107,21 @@ export function Header() {
                         <Link
                           to="/account"
                           onClick={() => setMobileMenuOpen(false)}
-                          className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                          className="rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
                         >
                           {t('account.sidebar.profile')}
                         </Link>
                         <Link
                           to="/account/orders"
                           onClick={() => setMobileMenuOpen(false)}
-                          className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                          className="rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
                         >
                           {t('account.sidebar.orders')}
                         </Link>
                         <Link
                           to="/account/notifications"
                           onClick={() => setMobileMenuOpen(false)}
-                          className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                          className="rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
                         >
                           {t('account.sidebar.notifications')}
                         </Link>
@@ -1127,7 +1129,7 @@ export function Header() {
                           <Link
                             to="/admin"
                             onClick={() => setMobileMenuOpen(false)}
-                            className="rounded-control px-3.5 py-2 text-small font-semibold text-emerald-700 hover:bg-emerald-50"
+                            className="rounded-control px-4 py-2 text-small font-semibold text-emerald-800 hover:bg-emerald-50"
                           >
                             {t('admin.panelTitle')}
                           </Link>
@@ -1147,7 +1149,7 @@ export function Header() {
                       <Link
                         to="/login"
                         onClick={() => setMobileMenuOpen(false)}
-                        className="rounded-control px-3.5 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                        className="rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
                       >
                         {t('nav.login')}
                       </Link>
@@ -1171,11 +1173,11 @@ export function Header() {
               <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-3">
                 {/* Mega-Menu Top Action Strip with "All Products" */}
                 <div className="flex items-center justify-between gap-4 border-b border-border-subtle bg-surface-muted/60 px-5 py-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-3">
                     <Link
                       to="/catalog"
                       onClick={() => setMegaOpen(false)}
-                      className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-4 py-1.5 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
+                      className="inline-flex items-center gap-2 rounded-control bg-emerald-700 px-4 py-2 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
                     >
                       <LayoutGrid className="size-3.5" aria-hidden="true" />
                       <span>{t('nav.allProducts')}</span>
@@ -1184,14 +1186,14 @@ export function Header() {
                     <Link
                       to="/catalog?sort=new"
                       onClick={() => setMegaOpen(false)}
-                      className="rounded-full border border-border-subtle bg-surface px-3.5 py-1.5 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
+                      className="rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
                     >
                       {t('home.featured.tabNew')}
                     </Link>
                     <Link
                       to="/catalog?discounted=true"
                       onClick={() => setMegaOpen(false)}
-                      className="rounded-full border border-border-subtle bg-surface px-3.5 py-1.5 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
+                      className="rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
                     >
                       {t('home.featured.tabDiscounts')}
                     </Link>
@@ -1222,13 +1224,13 @@ export function Header() {
                           onFocus={() => setActiveParentId(cat.id)}
                           onClick={() => setMegaOpen(false)}
                           className={cn(
-                            'flex items-center justify-between gap-2.5 rounded-control px-2.5 py-2 text-small font-medium transition-colors',
+                            'flex items-center justify-between gap-3 rounded-control px-3 py-2 text-small font-medium transition-colors',
                             isActive
                               ? 'bg-emerald-50 font-semibold text-emerald-800'
                               : 'text-ink hover:bg-surface',
                           )}
                         >
-                          <span className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex min-w-0 items-center gap-3">
                             <span className="size-8 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                               <LumexImage
                                 src={getCategoryStudioImage(cat.slug)}
@@ -1257,7 +1259,7 @@ export function Header() {
                     {activeParent && (
                       <div className="space-y-5">
                         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle pb-4">
-                          <div className="flex items-center gap-3.5">
+                          <div className="flex items-center gap-4">
                             <div className="size-14 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-muted">
                               <LumexImage
                                 src={getCategoryStudioImage(activeParent.slug)}
@@ -1284,7 +1286,7 @@ export function Header() {
                           <Link
                             to={`/catalog?category=${activeParent.slug}`}
                             onClick={() => setMegaOpen(false)}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-4 py-2 text-small font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
+                            className="inline-flex items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
                           >
                             <span>{t('nav.openCategory')}</span>
                             <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -1300,7 +1302,7 @@ export function Header() {
                                   key={sub.id}
                                   to={`/catalog?category=${sub.slug}`}
                                   onClick={() => setMegaOpen(false)}
-                                  className="group/sub flex items-center justify-between gap-3 rounded-card border border-border-subtle bg-bg-page p-2.5 transition-all duration-150 hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
+                                  className="group/sub flex items-center justify-between gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-all duration-150 hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
                                 >
                                   <span className="flex min-w-0 items-center gap-3">
                                     <span className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
@@ -1326,7 +1328,7 @@ export function Header() {
                           </div>
                         )}
 
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                           <Link
                             to={`/catalog?category=${activeParent.slug}&inStock=true`}
                             onClick={() => setMegaOpen(false)}
@@ -1366,12 +1368,14 @@ export function Header() {
                                     key={prod.id}
                                     to={`/product/${prod.slug}`}
                                     onClick={() => setMegaOpen(false)}
-                                    className="group/prod flex items-center gap-3 rounded-card border border-border-subtle bg-bg-page p-2.5 transition-all duration-150 hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
+                                    className="group/prod flex items-center gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-all duration-150 hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
                                   >
                                     <span className="size-14 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                                       <LumexImage
                                         src={prod.images[0] ?? ''}
                                         alt={prodName}
+                                        fit="contain"
+                                        sizes="56px"
                                         width={112}
                                         height={112}
                                         className="size-full"
@@ -1419,7 +1423,7 @@ export function Header() {
             <form onSubmit={handleSearch} className="relative flex items-center gap-2">
               <div className="relative flex-1">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-emerald-600"
+                  className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-emerald-600"
                   aria-hidden="true"
                 />
                 <Input
@@ -1441,7 +1445,7 @@ export function Header() {
                       mobileSearchInputRef.current?.focus();
                     }}
                     aria-label={t('searchExtra.clearQuery')}
-                    className="absolute top-1/2 right-1.5 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:text-ink"
+                    className="absolute top-1/2 right-2 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:text-ink"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>
@@ -1455,7 +1459,7 @@ export function Header() {
             {debouncedQuery.length < 2 ? (
               <div className="mt-3 space-y-3 border-t border-border-subtle pt-3">
                 {recentSearches.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {recentSearches.map((q) => (
                       <button
                         key={q}
@@ -1465,7 +1469,7 @@ export function Header() {
                           setMobileSearchOpen(false);
                           navigate(`/catalog?q=${encodeURIComponent(q)}`);
                         }}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-3.5 py-1.5 text-caption font-medium text-ink"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-4 py-2 text-caption font-medium text-ink"
                       >
                         <Clock className="size-3.5 text-ink-muted" />
                         <span>{q}</span>
@@ -1474,13 +1478,13 @@ export function Header() {
                   </div>
                 )}
                 {topCategories.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {topCategories.map((cat) => (
                       <Link
                         key={cat.id}
                         to={`/catalog?category=${cat.slug}`}
                         onClick={() => setMobileSearchOpen(false)}
-                        className="inline-flex min-h-11 items-center rounded-full border border-border-subtle bg-surface-muted px-3.5 py-1.5 text-caption font-medium text-ink"
+                        className="inline-flex min-h-11 items-center rounded-full border border-border-subtle bg-surface-muted px-4 py-2 text-caption font-medium text-ink"
                       >
                         {getLocalized(cat.name, lang)}
                       </Link>
@@ -1499,10 +1503,12 @@ export function Header() {
                       onClick={() => setMobileSearchOpen(false)}
                       className="flex min-h-11 items-center gap-3 rounded-control px-2 py-2 hover:bg-surface-muted"
                     >
-                      <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                      <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                         <LumexImage
                           src={prod.images[0] ?? ''}
                           alt={getLocalized(prod.name, lang)}
+                          fit="contain"
+                          sizes="40px"
                           className="size-full"
                         />
                       </div>

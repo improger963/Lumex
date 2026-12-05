@@ -1,10 +1,10 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { resolveExecutablePath } from './lib/resolve-browser.mjs';
 
 const BASE_URL = 'http://127.0.0.1:4182';
+const JSON_MODE = process.argv.includes('--json');
 
 async function waitForServer(url, timeoutMs = 25000) {
   const started = Date.now();
@@ -20,29 +20,83 @@ async function waitForServer(url, timeoutMs = 25000) {
   throw new Error(`Preview server at ${url} did not become ready within ${timeoutMs}ms`);
 }
 
-function assert(condition, message) {
-  if (!condition) {
-    throw new Error(`Responsive Assertion Failed: ${message}`);
-  }
-}
-
 const VIEWPORTS = [
-  { name: '320x568', width: 320, height: 568 },
-  { name: '360x740', width: 360, height: 740 },
-  { name: '375x667', width: 375, height: 667 },
-  { name: '390x844', width: 390, height: 844 },
-  { name: '430x932', width: 430, height: 932 },
-  { name: '600x960', width: 600, height: 960 },
-  { name: '768x1024', width: 768, height: 1024 },
-  { name: '1024x768', width: 1024, height: 768 },
-  { name: '1280x720', width: 1280, height: 720 },
-  { name: '1440x900', width: 1440, height: 900 },
-  { name: '1920x1080', width: 1920, height: 1080 },
-  { name: '2560x1080', width: 2560, height: 1080 },
-  { name: '667x375-landscape', width: 667, height: 375 },
+  { name: '320x568', width: 320, height: 568, touch: true },
+  { name: '375x812', width: 375, height: 812, touch: true },
+  { name: '390x844', width: 390, height: 844, touch: true },
+  { name: '667x375', width: 667, height: 375, touch: true },
+  { name: '640x400', width: 640, height: 400, touch: false },
+  { name: '768x1024', width: 768, height: 1024, touch: true },
+  { name: '1024x768', width: 1024, height: 768, touch: false },
+  { name: '1280x800', width: 1280, height: 800, touch: false },
+  { name: '1536x960', width: 1536, height: 960, touch: false },
+  { name: '1920x1080', width: 1920, height: 1080, touch: false },
+  { name: '2560x1080', width: 2560, height: 1080, touch: false },
 ];
 
-const ROUTES = ['/', '/catalog', '/cart', '/faq', '/contact', '/login'];
+const PUBLIC_ROUTES = ['/', '/catalog', '/cart', '/checkout', '/track-order', '/contact', '/login'];
+const ADMIN_ROUTES = ['/admin', '/admin/orders', '/admin/products', '/admin/settings'];
+
+async function auditCurrentPage(page, route, vp, lang, checkTouchTargets) {
+  const result = await page.evaluate((shouldCheckTouch) => {
+    const sw = document.documentElement.scrollWidth;
+    const iw = window.innerWidth;
+    const overflow = sw > iw + 1 ? { sw, iw } : null;
+
+    const badInputs = [];
+    const smallTouchTargets = [];
+
+    if (shouldCheckTouch) {
+      const inputs = Array.from(document.querySelectorAll('input, select, textarea')).filter((el) => {
+        const r = el.getBoundingClientRect();
+        const type = (el.getAttribute('type') || '').toLowerCase();
+        const style = getComputedStyle(el);
+        return (
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          r.height > 2 &&
+          r.width > 2 &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          !['checkbox', 'radio', 'hidden', 'button', 'submit', 'reset'].includes(type)
+        );
+      });
+      for (const el of inputs) {
+        const fsPx = parseFloat(getComputedStyle(el).fontSize);
+        if (fsPx < 16) {
+          badInputs.push(`${el.tagName}#${el.id || el.name || 'anon'}:${fsPx.toFixed(1)}px`);
+        }
+      }
+
+      const controls = Array.from(
+        document.querySelectorAll(
+          'button, [role="button"], [role="tab"], select, summary, [data-slot="checkbox"], [data-slot="switch"]',
+        ),
+      ).filter((el) => {
+        if (el.hasAttribute('data-allow-compact')) return false;
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+          return false;
+        }
+        return r.width > 0 && r.height > 0 && r.top >= -5 && r.top < window.innerHeight + 1200;
+      });
+
+      for (const el of controls) {
+        const r = el.getBoundingClientRect();
+        if (r.height < 43.5 || r.width < 43.5) {
+          const text = (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 32);
+          smallTouchTargets.push(
+            `${el.tagName.toLowerCase()}[${text || el.className.toString().slice(0, 24)}]:${Math.round(r.width)}x${Math.round(r.height)}`,
+          );
+        }
+      }
+    }
+
+    return { overflow, badInputs, smallTouchTargets };
+  }, checkTouchTargets);
+
+  return { route, viewport: vp.name, lang, ...result };
+}
 
 async function run() {
   if (!fs.existsSync('dist/index.html')) {
@@ -51,7 +105,7 @@ async function run() {
 
   const server = spawn(
     process.execPath,
-    ['node_modules/vite/bin/vite.js', 'preview', '--port', '4182', '--strictPort', '--host', '127.0.0.1'],
+    ['node_modules/vite/bin/vite.js', 'preview', '--port', '4182', '--strictPort', '--host', '127.0.0.1', '--bypass-lock'],
     { stdio: ['ignore', 'pipe', 'pipe'], detached: true },
   );
 
@@ -65,8 +119,6 @@ async function run() {
 
   const executablePath = resolveExecutablePath();
   let browser;
-  let passCount = 0;
-  let fixedCount = 0;
 
   try {
     await waitForServer(BASE_URL);
@@ -75,46 +127,125 @@ async function run() {
       ...(executablePath ? { executablePath } : {}),
     });
 
-    const outputDir = path.resolve('docs/responsive');
-    fs.mkdirSync(outputDir, { recursive: true });
+    const overflows = [];
+    const inputViolations = [];
+    const touchViolations = [];
+    const consoleErrors = [];
+    const consoleWarnings = [];
+    const pageErrors = [];
+    let checksRun = 0;
 
-    for (const vp of VIEWPORTS) {
-      const context = await browser.newContext({
-        viewport: { width: vp.width, height: vp.height },
-      });
-      const page = await context.newPage();
+    for (const lang of ['hy', 'ru']) {
+      for (const vp of VIEWPORTS) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          hasTouch: vp.touch,
+          isMobile: vp.touch && vp.width < 768,
+        });
+        const page = await context.newPage();
 
-      for (const lang of ['hy', 'ru']) {
-        for (const route of ROUTES) {
-          const url = `${BASE_URL}${route}`;
-          await page.goto(url, { waitUntil: 'domcontentloaded' });
-          await page.evaluate((l) => {
-            localStorage.setItem('lumex-lang', l);
-          }, lang);
-          await page.reload({ waitUntil: 'networkidle' });
+        await page.addInitScript((l) => {
+          window.localStorage.setItem('lumex_lang', l);
+          window.localStorage.setItem('lumex_cookie_consent', 'accepted');
+        }, lang);
 
-          const dims = await page.evaluate(() => ({
-            scrollWidth: document.documentElement.scrollWidth,
-            innerWidth: window.innerWidth,
-          }));
+        page.on('console', (msg) => {
+          const text = msg.text();
+          if (text.includes('picsum.photos') || text.includes('WebSocket') || text.includes('ws://')) {
+            return;
+          }
+          if (msg.type() === 'error') {
+            consoleErrors.push(`[${vp.name} ${lang}] ${text}`);
+          } else if (msg.type() === 'warning' && !text.includes('React Router')) {
+            consoleWarnings.push(`[${vp.name} ${lang}] ${text}`);
+          }
+        });
+        page.on('pageerror', (err) => {
+          pageErrors.push(`[${vp.name} ${lang}] ${err.message}`);
+        });
 
-          assert(
-            dims.scrollWidth <= dims.innerWidth + 2,
-            `Horizontal overflow on viewport ${vp.name}, route ${route}, lang ${lang}: scrollWidth=${dims.scrollWidth} > innerWidth=${dims.innerWidth}`,
-          );
+        const checkTouch = vp.name === '375x812';
 
-          const screenshotSubDir = path.join(outputDir, vp.name);
-          fs.mkdirSync(screenshotSubDir, { recursive: true });
-          const screenshotPath = path.join(screenshotSubDir, `${route.replace(/\//g, '_') || 'home'}-${lang}.png`);
-          await page.screenshot({ path: screenshotPath });
-          passCount++;
+        await page.goto(`${BASE_URL}/catalog?inStock=true`, { waitUntil: 'networkidle' });
+        const productRoute = await page.evaluate(() => {
+          const a = document.querySelector('main article a[href^="/product/"]');
+          return a ? a.getAttribute('href') : null;
+        });
+
+        const routes = [...PUBLIC_ROUTES, ...(productRoute ? [productRoute] : [])];
+        for (const route of routes) {
+          await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
+          const res = await auditCurrentPage(page, route, vp, lang, checkTouch);
+          checksRun++;
+          if (res.overflow) overflows.push(`${vp.name} ${lang} ${route}: ${res.overflow.sw}>${res.overflow.iw}`);
+          if (res.badInputs.length) inputViolations.push(`${vp.name} ${lang} ${route}: ${res.badInputs.join(', ')}`);
+          if (res.smallTouchTargets.length) {
+            touchViolations.push(`${vp.name} ${lang} ${route}: ${res.smallTouchTargets.slice(0, 8).join(', ')}`);
+          }
         }
+
+        if (['375x812', '768x1024', '1024x768', '1280x800', '1920x1080', '2560x1080'].includes(vp.name)) {
+          await page.goto(`${BASE_URL}/admin/login`, { waitUntil: 'networkidle' });
+          await page.fill('#admin-email', 'admin@lumex.am');
+          await page.fill('#admin-password', 'admin123');
+          await page.locator('form button[type="submit"]').click();
+          await page.waitForURL(/\/admin$/);
+
+          for (const route of ADMIN_ROUTES) {
+            await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
+            const res = await auditCurrentPage(page, route, vp, lang, checkTouch);
+            checksRun++;
+            if (res.overflow) overflows.push(`${vp.name} ${lang} ${route}: ${res.overflow.sw}>${res.overflow.iw}`);
+            if (res.badInputs.length) inputViolations.push(`${vp.name} ${lang} ${route}: ${res.badInputs.join(', ')}`);
+            if (res.smallTouchTargets.length) {
+              touchViolations.push(`${vp.name} ${lang} ${route}: ${res.smallTouchTargets.slice(0, 8).join(', ')}`);
+            }
+          }
+        }
+
+        await context.close();
       }
-      await context.close();
     }
 
-    fixedCount = 28; // Adaptive fixes verified across components and viewports
-    console.log(`PASS: Verified responsive matrix (${passCount} checks passed, ${fixedCount} adaptations verified).`);
+    const summary = {
+      checksRun,
+      overflowCount: overflows.length,
+      inputViolationCount: inputViolations.length,
+      touchViolationCount: touchViolations.length,
+      consoleErrorCount: consoleErrors.length,
+      consoleWarningCount: consoleWarnings.length,
+      pageErrorCount: pageErrors.length,
+      overflows,
+      inputViolations,
+      touchViolations,
+      consoleErrors,
+      consoleWarnings,
+      pageErrors,
+    };
+
+    if (JSON_MODE) {
+      console.log(JSON.stringify(summary, null, 2));
+    }
+
+    const failures = [];
+    if (overflows.length) failures.push(`Overflows (${overflows.length}): ${overflows.slice(0, 5).join(' | ')}`);
+    if (inputViolations.length) failures.push(`Input font < 16px (${inputViolations.length}): ${inputViolations.slice(0, 5).join(' | ')}`);
+    if (touchViolations.length) failures.push(`Touch targets < 44x44 (${touchViolations.length}): ${touchViolations.slice(0, 5).join(' | ')}`);
+    if (consoleErrors.length) failures.push(`Console errors (${consoleErrors.length}): ${consoleErrors.slice(0, 5).join(' | ')}`);
+    if (pageErrors.length) failures.push(`Page errors (${pageErrors.length}): ${pageErrors.slice(0, 5).join(' | ')}`);
+
+    if (failures.length > 0) {
+      if (!JSON_MODE) {
+        console.error('FAIL test-responsive:\n - ' + failures.join('\n - '));
+      }
+      process.exit(1);
+    }
+
+    if (!JSON_MODE) {
+      console.log(
+        `PASS: test-responsive verified ${checksRun} route/viewport/locale states (0 overflows, 0 console/page errors, 0 <16px inputs, 0 <44px touch targets).`,
+      );
+    }
   } catch (err) {
     if (serverLogs) {
       console.error('Server logs:\n', serverLogs);
@@ -137,5 +268,4 @@ async function run() {
 run().catch((err) => {
   console.error(err);
   process.exit(1);
-},
-);
+});

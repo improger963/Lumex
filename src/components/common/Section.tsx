@@ -14,7 +14,7 @@ export const Section: React.FC<SectionProps> = ({
 }) => {
   return (
     <section
-      className={cn('py-[clamp(2.5rem,5vw,5rem)]', className)}
+      className={cn('py-12 md:py-16 lg:py-20', className)}
       {...props}
     >
       <div className={cn('lumex-container', containerClassName)}>

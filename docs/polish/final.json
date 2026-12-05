@@ -1,0 +1,570 @@
+{
+  "timestamp": "2026-12-05T19:48:22.712Z",
+  "metric1_tokenViolations": {
+    "total": 0,
+    "byRule": {}
+  },
+  "metric2_typeScale": {
+    "distinctFontSizesPx": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      18,
+      20,
+      24,
+      26,
+      30.7,
+      41
+    ]
+  },
+  "metric3_spacing": {
+    "non4pxSampleCount": 7,
+    "non4pxSamples": [
+      "38.4px(paddingTop:main)",
+      "38.4px(paddingBottom:main)",
+      "6px(rowGap:li)",
+      "6px(columnGap:li)",
+      "14px(rowGap:div)",
+      "14px(columnGap:div)",
+      "66px(marginLeft:div)"
+    ]
+  },
+  "metric4_interactionStates": {
+    "sampledControls": [
+      {
+        "label": "button-enabled",
+        "found": true,
+        "bg": "rgb(255, 255, 255)",
+        "color": "rgb(14, 21, 18)",
+        "border": "rgb(228, 233, 229)",
+        "cursor": "pointer",
+        "opacity": "1"
+      },
+      {
+        "label": "button-disabled",
+        "found": true,
+        "bg": "rgb(18, 105, 70)",
+        "color": "rgb(255, 255, 255)",
+        "border": "rgb(228, 233, 229)",
+        "cursor": "not-allowed",
+        "opacity": "0.5"
+      },
+      {
+        "label": "input-enabled",
+        "found": true,
+        "bg": "rgb(255, 255, 255)",
+        "color": "rgb(14, 21, 18)",
+        "border": "rgb(203, 212, 206)",
+        "cursor": "text",
+        "opacity": "1"
+      },
+      {
+        "label": "tab",
+        "found": true,
+        "bg": "rgb(255, 255, 255)",
+        "color": "rgb(14, 21, 18)",
+        "border": "rgba(0, 0, 0, 0)",
+        "cursor": "pointer",
+        "opacity": "1"
+      },
+      {
+        "label": "checkbox",
+        "found": true,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(14, 21, 18)",
+        "border": "rgb(228, 233, 229)",
+        "cursor": "pointer",
+        "opacity": "1"
+      },
+      {
+        "label": "switch",
+        "found": true,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(14, 21, 18)",
+        "border": "rgb(228, 233, 229)",
+        "cursor": "pointer",
+        "opacity": "1"
+      },
+      {
+        "label": "link",
+        "found": true,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(14, 21, 18)",
+        "border": "rgb(228, 233, 229)",
+        "cursor": "pointer",
+        "opacity": "1"
+      }
+    ],
+    "hoverChangesAppearance": true,
+    "focusVisibleSupported": true
+  },
+  "metric5_touchAndInputs": {
+    "inputViolations": 0,
+    "touchViolations": 0,
+    "inputSamples": [],
+    "touchSamples": []
+  },
+  "metric6_overflowAndConsole": {
+    "checksRun": 202,
+    "overflowCount": 2,
+    "consoleErrorCount": 0,
+    "consoleWarningCount": 0,
+    "pageErrorCount": 0
+  },
+  "metric7_axeA11y": {
+    "totalSeriousCritical": 1,
+    "byRoute": [
+      {
+        "route": "/",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/catalog",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/catalog",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/cart",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/checkout",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/track-order",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/contact",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/dev/styleguide",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/admin",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/admin/orders",
+        "seriousCritical": [],
+        "allViolations": 0
+      },
+      {
+        "route": "/admin/products",
+        "seriousCritical": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 19
+          }
+        ],
+        "allViolations": 1
+      },
+      {
+        "route": "/admin/settings",
+        "seriousCritical": [],
+        "allViolations": 0
+      }
+    ]
+  },
+  "metric8_performance": {
+    "bundle": {
+      "top10JsChunks": [
+        {
+          "file": "vendor.js",
+          "kb": 486.38
+        },
+        {
+          "file": "DashboardRevenueChart.js",
+          "kb": 421.6
+        },
+        {
+          "file": "index.js",
+          "kb": 297.43
+        },
+        {
+          "file": "apiClient.js",
+          "kb": 253.5
+        },
+        {
+          "file": "vendor.js",
+          "kb": 214.45
+        },
+        {
+          "file": "uiStore.js",
+          "kb": 201.42
+        },
+        {
+          "file": "vendor.js",
+          "kb": 125.67
+        },
+        {
+          "file": "vendor.js",
+          "kb": 119.6
+        },
+        {
+          "file": "vendor.js",
+          "kb": 112.57
+        },
+        {
+          "file": "ProductPage.js",
+          "kb": 66.42
+        }
+      ],
+      "totalJsKb": 3381.92,
+      "cssFiles": [
+        {
+          "file": "index.css",
+          "kb": 143.22
+        }
+      ],
+      "totalCssKb": 143.22
+    },
+    "pages": {
+      "home": {
+        "lcpMs": 1024,
+        "cls": 0.0049,
+        "tbtMs": 436,
+        "imageCount": 7,
+        "imageKb": 164.15
+      },
+      "catalog": {
+        "lcpMs": 808,
+        "cls": 0.0049,
+        "tbtMs": 578,
+        "imageCount": 0,
+        "imageKb": 0
+      },
+      "product": {
+        "lcpMs": 812,
+        "cls": 0.0049,
+        "tbtMs": 574,
+        "imageCount": 0,
+        "imageKb": 0
+      },
+      "checkout": {
+        "lcpMs": 832,
+        "cls": 0.0049,
+        "tbtMs": 348,
+        "imageCount": 0,
+        "imageKb": 0
+      },
+      "adminProducts": {
+        "lcpMs": 180,
+        "cls": 0.0214,
+        "tbtMs": 813,
+        "imageCount": 7,
+        "imageKb": 164.15
+      }
+    }
+  },
+  "metric9_visualChange": {
+    "fileCount": 57,
+    "averageDiffPct": 11.89,
+    "files": {
+      "account-hy-1280.png": {
+        "diffPct": 2.55,
+        "diffPixels": 26079,
+        "totalPixels": 1024000
+      },
+      "account-hy-375.png": {
+        "diffPct": 5.26,
+        "diffPixels": 16025,
+        "totalPixels": 304500
+      },
+      "account-ru-1280.png": {
+        "diffPct": 3.48,
+        "diffPixels": 35664,
+        "totalPixels": 1024000
+      },
+      "account-ru-375.png": {
+        "diffPct": 3.88,
+        "diffPixels": 11813,
+        "totalPixels": 304500
+      },
+      "admin-dashboard-hy-1280.png": {
+        "diffPct": 6.56,
+        "diffPixels": 67185,
+        "totalPixels": 1024000
+      },
+      "admin-dashboard-hy-375.png": {
+        "diffPct": 10.04,
+        "diffPixels": 30580,
+        "totalPixels": 304500
+      },
+      "admin-dashboard-ru-1280.png": {
+        "diffPct": 6.11,
+        "diffPixels": 62588,
+        "totalPixels": 1024000
+      },
+      "admin-dashboard-ru-375.png": {
+        "diffPct": 9.59,
+        "diffPixels": 29196,
+        "totalPixels": 304500
+      },
+      "admin-orders-hy-1280.png": {
+        "diffPct": 5.76,
+        "diffPixels": 58978,
+        "totalPixels": 1024000
+      },
+      "admin-orders-hy-375.png": {
+        "diffPct": 7.37,
+        "diffPixels": 22439,
+        "totalPixels": 304500
+      },
+      "admin-orders-ru-1280.png": {
+        "diffPct": 5.38,
+        "diffPixels": 55056,
+        "totalPixels": 1024000
+      },
+      "admin-orders-ru-375.png": {
+        "diffPct": 7.2,
+        "diffPixels": 21931,
+        "totalPixels": 304500
+      },
+      "admin-products-hy-1280.png": {
+        "diffPct": 5.93,
+        "diffPixels": 60703,
+        "totalPixels": 1024000
+      },
+      "admin-products-hy-375.png": {
+        "diffPct": 9.5,
+        "diffPixels": 28933,
+        "totalPixels": 304500
+      },
+      "admin-products-ru-1280.png": {
+        "diffPct": 5.6,
+        "diffPixels": 57323,
+        "totalPixels": 1024000
+      },
+      "admin-products-ru-375.png": {
+        "diffPct": 9.07,
+        "diffPixels": 27619,
+        "totalPixels": 304500
+      },
+      "admin-settings-hy-375.png": {
+        "diffPct": 7.56,
+        "diffPixels": 23033,
+        "totalPixels": 304500
+      },
+      "admin-users-hy-375.png": {
+        "diffPct": 4.04,
+        "diffPixels": 12287,
+        "totalPixels": 304500
+      },
+      "cart-hy-1280.png": {
+        "diffPct": 4.72,
+        "diffPixels": 48314,
+        "totalPixels": 1024000
+      },
+      "cart-hy-375.png": {
+        "diffPct": 9.18,
+        "diffPixels": 27968,
+        "totalPixels": 304500
+      },
+      "cart-ru-1280.png": {
+        "diffPct": 5.26,
+        "diffPixels": 53866,
+        "totalPixels": 1024000
+      },
+      "cart-ru-375.png": {
+        "diffPct": 8.87,
+        "diffPixels": 27017,
+        "totalPixels": 304500
+      },
+      "catalog-hy-1280.png": {
+        "diffPct": 7.75,
+        "diffPixels": 79345,
+        "totalPixels": 1024000
+      },
+      "catalog-hy-375.png": {
+        "diffPct": 23.2,
+        "diffPixels": 70653,
+        "totalPixels": 304500
+      },
+      "catalog-hy-768.png": {
+        "diffPct": 26.96,
+        "diffPixels": 212006,
+        "totalPixels": 786432
+      },
+      "catalog-ru-1280.png": {
+        "diffPct": 8.37,
+        "diffPixels": 85670,
+        "totalPixels": 1024000
+      },
+      "catalog-ru-375.png": {
+        "diffPct": 10.1,
+        "diffPixels": 30765,
+        "totalPixels": 304500
+      },
+      "category-hy-375.png": {
+        "diffPct": 6.29,
+        "diffPixels": 19157,
+        "totalPixels": 304500
+      },
+      "category-hy-768.png": {
+        "diffPct": 5.81,
+        "diffPixels": 45655,
+        "totalPixels": 786432
+      },
+      "checkout-hy-1280.png": {
+        "diffPct": 4.05,
+        "diffPixels": 41486,
+        "totalPixels": 1024000
+      },
+      "checkout-hy-375.png": {
+        "diffPct": 5.38,
+        "diffPixels": 16387,
+        "totalPixels": 304500
+      },
+      "checkout-ru-1280.png": {
+        "diffPct": 4.86,
+        "diffPixels": 49785,
+        "totalPixels": 1024000
+      },
+      "checkout-ru-375.png": {
+        "diffPct": 6.2,
+        "diffPixels": 18879,
+        "totalPixels": 304500
+      },
+      "compare-hy-375.png": {
+        "diffPct": 8.66,
+        "diffPixels": 26366,
+        "totalPixels": 304500
+      },
+      "confirmation-hy-375.png": {
+        "diffPct": 25.21,
+        "diffPixels": 76765,
+        "totalPixels": 304500
+      },
+      "contact-hy-375.png": {
+        "diffPct": 4.11,
+        "diffPixels": 12507,
+        "totalPixels": 304500
+      },
+      "contact-hy-768.png": {
+        "diffPct": 4.19,
+        "diffPixels": 32918,
+        "totalPixels": 786432
+      },
+      "home-hy-1280.png": {
+        "diffPct": 38.43,
+        "diffPixels": 393538,
+        "totalPixels": 1024000
+      },
+      "home-hy-375.png": {
+        "diffPct": 42.9,
+        "diffPixels": 130635,
+        "totalPixels": 304500
+      },
+      "home-hy-768.png": {
+        "diffPct": 20.2,
+        "diffPixels": 158892,
+        "totalPixels": 786432
+      },
+      "home-ru-1280.png": {
+        "diffPct": 35.11,
+        "diffPixels": 359532,
+        "totalPixels": 1024000
+      },
+      "home-ru-375.png": {
+        "diffPct": 26.51,
+        "diffPixels": 80729,
+        "totalPixels": 304500
+      },
+      "product-hy-1280.png": {
+        "diffPct": 33.8,
+        "diffPixels": 346104,
+        "totalPixels": 1024000
+      },
+      "product-hy-375.png": {
+        "diffPct": 15.89,
+        "diffPixels": 48390,
+        "totalPixels": 304500
+      },
+      "product-ru-1280.png": {
+        "diffPct": 33.74,
+        "diffPixels": 345504,
+        "totalPixels": 1024000
+      },
+      "product-ru-375.png": {
+        "diffPct": 35.62,
+        "diffPixels": 108477,
+        "totalPixels": 304500
+      },
+      "search-hy-375.png": {
+        "diffPct": 12.65,
+        "diffPixels": 38519,
+        "totalPixels": 304500
+      },
+      "search-hy-768.png": {
+        "diffPct": 12.87,
+        "diffPixels": 101213,
+        "totalPixels": 786432
+      },
+      "styleguide-hy-1280.png": {
+        "diffPct": 1.89,
+        "diffPixels": 19319,
+        "totalPixels": 1024000
+      },
+      "styleguide-hy-375.png": {
+        "diffPct": 14.74,
+        "diffPixels": 44888,
+        "totalPixels": 304500
+      },
+      "styleguide-ru-1280.png": {
+        "diffPct": 1.43,
+        "diffPixels": 14669,
+        "totalPixels": 1024000
+      },
+      "styleguide-ru-375.png": {
+        "diffPct": 2.43,
+        "diffPixels": 7391,
+        "totalPixels": 304500
+      },
+      "track-order-hy-1280.png": {
+        "diffPct": 6.21,
+        "diffPixels": 63598,
+        "totalPixels": 1024000
+      },
+      "track-order-hy-375.png": {
+        "diffPct": 7.97,
+        "diffPixels": 24275,
+        "totalPixels": 304500
+      },
+      "track-order-ru-1280.png": {
+        "diffPct": 6.93,
+        "diffPixels": 70983,
+        "totalPixels": 1024000
+      },
+      "track-order-ru-375.png": {
+        "diffPct": 13.13,
+        "diffPixels": 39971,
+        "totalPixels": 304500
+      },
+      "wishlist-hy-375.png": {
+        "diffPct": 21.28,
+        "diffPixels": 64788,
+        "totalPixels": 304500
+      }
+    }
+  }
+}

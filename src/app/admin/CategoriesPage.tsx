@@ -15,7 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { BilingualInput } from '../../components/admin/BilingualInput';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
@@ -256,17 +256,16 @@ export function CategoriesPage() {
   const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader
-        title={t('admin.categories.title')}
-        subtitle={t('admin.categories.subtitle')}
-        actions={
-          <Button size="sm" onClick={() => openCreateModal(null)}>
-            <Plus className="size-4" />
-            <span>{t('admin.categories.addRoot')}</span>
-          </Button>
-        }
-      />
+    <AdminPage
+      title={t('admin.categories.title')}
+      subtitle={t('admin.categories.subtitle')}
+      actions={
+        <Button size="sm" onClick={() => openCreateModal(null)}>
+          <Plus className="size-4" />
+          <span>{t('admin.categories.addRoot')}</span>
+        </Button>
+      }
+    >
 
       {categoriesQuery.isLoading ? (
         <div className="space-y-2">
@@ -305,7 +304,7 @@ export function CategoriesPage() {
                       dragId === root.id && 'border-y border-emerald-600 bg-emerald-50/70',
                     )}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
                       <GripVertical className="size-4 shrink-0 cursor-grab text-ink-subtle" />
                       <button
                         type="button"
@@ -316,7 +315,7 @@ export function CategoriesPage() {
                           }))
                         }
                         disabled={children.length === 0}
-                        className="flex size-6 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted disabled:opacity-30"
+                        className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted disabled:opacity-30"
                         aria-label="Toggle children"
                       >
                         {isExpanded ? (
@@ -349,31 +348,34 @@ export function CategoriesPage() {
                         type="button"
                         variant="ghost"
                         size="icon-xs"
+                        className="[@media(pointer:coarse)]:size-11"
                         disabled={rootIdx === 0 || reorderMutation.isPending}
                         onClick={() => void handleMove(roots, null, rootIdx, -1)}
                         aria-label="Move up"
                       >
-                        <ArrowUp className="size-3.5" />
+                        <ArrowUp className="size-4" />
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon-xs"
+                        className="[@media(pointer:coarse)]:size-11"
                         disabled={
                           rootIdx === roots.length - 1 || reorderMutation.isPending
                         }
                         onClick={() => void handleMove(roots, null, rootIdx, 1)}
                         aria-label="Move down"
                       >
-                        <ArrowDown className="size-3.5" />
+                        <ArrowDown className="size-4" />
                       </Button>
                       <Button
                         type="button"
                         variant="secondary"
                         size="xs"
+                        className="[@media(pointer:coarse)]:min-h-11"
                         onClick={() => openCreateModal(root.id)}
                       >
-                        <Plus className="size-3.5" />
+                        <Plus className="size-4" />
                         <span className="hidden sm:inline">
                           {t('admin.categories.addChild')}
                         </span>
@@ -382,6 +384,7 @@ export function CategoriesPage() {
                         type="button"
                         variant="ghost"
                         size="icon-sm"
+                        className="[@media(pointer:coarse)]:size-11"
                         onClick={() => openEditModal(root)}
                         aria-label={t('admin.common.edit')}
                       >
@@ -393,7 +396,7 @@ export function CategoriesPage() {
                         size="icon-sm"
                         onClick={() => setDeleteTarget(root)}
                         aria-label={t('admin.common.delete')}
-                        className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                        className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -414,11 +417,11 @@ export function CategoriesPage() {
                             void handleDropReorder(children, root.id, child.id)
                           }
                           className={cn(
-                            'flex min-h-12 flex-wrap items-center justify-between gap-3 bg-surface-muted/45 py-2.5 pr-4 pl-12 transition-colors hover:bg-surface-muted',
+                            'flex min-h-12 flex-wrap items-center justify-between gap-3 bg-surface-muted/45 py-3 pr-4 pl-12 transition-colors hover:bg-surface-muted',
                             dragId === child.id && 'border-y border-emerald-600 bg-emerald-50/70',
                           )}
                         >
-                          <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex min-w-0 items-center gap-3">
                             <GripVertical className="size-4 shrink-0 cursor-grab text-ink-subtle" />
                             <div className="min-w-0">
                               <p className="text-small font-medium text-ink">
@@ -443,6 +446,7 @@ export function CategoriesPage() {
                               type="button"
                               variant="ghost"
                               size="icon-xs"
+                              className="[@media(pointer:coarse)]:size-11"
                               disabled={
                                 childIdx === 0 || reorderMutation.isPending
                               }
@@ -451,12 +455,13 @@ export function CategoriesPage() {
                               }
                               aria-label="Move up"
                             >
-                              <ArrowUp className="size-3.5" />
+                              <ArrowUp className="size-4" />
                             </Button>
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon-xs"
+                              className="[@media(pointer:coarse)]:size-11"
                               disabled={
                                 childIdx === children.length - 1 ||
                                 reorderMutation.isPending
@@ -466,12 +471,13 @@ export function CategoriesPage() {
                               }
                               aria-label="Move down"
                             >
-                              <ArrowDown className="size-3.5" />
+                              <ArrowDown className="size-4" />
                             </Button>
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon-sm"
+                              className="[@media(pointer:coarse)]:size-11"
                               onClick={() => openEditModal(child)}
                               aria-label={t('admin.common.edit')}
                             >
@@ -483,7 +489,7 @@ export function CategoriesPage() {
                               size="icon-sm"
                               onClick={() => setDeleteTarget(child)}
                               aria-label={t('admin.common.delete')}
-                              className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                              className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
                             >
                               <Trash2 className="size-4" />
                             </Button>
@@ -547,7 +553,7 @@ export function CategoriesPage() {
                 disabled={Boolean(
                   editing && (childrenByParent.get(editing.id)?.length ?? 0) > 0,
                 )}
-                className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 disabled:opacity-60"
+                className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 disabled:opacity-60"
               >
                 <option value="">{t('admin.categories.noParent')}</option>
                 {roots
@@ -626,6 +632,6 @@ export function CategoriesPage() {
         loading={deleteMutation.isPending}
         onConfirm={() => void handleConfirmDelete()}
       />
-    </div>
+    </AdminPage>
   );
 }

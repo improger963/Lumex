@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Bell, CheckCheck, ExternalLink, Mail, MessageSquare, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { StatusPill } from '../../../components/admin/StatusPill';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ErrorState } from '../../../components/common/ErrorState';
 import { Badge } from '../../../components/ui/badge';
@@ -149,7 +150,7 @@ export function NotificationsPage() {
               {EVENT_GROUP_KEYS.map((key) => (
                 <div
                   key={key}
-                  className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <span className="text-small font-medium text-ink">
                     {t(`comm.account.groups.${key}`)}
@@ -187,7 +188,7 @@ export function NotificationsPage() {
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border-subtle pb-4">
           <div className="flex items-center gap-2">
-            <Bell className="size-4 text-emerald-700" aria-hidden="true" />
+            <Bell className="size-4 text-emerald-800" aria-hidden="true" />
             <CardTitle>
               {t('comm.account.inAppTitle')}
             </CardTitle>
@@ -218,7 +219,7 @@ export function NotificationsPage() {
                 <div
                   key={item.id}
                   className={cn(
-                    'flex flex-col gap-2 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between',
+                    'flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between',
                     !item.read && 'rounded-control bg-emerald-50/40 px-3',
                   )}
                 >
@@ -250,7 +251,7 @@ export function NotificationsPage() {
                         onClick={() => {
                           if (!item.read) markRead.mutate(item.id);
                         }}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3 text-caption font-semibold text-emerald-700 hover:bg-emerald-50"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3 text-caption font-semibold text-emerald-800 hover:bg-emerald-50 sm:min-h-9"
                       >
                         <span>{t('comm.bell.openItem')}</span>
                         <ExternalLink className="size-3" aria-hidden="true" />
@@ -306,14 +307,15 @@ export function NotificationsPage() {
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-caption text-ink-muted tabular-nums">
-                      <Badge
-                        variant={
+                      <StatusPill
+                        tone={
                           msg.status === 'sent'
-                            ? 'default'
+                            ? 'success'
                             : msg.status === 'failed'
-                              ? 'destructive'
-                              : 'secondary'
+                              ? 'danger'
+                              : 'warning'
                         }
+                        dot
                       >
                         {t(
                           msg.status === 'sent'
@@ -322,7 +324,7 @@ export function NotificationsPage() {
                               ? 'comm.outbox.statusFailed'
                               : 'comm.outbox.statusQueued',
                         )}
-                      </Badge>
+                      </StatusPill>
                       <span>{formatDateTime(msg.createdAt, lang)}</span>
                     </div>
                   </div>

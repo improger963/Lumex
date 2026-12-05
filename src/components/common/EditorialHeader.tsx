@@ -24,23 +24,15 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
   return (
     <div
       className={cn(
-        'space-y-2.5',
+        'space-y-3',
         isCenter ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl text-left',
         className,
       )}
     >
       {eyebrow && (
-        <div
-          className={cn(
-            'flex items-center',
-            isCenter ? 'justify-center' : 'justify-start',
-          )}
-        >
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-sans text-caption font-semibold text-emerald-800">
-            <span className="size-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
-            {eyebrow}
-          </span>
-        </div>
+        <p className="font-sans text-overline uppercase text-emerald-800">
+          {eyebrow}
+        </p>
       )}
 
       <h2

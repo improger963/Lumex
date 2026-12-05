@@ -70,10 +70,10 @@ export function MessengerLinks({
 
   const buttonClass = (id: MessengerChannelId | 'phone') => {
     if (variant === 'footer') {
-      return 'inline-flex min-h-11 md:min-h-9 items-center gap-2 rounded-full border border-obsidian-700 bg-obsidian-800 px-3.5 py-1.5 text-caption font-semibold text-white transition-colors hover:border-emerald-500 hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
+      return 'inline-flex min-h-11 md:min-h-9 items-center gap-2 rounded-control border border-obsidian-700 bg-obsidian-800 px-4 py-2 text-caption font-semibold text-white transition-colors hover:border-emerald-500 hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
     }
     if (variant === 'compact') {
-      return 'inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800';
+      return 'inline-flex min-h-11 sm:min-h-9 items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800';
     }
     const accent =
       id === 'whatsapp'
@@ -86,7 +86,7 @@ export function MessengerLinks({
   };
 
   return (
-    <div className={cn('space-y-2.5', className)}>
+    <div className={cn('space-y-3', className)}>
       {title && (
         <p
           className={cn(

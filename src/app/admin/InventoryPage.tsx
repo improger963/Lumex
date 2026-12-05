@@ -6,14 +6,14 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownUp, Boxes, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
+import { StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { StockBadge } from '../../components/common/StockBadge';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -167,7 +167,7 @@ export function InventoryPage() {
         header: t('admin.products.columns.stock'),
         meta: { align: 'center' },
         cell: ({ row }) => (
-          <div className="flex flex-col items-center gap-0.5">
+          <div className="flex flex-col items-center gap-1">
             <span className="font-sans text-small font-semibold tabular-nums">
               {row.original.stock}
             </span>
@@ -184,7 +184,7 @@ export function InventoryPage() {
           const current =
             thresholdDrafts[p.id] ?? String(p.lowStockThreshold ?? 3);
           return (
-            <div className="flex items-center justify-center gap-1.5">
+            <div className="flex items-center justify-center gap-2">
               <Input
                 type="number"
                 min={0}
@@ -195,7 +195,7 @@ export function InventoryPage() {
                     [p.id]: e.target.value,
                   }))
                 }
-                className="h-8 w-16 text-center font-sans text-caption tabular-nums"
+                className="h-9 [@media(pointer:coarse)]:h-11 w-20 text-center font-sans text-base sm:text-small tabular-nums"
                 aria-label={t('adminExtra.inventoryThresholdLabel')}
               />
               {thresholdDrafts[p.id] !== undefined &&
@@ -204,6 +204,7 @@ export function InventoryPage() {
                     type="button"
                     size="xs"
                     variant="secondary"
+                    className="[@media(pointer:coarse)]:min-h-11"
                     onClick={() => void handleSaveThreshold(p)}
                     disabled={thresholdMutation.isPending}
                   >
@@ -266,17 +267,12 @@ export function InventoryPage() {
         cell: ({ row }) => {
           const d = row.original.delta;
           return (
-            <Badge
-              variant="outline"
-              className={cn(
-                'font-mono font-semibold tabular-nums',
-                d > 0
-                  ? 'border-status-success/30 bg-status-success/10 text-status-success'
-                  : 'border-status-danger/30 bg-status-danger/10 text-status-danger',
-              )}
+            <StatusPill
+              tone={d > 0 ? 'success' : 'danger'}
+              className="font-mono tabular-nums"
             >
               {d > 0 ? `+${d}` : d}
-            </Badge>
+            </StatusPill>
           );
         },
       },
@@ -294,7 +290,7 @@ export function InventoryPage() {
         id: 'reason',
         header: t('adminExtra.stockReasonLabel'),
         cell: ({ row }) => (
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <p className="text-small text-ink">
               {t(getReasonLabelKey(row.original.reason))}
             </p>
@@ -328,58 +324,57 @@ export function InventoryPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader title={t('adminExtra.inventoryTitle')} />
+    <AdminPage title={t('adminExtra.inventoryTitle')}>
+      <div className="space-y-6">
+        <div className="flex items-center gap-1 border-b border-border-subtle">
+          <button
+            type="button"
+            onClick={() => setTab('stock')}
+            className={cn(
+              'flex min-h-11 items-center gap-2 border-b-2 px-4 py-2 text-small font-medium transition-colors',
+              tab === 'stock'
+                ? 'border-emerald-600 text-ink'
+                : 'border-transparent text-ink-muted hover:text-ink',
+            )}
+          >
+            <Boxes className="size-4" aria-hidden="true" />
+            <span>{t('adminExtra.stockProductsTitle')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('ledger')}
+            className={cn(
+              'flex min-h-11 items-center gap-2 border-b-2 px-4 py-2 text-small font-medium transition-colors',
+              tab === 'ledger'
+                ? 'border-emerald-600 text-ink'
+                : 'border-transparent text-ink-muted hover:text-ink',
+            )}
+          >
+            <ArrowDownUp className="size-4" aria-hidden="true" />
+            <span>{t('adminExtra.stockLedgerTitle')}</span>
+          </button>
+        </div>
 
-      <div className="flex items-center gap-1 border-b border-border-subtle">
-        <button
-          type="button"
-          onClick={() => setTab('stock')}
-          className={cn(
-            'flex items-center gap-2 border-b-2 px-4 py-2.5 text-small font-medium transition-colors',
-            tab === 'stock'
-              ? 'border-emerald-600 text-ink'
-              : 'border-transparent text-ink-muted hover:text-ink',
-          )}
-        >
-          <Boxes className="size-4" aria-hidden="true" />
-          <span>{t('adminExtra.stockProductsTitle')}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('ledger')}
-          className={cn(
-            'flex items-center gap-2 border-b-2 px-4 py-2.5 text-small font-medium transition-colors',
-            tab === 'ledger'
-              ? 'border-emerald-600 text-ink'
-              : 'border-transparent text-ink-muted hover:text-ink',
-          )}
-        >
-          <ArrowDownUp className="size-4" aria-hidden="true" />
-          <span>{t('adminExtra.stockLedgerTitle')}</span>
-        </button>
-      </div>
-
-      {tab === 'stock' ? (
-        <>
-          <div className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-sm">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('admin.products.searchPlaceholder')}
-                className="h-10 pl-10"
-              />
+        {tab === 'stock' ? (
+          <>
+            <div className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full sm:max-w-sm">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t('admin.products.searchPlaceholder')}
+                  className="h-11 sm:h-10 pl-9"
+                />
+              </div>
+              <label className="flex min-h-11 sm:min-h-0 cursor-pointer items-center gap-3 text-small font-medium text-ink">
+                <Switch
+                  checked={lowStockOnly}
+                  onCheckedChange={(val) => setLowStockOnly(Boolean(val))}
+                />
+                <span>{t('adminExtra.lowStockOnlyFilter')}</span>
+              </label>
             </div>
-            <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink">
-              <Switch
-                checked={lowStockOnly}
-                onCheckedChange={(val) => setLowStockOnly(Boolean(val))}
-              />
-              <span>{t('adminExtra.lowStockOnlyFilter')}</span>
-            </label>
-          </div>
 
           <DataTable
             data={productsQuery.data?.items ?? []}
@@ -458,7 +453,7 @@ export function InventoryPage() {
                 <select
                   id="adjust-reason"
                   {...adjustForm.register('reason')}
-                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   <option value="restock">
                     {t('adminExtra.inventoryReasonRestock')}
@@ -496,6 +491,7 @@ export function InventoryPage() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </AdminPage>
   );
 }

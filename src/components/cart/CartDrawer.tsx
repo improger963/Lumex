@@ -59,8 +59,8 @@ const CartRow = memo(function CartRow({
 
   if (!product || !product.active) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-card border border-status-danger/30 bg-status-danger/5 p-3.5 text-small">
-        <div className="space-y-0.5">
+      <div className="flex items-center justify-between gap-3 rounded-card border border-status-danger/30 bg-status-danger/5 p-4 text-small">
+        <div className="space-y-1">
           <p className="font-medium text-ink">{t('cartExtra.issueUnavailable')}</p>
           <p className="font-mono text-caption text-ink-muted">ID: {item.productId}</p>
         </div>
@@ -88,17 +88,19 @@ const CartRow = memo(function CartRow({
   const lineTotal = unitPrice * item.qty;
 
   return (
-    <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-3.5 shadow-1 transition-colors">
+    <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors">
       <div className="flex items-center gap-3">
-        <div className="size-16 shrink-0 overflow-hidden rounded-control bg-surface-muted">
+        <div className="size-16 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
           <LumexImage
             src={product.images[0] || ''}
             alt={name}
-            className="size-full object-cover"
+            fit="contain"
+            sizes="64px"
+            className="size-full"
           />
         </div>
 
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 flex-1 space-y-2">
           <Link
             to={`/product/${product.slug}`}
             className="line-clamp-2 text-small font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
@@ -124,7 +126,7 @@ const CartRow = memo(function CartRow({
               groupLabel={t('product.qty')}
             />
           </div>
-          <div className="flex items-center justify-between pt-0.5">
+          <div className="flex items-center justify-between pt-1">
             <span className="text-small font-bold text-ink">
               <Money amount={lineTotal} />
             </span>
@@ -170,9 +172,9 @@ const CartRow = memo(function CartRow({
       {issues.map((issue) => (
         <div
           key={`${issue.type}-${issue.availableStock}-${issue.currentPrice ?? 0}`}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-status-warning/35 bg-status-warning/10 px-2.5 py-1.5 text-caption text-ink"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-status-warning/35 bg-status-warning/10 px-3 py-2 text-caption text-ink"
         >
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-2">
             <AlertTriangle className="size-3.5 shrink-0 text-status-warning" />
             {issue.type === 'out_of_stock' && t('cartExtra.issueOutOfStock')}
             {issue.type === 'qty_reduced' &&
@@ -311,9 +313,9 @@ export function CartDrawer() {
       <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
         <SheetHeader className="flex flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
           <SheetTitle className="flex items-center gap-2 font-heading text-h4 text-ink">
-            <ShoppingBag className="size-5 text-emerald-700" />
+            <ShoppingBag className="size-5 text-emerald-800" />
             <span>{t('cart.title')}</span>
-            <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-micro font-bold text-white tabular-nums">
+            <span className="rounded-full bg-emerald-600 px-2 py-1 text-micro font-bold text-white tabular-nums">
               {items.length}
             </span>
           </SheetTitle>
@@ -332,7 +334,7 @@ export function CartDrawer() {
         {items.length > 0 && freeShipping.threshold > 0 && (
           <div className="space-y-2 border-b border-border-subtle bg-surface-muted/70 px-5 py-3">
             <div className="flex items-center gap-2 text-caption font-medium text-ink">
-              <Truck className="size-3.5 shrink-0 text-emerald-700" />
+              <Truck className="size-3.5 shrink-0 text-emerald-800" />
               <span>
                 {freeShipping.qualified
                   ? t('cartExtra.freeShippingUnlocked')
@@ -406,7 +408,7 @@ export function CartDrawer() {
 
         {items.length > 0 && (
           <div className="safe-bottom-bar space-y-4 border-t border-border-subtle bg-surface-muted/60 p-4 sm:p-5">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-small text-ink-muted">
                   {t('cart.subtotal')}
@@ -420,7 +422,7 @@ export function CartDrawer() {
               </div>
               {coupon && discount > 0 && (
                 <>
-                  <div className="flex items-center justify-between text-small text-emerald-700">
+                  <div className="flex items-center justify-between text-small text-emerald-800">
                     <span>
                       {t('checkout.summary.discount')} ({coupon.code})
                     </span>
@@ -428,7 +430,7 @@ export function CartDrawer() {
                       - <Money amount={discount} />
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-border-subtle pt-1.5">
+                  <div className="flex items-center justify-between border-t border-border-subtle pt-2">
                     <span className="text-small font-semibold text-ink">
                       {t('checkout.summary.total')}
                     </span>

@@ -160,7 +160,7 @@ export function DashboardPage() {
                 onClick={() => setPeriod(opt.value)}
                 aria-pressed={period === opt.value}
                 className={cn(
-                  'min-h-9 rounded-control px-2.5 py-1 text-caption font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
+                  'min-h-9 rounded-control px-3 py-1 text-caption font-semibold transition-colors whitespace-nowrap [@media(pointer:coarse)]:min-h-11',
                   period === opt.value
                     ? 'bg-emerald-700 text-white shadow-1'
                     : 'text-ink-muted hover:text-ink',
@@ -200,7 +200,7 @@ export function DashboardPage() {
             <div className="flex size-9 shrink-0 items-center justify-center rounded-control bg-emerald-700 text-white">
               <Sparkles className="size-4" aria-hidden="true" />
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <p className="text-small font-bold text-ink">
                 {t('admin.perfection.onboardingTitle')}
               </p>
@@ -216,11 +216,69 @@ export function DashboardPage() {
             onClick={dismissOnboarding}
             className="shrink-0 self-start sm:self-center"
           >
-            <X className="size-3.5" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
             <span>{t('admin.perfection.onboardingDismiss')}</span>
           </Button>
         </div>
       )}
+
+      {(atRiskOrdersCount > 0 || (stats && totalModerationPending > 0) || totalChatsQueued > 0 || totalOutboxQueued > 0) && (
+        <div
+          data-testid="admin-needs-attention"
+          className="flex flex-wrap items-center gap-3 rounded-card border border-border-subtle bg-surface p-3 shadow-1"
+        >
+          {atRiskOrdersCount > 0 && (
+            <Link
+              to="/admin/orders?atRisk=1"
+              data-testid="dashboard-late-orders"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-4 py-2 text-small font-medium text-lumex-warning-text transition-colors hover:bg-status-warning/15 sm:min-h-9"
+            >
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>{t('delivery.admin.ordersAtRiskCount', { count: atRiskOrdersCount })}</span>
+              <span className="font-mono text-caption font-bold tabular-nums">({atRiskOrdersCount})</span>
+            </Link>
+          )}
+
+          {stats && totalModerationPending > 0 && (
+            <Link
+              to="/admin/moderation"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-4 py-2 text-small font-medium text-emerald-900 transition-colors hover:bg-emerald-100 sm:min-h-9"
+            >
+              <MessageSquareWarning className="size-4 shrink-0 text-emerald-800" />
+              <span>
+                {t('adminExtra.moderationPendingNotice', {
+                  reviews: stats.pendingReviews,
+                  callbacks: stats.pendingCallbacks,
+                })}
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-emerald-800" />
+            </Link>
+          )}
+
+          {totalChatsQueued > 0 && (
+            <Link
+              to="/admin/chats"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600 sm:min-h-9"
+            >
+              <MessageSquareWarning className="size-4 shrink-0 text-emerald-600" />
+              <span>{t('adminExtra.chatsUnreadCount', { count: totalChatsQueued })}</span>
+              <span className="font-mono text-caption font-bold text-emerald-800 tabular-nums">({totalChatsQueued})</span>
+            </Link>
+          )}
+
+          {totalOutboxQueued > 0 && (
+            <Link
+              to="/admin/outbox"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600 sm:min-h-9"
+            >
+              <Clock className="size-4 shrink-0 text-emerald-600" />
+              <span>{t('adminExtra.outboxQueuedCount', { count: totalOutboxQueued })}</span>
+              <span className="font-mono text-caption font-bold text-ink-muted tabular-nums">({totalOutboxQueued})</span>
+            </Link>
+          )}
+        </div>
+      )}
+
       {statsQuery.isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -281,81 +339,29 @@ export function DashboardPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
             <span className="text-small text-ink-muted">{t('adminExtra.conversionPaidRate')}</span>
-            <span className="font-sans font-bold tabular-nums text-emerald-700">
+            <span className="font-sans font-bold tabular-nums text-emerald-800">
               {stats.conversionProxy.paidOrdersRate}%
             </span>
           </div>
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
             <span className="text-small text-ink-muted">{t('adminExtra.conversionRepeatRate')}</span>
-            <span className="font-sans font-bold tabular-nums text-emerald-700">
+            <span className="font-sans font-bold tabular-nums text-emerald-800">
               {stats.conversionProxy.repeatCustomersRate}%
             </span>
           </div>
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
             <span className="text-small text-ink-muted">{t('adminExtra.conversionFulfillmentRate')}</span>
-            <span className="font-sans font-bold tabular-nums text-emerald-700">
+            <span className="font-sans font-bold tabular-nums text-emerald-800">
               {stats.conversionProxy.fulfillmentRate}%
             </span>
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        {atRiskOrdersCount > 0 && (
-          <Link
-            to="/admin/orders?atRisk=1"
-            data-testid="dashboard-late-orders"
-            className="inline-flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-3.5 py-2 text-small font-medium text-lumex-warning-text transition-colors hover:bg-status-warning/15"
-          >
-            <AlertTriangle className="size-4" />
-            <span>{t('delivery.admin.ordersAtRiskCount', { count: atRiskOrdersCount })}</span>
-            <Badge variant="warning" className="ml-1">{atRiskOrdersCount}</Badge>
-          </Link>
-        )}
-
-        {stats && totalModerationPending > 0 && (
-          <Link
-            to="/admin/moderation"
-            className="inline-flex items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-small font-medium text-emerald-900 transition-colors hover:bg-emerald-100"
-          >
-            <MessageSquareWarning className="size-4 text-emerald-700" />
-            <span>
-              {t('adminExtra.moderationPendingNotice', {
-                reviews: stats.pendingReviews,
-                callbacks: stats.pendingCallbacks,
-              })}
-            </span>
-            <ArrowRight className="size-3.5 text-emerald-700" />
-          </Link>
-        )}
-
-        {totalChatsQueued > 0 && (
-          <Link
-            to="/admin/chats"
-            className="inline-flex items-center gap-2 rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600"
-          >
-            <MessageSquareWarning className="size-4 text-emerald-600" />
-            <span>{t('adminExtra.chatsUnreadCount', { count: totalChatsQueued })}</span>
-            <Badge variant="default" className="ml-1">{totalChatsQueued}</Badge>
-          </Link>
-        )}
-
-        {totalOutboxQueued > 0 && (
-          <Link
-            to="/admin/outbox"
-            className="inline-flex items-center gap-2 rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600"
-          >
-            <Clock className="size-4 text-emerald-600" />
-            <span>{t('adminExtra.outboxQueuedCount', { count: totalOutboxQueued })}</span>
-            <Badge variant="secondary" className="ml-1">{totalOutboxQueued}</Badge>
-          </Link>
-        )}
-      </div>
-
       {stats && stats.products.lowStock > 0 && (
         <div className="flex flex-col gap-3 rounded-card border border-status-warning/25 bg-status-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-status-warning/15 text-lumex-warning-text">
+            <div className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-control bg-status-warning/15 text-lumex-warning-text">
               <AlertTriangle className="size-4" aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -368,17 +374,17 @@ export function DashboardPage() {
                 })}
               </p>
               {lowStockQuery.data && lowStockQuery.data.items.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
                   {lowStockQuery.data.items.map((p) => (
                     <Link
                       key={p.id}
                       to={`/admin/products/${p.id}/edit`}
-                      className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-caption text-ink transition-colors hover:border-emerald-600"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption text-ink transition-colors hover:border-emerald-600 [@media(pointer:coarse)]:min-h-11"
                     >
                       <span className="max-w-[160px] truncate">
                         {getLocalized(p.name, lang)}
                       </span>
-                      <span className="font-mono font-semibold text-lumex-error-text">
+                      <span className="font-mono font-semibold text-lumex-error-text tabular-nums">
                         ({p.stock})
                       </span>
                     </Link>
@@ -390,10 +396,10 @@ export function DashboardPage() {
 
           <Link
             to="/admin/inventory?low=1"
-            className="inline-flex shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3.5 py-2 text-caption font-semibold text-emerald-700 shadow-1 transition-colors hover:border-emerald-600 hover:bg-emerald-50"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-emerald-800 shadow-1 transition-colors hover:border-emerald-600 hover:bg-emerald-50 sm:min-h-9"
           >
             <span>{t('admin.dashboard.lowStockViewAll')}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
       )}
@@ -468,10 +474,10 @@ export function DashboardPage() {
                   <table className="w-full border-collapse text-left text-small">
                     <thead className="border-y border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
                       <tr>
-                        <th scope="col" className="px-4 py-2.5">{t('admin.orders.columns.id')}</th>
-                        <th scope="col" className="px-3 py-2.5">{t('admin.orders.columns.customer')}</th>
-                        <th scope="col" className="px-3 py-2.5 text-right">{t('admin.orders.columns.total')}</th>
-                        <th scope="col" className="px-4 py-2.5 text-right">{t('admin.orders.columns.status')}</th>
+                        <th scope="col" className="px-4 py-3">{t('admin.orders.columns.id')}</th>
+                        <th scope="col" className="px-3 py-3">{t('admin.orders.columns.customer')}</th>
+                        <th scope="col" className="px-3 py-3 text-right">{t('admin.orders.columns.total')}</th>
+                        <th scope="col" className="px-4 py-3 text-right">{t('admin.orders.columns.status')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
@@ -488,7 +494,7 @@ export function DashboardPage() {
                           }}
                           className="cursor-pointer transition-colors hover:bg-emerald-50/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
                         >
-                          <td className="px-4 py-2.5">
+                          <td className="px-4 py-3">
                             <p className="font-mono text-caption font-semibold text-ink">
                               {order.id}
                             </p>
@@ -496,15 +502,15 @@ export function DashboardPage() {
                               {formatShortDate(order.createdAt, lang)}
                             </p>
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-3 py-3">
                             <p className="max-w-[130px] truncate font-medium text-ink">
                               {order.customer.name}
                             </p>
                           </td>
-                          <td className="px-3 py-2.5 text-right font-sans font-semibold tabular-nums text-ink">
+                          <td className="px-3 py-3 text-right font-sans font-semibold tabular-nums text-ink">
                             {formatAmd(order.total)}
                           </td>
-                          <td className="px-4 py-2.5 text-right">
+                          <td className="px-4 py-3 text-right">
                             <StatusBadge status={order.status} dot />
                           </td>
                         </tr>
@@ -527,7 +533,7 @@ export function DashboardPage() {
               </CardTitle>
               <Link
                 to="/admin/products"
-                className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+                className="text-caption font-semibold text-emerald-800 transition-colors hover:underline"
               >
                 {t('common.viewAll')}
               </Link>
@@ -557,9 +563,9 @@ export function DashboardPage() {
                         <p className="font-sans text-small font-bold tabular-nums text-ink">
                           {formatAmd(tp.revenue)}
                         </p>
-                        <Badge variant="secondary" className="font-sans text-micro tabular-nums">
+                        <span className="text-caption text-ink-muted tabular-nums">
                           {t('adminExtra.unitsSold', { count: tp.unitsSold })}
-                        </Badge>
+                        </span>
                       </div>
                     </Link>
                   ))}
@@ -575,7 +581,7 @@ export function DashboardPage() {
               </CardTitle>
               <Link
                 to="/admin/categories"
-                className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+                className="text-caption font-semibold text-emerald-800 transition-colors hover:underline"
               >
                 {t('common.viewAll')}
               </Link>
@@ -619,7 +625,7 @@ export function DashboardPage() {
               </CardTitle>
               <Link
                 to="/admin/orders?status=new"
-                className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+                className="text-caption font-semibold text-emerald-800 transition-colors hover:underline"
               >
                 {t('common.viewAll')}
               </Link>
@@ -650,7 +656,7 @@ export function DashboardPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2.5">
+                      <div className="flex shrink-0 items-center gap-3">
                         <span className="font-sans text-small font-bold tabular-nums text-ink">
                           {formatAmd(po.total)}
                         </span>
@@ -673,7 +679,7 @@ export function DashboardPage() {
             </CardTitle>
             <Link
               to="/admin/audit"
-              className="text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+              className="text-caption font-semibold text-emerald-800 transition-colors hover:underline"
             >
               {t('common.viewAll')}
             </Link>
@@ -691,9 +697,9 @@ export function DashboardPage() {
                       {formatShortDate(log.createdAt, lang)} · {log.entityType} ({log.entityId})
                     </p>
                   </div>
-                  <Badge variant="outline" className="shrink-0 font-mono text-micro">
+                  <span className="shrink-0 font-mono text-micro font-semibold text-ink-muted">
                     {log.action}
-                  </Badge>
+                  </span>
                 </div>
               ))}
             </div>
@@ -708,13 +714,13 @@ export function DashboardPage() {
             <Link
               key={card.to}
               to={card.to}
-              className="group flex items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2"
+              className="group flex items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-1 hover:border-emerald-600/40 hover:shadow-2"
             >
               <div className="flex min-w-0 items-center gap-4">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-700 group-hover:text-white">
+                <div className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-800 transition-colors group-hover:bg-emerald-700 group-hover:text-white">
                   <Icon className="size-5" aria-hidden="true" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1">
                   <p className="font-heading text-small font-bold text-ink">
                     {card.title}
                   </p>
@@ -724,7 +730,7 @@ export function DashboardPage() {
                 </div>
               </div>
               <ArrowRight
-                className="size-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-700"
+                className="size-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-1 group-hover:text-emerald-800"
                 aria-hidden="true"
               />
             </Link>

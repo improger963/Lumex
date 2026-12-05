@@ -16,7 +16,7 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
   return (
     <div
       className={cn(
-        'inline-flex items-center rounded-full border p-0.5',
+        'inline-flex items-center gap-1 rounded-full border p-1',
         isDark
           ? 'border-obsidian-700 bg-obsidian-800'
           : 'border-border-subtle bg-surface-muted',
@@ -31,11 +31,11 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
           'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all',
           lang === 'hy'
             ? isDark
-              ? 'bg-emerald-600 text-white shadow-1'
-              : 'bg-surface text-ink shadow-1'
+              ? 'bg-emerald-600 text-white shadow-1 hover:bg-emerald-500'
+              : 'bg-surface text-ink shadow-1 hover:bg-emerald-50'
             : isDark
-              ? 'text-ink-subtle hover:text-white'
-              : 'text-ink-muted hover:text-ink',
+              ? 'text-ink-subtle hover:bg-obsidian-700 hover:text-white'
+              : 'text-ink-muted hover:bg-surface/80 hover:text-ink',
         )}
       >
         ՀԱՅ
@@ -47,11 +47,11 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
           'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all',
           lang === 'ru'
             ? isDark
-              ? 'bg-emerald-600 text-white shadow-1'
-              : 'bg-surface text-ink shadow-1'
+              ? 'bg-emerald-600 text-white shadow-1 hover:bg-emerald-500'
+              : 'bg-surface text-ink shadow-1 hover:bg-emerald-50'
             : isDark
-              ? 'text-ink-subtle hover:text-white'
-              : 'text-ink-muted hover:text-ink',
+              ? 'text-ink-subtle hover:bg-obsidian-700 hover:text-white'
+              : 'text-ink-muted hover:bg-surface/80 hover:text-ink',
         )}
       >
         РУС

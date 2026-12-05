@@ -5,6 +5,7 @@ export type PriceBlockProps = {
   price: number;
   originalPrice?: number;
   discountPercent?: number;
+  unitLabel?: string;
   size?: 'sm' | 'md' | 'lg';
   layout?: 'row' | 'column';
   badgeTone?: 'emerald' | 'danger';
@@ -16,6 +17,7 @@ export function PriceBlock({
   price,
   originalPrice,
   discountPercent = 0,
+  unitLabel,
   size = 'md',
   layout = 'row',
   badgeTone = 'emerald',
@@ -25,23 +27,30 @@ export function PriceBlock({
   const showOriginal = originalPrice !== undefined && originalPrice > price;
   const priceSizeClass =
     size === 'lg'
-      ? 'text-price-lg text-ink'
+      ? 'text-price-lg text-ink whitespace-nowrap'
       : size === 'sm'
-        ? 'text-small font-bold text-ink'
-        : 'text-price font-extrabold text-ink';
+        ? 'text-small font-bold text-ink whitespace-nowrap'
+        : 'text-price font-extrabold text-ink whitespace-nowrap';
   const originalSizeClass =
-    size === 'lg' ? 'text-body text-ink-muted' : 'text-caption text-ink-muted';
+    size === 'lg'
+      ? 'text-body text-ink-muted whitespace-nowrap'
+      : 'text-caption text-ink-muted whitespace-nowrap';
 
   return (
     <div
       className={cn(
         'flex flex-wrap',
-        layout === 'column' ? 'flex-col gap-0.5' : 'items-baseline gap-2.5',
+        layout === 'column' ? 'flex-col gap-1' : 'items-baseline gap-2',
         align === 'end' && (layout === 'column' ? 'items-end' : 'justify-end'),
         className,
       )}
     >
-      <Money amount={price} className={priceSizeClass} />
+      <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
+        <Money amount={price} className={priceSizeClass} />
+        {unitLabel && (
+          <span className="text-caption font-medium text-ink-muted">{unitLabel}</span>
+        )}
+      </span>
       {showOriginal && (
         <Money
           amount={originalPrice}
@@ -51,7 +60,7 @@ export function PriceBlock({
       {discountPercent > 0 && (
         <span
           className={cn(
-            'inline-flex items-center rounded-full border px-2.5 py-0.5 font-sans text-caption font-bold tabular-nums',
+            'inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0 font-sans text-caption font-bold tabular-nums',
             badgeTone === 'danger'
               ? 'border-status-danger bg-status-danger text-white shadow-1'
               : 'border-emerald-200 bg-emerald-50 text-emerald-800',

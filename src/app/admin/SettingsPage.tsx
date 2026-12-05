@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { BilingualInput } from '../../components/admin/BilingualInput';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
+import { StickySaveBar } from '../../components/admin/StickySaveBar';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
@@ -64,18 +65,18 @@ function RangeField({
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
-      <Label htmlFor={`${idPrefix}-min`}>{label}</Label>
+      <p className="text-small font-semibold text-ink">{label}</p>
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
-          <span className="text-caption text-ink-muted">
+          <Label htmlFor={`${idPrefix}-min`} className="text-caption font-normal text-ink-muted">
             {t('delivery.admin.minLabel')}
-          </span>
+          </Label>
           {minField}
         </div>
         <div className="space-y-1">
-          <span className="text-caption text-ink-muted">
+          <Label htmlFor={`${idPrefix}-max`} className="text-caption font-normal text-ink-muted">
             {t('delivery.admin.maxLabel')}
-          </span>
+          </Label>
           {maxField}
         </div>
       </div>
@@ -649,25 +650,26 @@ export function SettingsPage() {
           {fields.map((field, idx) => (
             <div
               key={field.id}
-              className="grid grid-cols-1 gap-2.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
+              className="grid grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
             >
               <div className="space-y-1 sm:col-span-3">
-                <Label className="text-caption">
+                <Label htmlFor={`region-${idx}-name-hy`} className="text-caption">
                   {t('admin.settings.fields.regionNameHy')}
                 </Label>
-                <Input {...register(`regions.${idx}.name.hy`)} />
+                <Input id={`region-${idx}-name-hy`} {...register(`regions.${idx}.name.hy`)} />
               </div>
               <div className="space-y-1 sm:col-span-3">
-                <Label className="text-caption">
+                <Label htmlFor={`region-${idx}-name-ru`} className="text-caption">
                   {t('admin.settings.fields.regionNameRu')}
                 </Label>
-                <Input {...register(`regions.${idx}.name.ru`)} />
+                <Input id={`region-${idx}-name-ru`} {...register(`regions.${idx}.name.ru`)} />
               </div>
               <div className="space-y-1 sm:col-span-3">
-                <Label className="text-caption">
+                <Label htmlFor={`region-${idx}-cost`} className="text-caption">
                   {t('admin.settings.fields.shippingCost')}
                 </Label>
                 <Input
+                  id={`region-${idx}-cost`}
                   type="number"
                   min={0}
                   {...register(`regions.${idx}.shippingCost`, {
@@ -677,10 +679,11 @@ export function SettingsPage() {
                 />
               </div>
               <div className="space-y-1 sm:col-span-2">
-                <Label className="text-caption">
+                <Label htmlFor={`region-${idx}-free-above`} className="text-caption">
                   {t('admin.settings.fields.freeAbove')}
                 </Label>
                 <Input
+                  id={`region-${idx}-free-above`}
                   type="number"
                   min={1}
                   {...register(`regions.${idx}.freeAbove`, {
@@ -700,7 +703,7 @@ export function SettingsPage() {
                   disabled={fields.length <= 1}
                   onClick={() => remove(idx)}
                   aria-label={t('admin.common.delete')}
-                  className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                  className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger [@media(pointer:coarse)]:size-11"
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -740,7 +743,7 @@ export function SettingsPage() {
             </FieldWrapper>
             <div className="space-y-2">
               <Label>{t('delivery.admin.workingDays')}</Label>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {WEEKDAY_ORDER.map(({ day, key }) => {
                   const active = workingDayList.includes(day);
                   return (
@@ -750,7 +753,7 @@ export function SettingsPage() {
                       aria-pressed={active}
                       onClick={() => toggleWorkingDay(day)}
                       className={cn(
-                        'h-10 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                        'min-h-11 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-10',
                         active
                           ? 'border-emerald-700 bg-emerald-50 text-emerald-800'
                           : 'border-border-subtle bg-surface text-ink-muted hover:text-ink',
@@ -788,20 +791,20 @@ export function SettingsPage() {
               </Button>
             </div>
             {holidayList.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {holidayList.map((day) => (
                   <span
                     key={day}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-3 text-caption font-semibold text-ink tabular-nums"
+                    className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted pl-3 pr-1 text-caption font-semibold text-ink tabular-nums [@media(pointer:coarse)]:min-h-11"
                   >
                     {day}
                     <button
                       type="button"
                       onClick={() => removeHoliday(day)}
                       aria-label={`${t('delivery.admin.holidayRemove')} ${day}`}
-                      className="text-ink-muted transition-colors hover:text-lumex-error-text"
+                      className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors hover:text-lumex-error-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:size-11"
                     >
-                      <X className="size-3.5" aria-hidden="true" />
+                      <X className="size-4" aria-hidden="true" />
                     </button>
                   </span>
                 ))}
@@ -963,7 +966,7 @@ export function SettingsPage() {
                   return (
                     <div
                       key={row.id}
-                      className="grid grid-cols-1 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/40 p-2.5 sm:grid-cols-[1fr_auto_auto]"
+                      className="grid grid-cols-1 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/40 p-3 sm:grid-cols-[1fr_auto_auto]"
                     >
                       <div className="flex items-center gap-2">
                         <Checkbox
@@ -1050,7 +1053,7 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3.5">
+          <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted/60 p-4">
             <p className="text-small font-semibold text-ink">
               {t('delivery.admin.previewTitle')}
             </p>
@@ -1146,7 +1149,7 @@ export function SettingsPage() {
           {/* Messenger channels */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {/* Telegram */}
-            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3.5">
+            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="comm-tg-enabled" className="font-semibold text-ink">
                   {t('comm.settings.telegramEnabled')}
@@ -1176,7 +1179,7 @@ export function SettingsPage() {
             </div>
 
             {/* Viber */}
-            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3.5">
+            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="comm-viber-enabled" className="font-semibold text-ink">
                   {t('comm.settings.viberEnabled')}
@@ -1207,7 +1210,7 @@ export function SettingsPage() {
             </div>
 
             {/* WhatsApp */}
-            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3.5">
+            <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="comm-wa-enabled" className="font-semibold text-ink">
                   {t('comm.settings.whatsappEnabled')}
@@ -1316,7 +1319,7 @@ export function SettingsPage() {
                 return (
                   <label
                     key={dayNum}
-                    className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-3 py-1.5 text-caption font-medium text-ink"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink"
                   >
                     <Checkbox
                       checked={checked}
@@ -1368,12 +1371,13 @@ export function SettingsPage() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                   <div className="space-y-1">
-                    <Label className="text-caption">
+                    <Label htmlFor={`sm-${smField.id}-cost`} className="text-caption">
                       {t('admin.settings.fields.shippingCost')}
                     </Label>
                     <Input
+                      id={`sm-${smField.id}-cost`}
                       type="number"
                       min={0}
                       {...register(`shippingMethods.${idx}.cost`, {
@@ -1383,10 +1387,11 @@ export function SettingsPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-caption">
+                    <Label htmlFor={`sm-${smField.id}-free-above`} className="text-caption">
                       {t('admin.settings.fields.freeAbove')}
                     </Label>
                     <Input
+                      id={`sm-${smField.id}-free-above`}
                       type="number"
                       min={1}
                       {...register(`shippingMethods.${idx}.freeAbove`, {
@@ -1399,16 +1404,16 @@ export function SettingsPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-caption">
+                    <Label htmlFor={`sm-${smField.id}-eta-hy`} className="text-caption">
                       {t('adminExtra.shippingEtaHy')}
                     </Label>
-                    <Input {...register(`shippingMethods.${idx}.eta.hy`)} />
+                    <Input id={`sm-${smField.id}-eta-hy`} {...register(`shippingMethods.${idx}.eta.hy`)} />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-caption">
+                    <Label htmlFor={`sm-${smField.id}-eta-ru`} className="text-caption">
                       {t('adminExtra.shippingEtaRu')}
                     </Label>
-                    <Input {...register(`shippingMethods.${idx}.eta.ru`)} />
+                    <Input id={`sm-${smField.id}-eta-ru`} {...register(`shippingMethods.${idx}.eta.ru`)} />
                   </div>
                 </div>
               </div>
@@ -1438,13 +1443,13 @@ export function SettingsPage() {
             return (
               <label
                 key={pm.id}
-                className="flex cursor-pointer items-start gap-2.5 rounded-control border border-border-subtle bg-surface-muted/50 p-3 transition-colors hover:border-emerald-600/50"
+                className="flex cursor-pointer items-start gap-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3 transition-colors hover:border-emerald-600/50"
               >
                 <Checkbox
                   checked={checked}
                   onCheckedChange={(val) => toggle(Boolean(val))}
                 />
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 space-y-1">
                   <p className="text-small font-medium text-ink">
                     {getLocalized(pm.label, lang)}
                   </p>
@@ -1562,12 +1567,21 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <div className="safe-bottom-bar fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 backdrop-blur-md lg:hidden">
-        <Button type="submit" disabled={saving}>
-          {saving && <SparkSpinner size={15} />}
-          <span>{t('admin.settings.save')}</span>
-        </Button>
-      </div>
+      <StickySaveBar
+        dirty={isDirty}
+        saving={saving}
+        saveLabel={t('admin.settings.save')}
+        onCancel={() => reset()}
+      />
+
+      {!isDirty && (
+        <div className="safe-bottom-bar fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 backdrop-blur-md lg:hidden">
+          <Button type="submit" disabled={saving}>
+            {saving && <SparkSpinner size={15} />}
+            <span>{t('admin.settings.save')}</span>
+          </Button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={blocker.state === 'blocked'}

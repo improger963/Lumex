@@ -28,7 +28,7 @@ export function RouteErrorFallback() {
   return (
     <div
       role="alert"
-      className="flex min-h-[70vh] flex-col items-center justify-center bg-bg-page px-4 py-12 text-center text-ink"
+      className="flex min-h-[70dvh] flex-col items-center justify-center bg-bg-page px-4 py-12 text-center text-ink"
     >
       <div className="w-full max-w-md space-y-6 rounded-hero border border-border-subtle bg-surface p-8 shadow-2">
         <div className="flex justify-center">
@@ -53,7 +53,7 @@ export function RouteErrorFallback() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Button
             type="button"
             onClick={() => {

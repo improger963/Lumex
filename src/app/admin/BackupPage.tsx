@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
@@ -84,11 +84,10 @@ export function BackupPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title={t('adminExtra.backupTitle')}
-        subtitle={t('adminExtra.backupDesc')}
-      />
+    <AdminPage
+      title={t('adminExtra.backupTitle')}
+      subtitle={t('adminExtra.backupDesc')}
+    >
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card className="rounded-card border-border-subtle bg-surface shadow-1">
@@ -147,7 +146,7 @@ export function BackupPage() {
             </Button>
 
             {restoredCounts && (
-              <div className="rounded-control border border-emerald-600/30 bg-emerald-50 p-3 text-caption text-emerald-700">
+              <div className="rounded-control border border-emerald-600/30 bg-emerald-50 p-3 text-caption text-emerald-800">
                 <p className="font-semibold">{t('adminExtra.backupSuccess')}</p>
                 <p className="mt-1 font-sans tabular-nums">
                   {t('adminExtra.backupCounts', {
@@ -174,6 +173,6 @@ export function BackupPage() {
         loading={importMutation.isPending}
         onConfirm={() => void handleConfirmRestore()}
       />
-    </div>
+    </AdminPage>
   );
 }

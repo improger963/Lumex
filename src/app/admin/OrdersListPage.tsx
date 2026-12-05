@@ -20,7 +20,10 @@ import {
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { StatusDropdown } from '../../components/admin/StatusDropdown';
-import { StatusPill, type StatusPillTone } from '../../components/admin/StatusPill';
+import {
+  getPaymentStatusTone,
+  StatusPill,
+} from '../../components/admin/StatusPill';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -71,12 +74,6 @@ const ALL_STATUSES: OrderStatus[] = [
   'cancelled',
   'returned',
 ];
-
-const PAYMENT_STATUS_TONES: Record<PaymentStatus, StatusPillTone> = {
-  unpaid: 'warning',
-  paid: 'success',
-  refunded: 'neutral',
-};
 
 type OrderSort = 'createdAt_desc' | 'createdAt_asc' | 'total_desc' | 'total_asc';
 
@@ -408,7 +405,7 @@ export function OrdersListPage() {
           <Link
             to={`/admin/orders/${row.original.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="font-mono font-semibold whitespace-nowrap text-emerald-700 hover:underline"
+            className="font-mono font-semibold whitespace-nowrap text-emerald-800 hover:underline"
           >
             {row.original.id}
           </Link>
@@ -472,11 +469,11 @@ export function OrdersListPage() {
           const ps = PAYMENT_STATUSES[row.original.paymentStatus ?? 'unpaid'];
           return (
             <div className="flex flex-col items-start gap-1">
-              <Badge variant="outline" className="whitespace-nowrap">
+              <span className="text-caption font-medium whitespace-nowrap text-ink">
                 {pm ? getLocalized(pm.label, lang) : row.original.payment}
-              </Badge>
+              </span>
               <StatusPill
-                tone={PAYMENT_STATUS_TONES[row.original.paymentStatus ?? 'unpaid']}
+                tone={getPaymentStatusTone(row.original.paymentStatus)}
                 className="text-micro"
               >
                 {getLocalized(ps.label, lang)}
@@ -504,14 +501,14 @@ export function OrdersListPage() {
                   : ''}
               </span>
               {isLate && (
-                <Badge variant="destructive" className="text-micro">
+                <StatusPill tone="danger" className="text-micro">
                   {t('delivery.order.late')}
-                </Badge>
+                </StatusPill>
               )}
               {atRisk && (
-                <Badge variant="warning" className="text-micro">
+                <StatusPill tone="warning" className="text-micro">
                   {t('delivery.order.atRisk')}
-                </Badge>
+                </StatusPill>
               )}
             </div>
           );
@@ -539,16 +536,18 @@ export function OrdersListPage() {
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="[@media(pointer:coarse)]:size-11"
               onClick={() => setQuickViewOrder(row.original)}
               aria-label={t('admin.perfection.quickView')}
               title={t('admin.perfection.quickView')}
             >
-              <Eye className="size-4 text-emerald-700" />
+              <Eye className="size-4 text-emerald-800" />
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="[@media(pointer:coarse)]:size-11"
               onClick={() => navigate(`/admin/orders/${row.original.id}`)}
               aria-label={t('admin.common.view')}
             >
@@ -660,7 +659,7 @@ export function OrdersListPage() {
       }
     >
       <div className="space-y-4 pb-20">
-        <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-border-subtle pb-1">
+        <div className="lumex-no-scrollbar flex items-center gap-2 overflow-x-auto border-b border-border-subtle pb-1">
           {(['', ...ALL_STATUSES] as const).map((st) => {
             const active = statusParam === st;
             const label =
@@ -674,7 +673,7 @@ export function OrdersListPage() {
                 type="button"
                 onClick={() => updateParam('status', st)}
                 className={cn(
-                  'relative flex shrink-0 items-center gap-2 rounded-control px-3.5 py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                  'relative flex min-h-10 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
                   active
                     ? 'bg-emerald-50 font-semibold text-emerald-800'
                     : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -683,7 +682,7 @@ export function OrdersListPage() {
                 <span>{label}</span>
                 <span
                   className={cn(
-                    'rounded-full px-2 py-0.5 font-sans text-micro font-semibold tabular-nums',
+                    'rounded-full px-2 py-1 font-sans text-micro font-semibold leading-none tabular-nums',
                     active
                       ? 'bg-emerald-700 text-white'
                       : 'bg-surface-muted text-ink-muted',
@@ -706,7 +705,7 @@ export function OrdersListPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t('admin.orders.searchPlaceholder')}
-                className="h-10 pl-9"
+                className="h-11 pl-9 sm:h-10"
               />
             </div>
           }
@@ -716,7 +715,7 @@ export function OrdersListPage() {
                 value={statusParam}
                 onChange={(e) => updateParam('status', e.target.value)}
                 aria-label={t('admin.orders.columns.status')}
-                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:w-auto sm:text-small"
               >
                 <option value="">
                   {t('admin.orders.columns.status')}: {t('admin.common.all')}
@@ -732,7 +731,7 @@ export function OrdersListPage() {
                 value={paymentParam}
                 onChange={(e) => updateParam('payment', e.target.value)}
                 aria-label={t('adminExtra.paymentFilter')}
-                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:w-auto sm:text-small"
               >
                 <option value="">
                   {t('adminExtra.paymentFilter')}: {t('admin.common.all')}
@@ -748,7 +747,7 @@ export function OrdersListPage() {
                 value={paymentStatusParam}
                 onChange={(e) => updateParam('paymentStatus', e.target.value)}
                 aria-label={t('adminExtra.paymentStatusFilter')}
-                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:w-auto sm:text-small"
               >
                 <option value="">
                   {t('adminExtra.paymentStatusFilter')}: {t('admin.common.all')}
@@ -766,7 +765,7 @@ export function OrdersListPage() {
                 onChange={(e) => updateParam('from', e.target.value)}
                 aria-label={t('admin.orders.fromDate')}
                 title={t('admin.orders.fromDate')}
-                className="h-10 w-auto"
+                className="h-11 w-full sm:h-10 sm:w-40"
               />
 
               <Input
@@ -775,10 +774,10 @@ export function OrdersListPage() {
                 onChange={(e) => updateParam('to', e.target.value)}
                 aria-label={t('admin.orders.toDate')}
                 title={t('admin.orders.toDate')}
-                className="h-10 w-auto"
+                className="h-11 w-full sm:h-10 sm:w-40"
               />
 
-              <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3 text-small text-ink">
+              <label className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3 text-small text-ink sm:h-10">
                 <input
                   type="checkbox"
                   checked={lateParam}
@@ -789,7 +788,7 @@ export function OrdersListPage() {
                 <span>{t('delivery.order.lateFilter')}</span>
               </label>
 
-              <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3 text-small text-ink">
+              <label className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3 text-small text-ink sm:h-10">
                 <input
                   type="checkbox"
                   checked={atRiskParam}
@@ -807,7 +806,7 @@ export function OrdersListPage() {
           <div
             role="status"
             data-testid="new-orders-banner"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-small text-emerald-900 shadow-1"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900 shadow-1"
           >
             <span className="font-medium">
               {t('admin.realtime.newOrdersBanner', { count: pendingNewOrders })}
@@ -841,9 +840,9 @@ export function OrdersListPage() {
             const pm = PAYMENT_METHODS.find((m) => m.id === order.payment);
             const ps = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
             return (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-3">
                     {onToggleSelect && (
                       <Checkbox
                         checked={isSelected}
@@ -855,7 +854,7 @@ export function OrdersListPage() {
                       <button
                         type="button"
                         onClick={() => setQuickViewOrder(order)}
-                        className="font-mono text-small font-bold text-emerald-700 hover:underline"
+                        className="inline-flex min-h-11 items-center font-mono text-small font-bold text-emerald-800 hover:underline sm:min-h-9"
                       >
                         {order.id}
                       </button>
@@ -885,11 +884,11 @@ export function OrdersListPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2">
-                  <Badge variant="outline" className="text-micro">
+                  <span className="text-caption font-medium text-ink">
                     {pm ? getLocalized(pm.label, lang) : order.payment}
-                  </Badge>
+                  </span>
                   <StatusPill
-                    tone={PAYMENT_STATUS_TONES[order.paymentStatus ?? 'unpaid']}
+                    tone={getPaymentStatusTone(order.paymentStatus)}
                     className="text-micro"
                   >
                     {getLocalized(ps.label, lang)}
@@ -947,7 +946,7 @@ export function OrdersListPage() {
                 value={bulkStatus}
                 onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
                 aria-label={t('admin.orders.bulkStatus')}
-                className="h-11 sm:h-9 rounded-control border border-border-strong bg-surface px-2.5 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="h-11 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-9 sm:text-small"
               >
                 {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as OrderStatus[]).map(
                   (st) => (
@@ -1048,7 +1047,7 @@ export function OrdersListPage() {
                     <p className="font-semibold text-ink">{t('admin.orders.detail.itemsTitle')}</p>
                     <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface p-3">
                       {quickViewOrder.items.map((it, i) => (
-                        <div key={i} className="flex items-center justify-between py-1.5 text-caption">
+                        <div key={i} className="flex items-center justify-between py-2 text-caption">
                           <span className="truncate pr-2">
                             {getLocalized(it.name, lang)} x{it.qty}
                           </span>

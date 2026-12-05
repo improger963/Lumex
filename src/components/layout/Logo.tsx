@@ -8,22 +8,22 @@ type LogoProps = {
 
 const sizeMap = {
   sm: {
-    text: 'text-base',
+    text: 'text-body',
     badge: 'size-6',
-    spark: 'size-3.5',
+    spark: 'size-3',
     gap: 'gap-2',
   },
   md: {
-    text: 'text-[20px]',
+    text: 'text-h4',
     badge: 'size-7',
     spark: 'size-4',
-    gap: 'gap-2.5',
+    gap: 'gap-2',
   },
   lg: {
-    text: 'text-2xl',
+    text: 'text-h2',
     badge: 'size-8',
-    spark: 'size-4.5',
-    gap: 'gap-2.5',
+    spark: 'size-4',
+    gap: 'gap-3',
   },
 } as const;
 

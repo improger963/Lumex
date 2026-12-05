@@ -84,9 +84,9 @@ export function StatsCard({
   const isPositive = (delta ?? 0) >= 0;
 
   return (
-    <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1">
+    <Card className="min-w-0">
       <CardContent className="min-w-0 p-4 2xl:p-5">
-        <div className="flex items-start justify-between gap-2.5">
+        <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 flex-1 break-words text-caption font-semibold tracking-wide text-ink-muted">
             {label}
           </p>

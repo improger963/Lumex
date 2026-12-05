@@ -71,8 +71,8 @@ export function Footer() {
             </p>
 
             {/* Newsletter signup */}
-            <div className="space-y-2.5 border-t border-obsidian-800 pt-5">
-              <p className="text-caption font-semibold uppercase tracking-wider text-emerald-500">
+            <div className="space-y-3 border-t border-obsidian-800 pt-5">
+              <p className="text-caption font-semibold uppercase tracking-wider text-emerald-300">
                 {t('trust.newsletterTitle')}
               </p>
               <p className="text-caption text-ink-subtle">
@@ -107,7 +107,7 @@ export function Footer() {
                 </p>
               )}
               {subscribed && !errors.email && (
-                <p className="text-caption text-emerald-500">
+                <p className="text-caption text-emerald-300">
                   {t('trust.newsletterSuccess')}
                 </p>
               )}
@@ -121,7 +121,7 @@ export function Footer() {
               aria-expanded={openSection === 'catalog'}
               className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
             >
-              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-500">
+              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-300">
                 {t('footer.catalogGroup')}
               </span>
               <ChevronDown
@@ -131,12 +131,12 @@ export function Footer() {
                 )}
               />
             </button>
-            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-500 md:mb-4 md:block">
+            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-300 md:mb-4 md:block">
               {t('footer.catalogGroup')}
             </p>
             <ul
               className={cn(
-                'mt-2 space-y-1 text-small md:mt-0 md:block md:space-y-2.5',
+                'mt-2 space-y-1 text-small md:mt-0 md:block md:space-y-3',
                 openSection === 'catalog' ? 'block' : 'hidden',
               )}
             >
@@ -183,7 +183,7 @@ export function Footer() {
               aria-expanded={openSection === 'info'}
               className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
             >
-              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-500">
+              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-300">
                 {t('footer.infoGroup')}
               </span>
               <ChevronDown
@@ -193,12 +193,12 @@ export function Footer() {
                 )}
               />
             </button>
-            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-500 md:mb-4 md:block">
+            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-300 md:mb-4 md:block">
               {t('footer.infoGroup')}
             </p>
             <ul
               className={cn(
-                'mt-2 space-y-1 text-small md:mt-0 md:block md:space-y-2.5',
+                'mt-2 space-y-1 text-small md:mt-0 md:block md:space-y-3',
                 openSection === 'info' ? 'block' : 'hidden',
               )}
             >
@@ -250,7 +250,7 @@ export function Footer() {
               aria-expanded={openSection === 'contact'}
               className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
             >
-              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-500">
+              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-300">
                 {t('footer.contactGroup')}
               </span>
               <ChevronDown
@@ -260,19 +260,19 @@ export function Footer() {
                 )}
               />
             </button>
-            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-500 md:mb-4 md:block">
+            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-300 md:mb-4 md:block">
               {t('footer.contactGroup')}
             </p>
             <ul
               className={cn(
-                'mt-2 space-y-2 text-small text-ink-subtle md:mt-0 md:block md:space-y-2.5',
+                'mt-2 space-y-2 text-small text-ink-subtle md:mt-0 md:block md:space-y-3',
                 openSection === 'contact' ? 'block' : 'hidden',
               )}
             >
               <li>
                 <Link
                   to="/contact"
-                  className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-white transition-colors hover:text-emerald-500 md:min-h-0"
+                  className="inline-flex min-h-11 items-center gap-2 font-semibold text-white transition-colors hover:text-emerald-500 md:min-h-0"
                 >
                   <span>{t('nav.contact')}</span>
                   <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -309,7 +309,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-4 border-t border-obsidian-800 pt-7 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-4 border-t border-obsidian-800 pt-8 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-caption text-ink-subtle">
             {t('footer.copyright', { year })}
           </p>
@@ -320,7 +320,7 @@ export function Footer() {
             {paymentLabels.map((method) => (
               <span
                 key={method}
-                className="rounded-full border border-obsidian-700 bg-obsidian-800 px-3 py-1 font-medium text-white"
+                className="rounded-control border border-obsidian-700 bg-obsidian-800 px-3 py-1 font-medium text-white"
               >
                 {method}
               </span>

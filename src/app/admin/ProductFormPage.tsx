@@ -756,7 +756,7 @@ export function ProductFormPage() {
               <div
                 role="status"
                 data-testid="presence-editing-warning"
-                className="flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-3.5 py-2 text-small font-medium text-ink"
+                className="flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-4 py-2 text-small font-medium text-ink"
               >
                 <AlertTriangle className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
                 <span>
@@ -768,20 +768,20 @@ export function ProductFormPage() {
             )}
           </div>
         )}
-        <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-control border border-border-subtle bg-surface p-2 lg:hidden">
-          <a href="#sec-main" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+        <div className="lumex-no-scrollbar flex items-center gap-2 overflow-x-auto rounded-control border border-border-subtle bg-surface p-2 lg:hidden">
+          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.mainInfo')}
           </a>
-          <a href="#sec-images" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.imagesTitle')}
           </a>
-          <a href="#sec-specs" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.specsTitle')}
           </a>
-          <a href="#sec-variants" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('adminExtra.variantsTitle')}
           </a>
-          <a href="#sec-pricing" className="shrink-0 rounded-control bg-surface-muted px-3 py-1.5 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-700">
+          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.pricingInventory')}
           </a>
         </div>
@@ -945,19 +945,20 @@ export function ProductFormPage() {
                 {variantFields.map((vField, idx) => (
                   <div
                     key={vField.id}
-                    className="grid grid-cols-1 gap-2.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
+                    className="grid grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
                   >
                     <div className="space-y-1 sm:col-span-3">
-                      <Label className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
-                      <Input {...register(`variants.${idx}.label.hy`)} />
+                      <Label htmlFor={`var-${idx}-hy`} className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
+                      <Input id={`var-${idx}-hy`} {...register(`variants.${idx}.label.hy`)} />
                     </div>
                     <div className="space-y-1 sm:col-span-3">
-                      <Label className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
-                      <Input {...register(`variants.${idx}.label.ru`)} />
+                      <Label htmlFor={`var-${idx}-ru`} className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
+                      <Input id={`var-${idx}-ru`} {...register(`variants.${idx}.label.ru`)} />
                     </div>
                     <div className="space-y-1 sm:col-span-2">
-                      <Label className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
+                      <Label htmlFor={`var-${idx}-delta`} className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
                       <Input
+                        id={`var-${idx}-delta`}
                         type="number"
                         step="10"
                         {...register(`variants.${idx}.priceDelta`, {
@@ -970,8 +971,9 @@ export function ProductFormPage() {
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-2">
-                      <Label className="text-caption">{t('adminExtra.variantStock')}</Label>
+                      <Label htmlFor={`var-${idx}-stock`} className="text-caption">{t('adminExtra.variantStock')}</Label>
                       <Input
+                        id={`var-${idx}-stock`}
                         type="number"
                         min={0}
                         {...register(`variants.${idx}.stock`, {
@@ -984,8 +986,8 @@ export function ProductFormPage() {
                       />
                     </div>
                     <div className="space-y-1 sm:col-span-1">
-                      <Label className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
-                      <Input {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
+                      <Label htmlFor={`var-${idx}-suffix`} className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
+                      <Input id={`var-${idx}-suffix`} {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
                     </div>
                     <div className="flex justify-end sm:col-span-1">
                       <Button
@@ -994,7 +996,7 @@ export function ProductFormPage() {
                         size="icon-sm"
                         onClick={() => removeVariant(idx)}
                         aria-label={t('admin.common.delete')}
-                        className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                        className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -1045,14 +1047,14 @@ export function ProductFormPage() {
           </div>
 
           <div className="space-y-6 lg:sticky lg:top-24">
-            <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <Card id="sec-pricing" className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.pricingInventory')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
-                <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/70 px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/70 px-4 py-3">
                   <div className="min-w-0">
                     <p className="text-caption font-medium text-ink-muted">
                       {t('admin.products.fields.internalCode')}
@@ -1075,6 +1077,7 @@ export function ProductFormPage() {
                       type="button"
                       variant="secondary"
                       size="icon-sm"
+                      className="[@media(pointer:coarse)]:size-11"
                       onClick={() =>
                         void handleCopyInternalCode(
                           productQuery.data!.internalCode,
@@ -1084,9 +1087,9 @@ export function ProductFormPage() {
                       title={t('admin.products.fields.internalCode')}
                     >
                       {copiedCode ? (
-                        <Check className="size-3.5 text-status-success" />
+                        <Check className="size-4 text-status-success" />
                       ) : (
-                        <Copy className="size-3.5 text-ink-muted" />
+                        <Copy className="size-4 text-ink-muted" />
                       )}
                     </Button>
                   )}
@@ -1103,7 +1106,7 @@ export function ProductFormPage() {
                   <select
                     id="product-category"
                     {...register('categoryId')}
-                    className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                   >
                     <option value="">{t('admin.products.filters.category')}</option>
                     {orderedCategories.map((c) => (
@@ -1123,7 +1126,7 @@ export function ProductFormPage() {
                   <select
                     id="product-brand"
                     {...register('brandId')}
-                    className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                   >
                     <option value="">{t('admin.products.filters.brand')}</option>
                     {(brandsQuery.data ?? []).map((b) => (
@@ -1134,13 +1137,13 @@ export function ProductFormPage() {
                   </select>
                 </FieldWrapper>
 
-                <div className="space-y-4 rounded-control border border-border-subtle bg-surface-muted/60 p-3.5">
+                <div className="space-y-4 rounded-control border border-border-subtle bg-surface-muted/60 p-4">
                   <p className="text-small font-semibold text-ink">
                     {t('admin.products.pricing.title')}
                   </p>
 
                   <div className="space-y-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <Label
                         htmlFor="product-cost"
                         className="text-small font-medium text-ink"
@@ -1324,14 +1327,14 @@ export function ProductFormPage() {
                           setReverseCostHint(true);
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+                      className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 text-caption font-semibold text-emerald-800 transition-colors hover:underline"
                     >
-                      <Calculator className="size-3.5" aria-hidden="true" />
+                      <Calculator className="size-4" aria-hidden="true" />
                       <span>{t('admin.products.pricing.reverseMode')}</span>
                     </button>
 
                     {reverseOpen && (
-                      <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface p-3">
+                      <div className="space-y-2 rounded-control border border-border-subtle bg-surface p-3">
                         <Label
                           htmlFor="product-reverse-price"
                           className="text-caption font-medium text-ink"
@@ -1371,19 +1374,19 @@ export function ProductFormPage() {
                   <div
                     ref={discountSectionRef}
                     id="discount-section"
-                    className="space-y-3 border-t border-border-subtle pt-3.5"
+                    className="space-y-3 border-t border-border-subtle pt-4"
                   >
                     <FieldWrapper label={t('admin.products.fields.discountType')}>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-3 gap-2">
                         {(['none', 'percent', 'fixed'] as const).map((optionType) => {
                           const selected = watchedDiscountType === optionType;
                           return (
                             <label
                               key={optionType}
                               className={cn(
-                                'flex min-h-11 cursor-pointer items-center justify-center rounded-control border px-1.5 py-2 text-center text-caption font-medium transition-colors sm:min-h-9',
+                                'flex min-h-11 cursor-pointer items-center justify-center rounded-control border px-2 py-2 text-center text-caption font-medium transition-colors sm:min-h-9',
                                 selected
-                                  ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                                   : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
                               )}
                             >
@@ -1436,7 +1439,7 @@ export function ProductFormPage() {
                           </div>
                         </FieldWrapper>
 
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <FieldWrapper
                             htmlFor="product-discount-starts"
                             label={t('admin.products.fields.discountStartsAt')}
@@ -1494,7 +1497,7 @@ export function ProductFormPage() {
                     )}
                   </div>
 
-                  <div className="space-y-1.5 rounded-control border border-border-subtle bg-surface p-3.5">
+                  <div className="space-y-2 rounded-control border border-border-subtle bg-surface p-4">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-caption font-medium text-ink-muted">
                         {t('admin.products.fields.finalPrice')}
@@ -1642,7 +1645,7 @@ export function ProductFormPage() {
                     <select
                       id="product-availability"
                       {...register('availabilityType')}
-                      className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                      className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                     >
                       <option value="in_stock">
                         {t('delivery.admin.availabilityInStock')}

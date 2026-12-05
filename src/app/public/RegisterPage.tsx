@@ -224,7 +224,7 @@ export function RegisterPage() {
                 />
               </FieldWrapper>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex min-h-11 items-center gap-3">
                   <Controller
                     control={control}
@@ -240,7 +240,6 @@ export function RegisterPage() {
                         aria-describedby={
                           errors.acceptTerms ? 'reg-terms-error' : undefined
                         }
-                        className="mt-0.5"
                       />
                     )}
                   />
@@ -251,7 +250,7 @@ export function RegisterPage() {
                     <span>{t('auth.register.terms')} — </span>
                     <Link
                       to="/legal/terms"
-                      className="font-medium text-emerald-700 underline-offset-4 hover:underline"
+                      className="font-medium text-emerald-800 underline-offset-4 hover:underline"
                     >
                       {t('auth.register.termsLink')}
                     </Link>
@@ -285,7 +284,7 @@ export function RegisterPage() {
                       ? `/login?next=${encodeURIComponent(nextPath)}`
                       : '/login'
                   }
-                  className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
+                  className="font-semibold text-emerald-800 underline-offset-4 hover:underline"
                 >
                   {t('nav.login')}
                 </Link>

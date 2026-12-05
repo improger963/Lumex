@@ -7,6 +7,7 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ConflictDialog, isVersionConflictError } from '../../components/admin/ConflictDialog';
 import { StatusBadge } from '../../components/admin/StatusBadge';
+import { getPaymentStatusTone, StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
@@ -35,7 +36,7 @@ import {
   REGIONS,
   SHIPPING_METHODS,
 } from '../../lib/constants';
-import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
+import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { ApiError, type Locale, type OrderStatus, type PaymentStatus, type Product } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
@@ -255,7 +256,7 @@ export function OrderDetailPage() {
               data-testid="presence-viewers"
               className="flex flex-wrap items-center gap-2 text-caption text-ink-muted"
             >
-              <Users className="size-3.5 text-emerald-700" aria-hidden="true" />
+              <Users className="size-3.5 text-emerald-800" aria-hidden="true" />
               <span>{t('admin.realtime.activeViewers')}:</span>
               {viewers.map((peer) => (
                 <Badge
@@ -271,7 +272,7 @@ export function OrderDetailPage() {
               <div
                 role="status"
                 data-testid="presence-editing-warning"
-                className="flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-3.5 py-2 text-small font-medium text-ink"
+                className="flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-4 py-2 text-small font-medium text-ink"
               >
                 <AlertTriangle className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
                 <span>
@@ -296,13 +297,13 @@ export function OrderDetailPage() {
                   <table className="min-w-[520px] w-full border-collapse text-left text-small">
                     <thead className="border-b border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
                       <tr>
-                        <th scope="col" className="px-3 py-2.5">
+                        <th scope="col" className="px-3 py-3">
                           {t('admin.orders.itemCodeLabel')}
                         </th>
-                        <th scope="col" className="px-3 py-2.5">{t('admin.products.columns.product')}</th>
-                        <th scope="col" className="px-3 py-2.5 text-center">{t('admin.orders.columns.items')}</th>
-                        <th scope="col" className="px-3 py-2.5 text-right">{t('admin.products.columns.price')}</th>
-                        <th scope="col" className="px-3 py-2.5 text-right">{t('admin.orders.columns.total')}</th>
+                        <th scope="col" className="px-3 py-3">{t('admin.products.columns.product')}</th>
+                        <th scope="col" className="px-3 py-3 text-center">{t('admin.orders.columns.items')}</th>
+                        <th scope="col" className="px-3 py-3 text-right">{t('admin.products.columns.price')}</th>
+                        <th scope="col" className="px-3 py-3 text-right">{t('admin.orders.columns.total')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
@@ -315,11 +316,13 @@ export function OrderDetailPage() {
                             </td>
                             <td className="px-3 py-3">
                               <div className="flex items-center gap-3">
-                                <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                                <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                                   <LumexImage
                                     src={prod?.images[0] ?? ''}
                                     alt={getLocalized(item.name, lang)}
-                                    className="size-full object-cover"
+                                    fit="contain"
+                                    sizes="40px"
+                                    className="size-full"
                                   />
                                 </div>
                                 <div className="min-w-0">
@@ -327,7 +330,7 @@ export function OrderDetailPage() {
                                     {getLocalized(item.name, lang)}
                                   </p>
                                   {item.variantLabel && (
-                                    <p className="text-caption font-medium text-emerald-700">
+                                    <p className="text-caption font-medium text-emerald-800">
                                       {getLocalized(item.variantLabel, lang)}
                                     </p>
                                   )}
@@ -366,7 +369,7 @@ export function OrderDetailPage() {
                     <span className="font-sans tabular-nums">{formatAmd(order.subtotal)}</span>
                   </div>
                   {order.discount > 0 && (
-                    <div className="flex items-center justify-between text-emerald-700">
+                    <div className="flex items-center justify-between text-emerald-800">
                       <span className="flex items-center gap-2">
                         <span>{t('checkout.summary.discount')}</span>
                         {order.couponCode && (
@@ -424,9 +427,9 @@ export function OrderDetailPage() {
                   </p>
                   <a
                     href={`tel:${order.customer.phone}`}
-                    className="inline-flex items-center gap-1.5 font-mono text-emerald-700 hover:underline"
+                    className="inline-flex min-h-11 items-center gap-2 font-mono text-emerald-800 hover:underline sm:min-h-9"
                   >
-                    <Phone className="size-3.5" aria-hidden="true" />
+                    <Phone className="size-4" aria-hidden="true" />
                     <span>{formatPhone(order.customer.phone)}</span>
                   </a>
                   {order.customer.email && (
@@ -442,7 +445,7 @@ export function OrderDetailPage() {
                     {t('admin.orders.detail.paymentTitle')}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-1.5 pt-4 text-small">
+                <CardContent className="space-y-2 pt-4 text-small">
                   <p className="font-semibold text-ink">{shippingMethodLabel}</p>
                   <p className="text-ink-muted">
                     {regionLabel}, {order.shipping.city}
@@ -463,12 +466,12 @@ export function OrderDetailPage() {
                     <span className="text-caption font-medium text-ink-muted">
                       {paymentMethodLabel}
                     </span>
-                    <Badge
-                      variant="outline"
-                      className={cn('rounded-full border', paymentStatusMeta.colorClass)}
+                    <StatusPill
+                      tone={getPaymentStatusTone(order.paymentStatus)}
+                      dot
                     >
                       {getLocalized(paymentStatusMeta.label, lang)}
-                    </Badge>
+                    </StatusPill>
                   </div>
                 </CardContent>
               </Card>
@@ -515,7 +518,7 @@ export function OrderDetailPage() {
                         onChange={(e) =>
                           setSelectedStatus(e.target.value as OrderStatus)
                         }
-                        className="h-11 sm:h-10 min-w-0 flex-1 rounded-control border border-border-strong bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                        className="h-11 min-w-0 flex-1 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:text-small"
                       >
                         {allowedNext.map((st) => (
                           <option key={st} value={st}>
@@ -528,7 +531,7 @@ export function OrderDetailPage() {
                         size="sm"
                         onClick={() => setStatusConfirmOpen(true)}
                         disabled={!selectedStatus}
-                        className="h-10"
+                        className="h-11 sm:h-10"
                       >
                         {t('admin.orders.detail.applyStatus')}
                       </Button>
@@ -549,7 +552,7 @@ export function OrderDetailPage() {
                         disabled={updatePaymentStatusMutation.isPending}
                         onClick={() => void handlePaymentStatusChange('paid')}
                       >
-                        <CheckCircle2 className="size-3.5 text-emerald-700" />
+                        <CheckCircle2 className="size-3.5 text-emerald-800" />
                         <span>{t('adminExtra.markPaid')}</span>
                       </Button>
                     )}
@@ -577,7 +580,7 @@ export function OrderDetailPage() {
                       {t('admin.orders.detail.internalNote')}
                     </label>
                     {noteSavedAt && (
-                      <span className="text-micro font-medium text-emerald-700">
+                      <span className="text-micro font-medium text-emerald-800">
                         {t('admin.orders.detail.noteSavedAt', { date: noteSavedAt })}
                       </span>
                     )}

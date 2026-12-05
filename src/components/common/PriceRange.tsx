@@ -56,7 +56,7 @@ export function PriceRange({ minPrice, maxPrice, onChange }: PriceRangeProps) {
   };
 
   return (
-    <form onSubmit={applyRange} className="space-y-2.5">
+    <form onSubmit={applyRange} className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
           <label
@@ -77,7 +77,7 @@ export function PriceRange({ minPrice, maxPrice, onChange }: PriceRangeProps) {
               if (error) setError(false);
             }}
             placeholder="0"
-            className="h-10 font-mono text-small tabular-nums"
+            className="h-10 font-mono text-base tabular-nums md:text-small"
           />
         </div>
         <div className="space-y-1">
@@ -99,7 +99,7 @@ export function PriceRange({ minPrice, maxPrice, onChange }: PriceRangeProps) {
               if (error) setError(false);
             }}
             placeholder="250000"
-            className="h-10 font-mono text-small tabular-nums"
+            className="h-10 font-mono text-base tabular-nums md:text-small"
           />
         </div>
       </div>

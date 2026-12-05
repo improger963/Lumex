@@ -22,7 +22,7 @@ export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
       <h2 className="font-heading text-h4 font-bold text-ink">
         {title ?? t('common.errorTitle')}
       </h2>
-      <p className="mt-1.5 max-w-sm text-small text-ink-muted">
+      <p className="mt-2 max-w-sm text-small text-ink-muted">
         {description ?? t('common.errorDescription')}
       </p>
       {onRetry && (

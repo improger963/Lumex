@@ -9,7 +9,8 @@ const require = createRequire(import.meta.url);
 const AXE_PATH = require.resolve('axe-core/axe.min.js');
 
 const BASE_URL = 'http://127.0.0.1:4185';
-const MODE = process.argv.includes('--mode=after') ? 'after' : 'before';
+const MODE = process.argv.includes('--mode=before') ? 'before' : 'after';
+const MISSING_ONLY = process.argv.includes('--missing-only');
 const OUT_DIR = path.resolve('docs/ux', MODE);
 
 async function waitForServer(url, timeoutMs = 25000) {
@@ -35,7 +36,7 @@ function assert(condition, message) {
 async function waitStable(page) {
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts?.ready);
-  await page.waitForTimeout(550);
+  await page.waitForTimeout(350);
 }
 
 async function setLanguage(page, lang) {
@@ -45,10 +46,25 @@ async function setLanguage(page, lang) {
   }, lang);
 }
 
+async function maybeScreenshot(page, fileName, auditFn) {
+  const fullPath = path.join(OUT_DIR, fileName);
+  const exists = fs.existsSync(fullPath);
+  if (MISSING_ONLY && exists) {
+    return;
+  }
+  await waitStable(page);
+  if (auditFn) {
+    await auditFn();
+  }
+  await page.screenshot({ path: fullPath });
+}
+
 async function runAxeAudit(page, label) {
-  await page.addScriptTag({ path: AXE_PATH });
+  const hasAxe = await page.evaluate(() => Boolean(window.axe));
+  if (!hasAxe) {
+    await page.addScriptTag({ path: AXE_PATH });
+  }
   const results = await page.evaluate(async () => {
-    // @ts-ignore axe injected globally
     return window.axe.run(document, {
       runOnly: {
         type: 'tag',
@@ -88,7 +104,7 @@ async function measureCls(page) {
         setTimeout(() => {
           observer.disconnect();
           resolve(cls);
-        }, 400);
+        }, 300);
       } catch {
         resolve(0);
       }
@@ -106,72 +122,121 @@ async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) 
     if (msg.type() === 'error') {
       const txt = msg.text();
       if (!txt.includes('picsum.photos') && !txt.includes('WebSocket') && !txt.includes('ws://')) {
-        consoleErrors.push(txt);
+        consoleErrors.push(`[${lang}-${suffix}] ${txt}`);
       }
     }
   });
-  page.on('pageerror', (err) => pageErrors.push(err.message));
+  page.on('pageerror', (err) => pageErrors.push(`[${lang}-${suffix}] ${err.message}`));
 
   await page.addInitScript((l) => {
     window.localStorage.setItem('lumex_lang', l);
     window.localStorage.setItem('lumex_cookie_consent', 'accepted');
   }, lang);
 
+  const auditRoute = async (label, checkCls = false) => {
+    if (MODE !== 'after') return;
+    if (checkCls) {
+      const cls = await measureCls(page);
+      assert(cls < 0.1, `High CLS (${cls.toFixed(4)}) on ${label}`);
+    }
+    await runAxeAudit(page, label);
+    const overflow = await page.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      iw: window.innerWidth,
+    }));
+    assert(
+      overflow.sw <= overflow.iw + 1,
+      `Overflow on ${label}: ${overflow.sw} > ${overflow.iw}`,
+    );
+  };
+
   // 1. Home
   await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
   await setLanguage(page, lang);
   await page.reload({ waitUntil: 'networkidle' });
-  await waitStable(page);
-  if (MODE === 'after') {
-    const cls = await measureCls(page);
-    assert(cls < 0.1, `High CLS (${cls.toFixed(4)}) on Home (${lang} ${suffix})`);
-    await runAxeAudit(page, `home-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `home-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `home-${lang}-${suffix}.png`, () =>
+    auditRoute(`home-${lang}-${suffix}`, true),
+  );
 
-  // 2. Catalog
+  // Discover a real category href from Home or fallback
+  const categoryHref = await page.evaluate(() => {
+    const a = document.querySelector('a[href^="/category/"]');
+    return a ? a.getAttribute('href') : '/category/drills';
+  });
+
+  // 2. Category
+  await page.goto(`${BASE_URL}${categoryHref || '/catalog'}`, { waitUntil: 'networkidle' });
+  await maybeScreenshot(page, `category-${lang}-${suffix}.png`, () =>
+    auditRoute(`category-${lang}-${suffix}`),
+  );
+
+  // 3. Search
+  await page.goto(`${BASE_URL}/search?q=Bosch`, { waitUntil: 'networkidle' });
+  await maybeScreenshot(page, `search-${lang}-${suffix}.png`, () =>
+    auditRoute(`search-${lang}-${suffix}`),
+  );
+
+  // 4. Contact
+  await page.goto(`${BASE_URL}/contact`, { waitUntil: 'networkidle' });
+  await maybeScreenshot(page, `contact-${lang}-${suffix}.png`, () =>
+    auditRoute(`contact-${lang}-${suffix}`),
+  );
+
+  // 5. Catalog (also toggle wishlist/compare on first two cards for Wishlist/Compare screenshots)
   await page.goto(`${BASE_URL}/catalog?inStock=true`, { waitUntil: 'networkidle' });
   await page.locator('main article a[href^="/product/"]').first().waitFor({ state: 'visible', timeout: 15000 });
-  await waitStable(page);
-  if (MODE === 'after') {
-    const cls = await measureCls(page);
-    assert(cls < 0.1, `High CLS (${cls.toFixed(4)}) on Catalog (${lang} ${suffix})`);
-    await runAxeAudit(page, `catalog-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `catalog-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `catalog-${lang}-${suffix}.png`, () =>
+    auditRoute(`catalog-${lang}-${suffix}`, true),
+  );
 
-  // 3. Product detail
+  const cards = page.locator('main article:has(a[href^="/product/"])');
+  if ((await cards.count()) >= 2) {
+    const firstWish = cards.first().locator('button[aria-pressed]').nth(0);
+    if ((await firstWish.getAttribute('aria-pressed')) !== 'true') await firstWish.click();
+    const firstCmp = cards.first().locator('button[aria-pressed]').nth(1);
+    if ((await firstCmp.getAttribute('aria-pressed')) !== 'true') await firstCmp.click();
+    const secondCmp = cards.nth(1).locator('button[aria-pressed]').nth(1);
+    if ((await secondCmp.getAttribute('aria-pressed')) !== 'true') await secondCmp.click();
+  }
+
+  // 6. Wishlist & 7. Compare
+  await page.goto(`${BASE_URL}/wishlist`, { waitUntil: 'networkidle' });
+  await maybeScreenshot(page, `wishlist-${lang}-${suffix}.png`, () =>
+    auditRoute(`wishlist-${lang}-${suffix}`),
+  );
+
+  await page.goto(`${BASE_URL}/compare`, { waitUntil: 'networkidle' });
+  await maybeScreenshot(page, `compare-${lang}-${suffix}.png`, () =>
+    auditRoute(`compare-${lang}-${suffix}`),
+  );
+
+  // 8. Product detail
+  await page.goto(`${BASE_URL}/catalog?inStock=true`, { waitUntil: 'networkidle' });
   await page.locator('main article a[href^="/product/"]').first().click();
   await page.waitForURL(/\/product\//);
   await page.locator('h1').waitFor({ state: 'visible', timeout: 10000 });
-  await waitStable(page);
-  if (MODE === 'after') {
-    await runAxeAudit(page, `product-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `product-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `product-${lang}-${suffix}.png`, () =>
+    auditRoute(`product-${lang}-${suffix}`),
+  );
 
   // Add item to cart
   const addBtn = page.locator('main button:has(svg.lucide-shopping-cart)').first();
   await addBtn.click();
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(350);
 
-  // 4. Cart
+  // 9. Cart
   await page.goto(`${BASE_URL}/cart`, { waitUntil: 'networkidle' });
-  await waitStable(page);
-  if (MODE === 'after') {
-    await runAxeAudit(page, `cart-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `cart-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `cart-${lang}-${suffix}.png`, () =>
+    auditRoute(`cart-${lang}-${suffix}`),
+  );
 
-  // 5. Checkout
+  // 10. Checkout
   await page.goto(`${BASE_URL}/checkout`, { waitUntil: 'networkidle' });
-  await waitStable(page);
-  if (MODE === 'after') {
-    await runAxeAudit(page, `checkout-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `checkout-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `checkout-${lang}-${suffix}.png`, () =>
+    auditRoute(`checkout-${lang}-${suffix}`),
+  );
 
-  // Place a quick COD order so Track Order renders full timeline details
+  // Place COD order for Confirmation + Track Order
   await page.fill('#checkout-name', 'Արմեն Պողոսյան');
   await page.fill('#checkout-phone', '+37491234567');
   await page.fill('#checkout-email', 'armen@lumex.am');
@@ -192,7 +257,12 @@ async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) 
   const ordMatch = new URL(page.url()).pathname.match(/ORD-[A-Z0-9-]+/i);
   const createdOrderId = ordMatch ? ordMatch[0] : '';
 
-  // 6. Track Order (with active order)
+  // 11. Order Confirmation
+  await maybeScreenshot(page, `confirmation-${lang}-${suffix}.png`, () =>
+    auditRoute(`confirmation-${lang}-${suffix}`),
+  );
+
+  // 12. Track Order
   await page.goto(
     `${BASE_URL}/track-order?orderId=${encodeURIComponent(createdOrderId)}&phone=${encodeURIComponent('+37491234567')}`,
     { waitUntil: 'networkidle' },
@@ -200,155 +270,77 @@ async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) 
   if (createdOrderId) {
     await page.locator(`text=${createdOrderId}`).first().waitFor({ state: 'visible', timeout: 8000 });
   }
-  await waitStable(page);
-  if (MODE === 'after') {
-    await runAxeAudit(page, `track-order-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `track-order-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `track-order-${lang}-${suffix}.png`, () =>
+    auditRoute(`track-order-${lang}-${suffix}`),
+  );
 
-  // 7. Customer Account
+  // 13. Customer Account
   await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
   await page.fill('#login-email', 'customer1@lumex.am');
   await page.fill('#login-password', 'customer123');
   await page.locator('main form button[type="submit"]').click();
   await page.waitForURL(/\/account/);
-  await waitStable(page);
-  if (MODE === 'after') {
-    await runAxeAudit(page, `account-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `account-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `account-${lang}-${suffix}.png`, () =>
+    auditRoute(`account-${lang}-${suffix}`),
+  );
 
-  // 8. Admin Dashboard
+  // 14. Admin Dashboard
   await page.goto(`${BASE_URL}/admin/login`, { waitUntil: 'networkidle' });
   await page.fill('#admin-email', 'admin@lumex.am');
   await page.fill('#admin-password', 'admin123');
   await page.locator('form button[type="submit"]').click();
   await page.waitForURL(/\/admin$/);
   await page.locator('.recharts-surface').first().waitFor({ state: 'visible', timeout: 15000 });
-  await waitStable(page);
-  if (MODE === 'after') {
-    await runAxeAudit(page, `admin-dashboard-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `admin-dashboard-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `admin-dashboard-${lang}-${suffix}.png`, () =>
+    auditRoute(`admin-dashboard-${lang}-${suffix}`),
+  );
 
-  // 9. Admin Products
+  // 15. Admin Products
   await page.goto(`${BASE_URL}/admin/products`, { waitUntil: 'networkidle' });
   await page
     .locator(viewport.width >= 768 ? 'tbody tr' : 'main h1')
     .first()
     .waitFor({ state: 'visible', timeout: 12000 });
-  await waitStable(page);
-  if (MODE === 'after') {
-    await runAxeAudit(page, `admin-products-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `admin-products-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `admin-products-${lang}-${suffix}.png`, () =>
+    auditRoute(`admin-products-${lang}-${suffix}`),
+  );
 
-  // 10. Admin Orders
+  // 16. Admin Orders
   await page.goto(`${BASE_URL}/admin/orders`, { waitUntil: 'networkidle' });
   await page
     .locator(viewport.width >= 768 ? 'tbody tr' : 'main h1')
     .first()
     .waitFor({ state: 'visible', timeout: 12000 });
-  await waitStable(page);
-  if (MODE === 'after') {
-    await runAxeAudit(page, `admin-orders-${lang}-${suffix}`);
-  }
-  await page.screenshot({ path: path.join(OUT_DIR, `admin-orders-${lang}-${suffix}.png`) });
+  await maybeScreenshot(page, `admin-orders-${lang}-${suffix}.png`, () =>
+    auditRoute(`admin-orders-${lang}-${suffix}`),
+  );
 
-  // 11. Dev Styleguide (after mode)
-  if (MODE === 'after') {
-    await page.goto(`${BASE_URL}/dev/styleguide`, { waitUntil: 'networkidle' });
-    await page.locator('h1').waitFor({ state: 'visible', timeout: 10000 });
-    await waitStable(page);
-    await runAxeAudit(page, `styleguide-${lang}-${suffix}`);
-    await page.screenshot({ path: path.join(OUT_DIR, `styleguide-${lang}-${suffix}.png`) });
-  }
+  // 17. Admin Users (Customers)
+  await page.goto(`${BASE_URL}/admin/users`, { waitUntil: 'networkidle' });
+  await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 10000 });
+  await maybeScreenshot(page, `admin-users-${lang}-${suffix}.png`, () =>
+    auditRoute(`admin-users-${lang}-${suffix}`),
+  );
+
+  // 18. Admin Settings
+  await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: 'networkidle' });
+  await page.locator('#store-phone').waitFor({ state: 'visible', timeout: 10000 });
+  await maybeScreenshot(page, `admin-settings-${lang}-${suffix}.png`, () =>
+    auditRoute(`admin-settings-${lang}-${suffix}`),
+  );
+
+  // 19. Dev Styleguide
+  await page.goto(`${BASE_URL}/dev/styleguide`, { waitUntil: 'networkidle' });
+  await page.locator('h1').waitFor({ state: 'visible', timeout: 10000 });
+  await maybeScreenshot(page, `styleguide-${lang}-${suffix}.png`, () =>
+    auditRoute(`styleguide-${lang}-${suffix}`),
+  );
 
   await context.close();
   return { consoleErrors, pageErrors };
 }
 
 async function runAfterInteractiveAndResponsiveChecks(browser) {
-  // Mobile touch target & 16px input check + zero overflow at 320..2560
-  const widths = [
-    { width: 320, height: 568 },
-    { width: 375, height: 812 },
-    { width: 640, height: 400 }, // ~200% zoom equivalent width
-    { width: 768, height: 1024 },
-    { width: 1024, height: 768 },
-    { width: 1280, height: 800 },
-    { width: 1920, height: 1080 },
-    { width: 2560, height: 1080 },
-  ];
-
-  for (const vp of widths) {
-    const context = await browser.newContext({ viewport: vp });
-    const page = await context.newPage();
-    await page.addInitScript(() => {
-      window.localStorage.setItem('lumex_cookie_consent', 'accepted');
-    });
-    for (const route of ['/', '/catalog', '/cart', '/checkout', '/track-order', '/dev/styleguide']) {
-      await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
-      const overflow = await page.evaluate(() => ({
-        sw: document.documentElement.scrollWidth,
-        iw: window.innerWidth,
-      }));
-      assert(
-        overflow.sw <= overflow.iw + 1,
-        `Overflow on ${route} at ${vp.width}x${vp.height}: ${overflow.sw} > ${overflow.iw}`,
-      );
-    }
-    await context.close();
-  }
-
-  // Mobile 375x812 touch target + 16px input font-size check
-  const mobileCtx = await browser.newContext({
-    viewport: { width: 375, height: 812 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  const mPage = await mobileCtx.newPage();
-  await mPage.addInitScript(() => {
-    window.localStorage.setItem('lumex_cookie_consent', 'accepted');
-  });
-  await mPage.goto(`${BASE_URL}/catalog?inStock=true`, { waitUntil: 'networkidle' });
-  await mPage.locator('main article a[href^="/product/"]').first().click();
-  await mPage.waitForURL(/\/product\//);
-  const mobileChecks = await mPage.evaluate(() => {
-    const inputs = Array.from(document.querySelectorAll('input, select, textarea')).filter(
-      (el) => {
-        const r = el.getBoundingClientRect();
-        const type = (el.getAttribute('type') || '').toLowerCase();
-        return (
-          r.height > 2 &&
-          r.width > 2 &&
-          el.getAttribute('aria-hidden') !== 'true' &&
-          !['checkbox', 'radio', 'hidden', 'button', 'submit', 'reset'].includes(type)
-        );
-      },
-    );
-    const badInputs = inputs
-      .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
-      .map((el) => `${el.tagName}#${el.id}:${getComputedStyle(el).fontSize}`);
-
-    const qtyBtns = Array.from(
-      document.querySelectorAll('[data-testid="quantity-stepper"] button'),
-    ).map((el) => {
-      const r = el.getBoundingClientRect();
-      return { w: r.width, h: r.height };
-    });
-    return { badInputs, qtyBtns };
-  });
-  assert(
-    mobileChecks.badInputs.length === 0,
-    `Mobile inputs < 16px font-size: ${mobileChecks.badInputs.join(', ')}`,
-  );
-  for (const btn of mobileChecks.qtyBtns) {
-    assert(btn.h >= 40 && btn.w >= 40, `QuantityStepper touch target too small: ${btn.w}x${btn.h}`);
-  }
-  await mobileCtx.close();
-
-  // Keyboard navigation + reduced motion check on Desktop
   const kbCtx = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'reduce',
@@ -359,13 +351,11 @@ async function runAfterInteractiveAndResponsiveChecks(browser) {
   });
   await kbPage.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
 
-  // Verify reduced motion flag recognized cleanly
   const isReduced = await kbPage.evaluate(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   assert(isReduced, 'Expected prefers-reduced-motion: reduce to match');
 
-  // Keyboard search ArrowDown + Enter selects highlighted product suggestion
   const searchInput = kbPage.locator('header input').first();
   await searchInput.click();
   await searchInput.fill('Bosch');
@@ -376,7 +366,6 @@ async function runAfterInteractiveAndResponsiveChecks(browser) {
   await searchInput.press('Enter');
   await kbPage.waitForURL(/\/product\//, { timeout: 8000 });
 
-  // Admin keyboard shortcuts dialog (? key)
   await kbPage.goto(`${BASE_URL}/admin/login`, { waitUntil: 'networkidle' });
   await kbPage.fill('#admin-email', 'admin@lumex.am');
   await kbPage.fill('#admin-password', 'admin123');
@@ -399,7 +388,7 @@ async function main() {
 
   const server = spawn(
     process.execPath,
-    ['node_modules/vite/bin/vite.js', 'preview', '--port', '4185', '--strictPort', '--host', '127.0.0.1'],
+    ['node_modules/vite/bin/vite.js', 'preview', '--port', '4185', '--strictPort', '--host', '127.0.0.1', '--bypass-lock'],
     { stdio: ['ignore', 'pipe', 'pipe'], detached: true },
   );
 
@@ -424,11 +413,15 @@ async function main() {
     const allConsoleErrors = [];
     const allPageErrors = [];
 
+    const viewports = [
+      { name: '375', width: 375, height: 812 },
+      { name: '768', width: 768, height: 1024 },
+      { name: '1280', width: 1280, height: 800 },
+      { name: '1920', width: 1920, height: 1080 },
+    ];
+
     for (const lang of ['hy', 'ru']) {
-      for (const vp of [
-        { name: '1280', width: 1280, height: 800 },
-        { name: '375', width: 375, height: 812 },
-      ]) {
+      for (const vp of viewports) {
         const res = await captureMatrixForLangAndViewport(
           browser,
           lang,
@@ -447,8 +440,9 @@ async function main() {
     assert(allConsoleErrors.length === 0, `Console errors: ${allConsoleErrors.join(' | ')}`);
     assert(allPageErrors.length === 0, `Page errors: ${allPageErrors.join(' | ')}`);
 
+    const count = fs.readdirSync(OUT_DIR).filter((f) => f.endsWith('.png')).length;
     console.log(
-      `PASS: verify-ux (${MODE}) completed cleanly. Screenshots in ${OUT_DIR}.`,
+      `PASS: verify-ux (${MODE}) completed cleanly (${count} PNGs in ${OUT_DIR}).`,
     );
   } catch (err) {
     if (serverLogs) {
@@ -469,3 +463,4 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+

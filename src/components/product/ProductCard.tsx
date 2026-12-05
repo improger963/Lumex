@@ -114,7 +114,7 @@ function ProductCardInner({
   const productUrl = `/product/${product.slug}`;
 
   const actionIconButtons = (
-    <div className="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+    <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
       <button
         type="button"
         onClick={handleToggleWishlist}
@@ -124,10 +124,10 @@ function ProductCardInner({
           'inline-flex size-9 items-center justify-center rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:size-11',
           wishlisted
             ? 'border-status-danger/30 bg-surface text-status-danger shadow-1'
-            : 'border-border-subtle bg-surface/90 text-ink-muted backdrop-blur-sm hover:border-border-strong hover:text-ink shadow-1',
+            : 'border-border-subtle bg-surface/95 text-ink-muted backdrop-blur-sm hover:border-border-strong hover:text-ink shadow-1',
         )}
       >
-        <Heart className={cn('size-4 sm:size-3.5', wishlisted && 'fill-current')} />
+        <Heart className={cn('size-4', wishlisted && 'fill-current')} />
       </button>
       <button
         type="button"
@@ -138,10 +138,10 @@ function ProductCardInner({
           'inline-flex size-9 items-center justify-center rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:size-11',
           compared
             ? 'border-emerald-200 bg-emerald-50 text-emerald-800 shadow-1'
-            : 'border-border-subtle bg-surface/90 text-ink-muted backdrop-blur-sm hover:border-border-strong hover:text-ink shadow-1',
+            : 'border-border-subtle bg-surface/95 text-ink-muted backdrop-blur-sm hover:border-border-strong hover:text-ink shadow-1',
         )}
       >
-        <GitCompareArrows className="size-4 sm:size-3.5" />
+        <GitCompareArrows className="size-4" />
       </button>
     </div>
   );
@@ -153,17 +153,19 @@ function ProductCardInner({
         onMouseLeave={handleMouseLeave}
         className="group/card flex flex-col gap-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row sm:items-center"
       >
-        <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden rounded-control bg-surface-muted sm:w-36">
+        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface sm:w-44">
           <Link to={productUrl} className="block h-full w-full">
             <LumexImage
               src={product.images[0] ?? ''}
               alt={name}
+              fit="contain"
+              sizes="(max-width: 640px) 92vw, 176px"
               className="h-full w-full"
-              imgClassName="transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+              imgClassName="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
             />
           </Link>
           {discountPercent > 0 && (
-            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-micro font-bold text-white tabular-nums shadow-1">
+            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center rounded-full bg-status-danger px-2 py-1 font-sans text-micro font-bold leading-none text-white tabular-nums shadow-1">
               -{discountPercent}%
             </span>
           )}
@@ -176,10 +178,10 @@ function ProductCardInner({
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             {brand ? (
-              <span className="font-sans text-caption font-semibold tracking-wide text-ink-muted uppercase">
+              <span className="font-sans text-caption font-bold tracking-wide text-ink uppercase">
                 {brand.name}
               </span>
             ) : (
@@ -195,7 +197,7 @@ function ProductCardInner({
           </div>
           <Link
             to={productUrl}
-            className="line-clamp-2 rounded-control font-heading text-h4 text-ink transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="line-clamp-2 rounded-control font-heading text-h4 text-ink transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             {name}
           </Link>
@@ -225,7 +227,7 @@ function ProductCardInner({
               disabled={isOutOfStock}
               onClick={handleAdd}
               aria-label={t('product.addToCart')}
-              className="gap-1.5"
+              className="gap-2"
             >
               <Plus className="size-4" />
               <span>{t('product.addToCart')}</span>
@@ -242,7 +244,7 @@ function ProductCardInner({
       onMouseLeave={handleMouseLeave}
       className="group group/card flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface-muted">
+      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-border-subtle bg-surface-muted/40">
         <Link
           to={productUrl}
           className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
@@ -251,9 +253,11 @@ function ProductCardInner({
           <LumexImage
             src={product.images[0] ?? ''}
             alt={name}
+            fit="contain"
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 280px"
             className="h-full w-full"
             imgClassName={cn(
-              'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-105 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100',
+              'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100',
               product.images[1] &&
                 'transition-[transform,opacity] group-hover/card:opacity-0 motion-reduce:group-hover/card:opacity-100',
             )}
@@ -262,19 +266,21 @@ function ProductCardInner({
             <LumexImage
               src={product.images[1]}
               alt={name}
-              className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:opacity-100 motion-reduce:hidden"
-              imgClassName="scale-105"
+              fit="contain"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 280px"
+              className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:opacity-100 motion-reduce:hidden"
+              imgClassName="scale-[1.03]"
             />
           )}
         </Link>
 
         {discountPercent > 0 && (
-          <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center rounded-full bg-status-danger px-2 py-0.5 font-sans text-micro font-bold text-white tabular-nums shadow-1 sm:top-3 sm:left-3 sm:px-2.5">
+          <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center rounded-full bg-status-danger px-2 py-1 font-sans text-micro font-bold leading-none text-white tabular-nums shadow-1">
             -{discountPercent}%
           </span>
         )}
 
-        <div className="absolute top-2.5 right-2.5 z-10 sm:top-3 sm:right-3">
+        <div className="absolute top-3 right-3 z-10">
           {actionIconButtons}
         </div>
 
@@ -287,26 +293,26 @@ function ProductCardInner({
         )}
 
         {!isOutOfStock && (
-          <div className="lumex-touch-reveal pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex justify-center sm:inset-x-3 sm:bottom-3">
+          <div className="lumex-touch-reveal pointer-events-none absolute inset-x-3 bottom-3 z-10 hidden justify-center sm:flex">
             <Button
               type="button"
               size="sm"
               onClick={handleAdd}
               aria-label={t('product.addToCart')}
-              className="pointer-events-auto w-full gap-1.5 text-caption shadow-2 sm:text-small"
+              className="pointer-events-auto w-full gap-2 text-caption text-white shadow-2 sm:text-small"
             >
-              <Plus className="size-4 shrink-0" />
-              <span className="truncate">{t('product.addToCart')}</span>
+              <Plus className="size-4 shrink-0 text-white" />
+              <span className="truncate text-white">{t('product.addToCart')}</span>
             </Button>
           </div>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-2 p-3 sm:gap-2.5 sm:p-4">
+      <div className="flex flex-1 flex-col justify-between gap-3 p-3 sm:p-4">
         <div className="space-y-1">
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center justify-between gap-2">
             {brand ? (
-              <p className="truncate font-sans text-micro font-semibold tracking-wide text-ink-muted uppercase sm:text-caption">
+              <p className="truncate font-sans text-micro font-bold tracking-wide text-ink uppercase sm:text-caption">
                 {brand.name}
               </p>
             ) : (
@@ -322,18 +328,31 @@ function ProductCardInner({
           </div>
           <Link
             to={productUrl}
-            className="line-clamp-2 block rounded-control font-heading text-small leading-snug font-bold text-ink transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:text-[15px]"
+            className="line-clamp-2 block min-h-[2.75rem] rounded-control font-heading text-small leading-snug font-bold text-ink transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:text-body"
           >
             {name}
           </Link>
-          <DeliveryChipView estimate={deliveryEstimate} className="mt-0.5" />
+          <DeliveryChipView estimate={deliveryEstimate} className="mt-1" />
         </div>
 
-        <PriceBlock
-          price={resolved.price}
-          originalPrice={hasActiveDiscount ? product.originalPrice : undefined}
-          className="border-t border-border-subtle pt-2.5 sm:pt-3"
-        />
+        <div className="space-y-3 border-t border-border-subtle pt-3">
+          <PriceBlock
+            price={resolved.price}
+            originalPrice={hasActiveDiscount ? product.originalPrice : undefined}
+          />
+          {!isOutOfStock && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleAdd}
+              aria-label={t('product.addToCart')}
+              className="w-full gap-2 text-caption text-white sm:hidden"
+            >
+              <Plus className="size-4 shrink-0 text-white" />
+              <span className="truncate text-white">{t('product.addToCart')}</span>
+            </Button>
+          )}
+        </div>
       </div>
     </article>
   );

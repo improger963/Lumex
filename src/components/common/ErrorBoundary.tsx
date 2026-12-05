@@ -67,7 +67,7 @@ export class ErrorBoundary extends Component<
             <p className="text-small text-ink-muted">{description}</p>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Button type="button" onClick={this.handleReload}>
               <RotateCcw className="size-4" aria-hidden="true" />
               <span>{retryLabel}</span>

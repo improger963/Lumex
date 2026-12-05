@@ -22,7 +22,7 @@ export function AdminPage({
 }: AdminPageProps) {
   return (
     <AdminErrorBoundary>
-      <div className={cn('space-y-6 lg:space-y-8', className)}>
+      <div className={cn('min-w-0 w-full space-y-6 lg:space-y-8', className)}>
         <AdminPageHeader
           title={title}
           subtitle={subtitle}

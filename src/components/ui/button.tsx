@@ -30,8 +30,8 @@ const buttonVariants = cva(
         lg: 'h-12 px-7 text-body',
         xs: 'h-9 px-3 text-caption',
         icon: 'size-11 sm:size-10',
-        'icon-sm': 'size-10 sm:size-9',
-        'icon-xs': 'size-9 sm:size-8',
+        'icon-sm': 'size-11 sm:size-9',
+        'icon-xs': 'size-11 sm:size-8',
       },
     },
     defaultVariants: {

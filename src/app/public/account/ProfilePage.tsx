@@ -116,7 +116,7 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
       >
         <div className="relative">
           <Lock
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
             strokeWidth={1.75}
           />
@@ -221,7 +221,7 @@ export function ProfilePage() {
       </Card>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
+        <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.totalOrders')}
           </p>

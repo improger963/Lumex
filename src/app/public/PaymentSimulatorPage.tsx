@@ -163,7 +163,7 @@ export function PaymentSimulatorPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface-muted px-4 py-3.5">
+        <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface-muted px-4 py-4">
           <span className="text-small font-medium text-ink-muted">
             {t('checkout.summary.total')}
           </span>

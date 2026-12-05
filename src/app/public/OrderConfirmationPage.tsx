@@ -8,12 +8,13 @@ import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import {
-  ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
   SHIPPING_METHODS,
   REGIONS,
 } from '../../lib/constants';
+import { StatusBadge } from '../../components/admin/StatusBadge';
+import { StatusPill, getPaymentStatusTone } from '../../components/admin/StatusPill';
 import { computeIncludedVat } from '../../lib/pricing';
 import { scaleIn, useLumexVariants } from '../../lib/motion';
 import { phoneSchema } from '../../lib/validation';
@@ -144,7 +145,7 @@ export function OrderConfirmationPage() {
         </div>
 
         <form onSubmit={handlePhoneSubmit} className="space-y-4 rounded-card border border-border-subtle bg-surface p-6 text-left shadow-1">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Label htmlFor="conf-phone">{t('checkout.fields.phone')}</Label>
             <Input
               id="conf-phone"
@@ -176,7 +177,6 @@ export function OrderConfirmationPage() {
 
   if (!order) return null;
 
-  const statusConfig = ORDER_STATUSES[order.status] || ORDER_STATUSES.new;
   const paymentStatusCfg = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
   const shippingMethodObj = SHIPPING_METHODS.find((m) => m.id === order.shipping.method);
   const paymentMethodObj = PAYMENT_METHODS.find((p) => p.id === order.payment);
@@ -207,7 +207,7 @@ export function OrderConfirmationPage() {
           variants={checkVariants}
           initial="hidden"
           animate="visible"
-          className="mx-auto flex size-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700"
+          className="mx-auto flex size-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800"
         >
           <CheckCircle2 className="size-9" strokeWidth={1.75} />
         </motion.div>
@@ -222,19 +222,16 @@ export function OrderConfirmationPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.06em] text-ink">
-            <span className={`size-2 rounded-full ${order.status === 'delivered' ? 'bg-status-success' : 'bg-emerald-600'}`} />
-            <span>{getLocalized(statusConfig.label, lang)}</span>
-          </div>
-          <div className={`inline-flex items-center rounded-full border px-3.5 py-1 text-caption font-semibold uppercase tracking-[0.06em] ${paymentStatusCfg.colorClass}`}>
+          <StatusBadge status={order.status} dot />
+          <StatusPill tone={getPaymentStatusTone(order.paymentStatus)}>
             {getLocalized(paymentStatusCfg.label, lang)}
-          </div>
+          </StatusPill>
         </div>
 
         {promisedLabel && (
           <div
             data-testid="order-promised-delivery"
-            className="mx-auto inline-flex max-w-full flex-col items-center gap-0.5 rounded-control border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-center text-small font-semibold text-emerald-800"
+            className="mx-auto inline-flex max-w-full flex-col items-center gap-1 rounded-control border border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-small font-semibold text-emerald-800"
           >
             <span className="inline-flex items-center gap-2">
               <Truck className="size-4 shrink-0" aria-hidden="true" />
@@ -302,7 +299,7 @@ export function OrderConfirmationPage() {
               {promisedLabel && (
                 <div
                   data-testid="order-promised-inline"
-                  className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pt-1 text-small font-semibold text-emerald-800"
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-small font-semibold text-emerald-800"
                 >
                   <Truck className="size-4 shrink-0" aria-hidden="true" />
                   <span>
@@ -371,7 +368,7 @@ export function OrderConfirmationPage() {
               <span className="font-medium text-ink"><Money amount={order.subtotal} /></span>
             </div>
             {order.discount > 0 && (
-              <div className="flex justify-between text-emerald-700">
+              <div className="flex justify-between text-emerald-800">
                 <span>{t('checkout.summary.discount')}</span>
                 <span className="font-medium">- <Money amount={order.discount} /></span>
               </div>
@@ -404,7 +401,7 @@ export function OrderConfirmationPage() {
           />
         </div>
 
-        <div className="no-print flex flex-col gap-2.5 border-t border-border-subtle pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
+        <div className="no-print flex flex-col gap-3 border-t border-border-subtle pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
           <Button
             type="button"
             variant="secondary"

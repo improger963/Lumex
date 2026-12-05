@@ -6,7 +6,7 @@ import type {
   DeliveryProductInput,
   ShippingMethod,
 } from '../../services/types';
-import { StatusPill, type StatusPillTone } from '../admin/StatusPill';
+import { getDeliveryModeTone, StatusPill } from '../admin/StatusPill';
 
 type DeliveryChipViewProps = {
   estimate: DeliveryEstimate | null;
@@ -14,19 +14,6 @@ type DeliveryChipViewProps = {
   variant?: 'pill' | 'inline';
   className?: string;
 };
-
-/**
- * Tone follows the delivery mode: a same-day/next-day promise stays quiet so a
- * grid of cards never turns into a wall of colour, while pre-orders and missing
- * stock get an amber pill the shopper can scan instantly.
- */
-function toneForMode(mode: string | undefined, maxDays: number): StatusPillTone {
-  if (mode === 'discontinued') return 'neutral';
-  if (mode === 'on_order' || mode === 'out_of_stock') return 'warning';
-  if (maxDays <= 1) return 'emerald';
-  if (maxDays <= 3) return 'info';
-  return 'neutral';
-}
 
 /** Renders an already-computed estimate — share one estimate per card. */
 export function DeliveryChipView({
@@ -40,17 +27,17 @@ export function DeliveryChipView({
 
   return (
     <StatusPill
-      tone={toneForMode(estimate.mode, estimate.maxDays)}
+      tone={getDeliveryModeTone(estimate.mode, estimate.maxDays)}
       data-testid="delivery-chip"
       className={cn(
-        'max-w-full border px-2 py-0.5 font-sans text-micro leading-tight sm:text-caption',
-        variant === 'inline' && 'px-1.5 py-0 text-micro',
+        'max-w-full border px-2 py-1 font-sans text-micro leading-tight sm:text-caption',
+        variant === 'inline' && 'px-2 py-0 text-micro',
         !estimate.available && 'opacity-80',
         className,
       )}
       title={label}
     >
-      <span className="inline-flex min-w-0 items-center gap-1.5">
+      <span className="inline-flex min-w-0 items-center gap-1">
         <Truck aria-hidden="true" className="size-3 shrink-0" />
         <span className="truncate">{label}</span>
       </span>

@@ -127,7 +127,7 @@ export function SearchPage() {
           <button
             type="button"
             onClick={clearRecentSearches}
-            className="text-caption font-medium text-ink-muted hover:text-ink"
+            className="min-h-11 px-2 text-caption font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-8"
           >
             {t('searchExtra.clearRecent')}
           </button>
@@ -141,9 +141,9 @@ export function SearchPage() {
                 setInputValue(q);
                 setQuery(q);
               }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9"
             >
-              <Clock className="size-3.5 text-ink-muted" />
+              <Clock className="size-4 text-ink-muted" />
               <span>{q}</span>
             </button>
           ))}
@@ -156,12 +156,12 @@ export function SearchPage() {
       <h2 className="text-overline uppercase text-ink-muted">
         {t('search.popularCategories')}
       </h2>
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-3">
         {popularCategories.map((cat) => (
           <Link
             key={cat.id}
             to={`/category/${cat.slug}`}
-            className="inline-flex h-10 items-center rounded-full border border-border-subtle bg-surface px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-10"
           >
             {getLocalized(cat.name, lang)}
           </Link>
@@ -197,7 +197,7 @@ export function SearchPage() {
         className="flex max-w-2xl flex-col gap-3 sm:flex-row"
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             ref={inputRef}
             value={inputValue}
@@ -257,7 +257,7 @@ export function SearchPage() {
                           <Link
                             key={cat.id}
                             to={`/category/${cat.slug}`}
-                            className="inline-flex h-9 items-center rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-small font-medium text-emerald-800 hover:bg-emerald-100"
+                            className="inline-flex min-h-11 items-center rounded-control border border-emerald-200 bg-emerald-50 px-4 text-small font-medium text-emerald-800 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9"
                           >
                             {getLocalized(cat.name, lang)}
                           </Link>
@@ -266,7 +266,7 @@ export function SearchPage() {
                           <Link
                             key={b.id}
                             to={`/brand/${b.slug}`}
-                            className="inline-flex h-9 items-center rounded-full border border-border-strong bg-surface-muted px-3.5 text-small font-semibold uppercase text-ink hover:border-emerald-300"
+                            className="inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface-muted px-4 text-small font-semibold uppercase text-ink hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9"
                           >
                             {b.name}
                           </Link>

@@ -120,10 +120,10 @@ export function CategoryPage() {
           />
 
           <section className="relative overflow-hidden rounded-hero border border-border-subtle bg-surface bg-lumex-hero-soft p-6 shadow-1 sm:p-8">
-            <div className="space-y-2.5">
-              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
+            <div className="space-y-3">
+              <p className="text-overline uppercase text-emerald-800">
                 {t('nav.catalog')}
-              </span>
+              </p>
               <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
                 {categoryName}
               </h1>
@@ -138,12 +138,12 @@ export function CategoryPage() {
               <h2 className="text-overline uppercase text-ink-muted">
                 {t('categoryPage.subcategories')}
               </h2>
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-wrap gap-3">
                 {subcategories.map((sub) => (
                   <Link
                     key={sub.id}
                     to={`/category/${sub.slug}`}
-                    className="inline-flex items-center rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 hover:shadow-2"
+                    className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-all duration-150 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-10"
                   >
                     {getLocalized(sub.name, lang)}
                   </Link>

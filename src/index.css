@@ -12,9 +12,9 @@
   --breakpoint-xl: 1280px;
   --breakpoint-2xl: 1536px;
 
-  --font-heading: 'Manrope', 'Noto Sans Armenian', sans-serif;
-  --font-sans: 'Manrope', 'Noto Sans Armenian', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Noto Sans Armenian', monospace;
+  --font-heading: 'Manrope', 'Noto Sans Armenian', 'ManropeFallback', 'NotoArmenianFallback', sans-serif;
+  --font-sans: 'Manrope', 'Noto Sans Armenian', 'ManropeFallback', 'NotoArmenianFallback', sans-serif;
+  --font-mono: 'JetBrains Mono', 'JetBrainsMonoFallback', 'Noto Sans Armenian', monospace;
 
   /* Modern SaaS Sage Emerald Palette */
   --color-bg-page: var(--bg-page);
@@ -43,9 +43,13 @@
   --color-ink-subtle: var(--ink-subtle);
 
   --color-status-success: var(--status-success);
+  --color-status-success-soft: var(--status-success-soft);
   --color-status-warning: var(--status-warning);
+  --color-status-warning-soft: var(--status-warning-soft);
   --color-status-danger: var(--status-danger);
+  --color-status-danger-soft: var(--status-danger-soft);
   --color-status-info: var(--status-info);
+  --color-status-info-soft: var(--status-info-soft);
 
   --color-lumex-white: var(--surface);
   --color-lumex-sand: var(--surface-muted);
@@ -60,11 +64,11 @@
   --color-lumex-success: var(--status-success);
   --color-lumex-success-text: var(--emerald-800);
   --color-lumex-warning: var(--status-warning);
-  --color-lumex-warning-text: #8A530B;
+  --color-lumex-warning-text: var(--lumex-warning-text);
   --color-lumex-error: var(--status-danger);
-  --color-lumex-error-text: #A82828;
+  --color-lumex-error-text: var(--lumex-error-text);
   --color-lumex-info: var(--status-info);
-  --color-lumex-info-text: #1D4ED8;
+  --color-lumex-info-text: var(--lumex-info-text);
 
   /* Shadcn / Base UI semantic slots */
   --color-sidebar-ring: var(--sidebar-ring);
@@ -99,7 +103,8 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  /* Strict SaaS Radii: 12px / 20px / 28px / 9999px */
+  /* Strict SaaS Radii: 6px / 12px / 20px / 28px / 9999px */
+  --radius-checkbox: 6px;
   --radius-control: 12px;
   --radius-card: 20px;
   --radius-hero: 28px;
@@ -132,7 +137,7 @@
 
   --emerald-900: #0C4F35;
   --emerald-800: #126946;
-  --emerald-700: #178358;
+  --emerald-700: #126946;
   --emerald-600: #1F9D6B;
   --emerald-500: #2BB87E;
   --emerald-400: #4DBF8C;
@@ -142,13 +147,20 @@
   --emerald-50: #E8F6EF;
 
   --ink: #0E1512;
-  --ink-muted: #5B6762;
-  --ink-subtle: #8B9690;
+  --ink-muted: #4A5651;
+  --ink-subtle: #7A8781;
 
   --status-success: #1F9D6B;
+  --status-success-soft: #E8F6EF;
   --status-warning: #D98A1B;
-  --status-danger: #C93636;
+  --status-warning-soft: #FEF5E6;
+  --lumex-warning-text: #8A530B;
+  --status-danger: #991B1B;
+  --status-danger-soft: #FDECEC;
+  --lumex-error-text: #A82828;
   --status-info: #3B82F6;
+  --status-info-soft: #EFF6FF;
+  --lumex-info-text: #1D4ED8;
 
   --shadow-level-1: 0 1px 2px rgba(14, 21, 18, 0.05);
   --shadow-level-2: 0 6px 20px -6px rgba(14, 21, 18, 0.10);
@@ -191,6 +203,34 @@
   --sidebar-accent-foreground: var(--emerald-800);
   --sidebar-border: var(--border-subtle);
   --sidebar-ring: var(--emerald-600);
+}
+
+/* Size-adjusted system font fallbacks to avoid CLS when Cyrillic/Armenian webfonts swap */
+@font-face {
+  font-family: 'ManropeFallback';
+  src: local('Arial'), local('DejaVu Sans'), local('Liberation Sans');
+  size-adjust: 102%;
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'NotoArmenianFallback';
+  src: local('DejaVu Sans'), local('FreeSans'), local('Arial');
+  size-adjust: 98%;
+  ascent-override: 102%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrainsMonoFallback';
+  src: local('DejaVu Sans Mono'), local('Liberation Mono'), local('Courier New');
+  size-adjust: 96%;
+  ascent-override: 98%;
+  descent-override: 24%;
+  line-gap-override: 0%;
 }
 
 @keyframes lumex-shimmer {
@@ -337,18 +377,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lumex-saas-heading {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
-.lumex-hairline-surface {
-  background-color: var(--surface);
-  border: 1px solid var(--border-subtle);
-}
-
 .lumex-fallback-surface {
   background: radial-gradient(circle at 50% 35%, var(--surface) 0%, var(--surface-muted) 100%);
 }
@@ -363,14 +391,6 @@
   );
   background-size: 200% 100%;
   animation: lumex-shimmer 1.6s ease-in-out infinite;
-}
-
-.lumex-mask {
-  border-radius: 12px;
-}
-
-.lumex-mask-lg {
-  border-radius: 20px;
 }
 
 .lumex-no-scrollbar {
@@ -432,6 +452,7 @@
   summary:not([data-allow-compact]),
   select:not([data-allow-compact]) {
     min-height: 44px;
+    min-width: 44px;
   }
 }
 

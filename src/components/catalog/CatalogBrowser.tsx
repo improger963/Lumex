@@ -458,7 +458,7 @@ export function CatalogBrowser({
           <div className="flex-1 overflow-y-auto overscroll-contain p-5">
             {sidebarContent}
           </div>
-          <div className="safe-bottom-bar flex shrink-0 items-center gap-3 border-t border-border-subtle bg-surface px-5 pt-3.5">
+          <div className="safe-bottom-bar flex shrink-0 items-center gap-3 border-t border-border-subtle bg-surface px-5 pt-4">
             {activeFilterCount > 0 && (
               <Button
                 type="button"

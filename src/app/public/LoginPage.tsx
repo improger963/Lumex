@@ -157,7 +157,7 @@ export function LoginPage() {
                   </Label>
                   <Link
                     to="/forgot-password"
-                    className="text-caption font-medium text-emerald-700 underline-offset-4 transition-colors hover:underline"
+                    className="text-caption font-medium text-emerald-800 underline-offset-4 transition-colors hover:underline"
                   >
                     {t('auth.login.forgot')}
                   </Link>
@@ -199,7 +199,7 @@ export function LoginPage() {
                       ? `/register?next=${encodeURIComponent(nextPath)}`
                       : '/register'
                   }
-                  className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
+                  className="font-semibold text-emerald-800 underline-offset-4 hover:underline"
                 >
                   {t('nav.register')}
                 </Link>

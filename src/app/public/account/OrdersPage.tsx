@@ -133,11 +133,11 @@ export function OrdersPage() {
         </p>
       </div>
 
-      {/* Horizontal pill filter bar */}
+      {/* Horizontal filter tabs */}
       <div
         role="tablist"
         aria-label={t('account.orders.title')}
-        className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1"
+        className="lumex-no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
       >
         {FILTER_TABS.map((tab) => {
           const active = filter === tab.key;
@@ -150,7 +150,7 @@ export function OrdersPage() {
               aria-selected={active}
               onClick={() => handleFilterChange(tab.key)}
               className={cn(
-                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-small whitespace-nowrap transition-colors sm:min-h-9',
+                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-3 py-2 text-small whitespace-nowrap transition-colors sm:min-h-9',
                 active
                   ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -160,7 +160,7 @@ export function OrdersPage() {
               {!ordersQuery.isLoading && (
                 <span
                   className={cn(
-                    'rounded-full px-1.5 py-0.5 text-micro font-bold leading-none tabular-nums',
+                    'inline-flex h-5 min-w-5 items-center justify-center rounded-control px-1 text-micro font-bold leading-none tabular-nums',
                     active
                       ? 'bg-emerald-700 text-white'
                       : 'bg-surface-muted text-ink-muted',
@@ -221,7 +221,7 @@ export function OrdersPage() {
                   className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-shadow hover:shadow-2 sm:flex-row sm:items-center sm:justify-between sm:p-5"
                 >
                   <div className="flex min-w-0 items-center gap-4">
-                    <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                    <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                       {firstProduct?.images[0] ? (
                         <LumexImage
                           src={firstProduct.images[0]}
@@ -230,7 +230,9 @@ export function OrdersPage() {
                               ? getLocalized(firstItem.name, lang)
                               : order.id
                           }
-                          className="size-full object-cover"
+                          fit="contain"
+                          sizes="64px"
+                          className="size-full"
                         />
                       ) : (
                         <Package className="size-6 text-ink-muted" aria-hidden="true" strokeWidth={1.75} />
@@ -238,7 +240,7 @@ export function OrdersPage() {
                     </div>
 
                     <div className="min-w-0 space-y-1">
-                      <p className="font-mono text-base font-semibold text-ink tabular-nums">
+                      <p className="font-mono text-body font-semibold text-ink tabular-nums">
                         #{order.id}
                       </p>
                       <p className="text-caption text-ink-muted tabular-nums">
@@ -258,7 +260,7 @@ export function OrdersPage() {
 
                     <Link
                       to={`/account/orders/${order.id}`}
-                      className="inline-flex min-h-11 items-center gap-1 text-small font-semibold text-emerald-700 underline-offset-4 transition-colors hover:underline whitespace-nowrap sm:min-h-0"
+                      className="inline-flex min-h-11 items-center gap-1 text-small font-semibold text-emerald-800 underline-offset-4 transition-colors hover:underline whitespace-nowrap sm:min-h-0"
                     >
                       <span>{t('account.orders.view')}</span>
                       <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} />

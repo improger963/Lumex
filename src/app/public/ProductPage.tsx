@@ -610,7 +610,7 @@ export function ProductPage() {
                   {brand ? (
                     <Link
                       to={`/brand/${brand.slug}`}
-                      className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-caption font-semibold uppercase tracking-wide text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                      className="text-overline font-semibold uppercase tracking-wider text-emerald-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                     >
                       {brand.name}
                     </Link>
@@ -619,8 +619,8 @@ export function ProductPage() {
                   )}
 
                   {reviewCount > 0 && (
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1 text-caption text-ink-muted tabular-nums">
-                      <Star className="size-3.5 fill-status-warning text-status-warning" />
+                    <div className="inline-flex items-center gap-2 text-caption text-ink-muted tabular-nums">
+                      <Star className="size-3.5 fill-status-warning text-status-warning" aria-hidden="true" />
                       <span className="font-semibold text-ink">
                         {ratingAvg.toFixed(1)}
                       </span>
@@ -642,7 +642,7 @@ export function ProductPage() {
 
               <div
                 className={cn(
-                  'space-y-1.5 border-y border-border-subtle py-4 transition-colors duration-500 motion-reduce:transition-none',
+                  'space-y-2 border-y border-border-subtle py-4 transition-colors duration-500 motion-reduce:transition-none',
                   liveUpdated && 'rounded-control bg-emerald-50/60 px-3 -mx-3 ring-1 ring-emerald-500/40',
                 )}
               >
@@ -675,7 +675,7 @@ export function ProductPage() {
 
               {/* Product Variants Selector */}
               {product.variants && product.variants.length > 0 && (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   <p className="text-overline uppercase text-ink-muted">
                     {t('productExtra.variantLabel')}
                   </p>
@@ -689,7 +689,7 @@ export function ProductPage() {
                           type="button"
                           onClick={() => setSelectedVariantId(variant.id)}
                           className={cn(
-                            'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                            'inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9',
                             active
                               ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
                               : 'border-border-strong bg-surface text-ink hover:border-emerald-400',
@@ -707,13 +707,13 @@ export function ProductPage() {
               <div
                 className={cn(
                   'space-y-2 transition-colors duration-500 motion-reduce:transition-none',
-                  liveUpdated && 'rounded-control bg-emerald-50/45 px-2.5 py-1.5 -mx-2.5',
+                  liveUpdated && 'rounded-control bg-emerald-50/45 px-3 py-2 -mx-3',
                 )}
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <StockBadge stock={availableStock} />
                   {liveUpdated && (
-                    <span className="text-caption font-semibold text-emerald-700">
+                    <span className="text-caption font-semibold text-emerald-800">
                       {t('realtimeUi.updatedJustNow')}
                     </span>
                   )}
@@ -728,8 +728,8 @@ export function ProductPage() {
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
               {needsBackInStock ? (
                 <div className="space-y-3 rounded-card border border-border-subtle bg-surface-muted p-4">
-                  <div className="flex items-start gap-2.5">
-                    <Bell className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+                  <div className="flex items-start gap-3">
+                    <Bell className="mt-1 size-4 shrink-0 text-emerald-800" />
                     <div className="space-y-1">
                       <p className="text-small font-semibold text-ink">
                         {t('productExtra.notifyMeTitle')}
@@ -753,7 +753,7 @@ export function ProductPage() {
                           {t('comm.push.promptTitle')}
                         </p>
                         {pushPermission === 'granted' ? (
-                          <p className="text-caption font-medium text-emerald-700">
+                          <p className="text-caption font-medium text-emerald-800">
                             {t('comm.push.enabledBadge')}
                           </p>
                         ) : pushPermission === 'denied' ? (
@@ -862,7 +862,7 @@ export function ProductPage() {
                     variant="secondary"
                     onClick={() => setQuickOrderOpen(true)}
                   >
-                    <Zap className="size-4 text-emerald-700" aria-hidden="true" />
+                    <Zap className="size-4 text-emerald-800" aria-hidden="true" />
                     <span>{t('product.quickOrder')}</span>
                   </Button>
                 )}
@@ -901,7 +901,7 @@ export function ProductPage() {
               </div>
 
               {/* Ask about this product via messengers */}
-              <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3.5">
+              <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-4">
                 <MessengerLinks
                   context={{
                     type: 'product',
@@ -917,7 +917,7 @@ export function ProductPage() {
 
               {/* Key Specs Ledger */}
               {product.specs.length > 0 && (
-                <div className="space-y-2.5 border-t border-border-subtle pt-5">
+                <div className="space-y-3 border-t border-border-subtle pt-5">
                   <p className="text-overline uppercase text-ink-muted">
                     {t('product.keySpecs')}
                   </p>
@@ -925,7 +925,7 @@ export function ProductPage() {
                     {product.specs.slice(0, 3).map((spec, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between gap-4 py-2.5"
+                        className="flex items-center justify-between gap-4 py-3"
                       >
                         <dt className="text-ink-muted">
                           {getLocalized(spec.key, lang)}
@@ -990,10 +990,12 @@ export function ProductPage() {
                       )
                     }
                   />
-                  <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
+                  <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                     <LumexImage
                       src={rel.images[0] ?? ''}
                       alt={relName}
+                      fit="contain"
+                      sizes="48px"
                       className="size-full"
                     />
                   </div>
@@ -1016,7 +1018,7 @@ export function ProductPage() {
       {/* Product Details Tabs */}
       <section className="rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-8">
         <Tabs defaultValue="description" className="w-full min-w-0">
-          <TabsList className="h-auto w-full max-w-full flex-nowrap justify-start gap-1.5 overflow-x-auto rounded-full border border-border-subtle bg-surface-muted p-1.5 lumex-no-scrollbar sm:inline-flex sm:w-auto">
+          <TabsList className="h-auto w-full max-w-full flex-nowrap justify-start gap-2 overflow-x-auto rounded-control border border-border-subtle bg-surface-muted p-1 lumex-no-scrollbar sm:inline-flex sm:w-auto">
             <TabsTrigger value="description">
               {t('product.tabs.description')}
             </TabsTrigger>
@@ -1164,11 +1166,11 @@ export function ProductPage() {
                   <h3 className="font-heading text-h4 font-bold text-ink">
                     {t('productExtra.writeReview')}
                   </h3>
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <span className="text-caption font-medium text-ink-muted">
                       {t('productExtra.ratingLabel')}
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       {[1, 2, 3, 4, 5].map((star) => {
                         const selected = reviewForm.watch('rating') >= star;
                         return (
@@ -1177,7 +1179,7 @@ export function ProductPage() {
                             type="button"
                             onClick={() => reviewForm.setValue('rating', star)}
                             aria-label={`${star}`}
-                            className="p-1"
+                            className="inline-flex size-11 items-center justify-center rounded-control transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-9"
                           >
                             <Star
                               className={cn(
@@ -1272,7 +1274,7 @@ export function ProductPage() {
 
       {/* Sticky mobile bottom Add-to-Cart bar (stacks above MobileBottomNav on < md, sits at bottom on md) */}
       {!isOutOfStock && !keyboardOpen && (
-        <div className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom,0px))] z-30 flex items-center justify-between gap-2.5 border-t border-border-subtle bg-surface/95 px-4 py-2.5 shadow-2 backdrop-blur-md md:bottom-0 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom,0px))] z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-2 shadow-2 backdrop-blur-md md:bottom-0 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
           <div className="min-w-0">
             <Money amount={unitPrice} className="text-price font-extrabold text-ink" />
             {hasActiveDiscount && originalUnitPrice !== undefined && (

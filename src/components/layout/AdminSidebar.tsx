@@ -273,29 +273,20 @@ export function AdminSidebar({
               onClick={() => {
                 if (isMobile) onMobileOpenChange(false);
               }}
-              className="flex shrink-0 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex min-w-0 shrink-0 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <Logo size="sm" variant="dark" />
             </Link>
           )}
-          <div className="flex min-w-0 items-center gap-1.5">
-            {!isCompact && (
-              <Badge
-                variant="default"
-                title={roleLabel}
-                className="h-5 max-w-[92px] overflow-hidden px-2 text-micro font-bold uppercase tracking-wider"
-              >
-                <span className="truncate">{roleLabel}</span>
-              </Badge>
-            )}
+          <div className="flex shrink-0 items-center gap-2">
             {!isMobile && (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 onClick={() => setUserCollapsedPref(!collapsed)}
                 aria-label={isCompact ? t('admin.common.menu') : t('admin.common.close')}
-                className="text-ink-muted hover:bg-surface-muted hover:text-ink"
+                className="text-ink-muted hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:size-11"
               >
                 {isCompact ? (
                   <PanelLeftOpen className="size-4" />
@@ -325,7 +316,7 @@ export function AdminSidebar({
                 )}
               >
                 {!isCompact && (
-                  <p className="mb-1.5 px-3 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
+                  <p className="mb-2 px-3 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
                     {t(group.labelKey)}
                   </p>
                 )}
@@ -346,7 +337,7 @@ export function AdminSidebar({
                         }}
                         className={cn(
                           'relative flex items-center rounded-control py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
-                          isMobile && 'min-h-11 py-2.5',
+                          isMobile && 'min-h-11 py-3',
                           isCompact ? 'justify-center px-2' : 'gap-3 px-3',
                           active
                             ? 'text-emerald-800 font-semibold'
@@ -373,7 +364,7 @@ export function AdminSidebar({
                         )}
                         <Icon
                           className={cn(
-                            'relative z-10 size-[18px] shrink-0',
+                            'relative z-10 size-5 shrink-0',
                             active ? 'text-emerald-600' : 'text-ink-subtle',
                           )}
                           aria-hidden="true"
@@ -382,13 +373,13 @@ export function AdminSidebar({
                           <span className="relative z-10 flex-1 truncate">{label}</span>
                         )}
                         {!isCompact && getBadgeCount(item.badgeKey) > 0 && (
-                          <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 text-micro font-bold text-white tabular-nums">
+                          <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold leading-none text-white tabular-nums">
                             {getBadgeCount(item.badgeKey)}
                           </span>
                         )}
                         {isCompact && getBadgeCount(item.badgeKey) > 0 && (
                           <span
-                            className="absolute top-1.5 right-1.5 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
+                            className="absolute top-2 right-2 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
                             aria-hidden="true"
                           />
                         )}
@@ -416,16 +407,16 @@ export function AdminSidebar({
             className={cn(
               'flex items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink',
               isMobile && 'min-h-11',
-              isCompact ? 'justify-center px-2' : 'gap-2.5 px-3',
+              isCompact ? 'justify-center px-2' : 'gap-3 px-3',
             )}
           >
-            <Store className="size-[18px] shrink-0 text-ink-subtle" aria-hidden="true" />
+            <Store className="size-5 shrink-0 text-ink-subtle" aria-hidden="true" />
             {!isCompact && <span>{t('admin.backToStore')}</span>}
           </Link>
 
           {user && !isCompact && (
-            <div className="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted p-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted p-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-heading text-caption font-bold text-emerald-800">
                   {getInitials(user.name)}
                 </div>
@@ -439,12 +430,12 @@ export function AdminSidebar({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 onClick={() => void handleLogout()}
                 disabled={logoutMutation.isPending}
                 aria-label={t('auth.logout')}
                 title={t('auth.logout')}
-                className="shrink-0 text-ink-muted hover:bg-surface hover:text-ink"
+                className="shrink-0 text-ink-muted hover:bg-surface hover:text-ink [@media(pointer:coarse)]:size-11"
               >
                 <LogOut className="size-4" />
               </Button>
@@ -461,7 +452,7 @@ export function AdminSidebar({
                 disabled={logoutMutation.isPending}
                 aria-label={t('auth.logout')}
                 title={t('auth.logout')}
-                className="text-ink-muted hover:bg-surface-muted hover:text-ink"
+                className="text-ink-muted hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:size-11"
               >
                 <LogOut className="size-4" />
               </Button>
@@ -478,7 +469,7 @@ export function AdminSidebar({
         data-admin-chrome
         className={cn(
           'hidden shrink-0 flex-col border-r border-border-subtle bg-surface transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-dvh',
-          collapsed ? 'w-[76px]' : 'w-[256px]',
+          collapsed ? 'w-[76px]' : 'w-[268px]',
         )}
       >
         {renderSidebarContent(false)}

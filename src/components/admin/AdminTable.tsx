@@ -19,7 +19,7 @@ export function AdminTable<TData>({
   ...tableProps
 }: AdminTableProps<TData>) {
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 w-full space-y-4">
       <DataTable<TData> {...tableProps} />
       {pagination && <TablePagination {...pagination} />}
     </div>

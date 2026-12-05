@@ -3,14 +3,14 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
+import { StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -147,11 +147,11 @@ export function PromoRulesPage() {
         id: 'targetType',
         header: t('adminExtra.promoTargetType'),
         cell: ({ row }) => (
-          <Badge variant="secondary">
+          <StatusPill tone={row.original.targetType === 'category' ? 'emerald' : 'info'}>
             {row.original.targetType === 'category'
               ? t('adminExtra.promoTargetCategory')
               : t('adminExtra.promoTargetBrand')}
-          </Badge>
+          </StatusPill>
         ),
       },
       {
@@ -171,7 +171,7 @@ export function PromoRulesPage() {
         header: t('admin.discounts.columns.discount'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-sans font-semibold text-emerald-700 tabular-nums">
+          <span className="font-sans font-semibold text-emerald-800 tabular-nums">
             {row.original.discount.type === 'percent'
               ? `-${row.original.discount.value}%`
               : `-${formatAmd(row.original.discount.value)}`}
@@ -214,7 +214,7 @@ export function PromoRulesPage() {
             size="icon-sm"
             onClick={() => setDeleteTarget(row.original)}
             aria-label={t('admin.common.delete')}
-            className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+            className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
           >
             <Trash2 className="size-4" />
           </Button>
@@ -229,16 +229,15 @@ export function PromoRulesPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader
-        title={t('adminExtra.promoRulesTitle')}
-        actions={
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="size-4" />
-            <span>{t('adminExtra.promoRulesCreate')}</span>
-          </Button>
-        }
-      />
+    <AdminPage
+      title={t('adminExtra.promoRulesTitle')}
+      actions={
+        <Button size="sm" onClick={openCreate}>
+          <Plus className="size-4" />
+          <span>{t('adminExtra.promoRulesCreate')}</span>
+        </Button>
+      }
+    >
 
       <DataTable
         data={rulesQuery.data ?? []}
@@ -272,6 +271,7 @@ export function PromoRulesPage() {
                     type="button"
                     variant={targetType === typeOption ? 'default' : 'secondary'}
                     size="sm"
+                    className="min-h-11 sm:min-h-9"
                     onClick={() => {
                       setTargetType(typeOption);
                       setTargetId(
@@ -298,7 +298,7 @@ export function PromoRulesPage() {
                 id="promo-target-id"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
-                className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
                 {targetType === 'category'
                   ? (categoriesQuery.data ?? []).map((c) => (
@@ -325,7 +325,7 @@ export function PromoRulesPage() {
                   onChange={(e) =>
                     setDiscountType(e.target.value as 'percent' | 'fixed')
                   }
-                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   <option value="percent">{t('admin.coupons.types.percent')}</option>
                   <option value="fixed">{t('admin.coupons.types.fixed')}</option>
@@ -400,6 +400,6 @@ export function PromoRulesPage() {
         loading={deleteMutation.isPending}
         onConfirm={() => void handleDelete()}
       />
-    </div>
+    </AdminPage>
   );
 }

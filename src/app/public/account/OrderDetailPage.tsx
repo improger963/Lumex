@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { StatusBadge } from '../../../components/admin/StatusBadge';
+import { getPaymentStatusTone, StatusPill } from '../../../components/admin/StatusPill';
 import { Breadcrumbs } from '../../../components/common/Breadcrumbs';
 import { PromisedDates } from '../../../components/delivery/PromisedDates';
 import { LumexImage } from '../../../components/common/LumexImage';
@@ -253,7 +254,7 @@ export function OrderDetailPage() {
         />
         <Link
           to="/account/orders"
-          className="inline-flex items-center gap-1.5 text-small font-semibold text-emerald-700 underline-offset-4 transition-colors hover:underline"
+          className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-emerald-800 underline-offset-4 transition-colors hover:underline sm:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />
           <span>{t('account.order.backToOrders')}</span>
@@ -263,7 +264,7 @@ export function OrderDetailPage() {
       {/* Header + Timeline Card */}
       <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-1.5">
+          <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-3">
               <h1
                 ref={headingRef}
@@ -273,11 +274,9 @@ export function OrderDetailPage() {
                 {order.id}
               </h1>
               <StatusBadge status={order.status} dot />
-              <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-caption font-semibold ${paymentStatusCfg.colorClass}`}
-              >
+              <StatusPill tone={getPaymentStatusTone(order.paymentStatus)} dot>
                 {getLocalized(paymentStatusCfg.label, lang)}
-              </span>
+              </StatusPill>
             </div>
             <p className="text-caption text-ink-muted tabular-nums">
               {formattedDate}
@@ -285,9 +284,9 @@ export function OrderDetailPage() {
             {promisedLabel && (
               <p
                 data-testid="account-order-promised-delivery"
-                className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-small font-semibold text-ink"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small font-semibold text-ink"
               >
-                <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <Truck className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
                 <span>
                   {t('delivery.order.promisedTitle')}: {promisedLabel}
                 </span>
@@ -300,7 +299,7 @@ export function OrderDetailPage() {
             )}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button
               type="button"
               variant="default"
@@ -378,25 +377,27 @@ export function OrderDetailPage() {
             return (
               <div
                 key={`${item.productId}::${item.variantId ?? ''}`}
-                className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
+                className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
               >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                     {product?.images[0] ? (
                       <LumexImage
                         src={product.images[0]}
                         alt={itemName}
-                        className="size-full object-cover"
+                        fit="contain"
+                        sizes="56px"
+                        className="size-full"
                       />
                     ) : (
                       <Package className="size-5 text-ink-muted" aria-hidden="true" strokeWidth={1.75} />
                     )}
                   </div>
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 space-y-1">
                     {product ? (
                       <Link
                         to={`/product/${product.slug}`}
-                        className="line-clamp-1 text-small font-medium text-ink decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-700 hover:underline"
+                        className="line-clamp-1 text-small font-medium text-ink decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-800 hover:underline"
                       >
                         {itemName}
                       </Link>
@@ -436,7 +437,7 @@ export function OrderDetailPage() {
             </span>
           </div>
           {order.discount > 0 && (
-            <div className="flex justify-between text-emerald-700">
+            <div className="flex justify-between text-emerald-800">
               <span>
                 {t('checkout.summary.discount')}
                 {order.couponCode ? ` (${order.couponCode})` : ''}
@@ -514,12 +515,12 @@ export function OrderDetailPage() {
                 ? getLocalized(paymentMethodObj.label, lang)
                 : order.payment}
             </p>
-            <p className="text-caption">
-              {t('checkoutExtra.paymentStatusLabel')}:{' '}
-              <span className="font-medium text-ink">
+            <div className="flex items-center gap-2 pt-1 text-caption">
+              <span>{t('checkoutExtra.paymentStatusLabel')}:</span>
+              <StatusPill tone={getPaymentStatusTone(order.paymentStatus)} dot>
                 {getLocalized(paymentStatusCfg.label, lang)}
-              </span>
-            </p>
+              </StatusPill>
+            </div>
             {order.note && <p className="pt-1 text-caption">{order.note}</p>}
           </div>
         </div>

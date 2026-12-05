@@ -59,14 +59,15 @@ export function CatalogPage() {
             { label: t('catalog.title') },
           ]}
         />
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
-            LUMEX
-          </span>
-        </div>
+        <p className="text-overline uppercase text-emerald-800">
+          LUMEX
+        </p>
         <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
           {t('catalog.title')}
         </h1>
+        <p className="max-w-2xl text-lead text-ink-muted">
+          {t('catalog.seoDescription')}
+        </p>
       </div>
 
       <CatalogBrowser onSeoDataChange={handleSeoDataChange} />

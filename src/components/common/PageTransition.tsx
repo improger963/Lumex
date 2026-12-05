@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { pageTransition, useLumexVariants } from '../../lib/motion';
+import { cn } from '../../lib/utils';
 
 type PageTransitionProps = {
   children: ReactNode;
@@ -15,7 +16,7 @@ export function PageTransition({ children, className }: PageTransitionProps) {
       variants={variants}
       initial="hidden"
       animate="visible"
-      className={className}
+      className={cn('min-w-0 w-full', className)}
     >
       {children}
     </motion.div>

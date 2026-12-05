@@ -128,10 +128,10 @@ export function BrandPage() {
             ]}
           />
           <section className="rounded-hero border border-border-subtle bg-surface bg-lumex-hero-soft p-6 shadow-1 sm:p-8">
-            <div className="space-y-2.5">
-              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
+            <div className="space-y-3">
+              <p className="text-overline uppercase text-emerald-800">
                 {t('nav.brands')}
-              </span>
+              </p>
               <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
                 {t('brandPage.directoryTitle')}
               </h1>
@@ -156,11 +156,11 @@ export function BrandPage() {
                   to={`/brand/${item.slug}`}
                   className="group/brand flex h-24 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-5 shadow-1 transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
-                  <span className="font-heading text-sm font-bold tracking-[0.1em] uppercase text-ink">
+                  <span className="font-heading text-small font-bold tracking-[0.1em] uppercase text-ink">
                     {item.name}
                   </span>
                   <ArrowRight
-                    className="size-4 shrink-0 text-ink-muted transition-transform group-hover/brand:translate-x-0.5 group-hover/brand:text-emerald-700"
+                    className="size-4 shrink-0 text-ink-muted transition-transform group-hover/brand:translate-x-0.5 group-hover/brand:text-emerald-800"
                     aria-hidden="true"
                   />
                 </Link>
@@ -195,10 +195,10 @@ export function BrandPage() {
           />
 
           <section className="rounded-hero border border-border-subtle bg-surface bg-lumex-hero-soft p-6 shadow-1 sm:p-8">
-            <div className="space-y-2.5">
-              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-overline font-semibold uppercase text-emerald-800">
+            <div className="space-y-3">
+              <p className="text-overline uppercase text-emerald-800">
                 {t('nav.brands')}
-              </span>
+              </p>
               <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
                 {brand.name}
               </h1>

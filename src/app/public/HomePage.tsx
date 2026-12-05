@@ -93,15 +93,14 @@ export function HomePage() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 bg-lumex-emerald-glow"
             />
-            <div className="relative grid h-full min-h-[320px] grid-cols-1 items-stretch sm:min-h-[384px] sm:grid-cols-12 lg:min-h-[452px]">
+            <div className="relative grid h-full min-h-[320px] grid-cols-1 items-stretch sm:min-h-[384px] sm:grid-cols-12 lg:min-h-[440px]">
               <div className="relative z-10 flex flex-col justify-between gap-6 p-6 sm:col-span-7 sm:p-8 lg:p-12">
                 <div className="space-y-4">
-                  <p className="inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-caption font-semibold text-white">
-                    <span className="size-1.5 shrink-0 rounded-full bg-emerald-300" aria-hidden="true" />
+                  <p className="text-overline uppercase text-emerald-200">
                     {t('home.banner.eyebrow')}
                   </p>
 
-                  <h1 className="max-w-[20ch] font-heading text-[30px] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance text-white sm:text-[40px] lg:text-[52px]">
+                  <h1 className="max-w-[20ch] font-heading text-h1 text-balance text-white">
                     {t('home.banner.title')}
                   </h1>
 
@@ -110,7 +109,7 @@ export function HomePage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Link
                     to="/catalog"
                     className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-control bg-surface px-7 text-small font-bold text-emerald-900 shadow-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-800 sm:w-auto"
@@ -133,6 +132,7 @@ export function HomePage() {
                   alt={t('home.hero.imageAlt')}
                   width={720}
                   height={480}
+                  sizes="(max-width: 1024px) 42vw, 480px"
                   priority
                   className="h-full w-full"
                   imgClassName="h-full w-full object-cover"
@@ -161,43 +161,46 @@ export function HomePage() {
             ) : dealProduct ? (
               <Link
                 to={`/product/${dealProduct.slug}`}
-                className="group flex h-full flex-col justify-between gap-3 rounded-hero border border-border-subtle bg-surface p-4 shadow-1 transition-all duration-200 hover:-translate-y-1 hover:border-border-strong hover:shadow-3 sm:flex-row sm:items-center sm:gap-5 sm:p-5 lg:flex-col lg:items-stretch lg:gap-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="group flex h-full flex-col justify-between gap-4 rounded-hero border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-1 hover:border-border-strong hover:shadow-3 sm:flex-row sm:items-center lg:flex-col lg:items-stretch lg:gap-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <div className="flex items-center justify-between gap-2 sm:hidden lg:flex">
-                  <span className="font-sans text-micro font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                  <span className="font-sans text-overline text-emerald-800 uppercase">
                     {t('home.banner.dealTitle')}
                   </span>
                   {dealDiscountPct > 0 && (
-                    <span className="rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-micro font-bold text-white tabular-nums">
+                    <span className="rounded-full bg-status-danger px-2 py-1 font-sans text-micro font-bold leading-none text-white tabular-nums">
                       -{dealDiscountPct}%
                     </span>
                   )}
                 </div>
 
-                <div className="aspect-[16/10] max-h-44 w-full shrink-0 overflow-hidden rounded-card bg-surface-muted sm:aspect-[4/3] sm:w-44 lg:my-3 lg:aspect-[4/3] lg:max-h-none lg:w-full lg:flex-1">
+                <div className="aspect-[4/3] max-h-44 w-full shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-muted/40 sm:w-44 lg:my-4 lg:max-h-none lg:w-full lg:flex-1">
                   <LumexImage
                     src={dealProduct.images[0] ?? ''}
                     alt={getLocalized(dealProduct.name, lang)}
+                    fit="contain"
+                    priority
+                    sizes="(max-width: 1024px) 180px, 300px"
                     width={480}
-                    height={300}
+                    height={360}
                     className="h-full w-full"
-                    imgClassName="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    imgClassName="transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                 </div>
 
-                <div className="min-w-0 flex-1 space-y-2 lg:flex-none">
+                <div className="min-w-0 flex-1 space-y-2 border-t border-border-subtle pt-3 sm:border-t-0 sm:pt-0 lg:flex-none lg:border-t lg:pt-3">
                   <div className="hidden items-center justify-between gap-2 sm:flex lg:hidden">
-                    <span className="font-sans text-micro font-bold tracking-[0.14em] text-emerald-700 uppercase">
+                    <span className="font-sans text-overline text-emerald-800 uppercase">
                       {t('home.banner.dealTitle')}
                     </span>
                     {dealDiscountPct > 0 && (
-                      <span className="rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-micro font-bold text-white tabular-nums">
+                      <span className="rounded-full bg-status-danger px-2 py-1 font-sans text-micro font-bold leading-none text-white tabular-nums">
                         -{dealDiscountPct}%
                       </span>
                     )}
                   </div>
 
-                  <h2 className="line-clamp-2 font-heading text-h4 leading-snug font-bold text-ink transition-colors group-hover:text-emerald-700">
+                  <h2 className="line-clamp-2 font-heading text-h4 leading-snug font-bold text-ink transition-colors group-hover:text-emerald-800">
                     {getLocalized(dealProduct.name, lang)}
                   </h2>
 
@@ -206,7 +209,7 @@ export function HomePage() {
                       price={dealProduct.price}
                       originalPrice={dealProduct.originalPrice}
                     />
-                    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
+                    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-800 transition-colors group-hover:bg-emerald-700 group-hover:text-white">
                       <ArrowRight className="size-4" aria-hidden="true" />
                     </span>
                   </div>
@@ -217,13 +220,13 @@ export function HomePage() {
                 to="/catalog?discounted=true"
                 className="flex h-full flex-col justify-between rounded-hero border border-border-subtle bg-surface p-5 shadow-1 transition-all hover:border-border-strong hover:shadow-2"
               >
-                <span className="text-micro font-bold uppercase tracking-[0.14em] text-emerald-700">
+                <span className="text-overline uppercase text-emerald-800">
                   {t('home.banner.dealTitle')}
                 </span>
                 <p className="font-heading text-h4 font-bold text-ink">
                   {t('home.banner.cta')}
                 </p>
-                <span className="inline-flex items-center gap-1.5 text-small font-semibold text-emerald-700">
+                <span className="inline-flex items-center gap-2 text-small font-semibold text-emerald-800">
                   <span>{t('common.viewAll')}</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </span>

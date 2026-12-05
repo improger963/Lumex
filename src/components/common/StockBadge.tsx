@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
-import { StatusPill, type StatusPillTone } from '../admin/StatusPill';
+import { getStockStatusTone, StatusPill } from '../admin/StatusPill';
 
 type StockBadgeProps = {
   stock: number;
@@ -10,8 +10,7 @@ type StockBadgeProps = {
 export function StockBadge({ stock, className }: StockBadgeProps) {
   const { t } = useTranslation();
 
-  const tone: StatusPillTone =
-    stock <= 0 ? 'neutral' : stock <= 3 ? 'warning' : 'emerald';
+  const tone = getStockStatusTone(stock);
 
   const label =
     stock <= 0

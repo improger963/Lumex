@@ -190,7 +190,7 @@ export function FloatingContactWidget({
           ref={dockRef}
           data-testid="floating-contact-dock"
           style={{ bottom: `calc(${bottomPx}px + env(safe-area-inset-bottom, 0px))` }}
-          className="no-print fixed right-4 z-40 flex flex-col items-end gap-2.5"
+          className="no-print fixed right-4 z-40 flex flex-col items-end gap-2"
         >
           {menuOpen && (
             <div
@@ -207,7 +207,7 @@ export function FloatingContactWidget({
                   onClick={(e) =>
                     handleChannelClick(e, ch.id, ch.rawValue, ch.displayValue)
                   }
-                  className="inline-flex min-h-11 items-center gap-2.5 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-2 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-2 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50"
                 >
                   <ChannelMiniIcon id={ch.id} />
                   <span>{t(`comm.messengers.${ch.id}`)}</span>
@@ -219,7 +219,7 @@ export function FloatingContactWidget({
                   href={formatTelHref(rawPhone)}
                   data-testid="floating-messenger-phone"
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex min-h-11 items-center gap-2.5 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-2 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-2 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50"
                 >
                   <Phone className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
                   <span className="tabular-nums">
@@ -275,7 +275,7 @@ export function FloatingContactWidget({
               {unreadChat > 0 && (
                 <span
                   data-testid="floating-chat-unread-badge"
-                  className="inline-flex min-w-5 items-center justify-center rounded-full bg-obsidian-900 px-1.5 py-0.5 text-micro font-bold text-white tabular-nums"
+                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-obsidian-900 px-1 text-micro font-bold text-white tabular-nums"
                 >
                   {unreadChat}
                 </span>

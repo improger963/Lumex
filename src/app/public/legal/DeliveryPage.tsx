@@ -103,7 +103,7 @@ export function DeliveryPage() {
                   <tbody className="divide-y divide-border-subtle">
                     {regions.map((region) => (
                       <tr key={region.id} className="hover:bg-surface-muted/60">
-                        <td className="px-4 py-2.5 font-medium text-ink">
+                        <td className="px-4 py-3 font-medium text-ink">
                           {getLocalized(region.name, lang)}
                         </td>
                         <td className="px-4 py-2.5 text-ink-muted">
@@ -129,7 +129,7 @@ export function DeliveryPage() {
             </div>
           </section>
 
-          <section className="space-y-2.5 rounded-card border border-border-subtle bg-surface-muted/70 p-5">
+          <section className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/70 p-5">
             <div className="flex items-center gap-2 font-heading text-h4 text-ink">
               <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
               <h2>{t('legal.delivery.pickupTitle')}</h2>

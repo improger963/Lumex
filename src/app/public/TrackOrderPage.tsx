@@ -12,7 +12,7 @@ import { usePageSeo } from '../../lib/seo';
 import type { Locale, OrderStatus, PaymentStatus } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { StatusBadge } from '../../components/admin/StatusBadge';
-import { StatusPill } from '../../components/admin/StatusPill';
+import { StatusPill, getPaymentStatusTone } from '../../components/admin/StatusPill';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -235,7 +235,7 @@ export function TrackOrderPage() {
             <div
               data-testid="track-order-promised-delivery"
               className={cn(
-                'inline-flex max-w-full flex-col items-center gap-0.5 rounded-control border px-3.5 py-1.5 text-center text-small font-semibold',
+                'inline-flex max-w-full flex-col items-center gap-1 rounded-control border px-4 py-2 text-center text-small font-semibold',
                 order.promisedAdjustedAt
                   ? 'border-status-warning/40 bg-status-warning/10 text-lumex-warning-text'
                   : 'border-emerald-200 bg-emerald-50 text-emerald-800',
@@ -274,7 +274,7 @@ export function TrackOrderPage() {
               </p>
               <p className="text-ink-muted">{order.shipping.city}, {order.shipping.address}</p>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <p className="font-semibold text-ink">{t('checkout.paymentMethodLabel')}</p>
               <p className="text-ink-muted">
                 {paymentMethodMeta
@@ -282,12 +282,12 @@ export function TrackOrderPage() {
                   : order.payment}
               </p>
               {paymentStatusMeta && (
-                <p className="text-caption text-ink-muted">
-                  {t('checkoutExtra.paymentStatusLabel')}:{' '}
-                  <span className="font-medium text-ink">
+                <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
+                  <span>{t('checkoutExtra.paymentStatusLabel')}:</span>
+                  <StatusPill tone={getPaymentStatusTone(order.paymentStatus)}>
                     {getLocalized(paymentStatusMeta.label, lang)}
-                  </span>
-                </p>
+                  </StatusPill>
+                </div>
               )}
             </div>
           </div>

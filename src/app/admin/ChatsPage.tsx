@@ -11,10 +11,10 @@ import {
   Send,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
+import { getChatStatusTone, StatusPill } from '../../components/admin/StatusPill';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -240,12 +240,10 @@ export function ChatsPage() {
   );
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader
-        title={t('comm.chatsAdmin.title')}
-        subtitle={t('comm.chatsAdmin.subtitle')}
-      />
-
+    <AdminPage
+      title={t('comm.chatsAdmin.title')}
+      subtitle={t('comm.chatsAdmin.subtitle')}
+    >
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Conversation list */}
         <Card
@@ -254,7 +252,7 @@ export function ChatsPage() {
             selectedConversation ? 'hidden lg:flex' : 'flex',
           )}
         >
-          <div className="space-y-3 border-b border-border-subtle p-3.5">
+          <div className="space-y-3 border-b border-border-subtle p-4">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
               <Input
@@ -265,14 +263,14 @@ export function ChatsPage() {
               />
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               {(['all', 'open', 'closed'] as const).map((status) => (
                 <button
                   key={status}
                   type="button"
                   onClick={() => setStatusFilter(status)}
                   className={cn(
-                    'flex-1 rounded-full px-3 py-1.5 text-caption font-semibold transition-colors',
+                    'flex min-h-10 [@media(pointer:coarse)]:min-h-11 flex-1 items-center justify-center rounded-full px-3 py-2 text-caption font-semibold transition-colors',
                     statusFilter === status
                       ? 'bg-emerald-600 text-white'
                       : 'bg-surface-muted text-ink-muted hover:text-ink',
@@ -318,7 +316,7 @@ export function ChatsPage() {
                     data-testid={`admin-chat-item-${conv.id}`}
                     onClick={() => setSelectedId(conv.id)}
                     className={cn(
-                      'flex w-full flex-col gap-1.5 p-3.5 text-left transition-colors hover:bg-surface-muted/60',
+                      'flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-surface-muted/60',
                       active && 'bg-emerald-50/70',
                     )}
                   >
@@ -326,21 +324,17 @@ export function ChatsPage() {
                       <span className="truncate font-semibold text-ink">
                         {conv.visitorName}
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         {conv.unreadByAdmin > 0 && (
-                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-micro font-bold text-white tabular-nums">
+                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-2 py-1 text-micro font-bold text-white tabular-nums">
                             {conv.unreadByAdmin}
                           </span>
                         )}
-                        <Badge
-                          variant={
-                            conv.status === 'open' ? 'default' : 'secondary'
-                          }
-                        >
+                        <StatusPill tone={getChatStatusTone(conv.status)} dot>
                           {conv.status === 'open'
                             ? t('comm.chatsAdmin.statusOpen')
                             : t('comm.chatsAdmin.statusClosed')}
-                        </Badge>
+                        </StatusPill>
                       </div>
                     </div>
                     <p className="truncate font-mono text-micro text-ink-muted">
@@ -382,14 +376,14 @@ export function ChatsPage() {
             <>
               {/* Thread header */}
               <div className="flex flex-col gap-3 border-b border-border-subtle p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-3">
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => setSelectedId('')}
                     aria-label={t('comm.chatsAdmin.backToList')}
-                    className="size-10 shrink-0 lg:hidden"
+                    className="size-11 shrink-0 lg:hidden"
                   >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                   </Button>
@@ -398,17 +392,11 @@ export function ChatsPage() {
                       <p className="truncate font-heading text-h4 text-ink">
                         {selectedConversation.visitorName}
                       </p>
-                      <Badge
-                        variant={
-                          selectedConversation.status === 'open'
-                            ? 'default'
-                            : 'secondary'
-                        }
-                      >
+                      <StatusPill tone={getChatStatusTone(selectedConversation.status)} dot>
                         {selectedConversation.status === 'open'
                           ? t('comm.chatsAdmin.statusOpen')
                           : t('comm.chatsAdmin.statusClosed')}
-                      </Badge>
+                      </StatusPill>
                     </div>
                     <p className="truncate font-mono text-caption text-ink-muted">
                       {selectedConversation.visitorContact}
@@ -421,7 +409,7 @@ export function ChatsPage() {
                     aria-label={t('comm.chatsAdmin.assignTo')}
                     value={selectedConversation.assignedManagerId ?? ''}
                     onChange={(e) => void handleAssignManager(e.target.value)}
-                    className="h-9 rounded-control border border-border-strong bg-surface px-2.5 text-caption text-ink"
+                    className="h-11 sm:h-9 rounded-control border border-border-strong bg-surface px-3 text-base sm:text-caption text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                   >
                     <option value="">{t('comm.chatsAdmin.unassigned')}</option>
                     {staff.map((member) => (
@@ -457,7 +445,7 @@ export function ChatsPage() {
               {/* Messages */}
               <div
                 data-testid="admin-chat-messages"
-                className="min-h-[280px] max-h-[380px] flex-1 space-y-3 overflow-y-auto bg-bg-page/60 p-4"
+                className="min-h-[280px] max-h-[55dvh] lg:max-h-[420px] flex-1 space-y-3 overflow-y-auto bg-bg-page/60 p-4"
               >
                 {messages.map((msg) => {
                   const isStaff = msg.senderRole === 'admin';
@@ -474,7 +462,7 @@ export function ChatsPage() {
                     >
                       <div
                         className={cn(
-                          'max-w-[80%] rounded-card px-3.5 py-2.5 text-small shadow-1',
+                          'max-w-[80%] rounded-card px-4 py-3 text-small shadow-1',
                           isStaff
                             ? 'bg-emerald-600 text-white'
                             : msg.senderRole === 'system'
@@ -486,7 +474,7 @@ export function ChatsPage() {
                           {msg.text}
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 px-1 text-micro text-ink-muted tabular-nums">
+                      <span className="inline-flex items-center gap-2 px-1 text-micro text-ink-muted tabular-nums">
                         <span>
                           {msg.senderRole === 'system'
                             ? t('comm.chatsAdmin.systemLabel')
@@ -496,7 +484,7 @@ export function ChatsPage() {
                         {showRead && (
                           <span
                             data-testid="admin-chat-read-receipt"
-                            className="inline-flex items-center gap-0.5 font-medium text-emerald-700"
+                            className="inline-flex items-center gap-1 font-medium text-emerald-700"
                           >
                             <CheckCheck className="size-3" aria-hidden="true" />
                             <span>{t('comm.chat.readStatus')}</span>
@@ -511,7 +499,7 @@ export function ChatsPage() {
                   <div key={pm.localId} data-message-status={pm.status} className="flex flex-col items-end gap-1">
                     <div
                       className={cn(
-                        'max-w-[80%] rounded-card px-3.5 py-2.5 text-small shadow-1',
+                        'max-w-[80%] rounded-card px-4 py-3 text-small shadow-1',
                         pm.status === 'failed'
                           ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
                           : 'bg-emerald-600/80 text-white',
@@ -554,7 +542,7 @@ export function ChatsPage() {
               {/* Reply Box */}
               <form
                 onSubmit={(e) => void handleSendReply(e)}
-                className="flex items-end gap-2 border-t border-border-subtle p-3.5"
+                className="flex items-end gap-2 border-t border-border-subtle p-4"
               >
                 <Textarea
                   rows={2}
@@ -585,7 +573,7 @@ export function ChatsPage() {
               </form>
 
               {/* Internal Notes */}
-              <div className="space-y-2 border-t border-border-subtle bg-surface-muted/40 p-3.5">
+              <div className="space-y-2 border-t border-border-subtle bg-surface-muted/40 p-4">
                 <p className="text-caption font-semibold text-ink-muted">
                   {t('comm.chatsAdmin.internalNotes')}
                 </p>
@@ -613,6 +601,6 @@ export function ChatsPage() {
           )}
         </Card>
       </div>
-    </div>
+    </AdminPage>
   );
 }

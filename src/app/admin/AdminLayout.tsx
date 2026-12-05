@@ -186,7 +186,7 @@ export function AdminLayout() {
               <Menu className="size-5" />
             </Button>
             <div className="min-w-0">
-              <p className="truncate font-heading text-base font-bold tracking-[-0.02em] text-ink sm:text-h4">
+              <p className="truncate font-heading text-body font-bold tracking-[-0.02em] text-ink sm:text-h4">
                 {getPageTitle(location.pathname)}
               </p>
               {breadcrumbs.length > 0 && (
@@ -195,7 +195,7 @@ export function AdminLayout() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Button
               type="button"
               variant="secondary"
@@ -227,7 +227,7 @@ export function AdminLayout() {
               {lowStockCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 size-2 rounded-full bg-status-warning ring-2 ring-surface"
+                  className="absolute top-2 right-2 size-2 rounded-full bg-status-warning ring-2 ring-surface"
                 />
               )}
             </Button>
@@ -235,7 +235,7 @@ export function AdminLayout() {
             <div
               data-testid="admin-realtime-status"
               title={`${realtimeMode === 'websocket' ? t('admin.realtime.modeWs') : t('admin.realtime.modeBroadcast')}: ${t(`admin.realtime.${realtimeStatus}`)}`}
-              className="hidden items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted/80 px-2.5 py-1 text-micro font-medium text-ink-muted sm:inline-flex"
+              className="hidden items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-1 text-micro font-medium text-ink-muted sm:inline-flex"
             >
               <span
                 aria-hidden="true"
@@ -317,10 +317,10 @@ export function AdminLayout() {
             ].map((item) => (
               <div
                 key={item.keys}
-                className="flex items-center justify-between gap-3 py-2.5"
+                className="flex items-center justify-between gap-3 py-3"
               >
                 <span className="text-ink-muted">{item.label}</span>
-                <kbd className="rounded-control border border-border-strong bg-surface-muted px-2 py-0.5 font-mono text-caption font-semibold text-ink">
+                <kbd className="rounded-control border border-border-strong bg-surface-muted px-2 py-1 font-mono text-caption font-semibold text-ink">
                   {item.keys}
                 </kbd>
               </div>

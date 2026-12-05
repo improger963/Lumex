@@ -1,39 +1,79 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import * as esbuild from 'esbuild';
 
 /**
  * LUMEX repo-hygiene guard (release gate).
  *
  * Static source scan enforcing the project's non-negotiable rules. Exits with a
- * non-zero code and a precise report on the first violation category that fails,
- * so it can be wired into CI via `npm run check:guards`.
- *
- * Guards:
- *  1. hardcoded-hex   — colours must come from design tokens, not literal hex.
- *  2. raw-img         — images must go through <LumexImage />, never a raw <img>.
- *  3. viewport-100vh  — use 100dvh (mobile safe), never 100vh.
- *  4. palette-default — no stock Tailwind gray/slate/zinc/neutral/stone utilities.
- *  5. branding        — no legacy "ProGorcik" / "PG-" outside the seed migration path.
- *  6. suppression     — no @ts-ignore / @ts-expect-error / eslint-disable.
- *  7. explicit-any    — no `: any` / `as any` / `<any>`.
- *  8. raw-html        — no dangerouslySetInnerHTML (XSS surface).
- *
- * i18n key integrity is covered separately by src/lib/__tests__/i18nKeys.test.ts.
+ * non-zero code and a precise report whenever any violation is found.
  */
 
 const SRC_ROOT = path.resolve(import.meta.dirname, '..', 'src');
+const JSON_MODE = process.argv.includes('--json');
 
-/** Files permitted to contain literal hex (token definitions + centralised chart theme mirrors). */
-const HEX_ALLOWLIST = [path.join('lib', 'chartTheme.ts'), 'index.css'];
+/** Files permitted to contain literal hex/rgb (token definitions + chart theme + documented SVG assets). */
+const COLOR_ALLOWLIST = [
+  path.join('lib', 'chartTheme.ts'),
+  'index.css',
+  path.join('components', 'layout', 'Logo.tsx'),
+];
 /** Files permitted to reference the legacy PG- SKU (seed migration + its tests). */
 const BRANDING_ALLOWLIST = [path.join('services', 'seed.ts')];
+
+const ALLOWED_ROUNDED = new Set([
+  'rounded-checkbox',
+  'rounded-control',
+  'rounded-card',
+  'rounded-hero',
+  'rounded-full',
+  'rounded-none',
+  'rounded-inherit',
+  'rounded-t-control',
+  'rounded-b-control',
+  'rounded-l-control',
+  'rounded-r-control',
+  'rounded-t-card',
+  'rounded-b-card',
+  'rounded-l-card',
+  'rounded-r-card',
+  'rounded-t-hero',
+  'rounded-b-hero',
+  'rounded-l-hero',
+  'rounded-r-hero',
+]);
+
+const ALLOWED_SHADOW = new Set([
+  'shadow-1',
+  'shadow-2',
+  'shadow-3',
+  'shadow-none',
+  'shadow-edge',
+  'shadow-soft',
+  'shadow-card',
+  'shadow-hover',
+  'shadow-float',
+]);
 
 const RULES = [
   {
     id: 'hardcoded-hex',
     pattern: /#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b/,
-    allow: (rel) => HEX_ALLOWLIST.some((a) => rel.endsWith(a)),
+    allow: (rel) => COLOR_ALLOWLIST.some((a) => rel.endsWith(a)),
     message: 'Hardcoded hex colour — use a design token from DESIGN_SYSTEM.md.',
+  },
+  {
+    id: 'hardcoded-rgb-hsl',
+    pattern: /\b(?:rgba?|hsla?)\s*\(/i,
+    allow: (rel) => COLOR_ALLOWLIST.some((a) => rel.endsWith(a)),
+    message: 'Hardcoded rgb/hsl colour — use a design token from DESIGN_SYSTEM.md.',
+  },
+  {
+    id: 'arbitrary-color',
+    pattern: /\b(?:bg|text|border|ring|fill|stroke|from|to|via|outline|decoration|shadow)-\[(?:#|rgb|hsl|oklch|var\(--(?!(?:shadow|radius|lumex|emerald|ink|bg|surface|border|status|obsidian)))/i,
+    allow: (rel) => COLOR_ALLOWLIST.some((a) => rel.endsWith(a)),
+    message: 'Arbitrary color utility — use a semantic LUMEX token.',
   },
   {
     id: 'raw-img',
@@ -52,6 +92,18 @@ const RULES = [
     pattern: /\b(?:bg|text|border|from|to|via|ring|fill|stroke|divide|outline|decoration|shadow)-(?:gray|slate|zinc|neutral|stone)-\d/,
     allow: () => false,
     message: 'Stock Tailwind palette class — use a LUMEX colour token.',
+  },
+  {
+    id: 'inline-style-color',
+    pattern: /style=\{\{[^}]*\b(?:color|backgroundColor|background|borderColor|fill|stroke)\s*:/i,
+    allow: (rel) => COLOR_ALLOWLIST.some((a) => rel.endsWith(a)),
+    message: 'Inline style color — use CSS tokens / Tailwind utility classes.',
+  },
+  {
+    id: 'important-override',
+    pattern: /!important/,
+    allow: (rel) => rel === 'index.css',
+    message: '`!important` override — resolve via clean specificity or variants.',
   },
   {
     id: 'branding',
@@ -93,6 +145,23 @@ function collectFiles(dir, acc = []) {
   return acc;
 }
 
+function isTokenScanTarget(rel) {
+  return (
+    (rel.startsWith(`app${path.sep}`) || rel.startsWith(`components${path.sep}`)) &&
+    !/\.test\.tsx?$/.test(rel)
+  );
+}
+
+function extractStringLiterals(line) {
+  const literals = [];
+  const re = /(['"`])((?:\\.|(?!\1).)*)\1/g;
+  let m;
+  while ((m = re.exec(line)) !== null) {
+    literals.push(m[2]);
+  }
+  return literals;
+}
+
 function scan() {
   const files = collectFiles(SRC_ROOT);
   const violations = [];
@@ -102,11 +171,70 @@ function scan() {
     for (const rule of RULES) {
       if (rule.allow(rel)) continue;
       lines.forEach((text, i) => {
-        // Ignore single-line comments so documented exceptions don't trip guards.
         const trimmed = text.trim();
         if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
         if (rule.pattern.test(text)) {
-          violations.push({ rule: rule.id, message: rule.message, file: rel, line: i + 1, text: trimmed.slice(0, 120) });
+          violations.push({
+            rule: rule.id,
+            message: rule.message,
+            file: rel,
+            line: i + 1,
+            text: trimmed.slice(0, 120),
+          });
+        }
+      });
+    }
+
+    if (isTokenScanTarget(rel)) {
+      lines.forEach((text, i) => {
+        const trimmed = text.trim();
+        if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+        const literals = extractStringLiterals(text);
+        if (literals.length === 0) return;
+
+        for (const str of literals) {
+          // Tailwind !important modifier like `!px-4` or `hover:!bg-...`
+          if (/(?:^|\s)(?:[a-z0-9-]+:)*![a-z][a-z0-9-]*/.test(str)) {
+            violations.push({
+              rule: 'important-override',
+              message: 'Tailwind `!` important modifier — resolve via clean specificity or variants.',
+              file: rel,
+              line: i + 1,
+              text: trimmed.slice(0, 120),
+            });
+          }
+
+          if (str.includes('var(--')) continue;
+
+          const tokens = str.split(/\s+/);
+          for (const rawTok of tokens) {
+            const tok = rawTok.replace(/^(?:[a-z0-9-\[\]]+:)+/, '');
+            if (/^rounded(?:-[a-z0-9\[\]_-]+)*$/.test(tok)) {
+              if (!ALLOWED_ROUNDED.has(tok)) {
+                violations.push({
+                  rule: 'stray-rounded',
+                  message: `Stray radius "${tok}" — use rounded-control/card/hero/full/none.`,
+                  file: rel,
+                  line: i + 1,
+                  text: trimmed.slice(0, 120),
+                });
+              }
+            }
+            if (/^shadow(?:-[a-z0-9\[\]_-]+)*$/.test(tok)) {
+              if (
+                !ALLOWED_SHADOW.has(tok) &&
+                !/^shadow-(?:emerald|status|ink|obsidian|border|lumex)/.test(tok)
+              ) {
+                violations.push({
+                  rule: 'stray-shadow',
+                  message: `Stray shadow "${tok}" — use shadow-1, shadow-2, shadow-3, or shadow-none.`,
+                  file: rel,
+                  line: i + 1,
+                  text: trimmed.slice(0, 120),
+                });
+              }
+            }
+          }
         }
       });
     }
@@ -114,15 +242,142 @@ function scan() {
   return violations;
 }
 
+function flatten(tree, prefix = '', acc = new Set()) {
+  if (!tree || typeof tree !== 'object') return acc;
+  for (const [k, v] of Object.entries(tree)) {
+    const full = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      flatten(v, full, acc);
+    } else {
+      acc.add(full);
+    }
+  }
+  return acc;
+}
+
+function checkI18nParityAndKeys(violations) {
+  const i18nPath = path.join(SRC_ROOT, 'lib', 'i18n.ts');
+  const compiled = esbuild.buildSync({
+    entryPoints: [i18nPath],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    write: false,
+    logLevel: 'silent',
+  });
+  const mod = { exports: {} };
+  const fn = new vm.Script(compiled.outputFiles[0].text, { filename: 'i18n.cjs' });
+  const sandbox = {
+    module: mod,
+    exports: mod.exports,
+    require: (id) => {
+      if (id === 'i18next') {
+        return {
+          default: {
+            use: () => ({ init: () => Promise.resolve() }),
+            init: () => Promise.resolve(),
+          },
+          use: () => ({ init: () => Promise.resolve() }),
+          init: () => Promise.resolve(),
+        };
+      }
+      if (id === 'react-i18next') {
+        return { initReactI18next: { type: '3rdParty', init: () => {} } };
+      }
+      return {};
+    },
+    window: undefined,
+    localStorage: undefined,
+    console,
+    process,
+  };
+  fn.runInNewContext(sandbox);
+  const resources = mod.exports.resources || sandbox.module.exports.resources;
+  if (!resources?.hy?.translation || !resources?.ru?.translation) {
+    violations.push({
+      rule: 'i18n-load',
+      message: 'Failed to load hy/ru translation dictionaries from src/lib/i18n.ts.',
+      file: 'lib/i18n.ts',
+      line: 1,
+      text: '',
+    });
+    return;
+  }
+
+  const hyKeys = flatten(resources.hy.translation);
+  const ruKeys = flatten(resources.ru.translation);
+  for (const k of hyKeys) {
+    if (!ruKeys.has(k)) {
+      violations.push({
+        rule: 'i18n-missing-key',
+        message: `Key "${k}" exists in hy but is missing in ru.`,
+        file: 'lib/i18n.ts',
+        line: 1,
+        text: k,
+      });
+    }
+  }
+  for (const k of ruKeys) {
+    if (!hyKeys.has(k)) {
+      violations.push({
+        rule: 'i18n-missing-key',
+        message: `Key "${k}" exists in ru but is missing in hy.`,
+        file: 'lib/i18n.ts',
+        line: 1,
+        text: k,
+      });
+    }
+  }
+
+  const files = collectFiles(SRC_ROOT).filter(
+    (f) =>
+      /\.(ts|tsx)$/.test(f) &&
+      !f.endsWith('.test.ts') &&
+      !f.endsWith('.test.tsx') &&
+      !f.endsWith(path.join('lib', 'i18n.ts')) &&
+      !f.endsWith(path.join('lib', 'legalContent.ts')),
+  );
+  const T_CALL = /(?:\bi18n\.t|\bt)\(\s*(['"])([A-Za-z0-9_.\-]+)\1/g;
+  for (const file of files) {
+    const rel = path.relative(SRC_ROOT, file);
+    const content = fs.readFileSync(file, 'utf8');
+    T_CALL.lastIndex = 0;
+    let m;
+    while ((m = T_CALL.exec(content)) !== null) {
+      const key = m[2];
+      if (!hyKeys.has(key) || !ruKeys.has(key)) {
+        violations.push({
+          rule: 'i18n-missing-key',
+          message: `Missing translation key "${key}" in hy or ru.`,
+          file: rel,
+          line: content.slice(0, m.index).split(/\r?\n/).length,
+          text: m[0],
+        });
+      }
+    }
+  }
+}
+
 const violations = scan();
+checkI18nParityAndKeys(violations);
+
+if (JSON_MODE) {
+  const byRule = {};
+  for (const v of violations) {
+    byRule[v.rule] = (byRule[v.rule] || 0) + 1;
+  }
+  console.log(JSON.stringify({ total: violations.length, byRule, violations }, null, 2));
+  process.exit(violations.length > 0 ? 1 : 0);
+}
 
 if (violations.length > 0) {
   console.error(`\ncheck:guards FAILED — ${violations.length} violation(s):\n`);
   for (const v of violations) {
     console.error(`  [${v.rule}] src/${v.file}:${v.line} — ${v.message}`);
-    console.error(`      ${v.text}\n`);
+    if (v.text) console.error(`      ${v.text}\n`);
   }
   process.exit(1);
 }
 
-console.log(`check:guards PASS — ${RULES.length} hygiene rules clean across src/.`);
+console.log(`check:guards PASS — ${RULES.length + 3} hygiene & token rules clean across src/.`);
+

@@ -176,7 +176,7 @@ export function Pagination({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 rounded-card border border-border-subtle bg-surface px-5 py-3.5 text-small shadow-1 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-3 rounded-card border border-border-subtle bg-surface px-5 py-3 text-small shadow-1 sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >
@@ -188,7 +188,7 @@ export function Pagination({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="h-10 sm:h-9 rounded-control border border-border-strong bg-surface px-2.5 font-sans text-caption font-medium tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="h-10 sm:h-9 rounded-control border border-border-strong bg-surface px-3 font-sans text-caption font-medium tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>

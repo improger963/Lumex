@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
@@ -170,15 +170,16 @@ export function BrandsPage() {
           const b = row.original;
           return (
             <div className="flex items-center gap-3">
-              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-emerald-50 font-sans text-small font-bold text-emerald-700">
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1 font-sans text-small font-bold text-emerald-700">
                 {b.logo ? (
                   <LumexImage
                     src={b.logo}
                     alt={b.name}
                     width={96}
                     height={96}
-                    className="size-full bg-surface"
-                    imgClassName="object-contain p-1"
+                    fit="contain"
+                    sizes="48px"
+                    className="size-full"
                   />
                 ) : (
                   b.name.slice(0, 2).toUpperCase()
@@ -222,6 +223,7 @@ export function BrandsPage() {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                className="[@media(pointer:coarse)]:size-11"
                 onClick={() => openEdit(b)}
                 aria-label={t('admin.common.edit')}
               >
@@ -233,7 +235,7 @@ export function BrandsPage() {
                 size="icon-sm"
                 onClick={() => setDeleteTarget(b)}
                 aria-label={t('admin.common.delete')}
-                className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -255,25 +257,23 @@ export function BrandsPage() {
   const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader
-        title={t('admin.brands.title')}
-        subtitle={t('admin.brands.subtitle')}
-        actions={
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="size-4" />
-            <span>{t('admin.brands.add')}</span>
-          </Button>
-        }
-      />
-
+    <AdminPage
+      title={t('admin.brands.title')}
+      subtitle={t('admin.brands.subtitle')}
+      actions={
+        <Button size="sm" onClick={openCreate}>
+          <Plus className="size-4" />
+          <span>{t('admin.brands.add')}</span>
+        </Button>
+      }
+    >
       <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('admin.brands.searchPlaceholder')}
-          className="h-10 bg-surface pl-10"
+          className="h-11 sm:h-10 bg-surface pl-9"
         />
       </div>
 
@@ -361,14 +361,15 @@ export function BrandsPage() {
                   </Button>
                 </div>
                 {logoVal && (
-                  <div className="flex size-16 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface-muted p-1.5">
+                  <div className="flex size-16 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-2">
                     <LumexImage
                       src={logoVal}
                       alt="Brand logo preview"
                       width={128}
                       height={128}
-                      className="size-full bg-transparent"
-                      imgClassName="object-contain"
+                      fit="contain"
+                      sizes="64px"
+                      className="size-full"
                     />
                   </div>
                 )}
@@ -424,6 +425,6 @@ export function BrandsPage() {
         loading={deleteMutation.isPending}
         onConfirm={() => void handleConfirmDelete()}
       />
-    </div>
+    </AdminPage>
   );
 }

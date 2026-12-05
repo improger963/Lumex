@@ -60,78 +60,84 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
 
   return (
     <div className="space-y-3">
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {specs.map((spec, idx) => (
           <div
             key={idx}
-            className="grid grid-cols-1 gap-2.5 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
+            className="grid grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
           >
             <div className="space-y-1 sm:col-span-3">
-              <Label className="text-caption text-ink-muted">
+              <Label htmlFor={`spec-${idx}-key-hy`} className="text-caption text-ink-muted">
                 {t('admin.products.form.specKeyHy')}
               </Label>
               <Input
+                id={`spec-${idx}-key-hy`}
                 value={spec.key.hy}
                 onChange={(e) => handleFieldChange(idx, 'key', 'hy', e.target.value)}
                 placeholder="Հզորություն"
-                className="h-9"
+                className="h-10 sm:h-9"
               />
             </div>
             <div className="space-y-1 sm:col-span-3">
-              <Label className="text-caption text-ink-muted">
+              <Label htmlFor={`spec-${idx}-key-ru`} className="text-caption text-ink-muted">
                 {t('admin.products.form.specKeyRu')}
               </Label>
               <Input
+                id={`spec-${idx}-key-ru`}
                 value={spec.key.ru}
                 onChange={(e) => handleFieldChange(idx, 'key', 'ru', e.target.value)}
                 placeholder="Мощность"
-                className="h-9"
+                className="h-10 sm:h-9"
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label className="text-caption text-ink-muted">
+              <Label htmlFor={`spec-${idx}-val-hy`} className="text-caption text-ink-muted">
                 {t('admin.products.form.specValHy')}
               </Label>
               <Input
+                id={`spec-${idx}-val-hy`}
                 value={spec.value.hy}
                 onChange={(e) => handleFieldChange(idx, 'value', 'hy', e.target.value)}
                 placeholder="1200 Վտ"
-                className="h-9"
+                className="h-10 sm:h-9"
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label className="text-caption text-ink-muted">
+              <Label htmlFor={`spec-${idx}-val-ru`} className="text-caption text-ink-muted">
                 {t('admin.products.form.specValRu')}
               </Label>
               <Input
+                id={`spec-${idx}-val-ru`}
                 value={spec.value.ru}
                 onChange={(e) => handleFieldChange(idx, 'value', 'ru', e.target.value)}
                 placeholder="1200 Вт"
-                className="h-9"
+                className="h-10 sm:h-9"
               />
             </div>
-            <div className="flex items-center justify-end gap-0.5 sm:col-span-2">
+            <div className="flex items-center justify-end gap-1 sm:col-span-2">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
+                className="[@media(pointer:coarse)]:size-11"
                 onClick={() => handleMove(idx, -1)}
                 disabled={idx === 0}
                 aria-label={t('admin.products.form.moveUp')}
                 title={t('admin.products.form.moveUp')}
               >
-                <ArrowUp className="size-3.5" />
+                <ArrowUp className="size-4" />
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
+                className="[@media(pointer:coarse)]:size-11"
                 onClick={() => handleMove(idx, 1)}
                 disabled={idx === specs.length - 1}
                 aria-label={t('admin.products.form.moveDown')}
                 title={t('admin.products.form.moveDown')}
               >
-                <ArrowDown className="size-3.5" />
+                <ArrowDown className="size-4" />
               </Button>
               <Button
                 type="button"
@@ -140,9 +146,9 @@ export function SpecEditor({ specs, onChange, error }: SpecEditorProps) {
                 onClick={() => handleRemove(idx)}
                 disabled={specs.length <= 1}
                 aria-label={t('admin.common.delete')}
-                className="text-lumex-error-text hover:bg-status-danger/10"
+                className="text-lumex-error-text hover:bg-status-danger/10 [@media(pointer:coarse)]:size-11"
               >
-                <Trash2 className="size-3.5" />
+                <Trash2 className="size-4" />
               </Button>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import defaultOgHeroImg from '../assets/images/hero_lumex_tools_1796067151938.jpg';
+import defaultOgHeroImg from '../assets/images/hero_lumex_tools_1200.webp';
 
 export type RobotsDirective = 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
 

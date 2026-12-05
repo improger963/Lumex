@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../../lib/utils';
+import type { OrderStatus, PaymentStatus } from '../../services/types';
 import { Badge } from '../ui/badge';
 
 export type StatusPillTone =
@@ -20,9 +21,9 @@ type StatusPillProps = Omit<ComponentProps<typeof Badge>, 'variant' | 'children'
 const TONE_CLASSES: Record<StatusPillTone, string> = {
   emerald: 'border-emerald-100 bg-emerald-50 text-emerald-800',
   success: 'border-emerald-100 bg-emerald-100 text-emerald-800',
-  warning: 'border-status-warning/25 bg-status-warning/15 text-lumex-warning-text',
-  danger: 'border-status-danger/25 bg-status-danger/10 text-lumex-error-text',
-  info: 'border-status-info/25 bg-status-info/10 text-lumex-info-text',
+  warning: 'border-status-warning/25 bg-status-warning-soft text-lumex-warning-text',
+  danger: 'border-status-danger/25 bg-status-danger-soft text-lumex-error-text',
+  info: 'border-status-info/25 bg-status-info-soft text-lumex-info-text',
   neutral: 'border-border-subtle bg-surface-muted text-ink-muted',
 };
 
@@ -35,6 +36,52 @@ const DOT_CLASSES: Record<StatusPillTone, string> = {
   neutral: 'bg-ink-subtle',
 };
 
+export const ORDER_STATUS_TONES: Record<OrderStatus, StatusPillTone> = {
+  new: 'emerald',
+  confirmed: 'info',
+  packed: 'warning',
+  shipped: 'warning',
+  delivered: 'success',
+  cancelled: 'danger',
+  returned: 'neutral',
+};
+
+export const PAYMENT_STATUS_TONES: Record<PaymentStatus, StatusPillTone> = {
+  unpaid: 'warning',
+  paid: 'success',
+  refunded: 'neutral',
+};
+
+export function getPaymentStatusTone(status?: PaymentStatus): StatusPillTone {
+  return PAYMENT_STATUS_TONES[status ?? 'unpaid'] ?? 'neutral';
+}
+
+export function getStockStatusTone(stock: number): StatusPillTone {
+  if (stock <= 0) return 'neutral';
+  if (stock <= 3) return 'warning';
+  return 'emerald';
+}
+
+export function getDeliveryModeTone(mode: string | undefined, maxDays: number): StatusPillTone {
+  if (mode === 'discontinued') return 'neutral';
+  if (mode === 'on_order' || mode === 'out_of_stock') return 'warning';
+  if (maxDays <= 1) return 'emerald';
+  if (maxDays <= 3) return 'info';
+  return 'neutral';
+}
+
+export function getReviewStatusTone(status?: string): StatusPillTone {
+  if (status === 'approved' || status === 'published') return 'success';
+  if (status === 'rejected' || status === 'hidden') return 'danger';
+  return 'warning';
+}
+
+export function getChatStatusTone(status?: string): StatusPillTone {
+  if (status === 'closed' || status === 'resolved') return 'neutral';
+  if (status === 'waiting' || status === 'pending' || status === 'waiting_admin') return 'warning';
+  return 'emerald';
+}
+
 export function StatusPill({
   tone = 'neutral',
   dot = false,
@@ -46,7 +93,7 @@ export function StatusPill({
     <Badge
       variant="outline"
       className={cn(
-        'gap-1.5 rounded-full border text-caption font-semibold whitespace-nowrap',
+        'gap-2 rounded-full border text-caption font-semibold whitespace-nowrap',
         TONE_CLASSES[tone],
         className,
       )}
@@ -62,4 +109,3 @@ export function StatusPill({
     </Badge>
   );
 }
-

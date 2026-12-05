@@ -39,6 +39,7 @@ import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
+import { StatusPill, getDeliveryModeTone } from '../../components/admin/StatusPill';
 import { StockBadge } from '../../components/common/StockBadge';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Badge } from '../../components/ui/badge';
@@ -797,7 +798,7 @@ export function ProductsListPage() {
                 })();
               }}
               title={t('admin.products.fields.internalCode')}
-              className="group inline-flex items-center gap-1 rounded-control px-2 py-0.5 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-emerald-700"
+              className="group inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded-control px-2 py-1 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-emerald-800"
             >
               <span>{code}</span>
               <Copy className="size-3 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" />
@@ -813,17 +814,19 @@ export function ProductsListPage() {
           const p = row.original;
           return (
             <div className="flex min-w-[220px] items-center gap-3">
-              <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+              <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                 <LumexImage
                   src={p.images[0] ?? ''}
                   alt={getLocalized(p.name, lang)}
-                  className="size-full object-cover"
+                  fit="contain"
+                  sizes="40px"
+                  className="size-full"
                 />
               </div>
               <div className="min-w-0">
                 <Link
                   to={`/admin/products/${p.id}/edit`}
-                  className="line-clamp-2 max-w-[240px] font-medium text-ink transition-colors hover:text-emerald-700"
+                  className="line-clamp-2 max-w-[240px] font-medium text-ink transition-colors hover:text-emerald-800"
                 >
                   {getLocalized(p.name, lang)}
                 </Link>
@@ -900,19 +903,21 @@ export function ProductsListPage() {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('adminExtra.inlineSave')}
                   onClick={() => void handleSaveInlineEdit(p)}
                 >
-                  <Check className="size-3.5 text-status-success" />
+                  <Check className="size-4 text-status-success" />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('admin.common.cancel')}
                   onClick={() => setEditingCell(null)}
                 >
-                  <X className="size-3.5 text-ink-muted" />
+                  <X className="size-4 text-ink-muted" />
                 </Button>
               </div>
             );
@@ -935,6 +940,7 @@ export function ProductsListPage() {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                className="[@media(pointer:coarse)]:size-11"
                 aria-label={t('adminExtra.inlinePriceLabel')}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -945,7 +951,7 @@ export function ProductsListPage() {
                   });
                 }}
               >
-                <Pencil className="size-3 text-ink-muted" />
+                <Pencil className="size-4 text-ink-muted" />
               </Button>
             </div>
           );
@@ -1006,25 +1012,27 @@ export function ProductsListPage() {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('adminExtra.inlineSave')}
                   onClick={() => void handleSaveInlineEdit(p)}
                 >
-                  <Check className="size-3.5 text-status-success" />
+                  <Check className="size-4 text-status-success" />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('admin.common.cancel')}
                   onClick={() => setEditingCell(null)}
                 >
-                  <X className="size-3.5 text-ink-muted" />
+                  <X className="size-4 text-ink-muted" />
                 </Button>
               </div>
             );
           }
           return (
-            <div className="flex flex-col items-center gap-0.5">
+            <div className="flex flex-col items-center gap-1">
               <div className="flex items-center gap-1">
                 <span className="font-sans text-caption font-semibold tabular-nums">
                   {p.stock}
@@ -1033,6 +1041,7 @@ export function ProductsListPage() {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('adminExtra.inlineStockLabel')}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1043,7 +1052,7 @@ export function ProductsListPage() {
                     });
                   }}
                 >
-                  <Pencil className="size-3 text-ink-muted" />
+                  <Pencil className="size-4 text-ink-muted" />
                 </Button>
               </div>
               <StockBadge stock={p.stock} />
@@ -1067,15 +1076,13 @@ export function ProductsListPage() {
                 : availability === 'out_of_stock'
                   ? t('delivery.admin.availabilityOutOfStock')
                   : t('delivery.admin.availabilityDiscontinued');
-          const variant =
-            availability === 'in_stock'
-              ? 'success'
-              : availability === 'on_order'
-                ? 'warning'
-                : 'secondary';
+          const tone = getDeliveryModeTone(
+            availability,
+            p.leadTimeDays?.max ?? (availability === 'in_stock' ? 1 : 5),
+          );
           return (
-            <div className="flex flex-col items-center gap-0.5">
-              <Badge variant={variant}>{availabilityLabel}</Badge>
+            <div className="flex flex-col items-center gap-1">
+              <StatusPill tone={tone}>{availabilityLabel}</StatusPill>
               {p.leadTimeDays && availability !== 'in_stock' && (
                 <span className="font-sans text-caption text-ink-muted tabular-nums">
                   {p.leadTimeDays.min}–{p.leadTimeDays.max}{' '}
@@ -1107,9 +1114,9 @@ export function ProductsListPage() {
                 onCheckedChange={() => void handleToggle(p)}
                 aria-label={t('admin.products.columns.status')}
               />
-              <Badge variant={p.active ? 'success' : 'secondary'}>
+              <StatusPill tone={p.active ? 'success' : 'neutral'} dot>
                 {p.active ? t('admin.common.active') : t('admin.common.inactive')}
-              </Badge>
+              </StatusPill>
             </div>
           );
         },
@@ -1126,6 +1133,7 @@ export function ProductsListPage() {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                className="[@media(pointer:coarse)]:size-11"
                 onClick={() => navigate(`/admin/products/${p.id}/edit`)}
                 aria-label={t('admin.common.edit')}
               >
@@ -1138,6 +1146,7 @@ export function ProductsListPage() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      className="[@media(pointer:coarse)]:size-11"
                       aria-label={t('admin.common.more')}
                     />
                   }
@@ -1294,13 +1303,13 @@ export function ProductsListPage() {
           onReset={resetFilters}
           search={
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t('admin.products.searchPlaceholder')}
                 data-testid="admin-products-search"
-                className="h-10 pl-10"
+                className="h-11 sm:h-10 pl-9"
               />
             </div>
           }
@@ -1310,7 +1319,7 @@ export function ProductsListPage() {
                 value={categoryId}
                 onChange={(e) => updateParam('categoryId', e.target.value)}
                 aria-label={t('admin.products.filters.category')}
-                className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
                 <option value="">{t('admin.products.filters.category')}</option>
                 {(categoriesQuery.data ?? []).map((c) => (
@@ -1324,7 +1333,7 @@ export function ProductsListPage() {
                 value={brandId}
                 onChange={(e) => updateParam('brandId', e.target.value)}
                 aria-label={t('admin.products.filters.brand')}
-                className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
                 <option value="">{t('admin.products.filters.brand')}</option>
                 {(brandsQuery.data ?? []).map((b) => (
@@ -1338,7 +1347,7 @@ export function ProductsListPage() {
                 value={statusParam}
                 onChange={(e) => updateParam('status', e.target.value)}
                 aria-label={t('admin.products.filters.status')}
-                className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
                 <option value="all">
                   {t('admin.products.filters.status')}: {t('admin.common.all')}
@@ -1351,7 +1360,7 @@ export function ProductsListPage() {
                 value={stockParam}
                 onChange={(e) => updateParam('stock', e.target.value)}
                 aria-label={t('admin.products.filters.stock')}
-                className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
               >
                 <option value="all">{t('admin.products.filters.stockAll')}</option>
                 <option value="low">{t('admin.products.filters.stockLow')}</option>
@@ -1372,14 +1381,14 @@ export function ProductsListPage() {
         />
 
         {presets.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="text-caption font-semibold text-ink-muted">
               {t('admin.perfection.savedPresets')}:
             </span>
             {presets.map((preset) => (
               <div
                 key={preset.id}
-                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-caption text-ink shadow-1"
+                className="inline-flex min-h-8 [@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded-full border border-border-subtle bg-surface px-3 py-1 text-caption text-ink shadow-1"
               >
                 <button
                   type="button"
@@ -1395,7 +1404,7 @@ export function ProductsListPage() {
                       next.set('stock', preset.stock);
                     setSearchParams(next);
                   }}
-                  className="font-medium hover:text-emerald-700"
+                  className="font-medium hover:text-emerald-800"
                 >
                   {preset.name}
                 </button>
@@ -1404,7 +1413,7 @@ export function ProductsListPage() {
                   onClick={() =>
                     setPresets((prev) => prev.filter((p) => p.id !== preset.id))
                   }
-                  className="text-ink-muted hover:text-status-danger"
+                  className="flex size-6 [@media(pointer:coarse)]:size-9 items-center justify-center rounded-full text-ink-muted hover:text-status-danger"
                   aria-label="Delete preset"
                 >
                   <X className="size-3" />
@@ -1432,9 +1441,9 @@ export function ProductsListPage() {
             const hasDiscount =
               typeof prod.originalPrice === 'number' && prod.originalPrice > prod.price;
             return (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-3">
                     {onToggleSelect && (
                       <Checkbox
                         checked={isSelected}
@@ -1442,17 +1451,19 @@ export function ProductsListPage() {
                         aria-label={getLocalized(prod.name, lang)}
                       />
                     )}
-                    <div className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                    <div className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                       <LumexImage
                         src={prod.images[0] ?? ''}
                         alt={getLocalized(prod.name, lang)}
-                        className="size-full object-cover"
+                        fit="contain"
+                        sizes="44px"
+                        className="size-full"
                       />
                     </div>
                     <div className="min-w-0">
                       <Link
                         to={`/admin/products/${prod.id}/edit`}
-                        className="font-medium text-ink hover:text-emerald-700"
+                        className="font-medium text-ink hover:text-emerald-800"
                       >
                         <p className="line-clamp-1">{getLocalized(prod.name, lang)}</p>
                       </Link>
@@ -1468,6 +1479,7 @@ export function ProductsListPage() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      className="[@media(pointer:coarse)]:size-11"
                       onClick={() => navigate(`/admin/products/${prod.id}/edit`)}
                       aria-label={t('admin.common.edit')}
                     >
@@ -1552,9 +1564,9 @@ export function ProductsListPage() {
         {selectedIds.length > 0 && (
           <div
             aria-live="polite"
-            className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 rounded-card border border-border-strong bg-surface/95 px-4 py-3 text-ink shadow-3 backdrop-blur-md lg:left-[268px]"
+            className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface/95 px-4 py-3 text-ink shadow-3 backdrop-blur-md lg:left-[268px]"
           >
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-700">
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800">
               {t('admin.common.selected', { count: selectedIds.length })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -1784,7 +1796,7 @@ export function ProductsListPage() {
                   id="bulk-category-select"
                   value={bulkCategoryId}
                   onChange={(e) => setBulkCategoryId(e.target.value)}
-                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   {(categoriesQuery.data ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1826,7 +1838,7 @@ export function ProductsListPage() {
                   id="bulk-brand-select"
                   value={bulkBrandId}
                   onChange={(e) => setBulkBrandId(e.target.value)}
-                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   {(brandsQuery.data ?? []).map((b) => (
                     <option key={b.id} value={b.id}>
@@ -1871,7 +1883,7 @@ export function ProductsListPage() {
                   onChange={(e) =>
                     setBulkAvailability(e.target.value as ProductAvailabilityType | '')
                   }
-                  className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                 >
                   <option value="">{t('delivery.admin.bulkUnchanged')}</option>
                   <option value="in_stock">
@@ -1956,7 +1968,7 @@ export function ProductsListPage() {
                         e.target.value as 'percent' | 'fixed' | 'none',
                       )
                     }
-                    className="h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                   >
                     <option value="percent">{t('discount.percent')}</option>
                     <option value="fixed">{t('discount.fixed')}</option>
@@ -2007,7 +2019,7 @@ export function ProductsListPage() {
                 {t('adminExtra.csvImportHint')}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-small font-medium text-ink transition-colors hover:border-emerald-600">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600">
                   <Upload className="size-4 text-emerald-700" />
                   <span>{t('adminExtra.csvImportPaste')}</span>
                   <input
@@ -2023,7 +2035,7 @@ export function ProductsListPage() {
                   size="sm"
                   onClick={handleDownloadSampleCsv}
                 >
-                  <Download className="size-3.5" />
+                  <Download className="size-4" />
                   <span>{t('adminExtra.csvDownloadSample')}</span>
                 </Button>
               </div>
@@ -2046,7 +2058,7 @@ export function ProductsListPage() {
               )}
 
               {csvValidationResult && (
-                <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-3.5 text-small">
+                <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-4 text-small">
                   <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
                     <span className="text-emerald-800">
                       {t('admin.perfection.csvValidCount', {
@@ -2063,7 +2075,7 @@ export function ProductsListPage() {
                   </div>
 
                   {csvValidationResult.errors.length > 0 && (
-                    <div className="max-h-40 overflow-y-auto space-y-1.5 pt-1 font-mono text-caption">
+                    <div className="max-h-40 overflow-y-auto space-y-2 pt-1 font-mono text-caption">
                       {csvValidationResult.errors.map((err, idx) => (
                         <div key={idx} className="flex items-center justify-between rounded-control bg-surface p-2 text-status-danger">
                           <span>

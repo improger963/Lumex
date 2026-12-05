@@ -6,6 +6,7 @@ import { StatusBadge } from '../../components/admin/StatusBadge';
 import { StatusPill } from '../../components/admin/StatusPill';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { Pagination } from '../../components/common/Pagination';
@@ -97,7 +98,7 @@ export function StyleguidePage() {
         />
 
         <div className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-5 sm:flex-row sm:items-end">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
               {t('styleguide.title')}
             </h1>
@@ -109,12 +110,10 @@ export function StyleguidePage() {
         </div>
 
         {/* 1. Buttons & Status Pills */}
-        <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+        <Card>
           <CardHeader>
-            <CardTitle className="font-heading text-h3 text-ink">
-              {t('styleguide.actionsTitle')}
-            </CardTitle>
-            <CardDescription className="text-ink-muted">
+            <CardTitle>{t('styleguide.actionsTitle')}</CardTitle>
+            <CardDescription>
               Button variants, sizes, disabled/loading states & StatusPill tones
             </CardDescription>
           </CardHeader>
@@ -169,11 +168,9 @@ export function StyleguidePage() {
         </Card>
 
         {/* 2. Forms & Controls */}
-        <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+        <Card>
           <CardHeader>
-            <CardTitle className="font-heading text-h3 text-ink">
-              {t('styleguide.formsTitle')}
-            </CardTitle>
+            <CardTitle>{t('styleguide.formsTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="space-y-4">
@@ -210,7 +207,7 @@ export function StyleguidePage() {
                 </Select>
               </div>
 
-              <div className="flex items-center justify-between rounded-control border border-border-subtle p-3">
+              <div className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle p-3">
                 <Label htmlFor="sg-checkbox" className="cursor-pointer">
                   {t('catalog.filters.inStockOnly')}
                 </Label>
@@ -221,7 +218,7 @@ export function StyleguidePage() {
                 />
               </div>
 
-              <div className="flex items-center justify-between rounded-control border border-border-subtle p-3">
+              <div className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle p-3">
                 <Label htmlFor="sg-switch" className="cursor-pointer">
                   {t('catalog.filterDiscounted')}
                 </Label>
@@ -233,11 +230,11 @@ export function StyleguidePage() {
               </div>
 
               <RadioGroup value={radioVal} onValueChange={setRadioVal} className="space-y-2">
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-border-subtle p-3 text-small">
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-border-subtle p-3 text-small">
                   <RadioGroupItem value="opt-1" />
                   <span>{t('checkout.payment.cash')}</span>
                 </label>
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-border-subtle p-3 text-small">
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-border-subtle p-3 text-small">
                   <RadioGroupItem value="opt-2" />
                   <span>{t('checkout.payment.transfer')}</span>
                 </label>
@@ -247,11 +244,9 @@ export function StyleguidePage() {
         </Card>
 
         {/* 3. Tabs, Table & Feedback */}
-        <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+        <Card>
           <CardHeader>
-            <CardTitle className="font-heading text-h3 text-ink">
-              {t('styleguide.feedbackTitle')}
-            </CardTitle>
+            <CardTitle>{t('styleguide.feedbackTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <Tabs defaultValue="table">
@@ -259,6 +254,7 @@ export function StyleguidePage() {
                 <TabsTrigger value="table">Table</TabsTrigger>
                 <TabsTrigger value="skeleton">Skeleton</TabsTrigger>
                 <TabsTrigger value="empty">EmptyState</TabsTrigger>
+                <TabsTrigger value="error">ErrorState</TabsTrigger>
               </TabsList>
 
               <TabsContent value="table" className="pt-4">
@@ -306,6 +302,10 @@ export function StyleguidePage() {
                   }
                 />
               </TabsContent>
+
+              <TabsContent value="error" className="pt-4">
+                <ErrorState onRetry={() => toast.info(t('common.retry'))} />
+              </TabsContent>
             </Tabs>
 
             <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle pt-4">
@@ -350,11 +350,9 @@ export function StyleguidePage() {
         </Card>
 
         {/* 4. Commerce Components & Stepper */}
-        <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+        <Card>
           <CardHeader>
-            <CardTitle className="font-heading text-h3 text-ink">
-              {t('styleguide.commerceTitle')}
-            </CardTitle>
+            <CardTitle>{t('styleguide.commerceTitle')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex flex-wrap items-center gap-6">

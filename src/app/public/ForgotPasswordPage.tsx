@@ -80,7 +80,7 @@ export function ForgotPasswordPage() {
             {submitted ? (
               <Alert className="border-emerald-200 bg-emerald-50 text-ink">
                 <CheckCircle2
-                  className="size-4 text-emerald-700"
+                  className="size-4 text-emerald-800"
                   aria-hidden="true"
                 />
                 <AlertDescription className="text-small text-ink">
@@ -125,7 +125,7 @@ export function ForgotPasswordPage() {
             <div className="pt-2 text-center">
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 text-small font-medium text-emerald-700 underline-offset-4 transition-colors hover:underline"
+                className="inline-flex min-h-11 items-center gap-2 text-small font-medium text-emerald-800 underline-offset-4 transition-colors hover:underline sm:min-h-9"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 <span>{t('auth.forgot.backToLogin')}</span>

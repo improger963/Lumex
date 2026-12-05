@@ -132,7 +132,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
             label={t('account.addresses.label')}
             error={errors.label?.message ? t(errors.label.message) : undefined}
           >
-            <div className="flex flex-wrap gap-1.5 pb-1">
+            <div className="flex flex-wrap gap-2 pb-1">
               {labelPresets.map((preset) => (
                 <button
                   key={preset}
@@ -141,7 +141,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
                     setValue('label', preset, { shouldValidate: true })
                   }
                   className={cn(
-                    'min-h-10 rounded-full border px-3 py-1 text-caption font-medium transition-colors sm:min-h-8',
+                    'min-h-11 rounded-control border px-3 py-1 text-caption font-medium transition-colors sm:min-h-9',
                     currentLabel === preset
                       ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-800'
                       : 'border-border-subtle bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -197,7 +197,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
               <select
                 id="addr-region"
                 {...register('region')}
-                className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small text-ink outline-none transition-colors focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+                className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink outline-none transition-colors focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/30 sm:h-10 sm:text-small"
               >
                 {regions.map((reg) => (
                   <option key={reg.id} value={reg.id}>
@@ -232,7 +232,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
             />
           </FieldWrapper>
 
-          <div className="flex items-center gap-2.5 pt-1">
+          <div className="flex items-center gap-3 pt-1">
             <Controller
               control={control}
               name="isDefault"
@@ -389,7 +389,7 @@ export function AddressesPage() {
                 key={addr.id}
                 className="flex flex-col justify-between space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5"
               >
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />

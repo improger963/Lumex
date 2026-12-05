@@ -44,9 +44,13 @@ const config: Config = {
         },
         status: {
           success: 'var(--status-success)',
+          'success-soft': 'var(--status-success-soft)',
           warning: 'var(--status-warning)',
+          'warning-soft': 'var(--status-warning-soft)',
           danger: 'var(--status-danger)',
+          'danger-soft': 'var(--status-danger-soft)',
           info: 'var(--status-info)',
+          'info-soft': 'var(--status-info-soft)',
         },
         lumex: {
           white: 'var(--surface)',
@@ -62,16 +66,16 @@ const config: Config = {
           success: 'var(--status-success)',
           'success-text': 'var(--emerald-800)',
           warning: 'var(--status-warning)',
-          'warning-text': '#8A530B',
+          'warning-text': 'var(--lumex-warning-text)',
           error: 'var(--status-danger)',
-          'error-text': '#A82828',
+          'error-text': 'var(--lumex-error-text)',
           info: 'var(--status-info)',
-          'info-text': '#1D4ED8',
+          'info-text': 'var(--lumex-info-text)',
         },
       },
       fontFamily: {
-        heading: ['Manrope', 'Noto Sans Armenian', 'sans-serif'],
-        sans: ['Manrope', 'Noto Sans Armenian', 'sans-serif'],
+        heading: ['Manrope', 'Noto Sans Armenian', 'ManropeFallback', 'NotoArmenianFallback', 'sans-serif'],
+        sans: ['Manrope', 'Noto Sans Armenian', 'ManropeFallback', 'NotoArmenianFallback', 'sans-serif'],
         mono: ['JetBrains Mono', 'Noto Sans Armenian', 'monospace'],
       },
       fontSize: {
@@ -92,6 +96,7 @@ const config: Config = {
         metric: ['clamp(1.125rem, 2.2vw, 1.625rem)', { lineHeight: '1.12', letterSpacing: '-0.02em', fontWeight: '800' }],
       },
       borderRadius: {
+        checkbox: '6px',
         control: '12px',
         card: '20px',
         hero: '28px',

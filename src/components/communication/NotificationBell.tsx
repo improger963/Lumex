@@ -82,7 +82,7 @@ export function NotificationBell() {
               data-testid="notification-mark-all-read"
               onClick={() => markAllRead.mutate()}
               disabled={markAllRead.isPending}
-              className="h-7 gap-1 px-2 text-caption text-emerald-700 hover:bg-emerald-50"
+              className="h-7 gap-1 px-2 text-caption text-emerald-800 hover:bg-emerald-50"
             >
               <CheckCheck className="size-3.5" aria-hidden="true" />
               <span>{t('comm.bell.markAllRead')}</span>
@@ -110,7 +110,7 @@ export function NotificationBell() {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'mt-1.5 size-2 shrink-0 rounded-full',
+                    'mt-2 size-2 shrink-0 rounded-full',
                     item.read ? 'bg-border-strong' : 'bg-emerald-600',
                   )}
                 />
@@ -124,7 +124,7 @@ export function NotificationBell() {
                   <div className="flex items-center justify-between gap-2 text-micro text-ink-muted tabular-nums">
                     <span>{formatDateTime(item.createdAt, lang)}</span>
                     {item.linkUrl && (
-                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
                         <span>{t('comm.bell.openItem')}</span>
                         <ExternalLink className="size-3" aria-hidden="true" />
                       </span>
@@ -137,10 +137,10 @@ export function NotificationBell() {
         </div>
 
         {user && (
-          <div className="border-t border-border-subtle bg-surface-muted/40 px-4 py-2.5 text-center">
+          <div className="border-t border-border-subtle bg-surface-muted/40 px-4 py-3 text-center">
             <Link
               to="/account/notifications"
-              className="inline-flex min-h-9 items-center justify-center text-caption font-semibold text-emerald-700 hover:underline"
+              className="inline-flex min-h-9 items-center justify-center text-caption font-semibold text-emerald-800 hover:underline"
             >
               {t('comm.bell.viewAllInAccount')}
             </Link>

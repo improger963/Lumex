@@ -29,12 +29,12 @@ export function AdminFilters({
   return (
     <div
       className={cn(
-        'rounded-card border border-border-subtle bg-surface p-3.5 shadow-1 sm:p-4',
+        'min-w-0 w-full rounded-card border border-border-subtle bg-surface p-4 shadow-1',
         className,
       )}
     >
       {/* Mobile compact bar + bottom filter sheet */}
-      <div className="flex flex-col gap-2.5 sm:hidden">
+      <div className="flex flex-col gap-3 sm:hidden">
         {search && <div className="w-full">{search}</div>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {filters && (
@@ -48,7 +48,7 @@ export function AdminFilters({
               <SlidersHorizontal className="size-4" aria-hidden="true" />
               <span>{t('admin.perfection.filtersButton')}</span>
               {activeCount > 0 && (
-                <Badge variant="default" className="ml-1 h-5 px-1.5 text-micro">
+                <Badge variant="default" className="ml-1 h-5 px-2 text-micro">
                   {activeCount}
                 </Badge>
               )}
@@ -71,14 +71,14 @@ export function AdminFilters({
       </div>
 
       {/* Desktop / tablet inline filter bar */}
-      <div className="hidden flex-col gap-3 sm:flex">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-            {search && <div className="min-w-[220px] flex-1 max-w-sm">{search}</div>}
+      <div className="hidden min-w-0 flex-col gap-3 sm:flex">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            {search && <div className="min-w-0 w-full sm:w-64 lg:w-72">{search}</div>}
             {filters}
             {activeCount > 0 && onReset && (
               <Button type="button" variant="ghost" size="sm" onClick={onReset}>
-                <X className="size-3.5" aria-hidden="true" />
+                <X className="size-4" aria-hidden="true" />
                 <span>{t('admin.perfection.resetFilters')}</span>
               </Button>
             )}

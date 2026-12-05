@@ -13,8 +13,9 @@ import {
   Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { BilingualInput } from '../../components/admin/BilingualInput';
+import { StatusPill } from '../../components/admin/StatusPill';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
@@ -261,24 +262,23 @@ export function OutboxPage() {
   const totalPages = outboxQuery.data?.totalPages ?? 1;
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title={t('comm.outbox.title')}
-        subtitle={t('comm.outbox.subtitle')}
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            data-testid="outbox-export-csv-btn"
-            loading={exporting}
-            onClick={() => void handleExportCsv()}
-          >
-            <Download className="size-4" aria-hidden="true" />
-            <span>{t('comm.outbox.exportCsv')}</span>
-          </Button>
-        }
-      />
+    <AdminPage
+      title={t('comm.outbox.title')}
+      subtitle={t('comm.outbox.subtitle')}
+      actions={
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          data-testid="outbox-export-csv-btn"
+          loading={exporting}
+          onClick={() => void handleExportCsv()}
+        >
+          <Download className="size-4" aria-hidden="true" />
+          <span>{t('comm.outbox.exportCsv')}</span>
+        </Button>
+      }
+    >
 
       <Tabs defaultValue="log" className="space-y-5">
         <TabsList>
@@ -317,7 +317,7 @@ export function OutboxPage() {
                 }}
                 aria-label={t('comm.outbox.filterChannel')}
                 data-testid="outbox-channel-select"
-                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink"
+                className="h-11 sm:h-10 rounded-control border border-border-strong bg-surface px-3 text-base sm:text-small text-ink"
               >
                 <option value="all">{t('comm.outbox.allChannels')}</option>
                 <option value="email">{t('comm.account.channelEmail')}</option>
@@ -331,7 +331,7 @@ export function OutboxPage() {
                   setPage(1);
                 }}
                 aria-label={t('comm.outbox.filterStatus')}
-                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink"
+                className="h-11 sm:h-10 rounded-control border border-border-strong bg-surface px-3 text-base sm:text-small text-ink"
               >
                 <option value="all">{t('comm.outbox.allStatuses')}</option>
                 <option value="queued">{t('comm.outbox.statusQueued')}</option>
@@ -348,7 +348,7 @@ export function OutboxPage() {
                   setPage(1);
                 }}
                 aria-label={t('comm.outbox.filterTemplate')}
-                className="h-10 rounded-control border border-border-strong bg-surface px-3 text-small text-ink"
+                className="h-11 sm:h-10 rounded-control border border-border-strong bg-surface px-3 text-base sm:text-small text-ink"
               >
                 <option value="all">{t('comm.outbox.allTemplates')}</option>
                 {ALL_TEMPLATE_KEYS.map((key) => (
@@ -443,14 +443,15 @@ export function OutboxPage() {
                           </p>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge
-                            variant={
+                          <StatusPill
+                            tone={
                               row.status === 'sent'
-                                ? 'default'
+                                ? 'success'
                                 : row.status === 'failed'
-                                  ? 'destructive'
-                                  : 'secondary'
+                                  ? 'danger'
+                                  : 'neutral'
                             }
+                            dot
                           >
                             {t(
                               row.status === 'sent'
@@ -459,27 +460,29 @@ export function OutboxPage() {
                                   ? 'comm.outbox.statusFailed'
                                   : 'comm.outbox.statusQueued',
                             )}
-                          </Badge>
+                          </StatusPill>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex items-center gap-2">
                             <Button
                               type="button"
                               variant="ghost"
                               size="xs"
+                              className="[@media(pointer:coarse)]:min-h-11"
                               onClick={() => setPreviewItem(row)}
                             >
-                              <Eye className="size-3.5" aria-hidden="true" />
+                              <Eye className="size-4" aria-hidden="true" />
                               <span>{t('comm.outbox.preview')}</span>
                             </Button>
                             <Button
                               type="button"
                               variant="secondary"
                               size="xs"
+                              className="[@media(pointer:coarse)]:min-h-11"
                               onClick={() => void handleResend(row.id)}
                               disabled={resendMutation.isPending}
                             >
-                              <RefreshCw className="size-3.5" aria-hidden="true" />
+                              <RefreshCw className="size-4" aria-hidden="true" />
                               <span>{t('comm.outbox.resend')}</span>
                             </Button>
                           </div>
@@ -507,7 +510,7 @@ export function OutboxPage() {
           {!isAdmin && (
             <div
               data-testid="templates-manager-readonly-notice"
-              className="flex items-center gap-2.5 rounded-card border border-status-warning/30 bg-status-warning-soft px-4 py-3 text-small text-ink"
+              className="flex items-center gap-3 rounded-card border border-status-warning/30 bg-status-warning-soft px-4 py-3 text-small text-ink"
             >
               <AlertCircle className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
               <span>{t('comm.outbox.templateReadOnlyNotice')}</span>
@@ -532,7 +535,7 @@ export function OutboxPage() {
                         data-testid={`template-select-${tpl.key}`}
                         onClick={() => setSelectedTemplateKey(tpl.key)}
                         className={cn(
-                          'flex w-full items-center justify-between rounded-control px-3 py-2.5 text-left text-small transition-colors',
+                          'flex min-h-11 w-full items-center justify-between rounded-control px-3 py-2 text-left text-small transition-colors',
                           active
                             ? 'bg-emerald-50 font-semibold text-emerald-800'
                             : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -558,13 +561,13 @@ export function OutboxPage() {
                       <CardTitle>
                         {t(`comm.outbox.templates.${activeTemplate.key}`)}
                       </CardTitle>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1 text-caption text-ink-muted">
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-caption text-ink-muted">
                         <span>{t('comm.outbox.variablesHint')}</span>
                         {(TEMPLATE_VARIABLES_BY_KEY[activeTemplate.key] ?? []).map(
                           (v) => (
                             <code
                               key={v}
-                              className="rounded-full border border-border-subtle bg-surface-muted px-1.5 py-0.5 font-mono text-micro text-ink"
+                              className="rounded-full border border-border-subtle bg-surface-muted px-2 py-1 font-mono text-micro text-ink"
                             >
                               {`{{${v}}}`}
                             </code>
@@ -742,6 +745,6 @@ export function OutboxPage() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </AdminPage>
   );
 }

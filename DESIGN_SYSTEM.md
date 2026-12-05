@@ -5,7 +5,7 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 - **Light, Airy Canvas**: Soft stone canvas (`#F7F8F6`), crisp pure-white elevated surfaces (`#FFFFFF`), muted sage-stone fills (`#F1F4F1`), and hairline borders (`#E4E9E5` / `#CBD4CE`).
 - **Dark Accent Restraint**: `obsidian-900` (`#0E1512`) is reserved strictly for the Footer and ONE dark CTA band on Home. Navigation, hero, cards, and admin sidebar stay clean and light.
 - **Sage Emerald Identity**: `emerald-600` (`#1F9D6B`) primary actions, `emerald-700` (`#178358`) hover & high-contrast text links, `emerald-50` (`#E8F6EF`) and `emerald-100` (`#CFEDDF`) soft tints.
-- **Unified Rounding**: `12px` (`rounded-control` — inputs, buttons, checkboxes), `20px` (`rounded-card` — product/KPI/section cards), `28px` (`rounded-hero` — hero band, CTA band, modals/drawers, footer top), `9999px` (`rounded-full` — pills, chips, badges, avatars).
+- **Unified Rounding**: `6px` (`rounded-checkbox` — compact checkboxes), `12px` (`rounded-control` — inputs, buttons, switches), `20px` (`rounded-card` — product/KPI/section cards), `28px` (`rounded-hero` — hero band, CTA band, modals/drawers, footer top), `9999px` (`rounded-full` — pills, chips, badges, avatars).
 - **3-Level Diffused Shadows**: `shadow-1` (`0 1px 2px rgba(14,21,18,.05)`), `shadow-2` (`0 6px 20px -6px rgba(14,21,18,.10)`), `shadow-3` (`0 24px 48px -16px rgba(14,21,18,.18)`).
 
 ---
@@ -33,9 +33,16 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `ink-subtle` | `--ink-subtle` | `#8B9690` | Decorative icons, placeholders & dark-surface secondary copy (`6.1:1` on `obsidian-900`) |
 | `obsidian-900` | `--obsidian-900` | `#0E1512` | Footer & single dark CTA band only |
 | `status-success` | `--status-success` | `#1F9D6B` | Success indicator |
+| `status-success-soft` | `--status-success-soft` | `#E8F6EF` | Soft success banner / badge surface |
 | `status-warning` | `--status-warning` | `#D98A1B` | Warning indicator |
+| `status-warning-soft` | `--status-warning-soft` | `#FEF5E6` | Soft warning banner / badge surface |
+| `lumex-warning-text` | `--lumex-warning-text` | `#8A530B` | AA-verified warning text on `status-warning-soft` |
 | `status-danger` | `--status-danger` | `#C93636` | Danger / error indicator (`4.91:1` with white) |
+| `status-danger-soft` | `--status-danger-soft` | `#FDECEC` | Soft error banner / badge surface |
+| `lumex-error-text` | `--lumex-error-text` | `#A82828` | AA-verified error text on `status-danger-soft` |
 | `status-info` | `--status-info` | `#3B82F6` | Info indicator |
+| `status-info-soft` | `--status-info-soft` | `#EFF6FF` | Soft info banner / badge surface |
+| `lumex-info-text` | `--lumex-info-text` | `#1D4ED8` | AA-verified info text on `status-info-soft` |
 
 ---
 
@@ -61,7 +68,7 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 ## 4. Radii, Shadows & Motion
 - **Container**: `.lumex-container` (`width:100%`, `max-width:1280px`, centered) with fluid side padding `clamp(16px, 2.5vw, 32px)` (`16px` xs, `20px` sm, `24px` md/lg, `32px` xl+). Never re-declare a bespoke `max-w-*` container.
 - **Focus**: every interactive element shows a `2px` `emerald-600` outline with `2px` offset (`:focus-visible`) unless it opts into a component-level `focus-visible:ring-*`; focus is never suppressed without a replacement indicator.
-- **Radii**: `rounded-control` (`12px`), `rounded-card` (`20px`), `rounded-hero` (`28px`), `rounded-full` (`9999px`).
+- **Radii**: `rounded-checkbox` (`6px`), `rounded-control` (`12px`), `rounded-card` (`20px`), `rounded-hero` (`28px`), `rounded-full` (`9999px`).
 - **Shadows**: `shadow-1`, `shadow-2`, `shadow-3`, plus `shadow-edge` (`2px 0 6px -2px`) reserved for sticky `DataTable` columns. Never ship `shadow-[…]` arbitrary values in components.
 - **Motion (`src/lib/motion.ts`)**: Section fade + `translateY(10px)` (`300ms`, `50ms` stagger), hover lift `2px`, press `scale(0.98)`. Fully disabled under `prefers-reduced-motion: reduce`.
 - **Imagery & Scroll**: Images via `<LumexImage />` + `src/lib/studioImages.ts`; scroll via `RouteScrollManager`.

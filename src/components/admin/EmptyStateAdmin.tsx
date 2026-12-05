@@ -45,11 +45,11 @@ export function EmptyStateAdmin({
         {title}
       </h2>
       {description && (
-        <p className="mt-1.5 max-w-sm text-small text-ink-muted">
+        <p className="mt-2 max-w-sm text-small text-ink-muted">
           {description}
         </p>
       )}
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-6">{action}</div>}
     </div>
   );
 }

@@ -11,8 +11,9 @@ import {
   Star,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
+import { getReviewStatusTone, StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -132,85 +133,76 @@ export function ModerationPage() {
   ];
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader title={t('adminExtra.moderationTitle')} />
+    <AdminPage title={t('adminExtra.moderationTitle')}>
+      <div className="space-y-6">
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-border-subtle">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setTab(item.key)}
+                className={cn(
+                  'flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-small font-medium transition-colors whitespace-nowrap',
+                  active
+                    ? 'border-emerald-600 text-ink'
+                    : 'border-transparent text-ink-muted hover:text-ink',
+                )}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                <span>{item.label}</span>
+                {typeof item.badge === 'number' && item.badge > 0 && (
+                  <Badge variant="default" className="font-sans text-micro tabular-nums">
+                    {item.badge}
+                  </Badge>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-border-subtle">
-        {tabs.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setTab(item.key)}
-              className={cn(
-                'flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-small font-medium transition-colors whitespace-nowrap',
-                active
-                  ? 'border-emerald-600 text-ink'
-                  : 'border-transparent text-ink-muted hover:text-ink',
-              )}
-            >
-              <Icon className="size-4" aria-hidden="true" />
-              <span>{item.label}</span>
-              {typeof item.badge === 'number' && item.badge > 0 && (
-                <Badge variant="default" className="font-sans text-micro tabular-nums">
-                  {item.badge}
-                </Badge>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {tab === 'reviews' && (
-        <div className="space-y-3">
-          {reviewsQuery.isLoading ? (
-            <Skeleton className="h-40 w-full" />
-          ) : (reviewsQuery.data ?? []).length === 0 ? (
-            <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
-          ) : (
-            (reviewsQuery.data ?? []).map((rev) => {
-              const prod = productMap.get(rev.productId);
-              return (
-                <Card
-                  key={rev.id}
-                  className="rounded-card border-border-subtle bg-surface shadow-1"
-                >
-                  <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-ink">
-                          {rev.userName}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 font-sans text-caption text-status-warning">
-                          {Array.from({ length: rev.rating }).map((_, idx) => (
-                            <Star
-                              key={idx}
-                              className="size-3.5 fill-current"
-                              aria-hidden="true"
-                            />
-                          ))}
-                        </span>
-                        <Badge
-                          variant={
-                            rev.status === 'approved'
-                              ? 'success'
-                              : rev.status === 'hidden'
-                                ? 'secondary'
-                                : 'outline'
-                          }
-                        >
-                          {rev.status}
-                        </Badge>
-                        {rev.verifiedPurchase && (
-                          <Badge variant="outline">
-                            {t('productExtra.verifiedBuyer')}
-                          </Badge>
-                        )}
-                      </div>
+        {tab === 'reviews' && (
+          <div className="space-y-3">
+            {reviewsQuery.isLoading ? (
+              <Skeleton className="h-40 w-full" />
+            ) : (reviewsQuery.data ?? []).length === 0 ? (
+              <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
+            ) : (
+              (reviewsQuery.data ?? []).map((rev) => {
+                const prod = productMap.get(rev.productId);
+                return (
+                  <Card
+                    key={rev.id}
+                    className="rounded-card border-border-subtle bg-surface shadow-1"
+                  >
+                    <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-ink">
+                            {rev.userName}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-sans text-caption text-status-warning">
+                            {Array.from({ length: rev.rating }).map((_, idx) => (
+                              <Star
+                                key={idx}
+                                className="size-3.5 fill-current"
+                                aria-hidden="true"
+                              />
+                            ))}
+                          </span>
+                          <StatusPill tone={getReviewStatusTone(rev.status)} dot>
+                            {rev.status}
+                          </StatusPill>
+                          {rev.verifiedPurchase && (
+                            <Badge variant="outline">
+                              {t('productExtra.verifiedBuyer')}
+                            </Badge>
+                          )}
+                        </div>
                       {prod && (
-                        <p className="text-caption font-medium text-emerald-700">
+                        <p className="text-caption font-medium text-emerald-800">
                           {getLocalized(prod.name, lang)} ({prod.sku})
                         </p>
                       )}
@@ -286,15 +278,13 @@ export function ModerationPage() {
                       <span className="font-semibold text-ink">{cb.name}</span>
                       <a
                         href={`tel:${cb.phone}`}
-                        className="font-mono text-small text-emerald-700 hover:underline"
+                        className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center font-mono text-small text-emerald-800 hover:underline"
                       >
                         {formatPhone(cb.phone)}
                       </a>
-                      <Badge
-                        variant={cb.status === 'handled' ? 'success' : 'secondary'}
-                      >
+                      <StatusPill tone={cb.status === 'handled' ? 'success' : 'warning'} dot>
                         {cb.status}
-                      </Badge>
+                      </StatusPill>
                     </div>
                     {cb.topic && (
                       <p className="text-caption font-medium text-ink">
@@ -320,7 +310,7 @@ export function ModerationPage() {
                       }}
                       disabled={handleCallbackMutation.isPending}
                     >
-                      <Check className="size-3.5" />
+                      <Check className="size-4" />
                       <span>{t('adminExtra.markHandled')}</span>
                     </Button>
                   )}
@@ -352,11 +342,11 @@ export function ModerationPage() {
                       <span className="font-mono text-caption text-ink-muted">
                         {sub.sku}
                       </span>
-                      <Badge variant={sub.notified ? 'success' : 'secondary'}>
+                      <StatusPill tone={sub.notified ? 'success' : 'warning'} dot>
                         {sub.notified
                           ? t('adminExtra.backInStockNotified')
                           : t('adminExtra.backInStockPending')}
-                      </Badge>
+                      </StatusPill>
                     </div>
                     <p className="text-small text-ink-muted">
                       {sub.email}
@@ -433,6 +423,7 @@ export function ModerationPage() {
           )}
         </div>
       )}
-    </div>
+      </div>
+    </AdminPage>
   );
 }

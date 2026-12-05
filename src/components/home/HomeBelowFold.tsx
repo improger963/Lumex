@@ -163,7 +163,7 @@ export function HomeBelowFold() {
           />
           <Link
             to="/catalog"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-all hover:border-border-strong hover:bg-surface-muted whitespace-nowrap"
+            className="inline-flex shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
           >
             <span>{t('nav.allProducts')}</span>
             <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -185,7 +185,7 @@ export function HomeBelowFold() {
           </div>
         ) : (
           <StaggerList className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
-            {categories.map((cat) => {
+            {categories.map((cat, idx) => {
               const catName = getLocalized(cat.name, lang);
               const studioSrc = getCategoryStudioImage(cat.slug);
               const count = categoryCounts[cat.id];
@@ -199,7 +199,8 @@ export function HomeBelowFold() {
                       <LumexImage
                         src={studioSrc}
                         alt={catName}
-                        priority
+                        priority={idx < 4}
+                        sizes="(max-width: 640px) 50vw, 280px"
                         width={600}
                         height={450}
                         className="h-full w-full"
@@ -209,13 +210,13 @@ export function HomeBelowFold() {
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian-900/90 via-obsidian-900/35 to-obsidian-900/0"
                       />
-                      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3.5 sm:p-4">
+                      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
                         <div className="min-w-0">
                           <h3 className="line-clamp-2 font-heading text-small leading-tight font-bold text-white sm:text-h4">
                             {catName}
                           </h3>
                           {typeof count === 'number' && count > 0 && (
-                            <p className="mt-0.5 text-micro font-medium text-white/85 tabular-nums">
+                            <p className="mt-1 text-micro font-medium text-white/85 tabular-nums">
                               {t('home.categories.productsCount', { count })}
                             </p>
                           )}
@@ -259,7 +260,7 @@ export function HomeBelowFold() {
                   ? '/catalog?discounted=true'
                   : `/catalog?sort=${featuredTab}`
               }
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted px-4 py-2 text-small font-semibold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
+              className="inline-flex shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
             >
               <span>{t('home.featured.viewAll')}</span>
               <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -290,7 +291,7 @@ export function HomeBelowFold() {
           />
           <Link
             to="/brands"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:bg-surface-muted whitespace-nowrap"
+            className="inline-flex shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
           >
             <span>{t('common.viewAll')}</span>
             <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -300,7 +301,7 @@ export function HomeBelowFold() {
         {brandsQuery.isLoading ? (
           <div className="flex gap-4 overflow-hidden">
             {Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-14 w-44 shrink-0 rounded-full lumex-shimmer" />
+              <Skeleton key={idx} className="h-14 w-44 shrink-0 rounded-control lumex-shimmer" />
             ))}
           </div>
         ) : (
@@ -322,9 +323,9 @@ export function HomeBelowFold() {
                   }
                 }}
                 draggable={false}
-                className="group/brand flex min-w-[168px] shrink-0 snap-start items-center justify-center rounded-full border border-border-subtle bg-surface px-7 py-4 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="group/brand flex min-w-[168px] shrink-0 snap-start items-center justify-center rounded-control border border-border-subtle bg-surface px-6 py-4 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
-                <span className="font-heading text-small font-extrabold tracking-[0.06em] uppercase text-ink transition-colors group-hover/brand:text-emerald-700 whitespace-nowrap">
+                <span className="font-heading text-small font-extrabold tracking-[0.06em] uppercase text-ink transition-colors group-hover/brand:text-emerald-800 whitespace-nowrap">
                   {brand.name}
                 </span>
               </Link>
@@ -348,7 +349,7 @@ export function HomeBelowFold() {
             return (
               <StaggerItem key={item.key}>
                 <div className="flex h-full flex-col justify-between rounded-card border border-border-subtle bg-bg-page p-6 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface hover:shadow-2">
-                  <div className="flex size-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                  <div className="flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800">
                     <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                   <div className="mt-6 space-y-2">
@@ -376,11 +377,11 @@ export function HomeBelowFold() {
       <Section className="space-y-8 bg-bg-page py-12 md:py-14">
         <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-8 text-white shadow-3 sm:p-12 lg:p-14">
           <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
-            <div className="max-w-xl space-y-3.5">
-              <span className="inline-flex items-center gap-2 rounded-full border border-obsidian-700 bg-obsidian-800 px-3.5 py-1 text-caption font-semibold text-emerald-500">
-                <Spark size={12} className="text-emerald-500" />
+            <div className="max-w-xl space-y-4">
+              <p className="inline-flex items-center gap-2 text-overline uppercase text-emerald-400">
+                <Spark size={12} className="text-emerald-400" />
                 <span>{t('home.ctaBanner.eyebrow')}</span>
-              </span>
+              </p>
               <h2 className="font-heading text-h2 font-bold tracking-[-0.02em] text-white">
                 {t('home.ctaBanner.title')}
               </h2>

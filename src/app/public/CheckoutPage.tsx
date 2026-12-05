@@ -604,11 +604,13 @@ export function CheckoutPage() {
               key={`${item.productId}::${item.variantId ?? ''}`}
               className="flex items-center gap-3 pt-3 first:pt-0"
             >
-              <div className="size-12 shrink-0 overflow-hidden rounded-control bg-surface-muted">
+              <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                 <LumexImage
                   src={p.images[0] || ''}
                   alt={name}
-                  className="size-full object-cover"
+                  fit="contain"
+                  sizes="48px"
+                  className="size-full"
                 />
               </div>
               <div className="min-w-0 flex-1">
@@ -651,7 +653,7 @@ export function CheckoutPage() {
         </div>
 
         {coupon && (
-          <div className="flex items-center justify-between text-emerald-700">
+          <div className="flex items-center justify-between text-emerald-800">
             <span>
               {t('checkout.summary.discount')} ({coupon.code})
             </span>
@@ -677,7 +679,7 @@ export function CheckoutPage() {
             data-testid="checkout-delivery-estimate"
             className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted px-3 py-2"
           >
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-ink-muted">
+            <span className="inline-flex min-w-0 items-center gap-2 text-ink-muted">
               <Truck className="size-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t('delivery.checkout.deliveryEstimate')}</span>
             </span>
@@ -697,7 +699,7 @@ export function CheckoutPage() {
             className="flex items-start gap-2 rounded-control border border-status-warning/35 bg-status-warning/10 px-3 py-2 text-small text-ink"
           >
             <AlertTriangle
-              className="mt-0.5 size-4 shrink-0 text-status-warning"
+              className="mt-1 size-4 shrink-0 text-status-warning"
               aria-hidden="true"
             />
             <div className="min-w-0">
@@ -767,11 +769,11 @@ export function CheckoutPage() {
           type="button"
           onClick={() => setMobileSummaryOpen((prev) => !prev)}
           aria-expanded={mobileSummaryOpen}
-          className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-muted/60"
+          className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-muted/60"
         >
           <span className="flex items-center gap-2 text-small font-semibold text-ink">
             <span>{t('checkout.summary.subtotal')}</span>
-            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-micro font-bold text-ink-muted tabular-nums">
+            <span className="rounded-full bg-surface-muted px-2 py-1 text-micro font-bold text-ink-muted tabular-nums">
               {validItems.length}
             </span>
           </span>
@@ -839,9 +841,9 @@ export function CheckoutPage() {
             <div
               role="alert"
               aria-live="assertive"
-              className="flex items-start gap-2.5 rounded-card border border-status-danger/30 bg-status-danger/10 p-4 text-small font-medium text-lumex-error-text"
+              className="flex items-start gap-3 rounded-card border border-status-danger/30 bg-status-danger/10 p-4 text-small font-medium text-lumex-error-text"
             >
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-danger" aria-hidden="true" />
+              <AlertTriangle className="mt-1 size-4 shrink-0 text-status-danger" aria-hidden="true" />
               <span>{serverError}</span>
             </div>
           )}
@@ -881,7 +883,7 @@ export function CheckoutPage() {
                 </div>
                 {activeStep !== 1 &&
                   (completedSteps.includes(1) ? (
-                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-700 underline underline-offset-4">
+                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-800 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
@@ -892,13 +894,13 @@ export function CheckoutPage() {
               {activeStep === 1 && (
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   {user && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted px-3.5 py-2.5 text-small">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-3 text-small">
                       <span className="text-ink">
                         {t('checkout.loggedInAs', { email: user.email })}
                       </span>
                       <Link
                         to="/login?next=/checkout"
-                        className="font-semibold text-emerald-700 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
+                        className="font-semibold text-emerald-800 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
                       >
                         {t('checkout.changeAccount')}
                       </Link>
@@ -965,7 +967,7 @@ export function CheckoutPage() {
 
                   {!user && (
                     <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-4">
-                      <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink">
+                      <label className="flex cursor-pointer items-center gap-3 text-small font-medium text-ink">
                         <input
                           type="checkbox"
                           checked={createAccount}
@@ -1056,7 +1058,7 @@ export function CheckoutPage() {
                 </div>
                 {activeStep !== 2 &&
                   (completedSteps.includes(2) ? (
-                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-700 underline underline-offset-4">
+                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-800 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
@@ -1140,7 +1142,7 @@ export function CheckoutPage() {
                             });
                           }
                         }}
-                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
+                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
                       >
                         <option value="">
                           {t('checkout.pickAddressPlaceholder')}
@@ -1171,7 +1173,7 @@ export function CheckoutPage() {
                       <select
                         id="checkout-region"
                         {...register('shipping.region')}
-                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
+                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
                       >
                         {regions.map((reg) => (
                           <option key={reg.id} value={reg.id}>
@@ -1328,7 +1330,7 @@ export function CheckoutPage() {
                 </div>
                 {activeStep !== 3 &&
                   (completedSteps.includes(3) ? (
-                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-700 underline underline-offset-4">
+                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-800 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
@@ -1396,7 +1398,7 @@ export function CheckoutPage() {
                   validItems.length === 0 ||
                   hasBlockingIssues
                 }
-                className="h-14 w-full text-base font-semibold"
+                className="h-14 w-full text-body font-semibold"
               >
                 <span>
                   {t('checkout.submit')} (<Money amount={total} />)
@@ -1417,7 +1419,7 @@ export function CheckoutPage() {
 
       {/* Sticky mobile bottom Checkout CTA */}
       {!keyboardOpen && (
-        <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 pt-2.5 shadow-2 backdrop-blur-md lg:hidden [@media(max-height:460px)]:hidden">
+        <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 pt-3 shadow-2 backdrop-blur-md lg:hidden [@media(max-height:460px)]:hidden">
           <div className="min-w-0">
             <p className="text-caption text-ink-muted">
               {t('checkout.summary.total')}

@@ -39,10 +39,10 @@ export function BilingualInput({
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={hyId}>
           {labelHy}
-          {required && <span className="ml-0.5 text-status-danger">*</span>}
+          {required && <span className="ml-1 text-lumex-error-text">*</span>}
         </Label>
         {multiline ? (
           <Textarea
@@ -65,16 +65,16 @@ export function BilingualInput({
           />
         )}
         {errorHy && (
-          <p id={`${hyId}-error`} className="text-caption text-lumex-error">
+          <p id={`${hyId}-error`} className="text-caption text-lumex-error-text">
             {errorHy}
           </p>
         )}
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={ruId}>
           {labelRu}
-          {required && <span className="ml-0.5 text-lumex-error">*</span>}
+          {required && <span className="ml-1 text-lumex-error-text">*</span>}
         </Label>
         {multiline ? (
           <Textarea
@@ -97,7 +97,7 @@ export function BilingualInput({
           />
         )}
         {errorRu && (
-          <p id={`${ruId}-error`} className="text-caption text-lumex-error">
+          <p id={`${ruId}-error`} className="text-caption text-lumex-error-text">
             {errorRu}
           </p>
         )}

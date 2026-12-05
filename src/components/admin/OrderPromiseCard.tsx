@@ -8,7 +8,7 @@ import { useAdminAdjustOrderPromise } from '../../hooks/admin/useAdminOrders';
 import { isPromiseAtRisk, isPromiseOverdue } from '../../lib/delivery';
 import { cn } from '../../lib/utils';
 import { ApiError, type Order } from '../../services/types';
-import { Badge } from '../ui/badge';
+import { StatusPill } from './StatusPill';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import {
@@ -126,19 +126,19 @@ export function OrderPromiseCard({ order }: OrderPromiseCardProps) {
 
         <div className="flex flex-wrap items-center gap-2">
           {isLate && (
-            <Badge variant="destructive" className="text-micro">
+            <StatusPill tone="danger" dot>
               {t('delivery.order.late')}
-            </Badge>
+            </StatusPill>
           )}
           {atRisk && (
-            <Badge variant="warning" className="text-micro">
+            <StatusPill tone="warning" dot>
               {t('delivery.order.atRisk')}
-            </Badge>
+            </StatusPill>
           )}
           {order.promisedAdjustedAt && (
-            <Badge variant="outline" className="text-micro">
+            <StatusPill tone="neutral">
               {t('delivery.order.promisedAdjusted')}
-            </Badge>
+            </StatusPill>
           )}
         </div>
 

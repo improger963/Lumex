@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
-import { Badge } from '../../components/ui/badge';
 import { useAdminAuditLogs } from '../../features/admin';
 import { formatDateTime } from '../../lib/utils';
 import type { AuditLogEntry, Locale } from '../../services/types';
@@ -57,9 +56,9 @@ export function AuditLogPage() {
         cell: ({ row }) => (
           <div className="min-w-[140px]">
             <p className="font-medium text-ink">{row.original.actorName}</p>
-            <Badge variant="outline" className="text-micro uppercase">
+            <p className="font-mono text-micro uppercase tracking-wide text-ink-muted">
               {row.original.actorRole}
-            </Badge>
+            </p>
           </div>
         ),
       },
@@ -97,28 +96,27 @@ export function AuditLogPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader
-        title={t('adminExtra.auditTitle')}
-        actions={
-          <select
-            value={entityType}
-            onChange={(e) => {
-              setEntityType(e.target.value);
-              setPage(1);
-            }}
-            aria-label={t('adminExtra.auditEntityFilter')}
-            className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
-          >
-            <option value="">{t('adminExtra.auditFilterAll')}</option>
-            {ENTITY_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        }
-      />
+    <AdminPage
+      title={t('adminExtra.auditTitle')}
+      actions={
+        <select
+          value={entityType}
+          onChange={(e) => {
+            setEntityType(e.target.value);
+            setPage(1);
+          }}
+          aria-label={t('adminExtra.auditEntityFilter')}
+          className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+        >
+          <option value="">{t('adminExtra.auditFilterAll')}</option>
+          {ENTITY_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
+        </select>
+      }
+    >
 
       <DataTable
         data={logsQuery.data?.items ?? []}
@@ -142,6 +140,6 @@ export function AuditLogPage() {
           }}
         />
       )}
-    </div>
+    </AdminPage>
   );
 }

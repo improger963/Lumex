@@ -2,17 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
+import { StatusPill, type StatusPillTone } from '../../components/admin/StatusPill';
 import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
@@ -30,7 +30,7 @@ import {
   useAdminDiscounts,
   useAdminProducts,
 } from '../../features/admin';
-import { cn, formatAmd, formatShortDate, getLocalized } from '../../lib/utils';
+import { formatAmd, formatShortDate, getLocalized } from '../../lib/utils';
 import type {
   AdminProduct,
   DiscountStatus,
@@ -38,18 +38,16 @@ import type {
 } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
-function getStatusBadgeVariant(
-  status: DiscountStatus,
-): 'default' | 'info' | 'secondary' {
+function getDiscountStatusTone(status: DiscountStatus): StatusPillTone {
   switch (status) {
     case 'active':
-      return 'default';
+      return 'emerald';
     case 'scheduled':
       return 'info';
     case 'expired':
     case 'inactive':
     default:
-      return 'secondary';
+      return 'neutral';
   }
 }
 
@@ -235,11 +233,13 @@ export function DiscountsPage() {
           const p = row.original;
           return (
             <div className="flex min-w-[210px] items-center gap-3">
-              <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+              <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                 <LumexImage
                   src={p.images[0] ?? ''}
                   alt={getLocalized(p.name, lang)}
-                  className="size-full object-cover"
+                  fit="contain"
+                  sizes="40px"
+                  className="size-full"
                 />
               </div>
               <div className="min-w-0">
@@ -272,8 +272,8 @@ export function DiscountsPage() {
           const d = row.original.discount;
           if (!d) return <span className="text-ink-muted">—</span>;
           return (
-            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-              <span className="font-sans font-semibold text-emerald-700 tabular-nums">
+            <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+              <span className="font-sans font-semibold text-emerald-800 tabular-nums">
                 {d.type === 'percent' ? `-${d.value}%` : `-${formatAmd(d.value)}`}
               </span>
               <span className="text-caption text-ink-muted">
@@ -301,18 +301,9 @@ export function DiscountsPage() {
           const status = (row.original.discountStatus ?? 'inactive') as DiscountStatus;
           return (
             <div className="flex justify-center">
-              <Badge
-                variant={getStatusBadgeVariant(status)}
-                className={cn(
-                  (status === 'expired' || status === 'inactive') &&
-                    'bg-surface-muted text-ink-muted',
-                )}
-              >
-                {status === 'active' && (
-                  <Sparkles className="size-3" aria-hidden="true" />
-                )}
-                <span>{t(`admin.discounts.status.${status}`)}</span>
-              </Badge>
+              <StatusPill tone={getDiscountStatusTone(status)} dot>
+                {t(`admin.discounts.status.${status}`)}
+              </StatusPill>
             </div>
           );
         },
@@ -356,6 +347,7 @@ export function DiscountsPage() {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                className="[@media(pointer:coarse)]:size-11"
                 onClick={() => navigate(`/admin/products/${p.id}?focus=discount`)}
                 aria-label={t('admin.common.edit')}
               >
@@ -367,7 +359,7 @@ export function DiscountsPage() {
                 size="icon-sm"
                 onClick={() => setDeleteTargets([p])}
                 aria-label={t('admin.discounts.deleteDiscount')}
-                className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
               >
                 <Trash2 className="size-4" />
               </Button>
@@ -388,90 +380,89 @@ export function DiscountsPage() {
   }
 
   return (
-    <div className="space-y-4 pb-20">
-      <AdminPageHeader
-        title={t('admin.discounts.title')}
-        subtitle={
-          discountsQuery.data
-            ? t('admin.discounts.subtitleCount', { count: discountsQuery.data.total })
-            : t('admin.discounts.subtitle')
-        }
-        actions={
-          <Button
-            size="sm"
-            onClick={() => {
-              setPickerSearch('');
-              setPickerOpen(true);
-            }}
-          >
-            <Plus className="size-4" />
-            <span>{t('admin.discounts.add')}</span>
-          </Button>
-        }
-      />
-
-      <div className="grid grid-cols-1 gap-2.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="relative lg:col-span-4">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
-          <Input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t('admin.discounts.searchPlaceholder')}
-            className="h-10 pl-10"
-          />
-        </div>
-
-        <select
-          value={typeParam}
-          onChange={(e) => updateParam('type', e.target.value)}
-          aria-label={t('admin.discounts.filters.type')}
-          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
+    <AdminPage
+      title={t('admin.discounts.title')}
+      subtitle={
+        discountsQuery.data
+          ? t('admin.discounts.subtitleCount', { count: discountsQuery.data.total })
+          : t('admin.discounts.subtitle')
+      }
+      actions={
+        <Button
+          size="sm"
+          onClick={() => {
+            setPickerSearch('');
+            setPickerOpen(true);
+          }}
         >
-          <option value="all">{t('admin.discounts.filters.typeAll')}</option>
-          <option value="percent">{t('discount.percent')}</option>
-          <option value="fixed">{t('discount.fixed')}</option>
-        </select>
-
-        <select
-          value={statusParam}
-          onChange={(e) => updateParam('status', e.target.value)}
-          aria-label={t('admin.discounts.filters.status')}
-          className="h-10 rounded-control border border-border-subtle bg-surface px-3 text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
-        >
-          <option value="all">{t('admin.discounts.filters.statusAll')}</option>
-          <option value="active">{t('admin.discounts.status.active')}</option>
-          <option value="scheduled">{t('admin.discounts.status.scheduled')}</option>
-          <option value="expired">{t('admin.discounts.status.expired')}</option>
-          <option value="inactive">{t('admin.discounts.status.inactive')}</option>
-        </select>
-
-        <div className="flex items-center justify-between gap-2 lg:col-span-4">
-          <label className="flex cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/70 px-3 py-2 text-small font-medium text-ink">
-            <Switch
-              checked={expiringSoonParam}
-              onCheckedChange={(val) =>
-                updateParam('expiringSoon', val ? 'true' : 'false')
-              }
+          <Plus className="size-4" />
+          <span>{t('admin.discounts.add')}</span>
+        </Button>
+      }
+    >
+      <div className="space-y-4 pb-20">
+        <div className="grid grid-cols-1 gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="relative lg:col-span-4">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+            <Input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={t('admin.discounts.searchPlaceholder')}
+              className="h-11 sm:h-10 pl-9"
             />
-            <span className="whitespace-nowrap">
-              {t('admin.discounts.filters.expiringSoon')}
-            </span>
-          </label>
+          </div>
 
-          {hasFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={resetFilters}
-              title={t('admin.common.reset')}
-              aria-label={t('admin.common.reset')}
-            >
-              <X className="size-4" />
-            </Button>
-          )}
+          <select
+            value={typeParam}
+            onChange={(e) => updateParam('type', e.target.value)}
+            aria-label={t('admin.discounts.filters.type')}
+            className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
+          >
+            <option value="all">{t('admin.discounts.filters.typeAll')}</option>
+            <option value="percent">{t('discount.percent')}</option>
+            <option value="fixed">{t('discount.fixed')}</option>
+          </select>
+
+          <select
+            value={statusParam}
+            onChange={(e) => updateParam('status', e.target.value)}
+            aria-label={t('admin.discounts.filters.status')}
+            className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
+          >
+            <option value="all">{t('admin.discounts.filters.statusAll')}</option>
+            <option value="active">{t('admin.discounts.status.active')}</option>
+            <option value="scheduled">{t('admin.discounts.status.scheduled')}</option>
+            <option value="expired">{t('admin.discounts.status.expired')}</option>
+            <option value="inactive">{t('admin.discounts.status.inactive')}</option>
+          </select>
+
+          <div className="flex items-center justify-between gap-2 lg:col-span-4">
+            <label className="flex min-h-11 sm:min-h-10 cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/70 px-3 py-2 text-small font-medium text-ink">
+              <Switch
+                checked={expiringSoonParam}
+                onCheckedChange={(val) =>
+                  updateParam('expiringSoon', val ? 'true' : 'false')
+                }
+              />
+              <span className="whitespace-nowrap">
+                {t('admin.discounts.filters.expiringSoon')}
+              </span>
+            </label>
+
+            {hasFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={resetFilters}
+                title={t('admin.common.reset')}
+                aria-label={t('admin.common.reset')}
+              >
+                <X className="size-4" />
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
 
       <DataTable
         data={items}
@@ -536,7 +527,7 @@ export function DiscountsPage() {
           aria-live="polite"
           className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface/95 px-4 py-3 text-ink shadow-3 backdrop-blur-md lg:left-[268px]"
         >
-          <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-700">
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800">
             {t('admin.common.selected', { count: selectedIds.length })}
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -589,12 +580,12 @@ export function DiscountsPage() {
 
           <div className="space-y-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
               <Input
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
                 placeholder={t('admin.products.searchPlaceholder')}
-                className="h-10 pl-10"
+                className="h-11 sm:h-10 pl-9"
                 autoFocus
               />
             </div>
@@ -617,14 +608,16 @@ export function DiscountsPage() {
                       setPickerOpen(false);
                       navigate(`/admin/products/${prod.id}?focus=discount`);
                     }}
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+                    className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-3 text-left transition-colors hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="size-9 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
+                      <div className="size-9 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                         <LumexImage
                           src={prod.images[0] ?? ''}
                           alt={getLocalized(prod.name, lang)}
-                          className="size-full object-cover"
+                          fit="contain"
+                          sizes="36px"
+                          className="size-full"
                         />
                       </div>
                       <div className="min-w-0">
@@ -641,7 +634,7 @@ export function DiscountsPage() {
                         {formatAmd(prod.originalPrice ?? prod.price)}
                       </span>
                       {prod.discount && (
-                        <span className="block text-caption font-semibold text-emerald-700">
+                        <span className="block text-caption font-semibold text-emerald-800">
                           {prod.discount.type === 'percent'
                             ? `-${prod.discount.value}%`
                             : `-${formatAmd(prod.discount.value)}`}
@@ -670,6 +663,7 @@ export function DiscountsPage() {
         loading={bulkDeleteMutation.isPending}
         onConfirm={() => void handleConfirmDelete()}
       />
-    </div>
+      </div>
+    </AdminPage>
   );
 }

@@ -83,8 +83,8 @@ export function MobileBottomNav() {
 
   const itemClass = (active: boolean) =>
     cn(
-      'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 text-micro font-semibold transition-colors',
-      active ? 'text-emerald-700' : 'text-ink-muted hover:text-ink',
+      'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-micro font-semibold transition-colors',
+      active ? 'text-emerald-800' : 'text-ink-muted hover:text-ink',
     );
 
   return (
@@ -116,7 +116,7 @@ export function MobileBottomNav() {
           <span className="relative inline-flex">
             <ShoppingCart className={cn('size-5', isCart && 'text-emerald-600')} aria-hidden="true" />
             {cartCount > 0 && (
-              <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
+              <span aria-hidden="true" className="absolute -top-1 -right-2 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
                 {cartCount}
               </span>
             )}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, ArrowLeft, Printer } from 'lucide-react';
+import { StatusPill, getPaymentStatusTone } from '../../components/admin/StatusPill';
 import { Money } from '../../components/common/Money';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
@@ -216,7 +217,7 @@ export function InvoicePage() {
             {promisedLabel && (
               <div
                 data-testid="invoice-promised-delivery"
-                className="space-y-0.5 pt-1"
+                className="space-y-1 pt-1"
               >
                 <p className="font-semibold text-ink">
                   {t('delivery.order.promisedTitle')}: {promisedLabel}
@@ -229,19 +230,22 @@ export function InvoicePage() {
             )}
           </div>
 
-          <div className="space-y-1 text-small sm:text-right">
+          <div className="space-y-2 text-small sm:text-right">
             <p className="font-heading text-overline text-ink-muted uppercase">
               {t('checkout.paymentMethodLabel')}
             </p>
             <p className="font-semibold text-ink">
               {paymentObj ? getLocalized(paymentObj.label, lang) : order.payment}
             </p>
-            <p className="text-ink-muted">
-              {t('checkoutExtra.paymentStatusLabel')}:{' '}
-              <span className="font-medium text-ink">
+            <div className="flex flex-wrap items-center gap-2 text-ink-muted sm:justify-end">
+              <span>{t('checkoutExtra.paymentStatusLabel')}:</span>
+              <StatusPill
+                tone={getPaymentStatusTone(order.paymentStatus)}
+                className="print:border-none print:px-0 print:py-0"
+              >
                 {getLocalized(paymentStatusObj.label, lang)}
-              </span>
-            </p>
+              </StatusPill>
+            </div>
             <p className="pt-2 text-ink-muted">
               {shippingObj
                 ? getLocalized(shippingObj.label, lang)
@@ -254,12 +258,12 @@ export function InvoicePage() {
           <table className="w-full min-w-[460px] border-collapse text-left text-small">
             <thead>
               <tr className="border-b border-border-subtle text-caption font-semibold text-ink-muted uppercase">
-                <th className="py-2.5 pr-4">{t('admin.orders.columns.items')}</th>
-                <th className="px-3 py-2.5 text-right">{t('product.qty')}</th>
-                <th className="px-3 py-2.5 text-right">
+                <th className="py-3 pr-4">{t('admin.orders.columns.items')}</th>
+                <th className="px-3 py-3 text-right">{t('product.qty')}</th>
+                <th className="px-3 py-3 text-right">
                   {t('admin.products.columns.price')}
                 </th>
-                <th className="py-2.5 pl-3 text-right">
+                <th className="py-3 pl-3 text-right">
                   {t('checkout.summary.total')}
                 </th>
               </tr>
@@ -298,7 +302,7 @@ export function InvoicePage() {
             <Money amount={order.subtotal} className="font-medium text-ink" />
           </div>
           {order.discount > 0 && (
-            <div className="flex justify-between text-emerald-700">
+            <div className="flex justify-between text-emerald-800">
               <span>{t('checkout.summary.discount')}</span>
               <span className="font-medium">
                 - <Money amount={order.discount} />

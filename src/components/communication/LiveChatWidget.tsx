@@ -308,7 +308,7 @@ export function LiveChatWidget({
     >
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-obsidian-900 px-4 py-3 text-white md:rounded-t-hero">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
             <MessagesSquare className="size-4" aria-hidden="true" />
           </span>
@@ -316,7 +316,7 @@ export function LiveChatWidget({
             <p className="truncate font-heading text-small font-bold">
               {t('comm.chat.panelTitle')}
             </p>
-            <p className="flex items-center gap-1.5 text-micro text-ink-muted">
+            <p className="flex items-center gap-2 text-micro text-ink-muted">
               <span
                 className={cn(
                   'size-2 rounded-full',
@@ -344,7 +344,7 @@ export function LiveChatWidget({
 
       {/* Outside working hours messenger fallback bar */}
       {!withinHours && (
-        <div className="shrink-0 space-y-2 border-b border-border-subtle bg-status-warning-soft/70 px-4 py-2.5 text-caption text-ink">
+        <div className="shrink-0 space-y-2 border-b border-border-subtle bg-status-warning-soft/70 px-4 py-3 text-caption text-ink">
           <p className="font-medium">{t('comm.chat.outsideHoursBanner')}</p>
           <MessengerLinks
             context={{ type: 'generic' }}
@@ -448,7 +448,7 @@ export function LiveChatWidget({
                   >
                     <div
                       className={cn(
-                        'max-w-[85%] rounded-card px-3.5 py-2.5 text-small shadow-1',
+                        'max-w-[85%] rounded-card px-4 py-3 text-small shadow-1',
                         isVisitor
                           ? 'bg-emerald-700 text-white'
                           : 'border border-border-subtle bg-surface text-ink',
@@ -458,14 +458,14 @@ export function LiveChatWidget({
                         {msg.text}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 px-1 text-micro text-ink-muted tabular-nums">
+                    <span className="inline-flex items-center gap-2 px-1 text-micro text-ink-muted tabular-nums">
                       <span>
                         {msg.senderName} · {formatTime(msg.createdAt, lang)}
                       </span>
                       {showRead && (
                         <span
                           data-testid="chat-read-receipt"
-                          className="inline-flex items-center gap-0.5 font-medium text-emerald-700"
+                          className="inline-flex items-center gap-1 font-medium text-emerald-700"
                         >
                           <CheckCheck className="size-3" aria-hidden="true" />
                           <span>{t('comm.chat.readStatus')}</span>
@@ -480,7 +480,7 @@ export function LiveChatWidget({
                 <div key={pm.localId} data-message-status={pm.status} className="flex flex-col items-end gap-1">
                   <div
                     className={cn(
-                      'max-w-[85%] rounded-card px-3.5 py-2.5 text-small shadow-1',
+                      'max-w-[85%] rounded-card px-4 py-3 text-small shadow-1',
                       pm.status === 'failed'
                         ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
                         : 'bg-emerald-700/85 text-white',
@@ -512,12 +512,12 @@ export function LiveChatWidget({
               {remoteTypingName && (
                 <div
                   data-testid="chat-typing-indicator"
-                  className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-caption text-ink-muted shadow-1"
+                  className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 py-2 text-caption text-ink-muted shadow-1"
                 >
                   <span className="inline-flex items-center gap-1" aria-hidden="true">
-                    <span className="size-1.5 animate-bounce rounded-full bg-emerald-600 [animation-delay:0ms] motion-reduce:animate-none" />
-                    <span className="size-1.5 animate-bounce rounded-full bg-emerald-600 [animation-delay:150ms] motion-reduce:animate-none" />
-                    <span className="size-1.5 animate-bounce rounded-full bg-emerald-600 [animation-delay:300ms] motion-reduce:animate-none" />
+                    <span className="size-2 animate-bounce rounded-full bg-emerald-600 [animation-delay:0ms] motion-reduce:animate-none" />
+                    <span className="size-2 animate-bounce rounded-full bg-emerald-600 [animation-delay:150ms] motion-reduce:animate-none" />
+                    <span className="size-2 animate-bounce rounded-full bg-emerald-600 [animation-delay:300ms] motion-reduce:animate-none" />
                   </span>
                   <span className="italic">
                     {t('comm.chat.typingIndicator', { name: remoteTypingName })}
@@ -537,23 +537,23 @@ export function LiveChatWidget({
                 type="button"
                 onClick={() => scrollToBottom(true)}
                 aria-label={t('comm.chat.scrollToLatest')}
-                className="absolute right-3 bottom-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-caption font-semibold text-ink shadow-2 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800"
+                className="absolute right-3 bottom-3 inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 sm:size-9"
               >
-                <ArrowDown className="size-3.5" aria-hidden="true" />
+                <ArrowDown className="size-4" aria-hidden="true" />
               </button>
             )}
           </div>
 
           {/* Quick-reply chips + Composer */}
           <div className="shrink-0 space-y-2 border-t border-border-subtle bg-surface p-3 md:rounded-b-hero">
-            <div className="lumex-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="lumex-no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
               {quickReplies.map((chip) => (
                 <button
                   key={chip}
                   type="button"
                   disabled={sendMessage.isPending}
                   onClick={() => void sendPlainText(chip)}
-                  className="shrink-0 rounded-full border border-border-subtle bg-surface-muted px-3 py-1.5 text-caption font-medium text-ink transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
+                  className="shrink-0 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
                 >
                   {chip}
                 </button>
@@ -609,7 +609,7 @@ export function LiveChatWidget({
                     emitTyping(false);
                   }}
                 />
-                <span className="block pt-0.5 text-right text-micro text-ink-muted tabular-nums">
+                <span className="block pt-1 text-right text-micro text-ink-muted tabular-nums">
                   {t('comm.chat.charsCount', { count: currentText.length })}
                 </span>
               </div>

@@ -76,7 +76,7 @@ export function NotFoundPage() {
         </svg>
       </motion.div>
 
-      <p className="font-heading text-4xl font-extrabold tracking-tight text-ink tabular-nums sm:text-5xl">
+      <p className="font-heading text-display font-extrabold tracking-tight text-ink tabular-nums">
         404
       </p>
       <h1

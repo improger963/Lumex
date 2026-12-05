@@ -115,16 +115,16 @@ export function GlobalSearchModal({
               <p className="text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
                 {t('admin.perfection.quickLinks')}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {quickShortcuts.map((item) => (
                   <button
                     key={item.to}
                     type="button"
                     onClick={() => go(item.to)}
-                    className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-left text-small font-medium text-ink transition-colors hover:border-emerald-200 hover:bg-emerald-50/60"
+                    className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-left text-small font-medium text-ink transition-colors hover:border-emerald-200 hover:bg-emerald-50/60"
                   >
                     <span className="truncate">{item.label}</span>
-                    <ArrowRight className="size-3.5 shrink-0 text-ink-subtle" />
+                    <ArrowRight className="size-4 shrink-0 text-ink-subtle" />
                   </button>
                 ))}
               </div>
@@ -136,9 +136,9 @@ export function GlobalSearchModal({
           ) : (
             <>
               {data && data.products.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
-                    <Package className="size-3.5" />
+                <div className="space-y-2">
+                  <p className="flex items-center gap-2 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
+                    <Package className="size-4" />
                     <span>{t('admin.sidebar.products')}</span>
                   </p>
                   <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface">
@@ -147,7 +147,7 @@ export function GlobalSearchModal({
                         key={p.id}
                         type="button"
                         onClick={() => go(`/admin/products/${p.id}/edit`)}
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-small font-semibold text-ink">
@@ -174,9 +174,9 @@ export function GlobalSearchModal({
               )}
 
               {data && data.orders.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
-                    <ShoppingBag className="size-3.5" />
+                <div className="space-y-2">
+                  <p className="flex items-center gap-2 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
+                    <ShoppingBag className="size-4" />
                     <span>{t('admin.sidebar.orders')}</span>
                   </p>
                   <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface">
@@ -185,7 +185,7 @@ export function GlobalSearchModal({
                         key={o.id}
                         type="button"
                         onClick={() => go(`/admin/orders/${o.id}`)}
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
                       >
                         <div className="min-w-0">
                           <p className="font-mono text-small font-semibold text-ink">
@@ -208,9 +208,9 @@ export function GlobalSearchModal({
               )}
 
               {data && data.users.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
-                    <Users className="size-3.5" />
+                <div className="space-y-2">
+                  <p className="flex items-center gap-2 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
+                    <Users className="size-4" />
                     <span>{t('admin.sidebar.users')}</span>
                   </p>
                   <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface">
@@ -221,7 +221,7 @@ export function GlobalSearchModal({
                         onClick={() =>
                           go(`/admin/users?q=${encodeURIComponent(u.email)}`)
                         }
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-small font-semibold text-ink">

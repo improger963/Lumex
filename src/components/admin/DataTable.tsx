@@ -160,7 +160,7 @@ export function DataTable<TData>({
   return (
     <div
       aria-busy={isLoading || undefined}
-      className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1"
+      className="min-w-0 w-full overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1"
     >
       <div className="divide-y divide-border-subtle sm:hidden">
         {rows.map((row) => {
@@ -185,7 +185,7 @@ export function DataTable<TData>({
                   onRowClick(row.original);
                 }}
                 className={cn(
-                  'p-3.5 transition-colors',
+                  'p-4 transition-colors',
                   isSelected && 'bg-emerald-50/80',
                   onRowClick && 'cursor-pointer active:bg-emerald-50/50',
                 )}
@@ -218,7 +218,7 @@ export function DataTable<TData>({
                 onRowClick(row.original);
               }}
               className={cn(
-                'space-y-2.5 p-3.5 transition-colors',
+                'space-y-3 p-4 transition-colors',
                 isSelected && 'bg-emerald-50/80',
                 onRowClick && 'cursor-pointer active:bg-emerald-50/50',
               )}
@@ -242,7 +242,7 @@ export function DataTable<TData>({
                 </div>
               )}
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {dataCells.map((cell) => {
                   const headerDef = cell.column.columnDef.header;
                   const headerLabel =
@@ -321,7 +321,7 @@ export function DataTable<TData>({
                           type="button"
                           onClick={() => handleSortClick(sortKey)}
                           className={cn(
-                            'inline-flex items-center gap-1 font-semibold transition-colors hover:text-ink',
+                            'inline-flex min-h-9 items-center gap-1 font-semibold transition-colors hover:text-ink [@media(pointer:coarse)]:min-h-11',
                             isSorted && 'text-ink',
                           )}
                         >

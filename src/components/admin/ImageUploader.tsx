@@ -154,7 +154,7 @@ export function ImageUploader({
             e.target.value = '';
           }}
         />
-        <div className="mb-2.5 flex size-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+        <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
           <Upload className="size-5" />
         </div>
         <p className="text-small font-semibold text-ink">
@@ -193,7 +193,7 @@ export function ImageUploader({
         </Button>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <p className="text-caption font-medium text-ink-muted">
           {t('adminExtra.studioImagePicker')}
         </p>
@@ -207,7 +207,7 @@ export function ImageUploader({
                 disabled={alreadyAdded || images.length >= maxImages}
                 onClick={() => onChange([...images, studioSrc])}
                 className={cn(
-                  'size-12 overflow-hidden rounded-control border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-45',
+                  'size-12 overflow-hidden rounded-control border bg-surface p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-45',
                   alreadyAdded
                     ? 'border-emerald-600 ring-2 ring-emerald-600/30'
                     : 'border-border-subtle hover:border-emerald-600',
@@ -219,7 +219,9 @@ export function ImageUploader({
                   alt={`Studio #${idx + 1}`}
                   width={96}
                   height={96}
-                  className="size-full object-cover"
+                  fit="contain"
+                  sizes="48px"
+                  className="size-full"
                 />
               </button>
             );
@@ -241,12 +243,14 @@ export function ImageUploader({
                 idx === 0 ? 'border-emerald-600 ring-2 ring-emerald-600/20' : 'border-border-subtle',
               )}
             >
-              <div className="aspect-square w-full bg-surface-muted">
+              <div className="aspect-square w-full bg-surface p-2">
                 <LumexImage
                   src={src}
                   alt={`#${idx + 1}`}
                   width={400}
                   height={400}
+                  fit="contain"
+                  sizes="(max-width: 640px) 45vw, 220px"
                   className="size-full"
                 />
               </div>
@@ -257,38 +261,41 @@ export function ImageUploader({
                 </Badge>
               )}
 
-              <div className="flex items-center justify-between gap-1 border-t border-border-subtle bg-surface p-1.5">
-                <div className="flex items-center gap-0.5">
+              <div className="flex items-center justify-between gap-1 border-t border-border-subtle bg-surface p-2">
+                <div className="flex items-center gap-1">
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
+                    className="[@media(pointer:coarse)]:size-11"
                     disabled={idx === 0}
                     onClick={() => handleMove(idx, -1)}
                     aria-label="Move left"
                   >
-                    <ArrowLeft className="size-3.5" />
+                    <ArrowLeft className="size-4" />
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
+                    className="[@media(pointer:coarse)]:size-11"
                     disabled={idx === images.length - 1}
                     onClick={() => handleMove(idx, 1)}
                     aria-label="Move right"
                   >
-                    <ArrowRight className="size-3.5" />
+                    <ArrowRight className="size-4" />
                   </Button>
                   {idx !== 0 && (
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-xs"
+                      className="[@media(pointer:coarse)]:size-11"
                       onClick={() => handleSetPrimary(idx)}
                       title={t('admin.products.form.setPrimary')}
                       aria-label={t('admin.products.form.setPrimary')}
                     >
-                      <Star className="size-3.5 text-emerald-700" />
+                      <Star className="size-4 text-emerald-700" />
                     </Button>
                   )}
                 </div>
@@ -298,9 +305,9 @@ export function ImageUploader({
                   size="icon-xs"
                   onClick={() => handleRemove(idx)}
                   aria-label={t('admin.common.delete')}
-                  className="text-lumex-error-text hover:bg-status-danger/10"
+                  className="text-lumex-error-text hover:bg-status-danger/10 [@media(pointer:coarse)]:size-11"
                 >
-                  <Trash2 className="size-3.5" />
+                  <Trash2 className="size-4" />
                 </Button>
               </div>
             </div>

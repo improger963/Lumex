@@ -25,9 +25,9 @@ export function PasswordStrengthHint({
   ];
 
   return (
-    <div id={id} className="space-y-1.5 pt-1">
+    <div id={id} className="space-y-2 pt-1">
       <div
-        className="grid grid-cols-3 gap-1.5"
+        className="grid grid-cols-3 gap-2"
         aria-label={t('auth.register.passwordHint')}
       >
         {[0, 1, 2].map((idx) => (
@@ -56,7 +56,7 @@ export function PasswordStrengthHint({
             {rule.ok ? (
               <Check className="size-3 shrink-0 text-emerald-700" />
             ) : (
-              <Circle className="size-2.5 shrink-0" />
+              <Circle className="size-3 shrink-0" />
             )}
             <span>{rule.label}</span>
           </li>

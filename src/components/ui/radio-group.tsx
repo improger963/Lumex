@@ -19,17 +19,19 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
     <RadioPrimitive.Root
       data-slot="radio-group-item"
       className={cn(
-        "group/radio-group-item peer relative flex aspect-square size-4.5 shrink-0 cursor-pointer rounded-full border border-border-strong bg-surface transition-colors outline-none hover:border-ink-muted after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600/25 disabled:cursor-not-allowed disabled:opacity-50 data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-status-danger aria-invalid:ring-2 aria-invalid:ring-status-danger/25 data-checked:border-emerald-600 data-checked:bg-emerald-600 data-checked:text-white",
+        "group/radio-group-item peer relative -m-3 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none disabled:cursor-not-allowed disabled:opacity-50 data-disabled:cursor-not-allowed data-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 sm:m-0 sm:size-5",
         className
       )}
       {...props}
     >
-      <RadioPrimitive.Indicator
-        data-slot="radio-group-indicator"
-        className="flex size-4.5 items-center justify-center"
-      >
-        <span className="absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface" />
-      </RadioPrimitive.Indicator>
+      <span className="flex size-5 items-center justify-center rounded-full border border-border-strong bg-surface transition-colors group-hover/radio-group-item:border-ink-muted group-focus-visible/radio-group-item:border-emerald-600 group-focus-visible/radio-group-item:ring-2 group-focus-visible/radio-group-item:ring-emerald-600/25 group-aria-invalid/radio-group-item:border-status-danger group-aria-invalid/radio-group-item:ring-2 group-aria-invalid/radio-group-item:ring-status-danger/25 group-data-checked/radio-group-item:border-emerald-600 group-data-checked/radio-group-item:bg-emerald-600 group-data-checked/radio-group-item:text-white">
+        <RadioPrimitive.Indicator
+          data-slot="radio-group-indicator"
+          className="flex size-5 items-center justify-center"
+        >
+          <span className="size-2 rounded-full bg-surface" />
+        </RadioPrimitive.Indicator>
+      </span>
     </RadioPrimitive.Root>
   )
 }

@@ -71,7 +71,7 @@ export function ActiveFilterChips({
   }
 
   const chipBtnClass =
-    'inline-flex shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 text-caption font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 whitespace-nowrap';
+    'inline-flex shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 text-caption font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 whitespace-nowrap';
 
   return (
     <div
@@ -89,7 +89,7 @@ export function ActiveFilterChips({
         </button>
       )}
       {lockedCategorySlug && (
-        <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 text-caption font-semibold text-emerald-800 whitespace-nowrap">
+        <span className="inline-flex h-9 shrink-0 items-center gap-2 rounded-control border border-emerald-100 bg-emerald-50 px-4 text-caption font-semibold text-emerald-800 whitespace-nowrap">
           <Lock className="size-3" />
           <span>
             {t('catalog.filters.lockedCategory', {
@@ -102,7 +102,7 @@ export function ActiveFilterChips({
       )}
 
       {lockedBrandSlug && (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 text-caption font-semibold text-emerald-800">
+        <span className="inline-flex h-9 items-center gap-2 rounded-control border border-emerald-100 bg-emerald-50 px-4 text-caption font-semibold text-emerald-800 whitespace-nowrap">
           <Lock className="size-3" />
           <span>
             {t('catalog.filters.lockedBrand', {

@@ -30,10 +30,10 @@ export function EmptyState({ title, description, action }: EmptyStateProps) {
       <h2 className="font-heading text-h4 font-bold text-ink">
         {title ?? t('common.emptyTitle')}
       </h2>
-      <p className="mt-1.5 max-w-sm text-small text-ink-muted">
+      <p className="mt-2 max-w-sm text-small text-ink-muted">
         {description ?? t('common.emptyDescription')}
       </p>
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-6">{action}</div>}
     </div>
   );
 }

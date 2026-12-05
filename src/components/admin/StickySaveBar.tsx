@@ -41,7 +41,7 @@ export function StickySaveBar({
       role="region"
       aria-label={saveLabel ?? t('admin.common.save')}
       className={cn(
-        'sticky bottom-3 z-20 flex flex-col gap-2.5 rounded-card border border-emerald-200 bg-surface/95 p-3.5 shadow-2 backdrop-blur-md safe-bottom-bar sm:flex-row sm:items-center sm:justify-between',
+        'sticky bottom-3 z-20 flex flex-col gap-3 rounded-card border border-emerald-200 bg-surface/95 p-4 shadow-2 backdrop-blur-md safe-bottom-bar sm:flex-row sm:items-center sm:justify-between',
         className,
       )}
     >

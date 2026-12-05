@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { resolveStudioImageSrc } from '../../lib/studioImages';
+import { getStudioImageSrcSet, resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
 
 type LumexImageProps = {
@@ -8,6 +8,8 @@ type LumexImageProps = {
   className?: string;
   imgClassName?: string;
   priority?: boolean;
+  fit?: 'cover' | 'contain';
+  sizes?: string;
   width?: number;
   height?: number;
 };
@@ -18,10 +20,13 @@ export function LumexImage({
   className,
   imgClassName,
   priority = false,
+  fit = 'cover',
+  sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px',
   width = 800,
   height = 800,
 }: LumexImageProps) {
   const resolvedSrc = resolveStudioImageSrc(src);
+  const srcSet = getStudioImageSrcSet(resolvedSrc);
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(() => !resolvedSrc);
 
@@ -64,13 +69,15 @@ export function LumexImage({
               fill="currentColor"
             />
           </svg>
-          <span className="relative z-10 line-clamp-2 max-w-[18ch] font-heading text-sm font-semibold tracking-tight text-ink">
+          <span className="relative z-10 line-clamp-2 max-w-[18ch] font-heading text-small font-semibold tracking-tight text-ink">
             {alt}
           </span>
         </div>
       ) : (
         <img
           src={resolvedSrc}
+          srcSet={srcSet}
+          sizes={srcSet ? sizes : undefined}
           alt={alt}
           width={width}
           height={height}
@@ -81,7 +88,8 @@ export function LumexImage({
           onLoad={() => setLoaded(true)}
           onError={() => setErrored(true)}
           className={cn(
-            'h-full w-full object-cover transition-opacity duration-300 motion-reduce:transition-none',
+            'h-full w-full transition-opacity duration-300 motion-reduce:transition-none',
+            fit === 'contain' ? 'object-contain p-3 sm:p-4' : 'object-cover',
             loaded ? 'opacity-100' : 'opacity-0',
             imgClassName,
           )}

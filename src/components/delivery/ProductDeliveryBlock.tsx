@@ -119,7 +119,7 @@ export function ProductDeliveryBlock({
       aria-label={t('delivery.product.title')}
       data-testid="product-delivery-block"
       className={cn(
-        'space-y-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3.5',
+        'space-y-3 rounded-control border border-border-subtle bg-surface-muted/60 p-4',
         className,
       )}
     >
@@ -144,10 +144,10 @@ export function ProductDeliveryBlock({
       </div>
 
       {regions.length > 0 && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label
             htmlFor="product-delivery-region"
-            className="inline-flex items-center gap-1.5 text-caption font-medium text-ink-muted"
+            className="inline-flex items-center gap-2 text-caption font-medium text-ink-muted"
           >
             <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
             {t('delivery.product.regionLabel')}
@@ -157,7 +157,7 @@ export function ProductDeliveryBlock({
             value={region}
             onChange={(event) => handleRegionChange(event.target.value)}
             data-testid="product-delivery-region"
-            className="h-11 w-full rounded-control border border-border-strong bg-surface px-3 text-small text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25"
+            className="h-11 w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25 sm:text-small"
           >
             {regions.map((reg) => (
               <option key={reg.id} value={reg.id}>
@@ -169,7 +169,7 @@ export function ProductDeliveryBlock({
       )}
 
       <div
-        className="space-y-1.5"
+        className="space-y-2"
         role="radiogroup"
         aria-label={t('delivery.product.methodLabel')}
       >
@@ -229,13 +229,13 @@ export function ProductDeliveryBlock({
 
       <div className="space-y-1 text-caption text-ink-muted">
         {pickupReady && (
-          <p className="inline-flex items-center gap-1.5 font-medium text-emerald-800">
+          <p className="inline-flex items-center gap-2 font-medium text-emerald-800">
             <Store className="size-3.5 shrink-0" aria-hidden="true" />
             {t('delivery.product.pickupReadyToday')}
           </p>
         )}
         {activeEstimate && countdown.active && (
-          <p className="inline-flex items-center gap-1.5" data-testid="cutoff-hint">
+          <p className="inline-flex items-center gap-2" data-testid="cutoff-hint">
             <Clock className="size-3.5 shrink-0" aria-hidden="true" />
             <span>
               {t('delivery.product.cutoffHint', {

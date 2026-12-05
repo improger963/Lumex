@@ -65,8 +65,8 @@ export function OrderTimeline({
       data-testid="order-timeline-delivery"
       className="flex items-start gap-3 rounded-card border border-border-subtle bg-surface-muted/70 p-4"
     >
-      <Truck className="mt-0.5 size-5 shrink-0 text-emerald-700" strokeWidth={1.75} />
-      <div className="min-w-0 space-y-0.5">
+      <Truck className="mt-1 size-5 shrink-0 text-emerald-700" strokeWidth={1.75} />
+      <div className="min-w-0 space-y-1">
         <p className="text-caption font-semibold uppercase tracking-wider text-ink-muted">
           {t(promisedAdjusted ? 'delivery.order.promisedAdjusted' : 'delivery.order.promisedTitle')}
         </p>
@@ -186,7 +186,7 @@ function OrderHistoryList({
       <p className="mb-2 text-caption font-semibold uppercase tracking-wider text-ink-muted">
         {t('accountExtra.statusTimelineTitle')}
       </p>
-      <ul className="space-y-1.5 text-caption text-ink">
+      <ul className="space-y-2 text-caption text-ink">
         {history.map((entry, idx) => {
           const isDelivery = entry.kind === 'delivery';
           return (
@@ -194,7 +194,7 @@ function OrderHistoryList({
               key={`${entry.kind ?? 'status'}-${entry.status}-${entry.changedAt}-${idx}`}
               className="flex flex-wrap items-center justify-between gap-2"
             >
-              <span className={cn('font-medium', isDelivery && 'inline-flex items-center gap-1.5')}>
+              <span className={cn('font-medium', isDelivery && 'inline-flex items-center gap-2')}>
                 {isDelivery && <Truck className="size-3.5 shrink-0 text-emerald-700" aria-hidden="true" />}
                 <span>
                   {isDelivery

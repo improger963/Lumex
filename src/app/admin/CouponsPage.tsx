@@ -6,14 +6,14 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
+import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
+import { StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -201,11 +201,11 @@ export function CouponsPage() {
           <button
             type="button"
             onClick={() => void handleCopyCode(row.original.code)}
-            className="group inline-flex items-center gap-1.5 rounded-control px-2 py-0.5 font-mono font-bold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="group inline-flex min-h-11 sm:min-h-8 items-center gap-2 rounded-control px-2 py-1 font-mono font-bold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             <span>{row.original.code}</span>
             <Copy
-              className="size-3.5 text-ink-muted opacity-60 transition-opacity group-hover:text-emerald-700 group-hover:opacity-100"
+              className="size-4 text-ink-muted opacity-70 transition-opacity group-hover:text-emerald-700 group-hover:opacity-100"
               aria-hidden="true"
             />
           </button>
@@ -215,18 +215,11 @@ export function CouponsPage() {
         id: 'type',
         header: t('admin.coupons.columns.type'),
         cell: ({ row }) => (
-          <Badge
-            variant="secondary"
-            className={cn(
-              row.original.type === 'percent'
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-surface-muted text-ink-muted',
-            )}
-          >
+          <StatusPill tone={row.original.type === 'percent' ? 'emerald' : 'neutral'}>
             {row.original.type === 'percent'
               ? t('admin.coupons.types.percent')
               : t('admin.coupons.types.fixed')}
-          </Badge>
+          </StatusPill>
         ),
       },
       {
@@ -272,13 +265,12 @@ export function CouponsPage() {
           const count = usageMap[row.original.code.toUpperCase()] ?? 0;
           const limit = row.original.usageLimit;
           return (
-            <Badge
-              variant="secondary"
+            <span
               title={t('admin.coupons.usageTooltip', { count })}
-              className="bg-surface-muted font-sans text-ink-muted tabular-nums"
+              className="inline-flex min-h-6 items-center justify-center rounded-control bg-surface-muted px-2 font-mono text-caption font-medium text-ink-muted tabular-nums"
             >
               {limit ? `${count} / ${limit}` : count}
-            </Badge>
+            </span>
           );
         },
       },
@@ -306,6 +298,7 @@ export function CouponsPage() {
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="[@media(pointer:coarse)]:size-11"
               onClick={() => openEdit(row.original)}
               aria-label={t('admin.common.edit')}
             >
@@ -317,7 +310,7 @@ export function CouponsPage() {
               size="icon-sm"
               onClick={() => setDeleteTarget(row.original)}
               aria-label={t('admin.common.delete')}
-              className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+              className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
             >
               <Trash2 className="size-4" />
             </Button>
@@ -333,29 +326,27 @@ export function CouponsPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <AdminPageHeader
-        title={t('admin.coupons.title')}
-        subtitle={t('admin.coupons.subtitle')}
-        actions={
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="size-4" />
-            <span>{t('admin.coupons.add')}</span>
-          </Button>
-        }
-      />
-
+    <AdminPage
+      title={t('admin.coupons.title')}
+      subtitle={t('admin.coupons.subtitle')}
+      actions={
+        <Button size="sm" onClick={openCreate}>
+          <Plus className="size-4" />
+          <span>{t('admin.coupons.add')}</span>
+        </Button>
+      }
+    >
       <div className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('admin.coupons.searchPlaceholder')}
-            className="h-10 pl-10"
+            className="h-11 sm:h-10 pl-10"
           />
         </div>
-        <label className="flex cursor-pointer items-center gap-2.5 text-small font-medium text-ink">
+        <label className="flex min-h-11 sm:min-h-10 cursor-pointer items-center gap-3 text-small font-medium text-ink">
           <Switch
             checked={activeOnly}
             onCheckedChange={(val) => setActiveOnly(Boolean(val))}
@@ -416,9 +407,9 @@ export function CouponsPage() {
                     <label
                       key={optionType}
                       className={cn(
-                        'flex cursor-pointer items-center justify-center rounded-control border px-3 py-2 text-small font-medium transition-colors',
+                        'flex min-h-11 sm:min-h-10 cursor-pointer items-center justify-center rounded-control border px-3 py-2 text-small font-medium transition-colors',
                         selected
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                           : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
                       )}
                     >
@@ -572,6 +563,6 @@ export function CouponsPage() {
         loading={deleteMutation.isPending}
         onConfirm={() => void handleConfirmDelete()}
       />
-    </div>
+    </AdminPage>
   );
 }

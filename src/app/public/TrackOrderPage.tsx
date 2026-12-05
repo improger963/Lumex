@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Search, Truck } from 'lucide-react';
 import { useTrackOrder } from '../../hooks/useOrders';
+import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { phoneSchema } from '../../lib/validation';
@@ -210,7 +211,7 @@ export function TrackOrderPage() {
         >
           <div className="flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-center">
             <div>
-              <p className="font-mono text-xl font-bold text-ink tabular-nums">{order.id}</p>
+              <p className="font-mono text-h4 font-bold text-ink tabular-nums">{order.id}</p>
               <p className="text-caption text-ink-muted tabular-nums">
                 {formatDateTime(order.createdAt, lang)}
               </p>
@@ -221,7 +222,7 @@ export function TrackOrderPage() {
                   tone="emerald"
                   dot
                   data-testid="order-live-updated-badge"
-                  className="text-[11px]"
+                  className="text-micro"
                 >
                   {t('realtimeUi.updatedJustNow')}
                 </StatusPill>
@@ -234,21 +235,28 @@ export function TrackOrderPage() {
             <div
               data-testid="track-order-promised-delivery"
               className={cn(
-                'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-small font-semibold',
+                'inline-flex max-w-full flex-col items-center gap-0.5 rounded-control border px-3.5 py-1.5 text-center text-small font-semibold',
                 order.promisedAdjustedAt
                   ? 'border-status-warning/40 bg-status-warning/10 text-lumex-warning-text'
                   : 'border-emerald-200 bg-emerald-50 text-emerald-800',
               )}
             >
-              <Truck className="size-4 shrink-0" aria-hidden="true" />
-              <span>
-                {t(
-                  order.promisedAdjustedAt
-                    ? 'delivery.order.promisedAdjusted'
-                    : 'delivery.order.promisedTitle',
-                )}
-                : {promisedLabel}
+              <span className="inline-flex items-center gap-2">
+                <Truck className="size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {t(
+                    order.promisedAdjustedAt
+                      ? 'delivery.order.promisedAdjusted'
+                      : 'delivery.order.promisedTitle',
+                  )}
+                  : {promisedLabel}
+                </span>
               </span>
+              <PromisedDates
+                minDate={order.promisedMinDate}
+                maxDate={order.promisedMaxDate}
+                className="font-normal text-current"
+              />
             </div>
           )}
 

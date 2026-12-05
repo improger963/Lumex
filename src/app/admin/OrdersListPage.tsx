@@ -477,7 +477,7 @@ export function OrdersListPage() {
               </Badge>
               <StatusPill
                 tone={PAYMENT_STATUS_TONES[row.original.paymentStatus ?? 'unpaid']}
-                className="text-[11px]"
+                className="text-micro"
               >
                 {getLocalized(ps.label, lang)}
               </StatusPill>
@@ -491,7 +491,7 @@ export function OrdersListPage() {
         cell: ({ row }) => {
           const order = row.original;
           if (!order.promisedMaxDate) {
-            return <span className="text-caption text-ink-subtle">—</span>;
+            return <span className="text-caption text-ink-muted">—</span>;
           }
           const isLate = isPromiseOverdue(order, new Date(), storeSettings);
           const atRisk = !isLate && isPromiseAtRisk(order, 2, new Date(), storeSettings);
@@ -504,12 +504,12 @@ export function OrdersListPage() {
                   : ''}
               </span>
               {isLate && (
-                <Badge variant="destructive" className="text-[11px]">
+                <Badge variant="destructive" className="text-micro">
                   {t('delivery.order.late')}
                 </Badge>
               )}
               {atRisk && (
-                <Badge variant="warning" className="text-[11px]">
+                <Badge variant="warning" className="text-micro">
                   {t('delivery.order.atRisk')}
                 </Badge>
               )}
@@ -683,7 +683,7 @@ export function OrdersListPage() {
                 <span>{label}</span>
                 <span
                   className={cn(
-                    'rounded-full px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums',
+                    'rounded-full px-2 py-0.5 font-sans text-micro font-semibold tabular-nums',
                     active
                       ? 'bg-emerald-700 text-white'
                       : 'bg-surface-muted text-ink-muted',
@@ -766,7 +766,7 @@ export function OrdersListPage() {
                 onChange={(e) => updateParam('from', e.target.value)}
                 aria-label={t('admin.orders.fromDate')}
                 title={t('admin.orders.fromDate')}
-                className="h-10"
+                className="h-10 w-auto"
               />
 
               <Input
@@ -775,7 +775,7 @@ export function OrdersListPage() {
                 onChange={(e) => updateParam('to', e.target.value)}
                 aria-label={t('admin.orders.toDate')}
                 title={t('admin.orders.toDate')}
-                className="h-10"
+                className="h-10 w-auto"
               />
 
               <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3 text-small text-ink">
@@ -885,12 +885,12 @@ export function OrdersListPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-2">
-                  <Badge variant="outline" className="text-[11px]">
+                  <Badge variant="outline" className="text-micro">
                     {pm ? getLocalized(pm.label, lang) : order.payment}
                   </Badge>
                   <StatusPill
                     tone={PAYMENT_STATUS_TONES[order.paymentStatus ?? 'unpaid']}
-                    className="text-[11px]"
+                    className="text-micro"
                   >
                     {getLocalized(ps.label, lang)}
                   </StatusPill>
@@ -1025,7 +1025,7 @@ export function OrdersListPage() {
               <>
                 <SheetHeader>
                   <div className="flex items-center justify-between">
-                    <SheetTitle className="font-mono text-lg font-bold">
+                    <SheetTitle className="font-mono text-h4">
                       {quickViewOrder.id}
                     </SheetTitle>
                     <StatusBadge status={quickViewOrder.status} />

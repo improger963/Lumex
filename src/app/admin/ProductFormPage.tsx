@@ -746,7 +746,7 @@ export function ProductFormPage() {
                 <Badge
                   key={`${peer.userId}-${peer.tabId ?? 'tab'}`}
                   variant={peer.editing ? 'warning' : 'secondary'}
-                  className="text-[11px]"
+                  className="text-micro"
                 >
                   {peer.userName}
                 </Badge>
@@ -790,7 +790,7 @@ export function ProductFormPage() {
           <div className="space-y-6">
             <Card id="sec-main" className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-4">
-                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                <CardTitle>
                   {t('admin.products.form.mainInfo')}
                 </CardTitle>
               </CardHeader>
@@ -884,7 +884,7 @@ export function ProductFormPage() {
 
             <Card id="sec-images" className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-4">
-                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                <CardTitle>
                   {t('admin.products.form.imagesTitle')}
                 </CardTitle>
               </CardHeader>
@@ -903,7 +903,7 @@ export function ProductFormPage() {
 
             <Card id="sec-specs" className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-4">
-                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                <CardTitle>
                   {t('admin.products.form.specsTitle')}
                 </CardTitle>
               </CardHeader>
@@ -920,7 +920,7 @@ export function ProductFormPage() {
 
             <Card id="sec-variants" className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border-subtle pb-4">
-                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                <CardTitle>
                   {t('adminExtra.variantsTitle')}
                 </CardTitle>
                 <Button
@@ -1011,7 +1011,7 @@ export function ProductFormPage() {
                   onClick={() => setSeoOpen((v) => !v)}
                   className="flex w-full items-center justify-between text-left"
                 >
-                  <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                  <CardTitle>
                     {t('admin.products.form.seoTitle')}
                   </CardTitle>
                   {seoOpen ? (
@@ -1047,7 +1047,7 @@ export function ProductFormPage() {
           <div className="space-y-6 lg:sticky lg:top-24">
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-4">
-                <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+                <CardTitle>
                   {t('admin.products.form.pricingInventory')}
                 </CardTitle>
               </CardHeader>
@@ -1381,7 +1381,7 @@ export function ProductFormPage() {
                             <label
                               key={optionType}
                               className={cn(
-                                'flex min-h-11 cursor-pointer items-center justify-center rounded-control border px-1.5 py-2 text-center text-xs font-medium transition-colors sm:min-h-9 sm:text-caption',
+                                'flex min-h-11 cursor-pointer items-center justify-center rounded-control border px-1.5 py-2 text-center text-caption font-medium transition-colors sm:min-h-9',
                                 selected
                                   ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
                                   : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',

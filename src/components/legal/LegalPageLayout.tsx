@@ -161,7 +161,7 @@ export function LegalPageLayout({
 
           {/* Store contact summary */}
           <section className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/70 p-4 sm:p-5">
-            <h2 className="font-heading text-base font-bold text-ink">
+            <h2 className="font-heading text-h4 text-ink">
               {t('footer.contactGroup')}
             </h2>
             <div className="grid grid-cols-1 gap-2.5 text-small text-ink-muted sm:grid-cols-3">

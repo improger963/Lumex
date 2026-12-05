@@ -508,7 +508,7 @@ export function SettingsPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+          <CardTitle>
             {t('admin.settings.sections.storeInfo')}
           </CardTitle>
         </CardHeader>
@@ -625,7 +625,7 @@ export function SettingsPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+          <CardTitle>
             {t('admin.settings.sections.shipping')}
           </CardTitle>
           <Button
@@ -712,7 +712,7 @@ export function SettingsPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="flex items-center gap-2 font-heading text-lg font-bold tracking-tight text-ink">
+          <CardTitle className="flex items-center gap-2">
             <Truck className="size-4 text-emerald-700" aria-hidden="true" />
             {t('delivery.admin.settingsTitle')}
           </CardTitle>
@@ -1080,7 +1080,7 @@ export function SettingsPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+          <CardTitle>
             {t('admin.settings.sections.social')}
           </CardTitle>
         </CardHeader>
@@ -1138,7 +1138,7 @@ export function SettingsPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+          <CardTitle>
             {t('comm.settings.title')}
           </CardTitle>
         </CardHeader>
@@ -1333,7 +1333,7 @@ export function SettingsPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+          <CardTitle>
             {t('adminExtra.shippingMethodsTitle')}
           </CardTitle>
         </CardHeader>
@@ -1419,7 +1419,7 @@ export function SettingsPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+          <CardTitle>
             {t('adminExtra.paymentMethodsTitle')}
           </CardTitle>
         </CardHeader>
@@ -1460,7 +1460,7 @@ export function SettingsPage() {
 
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+          <CardTitle>
             {t('admin.settings.pricing.title')}
           </CardTitle>
         </CardHeader>

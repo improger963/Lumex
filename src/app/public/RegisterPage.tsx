@@ -122,7 +122,7 @@ export function RegisterPage() {
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-heading text-3xl font-extrabold tracking-tight text-ink outline-none sm:text-4xl"
+              className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-balance text-ink outline-none"
             >
               {t('auth.register.title')}
             </h1>

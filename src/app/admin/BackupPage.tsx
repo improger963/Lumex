@@ -93,7 +93,7 @@ export function BackupPage() {
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card className="rounded-card border-border-subtle bg-surface shadow-1">
           <CardHeader className="border-b border-border-subtle pb-4">
-            <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+            <CardTitle>
               {t('adminExtra.backupExportBtn')}
             </CardTitle>
           </CardHeader>
@@ -118,7 +118,7 @@ export function BackupPage() {
 
         <Card className="rounded-card border-border-subtle bg-surface shadow-1">
           <CardHeader className="border-b border-border-subtle pb-4">
-            <CardTitle className="font-heading text-lg font-bold tracking-tight text-ink">
+            <CardTitle>
               {t('adminExtra.backupRestoreBtn')}
             </CardTitle>
           </CardHeader>

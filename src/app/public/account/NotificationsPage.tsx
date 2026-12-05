@@ -121,7 +121,7 @@ export function NotificationsPage() {
       {/* Email & SMS Preferences */}
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold text-ink">
+          <CardTitle>
             {t('comm.account.prefsTitle')}
           </CardTitle>
           <Button
@@ -188,7 +188,7 @@ export function NotificationsPage() {
         <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border-subtle pb-4">
           <div className="flex items-center gap-2">
             <Bell className="size-4 text-emerald-700" aria-hidden="true" />
-            <CardTitle className="font-heading text-lg font-bold text-ink">
+            <CardTitle>
               {t('comm.account.inAppTitle')}
             </CardTitle>
             {unreadInApp > 0 && <Badge>{unreadInApp}</Badge>}
@@ -229,7 +229,7 @@ export function NotificationsPage() {
                     <p className="text-caption text-ink-muted">
                       {item.body[lang] || item.body.hy}
                     </p>
-                    <p className="text-[11px] text-ink-subtle tabular-nums">
+                    <p className="text-micro text-ink-muted tabular-nums">
                       {formatDateTime(item.createdAt, lang)}
                     </p>
                   </div>
@@ -267,7 +267,7 @@ export function NotificationsPage() {
       {/* Customer Email / SMS Message History */}
       <Card className="rounded-card border-border-subtle bg-surface shadow-1">
         <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="font-heading text-lg font-bold text-ink">
+          <CardTitle>
             {t('comm.account.historyTitle')}
           </CardTitle>
         </CardHeader>
@@ -334,7 +334,7 @@ export function NotificationsPage() {
                   <p className="whitespace-pre-wrap break-words text-caption leading-relaxed text-ink-muted">
                     {msg.body}
                   </p>
-                  <p className="font-mono text-[11px] text-ink-subtle">
+                  <p className="font-mono text-micro text-ink-muted">
                     {msg.recipient}
                   </p>
                 </article>

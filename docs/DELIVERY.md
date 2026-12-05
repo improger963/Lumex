@@ -58,9 +58,11 @@ deduped/sorted and must be non-empty, holidays are filtered to `YYYY-MM-DD`, ran
 
 ### Order promise (`Order`)
 
-`promisedMinDate`, `promisedMaxDate`, `promisedMode`, `promisedMethod`, `promisedLabel` are written
-**once** at placement, plus `promisedAdjustedAt` / `promisedAdjustmentReason` when an admin moves the
-date. Later stock, lead-time or shipping-rule changes never rewrite a past order.
+`promisedMinDate`, `promisedMaxDate`, `promisedMode`, `promisedMethod` are written **once** at
+placement, plus `promisedAdjustedAt` / `promisedAdjustmentReason` when an admin moves the date. The
+human label is never stored: it is derived from those date keys on render (`formatPromisedLabel`), so
+it always follows the active language and later i18n edits. Later stock, lead-time or shipping-rule
+changes never rewrite a past order.
 
 ---
 
@@ -145,9 +147,16 @@ courier `{0,1}`.
 the copy never implies everything ships today. Split shipments never shorten the promise, so only one
 window is shown.
 
-At placement `createOrder()` stores the promise on the order. `formatPromisedLabel()` renders it
-relative to today while the window is still ahead, and falls back to real dates once it is in the
-past.
+At placement `createOrder()` stores the promise on the order (`promisedMinDate` / `promisedMaxDate` plus
+`promisedMode` / `promisedMethod`). `formatPromisedLabel()` renders it relative to today while the
+window is still ahead, and falls back to real dates once it is in the past; the stored keys are the
+only source, so a later settings change cannot move a placed order.
+
+Every surface pairs that label with the stored window through `PromisedDates`
+(`data-testid="promised-dates"`): the cart-wide estimate, the checkout summary, the confirmation page,
+TrackOrder, the invoice, the account order detail and `OrderPromiseCard` in the admin order detail.
+The cart and checkout show the **live** estimate (`estimateCartDelivery`); once the order exists every
+surface reads the frozen keys instead of recomputing them.
 
 `adminAdjustOrderPromise(id, { minDate, maxDate, reason })` (admin **or** manager) validates the
 keys, requires a reason, appends a `kind: 'delivery'` timeline entry, writes an audit row, enqueues

@@ -316,7 +316,7 @@ export function LiveChatWidget({
             <p className="truncate font-heading text-small font-bold">
               {t('comm.chat.panelTitle')}
             </p>
-            <p className="flex items-center gap-1.5 text-[11px] text-ink-subtle">
+            <p className="flex items-center gap-1.5 text-micro text-ink-muted">
               <span
                 className={cn(
                   'size-2 rounded-full',
@@ -458,7 +458,7 @@ export function LiveChatWidget({
                         {msg.text}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 px-1 text-[11px] text-ink-muted tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 px-1 text-micro text-ink-muted tabular-nums">
                       <span>
                         {msg.senderName} · {formatTime(msg.createdAt, lang)}
                       </span>
@@ -488,7 +488,7 @@ export function LiveChatWidget({
                   >
                     <p className="whitespace-pre-wrap break-words">{pm.text}</p>
                   </div>
-                  <div className="flex items-center gap-2 px-1 text-[11px] text-ink-muted">
+                  <div className="flex items-center gap-2 px-1 text-micro text-ink-muted">
                     <span>
                       {pm.status === 'sending'
                         ? t('comm.chat.sendingStatus')
@@ -609,7 +609,7 @@ export function LiveChatWidget({
                     emitTyping(false);
                   }}
                 />
-                <span className="block pt-0.5 text-right text-[10px] text-ink-muted tabular-nums">
+                <span className="block pt-0.5 text-right text-micro text-ink-muted tabular-nums">
                   {t('comm.chat.charsCount', { count: currentText.length })}
                 </span>
               </div>

@@ -44,9 +44,10 @@ type DeliverySettings = {
 
 ### Order promise (frozen at placement)
 
-`order.promisedMinDate`, `promisedMaxDate`, `promisedMode`, `promisedMethod`, `promisedLabel`, plus
-`promisedAdjustedAt` / `promisedAdjustmentReason` after an admin adjustment. Settings changes never
-rewrite a past order.
+`order.promisedMinDate`, `promisedMaxDate`, `promisedMode`, `promisedMethod`, plus
+`promisedAdjustedAt` / `promisedAdjustmentReason` after an admin adjustment. The label is **derived at
+render** from the stored keys (`formatPromisedLabel`) so it follows the active language and i18n edits;
+the stored dates never change. Settings changes never rewrite a past order.
 
 ---
 
@@ -88,9 +89,9 @@ promise also satisfies a slower bucket. `sort: 'delivery_asc'` sorts on the same
 | --- | --- |
 | `ProductCard` | Delivery chip (`DeliveryChip` → `StatusPill`) + stock indicator; one chip, no extra noise |
 | `ProductPage` | `ProductDeliveryBlock`: remembered region, method options with date + price, pickup availability, "only N left", on-order notice, cutoff countdown ("order within 2 h 15 min"); recomputes on quantity/region/method |
-| `CartPage` | Per-line estimate (`cart-line-delivery-<id>`) + cart-wide slowest promise, "delivery moved to …" notice when it changes |
-| `CheckoutPage` | Same estimate per method, repeated in the summary; the promise saved with the order |
-| `OrderConfirmationPage`, `TrackOrderPage`, `InvoicePage` | Promise from the order record (not recomputed) |
+| `CartPage` | Per-line estimate (`cart-line-delivery-<id>`) + cart-wide slowest promise, caption with the explicit `min – max` dates (`PromisedDates`), "delivery moved to …" notice when it changes |
+| `CheckoutPage` | Same estimate per method, repeated in the summary (`checkout-delivery-estimate` + `PromisedDates`); the promise saved with the order |
+| `OrderConfirmationPage`, `TrackOrderPage`, `InvoicePage` | Promise from the order record (not recomputed), always with the stored `min – max` dates (`PromisedDates`) |
 | `CatalogPage` / `CategoryPage` / `SearchPage` | Delivery group in `FilterSidebar`: Today / Tomorrow / Up to 3 / Up to 7 / Any, In stock only, Pickup available today, Free shipping eligible, On order (last); counts, `?delivery=`/`?region=`/… URL state, active chips, "clear all", "Fastest delivery" sort |
 | Mobile | Same sidebar inside the existing bottom sheet, 44 px targets, horizontal chips |
 
@@ -109,7 +110,8 @@ hooks.
 - **Settings → Shipping**: transit per method and per region, cutoff time, working days, holidays
   editor, default handling / supplier lead / pickup days, allow-on-order and split-shipment toggles,
   live "if ordered now: …" preview.
-- **Orders**: promised range column + `OrderPromiseCard`, `lateOnly` and `atRiskOnly` filters,
+- **Orders**: promised range column + `OrderPromiseCard` (label + explicit stored dates via
+  `PromisedDates`), `lateOnly` and `atRiskOnly` filters,
   `adminAdjustOrderPromise(id, { minDate, maxDate, reason }, { expectedVersion })` → `statusHistory`
   (`kind: 'delivery'`), audit row, `order_delivery_updated` outbox notification, realtime event.
 - **Dashboard**: "orders at risk of delay" counter (`atRiskOnly`: promise ends within 2 days or has
@@ -147,14 +149,16 @@ hooks.
 
 **Components**
 `src/components/delivery/DeliveryChip.tsx` (new), `src/components/delivery/ProductDeliveryBlock.tsx` (new),
-`src/components/admin/OrderPromiseCard.tsx`, `src/components/order/OrderTimeline.tsx`,
+`src/components/delivery/PromisedDates.tsx` (new), `src/components/admin/OrderPromiseCard.tsx`,
+`src/components/order/OrderTimeline.tsx`,
 `src/components/catalog/FilterSidebar.tsx`, `src/components/catalog/CatalogBrowser.tsx`,
 `src/components/catalog/CatalogToolbar.tsx`, `src/components/catalog/ActiveFilterChips.tsx`,
 `src/components/product/ProductCard.tsx`.
 
 **Pages**
 `src/app/public/ProductPage.tsx`, `CartPage.tsx`, `CheckoutPage.tsx`, `OrderConfirmationPage.tsx`,
-`TrackOrderPage.tsx`, `InvoicePage.tsx`, `CatalogPage.tsx`, `CategoryPage.tsx`, `SearchPage.tsx`;
+`TrackOrderPage.tsx`, `InvoicePage.tsx`, `CatalogPage.tsx`, `CategoryPage.tsx`, `SearchPage.tsx`,
+`account/OrderDetailPage.tsx`;
 `src/app/admin/ProductsListPage.tsx`, `ProductFormPage.tsx`, `SettingsPage.tsx`, `OrdersListPage.tsx`,
 `OrderDetailPage.tsx`, `DashboardPage.tsx`.
 
@@ -213,7 +217,10 @@ promise frozen at placement, admin adjustment → audit + timeline + outbox.
 of cards, URL round-trip in a new tab, back/forward, Russian parity; 2) product page block, region
 memory across reload, method switch; 3) cart line estimate; 4) admin Settings transit change → live
 update in an already-open product page; 5) admin bulk lead-time change → live product page + catalog
-chip equality; 6) 375 px sheet, 44 px targets, no horizontal overflow.
+chip equality; 6) 375 px sheet, 44 px targets, no horizontal overflow; 7) placed-order promise: the
+checkout summary window must be stored verbatim (`promisedMinDate` / `promisedMaxDate` read back from
+IndexedDB), then the identical `min – max` text must appear on confirmation → TrackOrder → invoice →
+admin detail, and must stay byte-identical after an admin transit edit (3–3 → 7–8).
 
 ---
 
@@ -237,7 +244,7 @@ chip equality; 6) 375 px sheet, 44 px targets, no horizontal overflow.
 
 ## 10. Final report
 
-**16 PASS, 8 FIXED, 0 BLOCKED**
+**17 PASS, 9 FIXED, 0 BLOCKED**
 
 PASS
 1. `npx tsc --noEmit` → 0 errors.
@@ -256,6 +263,9 @@ PASS
 14. Migration backfill (stock>0 → in_stock, stock=0 → on_order + default lead, LX- rows, explicit fields preserved).
 15. Order promise frozen at placement; admin adjustment writes audit + timeline + outbox notification.
 16. Product JSON-LD offers carry `availability` and `shippingDetails.deliveryTime`.
+17. Placed order stores `promisedMinDate`/`promisedMaxDate` (YYYY-MM-DD) and every surface (cart,
+    checkout summary, confirmation, TrackOrder, invoice, account order, admin detail) shows the same
+    explicit window; an admin settings change afterwards leaves the stored and displayed dates intact.
 
 FIXED (found during this session's verification)
 1. Delivery e2e read the wrong node for speed counts (a decorative span, then a hidden duplicate row's empty `innerText`) → reads the row's `textContent` and takes the last number, which is visibility-independent.
@@ -266,5 +276,6 @@ FIXED (found during this session's verification)
 6. Mobile bottom-sheet filter test ids duplicated the desktop sidebar → `.last()`.
 7. `deliveryOrder.test.ts` broke `tsc` (optional `defaultSupplierLeadTime`/`splitShipments`, possibly-undefined `shippingMethods`) → typed helper + guarded map.
 8. Dashboard "orders at risk" counted only overdue orders → now uses `atRiskOnly` (due within 2 days, overdue included) and links to `/admin/orders?atRisk=1`.
+9. Docs/types claimed a frozen `promisedLabel`, but the API never wrote it and nothing read it → field removed; and the promise surfaces only showed the derived label → new `PromisedDates` renders the stored `min – max` window on cart, checkout summary, confirmation, TrackOrder, invoice, account order and the admin card (single formatter, no recomputation).
 
 BLOCKED: none.

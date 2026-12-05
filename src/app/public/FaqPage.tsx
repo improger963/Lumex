@@ -82,7 +82,7 @@ export function FaqPage() {
                 onClick={() => setOpenIndex(isOpen ? null : idx)}
                 className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
               >
-                <span className="flex min-w-0 items-center gap-3 font-heading text-base font-semibold text-ink">
+                <span className="flex min-w-0 items-center gap-3 font-heading text-h4 text-ink">
                   <HelpCircle className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
                   <span className="min-w-0 break-words">{item.q}</span>
                 </span>
@@ -106,7 +106,7 @@ export function FaqPage() {
 
       <div className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="min-w-0 space-y-1">
-          <p className="font-heading text-base font-bold text-ink">
+          <p className="font-heading text-h4 text-ink">
             {t('trust.callbackTitle')}
           </p>
           <p className="text-small text-ink-muted">{t('trust.callbackDesc')}</p>

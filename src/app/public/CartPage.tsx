@@ -41,6 +41,7 @@ import type { Locale, PublicProduct } from '../../services/types';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
+import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { LumexImage } from '../../components/common/LumexImage';
@@ -328,7 +329,21 @@ export function CartPage() {
                         })}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+                <div
+                  className="h-2 w-full overflow-hidden rounded-full bg-surface-muted"
+                  role="progressbar"
+                  aria-label={t('checkout.summary.shipping')}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(freeShipping.percent)}
+                  aria-valuetext={
+                    freeShipping.qualified
+                      ? t('cartExtra.freeShippingUnlocked')
+                      : t('cartExtra.freeShippingProgress', {
+                          amount: formatAmd(freeShipping.remaining),
+                        })
+                  }
+                >
                   <div
                     className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                     style={{ width: `${freeShipping.percent}%` }}
@@ -417,13 +432,13 @@ export function CartPage() {
                           </div>
                           <div className="min-w-0 space-y-1">
                             {brand && (
-                              <span className="text-overline uppercase tracking-wider text-ink-muted">
+                              <span className="text-overline uppercase text-ink-muted">
                                 {brand}
                               </span>
                             )}
                             <Link
                               to={`/product/${product.slug}`}
-                              className="line-clamp-2 font-heading text-base font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
+                              className="line-clamp-2 font-heading text-h4 font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
                             >
                               {name}
                             </Link>
@@ -471,7 +486,7 @@ export function CartPage() {
                           <div className="min-w-0 text-right sm:min-w-[90px]">
                             <Money
                               amount={lineTotal}
-                              className="text-base font-bold text-ink"
+                              className="text-h4 text-ink"
                             />
                           </div>
 
@@ -576,12 +591,15 @@ export function CartPage() {
                   }}
                   placeholder={t('cart.coupon.placeholder')}
                   aria-label={t('cart.coupon.inputAriaLabel')}
+                  aria-invalid={couponError ? true : undefined}
+                  aria-describedby={couponError ? 'cart-coupon-error' : undefined}
                   className="h-10 uppercase"
                 />
                 <Button
                   type="submit"
                   size="sm"
                   variant="secondary"
+                  loading={validatingCoupon}
                   disabled={validatingCoupon || !couponInput.trim()}
                   className="h-10 shrink-0"
                 >
@@ -590,7 +608,9 @@ export function CartPage() {
               </form>
 
               {couponError && (
-                <p className="text-caption text-status-danger">{couponError}</p>
+                <p id="cart-coupon-error" role="alert" className="text-caption text-status-danger">
+                  {couponError}
+                </p>
               )}
 
               {coupon && (
@@ -656,14 +676,18 @@ export function CartPage() {
                       {t('delivery.cart.overallEstimate')}
                     </span>
                   </span>
-                  <span className="shrink-0 text-right font-semibold text-ink">
-                    {cartPromiseLabel}
+                  <span className="shrink-0 text-right">
+                    <span className="block font-semibold text-ink">{cartPromiseLabel}</span>
+                    <PromisedDates
+                      minDate={cartPromise?.minDate}
+                      maxDate={cartPromise?.maxDate}
+                    />
                   </span>
                 </div>
               )}
 
-              <div className="flex items-center justify-between border-t border-border-subtle pt-3 font-heading text-lg font-bold text-ink">
-                <span>{t('checkout.summary.total')}</span>
+              <div className="flex items-baseline justify-between border-t border-border-subtle pt-4">
+                <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
                 <span className="text-price-lg text-ink">
                   <Money amount={total} />
                 </span>

@@ -15,6 +15,7 @@ import { useCompareStore } from '../../store/compareStore';
 import { useUiStore } from '../../store/uiStore';
 import { LumexImage } from '../common/LumexImage';
 import { PriceBlock } from '../common/PriceBlock';
+import { Button } from '../ui/button';
 import { DeliveryChipView } from '../delivery/DeliveryChip';
 
 type ProductCardProps = {
@@ -162,7 +163,7 @@ function ProductCardInner({
             />
           </Link>
           {discountPercent > 0 && (
-            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-[11px] font-bold text-white tabular-nums shadow-1">
+            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-micro font-bold text-white tabular-nums shadow-1">
               -{discountPercent}%
             </span>
           )}
@@ -178,7 +179,7 @@ function ProductCardInner({
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
             {brand ? (
-              <span className="font-sans text-xs font-semibold tracking-wide text-ink-muted uppercase">
+              <span className="font-sans text-caption font-semibold tracking-wide text-ink-muted uppercase">
                 {brand.name}
               </span>
             ) : (
@@ -194,7 +195,7 @@ function ProductCardInner({
           </div>
           <Link
             to={productUrl}
-            className="line-clamp-2 rounded-control font-heading text-base font-bold text-ink transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="line-clamp-2 rounded-control font-heading text-h4 text-ink transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             {name}
           </Link>
@@ -218,21 +219,17 @@ function ProductCardInner({
           />
           <div className="flex flex-wrap items-center gap-2">
             {actionIconButtons}
-            <button
+            <Button
               type="button"
+              size="sm"
               disabled={isOutOfStock}
               onClick={handleAdd}
               aria-label={t('product.addToCart')}
-              className={cn(
-                'inline-flex h-11 items-center gap-1.5 rounded-control px-4 text-small font-semibold transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10',
-                isOutOfStock
-                  ? 'cursor-not-allowed bg-surface-muted text-ink-muted'
-                  : 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-800',
-              )}
+              className="gap-1.5"
             >
               <Plus className="size-4" />
               <span>{t('product.addToCart')}</span>
-            </button>
+            </Button>
           </div>
         </div>
       </article>
@@ -272,7 +269,7 @@ function ProductCardInner({
         </Link>
 
         {discountPercent > 0 && (
-          <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center rounded-full bg-status-danger px-2 py-0.5 font-sans text-[11px] font-bold text-white tabular-nums shadow-1 sm:top-3 sm:left-3 sm:px-2.5">
+          <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center rounded-full bg-status-danger px-2 py-0.5 font-sans text-micro font-bold text-white tabular-nums shadow-1 sm:top-3 sm:left-3 sm:px-2.5">
             -{discountPercent}%
           </span>
         )}
@@ -291,15 +288,16 @@ function ProductCardInner({
 
         {!isOutOfStock && (
           <div className="lumex-touch-reveal pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex justify-center sm:inset-x-3 sm:bottom-3">
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={handleAdd}
               aria-label={t('product.addToCart')}
-              className="pointer-events-auto flex h-11 w-full items-center justify-center gap-1.5 rounded-control bg-emerald-700 px-3 text-center text-xs font-semibold text-white shadow-2 transition-all hover:bg-emerald-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:text-small"
+              className="pointer-events-auto w-full gap-1.5 text-caption shadow-2 sm:text-small"
             >
               <Plus className="size-4 shrink-0" />
               <span className="truncate">{t('product.addToCart')}</span>
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -308,14 +306,14 @@ function ProductCardInner({
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-1.5 sm:gap-2">
             {brand ? (
-              <p className="truncate font-sans text-[11px] font-semibold tracking-wide text-ink-muted uppercase sm:text-xs">
+              <p className="truncate font-sans text-micro font-semibold tracking-wide text-ink-muted uppercase sm:text-caption">
                 {brand.name}
               </p>
             ) : (
               <span />
             )}
             {reviewCount > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-muted tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-1 text-caption text-ink-muted tabular-nums">
                 <Star className="size-3.5 fill-status-warning text-status-warning" />
                 <span className="font-semibold text-ink">{ratingAvg.toFixed(1)}</span>
                 <span className="hidden sm:inline">({reviewCount})</span>

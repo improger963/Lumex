@@ -14,19 +14,21 @@ export function AdminPageHeader({
   actions,
 }: AdminPageHeaderProps) {
   return (
-    <div className="space-y-2 border-b border-border-subtle pb-5">
+    <div className="space-y-3 border-b border-border-subtle pb-6">
       {breadcrumb && <div>{breadcrumb}</div>}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <h1 className="break-words font-heading text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-3xl">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0 flex-1 space-y-1.5 sm:min-w-[16rem]">
+          <h1 className="text-balance break-words font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
             {title}
           </h1>
           {subtitle && (
-            <p className="break-words text-small text-ink-muted">{subtitle}</p>
+            <p className="text-pretty break-words text-body text-ink-muted">{subtitle}</p>
           )}
         </div>
         {actions && (
-          <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2">{actions}</div>
+          <div className="ml-auto flex min-w-0 shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+            {actions}
+          </div>
         )}
       </div>
     </div>

@@ -43,7 +43,7 @@ export function ProductGrid({
 
   if (loading) {
     return (
-      <div className={cn('gap-3 sm:gap-5 lg:gap-6', snapMobileClass, gridColsClass)}>
+      <div className={cn('gap-4 sm:gap-6 lg:gap-7', snapMobileClass, gridColsClass)}>
         {Array.from({ length: skeletonCount }).map((_, idx) => (
           <SkeletonCard
             key={idx}
@@ -61,7 +61,7 @@ export function ProductGrid({
   return (
     <StaggerList
       key={staggerKey}
-      className={cn('gap-3 sm:gap-5 lg:gap-6', snapMobileClass, gridColsClass)}
+      className={cn('gap-4 sm:gap-6 lg:gap-7', snapMobileClass, gridColsClass)}
     >
       {products.map((product) => (
         <StaggerItem key={product.id} className="h-full">

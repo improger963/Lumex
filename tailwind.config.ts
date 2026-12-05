@@ -26,10 +26,14 @@ const config: Config = {
           700: 'var(--obsidian-700)',
         },
         emerald: {
+          900: 'var(--emerald-900)',
           800: 'var(--emerald-800)',
           700: 'var(--emerald-700)',
           600: 'var(--emerald-600)',
           500: 'var(--emerald-500)',
+          400: 'var(--emerald-400)',
+          300: 'var(--emerald-300)',
+          200: 'var(--emerald-200)',
           100: 'var(--emerald-100)',
           50: 'var(--emerald-50)',
         },
@@ -71,6 +75,7 @@ const config: Config = {
         mono: ['JetBrains Mono', 'Noto Sans Armenian', 'monospace'],
       },
       fontSize: {
+        micro: ['0.6875rem', { lineHeight: '1.35', letterSpacing: '0.01em' }],
         overline: ['0.75rem', { lineHeight: '1.4', letterSpacing: '0.08em', fontWeight: '600' }],
         eyebrow: ['0.75rem', { lineHeight: '1.4', letterSpacing: '0.08em', fontWeight: '600' }],
         caption: ['0.8125rem', { lineHeight: '1.45', fontWeight: '500' }],
@@ -84,6 +89,7 @@ const config: Config = {
         display: ['clamp(2.125rem, 3.5vw, 3.5rem)', { lineHeight: '1.08', letterSpacing: '-0.02em', fontWeight: '800' }],
         price: ['1.0625rem', { lineHeight: '1.25', letterSpacing: '-0.01em', fontWeight: '700' }],
         'price-lg': ['1.5rem', { lineHeight: '1.2', letterSpacing: '-0.015em', fontWeight: '800' }],
+        metric: ['clamp(1.125rem, 2.2vw, 1.625rem)', { lineHeight: '1.12', letterSpacing: '-0.02em', fontWeight: '800' }],
       },
       borderRadius: {
         control: '12px',
@@ -103,6 +109,7 @@ const config: Config = {
         card: 'var(--shadow-level-2)',
         hover: 'var(--shadow-level-2)',
         float: 'var(--shadow-level-3)',
+        edge: '2px 0 6px -2px rgba(12, 18, 16, 0.08)',
       },
       backgroundImage: {
         'lumex-hero-soft':

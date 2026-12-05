@@ -158,7 +158,10 @@ export function DataTable<TData>({
   const colCount = table.getVisibleLeafColumns().length;
 
   return (
-    <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+    <div
+      aria-busy={isLoading || undefined}
+      className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1"
+    >
       <div className="divide-y divide-border-subtle sm:hidden">
         {rows.map((row) => {
           const isSelected = row.getIsSelected();
@@ -277,7 +280,7 @@ export function DataTable<TData>({
         )}
       >
         <table className="w-full border-collapse text-left text-small">
-          <thead className="sticky top-0 z-10 border-b border-border-subtle bg-surface-muted/85 text-[11px] font-semibold tracking-[0.06em] uppercase text-ink-muted backdrop-blur-xs">
+          <thead className="sticky top-0 z-10 border-b border-border-subtle bg-surface-muted/85 text-micro font-semibold tracking-[0.06em] uppercase text-ink-muted backdrop-blur-xs">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -308,7 +311,7 @@ export function DataTable<TData>({
                         density === 'compact' ? 'px-3 py-2' : 'px-4 py-3',
                         'whitespace-nowrap select-none',
                         meta?.sticky &&
-                          'sticky left-0 z-20 bg-surface-muted/95 shadow-[2px_0_6px_-2px_rgba(12,18,16,0.08)]',
+                          'sticky left-0 z-20 bg-surface-muted/95 shadow-edge',
                         meta?.align === 'right' && 'text-right',
                         meta?.align === 'center' && 'text-center',
                       )}
@@ -391,7 +394,7 @@ export function DataTable<TData>({
                         'align-middle',
                         meta?.sticky &&
                           cn(
-                            'sticky left-0 z-10 shadow-[2px_0_6px_-2px_rgba(12,18,16,0.06)] transition-colors',
+                            'sticky left-0 z-10 shadow-edge transition-colors',
                             row.getIsSelected()
                               ? 'bg-emerald-50'
                               : 'bg-surface group-hover:bg-emerald-50/90',

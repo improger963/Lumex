@@ -30,7 +30,7 @@ export function PriceBlock({
         ? 'text-small font-bold text-ink'
         : 'text-price font-extrabold text-ink';
   const originalSizeClass =
-    size === 'lg' ? 'text-base text-ink-muted' : 'text-caption text-ink-muted';
+    size === 'lg' ? 'text-body text-ink-muted' : 'text-caption text-ink-muted';
 
   return (
     <div

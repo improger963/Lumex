@@ -327,13 +327,13 @@ export function Header() {
           <div className="flex min-w-0 items-center gap-3 text-caption">
             <a
               href={telHref}
-              className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-ink tabular-nums transition-colors hover:text-emerald-700 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 font-sans text-caption font-semibold text-ink tabular-nums transition-colors hover:text-emerald-700 whitespace-nowrap"
             >
               <Phone className="size-3.5 text-emerald-600" aria-hidden="true" />
               <span>{formattedPhone}</span>
             </a>
             <span aria-hidden="true" className="hidden h-3.5 w-px bg-border-strong md:inline-block" />
-            <span className="hidden truncate text-xs text-ink-muted md:inline">
+            <span className="hidden truncate text-caption text-ink-muted md:inline">
               {t('nav.deliveryNote')}
             </span>
           </div>
@@ -463,7 +463,7 @@ export function Header() {
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
                 ) : (
-                  <kbd className="pointer-events-none hidden items-center rounded-full border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-ink-muted xl:inline-flex">
+                  <kbd className="pointer-events-none hidden items-center rounded-full border border-border-subtle bg-surface px-2 py-0.5 font-mono text-micro font-semibold text-ink-muted xl:inline-flex">
                     ⌘K
                   </kbd>
                 )}
@@ -595,7 +595,7 @@ export function Header() {
                                     <p className="truncate text-small font-semibold text-ink">
                                       {highlightMatch(prodName, debouncedQuery)}
                                     </p>
-                                    <p className="font-mono text-[11px] text-ink-muted">
+                                    <p className="font-mono text-micro text-ink-muted">
                                       {highlightMatch(prod.sku, debouncedQuery)}
                                     </p>
                                   </div>
@@ -787,7 +787,7 @@ export function Header() {
             >
               <GitCompareArrows className="size-4" />
               {compareIds.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-obsidian-900 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-obsidian-900 px-1 font-sans text-micro font-bold text-white tabular-nums">
                   {compareIds.length}
                 </span>
               )}
@@ -800,7 +800,7 @@ export function Header() {
             >
               <Heart className="size-4" />
               {wishlistItems.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
                   {wishlistItems.length}
                 </span>
               )}
@@ -904,7 +904,7 @@ export function Header() {
                     ? { duration: 0 }
                     : { duration: 0.3, ease: LUMEX_EASE }
                 }
-                className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 font-sans text-[11px] font-bold text-white tabular-nums"
+                className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 font-sans text-micro font-bold text-white tabular-nums"
               >
                 {cartCount}
               </motion.span>
@@ -1064,7 +1064,7 @@ export function Header() {
                     >
                       <span>{t('wishlist.title')}</span>
                       {wishlistItems.length > 0 && (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 tabular-nums">
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-caption font-bold text-emerald-800 tabular-nums">
                           {wishlistItems.length}
                         </span>
                       )}
@@ -1083,7 +1083,7 @@ export function Header() {
                     >
                       <span>{t('compare.title')}</span>
                       {compareIds.length > 0 && (
-                        <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs font-semibold text-ink-muted tabular-nums">
+                        <span className="rounded-full bg-surface-muted px-2 py-0.5 text-caption font-semibold text-ink-muted tabular-nums">
                           {compareIds.length}
                         </span>
                       )}

@@ -1,19 +1,26 @@
 import * as React from 'react';
 import { cn } from '../../lib/utils';
 
-export const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      'rounded-card border border-border-subtle bg-surface shadow-1 transition-[transform,box-shadow,border-color] duration-200 hover:border-border-strong hover:shadow-2',
-      className,
-    )}
-    {...props}
-  />
-));
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Opt-in hover lift. Reserved for cards that are themselves clickable. */
+  interactive?: boolean;
+}
+
+export const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, interactive = false, ...props }, ref) => (
+    <div
+      ref={ref}
+      data-interactive={interactive || undefined}
+      className={cn(
+        'rounded-card border border-border-subtle bg-surface shadow-1',
+        interactive &&
+          'transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2',
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
 Card.displayName = 'Card';
 
 export const CardHeader = React.forwardRef<

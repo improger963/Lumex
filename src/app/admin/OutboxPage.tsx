@@ -541,7 +541,7 @@ export function OutboxPage() {
                         <span className="truncate">
                           {t(`comm.outbox.templates.${tpl.key}`)}
                         </span>
-                        <span className="font-mono text-[11px] text-ink-subtle">
+                        <span className="font-mono text-micro text-ink-muted">
                           {tpl.key}
                         </span>
                       </button>
@@ -555,7 +555,7 @@ export function OutboxPage() {
                 {activeTemplate && (
                   <Card className="rounded-card border-border-subtle bg-surface shadow-1">
                     <CardHeader className="border-b border-border-subtle pb-4">
-                      <CardTitle className="font-heading text-lg font-bold text-ink">
+                      <CardTitle>
                         {t(`comm.outbox.templates.${activeTemplate.key}`)}
                       </CardTitle>
                       <div className="flex flex-wrap items-center gap-1.5 pt-1 text-caption text-ink-muted">
@@ -564,7 +564,7 @@ export function OutboxPage() {
                           (v) => (
                             <code
                               key={v}
-                              className="rounded border border-border-subtle bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink"
+                              className="rounded-full border border-border-subtle bg-surface-muted px-1.5 py-0.5 font-mono text-micro text-ink"
                             >
                               {`{{${v}}}`}
                             </code>

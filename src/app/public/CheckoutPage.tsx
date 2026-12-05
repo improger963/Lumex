@@ -44,6 +44,7 @@ import { formatAmd, getLocalized, cn } from '../../lib/utils';
 import { invalidateDomain } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { ApiError, type Locale, type PublicProduct } from '../../services/types';
+import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -680,8 +681,12 @@ export function CheckoutPage() {
               <Truck className="size-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t('delivery.checkout.deliveryEstimate')}</span>
             </span>
-            <span className="shrink-0 text-right font-semibold text-ink">
-              {cartPromiseLabel}
+            <span className="shrink-0 text-right">
+              <span className="block font-semibold text-ink">{cartPromiseLabel}</span>
+              <PromisedDates
+                minDate={cartPromise?.minDate}
+                maxDate={cartPromise?.maxDate}
+              />
             </span>
           </div>
         )}
@@ -707,8 +712,8 @@ export function CheckoutPage() {
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-border-subtle pt-3 font-heading text-xl font-bold text-ink">
-          <span>{t('checkout.summary.total')}</span>
+        <div className="flex items-baseline justify-between border-t border-border-subtle pt-4">
+          <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
           <span className="text-price-lg text-ink">
             <Money amount={total} />
           </span>
@@ -766,7 +771,7 @@ export function CheckoutPage() {
         >
           <span className="flex items-center gap-2 text-small font-semibold text-ink">
             <span>{t('checkout.summary.subtotal')}</span>
-            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs font-bold text-ink-muted tabular-nums">
+            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-micro font-bold text-ink-muted tabular-nums">
               {validItems.length}
             </span>
           </span>
@@ -831,8 +836,13 @@ export function CheckoutPage() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
         <div className="space-y-4 lg:col-span-2">
           {serverError && (
-            <div className="rounded-card border border-status-danger/30 bg-status-danger/10 p-4 text-small text-status-danger">
-              {serverError}
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="flex items-start gap-2.5 rounded-card border border-status-danger/30 bg-status-danger/10 p-4 text-small font-medium text-lumex-error-text"
+            >
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-danger" aria-hidden="true" />
+              <span>{serverError}</span>
             </div>
           )}
 

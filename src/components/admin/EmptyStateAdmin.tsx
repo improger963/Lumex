@@ -41,7 +41,7 @@ export function EmptyStateAdmin({
           />
         </svg>
       </div>
-      <h2 className="font-heading text-xl font-bold text-ink">
+      <h2 className="font-heading text-h4 font-bold text-ink">
         {title}
       </h2>
       {description && (

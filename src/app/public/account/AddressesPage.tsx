@@ -393,7 +393,7 @@ export function AddressesPage() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
-                      <span className="font-heading text-lg font-bold text-ink">
+                      <span className="font-heading text-h4 text-ink">
                         {addr.label}
                       </span>
                     </div>

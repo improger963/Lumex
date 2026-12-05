@@ -138,6 +138,79 @@ async function readSeedProduct(page, slug) {
   }, slug);
 }
 
+/** Reads a placed order straight from IndexedDB to verify what was stored. */
+async function readStoredOrder(page, orderId) {
+  return page.evaluate(async (orderIdArg) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('lumex_db');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const record = await new Promise((resolve, reject) => {
+        const tx = db.transaction('orders', 'readonly');
+        const request = tx.objectStore('orders').get(orderIdArg);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      if (!record) return null;
+      return {
+        id: record.id,
+        promisedMinDate: record.promisedMinDate ?? null,
+        promisedMaxDate: record.promisedMaxDate ?? null,
+        promisedMode: record.promisedMode ?? null,
+        promisedMethod: record.promisedMethod ?? null,
+      };
+    } finally {
+      db.close();
+    }
+  }, orderId);
+}
+
+/** Waits until the persisted Yerevan transit window carries the given values. */
+async function waitForYerevanTransit(page, min, max) {
+  await page.waitForFunction(
+    ([minArg, maxArg]) =>
+      new Promise((resolve) => {
+        const open = indexedDB.open('lumex_db');
+        open.onerror = () => resolve(false);
+        open.onsuccess = () => {
+          const db = open.result;
+          const request = db.transaction('settings', 'readonly').objectStore('settings').get('default');
+          request.onerror = () => {
+            db.close();
+            resolve(false);
+          };
+          request.onsuccess = () => {
+            db.close();
+            const methods = request.result?.delivery?.shippingMethods ?? [];
+            resolve(
+              methods.some(
+                (method) =>
+                  method.id === 'yerevan_courier' &&
+                  method.transitDays?.min === minArg &&
+                  method.transitDays?.max === maxArg,
+              ),
+            );
+          };
+        };
+      }),
+    [min, max],
+    { timeout: 20000, polling: 400 },
+  );
+}
+
+/** Reads the rendered min–max window inside a surface's promise container. */
+async function readPromisedDates(page, containerTestId) {
+  const container = page.locator(`[data-testid="${containerTestId}"]`).first();
+  await container.waitFor({ state: 'visible', timeout: 30000 });
+  const dates = container.locator('[data-testid="promised-dates"]').first();
+  await dates.waitFor({ state: 'visible', timeout: 20000 });
+  const text = (await dates.innerText()).trim();
+  assert(text.length > 0, `${containerTestId} must render the promised date range`);
+  return text;
+}
+
 async function openFirstProductCard(page) {
   const cards = cardsOf(page);
   await page.waitForFunction(
@@ -634,11 +707,154 @@ async function run() {
     await mobile.keyboard.press('Escape');
     await mobileContext.close();
 
+    // ---------------------------------------------------------------
+    // 7. A placed order freezes the promised window: the same min/max dates
+    //    show up in the cart, checkout summary, confirmation, tracking,
+    //    invoice and admin detail, and later settings edits cannot move them.
+    // ---------------------------------------------------------------
+    await page.goto(`${BASE_URL}/cart`, { waitUntil: 'domcontentloaded' });
+    await readPromisedDates(page, 'cart-delivery-estimate');
+    await assertNoHorizontalOverflow(page, 'desktop /cart (promised dates)');
+
+    await page.locator('main button:has(svg.lucide-arrow-right)').first().click();
+    await page.waitForURL(/\/checkout/);
+    await readPromisedDates(page, 'checkout-delivery-estimate');
+
+    await page.fill('#checkout-name', 'Դելիվերի Թեստ');
+    await page.fill('#checkout-phone', '+37491234567');
+    await page.fill('#checkout-email', 'delivery.e2e@lumex.am');
+    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+
+    await page.locator('#checkout-region').waitFor({ state: 'visible', timeout: 20000 });
+    await page.selectOption('#checkout-region', 'yerevan');
+    const courierRadio = page.locator('input[type="radio"][value="yerevan_courier"]');
+    if ((await courierRadio.count()) > 0) {
+      await courierRadio.check();
+    }
+    await page.fill('#checkout-street', 'Կոմիտասի պող. 15');
+    await page.fill('#checkout-building', '4');
+    await page.fill('#checkout-address', 'Երևան, Կոմիտասի պող. 15, բն. 4');
+
+    // The window the summary shows at submit time is what must be frozen.
+    await page.waitForFunction(
+      () =>
+        Boolean(
+          document.querySelector(
+            '[data-testid="checkout-delivery-estimate"] [data-testid="promised-dates"]',
+          ),
+        ),
+      undefined,
+      { timeout: 20000, polling: 400 },
+    );
+    const checkoutDates = await readPromisedDates(page, 'checkout-delivery-estimate');
+
+    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    const codRadio = page.locator('input[type="radio"][value="cash_on_delivery"]');
+    await codRadio.waitFor({ state: 'visible', timeout: 20000 });
+    await codRadio.check();
+    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await page.locator('main form button[type="submit"]').first().click();
+    await page.waitForURL(/\/order-confirmation\/ORD-/, { timeout: 30000 });
+
+    const placedOrderId = (new URL(page.url()).pathname.match(/ORD-[A-Z0-9-]+/i) || [])[0];
+    assert(Boolean(placedOrderId), `Expected an ORD-* id in the confirmation URL, got ${page.url()}`);
+    const confirmationUrl = `${BASE_URL}/order-confirmation/${placedOrderId}?phone=${encodeURIComponent('+37491234567')}`;
+    const confirmationDates = await readPromisedDates(page, 'order-promised-delivery');
+    assert(
+      confirmationDates === checkoutDates,
+      `Confirmation must freeze the checkout window (${confirmationDates} vs ${checkoutDates})`,
+    );
+
+    const storedOrder = await readStoredOrder(page, placedOrderId);
+    assert(Boolean(storedOrder), `Order ${placedOrderId} must be persisted`);
+    for (const key of ['promisedMinDate', 'promisedMaxDate']) {
+      assert(
+        /^\d{4}-\d{2}-\d{2}$/.test(storedOrder[key] || ''),
+        `Order must store ${key} as YYYY-MM-DD, got ${storedOrder[key]}`,
+      );
+    }
+    assert(Boolean(storedOrder.promisedMethod), 'Order must store the promised shipping method');
+    const renderedNumbers = confirmationDates.match(/\d+/g) || [];
+    for (const key of ['promisedMinDate', 'promisedMaxDate']) {
+      const day = String(Number(storedOrder[key].slice(8, 10)));
+      assert(
+        renderedNumbers.includes(day),
+        `Rendered window "${confirmationDates}" must contain the ${key} day (${day})`,
+      );
+    }
+
+    // Tracking and invoice read the same frozen window.
+    await page.goto(
+      `${BASE_URL}/track-order?orderId=${placedOrderId}&phone=${encodeURIComponent('+37491234567')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+    const trackDates = await readPromisedDates(page, 'track-order-promised-delivery');
+    assert(
+      trackDates === confirmationDates,
+      `TrackOrder must show the frozen window (${trackDates} vs ${confirmationDates})`,
+    );
+
+    await page.goto(
+      `${BASE_URL}/invoice/${placedOrderId}?phone=${encodeURIComponent('+37491234567')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+    const invoiceDates = await readPromisedDates(page, 'invoice-promised-delivery');
+    assert(
+      invoiceDates === confirmationDates,
+      `Invoice must show the frozen window (${invoiceDates} vs ${confirmationDates})`,
+    );
+
+    await admin.goto(`${BASE_URL}/admin/orders/${placedOrderId}`, { waitUntil: 'domcontentloaded' });
+    const adminDates = await readPromisedDates(admin, 'admin-order-promise');
+    assert(
+      adminDates === confirmationDates,
+      `Admin detail must show the frozen window (${adminDates} vs ${confirmationDates})`,
+    );
+
+    // Later shipping-rule edits must not rewrite the stored promise.
+    await admin.goto(`${BASE_URL}/admin/settings`, { waitUntil: 'domcontentloaded' });
+    await admin.locator('#delivery-yerevan-min').waitFor({ state: 'visible', timeout: 30000 });
+    await admin.fill('#delivery-yerevan-min', '7');
+    await admin.fill('#delivery-yerevan-max', '8');
+    await admin.locator('form button[type="submit"]').first().click();
+    await waitForYerevanTransit(admin, 7, 8);
+
+    const storedAfterEdit = await readStoredOrder(page, placedOrderId);
+    assert(
+      storedAfterEdit?.promisedMinDate === storedOrder.promisedMinDate &&
+        storedAfterEdit?.promisedMaxDate === storedOrder.promisedMaxDate,
+      `Shipping-rule edit must not rewrite the stored promise (${storedAfterEdit?.promisedMinDate}..${storedAfterEdit?.promisedMaxDate})`,
+    );
+
+    await page.goto(confirmationUrl, { waitUntil: 'domcontentloaded' });
+    const confirmationAfterEdit = await readPromisedDates(page, 'order-promised-delivery');
+    assert(
+      confirmationAfterEdit === confirmationDates,
+      `Confirmation must stay frozen after a settings change (${confirmationAfterEdit} vs ${confirmationDates})`,
+    );
+
+    await page.goto(
+      `${BASE_URL}/track-order?orderId=${placedOrderId}&phone=${encodeURIComponent('+37491234567')}`,
+      { waitUntil: 'domcontentloaded' },
+    );
+    const trackAfterEdit = await readPromisedDates(page, 'track-order-promised-delivery');
+    assert(
+      trackAfterEdit === confirmationDates,
+      `TrackOrder must stay frozen after a settings change (${trackAfterEdit} vs ${confirmationDates})`,
+    );
+
+    await admin.goto(`${BASE_URL}/admin/orders/${placedOrderId}`, { waitUntil: 'domcontentloaded' });
+    const adminAfterEdit = await readPromisedDates(admin, 'admin-order-promise');
+    assert(
+      adminAfterEdit === confirmationDates,
+      `Admin detail must stay frozen after a settings change (${adminAfterEdit} vs ${confirmationDates})`,
+    );
+
     assert(pageErrors.length === 0, `Uncaught page errors: ${pageErrors.join(' | ')}`);
     assert(consoleErrors.length === 0, `Console errors: ${consoleErrors.join(' | ')}`);
 
     console.log(
-      'PASS: Delivery filters/counts, URL replay, product page, cart, live admin edits and 375px sheet all passed cleanly.',
+      'PASS: Delivery filters/counts, URL replay, product page, cart, live admin edits, 375px sheet and the frozen order promise (cart → checkout → confirmation → tracking → invoice → admin) all passed cleanly.',
     );
   } catch (err) {
     if (serverLogs) {

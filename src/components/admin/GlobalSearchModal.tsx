@@ -112,7 +112,7 @@ export function GlobalSearchModal({
         <div className="max-h-[55dvh] space-y-4 overflow-y-auto pr-1">
           {!debouncedQuery ? (
             <div className="space-y-2">
-              <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+              <p className="text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
                 {t('admin.perfection.quickLinks')}
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -137,7 +137,7 @@ export function GlobalSearchModal({
             <>
               {data && data.products.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+                  <p className="flex items-center gap-1.5 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
                     <Package className="size-3.5" />
                     <span>{t('admin.sidebar.products')}</span>
                   </p>
@@ -175,7 +175,7 @@ export function GlobalSearchModal({
 
               {data && data.orders.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+                  <p className="flex items-center gap-1.5 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
                     <ShoppingBag className="size-3.5" />
                     <span>{t('admin.sidebar.orders')}</span>
                   </p>
@@ -209,7 +209,7 @@ export function GlobalSearchModal({
 
               {data && data.users.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-subtle">
+                  <p className="flex items-center gap-1.5 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
                     <Users className="size-3.5" />
                     <span>{t('admin.sidebar.users')}</span>
                   </p>

@@ -261,7 +261,7 @@ export function OrderDetailPage() {
                 <Badge
                   key={`${peer.userId}-${peer.tabId ?? 'tab'}`}
                   variant={peer.editing ? 'warning' : 'secondary'}
-                  className="text-[11px]"
+                  className="text-micro"
                 >
                   {peer.userName}
                 </Badge>
@@ -287,14 +287,14 @@ export function OrderDetailPage() {
           <div className="space-y-6">
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-4">
-                <CardTitle className="font-heading text-lg font-bold text-ink">
+                <CardTitle>
                   {t('admin.orders.detail.itemsTitle')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
                 <div className="overflow-x-auto">
                   <table className="min-w-[520px] w-full border-collapse text-left text-small">
-                    <thead className="border-b border-border-subtle bg-surface-muted/80 text-[11px] font-semibold tracking-wider uppercase text-ink-muted">
+                    <thead className="border-b border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
                       <tr>
                         <th scope="col" className="px-3 py-2.5">
                           {t('admin.orders.itemCodeLabel')}
@@ -403,9 +403,9 @@ export function OrderDetailPage() {
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between border-t border-border-subtle pt-3 font-heading text-lg font-extrabold text-ink">
-                    <span>{t('checkout.summary.total')}</span>
-                    <span className="font-sans tabular-nums">{formatAmd(order.total)}</span>
+                  <div className="flex items-baseline justify-between border-t border-border-subtle pt-4">
+                    <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
+                    <span className="font-sans text-price-lg text-ink tabular-nums">{formatAmd(order.total)}</span>
                   </div>
                 </div>
               </CardContent>
@@ -414,7 +414,7 @@ export function OrderDetailPage() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Card className="rounded-card border-border-subtle bg-surface shadow-1">
                 <CardHeader className="border-b border-border-subtle pb-3">
-                  <CardTitle className="font-heading text-base font-bold text-ink">
+                  <CardTitle>
                     {t('admin.orders.detail.customerTitle')}
                   </CardTitle>
                 </CardHeader>
@@ -437,7 +437,7 @@ export function OrderDetailPage() {
 
               <Card className="rounded-card border-border-subtle bg-surface shadow-1">
                 <CardHeader className="border-b border-border-subtle pb-3">
-                  <CardTitle className="font-heading text-base font-bold text-ink">
+                  <CardTitle>
                     {t('admin.orders.detail.shippingTitle')} &amp;{' '}
                     {t('admin.orders.detail.paymentTitle')}
                   </CardTitle>
@@ -480,7 +480,7 @@ export function OrderDetailPage() {
 
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-3">
-                <CardTitle className="font-heading text-base font-bold text-ink">
+                <CardTitle>
                   {t('account.order.timeline')}
                 </CardTitle>
               </CardHeader>
@@ -495,7 +495,7 @@ export function OrderDetailPage() {
 
             <Card className="no-print rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-3">
-                <CardTitle className="font-heading text-base font-bold text-ink">
+                <CardTitle>
                   {t('admin.orders.detail.statusSection')}
                 </CardTitle>
               </CardHeader>
@@ -577,7 +577,7 @@ export function OrderDetailPage() {
                       {t('admin.orders.detail.internalNote')}
                     </label>
                     {noteSavedAt && (
-                      <span className="text-[11px] font-medium text-emerald-700">
+                      <span className="text-micro font-medium text-emerald-700">
                         {t('admin.orders.detail.noteSavedAt', { date: noteSavedAt })}
                       </span>
                     )}

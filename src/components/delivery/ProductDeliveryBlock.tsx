@@ -138,7 +138,7 @@ export function ProductDeliveryBlock({
             </p>
           </div>
         </div>
-        <span className="shrink-0 text-caption text-ink-subtle">
+        <span className="shrink-0 text-caption text-ink-muted">
           {t('delivery.product.zonedNote')}
         </span>
       </div>

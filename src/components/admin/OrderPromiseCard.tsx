@@ -5,14 +5,9 @@ import { toast } from 'sonner';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { usePromisedLabel } from '../../hooks/useDelivery';
 import { useAdminAdjustOrderPromise } from '../../hooks/admin/useAdminOrders';
-import {
-  formatDeliveryDate,
-  isPromiseAtRisk,
-  isPromiseOverdue,
-} from '../../lib/delivery';
+import { isPromiseAtRisk, isPromiseOverdue } from '../../lib/delivery';
 import { cn } from '../../lib/utils';
-import { ApiError, type Locale, type Order } from '../../services/types';
-import { useUiStore } from '../../store/uiStore';
+import { ApiError, type Order } from '../../services/types';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -25,6 +20,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { FieldWrapper } from '../common/FieldWrapper';
+import { PromisedDates } from '../delivery/PromisedDates';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 
@@ -39,7 +35,6 @@ type OrderPromiseCardProps = {
  */
 export function OrderPromiseCard({ order }: OrderPromiseCardProps) {
   const { t } = useTranslation();
-  const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
   const adjustMutation = useAdminAdjustOrderPromise();
 
@@ -108,7 +103,7 @@ export function OrderPromiseCard({ order }: OrderPromiseCardProps) {
       className="rounded-card border-border-subtle bg-surface shadow-1"
     >
       <CardHeader className="border-b border-border-subtle pb-3">
-        <CardTitle className="flex items-center gap-2 font-heading text-base font-bold text-ink">
+        <CardTitle className="flex items-center gap-2">
           <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
           <span>{t('delivery.order.promisedTitle')}</span>
         </CardTitle>
@@ -117,12 +112,11 @@ export function OrderPromiseCard({ order }: OrderPromiseCardProps) {
         {promisedLabel ? (
           <div className="space-y-1">
             <p className="font-semibold text-ink">{promisedLabel}</p>
-            {order.promisedMinDate && order.promisedMaxDate && (
-              <p className="text-caption text-ink-muted tabular-nums">
-                {formatDeliveryDate(order.promisedMinDate, lang)} –{' '}
-                {formatDeliveryDate(order.promisedMaxDate, lang)}
-              </p>
-            )}
+            <PromisedDates
+              minDate={order.promisedMinDate}
+              maxDate={order.promisedMaxDate}
+              className="block"
+            />
           </div>
         ) : (
           <p className="text-caption text-ink-muted">
@@ -132,17 +126,17 @@ export function OrderPromiseCard({ order }: OrderPromiseCardProps) {
 
         <div className="flex flex-wrap items-center gap-2">
           {isLate && (
-            <Badge variant="destructive" className="text-[11px]">
+            <Badge variant="destructive" className="text-micro">
               {t('delivery.order.late')}
             </Badge>
           )}
           {atRisk && (
-            <Badge variant="warning" className="text-[11px]">
+            <Badge variant="warning" className="text-micro">
               {t('delivery.order.atRisk')}
             </Badge>
           )}
           {order.promisedAdjustedAt && (
-            <Badge variant="outline" className="text-[11px]">
+            <Badge variant="outline" className="text-micro">
               {t('delivery.order.promisedAdjusted')}
             </Badge>
           )}

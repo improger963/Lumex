@@ -276,7 +276,8 @@ export type Order = {
   promisedMaxDate?: string;
   promisedMode?: DeliveryMode;
   promisedMethod?: ShippingMethod;
-  promisedLabel?: LocalizedString;
+  // The label is never stored: it is derived from the date keys on render so it
+  // follows the active language and later i18n edits.
   promisedAdjustedAt?: string;
   promisedAdjustmentReason?: string;
   createdAt: string;

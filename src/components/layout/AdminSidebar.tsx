@@ -283,7 +283,7 @@ export function AdminSidebar({
               <Badge
                 variant="default"
                 title={roleLabel}
-                className="h-5 max-w-[92px] overflow-hidden px-2 text-[10px] font-bold uppercase tracking-wider"
+                className="h-5 max-w-[92px] overflow-hidden px-2 text-micro font-bold uppercase tracking-wider"
               >
                 <span className="truncate">{roleLabel}</span>
               </Badge>
@@ -325,7 +325,7 @@ export function AdminSidebar({
                 )}
               >
                 {!isCompact && (
-                  <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.08em] uppercase text-ink-muted">
+                  <p className="mb-1.5 px-3 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
                     {t(group.labelKey)}
                   </p>
                 )}
@@ -382,7 +382,7 @@ export function AdminSidebar({
                           <span className="relative z-10 flex-1 truncate">{label}</span>
                         )}
                         {!isCompact && getBadgeCount(item.badgeKey) > 0 && (
-                          <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                          <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1.5 py-0.5 text-micro font-bold text-white tabular-nums">
                             {getBadgeCount(item.badgeKey)}
                           </span>
                         )}
@@ -426,14 +426,14 @@ export function AdminSidebar({
           {user && !isCompact && (
             <div className="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted p-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-heading text-xs font-bold text-emerald-800">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-heading text-caption font-bold text-emerald-800">
                   {getInitials(user.name)}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-caption font-semibold text-ink">
                     {user.name}
                   </p>
-                  <p className="truncate text-[11px] text-ink-muted">{roleLabel}</p>
+                  <p className="truncate text-micro text-ink-muted">{roleLabel}</p>
                 </div>
               </div>
               <Button

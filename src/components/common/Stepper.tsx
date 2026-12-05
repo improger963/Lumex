@@ -52,7 +52,7 @@ export function Stepper({
             >
               <span
                 className={cn(
-                  'inline-flex size-5 items-center justify-center rounded-full text-[11px] font-bold tabular-nums',
+                  'inline-flex size-5 items-center justify-center rounded-full text-micro font-bold tabular-nums',
                   active ? 'bg-surface/20' : 'bg-surface-muted',
                 )}
               >

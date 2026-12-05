@@ -173,14 +173,13 @@ export function HomeBelowFold() {
         {categoriesQuery.isError ? (
           <ErrorState onRetry={() => void categoriesQuery.refetch()} />
         ) : categoriesQuery.isLoading ? (
-          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
             {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="space-y-3 overflow-hidden rounded-card border border-border-subtle bg-surface p-3 shadow-1"
+                className="relative aspect-[4/3] w-full overflow-hidden rounded-card border border-border-subtle bg-surface-muted shadow-1"
               >
-                <Skeleton className="aspect-[4/3] w-full rounded-control lumex-shimmer" />
-                <Skeleton className="h-5 w-3/4 lumex-shimmer" />
+                <div className="absolute inset-0 lumex-shimmer" />
               </div>
             ))}
           </div>
@@ -194,9 +193,9 @@ export function HomeBelowFold() {
                 <StaggerItem key={cat.id}>
                   <Link
                     to={`/catalog?category=${cat.slug}`}
-                    className="group/cat flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    className="group/cat relative flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-muted shadow-1 transition-all duration-200 hover:-translate-y-1 hover:border-border-strong hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-muted">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden">
                       <LumexImage
                         src={studioSrc}
                         alt={catName}
@@ -206,21 +205,25 @@ export function HomeBelowFold() {
                         className="h-full w-full"
                         imgClassName="transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:scale-105 motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
                       />
-                    </div>
-                    <div className="flex flex-1 items-center justify-between gap-2 p-4">
-                      <div className="min-w-0">
-                        <h3 className="truncate font-heading text-base font-bold text-ink transition-colors group-hover/cat:text-emerald-700">
-                          {catName}
-                        </h3>
-                        {typeof count === 'number' && count > 0 && (
-                          <p className="mt-0.5 text-caption text-ink-muted tabular-nums">
-                            {t('home.categories.productsCount', { count })}
-                          </p>
-                        )}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian-900/90 via-obsidian-900/35 to-obsidian-900/0"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3.5 sm:p-4">
+                        <div className="min-w-0">
+                          <h3 className="line-clamp-2 font-heading text-small leading-tight font-bold text-white sm:text-h4">
+                            {catName}
+                          </h3>
+                          {typeof count === 'number' && count > 0 && (
+                            <p className="mt-0.5 text-micro font-medium text-white/85 tabular-nums">
+                              {t('home.categories.productsCount', { count })}
+                            </p>
+                          )}
+                        </div>
+                        <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors group-hover/cat:bg-white group-hover/cat:text-obsidian-900 sm:inline-flex">
+                          <ArrowRight className="size-4" aria-hidden="true" />
+                        </span>
                       </div>
-                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-muted transition-colors group-hover/cat:bg-emerald-600 group-hover/cat:text-white">
-                        <ArrowRight className="size-4" aria-hidden="true" />
-                      </span>
                     </div>
                   </Link>
                 </StaggerItem>
@@ -374,7 +377,7 @@ export function HomeBelowFold() {
         <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-8 text-white shadow-3 sm:p-12 lg:p-14">
           <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
             <div className="max-w-xl space-y-3.5">
-              <span className="inline-flex items-center gap-2 rounded-full border border-obsidian-700 bg-obsidian-800 px-3.5 py-1 text-xs font-semibold text-emerald-500">
+              <span className="inline-flex items-center gap-2 rounded-full border border-obsidian-700 bg-obsidian-800 px-3.5 py-1 text-caption font-semibold text-emerald-500">
                 <Spark size={12} className="text-emerald-500" />
                 <span>{t('home.ctaBanner.eyebrow')}</span>
               </span>

@@ -186,7 +186,7 @@ export function AdminLayout() {
               <Menu className="size-5" />
             </Button>
             <div className="min-w-0">
-              <p className="truncate font-heading text-base font-bold tracking-[-0.02em] text-ink sm:text-xl">
+              <p className="truncate font-heading text-base font-bold tracking-[-0.02em] text-ink sm:text-h4">
                 {getPageTitle(location.pathname)}
               </p>
               {breadcrumbs.length > 0 && (
@@ -227,7 +227,7 @@ export function AdminLayout() {
               {lowStockCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
+                  className="absolute top-1.5 right-1.5 size-2 rounded-full bg-status-warning ring-2 ring-surface"
                 />
               )}
             </Button>
@@ -235,7 +235,7 @@ export function AdminLayout() {
             <div
               data-testid="admin-realtime-status"
               title={`${realtimeMode === 'websocket' ? t('admin.realtime.modeWs') : t('admin.realtime.modeBroadcast')}: ${t(`admin.realtime.${realtimeStatus}`)}`}
-              className="hidden items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted/80 px-2.5 py-1 text-[11px] font-medium text-ink-muted sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted/80 px-2.5 py-1 text-micro font-medium text-ink-muted sm:inline-flex"
             >
               <span
                 aria-hidden="true"
@@ -253,7 +253,10 @@ export function AdminLayout() {
 
             <div className="hidden items-center gap-2 text-small md:flex">
               <span className="font-semibold text-ink">{user.name}</span>
-              <Badge variant={role === 'admin' ? 'default' : 'secondary'}>
+              <Badge
+                variant={role === 'admin' ? 'default' : 'secondary'}
+                className="hidden 2xl:inline-flex"
+              >
                 {roleLabel}
               </Badge>
             </div>
@@ -271,12 +274,13 @@ export function AdminLayout() {
             <LanguageSwitch />
             <Button
               variant="ghost"
-              size="sm"
+              size="icon-sm"
+              className="size-11 sm:size-9"
               onClick={() => void handleLogout()}
               disabled={logoutMutation.isPending}
             >
               <LogOut className="size-4" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">{t('auth.logout')}</span>
+              <span className="sr-only 2xl:not-sr-only">{t('auth.logout')}</span>
             </Button>
           </div>
         </header>

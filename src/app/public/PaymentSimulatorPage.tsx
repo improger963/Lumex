@@ -117,7 +117,7 @@ export function PaymentSimulatorPage() {
         <div className="mx-auto flex size-14 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
           <AlertCircle className="size-7" strokeWidth={1.75} />
         </div>
-        <h1 className="font-heading text-2xl font-bold text-ink">
+        <h1 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
           {t('order.notFound')}
         </h1>
         <Button nativeButton={false} render={<Link to="/catalog" />}>
@@ -148,7 +148,7 @@ export function PaymentSimulatorPage() {
             <CreditCard className="size-6" strokeWidth={1.75} />
           </div>
           <div className="space-y-1">
-            <h1 className="font-heading text-2xl font-bold text-ink">
+            <h1 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
               {t('checkoutExtra.paymentSimTitle')}
             </h1>
             <p className="text-small text-ink-muted">

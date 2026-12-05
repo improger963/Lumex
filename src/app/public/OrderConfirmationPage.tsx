@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer, FileText, Truck } from 'lucide-react';
 import { api } from '../../services/apiClient';
+import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import {
@@ -215,7 +216,7 @@ export function OrderConfirmationPage() {
           <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
             {t('order.confirmation.title')}
           </h1>
-          <p className="font-mono text-lg font-semibold text-ink tabular-nums">
+          <p className="font-mono text-h4 font-semibold text-ink tabular-nums">
             {order.id}
           </p>
         </div>
@@ -233,12 +234,19 @@ export function OrderConfirmationPage() {
         {promisedLabel && (
           <div
             data-testid="order-promised-delivery"
-            className="mx-auto inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-small font-semibold text-emerald-800"
+            className="mx-auto inline-flex max-w-full flex-col items-center gap-0.5 rounded-control border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-center text-small font-semibold text-emerald-800"
           >
-            <Truck className="size-4 shrink-0" aria-hidden="true" />
-            <span>
-              {t('delivery.order.promisedTitle')}: {promisedLabel}
+            <span className="inline-flex items-center gap-2">
+              <Truck className="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t('delivery.order.promisedTitle')}: {promisedLabel}
+              </span>
             </span>
+            <PromisedDates
+              minDate={order.promisedMinDate}
+              maxDate={order.promisedMaxDate}
+              className="text-emerald-800/80"
+            />
           </div>
         )}
 
@@ -271,7 +279,7 @@ export function OrderConfirmationPage() {
 
         <div className="grid grid-cols-1 gap-6 border-t border-border-subtle pt-6 text-left md:grid-cols-2">
           <div className="space-y-2">
-            <h2 className="font-heading text-base font-bold text-ink">
+            <h2 className="font-heading text-h4 text-ink">
               {t('checkout.shipping')}
             </h2>
             <div className="space-y-1 text-small text-ink-muted">
@@ -292,21 +300,26 @@ export function OrderConfirmationPage() {
                 </p>
               )}
               {promisedLabel && (
-                <p
+                <div
                   data-testid="order-promised-inline"
-                  className="inline-flex flex-wrap items-center gap-1.5 pt-1 text-small font-semibold text-emerald-800"
+                  className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pt-1 text-small font-semibold text-emerald-800"
                 >
                   <Truck className="size-4 shrink-0" aria-hidden="true" />
                   <span>
                     {t('delivery.order.promisedTitle')}: {promisedLabel}
                   </span>
-                </p>
+                  <PromisedDates
+                    minDate={order.promisedMinDate}
+                    maxDate={order.promisedMaxDate}
+                    className="font-normal"
+                  />
+                </div>
               )}
             </div>
           </div>
 
           <div className="space-y-2">
-            <h2 className="font-heading text-base font-bold text-ink">
+            <h2 className="font-heading text-h4 text-ink">
               {t('checkout.paymentMethodLabel')}
             </h2>
             <div className="space-y-1 text-small text-ink-muted">
@@ -329,7 +342,7 @@ export function OrderConfirmationPage() {
         </div>
 
         <div className="space-y-3 border-t border-border-subtle pt-6 text-left">
-          <h2 className="font-heading text-base font-bold text-ink">
+          <h2 className="font-heading text-h4 text-ink">
             {t('cart.title')}
           </h2>
           <div className="divide-y divide-border-subtle">
@@ -369,8 +382,8 @@ export function OrderConfirmationPage() {
                 {order.shipping.cost === 0 ? t('checkout.summary.free') : <Money amount={order.shipping.cost} />}
               </span>
             </div>
-            <div className="flex justify-between border-t border-border-subtle pt-3 font-heading text-lg font-bold text-ink">
-              <span>{t('checkout.summary.total')}</span>
+            <div className="flex items-baseline justify-between border-t border-border-subtle pt-4">
+              <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
               <span className="text-price-lg text-ink"><Money amount={order.total} /></span>
             </div>
             <p className="text-caption text-ink-muted">

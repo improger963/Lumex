@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addDaysToKey, estimateDelivery, formatPromiseRangeNeutral, getStoreDateKey } from '../../lib/delivery';
+import { addDaysToKey, estimateCartDelivery, estimateDelivery, formatPromiseRangeNeutral, getStoreDateKey } from '../../lib/delivery';
 import { useAuthStore } from '../../store/authStore';
 import { getDb, resetDbInstance } from '../db';
 import * as mockApi from '../mockApi';
@@ -86,6 +86,21 @@ describe('delivery promise lifecycle', () => {
     expect(order.promisedMinDate).toBe(today);
     expect(order.promisedMaxDate).toBe(today);
     expect(order.promisedMode).toBe('in_stock');
+    // The confirmation / tracking timeline starts with the promise entry.
+    expect(order.statusHistory.some((entry) => entry.kind === 'delivery')).toBe(true);
+
+    // The cart and checkout show this exact window before placement — same
+    // calculation, same dates, so nothing can drift between screen and record.
+    const cartWindow = estimateCartDelivery(
+      [{ product, quantity: 1 }],
+      'yerevan_courier',
+      'yerevan',
+      new Date(order.createdAt),
+      beforeCutoff,
+    );
+    expect(cartWindow).not.toBeNull();
+    expect(cartWindow?.minDate).toBe(order.promisedMinDate);
+    expect(cartWindow?.maxDate).toBe(order.promisedMaxDate);
 
     // Shipment rules change afterwards: the live estimate moves, the order must not.
     const afterCutoff = await mockApi.adminUpdateSettings({
@@ -108,6 +123,16 @@ describe('delivery promise lifecycle', () => {
     const stored = await db.get('orders', order.id);
     expect(stored?.promisedMinDate).toBe(today);
     expect(stored?.promisedMaxDate).toBe(today);
+
+    // Every read surface serves the frozen window: guest tracking (TrackOrder),
+    // the signed-in order page and the admin order detail.
+    const guestView = await mockApi.getOrder(order.id, '+37491111222');
+    expect(guestView.promisedMinDate).toBe(today);
+    expect(guestView.promisedMaxDate).toBe(today);
+
+    const adminView = await mockApi.adminGetOrder(order.id);
+    expect(adminView.promisedMinDate).toBe(today);
+    expect(adminView.promisedMaxDate).toBe(today);
 
     // Admin moves the promise with a reason.
     const historyLength = stored?.statusHistory.length ?? 0;

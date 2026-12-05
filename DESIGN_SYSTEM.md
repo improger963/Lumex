@@ -21,7 +21,11 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `emerald-600` | `--emerald-600` | `#1F9D6B` | Primary brand fill & accent |
 | `emerald-700` | `--emerald-700` | `#178358` | Primary hover fill & AA-verified green text on white (`4.81:1`) |
 | `emerald-800` | `--emerald-800` | `#126946` | AA-verified text inside `emerald-50` / `emerald-100` pills (`6.1:1`) |
+| `emerald-900` | `--emerald-900` | `#0C4F35` | Deep green text on `emerald-50` / `emerald-100` tints |
 | `emerald-500` | `--emerald-500` | `#2BB87E` | Soft gradient stop, radial glow & focus ring |
+| `emerald-400` | `--emerald-400` | `#4DBF8C` | Gradient mid-stop (dark bands only) |
+| `emerald-300` | `--emerald-300` | `#7ED0A7` | Decorative stroke on dark surfaces only |
+| `emerald-200` | `--emerald-200` | `#A9DFC4` | Tinted borders around `emerald-50` surfaces |
 | `emerald-100` | `--emerald-100` | `#CFEDDF` | Active pill highlight & soft progress track |
 | `emerald-50` | `--emerald-50` | `#E8F6EF` | Subtle mint wash for icon circles & active sidebar pill |
 | `ink` | `--ink` | `#0E1512` | Primary copy & headings (`18.5:1` on surface) |
@@ -46,15 +50,19 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `text-body` | Manrope | `15–16px` | `1.6` / `normal` | `400/500` | Body copy |
 | `text-small` | Manrope | `14px` | `1.5` / `normal` | `500` | Controls, inputs, table rows |
 | `text-caption` | Manrope | `13px` | `1.45` / `normal` | `500` | Metadata, badges, helper text |
+| `text-micro` | Manrope | `11px` | `1.35` / `0.01em` | `500` | Count badges, chips, table-head uppercase labels, timestamps |
 | `text-price` | Manrope (`tabular-nums`) | `18px` / `24px` (`text-price-lg`) | `1.2` / `-0.01em` | `700` | All product & cart prices |
+| `text-metric` | Manrope (`tabular-nums`) | `18–26px` (`clamp(1.125rem,2.2vw,1.625rem)`) | `1.12` / `-0.02em` | `800` | KPI/stat figures only (admin dashboard, account stats) |
+| `text-overline` | Manrope | `12px` | `1.4` / `0.08em` | `600` | Uppercase eyebrow & table-column labels (never combined with `tracking-wider` twice) |
 | `font-mono` | JetBrains Mono | `12–13px` (`tabular-nums`) | `1.4` / `normal` | `500` | Strictly SKU, `internalCode`, order IDs |
 
 ---
 
 ## 4. Radii, Shadows & Motion
-- **Container**: `max-w-[1280px]` centered, fluid side padding `clamp(16px, 2.5vw, 32px)` (`16px` xs, `20px` sm, `24px` md/lg, `32px` xl+).
+- **Container**: `.lumex-container` (`width:100%`, `max-width:1280px`, centered) with fluid side padding `clamp(16px, 2.5vw, 32px)` (`16px` xs, `20px` sm, `24px` md/lg, `32px` xl+). Never re-declare a bespoke `max-w-*` container.
+- **Focus**: every interactive element shows a `2px` `emerald-600` outline with `2px` offset (`:focus-visible`) unless it opts into a component-level `focus-visible:ring-*`; focus is never suppressed without a replacement indicator.
 - **Radii**: `rounded-control` (`12px`), `rounded-card` (`20px`), `rounded-hero` (`28px`), `rounded-full` (`9999px`).
-- **Shadows**: `shadow-1`, `shadow-2`, `shadow-3`.
+- **Shadows**: `shadow-1`, `shadow-2`, `shadow-3`, plus `shadow-edge` (`2px 0 6px -2px`) reserved for sticky `DataTable` columns. Never ship `shadow-[…]` arbitrary values in components.
 - **Motion (`src/lib/motion.ts`)**: Section fade + `translateY(10px)` (`300ms`, `50ms` stagger), hover lift `2px`, press `scale(0.98)`. Fully disabled under `prefers-reduced-motion: reduce`.
 - **Imagery & Scroll**: Images via `<LumexImage />` + `src/lib/studioImages.ts`; scroll via `RouteScrollManager`.
 
@@ -74,5 +82,8 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 
 ## 6. Component Contracts & Live Styleguide (`/dev/styleguide`)
 - **Consolidated Primitives**: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `RadioGroup`, `Switch`, `Badge`, `StatusPill` (single source of status/stock/payment tone mapping), `Card`, `Tabs`, `Table`/`DataTable` (supports `comfortable` and `compact` densities), `Dialog`/`Sheet`, `Skeleton` (`lumex-shimmer`), `EmptyState`, `Breadcrumbs`, `Pagination`, `Stepper`, `QuantityStepper` (`44px` coarse-pointer buttons + `tabular-nums`), and `PriceBlock`.
+- **No Primitive Re-Declaration**: primitives already own their tokens (`Card` = `rounded-card border-border-subtle bg-surface shadow-1`; `CardTitle` = `font-heading text-h4 font-bold tracking-[-0.01em] text-ink`). Call sites must not repeat those utilities or override the type scale with `text-lg`/`text-base`/`text-xs`/`text-2xl` — if a smaller or larger step is needed, use the nearest scale token (`text-h4`, `text-small`, `text-caption`, `text-micro`, `text-metric`, `text-price-lg`).
+- **Page Headers**: `AdminPageHeader` keeps the H1 at `text-h2` with `min-w-[16rem]`; action clusters wrap to their own row (`sm:flex-wrap` + `ml-auto`) instead of squeezing the title into vertical one-character lines.
+- **Floating Actions**: the contact and chat launchers are `44px` icon-only circles (`title` + `aria-label` for naming) so they never cover a primary CTA such as “Add to cart”.
 - **Live Verification Route**: Visit `/dev/styleguide` to inspect all component variants, states (default, hover, focus, active, disabled, loading, error), and Armenian/Russian typography side by side.
 

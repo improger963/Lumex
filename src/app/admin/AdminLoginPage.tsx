@@ -112,10 +112,10 @@ export function AdminLoginPage() {
 
         <Card className="rounded-hero border border-border-subtle bg-surface shadow-3 hover:shadow-3">
           <CardHeader className="space-y-2 p-5 pb-2 sm:p-8 sm:pb-2">
-            <h1 className="font-heading text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-3xl">
+            <h1 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
               {t('auth.adminLoginTitle')}
             </h1>
-            <CardDescription className="text-small text-ink-muted sm:text-base">
+            <CardDescription className="text-small text-ink-muted sm:text-lead">
               {t('auth.adminLoginSubtitle')}
             </CardDescription>
           </CardHeader>

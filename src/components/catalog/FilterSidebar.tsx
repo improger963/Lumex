@@ -127,7 +127,7 @@ export function FilterSidebar({
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const countBadgeClass =
-    'shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums';
+    'shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-caption font-medium text-ink-muted tabular-nums';
   const deliveryRowClass =
     'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-9 sm:px-1.5 sm:py-1';
 
@@ -203,7 +203,7 @@ export function FilterSidebar({
                   </span>
                 </span>
                 {typeof count === 'number' && (
-                  <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">
+                  <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-caption font-medium text-ink-muted tabular-nums">
                     {count}
                   </span>
                 )}
@@ -244,7 +244,7 @@ export function FilterSidebar({
                   <span className="truncate">{brand.name}</span>
                 </span>
                 {typeof count === 'number' && (
-                  <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">
+                  <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-caption font-medium text-ink-muted tabular-nums">
                     {count}
                   </span>
                 )}
@@ -436,7 +436,7 @@ export function FilterSidebar({
                             />
                             <span className="truncate">{opt.valueLabel}</span>
                           </span>
-                          <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">
+                          <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-caption font-medium text-ink-muted tabular-nums">
                             {opt.count}
                           </span>
                         </label>

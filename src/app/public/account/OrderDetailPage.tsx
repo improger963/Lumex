@@ -8,11 +8,13 @@ import {
   Package,
   RotateCcw,
   Search,
+  Truck,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { StatusBadge } from '../../../components/admin/StatusBadge';
 import { Breadcrumbs } from '../../../components/common/Breadcrumbs';
+import { PromisedDates } from '../../../components/delivery/PromisedDates';
 import { LumexImage } from '../../../components/common/LumexImage';
 import { Money } from '../../../components/common/Money';
 import { MessengerLinks } from '../../../components/communication/MessengerLinks';
@@ -266,7 +268,7 @@ export function OrderDetailPage() {
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-mono text-2xl font-bold text-ink outline-none tabular-nums"
+                className="font-mono text-price-lg font-bold text-ink outline-none tabular-nums"
               >
                 {order.id}
               </h1>
@@ -280,6 +282,22 @@ export function OrderDetailPage() {
             <p className="text-caption text-ink-muted tabular-nums">
               {formattedDate}
             </p>
+            {promisedLabel && (
+              <p
+                data-testid="account-order-promised-delivery"
+                className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-small font-semibold text-ink"
+              >
+                <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <span>
+                  {t('delivery.order.promisedTitle')}: {promisedLabel}
+                </span>
+                <PromisedDates
+                  minDate={order.promisedMinDate}
+                  maxDate={order.promisedMaxDate}
+                  className="font-normal"
+                />
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
@@ -349,7 +367,7 @@ export function OrderDetailPage() {
 
       {/* Items + Totals */}
       <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
-        <h2 className="font-heading text-xl font-bold text-ink">
+        <h2 className="font-heading text-h4 text-ink">
           {t('account.order.items')}
         </h2>
 
@@ -438,8 +456,8 @@ export function OrderDetailPage() {
               )}
             </span>
           </div>
-          <div className="flex items-baseline justify-between border-t border-border-subtle pt-3 font-heading text-lg font-bold text-ink">
-            <span>{t('checkout.summary.total')}</span>
+          <div className="flex items-baseline justify-between border-t border-border-subtle pt-4">
+            <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
             <span className="text-price-lg font-bold text-ink tabular-nums">
               <Money amount={order.total} />
             </span>
@@ -456,7 +474,7 @@ export function OrderDetailPage() {
       {/* Delivery & Payment */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
-          <h2 className="font-heading text-base font-bold text-ink">
+          <h2 className="font-heading text-h4 text-ink">
             {t('account.order.delivery')}
           </h2>
           <div className="space-y-1 text-small text-ink-muted">
@@ -487,7 +505,7 @@ export function OrderDetailPage() {
         </div>
 
         <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
-          <h2 className="font-heading text-base font-bold text-ink">
+          <h2 className="font-heading text-h4 text-ink">
             {t('account.order.payment')}
           </h2>
           <div className="space-y-1 text-small text-ink-muted">

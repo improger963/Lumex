@@ -36,7 +36,7 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
             isCenter ? 'justify-center' : 'justify-start',
           )}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-sans text-xs font-semibold text-emerald-800">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-sans text-caption font-semibold text-emerald-800">
             <span className="size-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
             {eyebrow}
           </span>

@@ -310,10 +310,10 @@ export function CartDrawer() {
     <Sheet open={cartOpen} onOpenChange={setCartOpen}>
       <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
         <SheetHeader className="flex flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
-          <SheetTitle className="flex items-center gap-2 font-heading text-xl font-bold text-ink">
+          <SheetTitle className="flex items-center gap-2 font-heading text-h4 text-ink">
             <ShoppingBag className="size-5 text-emerald-700" />
             <span>{t('cart.title')}</span>
-            <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
+            <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-micro font-bold text-white tabular-nums">
               {items.length}
             </span>
           </SheetTitle>
@@ -413,7 +413,7 @@ export function CartDrawer() {
                 </span>
                 <span
                   aria-live="polite"
-                  className="text-lg font-bold text-ink"
+                  className="text-h4 text-ink"
                 >
                   <Money amount={subtotal} />
                 </span>
@@ -434,7 +434,7 @@ export function CartDrawer() {
                     </span>
                     <span
                       aria-live="polite"
-                      className="text-lg font-bold text-ink"
+                      className="text-price-lg text-ink"
                     >
                       <Money amount={total} />
                     </span>

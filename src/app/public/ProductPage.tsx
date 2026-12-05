@@ -631,7 +631,7 @@ export function ProductPage() {
                   )}
                 </div>
 
-                <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-[32px]">
+                <h1 className="text-balance font-heading text-h1 font-extrabold tracking-[-0.03em] text-ink">
                   {productName}
                 </h1>
 
@@ -658,7 +658,7 @@ export function ProductPage() {
                       tone="emerald"
                       dot
                       data-testid="live-updated-badge"
-                      className="text-[11px]"
+                      className="text-micro"
                     >
                       {t('realtimeUi.updatedJustNow')}
                     </StatusPill>
@@ -953,7 +953,7 @@ export function ProductPage() {
               {t('productExtra.frequentlyBought')}
             </h2>
             <div className="flex items-center gap-4">
-              <Money amount={bundleTotal} className="text-lg font-bold text-ink" />
+              <Money amount={bundleTotal} className="text-price-lg text-ink" />
               <Button
                 type="button"
                 size="sm"

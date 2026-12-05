@@ -48,7 +48,7 @@ export function AdminFilters({
               <SlidersHorizontal className="size-4" aria-hidden="true" />
               <span>{t('admin.perfection.filtersButton')}</span>
               {activeCount > 0 && (
-                <Badge variant="default" className="ml-1 h-5 px-1.5 text-[11px]">
+                <Badge variant="default" className="ml-1 h-5 px-1.5 text-micro">
                   {activeCount}
                 </Badge>
               )}

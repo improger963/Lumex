@@ -83,7 +83,7 @@ export function MobileBottomNav() {
 
   const itemClass = (active: boolean) =>
     cn(
-      'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 text-[11px] font-semibold transition-colors',
+      'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 text-micro font-semibold transition-colors',
       active ? 'text-emerald-700' : 'text-ink-muted hover:text-ink',
     );
 
@@ -93,12 +93,12 @@ export function MobileBottomNav() {
       className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 backdrop-blur-lg safe-bottom md:hidden"
     >
       <div className="mx-auto flex max-w-md items-stretch justify-around gap-1 px-2 py-1">
-        <Link to="/" className={itemClass(isHome)}>
+        <Link to="/" aria-current={isHome ? 'page' : undefined} className={itemClass(isHome)}>
           <Home className={cn('size-5', isHome && 'text-emerald-600')} aria-hidden="true" />
           <span className="max-w-full truncate">{t('nav.home')}</span>
         </Link>
 
-        <Link to="/catalog" className={itemClass(isCatalog)}>
+        <Link to="/catalog" aria-current={isCatalog ? 'page' : undefined} className={itemClass(isCatalog)}>
           <LayoutGrid className={cn('size-5', isCatalog && 'text-emerald-600')} aria-hidden="true" />
           <span className="max-w-full truncate">{t('nav.catalog')}</span>
         </Link>
@@ -112,11 +112,11 @@ export function MobileBottomNav() {
           <span className="max-w-full truncate">{t('nav.searchButton')}</span>
         </button>
 
-        <Link to="/cart" className={cn(itemClass(isCart), 'relative')}>
+        <Link to="/cart" aria-current={isCart ? 'page' : undefined} className={cn(itemClass(isCart), 'relative')}>
           <span className="relative inline-flex">
             <ShoppingCart className={cn('size-5', isCart && 'text-emerald-600')} aria-hidden="true" />
             {cartCount > 0 && (
-              <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-[10px] font-bold text-white tabular-nums">
+              <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
                 {cartCount}
               </span>
             )}
@@ -124,7 +124,7 @@ export function MobileBottomNav() {
           <span className="max-w-full truncate">{t('nav.cart')}</span>
         </Link>
 
-        <Link to={user ? '/account' : '/login'} className={itemClass(isAccount)}>
+        <Link to={user ? '/account' : '/login'} aria-current={isAccount ? 'page' : undefined} className={itemClass(isAccount)}>
           <User className={cn('size-5', isAccount && 'text-emerald-600')} aria-hidden="true" />
           <span className="max-w-full truncate">{t('nav.account')}</span>
         </Link>

@@ -28,7 +28,7 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
         type="button"
         onClick={() => setLang('hy')}
         className={cn(
-          'rounded-full px-3 py-1 font-sans text-xs font-semibold whitespace-nowrap transition-all',
+          'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all',
           lang === 'hy'
             ? isDark
               ? 'bg-emerald-600 text-white shadow-1'
@@ -44,7 +44,7 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
         type="button"
         onClick={() => setLang('ru')}
         className={cn(
-          'rounded-full px-3 py-1 font-sans text-xs font-semibold whitespace-nowrap transition-all',
+          'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all',
           lang === 'ru'
             ? isDark
               ? 'bg-emerald-600 text-white shadow-1'

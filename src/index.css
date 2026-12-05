@@ -27,10 +27,14 @@
   --color-obsidian-800: var(--obsidian-800);
   --color-obsidian-700: var(--obsidian-700);
 
+  --color-emerald-900: var(--emerald-900);
   --color-emerald-800: var(--emerald-800);
   --color-emerald-700: var(--emerald-700);
   --color-emerald-600: var(--emerald-600);
   --color-emerald-500: var(--emerald-500);
+  --color-emerald-400: var(--emerald-400);
+  --color-emerald-300: var(--emerald-300);
+  --color-emerald-200: var(--emerald-200);
   --color-emerald-100: var(--emerald-100);
   --color-emerald-50: var(--emerald-50);
 
@@ -126,10 +130,14 @@
   --obsidian-800: #18231E;
   --obsidian-700: #26352E;
 
+  --emerald-900: #0C4F35;
   --emerald-800: #126946;
   --emerald-700: #178358;
   --emerald-600: #1F9D6B;
   --emerald-500: #2BB87E;
+  --emerald-400: #4DBF8C;
+  --emerald-300: #7ED0A7;
+  --emerald-200: #A9DFC4;
   --emerald-100: #CFEDDF;
   --emerald-50: #E8F6EF;
 
@@ -303,6 +311,26 @@
   a:not([href]) {
     cursor: default;
   }
+
+  /* Keyboard focus must never disappear: every interactive element gets a
+     visible indicator even when it does not opt into a component-level ring.
+     Component utilities (focus-visible:ring-*) still win over this fallback. */
+  :where(
+    a[href],
+    button,
+    summary,
+    select,
+    [role="button"],
+    [role="tab"],
+    [role="option"],
+    [role="menuitem"],
+    [role="switch"],
+    [role="checkbox"],
+    [tabindex]:not([tabindex="-1"])
+  ):focus-visible {
+    outline: 2px solid var(--emerald-600);
+    outline-offset: 2px;
+  }
 }
 
 .tabular-nums {
@@ -354,10 +382,6 @@
   display: none;
 }
 
-.focus-ring {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface;
-}
-
 .safe-top {
   padding-top: env(safe-area-inset-top, 0px);
 }
@@ -392,6 +416,14 @@
 @media (hover: none), (pointer: coarse) {
   .lumex-touch-reveal {
     opacity: 1;
+  }
+
+  /* iOS zooms the viewport when a focused field renders below 16px. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px;
   }
 
   button:not([data-allow-compact]),

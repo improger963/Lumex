@@ -108,7 +108,7 @@ export function LoginPage() {
 
         <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
           <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
-            <h1 className="font-heading text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+            <h1 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-balance text-ink">
               {t('auth.login.title')}
             </h1>
             <CardDescription className="text-lead text-ink-muted">

@@ -91,7 +91,7 @@ function FormLabel({
     <Label
       data-slot="form-label"
       data-error={!!error}
-      className={cn('data-[error=true]:text-destructive', className)}
+      className={cn('data-[error=true]:text-status-danger', className)}
       htmlFor={formItemId}
       {...props}
     />
@@ -125,7 +125,7 @@ function FormDescription({
     <p
       data-slot="form-description"
       id={formDescriptionId}
-      className={cn('text-xs text-muted-foreground', className)}
+      className={cn('text-caption text-ink-muted', className)}
       {...props}
     />
   );
@@ -146,7 +146,7 @@ function FormMessage({
     <p
       data-slot="form-message"
       id={formMessageId}
-      className={cn('text-xs font-medium text-destructive', className)}
+      className={cn('text-caption font-medium text-status-danger', className)}
       {...props}
     >
       {body}

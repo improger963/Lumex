@@ -6,6 +6,7 @@ import { Money } from '../../components/common/Money';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
 import { PAYMENT_METHODS, PAYMENT_STATUSES, REGIONS, SHIPPING_METHODS } from '../../lib/constants';
 import { computeIncludedVat } from '../../lib/pricing';
@@ -108,7 +109,7 @@ export function InvoicePage() {
         <div className="mx-auto flex size-14 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
           <AlertCircle className="size-7" strokeWidth={1.75} />
         </div>
-        <h1 className="font-heading text-2xl font-bold text-ink">
+        <h1 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
           {t('order.notFound')}
         </h1>
         <Button nativeButton={false} render={<Link to="/track-order" />}>
@@ -165,7 +166,7 @@ export function InvoicePage() {
       <article className="space-y-6 rounded-hero border border-border-subtle bg-surface p-4 shadow-1 sm:p-10 print:border-none print:p-0 print:shadow-none">
         <header className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-start">
           <div className="space-y-1">
-            <p className="font-heading text-2xl font-extrabold tracking-tight text-ink">
+            <p className="font-heading text-price-lg font-extrabold tracking-tight text-ink">
               LUMEX
             </p>
             <p className="text-small text-ink-muted">
@@ -178,10 +179,10 @@ export function InvoicePage() {
             )}
           </div>
           <div className="space-y-1 sm:text-right">
-            <h1 className="text-overline font-bold tracking-wider text-ink uppercase">
+            <h1 className="text-overline font-bold text-ink uppercase">
               {t('checkoutExtra.invoiceTitle')}
             </h1>
-            <p className="font-mono text-lg font-semibold text-ink tabular-nums">
+            <p className="font-mono text-h4 font-semibold text-ink tabular-nums">
               {order.id}
             </p>
             <p className="text-caption text-ink-muted tabular-nums">
@@ -192,7 +193,7 @@ export function InvoicePage() {
 
         <div className="grid grid-cols-1 gap-6 border-b border-border-subtle pb-6 sm:grid-cols-2">
           <div className="space-y-1 text-small">
-            <p className="font-heading text-xs font-semibold tracking-wider text-ink-muted uppercase">
+            <p className="font-heading text-overline text-ink-muted uppercase">
               {t('checkout.shipping')}
             </p>
             <p className="font-semibold text-ink">{order.customer.name}</p>
@@ -213,17 +214,23 @@ export function InvoicePage() {
               <p className="text-caption text-ink-muted">{order.shipping.notes}</p>
             )}
             {promisedLabel && (
-              <p
+              <div
                 data-testid="invoice-promised-delivery"
-                className="pt-1 font-semibold text-ink"
+                className="space-y-0.5 pt-1"
               >
-                {t('delivery.order.promisedTitle')}: {promisedLabel}
-              </p>
+                <p className="font-semibold text-ink">
+                  {t('delivery.order.promisedTitle')}: {promisedLabel}
+                </p>
+                <PromisedDates
+                  minDate={order.promisedMinDate}
+                  maxDate={order.promisedMaxDate}
+                />
+              </div>
             )}
           </div>
 
           <div className="space-y-1 text-small sm:text-right">
-            <p className="font-heading text-xs font-semibold tracking-wider text-ink-muted uppercase">
+            <p className="font-heading text-overline text-ink-muted uppercase">
               {t('checkout.paymentMethodLabel')}
             </p>
             <p className="font-semibold text-ink">
@@ -308,9 +315,9 @@ export function InvoicePage() {
               )}
             </span>
           </div>
-          <div className="flex justify-between border-t border-border-subtle pt-2.5 font-heading text-base font-bold text-ink">
-            <span>{t('checkout.summary.total')}</span>
-            <Money amount={order.total} className="text-lg text-ink" />
+          <div className="flex items-baseline justify-between border-t border-border-subtle pt-3">
+            <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
+            <Money amount={order.total} className="text-price-lg text-ink" />
           </div>
           <div className="flex justify-between text-caption text-ink-muted">
             <span>{t('checkoutExtra.invoiceVatNote', { rate: vatRate })}</span>

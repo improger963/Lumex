@@ -158,6 +158,7 @@ export function DashboardPage() {
                 key={String(opt.value)}
                 type="button"
                 onClick={() => setPeriod(opt.value)}
+                aria-pressed={period === opt.value}
                 className={cn(
                   'min-h-9 rounded-control px-2.5 py-1 text-caption font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
                   period === opt.value
@@ -221,14 +222,14 @@ export function DashboardPage() {
         </div>
       )}
       {statsQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-32 rounded-card" />
           ))}
         </div>
       ) : (
         stats && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatsCard
               icon={Banknote}
               label={t('admin.dashboard.stats.revenue30d')}
@@ -344,7 +345,7 @@ export function DashboardPage() {
             to="/admin/outbox"
             className="inline-flex items-center gap-2 rounded-control border border-border-strong bg-surface px-3.5 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600"
           >
-            <Clock className="size-4 text-amber-600" />
+            <Clock className="size-4 text-emerald-600" />
             <span>{t('adminExtra.outboxQueuedCount', { count: totalOutboxQueued })}</span>
             <Badge variant="secondary" className="ml-1">{totalOutboxQueued}</Badge>
           </Link>
@@ -400,7 +401,7 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-7">
           <CardHeader className="pb-2">
-            <CardTitle className="font-heading text-lg font-bold text-ink">
+            <CardTitle>
               {t('admin.dashboard.chartTitle')}
             </CardTitle>
           </CardHeader>
@@ -420,7 +421,7 @@ export function DashboardPage() {
 
         <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-5">
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-            <CardTitle className="font-heading text-lg font-bold text-ink">
+            <CardTitle>
               {t('admin.dashboard.recentOrdersTitle')}
             </CardTitle>
             <Link
@@ -465,7 +466,7 @@ export function DashboardPage() {
                 </div>
                 <div className="hidden overflow-x-auto sm:block">
                   <table className="w-full border-collapse text-left text-small">
-                    <thead className="border-y border-border-subtle bg-surface-muted/80 text-[11px] font-semibold tracking-wider uppercase text-ink-muted">
+                    <thead className="border-y border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
                       <tr>
                         <th scope="col" className="px-4 py-2.5">{t('admin.orders.columns.id')}</th>
                         <th scope="col" className="px-3 py-2.5">{t('admin.orders.columns.customer')}</th>
@@ -521,7 +522,7 @@ export function DashboardPage() {
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="font-heading text-lg font-bold text-ink">
+              <CardTitle>
                 {t('adminExtra.topProductsTitle')}
               </CardTitle>
               <Link
@@ -556,7 +557,7 @@ export function DashboardPage() {
                         <p className="font-sans text-small font-bold tabular-nums text-ink">
                           {formatAmd(tp.revenue)}
                         </p>
-                        <Badge variant="secondary" className="font-sans text-[11px] tabular-nums">
+                        <Badge variant="secondary" className="font-sans text-micro tabular-nums">
                           {t('adminExtra.unitsSold', { count: tp.unitsSold })}
                         </Badge>
                       </div>
@@ -569,7 +570,7 @@ export function DashboardPage() {
 
           <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="font-heading text-lg font-bold text-ink">
+              <CardTitle>
                 {t('adminExtra.topCategoriesTitle')}
               </CardTitle>
               <Link
@@ -613,7 +614,7 @@ export function DashboardPage() {
 
           <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="font-heading text-lg font-bold text-ink">
+              <CardTitle>
                 {t('adminExtra.pendingOrdersTitle')}
               </CardTitle>
               <Link
@@ -667,7 +668,7 @@ export function DashboardPage() {
       {stats && stats.recentAuditLogs.length > 0 && (
         <Card className="rounded-card border-border-subtle bg-surface shadow-1">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="font-heading text-lg font-bold text-ink">
+            <CardTitle>
               {t('adminExtra.auditFeedTitle')}
             </CardTitle>
             <Link
@@ -690,7 +691,7 @@ export function DashboardPage() {
                       {formatShortDate(log.createdAt, lang)} · {log.entityType} ({log.entityId})
                     </p>
                   </div>
-                  <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
+                  <Badge variant="outline" className="shrink-0 font-mono text-micro">
                     {log.action}
                   </Badge>
                 </div>

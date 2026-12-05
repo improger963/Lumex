@@ -155,7 +155,7 @@ export function QuickOrderModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent fullScreenMobile className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-heading text-xl font-bold text-ink">
+          <DialogTitle className="font-heading text-h4 text-ink">
             {t('quickOrder.title')}
           </DialogTitle>
         </DialogHeader>
@@ -166,7 +166,7 @@ export function QuickOrderModal({
               <CheckCircle2 className="size-9" strokeWidth={1.75} />
             </div>
             <div className="space-y-1.5">
-              <h2 className="font-heading text-2xl font-bold text-ink">
+              <h2 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
                 {t('quickOrder.successTitle')}
               </h2>
               <p className="text-small text-ink-muted">

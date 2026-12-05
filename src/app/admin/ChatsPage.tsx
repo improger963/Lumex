@@ -328,7 +328,7 @@ export function ChatsPage() {
                       </span>
                       <div className="flex items-center gap-1.5">
                         {conv.unreadByAdmin > 0 && (
-                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-micro font-bold text-white tabular-nums">
                             {conv.unreadByAdmin}
                           </span>
                         )}
@@ -343,7 +343,7 @@ export function ChatsPage() {
                         </Badge>
                       </div>
                     </div>
-                    <p className="truncate font-mono text-[11px] text-ink-muted">
+                    <p className="truncate font-mono text-micro text-ink-muted">
                       {conv.visitorContact}
                     </p>
                     {conv.lastMessagePreview && (
@@ -351,7 +351,7 @@ export function ChatsPage() {
                         {conv.lastMessagePreview}
                       </p>
                     )}
-                    <div className="flex items-center justify-between text-[11px] text-ink-subtle tabular-nums">
+                    <div className="flex items-center justify-between text-micro text-ink-muted tabular-nums">
                       <span>{formatDateTime(conv.lastMessageAt, lang)}</span>
                       {assigned && (
                         <span className="truncate">{assigned.name}</span>
@@ -395,7 +395,7 @@ export function ChatsPage() {
                   </Button>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="truncate font-heading text-base font-bold text-ink">
+                      <p className="truncate font-heading text-h4 text-ink">
                         {selectedConversation.visitorName}
                       </p>
                       <Badge
@@ -486,7 +486,7 @@ export function ChatsPage() {
                           {msg.text}
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 px-1 text-[11px] text-ink-subtle tabular-nums">
+                      <span className="inline-flex items-center gap-1.5 px-1 text-micro text-ink-muted tabular-nums">
                         <span>
                           {msg.senderRole === 'system'
                             ? t('comm.chatsAdmin.systemLabel')
@@ -519,7 +519,7 @@ export function ChatsPage() {
                     >
                       <p className="whitespace-pre-wrap break-words">{pm.text}</p>
                     </div>
-                    <div className="flex items-center gap-2 px-1 text-[11px] text-ink-subtle">
+                    <div className="flex items-center gap-2 px-1 text-micro text-ink-muted">
                       <span>
                         {pm.status === 'sending'
                           ? t('comm.chat.sendingStatus')

@@ -154,7 +154,7 @@ export function ModerationPage() {
               <Icon className="size-4" aria-hidden="true" />
               <span>{item.label}</span>
               {typeof item.badge === 'number' && item.badge > 0 && (
-                <Badge variant="default" className="font-sans text-[10px] tabular-nums">
+                <Badge variant="default" className="font-sans text-micro tabular-nums">
                   {item.badge}
                 </Badge>
               )}

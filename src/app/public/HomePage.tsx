@@ -85,22 +85,27 @@ export function HomePage() {
   return (
     <div className="w-full bg-bg-page">
       {/* 1. Pro Marketplace 9+3 Vitrine Hero Banner */}
-      <section className="mx-auto max-w-[1320px] px-4 pt-4 pb-4 sm:px-6 sm:pt-6">
+      <section className="lumex-container pt-4 pb-4 sm:pt-6">
         <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
           {/* Primary Wide Marketplace Campaign Banner */}
-          <div className="relative overflow-hidden rounded-hero bg-gradient-to-r from-emerald-800 via-emerald-700 to-emerald-700 text-white shadow-2 lg:col-span-8 xl:col-span-9">
-            <div className="grid h-full grid-cols-1 items-stretch sm:grid-cols-12">
-              <div className="relative z-10 flex flex-col justify-between gap-5 p-6 sm:col-span-7 sm:p-8 lg:p-10">
-                <div className="space-y-3">
-                  <p className="text-caption font-semibold tracking-wide text-emerald-100">
+          <div className="relative overflow-hidden rounded-hero bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-700 text-white shadow-3 lg:col-span-8 xl:col-span-9">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-lumex-emerald-glow"
+            />
+            <div className="relative grid h-full min-h-[320px] grid-cols-1 items-stretch sm:min-h-[384px] sm:grid-cols-12 lg:min-h-[452px]">
+              <div className="relative z-10 flex flex-col justify-between gap-6 p-6 sm:col-span-7 sm:p-8 lg:p-12">
+                <div className="space-y-4">
+                  <p className="inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-caption font-semibold text-white">
+                    <span className="size-1.5 shrink-0 rounded-full bg-emerald-300" aria-hidden="true" />
                     {t('home.banner.eyebrow')}
                   </p>
 
-                  <h1 className="font-heading text-[26px] leading-[1.12] font-extrabold tracking-[-0.02em] text-white sm:text-[32px] lg:text-[38px]">
+                  <h1 className="max-w-[20ch] font-heading text-[30px] leading-[1.05] font-extrabold tracking-[-0.03em] text-balance text-white sm:text-[40px] lg:text-[52px]">
                     {t('home.banner.title')}
                   </h1>
 
-                  <p className="max-w-lg text-small leading-relaxed text-emerald-50/90 sm:text-body">
+                  <p className="max-w-md text-small leading-relaxed text-emerald-50 sm:text-lead">
                     {t('home.banner.subtitle')}
                   </p>
                 </div>
@@ -108,21 +113,21 @@ export function HomePage() {
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
                     to="/catalog"
-                    className="inline-flex h-11 items-center gap-2 rounded-control bg-surface px-6 text-small font-bold text-emerald-800 shadow-1 transition-all duration-200 hover:-translate-y-px hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-control bg-surface px-7 text-small font-bold text-emerald-900 shadow-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-800 sm:w-auto"
                   >
                     <span>{t('home.hero.ctaCatalog')}</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
                   <Link
                     to="/catalog?discounted=true"
-                    className="inline-flex h-11 items-center rounded-control border border-white/25 bg-white/10 px-5 text-small font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="inline-flex h-12 w-full items-center justify-center rounded-control border border-white/30 bg-white/10 px-6 text-small font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
                   >
                     {t('home.banner.cta')}
                   </Link>
                 </div>
               </div>
 
-              <div className="relative hidden min-h-[240px] overflow-hidden sm:col-span-5 sm:block">
+              <div className="relative hidden min-h-[260px] overflow-hidden sm:col-span-5 sm:block">
                 <LumexImage
                   src={STUDIO_HERO_IMAGE}
                   alt={t('home.hero.imageAlt')}
@@ -130,11 +135,15 @@ export function HomePage() {
                   height={480}
                   priority
                   className="h-full w-full"
-                  imgClassName="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+                  imgClassName="h-full w-full object-cover"
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-700 via-emerald-700/25 to-transparent"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-800 via-emerald-800/55 to-emerald-800/0"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-emerald-800/80 to-transparent"
                 />
               </div>
             </div>
@@ -152,20 +161,20 @@ export function HomePage() {
             ) : dealProduct ? (
               <Link
                 to={`/product/${dealProduct.slug}`}
-                className="group flex h-full flex-col justify-between gap-3 rounded-hero border border-border-subtle bg-surface p-4 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 sm:flex-row sm:items-center sm:gap-5 sm:p-5 lg:flex-col lg:items-stretch lg:gap-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="group flex h-full flex-col justify-between gap-3 rounded-hero border border-border-subtle bg-surface p-4 shadow-1 transition-all duration-200 hover:-translate-y-1 hover:border-border-strong hover:shadow-3 sm:flex-row sm:items-center sm:gap-5 sm:p-5 lg:flex-col lg:items-stretch lg:gap-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <div className="flex items-center justify-between gap-2 sm:hidden lg:flex">
-                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                  <span className="font-sans text-micro font-bold tracking-[0.14em] text-emerald-700 uppercase">
                     {t('home.banner.dealTitle')}
                   </span>
                   {dealDiscountPct > 0 && (
-                    <span className="rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-xs font-bold text-white tabular-nums">
+                    <span className="rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-micro font-bold text-white tabular-nums">
                       -{dealDiscountPct}%
                     </span>
                   )}
                 </div>
 
-                <div className="aspect-[16/10] max-h-44 w-full shrink-0 overflow-hidden rounded-card bg-surface-muted sm:aspect-[4/3] sm:w-44 lg:my-3 lg:aspect-[16/10] lg:max-h-none lg:w-full">
+                <div className="aspect-[16/10] max-h-44 w-full shrink-0 overflow-hidden rounded-card bg-surface-muted sm:aspect-[4/3] sm:w-44 lg:my-3 lg:aspect-[4/3] lg:max-h-none lg:w-full lg:flex-1">
                   <LumexImage
                     src={dealProduct.images[0] ?? ''}
                     alt={getLocalized(dealProduct.name, lang)}
@@ -178,17 +187,17 @@ export function HomePage() {
 
                 <div className="min-w-0 flex-1 space-y-2 lg:flex-none">
                   <div className="hidden items-center justify-between gap-2 sm:flex lg:hidden">
-                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                    <span className="font-sans text-micro font-bold tracking-[0.14em] text-emerald-700 uppercase">
                       {t('home.banner.dealTitle')}
                     </span>
                     {dealDiscountPct > 0 && (
-                      <span className="rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-xs font-bold text-white tabular-nums">
+                      <span className="rounded-full bg-status-danger px-2.5 py-0.5 font-sans text-micro font-bold text-white tabular-nums">
                         -{dealDiscountPct}%
                       </span>
                     )}
                   </div>
 
-                  <h2 className="line-clamp-1 font-heading text-small font-bold text-ink transition-colors group-hover:text-emerald-700">
+                  <h2 className="line-clamp-2 font-heading text-h4 leading-snug font-bold text-ink transition-colors group-hover:text-emerald-700">
                     {getLocalized(dealProduct.name, lang)}
                   </h2>
 
@@ -208,7 +217,7 @@ export function HomePage() {
                 to="/catalog?discounted=true"
                 className="flex h-full flex-col justify-between rounded-hero border border-border-subtle bg-surface p-5 shadow-1 transition-all hover:border-border-strong hover:shadow-2"
               >
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                <span className="text-micro font-bold uppercase tracking-[0.14em] text-emerald-700">
                   {t('home.banner.dealTitle')}
                 </span>
                 <p className="font-heading text-h4 font-bold text-ink">

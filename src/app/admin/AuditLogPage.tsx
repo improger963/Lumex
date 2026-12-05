@@ -57,7 +57,7 @@ export function AuditLogPage() {
         cell: ({ row }) => (
           <div className="min-w-[140px]">
             <p className="font-medium text-ink">{row.original.actorName}</p>
-            <Badge variant="outline" className="text-[10px] uppercase">
+            <Badge variant="outline" className="text-micro uppercase">
               {row.original.actorRole}
             </Badge>
           </div>

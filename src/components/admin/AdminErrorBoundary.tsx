@@ -46,14 +46,14 @@ export class AdminErrorBoundary extends Component<Props, State> {
               <AlertTriangle className="size-6" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <h2 className="font-heading text-lg font-bold text-ink">
+              <h2 className="font-heading text-h4 text-ink">
                 {i18n.t('admin.perfection.errorBoundaryTitle')}
               </h2>
               <p className="text-small text-ink-muted">
                 {i18n.t('admin.perfection.errorBoundaryDesc')}
               </p>
               {this.state.errorMessage && (
-                <p className="pt-1 font-mono text-caption text-ink-subtle">
+                <p className="pt-1 font-mono text-caption text-ink-muted">
                   {this.state.errorMessage}
                 </p>
               )}

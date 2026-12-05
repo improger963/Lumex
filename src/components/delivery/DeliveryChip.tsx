@@ -43,8 +43,8 @@ export function DeliveryChipView({
       tone={toneForMode(estimate.mode, estimate.maxDays)}
       data-testid="delivery-chip"
       className={cn(
-        'max-w-full border px-2 py-0.5 font-sans text-[11px] leading-tight sm:text-caption',
-        variant === 'inline' && 'px-1.5 py-0 text-[11px]',
+        'max-w-full border px-2 py-0.5 font-sans text-micro leading-tight sm:text-caption',
+        variant === 'inline' && 'px-1.5 py-0 text-micro',
         !estimate.available && 'opacity-80',
         className,
       )}

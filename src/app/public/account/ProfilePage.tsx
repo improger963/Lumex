@@ -228,7 +228,7 @@ export function ProfilePage() {
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-14" />
           ) : (
-            <p className="font-heading text-2xl font-bold text-ink tabular-nums">
+            <p className="font-heading text-price-lg text-ink tabular-nums">
               {totalOrders}
             </p>
           )}
@@ -241,7 +241,7 @@ export function ProfilePage() {
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-14" />
           ) : (
-            <p className="font-heading text-2xl font-bold text-ink tabular-nums">
+            <p className="font-heading text-price-lg text-ink tabular-nums">
               {activeOrders}
             </p>
           )}
@@ -254,7 +254,7 @@ export function ProfilePage() {
           {ordersQuery.isLoading ? (
             <Skeleton className="h-7 w-24" />
           ) : (
-            <p className="font-heading text-2xl font-bold text-ink tabular-nums">
+            <p className="font-heading text-price-lg text-ink tabular-nums">
               <Money amount={totalSpent} />
             </p>
           )}
@@ -264,7 +264,7 @@ export function ProfilePage() {
           <p className="text-overline uppercase text-ink-muted">
             {t('account.stats.memberSince')}
           </p>
-          <p className="font-heading text-base font-bold text-ink tabular-nums">
+          <p className="font-heading text-h4 text-ink tabular-nums">
             {memberSince}
           </p>
         </div>
@@ -274,7 +274,7 @@ export function ProfilePage() {
       <Card className="border-status-danger/30">
         <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="space-y-1">
-            <h2 className="flex items-center gap-2 font-heading text-base font-bold text-status-danger">
+            <h2 className="flex items-center gap-2 font-heading text-h4 font-bold text-status-danger">
               <AlertTriangle className="size-4" aria-hidden="true" />
               <span>{t('accountExtra.deleteAccountTitle')}</span>
             </h2>
@@ -299,7 +299,7 @@ export function ProfilePage() {
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-heading text-xl font-bold text-ink">
+            <DialogTitle className="font-heading text-h4 text-ink">
               {t('accountExtra.deleteAccountTitle')}
             </DialogTitle>
             <DialogDescription>

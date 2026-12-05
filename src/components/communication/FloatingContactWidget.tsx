@@ -241,18 +241,19 @@ export function FloatingContactWidget({
                     ? t('comm.messengers.closeFloatingLabel')
                     : t('comm.messengers.floatingLabel')
                 }
+                title={t('comm.messengers.floatingLabel')}
                 onClick={() => {
                   setChatOpen(false);
                   setMenuOpen((prev) => !prev);
                 }}
-                className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-border-subtle bg-surface px-3.5 text-small font-semibold text-ink shadow-3 transition-all hover:border-emerald-600 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-border-subtle bg-surface text-small font-semibold text-ink shadow-3 transition-all hover:border-emerald-600 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 {menuOpen ? (
                   <X className="size-4 text-ink" aria-hidden="true" />
                 ) : (
                   <PhoneCall className="size-4 text-emerald-700" aria-hidden="true" />
                 )}
-                <span className="hidden sm:inline">
+                <span className="sr-only">
                   {t('comm.messengers.floatingLabel')}
                 </span>
               </button>
@@ -262,18 +263,19 @@ export function FloatingContactWidget({
               type="button"
               data-testid="floating-chat-trigger"
               aria-expanded={chatOpen}
+              title={t('comm.chat.openButton')}
               onClick={() => {
                 setMenuOpen(false);
                 setChatOpen((prev) => !prev);
               }}
-              className="relative inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-emerald-700 px-3.5 text-small font-semibold text-white shadow-3 transition-all hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="relative inline-flex size-11 items-center justify-center rounded-full bg-emerald-700 text-small font-semibold text-white shadow-3 transition-all hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">{t('comm.chat.openButton')}</span>
+              <span className="sr-only">{t('comm.chat.openButton')}</span>
               {unreadChat > 0 && (
                 <span
                   data-testid="floating-chat-unread-badge"
-                  className="inline-flex min-w-5 items-center justify-center rounded-full bg-obsidian-900 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums"
+                  className="inline-flex min-w-5 items-center justify-center rounded-full bg-obsidian-900 px-1.5 py-0.5 text-micro font-bold text-white tabular-nums"
                 >
                   {unreadChat}
                 </span>

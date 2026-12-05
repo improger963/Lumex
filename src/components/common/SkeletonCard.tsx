@@ -19,7 +19,7 @@ export const SkeletonCard: React.FC<SkeletonCardProps> = ({
         className,
       )}
     >
-      <Skeleton className="aspect-[4/3] w-full rounded-control lumex-shimmer" />
+      <Skeleton className="aspect-square w-full rounded-control lumex-shimmer" />
       <div className="space-y-2">
         <Skeleton className="h-3 w-1/3 lumex-shimmer" />
         <Skeleton className="h-4 w-5/6 lumex-shimmer" />

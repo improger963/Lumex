@@ -73,7 +73,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-card bg-surface sm:aspect-square">
+        <div className="relative aspect-square w-full overflow-hidden rounded-card bg-surface">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={currentSrc || currentIndex}

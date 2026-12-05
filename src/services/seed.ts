@@ -334,6 +334,29 @@ function pseudoRandom(seed: number): number {
   return x - Math.floor(x);
 }
 
+const SEEDED_PLACEHOLDER_PREFIX = 'https://picsum.photos/seed/';
+
+/**
+ * Placeholder imagery for seeded products. The render layer swaps these URLs for
+ * bundled studio photography matched by category (see lib/studioImages.ts), so
+ * the seed key has to be the category slug - a product slug matches nothing and
+ * falls back to a random photo from the pool.
+ *
+ * One image per product on purpose: the studio set has a single photo per
+ * category, so extra gallery slots would just repeat the same picture.
+ */
+function buildSeedProductImages(categorySlug: string): string[] {
+  return [`${SEEDED_PLACEHOLDER_PREFIX}${categorySlug}/800/800`];
+}
+
+function hasSeededPlaceholderImages(images: string[] | undefined): boolean {
+  return (
+    Array.isArray(images) &&
+    images.length > 0 &&
+    images.every((src) => src.startsWith(SEEDED_PLACEHOLDER_PREFIX))
+  );
+}
+
 function buildSeedProducts(nowMs: number): Product[] {
   const products: Product[] = [];
 
@@ -408,11 +431,7 @@ function buildSeedProducts(nowMs: number): Product[] {
       ? computeDiscountedPrice(basePrice, discount, nowMs).price
       : basePrice;
 
-    const imageCount = 2 + (i % 3); // 2 to 4 images
-    const images = Array.from({ length: imageCount }, (_, idx) => {
-      const suffix = idx === 0 ? '' : `-${idx + 1}`;
-      return `https://picsum.photos/seed/${slug}${suffix}/800/800`;
-    });
+    const images = buildSeedProductImages(category.slug);
 
     // ~20 out of stock, ~10 inactive
     const stock = i < 20 ? 0 : 2 + ((i * 7) % 49);
@@ -870,7 +889,7 @@ function buildSeedReviews(
   return reviews;
 }
 
-const CURRENT_SEED_VERSION = 11;
+const CURRENT_SEED_VERSION = 12;
 
 let seedingPromise: Promise<void> | null = null;
 
@@ -961,10 +980,20 @@ export async function ensureSeeded(): Promise<void> {
           templatesStore.getAll(),
         ]);
 
+      const categorySlugById = new Map(
+        SEED_CATEGORIES.map((cat) => [cat.id, cat.slug]),
+      );
+
       for (const product of allProducts) {
         const sku = product.sku.startsWith('PG-')
           ? `LX-${product.sku.slice(3)}`
           : product.sku;
+        // Seed v12: seeded placeholder imagery is keyed by category, so legacy
+        // product-keyed URLs must be rewritten to stop rendering random photos.
+        const categorySlug = categorySlugById.get(product.categoryId);
+        const needsImages =
+          categorySlug !== undefined &&
+          hasSeededPlaceholderImages(product.images);
         // Delivery backfill: stock > 0 -> in_stock, stock = 0 -> on_order with the
         // default supplier lead time. Imported supplier rows (LX-...) stay on order
         // until an admin edits them explicitly.
@@ -980,8 +1009,9 @@ export async function ensureSeeded(): Promise<void> {
             product.leadTimeDays ??
             (product.stock > 0 ? undefined : { min: 5, max: 7 }),
           pickupReady: product.pickupReady ?? true,
+          ...(needsImages ? { images: buildSeedProductImages(categorySlug) } : {}),
         };
-        if (needsDelivery) {
+        if (needsDelivery || needsImages) {
           await productStore.put(patch);
         }
       }

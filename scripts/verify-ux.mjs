@@ -36,6 +36,38 @@ function assert(condition, message) {
 async function waitStable(page) {
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts?.ready);
+  // Entrance / stagger animations still fading when axe samples produce false
+  // color-contrast failures (composited opacity blends the palette). Wait for
+  // every finite animation to finish; infinite ones (shimmer) are skipped.
+  await page.evaluate(async () => {
+    const finite = (document.getAnimations?.() ?? []).filter((animation) => {
+      const timing = animation.effect?.getComputedTiming?.();
+      return (
+        timing !== undefined &&
+        timing.iterations !== Infinity &&
+        animation.playState === 'running'
+      );
+    });
+    const settled = Promise.all(
+      finite.map((animation) => animation.finished.catch(() => undefined)),
+    );
+    await Promise.race([
+      settled,
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  });
+  // Motion (framer) entrance animations are rAF-driven, so they never surface in
+  // document.getAnimations(). Poll until every inline-opacity element has faded in.
+  await page
+    .waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('[style*="opacity"]')).every(
+          (el) => Number.parseFloat(getComputedStyle(el).opacity) === 1,
+        ),
+      undefined,
+      { timeout: 4000, polling: 100 },
+    )
+    .catch(() => undefined);
   await page.waitForTimeout(350);
 }
 
@@ -113,7 +145,9 @@ async function measureCls(page) {
 }
 
 async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) {
-  const context = await browser.newContext({ viewport });
+  // Audit and capture the resting UI: reduced motion makes the app skip entrance
+  // animations, so axe never samples half-faded cards (false contrast failures).
+  const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
   const page = await context.newPage();
 
   const consoleErrors = [];

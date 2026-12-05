@@ -153,7 +153,7 @@ function ProductCardInner({
         onMouseLeave={handleMouseLeave}
         className="group/card flex flex-col gap-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-row sm:items-center"
       >
-        <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface sm:w-44">
+        <div className="relative aspect-square w-full shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface sm:w-44">
           <Link to={productUrl} className="block h-full w-full">
             <LumexImage
               src={product.images[0] ?? ''}
@@ -244,7 +244,7 @@ function ProductCardInner({
       onMouseLeave={handleMouseLeave}
       className="group group/card flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-border-subtle bg-surface-muted/40">
+      <div className="relative aspect-square w-full overflow-hidden border-b border-border-subtle bg-surface-muted/40">
         <Link
           to={productUrl}
           className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"

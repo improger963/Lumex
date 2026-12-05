@@ -968,7 +968,7 @@ export function ProductsListPage() {
             <span
               className={cn(
                 'block text-right font-sans font-medium tabular-nums whitespace-nowrap',
-                pct >= 30 ? 'text-status-success' : 'text-ink-muted',
+                pct >= 30 ? 'text-lumex-success-text' : 'text-ink-muted',
               )}
             >
               {formatted}

@@ -744,10 +744,16 @@ export function Header() {
 
             <Link
               to="/compare"
-              aria-label={t('compare.title')}
               className="relative hidden size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink lg:inline-flex"
             >
-              <GitCompareArrows className="size-4" />
+              <GitCompareArrows className="size-4" aria-hidden="true" />
+              {/* Icon-only link: the name comes from content (sr-only) instead of an
+                  aria-label so the visible badge count stays part of the name. */}
+              <span className="sr-only">
+                {compareIds.length > 0
+                  ? `${t('compare.title')} (${compareIds.length})`
+                  : t('compare.title')}
+              </span>
               {compareIds.length > 0 && (
                 <span aria-hidden="true" className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-obsidian-900 px-1 font-sans text-micro font-bold text-white tabular-nums">
                   {compareIds.length}
@@ -757,10 +763,16 @@ export function Header() {
 
             <Link
               to="/wishlist"
-              aria-label={t('wishlist.title')}
               className="relative hidden size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink sm:inline-flex"
             >
-              <Heart className="size-4" />
+              <Heart className="size-4" aria-hidden="true" />
+              {/* Icon-only link: the name comes from content (sr-only) instead of an
+                  aria-label so the visible badge count stays part of the name. */}
+              <span className="sr-only">
+                {wishlistItems.length > 0
+                  ? `${t('wishlist.title')} (${wishlistItems.length})`
+                  : t('wishlist.title')}
+              </span>
               {wishlistItems.length > 0 && (
                 <span aria-hidden="true" className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
                   {wishlistItems.length}

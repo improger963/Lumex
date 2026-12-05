@@ -268,7 +268,7 @@ export function ProductDeliveryBlock({
           </p>
         )}
         {product.stock > 0 && product.stock <= 5 && (
-          <p className="font-medium text-status-warning">
+          <p className="font-medium text-lumex-warning-text">
             {t('delivery.product.onlyLeft', { count: product.stock })}
           </p>
         )}

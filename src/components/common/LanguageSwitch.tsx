@@ -31,10 +31,10 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
           'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all',
           lang === 'hy'
             ? isDark
-              ? 'bg-emerald-600 text-white shadow-1 hover:bg-emerald-500'
+              ? 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-600'
               : 'bg-surface text-ink shadow-1 hover:bg-emerald-50'
             : isDark
-              ? 'text-ink-subtle hover:bg-obsidian-700 hover:text-white'
+              ? 'text-white/70 hover:bg-obsidian-700 hover:text-white'
               : 'text-ink-muted hover:bg-surface/80 hover:text-ink',
         )}
       >
@@ -47,10 +47,10 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
           'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all',
           lang === 'ru'
             ? isDark
-              ? 'bg-emerald-600 text-white shadow-1 hover:bg-emerald-500'
+              ? 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-600'
               : 'bg-surface text-ink shadow-1 hover:bg-emerald-50'
             : isDark
-              ? 'text-ink-subtle hover:bg-obsidian-700 hover:text-white'
+              ? 'text-white/70 hover:bg-obsidian-700 hover:text-white'
               : 'text-ink-muted hover:bg-surface/80 hover:text-ink',
         )}
       >

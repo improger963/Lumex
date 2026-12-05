@@ -48,6 +48,9 @@ const CATEGORY_IMAGE_MAP: Record<string, string> = {
   'welding-equipment': grinder800,
   'air-compressors': hammer800,
   'pressure-washers': grinder800,
+  'sanders-polishers': grinder800,
+  'routers-planers': saw800,
+  generators: hammer800,
 };
 
 function hashSeed(input: string): number {

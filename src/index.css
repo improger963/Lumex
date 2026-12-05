@@ -264,6 +264,15 @@
     overscroll-behavior-x: none;
     font-feature-settings: "ss01" on, "cv02" on;
   }
+  /* Screen-reader-only text is absolutely positioned without offsets, so it
+     inherits its static position. Inside a horizontally scrollable table that
+     position can land past the scrollport and, without a positioned ancestor,
+     the 1px box escapes every clip and widens the document. Anchoring it to
+     its containing block keeps it hidden without creating overflow. */
+  .sr-only {
+    left: 0;
+    top: 0;
+  }
   h1, h2, h3 {
     font-family: var(--font-heading);
     font-weight: 700;

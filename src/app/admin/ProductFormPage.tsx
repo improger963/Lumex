@@ -833,7 +833,7 @@ export function ProductFormPage() {
                         </span>
                       )}
                       {slugStatus === 'available' && (
-                        <span className="absolute top-1/2 right-3 -translate-y-1/2 text-caption font-semibold text-status-success">
+                        <span className="absolute top-1/2 right-3 -translate-y-1/2 text-caption font-semibold text-lumex-success-text">
                           {t('admin.perfection.slugAvailable')}
                         </span>
                       )}
@@ -1544,7 +1544,7 @@ export function ProductFormPage() {
                           className={cn(
                             'font-sans font-semibold tabular-nums',
                             liveMargin.margin >= 0
-                              ? 'text-status-success'
+                              ? 'text-lumex-success-text'
                               : 'text-status-danger',
                           )}
                         >

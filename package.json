@@ -12,6 +12,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "check:guards": "node scripts/check-guards.mjs",
+    "assets:studio": "node scripts/generate-studio-images.mjs",
     "test": "vitest run",
     "test:e2e": "node scripts/run-e2e.mjs",
     "test:e2e:delivery": "node scripts/run-delivery-e2e.mjs",

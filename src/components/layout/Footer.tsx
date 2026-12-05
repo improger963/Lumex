@@ -14,6 +14,7 @@ import { useUiStore } from '../../store/uiStore';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { MessengerLinks } from '../communication/MessengerLinks';
+import { LanguageSwitch } from '../common/LanguageSwitch';
 import { Logo } from './Logo';
 
 export function Footer() {
@@ -313,18 +314,14 @@ export function Footer() {
           <p className="text-caption text-ink-subtle">
             {t('footer.copyright', { year })}
           </p>
-          <div
-            className="flex flex-wrap items-center gap-2 text-caption"
-            aria-label={t('footer.paymentsLabel')}
-          >
-            {paymentLabels.map((method) => (
-              <span
-                key={method}
-                className="rounded-control border border-obsidian-700 bg-obsidian-800 px-3 py-1 font-medium text-white"
-              >
-                {method}
-              </span>
-            ))}
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              to="/track-order"
+              className="text-caption font-semibold text-white transition-colors hover:text-emerald-400"
+            >
+              {t('nav.trackOrder')}
+            </Link>
+            <LanguageSwitch tone="dark" />
           </div>
         </div>
       </div>

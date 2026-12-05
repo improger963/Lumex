@@ -321,29 +321,6 @@ export function Header() {
         scrolled && 'shadow-1',
       )}
     >
-      {/* Slim muted announcement bar (hidden on xs & phone landscape) */}
-      <div className="lumex-announcement-bar hidden border-b border-border-subtle bg-surface-muted text-ink-muted sm:block">
-        <div className="lumex-container flex h-9 items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3 text-caption">
-            <a
-              href={telHref}
-              className="inline-flex items-center gap-2 font-sans text-caption font-semibold text-ink tabular-nums transition-colors hover:text-emerald-700 whitespace-nowrap"
-            >
-              <Phone className="size-3.5 text-emerald-600" aria-hidden="true" />
-              <span>{formattedPhone}</span>
-            </a>
-            <span aria-hidden="true" className="hidden h-3.5 w-px bg-border-strong md:inline-block" />
-            <span className="hidden truncate text-caption text-ink-muted md:inline">
-              {t('nav.deliveryNote')}
-            </span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-3">
-            <LanguageSwitch tone="light" />
-          </div>
-        </div>
-      </div>
-
       {/* Main sticky white SaaS bar with Catalog Mega-Menu */}
       <div
         ref={headerBarRef}
@@ -745,23 +722,6 @@ export function Header() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {/* Prominent, noticeable & crisp Track Order control */}
-            <Link
-              to="/track-order"
-              className={cn(
-                'hidden h-10 shrink-0 items-center gap-2 rounded-control border px-4 text-small font-semibold shadow-1 transition-all duration-200 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
-                isTrackActive
-                  ? 'border-emerald-700 bg-emerald-700 text-white'
-                  : 'border-emerald-100 bg-emerald-50 text-emerald-800 hover:-translate-y-px hover:border-emerald-600/40 hover:bg-emerald-100 hover:shadow-2',
-              )}
-            >
-              <PackageSearch
-                className={cn('size-4 shrink-0', isTrackActive ? 'text-white' : 'text-emerald-600')}
-                aria-hidden="true"
-              />
-              <span>{t('nav.trackOrder')}</span>
-            </Link>
-
             {/* Mobile quick search trigger inside header */}
             <button
               type="button"

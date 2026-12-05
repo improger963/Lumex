@@ -418,21 +418,6 @@ export function HomeBelowFold() {
           </div>
         </div>
 
-        {/* Dedicated Closing "View Full Catalog ->" Banner */}
-        <div className="flex flex-col items-start justify-between gap-4 rounded-card border border-border-subtle bg-surface p-6 shadow-1 sm:flex-row sm:items-center sm:px-8">
-          <p className="max-w-xl text-body font-medium text-ink-muted">
-            {t('home.vitrine.viewFullCatalogDesc')}
-          </p>
-          <Button
-            size="lg"
-            nativeButton={false}
-            render={<Link to="/catalog" />}
-            className="shrink-0 px-7 font-semibold"
-          >
-            <span>{t('home.vitrine.viewFullCatalog')}</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
       </Section>
     </>
   );

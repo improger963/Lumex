@@ -100,7 +100,7 @@ export function HomePage() {
                     {t('home.banner.eyebrow')}
                   </p>
 
-                  <h1 className="max-w-[20ch] font-heading text-h1 text-balance text-white">
+                  <h1 className="max-w-[28ch] font-heading text-h1 text-balance text-white">
                     {t('home.banner.title')}
                   </h1>
 

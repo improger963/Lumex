@@ -77,10 +77,13 @@ import {
   useAdminRestoreProducts,
   useAdminToggleProduct,
   useAdminValidateProductsCsv,
+  useStoreSettings,
 } from '../../features/admin';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import { evaluatePriceWarning, resolveFinanceSettings } from '../../lib/finance';
 import { canViewCostPrice } from '../../lib/permissions';
+import { computeSellingPrice, roundTo10 } from '../../lib/pricing';
 import { cn, formatAmd, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type {
@@ -315,6 +318,31 @@ export function ProductsListPage() {
   const adjustStockMutation = useAdminAdjustStock();
   const validateCsvMutation = useAdminValidateProductsCsv();
   const importCsvMutation = useAdminImportProductsCsv();
+  const settingsQuery = useStoreSettings();
+
+  /**
+   * Import-diff profitability warnings (admin only): preview the retail price
+   * each CSV row would create and flag rows that cannot absorb shipping, the
+   * payment fee and packaging — same rule as the product editor.
+   */
+  const csvProfitWarnings = useMemo(() => {
+    if (!canSeeCost || !csvValidationResult) return [];
+    const finance = resolveFinanceSettings(settingsQuery.data);
+    const defaultMarkup = settingsQuery.data?.defaultMarkupPercent ?? 50;
+    return csvValidationResult.validRows
+      .map((row) => {
+        const markup = row.markupPercent ?? defaultMarkup;
+        const cost =
+          row.cost && row.cost > 0
+            ? row.cost
+            : roundTo10((row.price ?? 10000) / (1 + markup / 100));
+        const price =
+          row.price && row.price > 0 ? roundTo10(row.price) : computeSellingPrice(cost, markup);
+        const warning = evaluatePriceWarning({ price, cost, finance });
+        return { sku: row.sku, price, warning };
+      })
+      .filter((entry) => entry.warning.level !== 'ok');
+  }, [canSeeCost, csvValidationResult, settingsQuery.data]);
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -2101,6 +2129,27 @@ export function ProductsListPage() {
                           <span className="font-sans">{t(err.messageKey)}</span>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {csvProfitWarnings.length > 0 && (
+                    <div className="space-y-1.5 border-t border-border-subtle pt-3">
+                      <p className="font-medium text-lumex-warning-text">
+                        {t('admin.perfection.csvMarginWarn', {
+                          count: csvProfitWarnings.length,
+                        })}
+                      </p>
+                      <ul className="max-h-32 space-y-1 overflow-y-auto font-mono text-caption text-ink-muted">
+                        {csvProfitWarnings.slice(0, 6).map((entry, idx) => (
+                          <li key={`${entry.sku}-${idx}`}>
+                            {t('admin.perfection.csvMarginRow', {
+                              sku: entry.sku,
+                              price: formatAmd(entry.price),
+                              contribution: formatAmd(entry.warning.netContribution),
+                            })}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
                 </div>

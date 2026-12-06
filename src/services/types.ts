@@ -201,6 +201,12 @@ export type OrderItem = {
   name: LocalizedString;
   price: number;
   qty: number;
+  /**
+   * Cost price frozen at placement. Never shown to the storefront. Older orders
+   * may not have it; the finance engine then falls back to the current product
+   * cost and flags the figure as estimated.
+   */
+  cost?: number;
 };
 
 export type OrderStatus =
@@ -284,6 +290,12 @@ export type Order = {
   note?: string;
   version?: number;
   idempotencyKey?: string;
+  /**
+   * Finance snapshot frozen at placement (cost of goods, the shipping we paid,
+   * fees, packaging, ad cost, tax treatment). Later price or settings changes
+   * must never rewrite an old order.
+   */
+  finance?: OrderFinanceSnapshot;
 };
 
 export type UserRole = 'customer' | 'manager' | 'admin';
@@ -434,6 +446,8 @@ export type StoreSettings = {
   communication?: CommunicationChannelSettings;
   defaultMarkupPercent?: number;
   delivery?: DeliverySettings;
+  /** Cost & profitability inputs entered by the owner (admin-only). */
+  finance?: FinanceSettings;
   updatedAt: string;
   version?: number;
 };
@@ -738,6 +752,351 @@ export type AdminStats = {
   recentPendingOrders: Order[];
   recentAuditLogs: AuditLogEntry[];
   lowStockProducts: AdminProduct[];
+};
+
+// ---------------- FINANCE & PROFITABILITY ----------------
+
+/** How revenue is taxed. Chosen by the owner in Finance settings. */
+export type FinanceTaxMode = 'vat' | 'turnover' | 'none';
+
+export type FinanceFixedCost = {
+  id: string;
+  name: LocalizedString;
+  /** Monthly amount in AMD. */
+  amount: number;
+};
+
+/**
+ * Owner-entered cost inputs. Every finance figure is derived from these values
+ * plus real orders — nothing is invented. Management estimates only; they are
+ * not accounting or tax documents.
+ */
+export type FinanceSettings = {
+  taxMode: FinanceTaxMode;
+  /** Used when `taxMode === 'vat'`. */
+  vatRate: number;
+  /** Used when `taxMode === 'turnover'`. */
+  turnoverTaxRate: number;
+  /** What delivery costs us per method (not what the customer pays). */
+  shippingCostToUs: Record<ShippingMethod, number>;
+  packagingCostPerOrder: number;
+  /** Processor / cash handling fee per payment method, in percent. */
+  paymentFeePercent: Record<PaymentMethod, number>;
+  /** Ad cost is either a fixed amount per order or a monthly budget. */
+  acquisitionCostMode: 'per_order' | 'monthly';
+  acquisitionCostPerOrder: number;
+  monthlyAdSpend: number;
+  fixedMonthlyCosts: FinanceFixedCost[];
+  /** Net margin the owner wants to reach, in percent. */
+  targetMarginPercent: number;
+  /** Below this net margin a product/order is flagged "low". */
+  minProductMarginPercent: number;
+  /** Expected returns / write-offs as percent of net revenue. */
+  returnsAllowancePercent: number;
+  updatedAt?: string;
+};
+
+/** Frozen per-order finance snapshot. Never recomputed from current settings. */
+export type OrderFinanceSnapshot = {
+  goodsCost: number;
+  shippingCostToUs: number;
+  packagingCost: number;
+  paymentFeeRate: number;
+  paymentFee: number;
+  adCost: number;
+  taxMode: FinanceTaxMode;
+  vatRate: number;
+  turnoverTaxRate: number;
+  netRevenue: number;
+  taxAmount: number;
+  returnsProvision: number;
+  contribution: number;
+  /** True when at least one line had no cost snapshot and cost was estimated. */
+  costEstimated?: boolean;
+  capturedAt: string;
+};
+
+export type FinancePeriodRange = {
+  fromMs: number;
+  toMs: number;
+  days: number;
+  prevFromMs: number;
+  prevToMs: number;
+};
+
+export type FinanceOrderStatus = 'loss' | 'low' | 'healthy';
+
+export type FinanceOrderRow = {
+  id: string;
+  createdAt: string;
+  orderStatus: OrderStatus;
+  paymentStatus: PaymentStatus;
+  revenue: number;
+  netRevenue: number;
+  taxAmount: number;
+  cogs: number;
+  shippingCharged: number;
+  shippingCost: number;
+  paymentFee: number;
+  packagingCost: number;
+  adCost: number;
+  returnsProvision: number;
+  contribution: number;
+  allocatedFixed: number;
+  netProfit: number;
+  netMarginPercent: number;
+  contributionPercent: number;
+  profitStatus: FinanceOrderStatus;
+  costEstimated: boolean;
+};
+
+export type FinanceKpis = {
+  grossRevenue: number;
+  netRevenue: number;
+  taxAmount: number;
+  vatAmount: number;
+  turnoverTax: number;
+  cogs: number;
+  grossMargin: number;
+  grossMarginPercent: number;
+  shippingRevenue: number;
+  shippingCost: number;
+  paymentFees: number;
+  packagingCost: number;
+  adCost: number;
+  returnsProvision: number;
+  contribution: number;
+  contributionMarginPercent: number;
+  fixedCosts: number;
+  netProfit: number;
+  netMarginPercent: number;
+  orders: number;
+  aov: number;
+  costPerOrder: number;
+  refunds: number;
+  refundedOrders: number;
+  cancelledOrders: number;
+  cancellationRate: number;
+  avgContributionPerOrder: number;
+  breakEvenOrders: number;
+  avgNetProfitPerOrder: number;
+  runRateRevenue: number;
+  runRateNetProfit: number;
+  periodDays: number;
+  fixedCostsMonthly: number;
+  units: number;
+};
+
+export type FinanceDimensionKind =
+  | 'product'
+  | 'category'
+  | 'brand'
+  | 'priceBand'
+  | 'shippingMethod'
+  | 'region'
+  | 'coupon'
+  | 'channel';
+
+export type FinanceDimensionRow = {
+  key: string;
+  productId?: string;
+  labelHy: string;
+  labelRu: string;
+  orders: number;
+  units: number;
+  revenue: number;
+  netRevenue: number;
+  cogs: number;
+  shippingCost: number;
+  paymentFee: number;
+  adCost: number;
+  contribution: number;
+  grossMarginPercent: number;
+  contributionPercent: number;
+  status: FinanceOrderStatus;
+  shippingExceedsGross?: boolean;
+};
+
+export type FinancePriceBandKey =
+  | 'lt1k'
+  | '1to5k'
+  | '5to10k'
+  | '10to20k'
+  | '20to50k'
+  | 'gt50k';
+
+export type FinanceDailyPoint = {
+  date: string;
+  revenue: number;
+  netRevenue: number;
+  contribution: number;
+  orders: number;
+};
+
+export type FinanceMonthlyPnlRow = {
+  month: string;
+  revenue: number;
+  netRevenue: number;
+  cogs: number;
+  grossMargin: number;
+  shippingCost: number;
+  paymentFees: number;
+  packagingCost: number;
+  adCost: number;
+  returnsProvision: number;
+  contribution: number;
+  fixedCosts: number;
+  netProfit: number;
+  orders: number;
+};
+
+export type FinanceVatSummary = {
+  taxMode: FinanceTaxMode;
+  vatRate: number;
+  turnoverTaxRate: number;
+  outputVat: number;
+  inputVatEstimate: number;
+  turnoverTax: number;
+  netVat: number;
+};
+
+export type FinanceInventoryRow = {
+  productId: string;
+  name: LocalizedString;
+  sku: string;
+  stock: number;
+  cost: number;
+  price: number;
+  valueAtCost: number;
+  valueAtRetail: number;
+  lastSoldAt?: string;
+  daysSinceLastSale: number | null;
+};
+
+export type FinanceInventorySummary = {
+  units: number;
+  valueAtCost: number;
+  valueAtRetail: number;
+  potentialMargin: number;
+  deadStock60: FinanceInventoryRow[];
+  deadStock90: FinanceInventoryRow[];
+};
+
+export type FinanceSupplierRow = {
+  productId: string;
+  name: LocalizedString;
+  sku: string;
+  stock: number;
+  targetStock: number;
+  suggestedQty: number;
+  unitCost: number;
+  estimatedCost: number;
+};
+
+export type FinanceCashView = {
+  moneyIn: number;
+  moneyOut: number;
+  netCash: number;
+  note: 'estimate';
+};
+
+export type FinanceSimulatorInput = {
+  scope: 'all' | 'category' | 'band';
+  categoryId?: string;
+  band?: FinancePriceBandKey;
+  markupDeltaPercent: number;
+};
+
+export type FinanceSimulatorResult = {
+  affectedLines: number;
+  affectedProducts: number;
+  currentRevenue: number;
+  projectedRevenue: number;
+  revenueDelta: number;
+  currentContribution: number;
+  projectedContribution: number;
+  contributionDelta: number;
+  currentBreakEvenOrders: number;
+  projectedBreakEvenOrders: number;
+  currentNetMarginPercent: number;
+  projectedNetMarginPercent: number;
+};
+
+export type FinanceFreeShippingPoint = {
+  threshold: number;
+  affectedOrders: number;
+  affectedShare: number;
+  lostShippingRevenue: number;
+  projectedContribution: number;
+  breakEvenExtraOrders: number;
+  requiredUpliftPercent: number;
+};
+
+export type FinanceFreeShippingRecommendation = {
+  currentThreshold: number;
+  recommendedThreshold: number;
+  curve: FinanceFreeShippingPoint[];
+};
+
+export type FinanceBundleSuggestion = {
+  productId: string;
+  name: LocalizedString;
+  price: number;
+  units: number;
+  pairedProductId?: string;
+  pairedName?: LocalizedString;
+  pairCount: number;
+  suggestedTier: 2 | 3;
+  suggestedDiscountPercent: number;
+  projectedAovLift: number;
+};
+
+export type FinancePriceWarning = {
+  level: 'loss' | 'low' | 'ok';
+  price: number;
+  cost: number;
+  grossProfit: number;
+  typicalShipping: number;
+  typicalFee: number;
+  packaging: number;
+  netContribution: number;
+  netMarginPercent: number;
+};
+
+export type FinanceAlertRow = {
+  key: string;
+  labelHy: string;
+  labelRu: string;
+  value: number;
+  secondary?: number;
+  productId?: string;
+  orderId?: string;
+};
+
+export type FinanceReport = {
+  period: AdminStatsPeriod;
+  range: FinancePeriodRange;
+  current: FinanceKpis;
+  previous: FinanceKpis;
+  orders: FinanceOrderRow[];
+  chart: FinanceDailyPoint[];
+  dimensions: Record<FinanceDimensionKind, FinanceDimensionRow[]>;
+  alerts: {
+    lossOrders: FinanceAlertRow[];
+    lossProducts: FinanceDimensionRow[];
+    belowTargetProducts: FinanceDimensionRow[];
+    bestContributionProducts: FinanceDimensionRow[];
+    shippingOverGross: FinanceDimensionRow[];
+  };
+  monthlyPnl: FinanceMonthlyPnlRow[];
+  vat: FinanceVatSummary;
+  inventory: FinanceInventorySummary;
+  supplierList: FinanceSupplierRow[];
+  cash: FinanceCashView;
+  freeShipping: FinanceFreeShippingRecommendation;
+  bundles: FinanceBundleSuggestion[];
+  settings: FinanceSettings;
+  generatedAt: string;
 };
 
 export type SitemapEntry = {

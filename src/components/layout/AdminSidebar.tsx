@@ -25,6 +25,7 @@ import {
   Tags,
   Ticket,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { useAdminStats } from '../../features/admin';
@@ -182,6 +183,14 @@ const NAV_GROUPS: NavGroup[] = [
     labelKey: 'admin.sidebar.groups.system',
     adminOnly: true,
     items: [
+      {
+        to: '/admin/finance',
+        labelKey: 'finance.title',
+        icon: Wallet,
+        end: false,
+        adminOnly: true,
+        capability: 'finance',
+      },
       {
         to: '/admin/users',
         labelKey: 'admin.sidebar.users',

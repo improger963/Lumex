@@ -58,7 +58,10 @@ export type Capability =
   | 'users'
   | 'settings'
   | 'audit'
-  | 'backup';
+  | 'backup'
+  // Money & profitability (admin-only; manager access requires an explicit
+  // matrix change and is documented in docs/ADMIN.md)
+  | 'finance';
 
 const MANAGER_CAPABILITIES: readonly Capability[] = [
   'dashboard',
@@ -102,6 +105,7 @@ export const ALL_CAPABILITIES: readonly Capability[] = [
   'settings',
   'audit',
   'backup',
+  'finance',
 ];
 
 export const PERMISSION_MATRIX: Record<UserRole, ReadonlySet<Capability>> = {
@@ -179,6 +183,7 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   settings: 'settings',
   audit: 'audit',
   backup: 'backup',
+  finance: 'finance',
   content: null, // hub — any staff member sees the entries they can manage
   'content/site-info': 'content.siteInfo',
   'content/navigation': 'content.navigation',

@@ -69,6 +69,7 @@ import {
   computeSellingPrice,
   roundTo10,
 } from '../../lib/pricing';
+import { evaluatePriceWarning, resolveFinanceSettings } from '../../lib/finance';
 import { canViewCostPrice } from '../../lib/permissions';
 import { cn, formatAmd, getLocalized, slugify } from '../../lib/utils';
 import {
@@ -441,6 +442,17 @@ export function ProductFormPage() {
     liveFinalPrice > 0 && hasValidCost
       ? computeMargin(liveFinalPrice, watchedCost)
       : { margin: 0, marginPercent: 0 };
+
+  // Flags prices that lose money once typical delivery, payment fee and
+  // packaging are paid — the owner enters those costs in Finance settings.
+  const priceWarning =
+    canSeeCost && liveFinalPrice > 0 && hasValidCost
+      ? evaluatePriceWarning({
+          price: liveFinalPrice,
+          cost: watchedCost,
+          finance: resolveFinanceSettings(settingsQuery.data),
+        })
+      : null;
 
   useEffect(() => {
     if (hasValidCost && reverseCostHint) {
@@ -1550,6 +1562,7 @@ export function ProductFormPage() {
                     </div>
 
                     {canSeeCost && (
+                      <>
                       <p className="text-caption text-ink-muted">
                         <span>{t('admin.products.pricing.profit')}: </span>
                         {liveFinalPrice > 0 && hasValidCost ? (
@@ -1569,6 +1582,30 @@ export function ProductFormPage() {
                           <span className="font-sans">—</span>
                         )}
                       </p>
+                      {priceWarning && priceWarning.level !== 'ok' && (
+                        <p
+                          role="status"
+                          className={cn(
+                            'rounded-control border px-3 py-2 text-caption',
+                            priceWarning.level === 'loss'
+                              ? 'border-status-danger/25 bg-status-danger/10 text-lumex-error-text'
+                              : 'border-status-warning/25 bg-status-warning/10 text-lumex-warning-text',
+                          )}
+                        >
+                          {t(
+                            priceWarning.level === 'loss'
+                              ? 'finance.productWarning.loss'
+                              : 'finance.productWarning.low',
+                            {
+                              shipping: formatAmd(priceWarning.typicalShipping),
+                              fee: formatAmd(priceWarning.typicalFee),
+                              packaging: formatAmd(priceWarning.packaging),
+                              contribution: formatAmd(priceWarning.netContribution),
+                            },
+                          )}
+                        </p>
+                      )}
+                      </>
                     )}
                   </div>
                 </div>

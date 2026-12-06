@@ -6,6 +6,7 @@ import {
 import { getDefaultDeliverySettings } from '../lib/delivery';
 import {
   computeDiscountedPrice,
+  computeIncludedVat,
   computeMarkupFromPrice,
   computeSellingPrice,
   roundTo10,
@@ -823,7 +824,7 @@ function buildSeedOrders(
       discount,
       total,
       vatRate: 20,
-      vatAmount: Math.round((total * 20) / 120),
+      vatAmount: computeIncludedVat(total, 20),
       couponCode: discount > 0 ? 'WELCOME10' : undefined,
       status,
       statusHistory: [

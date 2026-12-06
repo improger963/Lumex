@@ -164,288 +164,295 @@ export const router = createBrowserRouter([
         element: <PublicLayout />,
         errorElement: <RouteErrorFallback />,
         children: [
-      { index: true, element: <HomePage /> },
-      { path: 'catalog', element: <CatalogPage /> },
-      { path: 'category/:slug', element: <CategoryPage /> },
-      { path: 'brands', element: <BrandPage /> },
-      { path: 'brands/:slug', element: <BrandsSlugRedirect /> },
-      { path: 'brand/:slug', element: <BrandPage /> },
-      { path: 'product/:slug', element: <ProductPage /> },
-      { path: 'search', element: <SearchPage /> },
-      { path: 'wishlist', element: <WishlistPage /> },
-      { path: 'compare', element: <ComparePage /> },
-      { path: 'faq', element: <FaqPage /> },
-      { path: 'cart', element: <CartPage /> },
-      { path: 'checkout', element: <CheckoutPage /> },
-      { path: 'payment-simulator/:orderId', element: <PaymentSimulatorPage /> },
-      { path: 'invoice/:orderId', element: <InvoicePage /> },
-      { path: 'order-confirmation', element: <OrderConfirmationPage /> },
-      { path: 'order-confirmation/:orderId', element: <OrderConfirmationPage /> },
-      { path: 'track-order', element: <TrackOrderPage /> },
-      {
-        path: 'account',
-        element: (
-          <RequireAuth>
-            <AccountLayout />
-          </RequireAuth>
-        ),
-        children: [
-          { index: true, element: <ProfilePage /> },
-          { path: 'orders', element: <AccountOrdersPage /> },
-          { path: 'orders/:id', element: <AccountOrderDetailPage /> },
-          { path: 'addresses', element: <AddressesPage /> },
-          { path: 'notifications', element: <NotificationsPage /> },
-          { path: 'password', element: <PasswordPage /> },
+          { index: true, element: <HomePage /> },
+          { path: 'catalog', element: <CatalogPage /> },
+          { path: 'category/:slug', element: <CategoryPage /> },
+          { path: 'brands', element: <BrandPage /> },
+          { path: 'brands/:slug', element: <BrandsSlugRedirect /> },
+          { path: 'brand/:slug', element: <BrandPage /> },
+          { path: 'product/:slug', element: <ProductPage /> },
+          { path: 'search', element: <SearchPage /> },
+          { path: 'wishlist', element: <WishlistPage /> },
+          { path: 'compare', element: <ComparePage /> },
+          { path: 'faq', element: <FaqPage /> },
+          { path: 'cart', element: <CartPage /> },
+          { path: 'checkout', element: <CheckoutPage /> },
+          { path: 'payment-simulator/:orderId', element: <PaymentSimulatorPage /> },
+          { path: 'invoice/:orderId', element: <InvoicePage /> },
+          { path: 'order-confirmation', element: <OrderConfirmationPage /> },
+          { path: 'order-confirmation/:orderId', element: <OrderConfirmationPage /> },
+          { path: 'track-order', element: <TrackOrderPage /> },
+          {
+            path: 'account',
+            element: (
+              <RequireAuth>
+                <AccountLayout />
+              </RequireAuth>
+            ),
+            children: [
+              { index: true, element: <ProfilePage /> },
+              { path: 'orders', element: <AccountOrdersPage /> },
+              { path: 'orders/:id', element: <AccountOrderDetailPage /> },
+              { path: 'addresses', element: <AddressesPage /> },
+              { path: 'notifications', element: <NotificationsPage /> },
+              { path: 'password', element: <PasswordPage /> },
+            ],
+          },
+          { path: 'login', element: <LoginPage /> },
+          { path: 'register', element: <RegisterPage /> },
+          { path: 'forgot-password', element: <ForgotPasswordPage /> },
+          { path: 'contact', element: <ContactPage /> },
+          { path: 'legal/delivery', element: <DeliveryPage /> },
+          { path: 'legal/returns', element: <ReturnsPage /> },
+          { path: 'legal/privacy', element: <PrivacyPage /> },
+          { path: 'legal/terms', element: <TermsPage /> },
+          { path: 'legal/:slug', element: <CmsPage /> },
+          { path: 'page/:slug', element: <CmsPage /> },
+          { path: 'dev/styleguide', element: <StyleguidePage /> },
+          { path: '403', element: <ForbiddenPage /> },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
-      { path: 'login', element: <LoginPage /> },
-      { path: 'register', element: <RegisterPage /> },
-      { path: 'forgot-password', element: <ForgotPasswordPage /> },
-      { path: 'contact', element: <ContactPage /> },
-      { path: 'legal/delivery', element: <DeliveryPage /> },
-      { path: 'legal/returns', element: <ReturnsPage /> },
-      { path: 'legal/privacy', element: <PrivacyPage /> },
-      { path: 'legal/terms', element: <TermsPage /> },
-      { path: 'legal/:slug', element: <CmsPage /> },
-      { path: 'page/:slug', element: <CmsPage /> },
-      { path: 'dev/styleguide', element: <StyleguidePage /> },
-      { path: '403', element: <ForbiddenPage /> },
-      { path: '*', element: <NotFoundPage /> },
-    ],
-  },
-  {
-    path: '/admin/login',
-    HydrateFallback: PageLoader,
-    errorElement: <RouteErrorFallback />,
-    lazy: async () => {
-      const { AdminLoginPage } = await import('./app/admin/AdminLoginPage');
-      return { Component: AdminLoginPage };
-    },
-  },
-  {
-    path: '/admin',
-    HydrateFallback: PageLoader,
-    errorElement: <RouteErrorFallback />,
-    lazy: async () => {
-      const { AdminLayout } = await import('./app/admin/AdminLayout');
-      return { Component: AdminLayout };
-    },
-    children: [
       {
-        index: true,
+        path: '/admin/login',
+        HydrateFallback: PageLoader,
+        errorElement: <RouteErrorFallback />,
         lazy: async () => {
-          const { DashboardPage } = await import('./app/admin/DashboardPage');
-          return { Component: DashboardPage };
+          const { AdminLoginPage } = await import('./app/admin/AdminLoginPage');
+          return { Component: AdminLoginPage };
         },
       },
       {
-        path: 'products',
+        path: '/admin',
+        HydrateFallback: PageLoader,
+        errorElement: <RouteErrorFallback />,
         lazy: async () => {
-          const { ProductsListPage } = await import(
-            './app/admin/ProductsListPage'
-          );
-          return { Component: ProductsListPage };
+          const { AdminLayout } = await import('./app/admin/AdminLayout');
+          return { Component: AdminLayout };
         },
+        children: [
+          {
+            index: true,
+            lazy: async () => {
+              const { DashboardPage } = await import('./app/admin/DashboardPage');
+              return { Component: DashboardPage };
+            },
+          },
+          {
+            path: 'products',
+            lazy: async () => {
+              const { ProductsListPage } = await import(
+                './app/admin/ProductsListPage'
+              );
+              return { Component: ProductsListPage };
+            },
+          },
+          {
+            path: 'products/new',
+            lazy: async () => {
+              const { ProductFormPage } = await import(
+                './app/admin/ProductFormPage'
+              );
+              return { Component: ProductFormPage };
+            },
+          },
+          {
+            path: 'products/:id',
+            lazy: async () => {
+              const { ProductFormPage } = await import(
+                './app/admin/ProductFormPage'
+              );
+              return { Component: ProductFormPage };
+            },
+          },
+          {
+            path: 'products/:id/edit',
+            lazy: async () => {
+              const { ProductFormPage } = await import(
+                './app/admin/ProductFormPage'
+              );
+              return { Component: ProductFormPage };
+            },
+          },
+          {
+            path: 'categories',
+            lazy: async () => {
+              const { CategoriesPage } = await import('./app/admin/CategoriesPage');
+              return { Component: CategoriesPage };
+            },
+          },
+          {
+            path: 'brands',
+            lazy: async () => {
+              const { BrandsPage } = await import('./app/admin/BrandsPage');
+              return { Component: BrandsPage };
+            },
+          },
+          {
+            path: 'orders',
+            lazy: async () => {
+              const { OrdersListPage } = await import('./app/admin/OrdersListPage');
+              return { Component: OrdersListPage };
+            },
+          },
+          {
+            path: 'orders/:id',
+            lazy: async () => {
+              const { OrderDetailPage } = await import(
+                './app/admin/OrderDetailPage'
+              );
+              return { Component: OrderDetailPage };
+            },
+          },
+          {
+            path: 'discounts',
+            lazy: async () => {
+              const { DiscountsPage } = await import('./app/admin/DiscountsPage');
+              return { Component: DiscountsPage };
+            },
+          },
+          {
+            path: 'coupons',
+            lazy: async () => {
+              const { CouponsPage } = await import('./app/admin/CouponsPage');
+              return { Component: CouponsPage };
+            },
+          },
+          {
+            path: 'inventory',
+            lazy: async () => {
+              const { InventoryPage } = await import('./app/admin/InventoryPage');
+              return { Component: InventoryPage };
+            },
+          },
+          {
+            path: 'promo-rules',
+            lazy: async () => {
+              const { PromoRulesPage } = await import('./app/admin/PromoRulesPage');
+              return { Component: PromoRulesPage };
+            },
+          },
+          {
+            path: 'moderation',
+            lazy: async () => {
+              const { ModerationPage } = await import('./app/admin/ModerationPage');
+              return { Component: ModerationPage };
+            },
+          },
+          {
+            path: 'chats',
+            lazy: async () => {
+              const { ChatsPage } = await import('./app/admin/ChatsPage');
+              return { Component: ChatsPage };
+            },
+          },
+          {
+            path: 'outbox',
+            lazy: async () => {
+              const { OutboxPage } = await import('./app/admin/OutboxPage');
+              return { Component: OutboxPage };
+            },
+          },
+          {
+            path: 'content',
+            lazy: async () => {
+              const { ContentHubPage } = await import('./app/admin/ContentHubPage');
+              return { Component: ContentHubPage };
+            },
+          },
+          {
+            path: 'content/pages',
+            lazy: async () => {
+              const { ContentPagesPage } = await import(
+                './app/admin/ContentPagesPage'
+              );
+              return { Component: ContentPagesPage };
+            },
+          },
+          {
+            path: 'content/pages/:slug',
+            lazy: async () => {
+              const { ContentPagesPage } = await import(
+                './app/admin/ContentPagesPage'
+              );
+              return { Component: ContentPagesPage };
+            },
+          },
+          {
+            path: 'content/media',
+            lazy: async () => {
+              const { MediaLibraryPage } = await import(
+                './app/admin/MediaLibraryPage'
+              );
+              return { Component: MediaLibraryPage };
+            },
+          },
+          {
+            path: 'content/:kind',
+            lazy: async () => {
+              const { ContentEditorPage } = await import(
+                './app/admin/ContentEditorPage'
+              );
+              return { Component: ContentEditorPage };
+            },
+          },
+          {
+            path: 'finance',
+            lazy: async () => {
+              const { FinancePage } = await import('./app/admin/FinancePage');
+              return { Component: FinancePage };
+            },
+          },
+          {
+            path: 'users',
+            lazy: async () => {
+              const { UsersPage } = await import('./app/admin/UsersPage');
+              const GuardedUsers = () => (
+                <RequireAdminRole allowed={['admin']}>
+                  <UsersPage />
+                </RequireAdminRole>
+              );
+              return { Component: GuardedUsers };
+            },
+          },
+          {
+            path: 'settings',
+            lazy: async () => {
+              const { SettingsPage } = await import('./app/admin/SettingsPage');
+              const GuardedSettings = () => (
+                <RequireAdminRole allowed={['admin']}>
+                  <SettingsPage />
+                </RequireAdminRole>
+              );
+              return { Component: GuardedSettings };
+            },
+          },
+          {
+            path: 'audit',
+            lazy: async () => {
+              const { AuditLogPage } = await import('./app/admin/AuditLogPage');
+              const GuardedAudit = () => (
+                <RequireAdminRole allowed={['admin']}>
+                  <AuditLogPage />
+                </RequireAdminRole>
+              );
+              return { Component: GuardedAudit };
+            },
+          },
+          {
+            path: 'backup',
+            lazy: async () => {
+              const { BackupPage } = await import('./app/admin/BackupPage');
+              const GuardedBackup = () => (
+                <RequireAdminRole allowed={['admin']}>
+                  <BackupPage />
+                </RequireAdminRole>
+              );
+              return { Component: GuardedBackup };
+            },
+          },
+        ],
       },
-      {
-        path: 'products/new',
-        lazy: async () => {
-          const { ProductFormPage } = await import(
-            './app/admin/ProductFormPage'
-          );
-          return { Component: ProductFormPage };
-        },
-      },
-      {
-        path: 'products/:id',
-        lazy: async () => {
-          const { ProductFormPage } = await import(
-            './app/admin/ProductFormPage'
-          );
-          return { Component: ProductFormPage };
-        },
-      },
-      {
-        path: 'products/:id/edit',
-        lazy: async () => {
-          const { ProductFormPage } = await import(
-            './app/admin/ProductFormPage'
-          );
-          return { Component: ProductFormPage };
-        },
-      },
-      {
-        path: 'categories',
-        lazy: async () => {
-          const { CategoriesPage } = await import('./app/admin/CategoriesPage');
-          return { Component: CategoriesPage };
-        },
-      },
-      {
-        path: 'brands',
-        lazy: async () => {
-          const { BrandsPage } = await import('./app/admin/BrandsPage');
-          return { Component: BrandsPage };
-        },
-      },
-      {
-        path: 'orders',
-        lazy: async () => {
-          const { OrdersListPage } = await import('./app/admin/OrdersListPage');
-          return { Component: OrdersListPage };
-        },
-      },
-      {
-        path: 'orders/:id',
-        lazy: async () => {
-          const { OrderDetailPage } = await import(
-            './app/admin/OrderDetailPage'
-          );
-          return { Component: OrderDetailPage };
-        },
-      },
-      {
-        path: 'discounts',
-        lazy: async () => {
-          const { DiscountsPage } = await import('./app/admin/DiscountsPage');
-          return { Component: DiscountsPage };
-        },
-      },
-      {
-        path: 'coupons',
-        lazy: async () => {
-          const { CouponsPage } = await import('./app/admin/CouponsPage');
-          return { Component: CouponsPage };
-        },
-      },
-      {
-        path: 'inventory',
-        lazy: async () => {
-          const { InventoryPage } = await import('./app/admin/InventoryPage');
-          return { Component: InventoryPage };
-        },
-      },
-      {
-        path: 'promo-rules',
-        lazy: async () => {
-          const { PromoRulesPage } = await import('./app/admin/PromoRulesPage');
-          return { Component: PromoRulesPage };
-        },
-      },
-      {
-        path: 'moderation',
-        lazy: async () => {
-          const { ModerationPage } = await import('./app/admin/ModerationPage');
-          return { Component: ModerationPage };
-        },
-      },
-      {
-        path: 'chats',
-        lazy: async () => {
-          const { ChatsPage } = await import('./app/admin/ChatsPage');
-          return { Component: ChatsPage };
-        },
-      },
-      {
-        path: 'outbox',
-        lazy: async () => {
-          const { OutboxPage } = await import('./app/admin/OutboxPage');
-          return { Component: OutboxPage };
-        },
-      },
-      {
-        path: 'content',
-        lazy: async () => {
-          const { ContentHubPage } = await import('./app/admin/ContentHubPage');
-          return { Component: ContentHubPage };
-        },
-      },
-      {
-        path: 'content/pages',
-        lazy: async () => {
-          const { ContentPagesPage } = await import(
-            './app/admin/ContentPagesPage'
-          );
-          return { Component: ContentPagesPage };
-        },
-      },
-      {
-        path: 'content/pages/:slug',
-        lazy: async () => {
-          const { ContentPagesPage } = await import(
-            './app/admin/ContentPagesPage'
-          );
-          return { Component: ContentPagesPage };
-        },
-      },
-      {
-        path: 'content/media',
-        lazy: async () => {
-          const { MediaLibraryPage } = await import(
-            './app/admin/MediaLibraryPage'
-          );
-          return { Component: MediaLibraryPage };
-        },
-      },
-      {
-        path: 'content/:kind',
-        lazy: async () => {
-          const { ContentEditorPage } = await import(
-            './app/admin/ContentEditorPage'
-          );
-          return { Component: ContentEditorPage };
-        },
-      },
-      {
-        path: 'users',
-        lazy: async () => {
-          const { UsersPage } = await import('./app/admin/UsersPage');
-          const GuardedUsers = () => (
-            <RequireAdminRole allowed={['admin']}>
-              <UsersPage />
-            </RequireAdminRole>
-          );
-          return { Component: GuardedUsers };
-        },
-      },
-      {
-        path: 'settings',
-        lazy: async () => {
-          const { SettingsPage } = await import('./app/admin/SettingsPage');
-          const GuardedSettings = () => (
-            <RequireAdminRole allowed={['admin']}>
-              <SettingsPage />
-            </RequireAdminRole>
-          );
-          return { Component: GuardedSettings };
-        },
-      },
-      {
-        path: 'audit',
-        lazy: async () => {
-          const { AuditLogPage } = await import('./app/admin/AuditLogPage');
-          const GuardedAudit = () => (
-            <RequireAdminRole allowed={['admin']}>
-              <AuditLogPage />
-            </RequireAdminRole>
-          );
-          return { Component: GuardedAudit };
-        },
-      },
-      {
-        path: 'backup',
-        lazy: async () => {
-          const { BackupPage } = await import('./app/admin/BackupPage');
-          const GuardedBackup = () => (
-            <RequireAdminRole allowed={['admin']}>
-              <BackupPage />
-            </RequireAdminRole>
-          );
-          return { Component: GuardedBackup };
-        },
-      },
-    ],
-  },
     ],
   },
 ]);

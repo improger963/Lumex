@@ -49,6 +49,8 @@ Proof legend: `S` = `npm run test:sync` harness row (two tabs, hy + ru, no reloa
 | 32 | Backup export / import / factory reset | `settings.changed` + `content.changed` | `backupRestored` | Full catalog refresh | Reload | Reload | Reload | Sitemap reload | Revalidation | Revalidation | Orders/account refresh | `applyDomainInvalidation('backupRestored')` → `queryClient.invalidateQueries()` | BC full reset + session re-sync | U `backup.test`, `queryKeys.test` |
 | 33 | Price-list CSV import & rollback | `product.changed`, `price.changed` | `productChanged`, `priceChanged` | Catalog updates | Price updates | Facets + suggestions update | N/A | Sitemap updates | Price-changed banner | Totals update | Wishlist/compare prices update | `admin.products`, `admin.stats()`; default markup from settings | BC `product.changed` | U `csv.test`, `mockApi.test` |
 | 34 | Customer profile / password / delete / addresses / notification prefs / wishlist | `user.changed` | `userChanged` | Wishlist hearts sync via `wishlistStore` BroadcastChannel + storage | Wishlist state | N/A | Header wishlist count | N/A | N/A | Checkout address selector | Account profile/orders/addresses/prefs revalidate | N/A | BC `userChanged`; wishlist channel | U `queryKeys.test` (userChanged keys) |
+| 35 | Finance settings (tax mode/rates, shipping cost to us, packaging, payment fees, ad cost, fixed monthly costs, target/min margin, returns allowance) | `settings.changed` (`finance`, `vatRate`) | `settingsChanged` | N/A | N/A | N/A | N/A | N/A | VAT notice follows the mirrored `settings.vatRate` (turnover/none → no VAT notice) | New orders snapshot the new tax mode/rates (`Order.finance`) | Old orders keep their frozen snapshot; account invoice VAT is the order snapshot | `admin.finance(period)` report + `financeSimulator` invalidated; product editor / CSV import margin warnings recompute from the same settings | BC `settings.changed` to every admin tab | U `financeApi.test` (role gate, VAT mirror + audit, KPI=table, simulator read-only), `finance.test` (snapshot immutability, hand-computed KPIs) |
+| 36 | Per-order cost snapshot (cost at time of order) | `order.created` | `orderChanged` | N/A | N/A | N/A | N/A | N/A | N/A | Confirmation totals use the order's own snapshot | TrackOrder/account never show cost or margin | `admin.order` Finance card, `admin.finance` COGS/contribution, CSV export | N/A | U `finance.test` (old order never rewritten by later price/cost changes), `financeApi.test` (manager/customer order payloads carry no `cost`/`finance`) |
 
 ## Harness coverage (npm run test:sync)
 
@@ -68,7 +70,9 @@ Two tabs (admin + storefront) in one browser context, `hy` and `ru`, asserting t
 | `split-shipments` | 18 | Split-shipments switch → cart + checkout note |
 | `newsletter-cross-tab` | 27 | Newsletter signup → admin Moderation tab |
 
-11 rows × 2 locales = **22/22 assertions passing**. Console errors and page errors are asserted to be zero in both locales; the harness runs a fresh production build in BroadcastChannel mode, so the default transport is what gets proven.
+11 rows × 2 locales = **22/22 assertions passing**. Console errors and page errors are asserted to be zero in both locales; the harness runs a fresh production build in BroadcastChannel mode, so the default transport is what gets proven.  
+
+Matrix rows 35–36 (Finance) are proven by unit/API tests rather than a two-tab harness row: the consumer is the admin-only Finance report (invalidated by `settingsChanged`) and the frozen order snapshot, and the money assertions are stronger as hand-computed fixtures (`finance.test`, `financeApi.test`) than as DOM text checks.
 
 ## Documented limit (not a GAP)
 

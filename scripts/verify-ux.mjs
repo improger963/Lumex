@@ -11,7 +11,10 @@ const AXE_PATH = require.resolve('axe-core/axe.min.js');
 const BASE_URL = 'http://127.0.0.1:4185';
 const MODE = process.argv.includes('--mode=before') ? 'before' : 'after';
 const MISSING_ONLY = process.argv.includes('--missing-only');
-const OUT_DIR = path.resolve('docs/ux', MODE);
+// Screenshots live outside the repo during an audit (UX_OUT_DIR) and default to docs/ux/<mode>.
+const OUT_DIR = process.env.UX_OUT_DIR
+  ? path.resolve(process.env.UX_OUT_DIR)
+  : path.resolve('docs/ux', MODE);
 
 async function waitForServer(url, timeoutMs = 25000) {
   const started = Date.now();
@@ -374,6 +377,19 @@ async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) 
   await page.locator('#store-phone').waitFor({ state: 'visible', timeout: 10000 });
   await maybeScreenshot(page, `admin-settings-${lang}-${suffix}.png`, () =>
     auditRoute(`admin-settings-${lang}-${suffix}`),
+  );
+
+  // 18b. Admin Finance (owner money view)
+  await page.goto(`${BASE_URL}/admin/finance`, { waitUntil: 'networkidle' });
+  await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 12000 });
+  // Audit and capture the loaded KPI cards, not the skeleton state.
+  await page.waitForFunction(
+    () => Boolean(document.querySelector('main')?.innerText.includes('֏')),
+    null,
+    { timeout: 15000 },
+  );
+  await maybeScreenshot(page, `admin-finance-${lang}-${suffix}.png`, () =>
+    auditRoute(`admin-finance-${lang}-${suffix}`),
   );
 
   // 19. Dev Styleguide

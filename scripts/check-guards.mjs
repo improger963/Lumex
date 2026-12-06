@@ -168,6 +168,34 @@ const RULES = [
     allow: (rel) => !isTokenScanTarget(rel),
     message: 'Inline query key — use the queryKeys factory so invalidation stays central.',
   },
+  // --- Money guards: cost/margin never reach the storefront; tax math has one home ---
+  {
+    id: 'public-cost-leak',
+    pattern: /\bcostPrice\b|\bgoodsCost\b|\.finance\b/,
+    allow: (rel) => !isStorefrontPath(rel),
+    message:
+      'Cost/margin data referenced from a storefront file — costPrice and order.finance are admin-only.',
+  },
+  {
+    id: 'manual-vat-math',
+    pattern: /(?:\*\s*0\.2\b|\/\s*1\.2\b|\*\s*20\s*\/\s*(?:100|120)\b|\bvatRate\s*\/\s*100)/,
+    allow: (rel) =>
+      rel === path.join('lib', 'pricing.ts') ||
+      rel === path.join('lib', 'finance.ts') ||
+      /\.test\.tsx?$/.test(rel),
+    message:
+      'Hand-rolled VAT arithmetic — route every tax calculation through computeIncludedVat().',
+  },
+  // `ink-subtle` is documented for decorative icons, placeholders and dark surfaces.
+  // As body copy on the light admin surfaces it fails WCAG AA contrast (axe: serious).
+  {
+    id: 'subtle-body-copy',
+    pattern:
+      /text-(?:micro|caption|small|body|large)\b(?:(?!["']).)*\btext-ink-subtle\b|\btext-ink-subtle\b(?:(?!["']).)*\btext-(?:micro|caption|small|body|large)\b/,
+    allow: (rel) => !rel.startsWith(path.join('app', 'admin')),
+    message:
+      'text-ink-subtle used as body copy on a light surface — use text-ink-muted (AA contrast).',
+  },
 ];
 
 function collectFiles(dir, acc = []) {
@@ -188,6 +216,18 @@ function isTokenScanTarget(rel) {
     (rel.startsWith(`app${path.sep}`) || rel.startsWith(`components${path.sep}`)) &&
     !/\.test\.tsx?$/.test(rel)
   );
+}
+
+/** Visitor-facing UI: app/public + shared components, excluding admin-only surfaces. */
+function isStorefrontPath(rel) {
+  if (/\.test\.tsx?$/.test(rel)) return false;
+  if (rel.startsWith(`app${path.sep}`)) {
+    return !rel.startsWith(path.join('app', 'admin'));
+  }
+  if (rel.startsWith(`components${path.sep}`)) {
+    return !rel.startsWith(path.join('components', 'admin'));
+  }
+  return false;
 }
 
 function extractStringLiterals(line) {

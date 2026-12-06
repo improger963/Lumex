@@ -36,9 +36,11 @@ import {
   REGIONS,
   SHIPPING_METHODS,
 } from '../../lib/constants';
+import { computeOrderProfit, resolveFinanceSettings } from '../../lib/finance';
 import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { ApiError, type Locale, type OrderStatus, type PaymentStatus, type Product } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
+import { ProfitPill } from './finance/shared';
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -125,6 +127,12 @@ export function OrderDetailPage() {
     : order.shipping.method === 'pickup'
       ? t('checkout.delivery.pickup')
       : t('checkout.delivery.courier');
+
+  // Snapshot-first: the frozen finance snapshot is authoritative, so historical
+  // orders keep their original costs even after prices or cost inputs change.
+  const orderProfit = order.finance
+    ? computeOrderProfit(order, productMap, resolveFinanceSettings(settingsQuery.data))
+    : null;
 
   const handleApplyStatus = async (bypassVersion = false) => {
     if (!selectedStatus) return;
@@ -480,6 +488,95 @@ export function OrderDetailPage() {
 
           <div className="space-y-6 lg:sticky lg:top-24">
             <OrderPromiseCard order={order} />
+
+            <Card className="no-print rounded-card border-border-subtle bg-surface shadow-1">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border-subtle pb-3">
+                <CardTitle>{t('finance.orderCard.title')}</CardTitle>
+                {orderProfit && <ProfitPill status={orderProfit.profitStatus} />}
+              </CardHeader>
+              <CardContent className="pt-4">
+                {!orderProfit ? (
+                  <p className="text-small text-ink-muted">{t('finance.orderCard.noSnapshot')}</p>
+                ) : (
+                  <dl className="space-y-2 text-small">
+                    {[
+                      {
+                        label: t('finance.orderCard.goodsCost'),
+                        value: orderProfit.cogs,
+                        show: true,
+                      },
+                      {
+                        label: t('finance.orderCard.shippingPaid'),
+                        value: orderProfit.shippingCost,
+                        show: true,
+                      },
+                      {
+                        label: t('finance.orderCard.paymentFee'),
+                        value: orderProfit.paymentFee,
+                        show: true,
+                      },
+                      {
+                        label: t('finance.orderCard.packaging'),
+                        value: orderProfit.packagingCost,
+                        show: true,
+                      },
+                      {
+                        label: t('finance.orderCard.adCost'),
+                        value: orderProfit.adCost,
+                        show: true,
+                      },
+                      {
+                        label: t('finance.orderCard.returns'),
+                        value: orderProfit.returnsProvision,
+                        show: orderProfit.returnsProvision > 0,
+                      },
+                      {
+                        label: t('finance.orderCard.tax'),
+                        value: orderProfit.taxAmount,
+                        show: orderProfit.taxAmount > 0,
+                      },
+                      {
+                        label: t('finance.orderCard.netRevenue'),
+                        value: orderProfit.netRevenue,
+                        show: true,
+                      },
+                    ]
+                      .filter((row) => row.show)
+                      .map((row) => (
+                        <div key={row.label} className="flex items-center justify-between gap-3">
+                          <dt className="text-ink-muted">{row.label}</dt>
+                          <dd className="font-sans tabular-nums text-ink">{formatAmd(row.value)}</dd>
+                        </div>
+                      ))}
+                    <div className="flex items-center justify-between gap-3 border-t border-border-subtle pt-2">
+                      <dt className="font-semibold text-ink">
+                        {t('finance.orderCard.contribution')}
+                      </dt>
+                      <dd
+                        className={
+                          orderProfit.contribution < 0
+                            ? 'font-sans font-bold tabular-nums text-lumex-error-text'
+                            : 'font-sans font-bold tabular-nums text-emerald-800'
+                        }
+                      >
+                        {formatAmd(orderProfit.contribution)}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-ink-muted">{t('finance.orderCard.margin')}</dt>
+                      <dd className="font-sans tabular-nums text-ink">
+                        {orderProfit.contributionPercent}%
+                      </dd>
+                    </div>
+                    {orderProfit.costEstimated && (
+                      <p className="rounded-control border border-status-warning/25 bg-status-warning/10 px-3 py-2 text-caption text-lumex-warning-text">
+                        {t('finance.orderCard.estimated')}
+                      </p>
+                    )}
+                  </dl>
+                )}
+              </CardContent>
+            </Card>
 
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-3">

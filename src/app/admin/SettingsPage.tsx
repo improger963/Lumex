@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useBlocker } from 'react-router-dom';
+import { useBlocker, Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -1523,6 +1523,15 @@ export function SettingsPage() {
             />
           </FieldWrapper>
         </div>
+        <p className="text-caption text-ink-muted">
+          {t('admin.settings.pricing.financeHint')}{' '}
+          <Link
+            to="/admin/finance?tab=settings"
+            className="font-semibold text-emerald-700 underline-offset-2 hover:underline"
+          >
+            {t('admin.settings.pricing.financeLink')}
+          </Link>
+        </p>
       </SettingsSection>
 
       <SettingsSection

@@ -26,6 +26,11 @@ import {
   resolveShippingMethodConfig,
 } from '../lib/delivery';
 import { scoreProductRelevance } from '../lib/search';
+import {
+  computeOrderFinanceSnapshot,
+  normalizeFinanceSettings,
+  resolveFinanceSettings,
+} from '../lib/finance';
 import { isRecordEffective } from '../lib/contentRules';
 import { canViewCostPrice } from '../lib/permissions';
 import { passwordSchema } from '../lib/validation';
@@ -48,6 +53,7 @@ import {
   normalizePhoneDigits,
   paginate,
   recordAuditLog,
+  redactOrderForRole,
   requireAuthorizedSession,
   requireSession,
   SESSION_TTL_MS,
@@ -55,6 +61,7 @@ import {
   sleep,
   stripPassword,
   toAdminProduct,
+  toPublicOrder,
   toPublicProduct,
 } from './mockApiCore';
 import {
@@ -730,6 +737,10 @@ export async function createOrder(
       name: working.name,
       price: unitPrice,
       qty: line.qty,
+      // Cost snapshot: margin history must survive later cost changes.
+      ...(typeof working.cost === 'number' && Number.isFinite(working.cost)
+        ? { cost: Math.round(working.cost) }
+        : {}),
     });
   }
 
@@ -795,6 +806,16 @@ export async function createOrder(
   const total = Math.max(0, subtotal - discount + shippingCost);
   const vatRate = settings.vatRate ?? 20;
   const vatAmount = computeIncludedVat(total, vatRate);
+  const financeSettings = resolveFinanceSettings(settings);
+  const financeSnapshot = computeOrderFinanceSnapshot({
+    items: resolvedItems,
+    total,
+    shippingMethod: payload.shipping.method,
+    payment: payload.payment,
+    vatAmount,
+    finance: financeSettings,
+    nowMs,
+  });
 
   const [existingOrderKeys, nextOrderMeta] = await Promise.all([
     tx.objectStore('orders').getAllKeys(),
@@ -922,6 +943,7 @@ export async function createOrder(
     note: cleanNote,
     version: 1,
     ...(cleanIdempotencyKey ? { idempotencyKey: cleanIdempotencyKey } : {}),
+    finance: financeSnapshot,
   };
 
   await tx.objectStore('orders').put(order);
@@ -952,7 +974,7 @@ export async function createOrder(
   await tx.done;
   await emitOrderOutboxAndNotification(db, order, 'order_new');
 
-  return order;
+  return toPublicOrder(order);
 }
 
 /**
@@ -979,7 +1001,7 @@ export async function getOrder(orderId: string, phone: string): Promise<Order> {
     throw new ApiError(403, 'PHONE_MISMATCH', 'Phone number does not match order');
   }
 
-  return order;
+  return toPublicOrder(order);
 }
 
 // ---------------- AUTH (MOCK) ----------------
@@ -1274,7 +1296,8 @@ export async function getMyOrders(): Promise<Order[]> {
     .sort(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
+    )
+    .map(toPublicOrder);
 }
 
 export async function getMyOrder(id: string): Promise<Order> {
@@ -1284,7 +1307,7 @@ export async function getMyOrder(id: string): Promise<Order> {
   if (!order || !isOrderOwnedByUser(order, user)) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
   }
-  return order;
+  return toPublicOrder(order);
 }
 
 export async function cancelMyOrder(id: string): Promise<Order> {
@@ -1384,7 +1407,7 @@ export async function cancelMyOrder(id: string): Promise<Order> {
     await processBackInStockRestock(db, next, prev.stock, next.stock);
   }
 
-  return updatedOrder;
+  return toPublicOrder(updatedOrder);
 }
 
 export async function getMyAddresses(): Promise<Address[]> {
@@ -1542,9 +1565,14 @@ export async function adminGetSettings(): Promise<StoreSettings> {
     }
   }
   if (isStaff) {
-    return settings;
+    return { ...settings, finance: resolveFinanceSettings(settings) };
   }
-  const { defaultMarkupPercent: _ignored, ...publicSettings } = settings;
+  // Public callers must never receive cost/margin inputs or the default markup.
+  const {
+    defaultMarkupPercent: _ignoredMarkup,
+    finance: _ignoredFinance,
+    ...publicSettings
+  } = settings;
   return publicSettings;
 }
 
@@ -1569,9 +1597,23 @@ export async function adminUpdateSettings(
   const { expectedVersion, ...cleanPayload } = payload;
   assertExpectedVersion(previous, expectedVersion);
 
+  // Preserve finance inputs when the store settings form saves: the form does
+  // not own them, and dropping the block would silently zero every profit KPI.
+  const finance = cleanPayload.finance
+    ? normalizeFinanceSettings(cleanPayload.finance, cleanPayload.vatRate)
+    : previous.finance;
+
   const next: StoreSettings = {
     ...cleanPayload,
     defaultMarkupPercent: cleanPayload.defaultMarkupPercent ?? 50,
+    ...(finance
+      ? {
+          finance,
+          // One source of truth for VAT: when the owner uses the Finance tax
+          // mode, the order VAT rate mirrors it (0 for turnover/none).
+          vatRate: finance.taxMode === 'vat' ? finance.vatRate : 0,
+        }
+      : {}),
     updatedAt: new Date().toISOString(),
     version: nextVersion(previous.version),
   };
@@ -2722,7 +2764,7 @@ export async function adminGetOrders(
   params: AdminOrdersParams = {},
 ): Promise<Paginated<Order>> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
+  const { user } = await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const all = await db.getAll('orders');
   const q = params.q?.trim().toLowerCase();
@@ -2809,18 +2851,22 @@ export async function adminGetOrders(
       }
     });
 
-  return paginate(filtered, params.page ?? 1, params.pageSize ?? 20);
+  return paginate(
+    filtered.map((order) => redactOrderForRole(order, user.role)),
+    params.page ?? 1,
+    params.pageSize ?? 20,
+  );
 }
 
 export async function adminGetOrder(id: string): Promise<Order> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
+  const { user } = await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const order = await db.get('orders', id);
   if (!order) {
     throw new ApiError(404, 'NOT_FOUND', 'Order not found');
   }
-  return order;
+  return redactOrderForRole(order, user.role);
 }
 
 export async function adminUpdateOrderStatus(
@@ -2960,7 +3006,7 @@ export async function adminUpdateOrderStatus(
     for (const { prev, next } of restoredProducts) {
       await processBackInStockRestock(db, next, prev.stock, next.stock, user);
     }
-    return updatedOrder;
+    return redactOrderForRole(updatedOrder, user.role);
   }
 
   const updated: Order = {
@@ -2987,7 +3033,7 @@ export async function adminUpdateOrderStatus(
       `order_${status}` as NotificationTemplateKey,
     );
   }
-  return updated;
+  return redactOrderForRole(updated, user.role);
 }
 
 export async function adminUpdateOrderNote(
@@ -3018,7 +3064,7 @@ export async function adminUpdateOrderNote(
     before: { note: order.note ?? '' },
     after: { note: cleanNote ?? '' },
   });
-  return updated;
+  return redactOrderForRole(updated, user.role);
 }
 
 export async function adminAdjustOrderPromise(
@@ -3088,7 +3134,7 @@ export async function adminAdjustOrderPromise(
     extraVars: { promisedRange: rangeNote, reason: cleanReason },
   });
 
-  return updated;
+  return redactOrderForRole(updated, user.role);
 }
 
 export async function adminCancelOrder(id: string): Promise<Order> {
@@ -3202,7 +3248,7 @@ export async function adminCancelOrder(id: string): Promise<Order> {
     await processBackInStockRestock(db, next, prev.stock, next.stock, user);
   }
 
-  return updatedOrder;
+  return redactOrderForRole(updatedOrder, user.role);
 }
 
 export async function adminBulkUpdateOrderStatus(
@@ -4010,3 +4056,4 @@ export async function adminGetStats(
 export * from './mockApiExtensions';
 export * from './mockApiCommunication';
 export * from './mockApiContent';
+export * from './mockApiFinance';

@@ -52,6 +52,28 @@ export function stripPassword(user: StoredUser): User {
   return safeUser;
 }
 
+/**
+ * Removes every internal cost/margin field from an order before it crosses the
+ * public API boundary. Customers must never receive line costs or the finance
+ * snapshot, even though both are stored for accounting.
+ */
+export function toPublicOrder(order: Order): Order {
+  const { finance: _financeIgnored, ...rest } = order;
+  return {
+    ...rest,
+    items: order.items.map(({ cost: _costIgnored, ...item }) => item),
+  };
+}
+
+/**
+ * Staff order view. Managers keep operational data but never the finance
+ * snapshot or line costs (admin-only capability).
+ */
+export function redactOrderForRole(order: Order, role: UserRole): Order {
+  if (role === 'admin') return order;
+  return toPublicOrder(order);
+}
+
 export function toPublicProduct(
   product: Product,
   nowMs = Date.now(),

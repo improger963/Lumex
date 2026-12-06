@@ -5,6 +5,7 @@ import type {
   AdminOrdersParams,
   AdminStatsPeriod,
   AdminUsersParams,
+  FinanceSimulatorInput,
   GetProductsParams,
   OutboxQueryParams,
 } from '../services/types';
@@ -162,6 +163,12 @@ export const queryKeys = {
       period !== undefined
         ? (['admin', 'stats', period] as const)
         : (['admin', 'stats'] as const),
+    finance: (period?: AdminStatsPeriod) =>
+      period !== undefined
+        ? (['admin', 'finance', period] as const)
+        : (['admin', 'finance'] as const),
+    financeSimulator: (period: AdminStatsPeriod, input: FinanceSimulatorInput) =>
+      ['admin', 'finance', 'simulate', period, input] as const,
     promoRules: ['admin', 'promo-rules'] as const,
     reviews: ['admin', 'reviews'] as const,
     callbacks: ['admin', 'callbacks'] as const,
@@ -323,6 +330,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.orders,
     queryKeys.admin.order(),
     queryKeys.admin.stats(),
+    queryKeys.admin.finance(),
     queryKeys.admin.products,
     queryKeys.admin.product(),
     queryKeys.admin.stockMovements(),
@@ -350,6 +358,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.cartValidation(),
     queryKeys.admin.products,
     queryKeys.admin.stats(),
+    queryKeys.admin.finance(),
     queryKeys.visitorChat(),
     queryKeys.admin.auditLogs,
   ],

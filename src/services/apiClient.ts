@@ -764,6 +764,22 @@ export const api = {
     return next;
   },
 
+  async adminUpdateFinanceSettings(
+    ...args: Parameters<typeof mock.adminUpdateFinanceSettings>
+  ) {
+    const next = await mock.adminUpdateFinanceSettings(...args);
+    publishRealtime({
+      type: 'settings.changed',
+      topic: 'admin',
+      entityIds: ['default'],
+      changedFields: ['finance', 'vatRate'],
+      hint: { adminOnly: true },
+      version: next.version,
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    broadcastDomainEvent('settingsChanged', 'default');
+    return next;
+  },
+
   async adminUpdateUserRole(
     ...args: Parameters<typeof mock.adminUpdateUserRole>
   ) {

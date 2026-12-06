@@ -368,6 +368,12 @@ async function run() {
     await page.waitForURL(/\/403$/);
     await page.locator('h1').waitFor({ state: 'visible' });
 
+    // Control-plane URLs are role-gated in the router, not just hidden in the sidebar
+    for (const guardedPath of ['/admin/finance', '/admin/settings', '/admin/backup', '/admin/users']) {
+      await page.goto(`${BASE_URL}${guardedPath}`, { waitUntil: 'networkidle' });
+      await page.waitForURL(/\/403$/);
+    }
+
     // Manager on /admin/outbox: CSV export works & Templates tab is read-only
     await page.goto(`${BASE_URL}/admin/outbox`, { waitUntil: 'networkidle' });
     await assertNoHorizontalOverflow(page, 'desktop /admin/outbox');
@@ -447,7 +453,24 @@ async function run() {
     await page.locator('form button[type="submit"]').click();
     await page.waitForURL(/\/admin$/);
 
-    // Admin CAN save notification templates
+    // Finance dashboard: real AMD figures, no overflow, survives a hard reload
+    await page.goto(`${BASE_URL}/admin/finance`, { waitUntil: 'networkidle' });
+    await page.locator('h1').first().waitFor({ state: 'visible' });
+    // KPI cards stream in from the orders aggregate — wait for the first AMD value
+    // instead of sampling the skeleton state.
+    await page.waitForFunction(
+      () => Boolean(document.querySelector('main')?.innerText.includes('֏')),
+      null,
+      { timeout: 15000 },
+    );
+    assert(
+      (await page.locator('main').innerText()).includes('֏'),
+      'Finance dashboard did not render AMD figures',
+    );
+    await assertNoHorizontalOverflow(page, 'desktop /admin/finance');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('h1').first().waitFor({ state: 'visible' });
+
     await page.goto(`${BASE_URL}/admin/outbox`, { waitUntil: 'networkidle' });
     await page.locator('[data-testid="outbox-tab-templates"]').click();
     await page.locator('[data-testid="save-template-btn"]').waitFor({ state: 'visible' });

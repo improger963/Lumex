@@ -60,6 +60,11 @@ export {
 } from '../../hooks/admin/useAdminUsers';
 export { useAdminStats } from '../../hooks/admin/useAdminStats';
 export {
+  useAdminFinance,
+  useFinanceSimulator,
+  useAdminUpdateFinanceSettings,
+} from '../../hooks/admin/useAdminFinance';
+export {
   useStoreSettings,
   useAdminUpdateSettings,
 } from '../../hooks/useStoreSettings';

@@ -46,7 +46,7 @@ export function OrdersPage() {
     rawStatus && VALID_FILTERS.has(rawStatus) ? rawStatus : 'all';
 
   usePageSeo({
-    title: `${t('account.orders.title')} — LUMEX`,
+    title: t('account.orders.title'),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',

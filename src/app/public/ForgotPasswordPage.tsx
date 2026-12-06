@@ -30,7 +30,7 @@ export function ForgotPasswordPage() {
   const headingRef = useFocusHeading();
 
   usePageSeo({
-    title: `${t('auth.forgot.title')} — LUMEX`,
+    title: t('auth.forgot.title'),
     description: t('auth.forgot.subtitle'),
     canonical: null,
     robots: 'noindex,nofollow',

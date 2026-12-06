@@ -1,6 +1,7 @@
 import type { IDBPDatabase } from 'idb';
 import { getDb, type LumexDB } from './db';
 import { SINGLETON_CONTENT_KEYS, pageKey } from '../lib/contentRules';
+import { DEFAULT_TITLE_TEMPLATE } from '../lib/brand';
 import type {
   BenefitItem,
   BenefitsContent,
@@ -42,6 +43,15 @@ export const ALLOWED_BENEFIT_ICONS = [
 
 const L = (hy: string, ru: string): LocalizedString => ({ hy, ru });
 
+/** Registered legal entity printed on invoices until an editor changes it. */
+const DEFAULT_LEGAL_NAME: LocalizedString = L(
+  '«ԼՈՒՄԵՔՍ ԳՈՐԾԻՔՆԵՐ» ՍՊԸ',
+  'ООО «ЛУМЕКС ИНСТРУМЕНТЫ»',
+);
+
+/** Meta flag for the one-time legal-name backfill on pre-existing databases. */
+const LEGAL_NAME_BACKFILL_KEY = 'contentLegalNameBackfilled';
+
 function nowIso(): string {
   return new Date().toISOString();
 }
@@ -69,7 +79,7 @@ function makeRecord<K extends ContentKind>(
 function buildSiteInfo(settings: StoreSettings | undefined): SiteInfoContent {
   return {
     brandName: settings?.storeName ?? L('LUMEX', 'LUMEX'),
-    legalName: settings?.storeName ?? L('LUMEX', 'LUMEX'),
+    legalName: DEFAULT_LEGAL_NAME,
     tagline:
       settings?.tagline ??
       L('Պրոֆեսիոնալ գործիքներ', 'Профессиональный инструмент'),
@@ -213,7 +223,7 @@ function buildNavigation(): NavigationContent {
 
 function buildSeo(settings: StoreSettings | undefined): SeoDefaultsContent {
   return {
-    titleTemplate: '%s — LUMEX',
+    titleTemplate: DEFAULT_TITLE_TEMPLATE,
     defaultDescription:
       settings?.tagline ??
       L('Պրոֆեսիոնալ գործիքներ', 'Профессиональный инструмент'),
@@ -279,6 +289,46 @@ export function buildSeedContentRecords(
 }
 
 /**
+ * One-time, non-destructive migration: older seeds mirrored `storeName` into
+ * `legalName`, so invoices never showed the registered entity. Only records
+ * still holding that untouched default are updated; an editor's own legal name
+ * is never overwritten.
+ */
+async function backfillSiteInfoLegalName(
+  database: IDBPDatabase<LumexDB>,
+): Promise<void> {
+  const done = await database.get('meta', LEGAL_NAME_BACKFILL_KEY);
+  if (done) return;
+
+  const record = await database.get(
+    'content',
+    `content-${SINGLETON_CONTENT_KEYS.siteInfo}`,
+  );
+  if (record && record.kind === 'siteInfo') {
+    const siteInfo = record.data as SiteInfoContent;
+    const brandHy = siteInfo.brandName?.hy?.trim() ?? '';
+    const brandRu = siteInfo.brandName?.ru?.trim() ?? '';
+    const legalHy = siteInfo.legalName?.hy?.trim() ?? '';
+    const legalRu = siteInfo.legalName?.ru?.trim() ?? '';
+    const untouched =
+      (!legalHy || legalHy === brandHy) && (!legalRu || legalRu === brandRu);
+    if (untouched) {
+      await database.put('content', {
+        ...record,
+        kind: 'siteInfo',
+        data: { ...siteInfo, legalName: DEFAULT_LEGAL_NAME },
+        version: record.version + 1,
+        updatedAt: nowIso(),
+        updatedBy: 'system',
+        updatedById: 'system',
+      } satisfies ContentRecord<'siteInfo'>);
+    }
+  }
+
+  await database.put('meta', { key: LEGAL_NAME_BACKFILL_KEY, value: 1 });
+}
+
+/**
  * Idempotently seeds default content the first time the CMS is accessed. Safe
  * for existing data: only writes when `meta.contentSeeded` is absent, and never
  * overwrites records an editor has already changed.
@@ -288,7 +338,10 @@ export async function ensureContentSeeded(
 ): Promise<void> {
   const database = db ?? (await getDb());
   const meta = await database.get('meta', 'contentSeeded');
-  if (meta?.value === CONTENT_SEED_VERSION) return;
+  if (meta?.value === CONTENT_SEED_VERSION) {
+    await backfillSiteInfoLegalName(database);
+    return;
+  }
 
   const settings = await database.get('settings', 'default');
   const existing = await database.getAll('content');
@@ -305,4 +358,5 @@ export async function ensureContentSeeded(
     value: CONTENT_SEED_VERSION,
   });
   await tx.done;
+  await backfillSiteInfoLegalName(database);
 }

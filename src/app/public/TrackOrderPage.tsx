@@ -61,7 +61,7 @@ export function TrackOrderPage() {
   );
 
   usePageSeo({
-    title: `${t('nav.trackOrder')} — LUMEX`,
+    title: t('nav.trackOrder'),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',

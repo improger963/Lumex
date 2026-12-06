@@ -350,9 +350,7 @@ export function ProductPage() {
   ]);
 
   usePageSeo({
-    title: productName
-      ? `${productName} — LUMEX`
-      : `${t('pages.productTitle')} — LUMEX`,
+    title: productName || t('pages.productTitle'),
     description: productDescription || t('catalog.seoDescription'),
     canonical,
     ogType: product ? 'product' : 'website',

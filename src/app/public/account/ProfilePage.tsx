@@ -160,7 +160,7 @@ export function ProfilePage() {
   });
 
   usePageSeo({
-    title: `${t('account.profile.title')} — LUMEX`,
+    title: t('account.profile.title'),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',

@@ -7,6 +7,7 @@ import { Money } from '../../components/common/Money';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useSiteBrand } from '../../hooks/useContent';
 import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
 import { PAYMENT_METHODS, PAYMENT_STATUSES, REGIONS, SHIPPING_METHODS } from '../../lib/constants';
@@ -27,6 +28,7 @@ export function InvoicePage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
   const { data: settings } = useStoreSettings();
+  const { brandName, legalName, taxId } = useSiteBrand();
 
   const routeState = location.state as { phone?: string } | null;
   const phone = routeState?.phone ?? searchParams.get('phone') ?? undefined;
@@ -71,7 +73,7 @@ export function InvoicePage() {
   );
 
   usePageSeo({
-    title: orderId ? `${t('checkoutExtra.invoiceTitle')} — ${orderId}` : getLocalized(settings?.storeName ?? 'LUMEX', lang),
+    title: orderId ? `${t('checkoutExtra.invoiceTitle')} ${orderId}` : '',
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',
@@ -149,14 +151,27 @@ export function InvoicePage() {
         <header className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-start">
           <div className="space-y-1">
             <p className="font-heading text-price-lg font-extrabold tracking-tight text-ink">
-              LUMEX
+              {brandName}
             </p>
             <p className="text-small text-ink-muted">
-              {t('checkoutExtra.invoiceCompany')}
+              {[legalName, getLocalized(settings?.address ?? '', lang)]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
-            {settings?.contactPhone && (
+            {taxId && (
               <p className="text-caption text-ink-muted">
-                {formatPhone(settings.contactPhone)} · {settings.contactEmail}
+                {t('checkoutExtra.invoiceTaxId')}:{' '}
+                <span className="tabular-nums">{taxId}</span>
+              </p>
+            )}
+            {(settings?.contactPhone || settings?.contactEmail) && (
+              <p className="text-caption text-ink-muted">
+                {[
+                  settings?.contactPhone ? formatPhone(settings.contactPhone) : '',
+                  settings?.contactEmail ?? '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             )}
           </div>

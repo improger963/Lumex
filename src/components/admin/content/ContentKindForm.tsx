@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { AddRowButton, ItemShell, LocalizedField, Section, TextField, ToggleField } from './contentFields';
+import { DEFAULT_TITLE_TEMPLATE } from '../../../lib/brand';
 import { StructuredContentForm } from './ContentStructuredForms';
 import type {
   AnnouncementContent,
@@ -182,7 +183,7 @@ function SeoEditor({ value, onChange }: FormProps<'seo'>) {
   return (
     <div className="space-y-5">
       <Section title={t('admin.cms.kinds.seo')}>
-        <TextField id="seo-template" label={t('admin.cms.field.titleTemplate')} value={v.titleTemplate} onChange={(titleTemplate) => set({ titleTemplate })} hint="%s — LUMEX" mono />
+        <TextField id="seo-template" label={t('admin.cms.field.titleTemplate')} value={v.titleTemplate} onChange={(titleTemplate) => set({ titleTemplate })} hint={DEFAULT_TITLE_TEMPLATE} mono />
         <LocalizedField idPrefix="seo-desc" label={t('admin.cms.field.defaultDescription')} value={v.defaultDescription} onChange={(defaultDescription) => set({ defaultDescription })} multiline />
         <TextField id="seo-og" label={t('admin.cms.field.ogImage')} value={v.ogImageMediaId ?? ''} onChange={(ogImageMediaId) => set({ ogImageMediaId })} mono />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

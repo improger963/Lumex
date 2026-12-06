@@ -22,7 +22,7 @@ export function WishlistPage() {
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
   usePageSeo({
-    title: `${t('wishlist.title')} — LUMEX`,
+    title: t('wishlist.title'),
     description: t('wishlist.emptyDesc'),
     canonical: `${origin}/wishlist`,
     robots: 'noindex,follow',

@@ -1,4 +1,5 @@
 import type { IDBPDatabase } from 'idb';
+import { DEFAULT_BRAND_NAME } from '../lib/brand';
 import {
   checkChatRateLimit,
   isWithinWorkingHours,
@@ -1055,7 +1056,7 @@ export async function sendVisitorChatMessage(payload: {
     const storeName =
       settings?.storeName?.[locale]?.trim() ||
       settings?.storeName?.[locale === 'ru' ? 'hy' : 'ru']?.trim() ||
-      'LUMEX';
+      DEFAULT_BRAND_NAME;
     autoReplyMsg = {
       id: `cmsg-${(nowMs + 1).toString(36)}-${generateSalt().slice(0, 6)}`,
       conversationId: conversation.id,

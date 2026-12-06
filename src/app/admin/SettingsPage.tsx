@@ -34,6 +34,7 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { Switch } from '../../components/ui/switch';
 import { useAdminUpdateSettings, useStoreSettings } from '../../features/admin';
 import { useDeliveryNow, useDeliveryRangeLabel } from '../../hooks/useDelivery';
+import { DEFAULT_BRAND_NAME } from '../../lib/brand';
 import {
   DEFAULT_SHIPPING_METHODS,
   PAYMENT_METHODS,
@@ -203,10 +204,10 @@ export function SettingsPage() {
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsFormSchema),
     defaultValues: {
-      storeName: { hy: 'LUMEX', ru: 'LUMEX' },
+      storeName: { hy: DEFAULT_BRAND_NAME, ru: DEFAULT_BRAND_NAME },
       tagline: { hy: '', ru: '' },
-      contactPhone: '+37410554433',
-      contactEmail: 'info@lumex.am',
+      contactPhone: '',
+      contactEmail: '',
       address: { hy: '', ru: '' },
       workingHours: { hy: '', ru: '' },
       regions: [],
@@ -240,9 +241,9 @@ export function SettingsPage() {
         regionTransit: [],
       },
       communication: {
-        telegram: { enabled: true, username: 'lumex_am' },
-        viber: { enabled: true, number: '+37410554433' },
-        whatsapp: { enabled: true, number: '+37410554433' },
+        telegram: { enabled: true, username: '' },
+        viber: { enabled: true, number: '' },
+        whatsapp: { enabled: true, number: '' },
         defaultGreeting: { hy: '', ru: '' },
         businessHours: {
           start: '09:00',

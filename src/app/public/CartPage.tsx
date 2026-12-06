@@ -29,6 +29,8 @@ import {
   computeIncludedVat,
 } from '../../lib/pricing';
 import {
+  cartHasSplitShipments,
+  deliveryEstimateSignature,
   estimateCartDelivery,
   estimateDelivery,
   formatDeliveryLabel,
@@ -55,7 +57,7 @@ export function CartPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
 
   usePageSeo({
-    title: `${t('cart.title')} — LUMEX`,
+    title: t('cart.title'),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',
@@ -144,7 +146,10 @@ export function CartPage() {
       resolveMethodForRegion(region),
       deliveryStore,
     );
-    const map = new Map<string, { label: string; available: boolean }>();
+    const map = new Map<
+      string,
+      { label: string; available: boolean; signature: string }
+    >();
     for (const item of items) {
       const p = productsById[item.productId];
       if (!p) continue;
@@ -159,6 +164,7 @@ export function CartPage() {
       map.set(`${item.productId}::${item.variantId ?? ''}`, {
         label: formatDeliveryLabel(estimate, deliveryTranslate, deliveryLang),
         available: estimate.available,
+        signature: deliveryEstimateSignature(estimate),
       });
     }
     return map;
@@ -185,6 +191,17 @@ export function CartPage() {
   const cartPromiseLabel = cartPromise
     ? formatDeliveryLabel(cartPromise, deliveryTranslate, deliveryLang)
     : '';
+
+  // Admin-controlled partial fulfilment: only claim split delivery when the
+  // store allows it AND the lines really carry different promises.
+  const hasSplitShipments = useMemo(
+    () =>
+      cartHasSplitShipments(
+        settings?.delivery?.splitShipments,
+        [...lineDeliveries.values()],
+      ),
+    [settings, lineDeliveries],
+  );
 
   const subtotal = validItems.reduce((sum, item) => {
     const p = productsById[item.productId];
@@ -690,6 +707,14 @@ export function CartPage() {
                       maxDate={cartPromise?.maxDate}
                     />
                   </span>
+                  {hasSplitShipments && (
+                    <span
+                      data-testid="cart-split-shipments"
+                      className="block text-caption text-ink-muted"
+                    >
+                      {t('delivery.product.splitShipmentsNote')}
+                    </span>
+                  )}
                 </div>
               )}
 

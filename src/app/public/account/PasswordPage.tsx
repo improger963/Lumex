@@ -27,7 +27,7 @@ export function PasswordPage() {
   const headingRef = useFocusHeading();
 
   usePageSeo({
-    title: `${t('account.password.title')} — LUMEX`,
+    title: t('account.password.title'),
     description: t('account.password.subtitle'),
     canonical: null,
     robots: 'noindex,nofollow',

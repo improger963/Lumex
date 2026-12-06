@@ -87,6 +87,29 @@ export function isRecordEffective(
   );
 }
 
+/**
+ * Earliest future schedule boundary across every content record.
+ *
+ * The storefront uses this to refetch exactly when scheduled content becomes
+ * visible or expires, so a schedule never needs a manual reload. Draft records
+ * are ignored (visitors never see them) and past timestamps are skipped.
+ */
+export function nextScheduleBoundary(
+  records: Array<Pick<ContentRecord, 'status' | 'publishAt' | 'unpublishAt'>>,
+  now: number = Date.now(),
+): number | undefined {
+  let next: number | undefined;
+  for (const record of records) {
+    if (record.status === 'draft') continue;
+    for (const stamp of [record.publishAt, record.unpublishAt]) {
+      const at = toMs(stamp);
+      if (at === null || at <= now) continue;
+      if (next === undefined || at < next) next = at;
+    }
+  }
+  return next;
+}
+
 /** Max retained versions per record (last 20, newest first). */
 export const MAX_CONTENT_VERSIONS = 20;
 

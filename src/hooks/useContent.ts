@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo } from 'react';
+import { useCallback, useContext, useEffect, useMemo } from 'react';
 import {
   QueryClient,
   QueryClientContext,
@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../lib/queryKeys';
-import { DEFAULT_BRAND_NAME, formatBrandTitle } from '../lib/seo';
+import { DEFAULT_BRAND_NAME, DEFAULT_TITLE_TEMPLATE, formatBrandTitle } from '../lib/seo';
 import { resolveLocalized, resolveLocalizedRichText } from '../lib/richText';
 import { api } from '../services/apiClient';
 import { useUiStore } from '../store/uiStore';
@@ -71,13 +71,39 @@ export function useContentTranslator() {
 
 // ------------------------------------------------------- storefront: public
 
+/**
+ * Refetch the aggregate exactly when the next publish/unpublish boundary
+ * passes, so scheduled content appears or expires without a manual reload.
+ * Multiple consumers share one cache entry, so each timer invalidates the same
+ * query key at the same instant (cheap, idempotent).
+ */
+function usePublicContentScheduleRefresh(
+  client: QueryClient,
+  nextChangeAt: number | undefined,
+): void {
+  useEffect(() => {
+    if (!nextChangeAt) return;
+    const delay = Math.min(
+      Math.max(0, nextChangeAt - Date.now()) + 250,
+      2_147_000_000,
+    );
+    const timer = window.setTimeout(() => {
+      void client.invalidateQueries({ queryKey: queryKeys.content.public });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [client, nextChangeAt]);
+}
+
 /** The single aggregated public read of all published content. */
 export function useSiteContent() {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: queryKeys.content.public,
     queryFn: () => api.getPublicSiteContent(),
     staleTime: PUBLIC_CONTENT_STALE_MS,
   });
+  usePublicContentScheduleRefresh(queryClient, query.data?.nextScheduleChangeAt);
+  return query;
 }
 
 export function useSiteInfo() {
@@ -236,6 +262,11 @@ export function useSiteBrand() {
     client,
   );
 
+  usePublicContentScheduleRefresh(
+    client,
+    contentQuery.data?.nextScheduleChangeAt,
+  );
+
   const siteInfo = contentQuery.data?.siteInfo;
   const seo = contentQuery.data?.seo;
   const mediaUrls = contentQuery.data?.mediaUrls;
@@ -251,7 +282,7 @@ export function useSiteBrand() {
   const logoUrl = siteInfo?.logoMediaId
     ? mediaUrls?.[siteInfo.logoMediaId]?.url ?? null
     : null;
-  const titleTemplate = seo?.titleTemplate ?? `%s — ${DEFAULT_BRAND_NAME}`;
+  const titleTemplate = seo?.titleTemplate ?? DEFAULT_TITLE_TEMPLATE;
 
   const formatTitle = useCallback(
     (pageTitle: string) =>

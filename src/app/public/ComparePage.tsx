@@ -38,7 +38,7 @@ export function ComparePage() {
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
   usePageSeo({
-    title: `${t('compare.title')} — LUMEX`,
+    title: t('compare.title'),
     description: t('compare.subtitle'),
     canonical: `${origin}/compare`,
     robots: 'noindex,follow',

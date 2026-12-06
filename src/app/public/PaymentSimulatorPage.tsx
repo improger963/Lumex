@@ -58,7 +58,7 @@ export function PaymentSimulatorPage() {
   const error = !orderId || (!phone && !user) || orderQuery.isError;
 
   usePageSeo({
-    title: `${t('checkoutExtra.paymentSimTitle')} — ${getLocalized(settings?.storeName ?? 'LUMEX', lang)}`,
+    title: t('checkoutExtra.paymentSimTitle'),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',

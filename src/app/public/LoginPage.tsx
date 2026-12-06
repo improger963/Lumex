@@ -36,7 +36,7 @@ export function LoginPage() {
   const nextPath = getSafeRedirectPath(searchParams.get('next'), '/account');
 
   usePageSeo({
-    title: `${t('auth.login.title')} — LUMEX`,
+    title: t('auth.login.title'),
     description: t('auth.loginSubtitle'),
     canonical: null,
     robots: 'noindex,nofollow',

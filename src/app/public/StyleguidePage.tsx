@@ -81,7 +81,7 @@ export function StyleguidePage() {
   const [page, setPage] = useState(2);
 
   usePageSeo({
-    title: `${t('styleguide.title')} — LUMEX`,
+    title: t('styleguide.title'),
     description: t('styleguide.subtitle'),
     canonical: null,
     robots: 'noindex,nofollow',

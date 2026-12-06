@@ -14,7 +14,7 @@ export function NotFoundPage() {
   const prefersReduced = useLumexReducedMotion();
 
   usePageSeo({
-    title: `404 — ${t('notFound.title')} — LUMEX`,
+    title: `404 — ${t('notFound.title')}`,
     description: t('pages.notFoundSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',

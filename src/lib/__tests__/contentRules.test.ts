@@ -7,6 +7,7 @@ import {
   isPubliclyEffective,
   isRecordEffective,
   isValidContentData,
+  nextScheduleBoundary,
   pageKey,
   summarizeContentDiff,
   type CompletenessIssue,
@@ -51,6 +52,59 @@ describe('contentRules · publication effectiveness', () => {
     expect(
       isRecordEffective({ status: 'scheduled', publishAt: iso(5000) }, NOW),
     ).toBe(false);
+  });
+});
+
+describe('contentRules · next schedule boundary', () => {
+  it('returns undefined when nothing is scheduled in the future', () => {
+    expect(nextScheduleBoundary([], NOW)).toBeUndefined();
+    expect(
+      nextScheduleBoundary(
+        [
+          { status: 'published' },
+          { status: 'published', unpublishAt: iso(-1000) },
+          { status: 'published', publishAt: iso(-5000) },
+        ],
+        NOW,
+      ),
+    ).toBeUndefined();
+  });
+
+  it('picks the earliest future publish or unpublish instant', () => {
+    const soon = Date.parse(iso(2_000));
+    const later = Date.parse(iso(9_000));
+    expect(
+      nextScheduleBoundary(
+        [
+          { status: 'scheduled', publishAt: iso(9_000) },
+          { status: 'published', unpublishAt: iso(2_000) },
+          { status: 'published', unpublishAt: iso(5_000) },
+        ],
+        NOW,
+      ),
+    ).toBe(soon);
+    expect(later).toBeGreaterThan(soon);
+  });
+
+  it('ignores draft records because visitors never see them', () => {
+    expect(
+      nextScheduleBoundary(
+        [
+          { status: 'draft', publishAt: iso(1_000) },
+          { status: 'scheduled', publishAt: iso(4_000) },
+        ],
+        NOW,
+      ),
+    ).toBe(Date.parse(iso(4_000)));
+  });
+
+  it('ignores invalid timestamps', () => {
+    expect(
+      nextScheduleBoundary(
+        [{ status: 'published', unpublishAt: 'not-a-date' }],
+        NOW,
+      ),
+    ).toBeUndefined();
   });
 });
 

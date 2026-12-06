@@ -96,9 +96,9 @@ export function BrandPage() {
   usePageSeo({
     title: slug
       ? brand
-        ? `${brand.name} — LUMEX`
-        : `${t('pages.brandTitle')} — LUMEX`
-      : `${t('nav.brands')} — LUMEX`,
+        ? brand.name
+        : t('pages.brandTitle')
+      : t('nav.brands'),
     description: brand
       ? t('brandPage.seoDescription', { brand: brand.name })
       : t('brandPage.directorySubtitle'),

@@ -1352,6 +1352,12 @@ export type PublicSiteContent = {
   seo: SeoDefaultsContent;
   pages: Record<string, PageContent>;
   mediaUrls?: Record<string, MediaAsset>;
+  /**
+   * Earliest future publish/unpublish instant (epoch ms) among the records that
+   * feed this aggregate, so consumers can refetch exactly when a schedule
+   * flips instead of polling. Absent when nothing is scheduled.
+   */
+  nextScheduleChangeAt?: number;
 };
 
 export type ContentListEntry = Pick<

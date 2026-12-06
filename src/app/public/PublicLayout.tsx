@@ -22,6 +22,7 @@ import {
   useSiteInfo,
 } from '../../hooks/useContent';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
+import { BrandProvider } from '../../lib/brandContext';
 import { resolveLocalized } from '../../lib/richText';
 import { truncateSeoText } from '../../lib/seo';
 import { cn } from '../../lib/utils';
@@ -48,7 +49,7 @@ export function PublicLayout() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const { consent } = useConsent();
   const { siteInfo } = useSiteInfo();
-  const { brandName } = useSiteBrand();
+  const { brandName, legalName, taxId, titleTemplate } = useSiteBrand();
   const tr = useContentTranslator();
   const isHome = location.pathname === '/';
   const isAuthPage =
@@ -215,7 +216,9 @@ export function PublicLayout() {
       >
         <PageTransition key={location.pathname}>
           <Suspense fallback={<PageLoader />}>
-            <Outlet />
+            <BrandProvider value={{ brandName, legalName, taxId, titleTemplate }}>
+              <Outlet />
+            </BrandProvider>
           </Suspense>
         </PageTransition>
       </main>

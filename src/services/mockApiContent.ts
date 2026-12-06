@@ -1,10 +1,12 @@
 import type { IDBPDatabase } from 'idb';
+import { DEFAULT_TITLE_TEMPLATE } from '../lib/brand';
 import { can, type Capability } from '../lib/permissions';
 import {
   KIND_CAPABILITY,
   MAX_CONTENT_VERSIONS,
   SINGLETON_CONTENT_KEYS,
   isRecordEffective,
+  nextScheduleBoundary,
   summarizeContentDiff,
   type CompletenessIssue,
 } from '../lib/contentRules';
@@ -400,8 +402,14 @@ async function assembleSiteContent(
     SINGLETON_CONTENT_KEYS.announcement,
   );
   const cta = pick('cta', SINGLETON_CONTENT_KEYS.cta);
+  // Only the public aggregate carries the next schedule boundary; the staff
+  // preview already shows drafts and must not auto-refresh on a schedule.
+  const nextScheduleChangeAt = includeDrafts
+    ? undefined
+    : nextScheduleBoundary(all, now);
 
   return {
+    ...(nextScheduleChangeAt !== undefined ? { nextScheduleChangeAt } : {}),
     siteInfo:
       siteInfo ?? {
         brandName: emptyLocalizedString(),
@@ -439,7 +447,7 @@ async function assembleSiteContent(
       },
     },
     seo: pick('seo', SINGLETON_CONTENT_KEYS.seo) ?? {
-      titleTemplate: '%s — LUMEX',
+      titleTemplate: DEFAULT_TITLE_TEMPLATE,
       defaultDescription: emptyLocalizedString(),
       hreflang: { hy: 'hy', ru: 'ru' },
       overrides: [],

@@ -67,7 +67,7 @@ export function FaqPage() {
   );
 
   usePageSeo({
-    title: `${t('trust.faqTitle')} — LUMEX`,
+    title: t('trust.faqTitle'),
     description: t('trust.faqSubtitle'),
     canonical,
     jsonLd: [

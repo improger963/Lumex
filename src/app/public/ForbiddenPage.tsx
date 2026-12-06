@@ -8,7 +8,7 @@ export function ForbiddenPage() {
   const { t } = useTranslation();
 
   usePageSeo({
-    title: `403 — ${t('forbidden.title')} | LUMEX`,
+    title: `403 — ${t('forbidden.title')}`,
     description: t('forbidden.description'),
     canonical: null,
     robots: 'noindex,nofollow',

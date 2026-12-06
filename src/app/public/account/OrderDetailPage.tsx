@@ -71,7 +71,7 @@ export function OrderDetailPage() {
   const productsQuery = useProductsByIds(orderProductIds, false);
 
   usePageSeo({
-    title: id ? `${t('account.order.title', { id })} — LUMEX` : 'LUMEX',
+    title: id ? t('account.order.title', { id }) : '',
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',

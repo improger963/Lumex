@@ -3,6 +3,7 @@ import type {
   MessengerChannelId,
   StoreSettings,
 } from '../services/types';
+import { DEFAULT_BRAND_NAME } from './brand';
 
 export type ContactContext =
   | {
@@ -68,7 +69,7 @@ export function buildContactContextMessage(
   const storeName =
     settings?.storeName?.[locale]?.trim() ||
     settings?.storeName?.[locale === 'ru' ? 'hy' : 'ru']?.trim() ||
-    'LUMEX';
+    DEFAULT_BRAND_NAME;
 
   if (context.type === 'product') {
     const pageUrl =

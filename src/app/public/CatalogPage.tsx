@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
+import { useSiteBrand } from '../../hooks/useContent';
 import { buildItemListJsonLd, usePageSeo } from '../../lib/seo';
 import { getLocalized } from '../../lib/utils';
 import type { Locale, PublicProduct } from '../../services/types';
@@ -12,6 +13,7 @@ export function CatalogPage() {
   const { t } = useTranslation();
   const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const { brandName } = useSiteBrand();
   const [seoMeta, setSeoMeta] = useState<{
     products: PublicProduct[];
     page: number;
@@ -60,7 +62,7 @@ export function CatalogPage() {
           ]}
         />
         <p className="text-overline uppercase text-emerald-800">
-          LUMEX
+          {brandName}
         </p>
         <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
           {t('catalog.title')}

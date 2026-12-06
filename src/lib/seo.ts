@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import defaultOgHeroImg from '../assets/images/hero_lumex_tools_1200.webp';
 
 import type { Locale, StoreSettings } from '../services/types';
+import { resolveBrandTitle } from './brand';
+import { useBrand } from './brandContext';
 
-export const DEFAULT_BRAND_NAME = 'LUMEX';
+export { DEFAULT_BRAND_NAME, DEFAULT_TITLE_TEMPLATE, formatBrandTitle } from './brand';
 
 export type RobotsDirective = 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
 
@@ -27,23 +29,6 @@ export type PageSeoOptions = {
 
 const MAX_TITLE_LEN = 60;
 const MAX_DESCRIPTION_LEN = 155;
-
-export function formatBrandTitle(
-  pageTitle: string,
-  template?: string | null,
-  brandName?: string | null,
-): string {
-  const brand = (brandName || DEFAULT_BRAND_NAME).trim() || DEFAULT_BRAND_NAME;
-  const tpl = (template || `%s — ${DEFAULT_BRAND_NAME}`).trim();
-  const cleanTitle = pageTitle.trim();
-  if (!cleanTitle) return brand;
-  const applied = tpl.includes('%s')
-    ? tpl.replace(/%s/g, cleanTitle)
-    : `${cleanTitle} — ${brand}`;
-  return brand !== DEFAULT_BRAND_NAME && applied.includes(DEFAULT_BRAND_NAME)
-    ? applied.split(DEFAULT_BRAND_NAME).join(brand)
-    : applied;
-}
 
 export function resolvePickupAddress(
   settings: StoreSettings | undefined | null,
@@ -293,6 +278,9 @@ export function usePageSeo({
   productPriceCurrency,
   jsonLd,
 }: PageSeoOptions) {
+  const brand = useBrand();
+  const resolvedTitle = resolveBrandTitle(title, brand.brandName, brand.titleTemplate);
+  const resolvedSiteName = siteName?.trim() || brand.brandName;
   const serializedSchemas = (() => {
     if (!jsonLd) return [];
     const list = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
@@ -312,7 +300,7 @@ export function usePageSeo({
   const schemaKey = serializedSchemas.map((s) => `${s.type}:${s.json}`).join('|');
 
   useEffect(() => {
-    const safeTitle = truncateSeoText(title, MAX_TITLE_LEN);
+    const safeTitle = truncateSeoText(resolvedTitle, MAX_TITLE_LEN);
     const safeDesc = description
       ? truncateSeoText(description, MAX_DESCRIPTION_LEN)
       : undefined;
@@ -355,7 +343,7 @@ export function usePageSeo({
         : `${origin}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`
       : fallbackOgImg;
 
-    upsertMeta('property', 'og:site_name', siteName?.trim() || DEFAULT_BRAND_NAME);
+    upsertMeta('property', 'og:site_name', resolvedSiteName);
     upsertMeta('property', 'og:type', ogType);
     upsertMeta('property', 'og:title', safeTitle);
     upsertMeta('property', 'og:description', safeDesc);
@@ -393,7 +381,8 @@ export function usePageSeo({
       document.head.appendChild(script);
     }
   }, [
-    title,
+    resolvedTitle,
+    resolvedSiteName,
     description,
     canonical,
     robots,

@@ -33,6 +33,7 @@ import {
   computeIncludedVat,
 } from '../../lib/pricing';
 import {
+  cartHasSplitShipments,
   deliveryEstimateSignature,
   estimateCartDelivery,
   estimateDelivery,
@@ -64,7 +65,7 @@ export function CheckoutPage() {
   const setAuth = useAuthStore((s) => s.setAuth);
 
   usePageSeo({
-    title: `${t('checkout.title')} — LUMEX`,
+    title: t('checkout.title'),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',
@@ -178,8 +179,14 @@ export function CheckoutPage() {
       : undefined;
     if (variant && typeof variant.stock === 'number') return variant.stock > 0;
     // Zero stock is still sellable when the store allows pre-orders.
-    return estimateDelivery(p, i.qty, 'yerevan_courier', null, undefined, settings)
-      .available;
+    return estimateDelivery(
+      p,
+      i.qty,
+      visibleShippingMethods[0]?.id ?? 'yerevan_courier',
+      null,
+      undefined,
+      settings,
+    ).available;
   });
 
   useEffect(() => {
@@ -338,6 +345,30 @@ export function CheckoutPage() {
     deliveryTranslate,
     lang,
   ]);
+
+  // Admin-controlled partial fulfilment: lines with different promises may be
+  // delivered in separate parcels — only stated when the store allows it.
+  const hasSplitShipments = useMemo(
+    () =>
+      cartHasSplitShipments(
+        settings?.delivery?.splitShipments,
+        deliveryLines.map((line) => {
+          const estimate = estimateDelivery(
+            line.product,
+            line.quantity,
+            selectedMethod,
+            selectedRegionId,
+            deliveryNow,
+            settings,
+          );
+          return {
+            available: estimate.available,
+            signature: deliveryEstimateSignature(estimate),
+          };
+        }),
+      ),
+    [settings, deliveryLines, selectedMethod, selectedRegionId, deliveryNow],
+  );
 
   // Each method gets its own honest window so the choice is comparable.
   const methodEstimates = useMemo(() => {
@@ -691,6 +722,15 @@ export function CheckoutPage() {
               />
             </span>
           </div>
+        )}
+
+        {hasSplitShipments && (
+          <p
+            data-testid="checkout-split-shipments"
+            className="text-caption text-ink-muted"
+          >
+            {t('delivery.product.splitShipmentsNote')}
+          </p>
         )}
 
         {promiseChange && (

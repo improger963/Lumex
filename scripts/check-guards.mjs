@@ -130,6 +130,44 @@ const RULES = [
     allow: () => false,
     message: 'dangerouslySetInnerHTML — sanitise/avoid injecting raw HTML.',
   },
+  // --- UI-layer data guards: visitor-facing copy/data must come from admin ---
+  {
+    id: 'hardcoded-contact',
+    pattern:
+      /(?:\+374[\d\s-]{6,})|(?:[A-Za-z0-9._%+-]+@(?:lumex\.am|gmail\.com|mail\.ru|yandex\.ru))|(?:https?:\/\/(?:www\.)?(?:t\.me|wa\.me|instagram\.com|facebook\.com|viber\.com))/,
+    allow: (rel) => !isTokenScanTarget(rel),
+    // Input masks (`placeholder="+374..."`) are format hints, not stored data.
+    skipLine: (text) => /placeholder=/.test(text),
+    message:
+      'Hardcoded phone/email/social URL in the UI — read it from store settings or CMS content.',
+  },
+  {
+    id: 'hardcoded-brand',
+    pattern: /\bLUMEX\b/,
+    allow: (rel) => !isTokenScanTarget(rel),
+    // Dev-only console prefixes are diagnostics, not visitor-facing copy.
+    skipLine: (text) => /console\.[a-z]+\(/.test(text),
+    message:
+      'Hardcoded brand name — resolve it via useSiteBrand()/DEFAULT_BRAND_NAME.',
+  },
+  {
+    id: 'dead-href',
+    pattern: /href=(?:["'`]#["'`]|\{\s*["'`]#["'`]\s*\})|on(?:Click|Change|Submit)=\{\(\)\s*=>\s*\{\s*\}\}/,
+    allow: (rel) => !isTokenScanTarget(rel),
+    message: 'Dead control — href="#" or an empty handler. Wire it to real behaviour or remove it.',
+  },
+  {
+    id: 'native-mockapi-ui',
+    pattern: /from\s+['"][^'"]*services\/mockApi/,
+    allow: (rel) => !isTokenScanTarget(rel),
+    message: 'UI must call the api facade (services/apiClient), never mockApi directly.',
+  },
+  {
+    id: 'raw-query-key',
+    pattern: /queryKey:\s*\[/,
+    allow: (rel) => !isTokenScanTarget(rel),
+    message: 'Inline query key — use the queryKeys factory so invalidation stays central.',
+  },
 ];
 
 function collectFiles(dir, acc = []) {
@@ -173,6 +211,7 @@ function scan() {
       lines.forEach((text, i) => {
         const trimmed = text.trim();
         if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+        if (rule.skipLine?.(text)) return;
         if (rule.pattern.test(text)) {
           violations.push({
             rule: rule.id,

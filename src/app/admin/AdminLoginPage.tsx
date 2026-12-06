@@ -38,7 +38,7 @@ export function AdminLoginPage() {
       : '/admin';
 
   usePageSeo({
-    title: `${t('auth.adminLoginTitle')} — LUMEX`,
+    title: t('auth.adminLoginTitle'),
     canonical: null,
     robots: 'noindex,nofollow',
   });

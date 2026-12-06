@@ -51,7 +51,7 @@ export function NotificationsPage() {
   const headingRef = useFocusHeading();
 
   usePageSeo({
-    title: `${t('comm.account.title')} — LUMEX`,
+    title: t('comm.account.title'),
     description: t('comm.account.subtitle'),
     canonical: null,
     robots: 'noindex,nofollow',

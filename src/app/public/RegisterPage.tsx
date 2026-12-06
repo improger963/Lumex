@@ -43,7 +43,7 @@ export function RegisterPage() {
   const nextPath = getSafeRedirectPath(searchParams.get('next'), '/account');
 
   usePageSeo({
-    title: `${t('auth.register.title')} — LUMEX`,
+    title: t('auth.register.title'),
     description: t('auth.register.subtitle'),
     canonical: null,
     robots: 'noindex,nofollow',

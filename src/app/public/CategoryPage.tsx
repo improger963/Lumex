@@ -79,9 +79,7 @@ export function CategoryPage() {
   }, [category, canonical, categoryName, origin, seoMeta.page, seoMeta.products, lang, t]);
 
   usePageSeo({
-    title: categoryName
-      ? `${categoryName} — LUMEX`
-      : `${t('pages.categoryTitle')} — LUMEX`,
+    title: categoryName || t('pages.categoryTitle'),
     description: categoryDescription,
     canonical,
     robots:

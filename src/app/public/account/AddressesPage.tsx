@@ -291,7 +291,7 @@ export function AddressesPage() {
   const [deleting, setDeleting] = useState<Address | null>(null);
 
   usePageSeo({
-    title: `${t('account.addresses.title')} — LUMEX`,
+    title: t('account.addresses.title'),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',

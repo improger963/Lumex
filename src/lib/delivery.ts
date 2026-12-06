@@ -668,6 +668,25 @@ export function deliveryEstimateSignature(estimate: DeliveryEstimate | null): st
   return `${estimate.minDate}|${estimate.maxDate}|${estimate.mode}|${estimate.available ? 1 : 0}`;
 }
 
+/**
+ * Partial fulfilment is only announced when the store enables it AND the
+ * purchasable lines really carry different promises (otherwise the order ships
+ * as one parcel and the note would be false).
+ */
+export function cartHasSplitShipments(
+  splitShipments: boolean | undefined,
+  lines: Array<{ available: boolean; signature: string }>,
+): boolean {
+  if (!splitShipments) return false;
+  const seen = new Set<string>();
+  for (const line of lines) {
+    if (!line.available) continue;
+    seen.add(line.signature);
+    if (seen.size > 1) return true;
+  }
+  return false;
+}
+
 /** Inclusive bucket — a faster promise also satisfies a slower bucket. */
 export function deliveryBucket(estimate: DeliveryEstimate | null): DeliveryBucket {
   if (!estimate || !estimate.available) return 'later';

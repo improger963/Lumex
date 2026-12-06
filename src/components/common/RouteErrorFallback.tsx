@@ -11,7 +11,7 @@ export function RouteErrorFallback() {
   const error = useRouteError();
 
   usePageSeo({
-    title: `${t('errorBoundary.title')} — LUMEX`,
+    title: t('errorBoundary.title'),
     description: t('errorBoundary.description'),
     canonical: null,
     robots: 'noindex,nofollow',

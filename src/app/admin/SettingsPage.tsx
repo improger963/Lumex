@@ -3,7 +3,20 @@ import { useBlocker } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Plus, Trash2, Truck, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarClock,
+  CreditCard,
+  MapPin,
+  MessagesSquare,
+  Plus,
+  Store,
+  Tags,
+  Trash2,
+  Truck,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader';
 import { BilingualInput } from '../../components/admin/BilingualInput';
@@ -13,7 +26,7 @@ import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Card } from '../../components/ui/card';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
@@ -49,6 +62,96 @@ const WEEKDAY_ORDER: Array<{ day: number; key: string }> = [
   { day: 0, key: 'sun' },
 ];
 
+/** In-page index. Labels reuse the section titles, so no extra copy is needed. */
+const SETTINGS_SECTIONS: Array<{
+  id: string;
+  icon: LucideIcon;
+  labelKey: string;
+}> = [
+  { id: 'store-identity', icon: Store, labelKey: 'admin.settings.sections.storeInfo' },
+  { id: 'delivery-regions', icon: MapPin, labelKey: 'admin.settings.sections.shipping' },
+  { id: 'shipping-methods', icon: Truck, labelKey: 'adminExtra.shippingMethodsTitle' },
+  { id: 'delivery-schedule', icon: CalendarClock, labelKey: 'delivery.admin.settingsTitle' },
+  { id: 'payment-methods', icon: CreditCard, labelKey: 'adminExtra.paymentMethodsTitle' },
+  { id: 'pricing', icon: Tags, labelKey: 'admin.settings.pricing.title' },
+  { id: 'communication', icon: MessagesSquare, labelKey: 'comm.settings.title' },
+];
+
+type SettingsSectionProps = {
+  id: string;
+  title: string;
+  description?: string;
+  icon: LucideIcon;
+  actions?: ReactNode;
+  children: ReactNode;
+};
+
+/**
+ * Top-level settings block: an H2 landmark section with an icon tile, an
+ * optional one-line description and a slot for section-level actions.
+ */
+function SettingsSection({
+  id,
+  title,
+  description,
+  icon: Icon,
+  actions,
+  children,
+}: SettingsSectionProps) {
+  const titleId = `${id}-title`;
+  return (
+    <section id={id} aria-labelledby={titleId} className="scroll-mt-24">
+      <Card>
+        <header className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700">
+              <Icon className="size-[18px]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <h2
+                id={titleId}
+                className="font-heading text-h4 font-bold tracking-[-0.01em] text-ink"
+              >
+                {title}
+              </h2>
+              {description && (
+                <p className="text-pretty text-caption text-ink-muted">
+                  {description}
+                </p>
+              )}
+            </div>
+          </div>
+          {actions && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+              {actions}
+            </div>
+          )}
+        </header>
+        <div className="space-y-6 px-5 py-5 sm:px-6 sm:py-6">{children}</div>
+      </Card>
+    </section>
+  );
+}
+
+/** Secondary heading inside a section, with a hairline rule that runs to the edge. */
+function SettingsGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <h3 className="text-overline uppercase text-ink-muted">{title}</h3>
+        <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
+      </div>
+      <div className="space-y-4">{children}</div>
+    </div>
+  );
+}
+
 function RangeField({
   idPrefix,
   label,
@@ -64,16 +167,17 @@ function RangeField({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3">
       <p className="text-small font-semibold text-ink">{label}</p>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
           <Label htmlFor={`${idPrefix}-min`} className="text-caption font-normal text-ink-muted">
             {t('delivery.admin.minLabel')}
           </Label>
           {minField}
         </div>
-        <div className="space-y-1">
+        <span aria-hidden="true" className="mb-3 h-px w-2 shrink-0 bg-border-strong" />
+        <div className="min-w-0 flex-1 space-y-1">
           <Label htmlFor={`${idPrefix}-max`} className="text-caption font-normal text-ink-muted">
             {t('delivery.admin.maxLabel')}
           </Label>
@@ -490,7 +594,11 @@ export function SettingsPage() {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
+    <form
+      noValidate
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-6 pb-24 lg:pb-8"
+    >
       <AdminPageHeader
         title={t('admin.settings.title')}
         subtitle={t('admin.settings.subtitle')}
@@ -502,18 +610,44 @@ export function SettingsPage() {
         }
       />
 
-      <div className="flex items-center gap-3 rounded-card border border-status-warning/30 bg-status-warning-soft px-4 py-3 text-small text-ink">
-        <AlertCircle className="size-4 shrink-0 text-status-warning" aria-hidden="true" />
-        <span>{t('admin.settings.warning')}</span>
+      <div className="flex items-start gap-3 rounded-card border border-status-warning/30 bg-status-warning-soft px-4 py-3">
+        <AlertCircle className="mt-0.5 size-4 shrink-0 text-status-warning" aria-hidden="true" />
+        <p className="text-small text-lumex-warning-text">
+          {t('admin.settings.warning')}
+        </p>
       </div>
 
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle>
-            {t('admin.settings.sections.storeInfo')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-5">
+      <nav
+        aria-label={t('admin.settings.title')}
+        className="rounded-card border border-border-subtle bg-surface px-3 py-3 shadow-1 sm:px-4"
+      >
+        <ol className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          {SETTINGS_SECTIONS.map(({ id, icon: Icon, labelKey }, index) => (
+            <li key={id} className="shrink-0">
+              <a
+                href={`#${id}`}
+                className="group flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/60 px-3 text-caption font-semibold text-ink transition-colors hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-10"
+              >
+                <span className="text-micro font-semibold tabular-nums text-ink-muted group-hover:text-emerald-700">
+                  {index + 1}
+                </span>
+                <Icon
+                  className="size-4 shrink-0 text-ink-muted group-hover:text-emerald-700"
+                  aria-hidden="true"
+                />
+                <span className="whitespace-nowrap">{t(labelKey)}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <SettingsSection
+        id="store-identity"
+        icon={Store}
+        title={t('admin.settings.sections.storeInfo')}
+      >
+        <SettingsGroup title={t('admin.settings.groups.brand')}>
           <BilingualInput
             idPrefix="store-name"
             labelHy={t('admin.settings.fields.storeNameHy')}
@@ -551,7 +685,9 @@ export function SettingsPage() {
             }
             required
           />
+        </SettingsGroup>
 
+        <SettingsGroup title={t('admin.settings.groups.contact')}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FieldWrapper
               htmlFor="store-phone"
@@ -621,14 +757,67 @@ export function SettingsPage() {
             }
             required
           />
-        </CardContent>
-      </Card>
+        </SettingsGroup>
 
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="flex flex-row items-center justify-between border-b border-border-subtle pb-4">
-          <CardTitle>
-            {t('admin.settings.sections.shipping')}
-          </CardTitle>
+        <SettingsGroup title={t('admin.settings.sections.social')}>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <FieldWrapper
+              htmlFor="social-ig"
+              label="Instagram"
+              error={
+                errors.socialLinks?.instagram?.message
+                  ? t(errors.socialLinks.instagram.message)
+                  : undefined
+              }
+            >
+              <Input
+                id="social-ig"
+                type="url"
+                placeholder="https://instagram.com/..."
+                {...register('socialLinks.instagram')}
+              />
+            </FieldWrapper>
+            <FieldWrapper
+              htmlFor="social-fb"
+              label="Facebook"
+              error={
+                errors.socialLinks?.facebook?.message
+                  ? t(errors.socialLinks.facebook.message)
+                  : undefined
+              }
+            >
+              <Input
+                id="social-fb"
+                type="url"
+                placeholder="https://facebook.com/..."
+                {...register('socialLinks.facebook')}
+              />
+            </FieldWrapper>
+            <FieldWrapper
+              htmlFor="social-tg"
+              label="Telegram"
+              error={
+                errors.socialLinks?.telegram?.message
+                  ? t(errors.socialLinks.telegram.message)
+                  : undefined
+              }
+            >
+              <Input
+                id="social-tg"
+                type="url"
+                placeholder="https://t.me/..."
+                {...register('socialLinks.telegram')}
+              />
+            </FieldWrapper>
+          </div>
+        </SettingsGroup>
+      </SettingsSection>
+
+      <SettingsSection
+        id="delivery-regions"
+        icon={MapPin}
+        title={t('admin.settings.sections.shipping')}
+        actions={
           <Button
             type="button"
             variant="secondary"
@@ -642,60 +831,21 @@ export function SettingsPage() {
               })
             }
           >
-            <Plus className="size-4" />
+            <Plus className="size-4" aria-hidden="true" />
             <span>{t('admin.settings.fields.addRegion')}</span>
           </Button>
-        </CardHeader>
-        <CardContent className="space-y-3 pt-5">
+        }
+      >
+        <div className="space-y-3">
           {fields.map((field, idx) => (
             <div
               key={field.id}
-              className="grid grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
+              className="rounded-control border border-border-subtle bg-surface-muted/50 p-3 sm:p-4"
             >
-              <div className="space-y-1 sm:col-span-3">
-                <Label htmlFor={`region-${idx}-name-hy`} className="text-caption">
-                  {t('admin.settings.fields.regionNameHy')}
-                </Label>
-                <Input id={`region-${idx}-name-hy`} {...register(`regions.${idx}.name.hy`)} />
-              </div>
-              <div className="space-y-1 sm:col-span-3">
-                <Label htmlFor={`region-${idx}-name-ru`} className="text-caption">
-                  {t('admin.settings.fields.regionNameRu')}
-                </Label>
-                <Input id={`region-${idx}-name-ru`} {...register(`regions.${idx}.name.ru`)} />
-              </div>
-              <div className="space-y-1 sm:col-span-3">
-                <Label htmlFor={`region-${idx}-cost`} className="text-caption">
-                  {t('admin.settings.fields.shippingCost')}
-                </Label>
-                <Input
-                  id={`region-${idx}-cost`}
-                  type="number"
-                  min={0}
-                  {...register(`regions.${idx}.shippingCost`, {
-                    valueAsNumber: true,
-                  })}
-                  className="font-mono"
-                />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor={`region-${idx}-free-above`} className="text-caption">
-                  {t('admin.settings.fields.freeAbove')}
-                </Label>
-                <Input
-                  id={`region-${idx}-free-above`}
-                  type="number"
-                  min={1}
-                  {...register(`regions.${idx}.freeAbove`, {
-                    setValueAs: (v) =>
-                      v === '' || v === null || Number.isNaN(Number(v))
-                        ? undefined
-                        : Number(v),
-                  })}
-                  className="font-mono"
-                />
-              </div>
-              <div className="flex justify-end sm:col-span-1">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-micro font-semibold tabular-nums text-ink-muted">
+                  {idx + 1}
+                </span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -705,25 +855,186 @@ export function SettingsPage() {
                   aria-label={t('admin.common.delete')}
                   className="text-ink-muted hover:bg-status-danger/10 hover:text-status-danger [@media(pointer:coarse)]:size-11"
                 >
-                  <Trash2 className="size-4" />
+                  <Trash2 className="size-4" aria-hidden="true" />
                 </Button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor={`region-${idx}-name-hy`} className="text-caption text-ink-muted">
+                    {t('admin.settings.fields.regionNameHy')}
+                  </Label>
+                  <Input id={`region-${idx}-name-hy`} {...register(`regions.${idx}.name.hy`)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`region-${idx}-name-ru`} className="text-caption text-ink-muted">
+                    {t('admin.settings.fields.regionNameRu')}
+                  </Label>
+                  <Input id={`region-${idx}-name-ru`} {...register(`regions.${idx}.name.ru`)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`region-${idx}-cost`} className="text-caption text-ink-muted">
+                    {t('admin.settings.fields.shippingCost')}
+                  </Label>
+                  <Input
+                    id={`region-${idx}-cost`}
+                    type="number"
+                    min={0}
+                    {...register(`regions.${idx}.shippingCost`, {
+                      valueAsNumber: true,
+                    })}
+                    className="font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`region-${idx}-free-above`} className="text-caption text-ink-muted">
+                    {t('admin.settings.fields.freeAbove')}
+                  </Label>
+                  <Input
+                    id={`region-${idx}-free-above`}
+                    type="number"
+                    min={1}
+                    {...register(`regions.${idx}.freeAbove`, {
+                      setValueAs: (v) =>
+                        v === '' || v === null || Number.isNaN(Number(v))
+                          ? undefined
+                          : Number(v),
+                    })}
+                    className="font-mono"
+                  />
+                </div>
               </div>
             </div>
           ))}
-        </CardContent>
-      </Card>
+        </div>
 
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle className="flex items-center gap-2">
-            <Truck className="size-4 text-emerald-700" aria-hidden="true" />
-            {t('delivery.admin.settingsTitle')}
-          </CardTitle>
-          <p className="mt-1 text-small text-ink-muted">
-            {t('delivery.admin.settingsSubtitle')}
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-5 pt-5">
+        <div className="grid grid-cols-1 gap-4 border-t border-border-subtle pt-5 sm:grid-cols-2 lg:grid-cols-3">
+          <FieldWrapper
+            htmlFor="settings-free-shipping"
+            label={t('adminExtra.freeShippingThresholdLabel')}
+          >
+            <div className="relative">
+              <Input
+                id="settings-free-shipping"
+                type="number"
+                min={0}
+                step="100"
+                {...register('freeShippingThreshold', {
+                  setValueAs: (v) =>
+                    v === '' || v === null || Number.isNaN(Number(v))
+                      ? undefined
+                      : Number(v),
+                })}
+                className="pr-8 font-mono"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                ֏
+              </span>
+            </div>
+          </FieldWrapper>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="shipping-methods"
+        icon={Truck}
+        title={t('adminExtra.shippingMethodsTitle')}
+      >
+        <div className="space-y-3">
+          {shippingMethodFields.map((smField, idx) => {
+            const methodId = watch(`shippingMethods.${idx}.id`);
+            const meta = SHIPPING_METHODS.find((m) => m.id === methodId);
+            const enabled = Boolean(watch(`shippingMethods.${idx}.enabled`));
+            return (
+              <div
+                key={smField.id}
+                className={cn(
+                  'rounded-control border p-3 sm:p-4',
+                  enabled
+                    ? 'border-border-subtle bg-surface-muted/50'
+                    : 'border-border-subtle bg-surface',
+                )}
+              >
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-small font-semibold text-ink">
+                    {meta ? getLocalized(meta.label, lang) : methodId}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Label
+                      htmlFor={`sm-enabled-${smField.id}`}
+                      className="cursor-pointer text-caption text-ink-muted"
+                    >
+                      {t('adminExtra.shippingMethodEnabled')}
+                    </Label>
+                    <Switch
+                      id={`sm-enabled-${smField.id}`}
+                      checked={enabled}
+                      onCheckedChange={(val) =>
+                        setValue(`shippingMethods.${idx}.enabled`, Boolean(val), {
+                          shouldDirty: true,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`sm-${smField.id}-cost`} className="text-caption text-ink-muted">
+                      {t('admin.settings.fields.shippingCost')}
+                    </Label>
+                    <Input
+                      id={`sm-${smField.id}-cost`}
+                      type="number"
+                      min={0}
+                      {...register(`shippingMethods.${idx}.cost`, {
+                        valueAsNumber: true,
+                      })}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`sm-${smField.id}-free-above`} className="text-caption text-ink-muted">
+                      {t('admin.settings.fields.freeAbove')}
+                    </Label>
+                    <Input
+                      id={`sm-${smField.id}-free-above`}
+                      type="number"
+                      min={1}
+                      {...register(`shippingMethods.${idx}.freeAbove`, {
+                        setValueAs: (v) =>
+                          v === '' || v === null || Number.isNaN(Number(v))
+                            ? undefined
+                            : Number(v),
+                      })}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`sm-${smField.id}-eta-hy`} className="text-caption text-ink-muted">
+                      {t('adminExtra.shippingEtaHy')}
+                    </Label>
+                    <Input id={`sm-${smField.id}-eta-hy`} {...register(`shippingMethods.${idx}.eta.hy`)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`sm-${smField.id}-eta-ru`} className="text-caption text-ink-muted">
+                      {t('adminExtra.shippingEtaRu')}
+                    </Label>
+                    <Input id={`sm-${smField.id}-eta-ru`} {...register(`shippingMethods.${idx}.eta.ru`)} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="delivery-schedule"
+        icon={CalendarClock}
+        title={t('delivery.admin.settingsTitle')}
+        description={t('delivery.admin.settingsSubtitle')}
+      >
+        <SettingsGroup title={t('admin.settings.groups.schedule')}>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <FieldWrapper
               htmlFor="delivery-cutoff"
@@ -753,7 +1064,7 @@ export function SettingsPage() {
                       aria-pressed={active}
                       onClick={() => toggleWorkingDay(day)}
                       className={cn(
-                        'min-h-11 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-10',
+                        'min-h-11 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none sm:min-h-10',
                         active
                           ? 'border-emerald-700 bg-emerald-50 text-emerald-800'
                           : 'border-border-subtle bg-surface text-ink-muted hover:text-ink',
@@ -766,17 +1077,17 @@ export function SettingsPage() {
               </div>
             </div>
           </div>
+        </SettingsGroup>
 
+        <SettingsGroup title={t('delivery.admin.holidays')}>
           <div className="space-y-2">
-            <Label htmlFor="delivery-holiday-input">
-              {t('delivery.admin.holidays')}
-            </Label>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 id="delivery-holiday-input"
                 type="date"
                 value={holidayInput}
                 onChange={(e) => setHolidayInput(e.target.value)}
+                aria-label={t('delivery.admin.holidays')}
                 className="w-full font-mono sm:w-44"
               />
               <Button
@@ -795,14 +1106,14 @@ export function SettingsPage() {
                 {holidayList.map((day) => (
                   <span
                     key={day}
-                    className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted pl-3 pr-1 text-caption font-semibold text-ink tabular-nums [@media(pointer:coarse)]:min-h-11"
+                    className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted pr-1 pl-3 text-caption font-semibold text-ink tabular-nums [@media(pointer:coarse)]:min-h-11"
                   >
                     {day}
                     <button
                       type="button"
                       onClick={() => removeHoliday(day)}
                       aria-label={`${t('delivery.admin.holidayRemove')} ${day}`}
-                      className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors hover:text-lumex-error-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:size-11"
+                      className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors hover:text-lumex-error-text focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none [@media(pointer:coarse)]:size-11"
                     >
                       <X className="size-4" aria-hidden="true" />
                     </button>
@@ -815,7 +1126,9 @@ export function SettingsPage() {
               </p>
             )}
           </div>
+        </SettingsGroup>
 
+        <SettingsGroup title={t('admin.settings.groups.ranges')}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <RangeField
               idPrefix="delivery-handling"
@@ -954,76 +1267,75 @@ export function SettingsPage() {
               {t('delivery.admin.rangeInvalid')}
             </p>
           )}
+        </SettingsGroup>
 
-          {regionTransitFields.length > 0 && (
+        {regionTransitFields.length > 0 && (
+          <SettingsGroup title={t('delivery.admin.regionTransitTitle')}>
             <div className="space-y-2">
-              <Label>{t('delivery.admin.regionTransitTitle')}</Label>
-              <div className="space-y-2">
-                {regionTransitFields.map((row, index) => {
-                  const regionName = regionsWatched.find(
-                    (r) => r.id === row.regionId,
-                  )?.name;
-                  return (
-                    <div
-                      key={row.id}
-                      className="grid grid-cols-1 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/40 p-3 sm:grid-cols-[1fr_auto_auto]"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Checkbox
-                          id={`region-transit-${row.id}`}
-                          checked={Boolean(
-                            watch(`delivery.regionTransit.${index}.enabled`),
-                          )}
-                          onCheckedChange={(val) =>
-                            setValue(
-                              `delivery.regionTransit.${index}.enabled`,
-                              Boolean(val),
-                              { shouldDirty: true },
-                            )
-                          }
-                        />
-                        <Label
-                          htmlFor={`region-transit-${row.id}`}
-                          className="cursor-pointer text-small"
-                        >
-                          {regionName
-                            ? getLocalized(regionName, lang)
-                            : row.regionId}
-                        </Label>
-                      </div>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={365}
-                        aria-label={`${t('delivery.admin.minLabel')} ${
-                          regionName ? getLocalized(regionName, lang) : row.regionId
-                        }`}
-                        {...register(`delivery.regionTransit.${index}.min`, {
-                          valueAsNumber: true,
-                        })}
-                        className="font-mono sm:w-24"
+              {regionTransitFields.map((row, index) => {
+                const regionName = regionsWatched.find(
+                  (r) => r.id === row.regionId,
+                )?.name;
+                return (
+                  <div
+                    key={row.id}
+                    className="grid grid-cols-2 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3 sm:grid-cols-[1fr_auto_auto]"
+                  >
+                    <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
+                      <Checkbox
+                        id={`region-transit-${row.id}`}
+                        checked={Boolean(
+                          watch(`delivery.regionTransit.${index}.enabled`),
+                        )}
+                        onCheckedChange={(val) =>
+                          setValue(
+                            `delivery.regionTransit.${index}.enabled`,
+                            Boolean(val),
+                            { shouldDirty: true },
+                          )
+                        }
                       />
-                      <Input
-                        type="number"
-                        min={0}
-                        max={365}
-                        aria-label={`${t('delivery.admin.maxLabel')} ${
-                          regionName ? getLocalized(regionName, lang) : row.regionId
-                        }`}
-                        {...register(`delivery.regionTransit.${index}.max`, {
-                          valueAsNumber: true,
-                        })}
-                        className="font-mono sm:w-24"
-                      />
+                      <Label
+                        htmlFor={`region-transit-${row.id}`}
+                        className="cursor-pointer text-small"
+                      >
+                        {regionName ? getLocalized(regionName, lang) : row.regionId}
+                      </Label>
                     </div>
-                  );
-                })}
-              </div>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={365}
+                      aria-label={`${t('delivery.admin.minLabel')} ${
+                        regionName ? getLocalized(regionName, lang) : row.regionId
+                      }`}
+                      {...register(`delivery.regionTransit.${index}.min`, {
+                        valueAsNumber: true,
+                      })}
+                      className="font-mono sm:w-24"
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      max={365}
+                      aria-label={`${t('delivery.admin.maxLabel')} ${
+                        regionName ? getLocalized(regionName, lang) : row.regionId
+                      }`}
+                      {...register(`delivery.regionTransit.${index}.max`, {
+                        valueAsNumber: true,
+                      })}
+                      className="font-mono sm:w-24"
+                    />
+                  </div>
+                );
+              })}
             </div>
-          )}
+          </SettingsGroup>
+        )}
 
+        <SettingsGroup title={t('admin.settings.groups.options')}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+            <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3">
               <Label htmlFor="delivery-allow-on-order" className="cursor-pointer">
                 {t('delivery.admin.allowOnOrder')}
               </Label>
@@ -1037,7 +1349,7 @@ export function SettingsPage() {
                 }
               />
             </div>
-            <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+            <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3">
               <Label htmlFor="delivery-split-shipments" className="cursor-pointer">
                 {t('delivery.admin.splitShipments')}
               </Label>
@@ -1052,103 +1364,173 @@ export function SettingsPage() {
               />
             </div>
           </div>
+        </SettingsGroup>
 
-          <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted/60 p-4">
-            <p className="text-small font-semibold text-ink">
-              {t('delivery.admin.previewTitle')}
-            </p>
-            <dl className="space-y-1 text-small">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-ink-muted">{t('delivery.admin.previewInStock')}</dt>
-                <dd className="font-semibold text-ink tabular-nums">
-                  {previewInStockLabel || '—'}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-ink-muted">{t('delivery.admin.previewOnOrder')}</dt>
-                <dd className="font-semibold text-ink tabular-nums">
-                  {previewOnOrderLabel || '—'}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-ink-muted">{t('delivery.method.pickup')}</dt>
-                <dd className="font-semibold text-ink tabular-nums">
-                  {previewPickupLabel || '—'}
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </CardContent>
-      </Card>
+        <div className="rounded-card border border-border-subtle bg-surface-muted/60 p-4">
+          <p className="mb-3 flex items-center gap-2 text-overline uppercase text-ink-muted">
+            <CalendarClock className="size-3.5" aria-hidden="true" />
+            {t('delivery.admin.previewTitle')}
+          </p>
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-control border border-border-subtle bg-surface p-3">
+              <dt className="text-caption text-ink-muted">
+                {t('delivery.admin.previewInStock')}
+              </dt>
+              <dd className="mt-1 text-small font-semibold text-ink tabular-nums">
+                {previewInStockLabel || '—'}
+              </dd>
+            </div>
+            <div className="rounded-control border border-border-subtle bg-surface p-3">
+              <dt className="text-caption text-ink-muted">
+                {t('delivery.admin.previewOnOrder')}
+              </dt>
+              <dd className="mt-1 text-small font-semibold text-ink tabular-nums">
+                {previewOnOrderLabel || '—'}
+              </dd>
+            </div>
+            <div className="rounded-control border border-border-subtle bg-surface p-3">
+              <dt className="text-caption text-ink-muted">
+                {t('delivery.method.pickup')}
+              </dt>
+              <dd className="mt-1 text-small font-semibold text-ink tabular-nums">
+                {previewPickupLabel || '—'}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </SettingsSection>
 
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle>
-            {t('admin.settings.sections.social')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 pt-5 md:grid-cols-3">
+      <SettingsSection
+        id="payment-methods"
+        icon={CreditCard}
+        title={t('adminExtra.paymentMethodsTitle')}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {PAYMENT_METHODS.map((pm) => {
+            const current = watch('enabledPaymentMethods') ?? [];
+            const checked = current.includes(pm.id);
+            const toggle = (nextChecked: boolean) => {
+              const set = new Set<PaymentMethod>(current);
+              if (nextChecked) set.add(pm.id);
+              else if (set.size > 1) set.delete(pm.id);
+              setValue('enabledPaymentMethods', Array.from(set), {
+                shouldDirty: true,
+              });
+            };
+            return (
+              <label
+                key={pm.id}
+                className={cn(
+                  'flex cursor-pointer items-start gap-3 rounded-control border p-3 transition-colors',
+                  checked
+                    ? 'border-emerald-600 bg-emerald-50'
+                    : 'border-border-subtle bg-surface-muted/50 hover:border-emerald-600/50',
+                )}
+              >
+                <Checkbox
+                  checked={checked}
+                  onCheckedChange={(val) => toggle(Boolean(val))}
+                />
+                <div className="min-w-0 space-y-1">
+                  <p className="text-small font-medium text-ink">
+                    {getLocalized(pm.label, lang)}
+                  </p>
+                  <p className="text-caption text-ink-muted">
+                    {getLocalized(pm.description, lang)}
+                  </p>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="pricing"
+        icon={Tags}
+        title={t('admin.settings.pricing.title')}
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FieldWrapper
-            htmlFor="social-ig"
-            label="Instagram"
+            htmlFor="settings-default-markup"
+            label={t('admin.settings.pricing.defaultMarkup')}
+            hint={t('admin.settings.pricing.defaultMarkupHint')}
             error={
-              errors.socialLinks?.instagram?.message
-                ? t(errors.socialLinks.instagram.message)
+              errors.defaultMarkupPercent?.message
+                ? t(errors.defaultMarkupPercent.message)
                 : undefined
             }
+            required
           >
-            <Input
-              id="social-ig"
-              type="url"
-              placeholder="https://instagram.com/..."
-              {...register('socialLinks.instagram')}
-            />
+            <div className="relative">
+              <Input
+                id="settings-default-markup"
+                type="number"
+                min={0}
+                max={500}
+                step="0.1"
+                {...register('defaultMarkupPercent', { valueAsNumber: true })}
+                className="pr-8 font-mono"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                %
+              </span>
+            </div>
           </FieldWrapper>
-          <FieldWrapper
-            htmlFor="social-fb"
-            label="Facebook"
-            error={
-              errors.socialLinks?.facebook?.message
-                ? t(errors.socialLinks.facebook.message)
-                : undefined
-            }
-          >
-            <Input
-              id="social-fb"
-              type="url"
-              placeholder="https://facebook.com/..."
-              {...register('socialLinks.facebook')}
-            />
-          </FieldWrapper>
-          <FieldWrapper
-            htmlFor="social-tg"
-            label="Telegram"
-            error={
-              errors.socialLinks?.telegram?.message
-                ? t(errors.socialLinks.telegram.message)
-                : undefined
-            }
-          >
-            <Input
-              id="social-tg"
-              type="url"
-              placeholder="https://t.me/..."
-              {...register('socialLinks.telegram')}
-            />
-          </FieldWrapper>
-        </CardContent>
-      </Card>
 
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle>
-            {t('comm.settings.title')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5 pt-5">
-          {/* Messenger channels */}
+          <FieldWrapper
+            htmlFor="settings-vat-rate"
+            label={t('adminExtra.vatRateLabel')}
+          >
+            <div className="relative">
+              <Input
+                id="settings-vat-rate"
+                type="number"
+                min={0}
+                max={50}
+                step="0.5"
+                {...register('vatRate', {
+                  setValueAs: (v) =>
+                    v === '' || v === null || Number.isNaN(Number(v))
+                      ? undefined
+                      : Number(v),
+                })}
+                className="pr-8 font-mono"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                %
+              </span>
+            </div>
+          </FieldWrapper>
+
+          <FieldWrapper
+            htmlFor="settings-low-stock"
+            label={t('adminExtra.defaultLowStockThresholdLabel')}
+          >
+            <Input
+              id="settings-low-stock"
+              type="number"
+              min={0}
+              max={100}
+              {...register('defaultLowStockThreshold', {
+                setValueAs: (v) =>
+                  v === '' || v === null || Number.isNaN(Number(v))
+                    ? undefined
+                    : Number(v),
+              })}
+              className="font-mono"
+            />
+          </FieldWrapper>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="communication"
+        icon={MessagesSquare}
+        title={t('comm.settings.title')}
+      >
+        <SettingsGroup title={t('admin.settings.groups.channels')}>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {/* Telegram */}
             <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="comm-tg-enabled" className="font-semibold text-ink">
@@ -1178,7 +1560,6 @@ export function SettingsPage() {
               </FieldWrapper>
             </div>
 
-            {/* Viber */}
             <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="comm-viber-enabled" className="font-semibold text-ink">
@@ -1209,7 +1590,6 @@ export function SettingsPage() {
               </FieldWrapper>
             </div>
 
-            {/* WhatsApp */}
             <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="comm-wa-enabled" className="font-semibold text-ink">
@@ -1240,7 +1620,9 @@ export function SettingsPage() {
               </FieldWrapper>
             </div>
           </div>
+        </SettingsGroup>
 
+        <SettingsGroup title={t('admin.settings.groups.options')}>
           <BilingualInput
             idPrefix="comm-greeting"
             labelHy={t('comm.settings.greetingHy')}
@@ -1248,9 +1630,10 @@ export function SettingsPage() {
             registerHy={register('communication.defaultGreeting.hy')}
             registerRu={register('communication.defaultGreeting.ru')}
           />
+        </SettingsGroup>
 
-          {/* Working hours */}
-          <div className="grid grid-cols-1 gap-4 border-t border-border-subtle pt-4 sm:grid-cols-3">
+        <SettingsGroup title={t('admin.settings.groups.schedule')}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <FieldWrapper
               htmlFor="comm-hours-start"
               label={t('comm.settings.hoursStart')}
@@ -1331,241 +1714,8 @@ export function SettingsPage() {
               })}
             </div>
           </div>
-        </CardContent>
-      </Card>
-
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle>
-            {t('adminExtra.shippingMethodsTitle')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 pt-5">
-          {shippingMethodFields.map((smField, idx) => {
-            const meta = SHIPPING_METHODS.find((m) => m.id === smField.id);
-            const enabled = Boolean(watch(`shippingMethods.${idx}.enabled`));
-            return (
-              <div
-                key={smField.id}
-                className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-small font-semibold text-ink">
-                    {meta ? getLocalized(meta.label, lang) : smField.id}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <Label
-                      htmlFor={`sm-enabled-${smField.id}`}
-                      className="text-caption text-ink-muted"
-                    >
-                      {t('adminExtra.shippingMethodEnabled')}
-                    </Label>
-                    <Switch
-                      id={`sm-enabled-${smField.id}`}
-                      checked={enabled}
-                      onCheckedChange={(val) =>
-                        setValue(`shippingMethods.${idx}.enabled`, Boolean(val), {
-                          shouldDirty: true,
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                  <div className="space-y-1">
-                    <Label htmlFor={`sm-${smField.id}-cost`} className="text-caption">
-                      {t('admin.settings.fields.shippingCost')}
-                    </Label>
-                    <Input
-                      id={`sm-${smField.id}-cost`}
-                      type="number"
-                      min={0}
-                      {...register(`shippingMethods.${idx}.cost`, {
-                        valueAsNumber: true,
-                      })}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`sm-${smField.id}-free-above`} className="text-caption">
-                      {t('admin.settings.fields.freeAbove')}
-                    </Label>
-                    <Input
-                      id={`sm-${smField.id}-free-above`}
-                      type="number"
-                      min={1}
-                      {...register(`shippingMethods.${idx}.freeAbove`, {
-                        setValueAs: (v) =>
-                          v === '' || v === null || Number.isNaN(Number(v))
-                            ? undefined
-                            : Number(v),
-                      })}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`sm-${smField.id}-eta-hy`} className="text-caption">
-                      {t('adminExtra.shippingEtaHy')}
-                    </Label>
-                    <Input id={`sm-${smField.id}-eta-hy`} {...register(`shippingMethods.${idx}.eta.hy`)} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`sm-${smField.id}-eta-ru`} className="text-caption">
-                      {t('adminExtra.shippingEtaRu')}
-                    </Label>
-                    <Input id={`sm-${smField.id}-eta-ru`} {...register(`shippingMethods.${idx}.eta.ru`)} />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
-
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle>
-            {t('adminExtra.paymentMethodsTitle')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-3">
-          {PAYMENT_METHODS.map((pm) => {
-            const current = watch('enabledPaymentMethods') ?? [];
-            const checked = current.includes(pm.id);
-            const toggle = (nextChecked: boolean) => {
-              const set = new Set<PaymentMethod>(current);
-              if (nextChecked) set.add(pm.id);
-              else if (set.size > 1) set.delete(pm.id);
-              setValue('enabledPaymentMethods', Array.from(set), {
-                shouldDirty: true,
-              });
-            };
-            return (
-              <label
-                key={pm.id}
-                className="flex cursor-pointer items-start gap-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3 transition-colors hover:border-emerald-600/50"
-              >
-                <Checkbox
-                  checked={checked}
-                  onCheckedChange={(val) => toggle(Boolean(val))}
-                />
-                <div className="min-w-0 space-y-1">
-                  <p className="text-small font-medium text-ink">
-                    {getLocalized(pm.label, lang)}
-                  </p>
-                  <p className="text-caption text-ink-muted">
-                    {getLocalized(pm.description, lang)}
-                  </p>
-                </div>
-              </label>
-            );
-          })}
-        </CardContent>
-      </Card>
-
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="border-b border-border-subtle pb-4">
-          <CardTitle>
-            {t('admin.settings.pricing.title')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 pt-5 sm:grid-cols-2 lg:grid-cols-4">
-          <FieldWrapper
-            htmlFor="settings-default-markup"
-            label={t('admin.settings.pricing.defaultMarkup')}
-            hint={t('admin.settings.pricing.defaultMarkupHint')}
-            error={
-              errors.defaultMarkupPercent?.message
-                ? t(errors.defaultMarkupPercent.message)
-                : undefined
-            }
-            required
-          >
-            <div className="relative">
-              <Input
-                id="settings-default-markup"
-                type="number"
-                min={0}
-                max={500}
-                step="0.1"
-                {...register('defaultMarkupPercent', { valueAsNumber: true })}
-                className="pr-8 font-mono"
-              />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                %
-              </span>
-            </div>
-          </FieldWrapper>
-
-          <FieldWrapper
-            htmlFor="settings-free-shipping"
-            label={t('adminExtra.freeShippingThresholdLabel')}
-          >
-            <div className="relative">
-              <Input
-                id="settings-free-shipping"
-                type="number"
-                min={0}
-                step="100"
-                {...register('freeShippingThreshold', {
-                  setValueAs: (v) =>
-                    v === '' || v === null || Number.isNaN(Number(v))
-                      ? undefined
-                      : Number(v),
-                })}
-                className="pr-8 font-mono"
-              />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                ֏
-              </span>
-            </div>
-          </FieldWrapper>
-
-          <FieldWrapper
-            htmlFor="settings-low-stock"
-            label={t('adminExtra.defaultLowStockThresholdLabel')}
-          >
-            <Input
-              id="settings-low-stock"
-              type="number"
-              min={0}
-              max={100}
-              {...register('defaultLowStockThreshold', {
-                setValueAs: (v) =>
-                  v === '' || v === null || Number.isNaN(Number(v))
-                    ? undefined
-                    : Number(v),
-              })}
-              className="font-mono"
-            />
-          </FieldWrapper>
-
-          <FieldWrapper
-            htmlFor="settings-vat-rate"
-            label={t('adminExtra.vatRateLabel')}
-          >
-            <div className="relative">
-              <Input
-                id="settings-vat-rate"
-                type="number"
-                min={0}
-                max={50}
-                step="0.5"
-                {...register('vatRate', {
-                  setValueAs: (v) =>
-                    v === '' || v === null || Number.isNaN(Number(v))
-                      ? undefined
-                      : Number(v),
-                })}
-                className="pr-8 font-mono"
-              />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                %
-              </span>
-            </div>
-          </FieldWrapper>
-        </CardContent>
-      </Card>
+        </SettingsGroup>
+      </SettingsSection>
 
       <StickySaveBar
         dirty={isDirty}

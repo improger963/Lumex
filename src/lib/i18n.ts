@@ -1106,6 +1106,14 @@ export const resources = {
             shipping: 'Առաքման մարզեր և սակագներ',
             social: 'Սոցիալական ցանցեր',
           },
+          groups: {
+            brand: 'Անվանում և կարգախոս',
+            contact: 'Կոնտակտային տվյալներ',
+            channels: 'Հաղորդակցման ալիքներ',
+            schedule: 'Աշխատանքային ժամեր',
+            ranges: 'Ժամկետներ (օրերով)',
+            options: 'Ընդհանուր ընտրանքներ',
+          },
           fields: {
             storeNameHy: 'Խանութի անուն (HY)',
             storeNameRu: 'Խանութի անուն (RU)',
@@ -3213,6 +3221,14 @@ export const resources = {
             storeInfo: 'Данные магазина',
             shipping: 'Регионы и тарифы доставки',
             social: 'Социальные сети',
+          },
+          groups: {
+            brand: 'Название и слоган',
+            contact: 'Контактные данные',
+            channels: 'Каналы связи',
+            schedule: 'Рабочие часы',
+            ranges: 'Сроки (в днях)',
+            options: 'Общие параметры',
           },
           fields: {
             storeNameHy: 'Название магазина (HY)',

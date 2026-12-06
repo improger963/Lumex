@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, ArrowLeft, Printer } from 'lucide-react';
 import { StatusPill, getPaymentStatusTone } from '../../components/admin/StatusPill';
@@ -11,10 +11,11 @@ import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
 import { PAYMENT_METHODS, PAYMENT_STATUSES, REGIONS, SHIPPING_METHODS } from '../../lib/constants';
 import { computeIncludedVat } from '../../lib/pricing';
+import { queryKeys } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
-import type { Locale, Order } from '../../services/types';
+import type { Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
@@ -29,10 +30,34 @@ export function InvoicePage() {
 
   const routeState = location.state as { phone?: string } | null;
   const phone = routeState?.phone ?? searchParams.get('phone') ?? undefined;
+  const isStaff = Boolean(user && (user.role === 'admin' || user.role === 'manager'));
 
-  const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const orderQuery = useQuery({
+    queryKey: phone
+      ? queryKeys.trackOrder(orderId, phone)
+      : isStaff
+        ? queryKeys.admin.order(orderId)
+        : queryKeys.myOrder(user?.id, orderId),
+    queryFn: async () => {
+      if (phone) {
+        return api.getOrder(orderId, phone);
+      }
+      if (isStaff) {
+        try {
+          return await api.adminGetOrder(orderId);
+        } catch {
+          return api.getMyOrder(orderId);
+        }
+      }
+      return api.getMyOrder(orderId);
+    },
+    enabled: Boolean(orderId && (phone || user)),
+    retry: false,
+  });
+
+  const order = orderQuery.data ?? null;
+  const loading = orderQuery.isLoading;
+  const error = !orderId || (!phone && !user) || orderQuery.isError;
 
   // Frozen at placement, so later setting changes never rewrite this invoice.
   const promisedLabel = usePromisedLabel(
@@ -46,55 +71,11 @@ export function InvoicePage() {
   );
 
   usePageSeo({
-    title: orderId ? `${t('checkoutExtra.invoiceTitle')} — ${orderId}` : 'LUMEX',
+    title: orderId ? `${t('checkoutExtra.invoiceTitle')} — ${orderId}` : getLocalized(settings?.storeName ?? 'LUMEX', lang),
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',
   });
-
-  useEffect(() => {
-    if (!orderId) {
-      setLoading(false);
-      setError(true);
-      return;
-    }
-
-    let mounted = true;
-    setLoading(true);
-    setError(false);
-
-    const loadOrder = async () => {
-      if (phone) {
-        return api.getOrder(orderId, phone);
-      }
-      if (user && (user.role === 'admin' || user.role === 'manager')) {
-        try {
-          return await api.adminGetOrder(orderId);
-        } catch {
-          return api.getMyOrder(orderId);
-        }
-      }
-      if (user) {
-        return api.getMyOrder(orderId);
-      }
-      throw new Error('Unauthorized');
-    };
-
-    loadOrder()
-      .then((res) => {
-        if (mounted) setOrder(res);
-      })
-      .catch(() => {
-        if (mounted) setError(true);
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [orderId, phone, user]);
 
   if (loading) {
     return (

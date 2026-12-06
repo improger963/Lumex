@@ -69,6 +69,7 @@ import {
   computeSellingPrice,
   roundTo10,
 } from '../../lib/pricing';
+import { canViewCostPrice } from '../../lib/permissions';
 import { cn, formatAmd, getLocalized, slugify } from '../../lib/utils';
 import {
   productFormSchema,
@@ -81,6 +82,7 @@ import {
   type ProductDiscount,
   type ProductPayload,
 } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
 function isoToLocalInput(iso?: string): string {
@@ -143,6 +145,8 @@ export function ProductFormPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const role = useAuthStore((s) => s.role);
+  const canSeeCost = canViewCostPrice(role);
   const discountSectionRef = useRef<HTMLDivElement | null>(null);
   const discountScrolledRef = useRef(false);
 
@@ -171,7 +175,9 @@ export function ProductFormPage() {
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
-    defaultValues: EMPTY_DEFAULTS,
+    defaultValues: canSeeCost
+      ? EMPTY_DEFAULTS
+      : { ...EMPTY_DEFAULTS, cost: 1, markupPercent: 0 },
   });
 
   const {
@@ -224,8 +230,8 @@ export function ProductFormPage() {
         slug: p.slug,
         name: p.name,
         description: p.description,
-        cost: p.cost,
-        markupPercent: p.markupPercent,
+        cost: canSeeCost ? p.cost : 1,
+        markupPercent: canSeeCost ? p.markupPercent : 0,
         originalPrice: baseOriginal,
         discountType: p.discount ? p.discount.type : 'none',
         discountValue: p.discount?.value,
@@ -524,8 +530,7 @@ export function ProductFormPage() {
       slug: values.slug,
       name: values.name,
       description: values.description,
-      cost: values.cost,
-      markupPercent: values.markupPercent,
+      ...(canSeeCost ? { cost: values.cost, markupPercent: values.markupPercent } : {}),
       originalPrice: values.originalPrice,
       discount: discountPayload,
       categoryId: values.categoryId,
@@ -1143,123 +1148,127 @@ export function ProductFormPage() {
                     {t('admin.products.pricing.title')}
                   </p>
 
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Label
-                        htmlFor="product-cost"
-                        className="text-small font-medium text-ink"
-                      >
-                        {t('admin.products.pricing.cost')}
-                        <span className="ml-1 text-status-danger">*</span>
-                      </Label>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <span
-                              tabIndex={0}
-                              className="inline-flex cursor-help items-center rounded-full text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-                              aria-label={t('admin.products.pricing.costHint')}
-                            />
-                          }
-                        >
-                          <Lock className="size-3.5" aria-hidden="true" />
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t('admin.products.pricing.costHint')}
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                    <div className="relative">
-                      <Input
-                        id="product-cost"
-                        type="number"
-                        min={1}
-                        step="1"
-                        {...register('cost', {
-                          valueAsNumber: true,
-                          onChange: (e) => {
-                            const nextCost = Number(e.target.value);
-                            if (
-                              Number.isFinite(nextCost) &&
-                              nextCost > 0 &&
-                              hasValidMarkup
-                            ) {
-                              const nextOrig = computeSellingPrice(
-                                nextCost,
-                                watchedMarkup,
-                              );
-                              if (nextOrig > 0) {
-                                setValue('originalPrice', nextOrig, {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                });
+                  {canSeeCost && (
+                    <>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Label
+                            htmlFor="product-cost"
+                            className="text-small font-medium text-ink"
+                          >
+                            {t('admin.products.pricing.cost')}
+                            <span className="ml-1 text-status-danger">*</span>
+                          </Label>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <span
+                                  tabIndex={0}
+                                  className="inline-flex cursor-help items-center rounded-full text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                  aria-label={t('admin.products.pricing.costHint')}
+                                />
                               }
-                            }
-                          },
-                        })}
-                        className="pr-8 font-mono"
-                        aria-invalid={Boolean(errors.cost)}
-                      />
-                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                        ֏
-                      </span>
-                    </div>
-                    {errors.cost?.message && (
-                      <p className="text-small text-status-danger" role="alert">
-                        {t(errors.cost.message)}
-                      </p>
-                    )}
-                  </div>
+                            >
+                              <Lock className="size-3.5" aria-hidden="true" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t('admin.products.pricing.costHint')}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                        <div className="relative">
+                          <Input
+                            id="product-cost"
+                            type="number"
+                            min={1}
+                            step="1"
+                            {...register('cost', {
+                              valueAsNumber: true,
+                              onChange: (e) => {
+                                const nextCost = Number(e.target.value);
+                                if (
+                                  Number.isFinite(nextCost) &&
+                                  nextCost > 0 &&
+                                  hasValidMarkup
+                                ) {
+                                  const nextOrig = computeSellingPrice(
+                                    nextCost,
+                                    watchedMarkup,
+                                  );
+                                  if (nextOrig > 0) {
+                                    setValue('originalPrice', nextOrig, {
+                                      shouldDirty: true,
+                                      shouldValidate: true,
+                                    });
+                                  }
+                                }
+                              },
+                            })}
+                            className="pr-8 font-mono"
+                            aria-invalid={Boolean(errors.cost)}
+                          />
+                          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                            ֏
+                          </span>
+                        </div>
+                        {errors.cost?.message && (
+                          <p className="text-small text-status-danger" role="alert">
+                            {t(errors.cost.message)}
+                          </p>
+                        )}
+                      </div>
 
-                  <FieldWrapper
-                    htmlFor="product-markup"
-                    label={t('admin.products.pricing.markup')}
-                    hint={t('admin.products.pricing.markupHint')}
-                    error={
-                      errors.markupPercent?.message
-                        ? t(errors.markupPercent.message)
-                        : undefined
-                    }
-                    required
-                  >
-                    <div className="relative">
-                      <Input
-                        id="product-markup"
-                        type="number"
-                        min={0}
-                        max={500}
-                        step="0.1"
-                        {...register('markupPercent', {
-                          valueAsNumber: true,
-                          onChange: (e) => {
-                            const nextMarkup = Number(e.target.value);
-                            if (
-                              hasValidCost &&
-                              Number.isFinite(nextMarkup) &&
-                              nextMarkup >= 0 &&
-                              nextMarkup <= 500
-                            ) {
-                              const nextOrig = computeSellingPrice(
-                                watchedCost,
-                                nextMarkup,
-                              );
-                              if (nextOrig > 0) {
-                                setValue('originalPrice', nextOrig, {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                });
-                              }
-                            }
-                          },
-                        })}
-                        className="pr-8 font-mono"
-                        aria-invalid={Boolean(errors.markupPercent)}
-                      />
-                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
-                        %
-                      </span>
-                    </div>
-                  </FieldWrapper>
+                      <FieldWrapper
+                        htmlFor="product-markup"
+                        label={t('admin.products.pricing.markup')}
+                        hint={t('admin.products.pricing.markupHint')}
+                        error={
+                          errors.markupPercent?.message
+                            ? t(errors.markupPercent.message)
+                            : undefined
+                        }
+                        required
+                      >
+                        <div className="relative">
+                          <Input
+                            id="product-markup"
+                            type="number"
+                            min={0}
+                            max={500}
+                            step="0.1"
+                            {...register('markupPercent', {
+                              valueAsNumber: true,
+                              onChange: (e) => {
+                                const nextMarkup = Number(e.target.value);
+                                if (
+                                  hasValidCost &&
+                                  Number.isFinite(nextMarkup) &&
+                                  nextMarkup >= 0 &&
+                                  nextMarkup <= 500
+                                ) {
+                                  const nextOrig = computeSellingPrice(
+                                    watchedCost,
+                                    nextMarkup,
+                                  );
+                                  if (nextOrig > 0) {
+                                    setValue('originalPrice', nextOrig, {
+                                      shouldDirty: true,
+                                      shouldValidate: true,
+                                    });
+                                  }
+                                }
+                              },
+                            })}
+                            className="pr-8 font-mono"
+                            aria-invalid={Boolean(errors.markupPercent)}
+                          />
+                          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+                            %
+                          </span>
+                        </div>
+                      </FieldWrapper>
+                    </>
+                  )}
 
                   <FieldWrapper
                     htmlFor="product-original-price"
@@ -1280,6 +1289,7 @@ export function ProductFormPage() {
                         {...register('originalPrice', {
                           valueAsNumber: true,
                           onChange: (e) => {
+                            if (!canSeeCost) return;
                             const nextOrig = Number(e.target.value);
                             if (!Number.isFinite(nextOrig) || nextOrig <= 0) return;
                             if (hasValidCost) {
@@ -1318,59 +1328,61 @@ export function ProductFormPage() {
                     </div>
                   </FieldWrapper>
 
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !reverseOpen;
-                        setReverseOpen(next);
-                        if (next && !hasValidCost) {
-                          setReverseCostHint(true);
-                        }
-                      }}
-                      className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 text-caption font-semibold text-emerald-800 transition-colors hover:underline"
-                    >
-                      <Calculator className="size-4" aria-hidden="true" />
-                      <span>{t('admin.products.pricing.reverseMode')}</span>
-                    </button>
+                  {canSeeCost && (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !reverseOpen;
+                          setReverseOpen(next);
+                          if (next && !hasValidCost) {
+                            setReverseCostHint(true);
+                          }
+                        }}
+                        className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 text-caption font-semibold text-emerald-800 transition-colors hover:underline"
+                      >
+                        <Calculator className="size-4" aria-hidden="true" />
+                        <span>{t('admin.products.pricing.reverseMode')}</span>
+                      </button>
 
-                    {reverseOpen && (
-                      <div className="space-y-2 rounded-control border border-border-subtle bg-surface p-3">
-                        <Label
-                          htmlFor="product-reverse-price"
-                          className="text-caption font-medium text-ink"
-                        >
-                          {t('admin.products.pricing.reversePrice')}
-                        </Label>
-                        <div className="relative">
-                          <Input
-                            id="product-reverse-price"
-                            type="number"
-                            min={1}
-                            step="10"
-                            value={reversePriceInput}
-                            onChange={(e) => setReversePriceInput(e.target.value)}
-                            onBlur={applyReversePrice}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                applyReversePrice();
-                              }
-                            }}
-                            className="pr-8 font-sans tabular-nums"
-                          />
-                          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans text-small text-ink-muted">
-                            ֏
-                          </span>
+                      {reverseOpen && (
+                        <div className="space-y-2 rounded-control border border-border-subtle bg-surface p-3">
+                          <Label
+                            htmlFor="product-reverse-price"
+                            className="text-caption font-medium text-ink"
+                          >
+                            {t('admin.products.pricing.reversePrice')}
+                          </Label>
+                          <div className="relative">
+                            <Input
+                              id="product-reverse-price"
+                              type="number"
+                              min={1}
+                              step="10"
+                              value={reversePriceInput}
+                              onChange={(e) => setReversePriceInput(e.target.value)}
+                              onBlur={applyReversePrice}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  applyReversePrice();
+                                }
+                              }}
+                              className="pr-8 font-sans tabular-nums"
+                            />
+                            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans text-small text-ink-muted">
+                              ֏
+                            </span>
+                          </div>
+                          {(reverseCostHint || !hasValidCost) && (
+                            <p className="text-caption text-status-warning" role="status">
+                              {t('admin.products.pricing.costFirst')}
+                            </p>
+                          )}
                         </div>
-                        {(reverseCostHint || !hasValidCost) && (
-                          <p className="text-caption text-status-warning" role="status">
-                            {t('admin.products.pricing.costFirst')}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
+                  )}
 
                   <div
                     ref={discountSectionRef}
@@ -1537,25 +1549,27 @@ export function ProductFormPage() {
                       )}
                     </div>
 
-                    <p className="text-caption text-ink-muted">
-                      <span>{t('admin.products.pricing.profit')}: </span>
-                      {liveFinalPrice > 0 && hasValidCost ? (
-                        <span
-                          data-testid="computed-profit"
-                          className={cn(
-                            'font-sans font-semibold tabular-nums',
-                            liveMargin.margin >= 0
-                              ? 'text-lumex-success-text'
-                              : 'text-status-danger',
-                          )}
-                        >
-                          {liveMargin.margin >= 0 ? '+' : ''}
-                          {formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
-                        </span>
-                      ) : (
-                        <span className="font-sans">—</span>
-                      )}
-                    </p>
+                    {canSeeCost && (
+                      <p className="text-caption text-ink-muted">
+                        <span>{t('admin.products.pricing.profit')}: </span>
+                        {liveFinalPrice > 0 && hasValidCost ? (
+                          <span
+                            data-testid="computed-profit"
+                            className={cn(
+                              'font-sans font-semibold tabular-nums',
+                              liveMargin.margin >= 0
+                                ? 'text-lumex-success-text'
+                                : 'text-status-danger',
+                            )}
+                          >
+                            {liveMargin.margin >= 0 ? '+' : ''}
+                            {formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
+                          </span>
+                        ) : (
+                          <span className="font-sans">—</span>
+                        )}
+                      </p>
+                    )}
                   </div>
                 </div>
 

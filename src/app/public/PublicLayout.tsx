@@ -13,7 +13,14 @@ import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
 import { CartDrawer } from '../../components/cart/CartDrawer';
 import { Button } from '../../components/ui/button';
 import { useCommunicationSync } from '../../hooks/useCommunication';
-import { useSeoDefaults, useConsent, useContentTranslator } from '../../hooks/useContent';
+import {
+  useSeoDefaults,
+  useConsent,
+  useContentTranslator,
+  useMediaUrl,
+  useSiteBrand,
+  useSiteInfo,
+} from '../../hooks/useContent';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { resolveLocalized } from '../../lib/richText';
 import { truncateSeoText } from '../../lib/seo';
@@ -24,12 +31,24 @@ import { useUiStore } from '../../store/uiStore';
 
 const COOKIE_CONSENT_KEY = 'lumex_cookie_consent';
 
+function setHeadMeta(attr: 'name' | 'property', key: string, value: string) {
+  let meta = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.setAttribute(attr, key);
+    document.head.appendChild(meta);
+  }
+  meta.content = value;
+}
+
 export function PublicLayout() {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { consent } = useConsent();
+  const { siteInfo } = useSiteInfo();
+  const { brandName } = useSiteBrand();
   const tr = useContentTranslator();
   const isHome = location.pathname === '/';
   const isAuthPage =
@@ -39,29 +58,50 @@ export function PublicLayout() {
 
   useCommunicationSync();
 
-  // Apply CMS SEO overrides for the current path. The route's own `usePageSeo`
-  // effect runs first (child effects fire before parent effects), so an override
-  // is a deliberate editor decision that wins over the page default.
+  // Apply CMS SEO overrides and brand/media metadata for the current path.
   const { seo: seoDefaults } = useSeoDefaults();
+  const defaultOgImageUrl = useMediaUrl(
+    seoDefaults?.ogImageMediaId || siteInfo?.ogImageMediaId,
+  );
+  const faviconUrl = useMediaUrl(siteInfo?.faviconMediaId);
+
   useEffect(() => {
+    setHeadMeta('property', 'og:site_name', brandName);
+
+    if (faviconUrl) {
+      let icon = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (!icon) {
+        icon = document.createElement('link');
+        icon.rel = 'icon';
+        document.head.appendChild(icon);
+      }
+      icon.href = faviconUrl;
+    }
+
+    if (defaultOgImageUrl && !location.pathname.startsWith('/product/')) {
+      setHeadMeta('property', 'og:image', defaultOgImageUrl);
+      setHeadMeta('name', 'twitter:image', defaultOgImageUrl);
+    }
+
     const override = seoDefaults?.overrides.find(
       (item) => item.path === location.pathname,
     );
     if (!override) return;
     const title = resolveLocalized(override.title, lang);
     const description = resolveLocalized(override.description, lang);
-    if (title) document.title = truncateSeoText(title, 60);
-    if (!description) return;
-    let meta = document.head.querySelector<HTMLMetaElement>(
-      'meta[name="description"]',
-    );
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.setAttribute('name', 'description');
-      document.head.appendChild(meta);
+    if (title) {
+      const safeTitle = truncateSeoText(title, 60);
+      document.title = safeTitle;
+      setHeadMeta('property', 'og:title', safeTitle);
+      setHeadMeta('name', 'twitter:title', safeTitle);
     }
-    meta.content = truncateSeoText(description, 155);
-  }, [seoDefaults, location.pathname, lang]);
+    if (description) {
+      const safeDesc = truncateSeoText(description, 155);
+      setHeadMeta('name', 'description', safeDesc);
+      setHeadMeta('property', 'og:description', safeDesc);
+      setHeadMeta('name', 'twitter:description', safeDesc);
+    }
+  }, [seoDefaults, brandName, defaultOgImageUrl, faviconUrl, location.pathname, lang]);
 
   useRealtimeEvent('notification.new', (event) => {
     const notif = event.payload.notification;

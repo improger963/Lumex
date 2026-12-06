@@ -522,10 +522,15 @@ export class RealtimeClient {
       this.burstCollapsed = true;
     }
 
+    if ('changedFields' in event && event.changedFields?.includes('backupRestored')) {
+      this.queuedDomains.add('backupRestored');
+    }
+
     switch (event.type) {
       case 'product.changed':
         this.queuedDomains.add('productChanged');
         if (
+          'changedFields' in event &&
           event.changedFields?.some((field) => DELIVERY_PRODUCT_FIELDS.has(field))
         ) {
           this.queuedDomains.add('deliveryChanged');
@@ -581,7 +586,11 @@ export class RealtimeClient {
         break;
       case 'review.changed':
         this.queuedDomains.add('reviewChanged');
-        if (event.hint?.productId === 'callback') {
+        if (
+          event.hint?.productId === 'callback' ||
+          event.changedFields?.includes('callback') ||
+          event.changedFields?.includes('newsletter')
+        ) {
           this.queuedDomains.add('moderationChanged');
         }
         break;

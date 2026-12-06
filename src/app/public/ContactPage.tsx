@@ -7,11 +7,19 @@ import { toast } from 'sonner';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { PageTransition } from '../../components/common/PageTransition';
+import { RichText } from '../../components/common/RichText';
 import { MessengerLinks } from '../../components/communication/MessengerLinks';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
+import {
+  useCmsPageOverride,
+  useContentTranslator,
+  useMediaMap,
+  useSiteBrand,
+  useSiteInfo,
+} from '../../hooks/useContent';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../../lib/seo';
 import { formatPhone, getLocalized } from '../../lib/utils';
@@ -26,19 +34,29 @@ export function ContactPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
   const { data: settings } = useStoreSettings();
+  const { siteInfo } = useSiteInfo();
+  const { brandName, formatTitle } = useSiteBrand();
+  const tr = useContentTranslator();
+  const mediaMap = useMediaMap();
+  const cms = useCmsPageOverride('contact');
   const [submitted, setSubmitted] = useState(false);
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
   const canonical = `${origin}/contact`;
+  const pageTitle = cms?.title || t('pages.contactTitle');
+  const pageDescription = tr(siteInfo?.description, t('brand.about'));
 
   usePageSeo({
-    title: `${t('pages.contactTitle')} — LUMEX`,
-    description: t('pages.homeSeoDesc'),
+    title: cms
+      ? tr(cms.page.seo?.title, '') || formatTitle(pageTitle)
+      : formatTitle(pageTitle),
+    description: tr(cms?.page.seo?.description, t('pages.homeSeoDesc')),
     canonical,
+    siteName: brandName,
     jsonLd: buildBreadcrumbJsonLd([
       { name: t('common.breadcrumbHome'), url: `${origin}/` },
-      { name: t('pages.contactTitle'), url: canonical },
+      { name: pageTitle, url: canonical },
     ]),
   });
 
@@ -78,19 +96,30 @@ export function ContactPage() {
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
-          { label: t('pages.contactTitle') },
+          { label: pageTitle },
         ]}
       />
 
       <div className="space-y-3 border-b border-border-subtle pb-6">
         <p className="text-overline uppercase text-emerald-800">
-          LUMEX
+          {brandName}
         </p>
         <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
-          {t('pages.contactTitle')}
+          {pageTitle}
         </h1>
-        <p className="max-w-2xl text-lead text-ink-muted">{t('brand.about')}</p>
+        <p className="max-w-2xl text-lead text-ink-muted">{pageDescription}</p>
       </div>
+
+      {cms && cms.nodes.length > 0 && (
+        <div className="max-w-3xl">
+          <RichText
+            nodes={cms.nodes}
+            lang={cms.lang}
+            resolveMedia={(id) => mediaMap[id] ?? null}
+            className="space-y-3"
+          />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
         <Card>

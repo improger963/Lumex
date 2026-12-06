@@ -1,11 +1,11 @@
 import {
   computeDiscountedPrice,
-  computeMargin,
   computeSellingPrice,
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
 import { getOrCreateVisitorId, sanitizePlainText } from '../lib/notifications';
+import { canViewCostPrice } from '../lib/permissions';
 import { buildSearchSuggestions } from '../lib/search';
 import { getCategoryStudioImage } from '../lib/studioImages';
 import { useAuthStore } from '../store/authStore';
@@ -745,8 +745,8 @@ export async function adminAdjustStock(params: {
   });
 
   await processBackInStockRestock(db, updated, product.stock, nextStock, user);
-
-  return toAdminProduct(updated);
+  const promoRules = await db.getAll('promoRules');
+  return toAdminProduct(updated, Date.now(), promoRules, canViewCostPrice(user.role));
 }
 
 export async function adminGetStockMovements(
@@ -786,7 +786,8 @@ export async function adminUpdateLowStockThreshold(
     entityId: productId,
     summary: `${product.sku} lowStockThreshold -> ${updated.lowStockThreshold}`,
   });
-  return toAdminProduct(updated);
+  const promoRules = await db.getAll('promoRules');
+  return toAdminProduct(updated, Date.now(), promoRules, canViewCostPrice(user.role));
 }
 
 // ---------------- PROMO RULES (CATEGORY & BRAND DISCOUNTS) ----------------
@@ -910,7 +911,8 @@ export async function adminDuplicateProduct(id: string): Promise<AdminProduct> {
     entityId: copy.id,
     summary: `Duplicated ${source.sku} -> ${copy.sku}`,
   });
-  return toAdminProduct(copy);
+  const promoRules = await db.getAll('promoRules');
+  return toAdminProduct(copy, Date.now(), promoRules, canViewCostPrice(user.role));
 }
 
 export async function adminBulkUpdateProducts(
@@ -930,6 +932,8 @@ export async function adminBulkUpdateProducts(
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const promoRules = await db.getAll('promoRules');
+  const canSeeCost = canViewCostPrice(user.role);
   const tx = db.transaction(['products', 'stockMovements'], 'readwrite');
   const prodStore = tx.objectStore('products');
   const movStore = tx.objectStore('stockMovements');
@@ -1005,7 +1009,7 @@ export async function adminBulkUpdateProducts(
       );
     }
     restockTransitions.push({ prev: prod, next });
-    updated.push(toAdminProduct(next, nowMs));
+    updated.push(toAdminProduct(next, nowMs, promoRules, canSeeCost));
   }
   await tx.done;
 
@@ -1030,8 +1034,14 @@ export async function adminImportProductsCsv(
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
-  const allProducts = await db.getAll('products');
-  const metaNext = await db.get('meta', 'nextInternalCode');
+  const canSeeCost = canViewCostPrice(user.role);
+  const [allProducts, metaNext, settings, promoRules] = await Promise.all([
+    db.getAll('products'),
+    db.get('meta', 'nextInternalCode'),
+    db.get('settings', 'default'),
+    db.getAll('promoRules'),
+  ]);
+  const defaultMarkup = settings?.defaultMarkupPercent ?? 50;
   let nextCode = Math.max(
     typeof metaNext?.value === 'number' ? metaNext.value : 1000,
     allProducts.reduce((m, p) => (p.internalCode > m ? p.internalCode : m), 999) +
@@ -1042,6 +1052,7 @@ export async function adminImportProductsCsv(
   const created: AdminProduct[] = [];
   const createdRaw: Product[] = [];
   const usedSlugs = new Set(allProducts.map((p) => p.slug));
+  const nowMs = Date.now();
 
   for (const row of rows) {
     const baseSlug = row.slug.trim().toLowerCase();
@@ -1050,8 +1061,16 @@ export async function adminImportProductsCsv(
       : baseSlug;
     usedSlugs.add(slug);
 
-    const cost = Math.max(10, row.cost ?? roundTo10((row.price ?? 10000) / 1.5));
-    const markupPercent = row.markupPercent ?? 50;
+    const markupPercent =
+      canSeeCost && row.markupPercent !== undefined
+        ? row.markupPercent
+        : defaultMarkup;
+    const cost = Math.max(
+      10,
+      canSeeCost && row.cost !== undefined
+        ? row.cost
+        : roundTo10((row.price ?? 10000) / (1 + markupPercent / 100)),
+    );
     const price =
       row.price && row.price > 0
         ? roundTo10(row.price)
@@ -1097,14 +1116,7 @@ export async function adminImportProductsCsv(
     };
     await tx.objectStore('products').put(product);
     createdRaw.push(product);
-    const { margin, marginPercent } = computeMargin(product.price, product.cost);
-    created.push({
-      ...product,
-      margin,
-      marginPercent,
-      discountStatus: null,
-      discountPercent: 0,
-    });
+    created.push(toAdminProduct(product, nowMs, promoRules, canSeeCost));
   }
 
   await tx.objectStore('meta').put({ key: 'nextInternalCode', value: nextCode });
@@ -1378,13 +1390,14 @@ export async function adminRestoreProducts(
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const promoRules = await db.getAll('promoRules');
+  const canSeeCost = canViewCostPrice(user.role);
   const tx = db.transaction('products', 'readwrite');
   const restored: AdminProduct[] = [];
   const nowMs = Date.now();
   for (const prod of products) {
     if (!prod || !prod.id) continue;
     await tx.store.put(prod);
-    restored.push(toAdminProduct(prod, nowMs, promoRules));
+    restored.push(toAdminProduct(prod, nowMs, promoRules, canSeeCost));
   }
   await tx.done;
   await recordAuditLog(db, {
@@ -1409,6 +1422,7 @@ export async function adminGlobalSearch(
   const codeDigits = q.startsWith('#') ? q.slice(1).trim() : q;
   const isCodeDigits = codeDigits.length > 0 && /^\d+$/.test(codeDigits);
   const nowMs = Date.now();
+  const canSeeCost = canViewCostPrice(user.role);
 
   const [allProducts, allOrders, allUsers, promoRules] = await Promise.all([
     db.getAll('products'),
@@ -1426,7 +1440,7 @@ export async function adminGlobalSearch(
       return hay.includes(q);
     })
     .slice(0, 6)
-    .map((p) => toAdminProduct(p, nowMs, promoRules));
+    .map((p) => toAdminProduct(p, nowMs, promoRules, canSeeCost));
 
   const orders = allOrders
     .filter((o) => {

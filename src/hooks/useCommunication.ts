@@ -43,9 +43,8 @@ export function useUpdateMyNotificationPreferences() {
     mutationFn: (payload: UpdateNotificationPreferencesPayload) =>
       api.updateMyNotificationPreferences(payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.myNotificationPreferences(),
-      });
+      invalidateDomain(queryClient, 'outboxChanged');
+      invalidateDomain(queryClient, 'userChanged');
     },
   });
 }
@@ -76,9 +75,7 @@ export function useMarkInAppNotificationRead() {
     mutationFn: (id: string) =>
       api.markInAppNotificationRead(id, { visitorId }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.inAppNotifications(),
-      });
+      invalidateDomain(queryClient, 'userChanged');
     },
   });
 }
@@ -89,9 +86,7 @@ export function useMarkAllInAppNotificationsRead() {
   return useMutation({
     mutationFn: () => api.markAllInAppNotificationsRead({ visitorId }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.inAppNotifications(),
-      });
+      invalidateDomain(queryClient, 'userChanged');
     },
   });
 }

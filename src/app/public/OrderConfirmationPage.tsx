@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer, FileText, Truck } from 'lucide-react';
@@ -17,10 +18,11 @@ import { StatusBadge } from '../../components/admin/StatusBadge';
 import { StatusPill, getPaymentStatusTone } from '../../components/admin/StatusPill';
 import { computeIncludedVat } from '../../lib/pricing';
 import { scaleIn, useLumexVariants } from '../../lib/motion';
+import { queryKeys } from '../../lib/queryKeys';
 import { phoneSchema } from '../../lib/validation';
 import { formatAmd, formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
-import type { Locale, Order } from '../../services/types';
+import type { Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { Button } from '../../components/ui/button';
@@ -47,15 +49,25 @@ export function OrderConfirmationPage() {
   const queryPhone = searchParams.get('phone');
   const [phoneInput, setPhoneInput] = useState(statePhone || queryPhone || '');
   const [verifiedPhone, setVerifiedPhone] = useState(statePhone || queryPhone || '');
-
-  const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(Boolean(verifiedPhone || (user && orderId)));
-  const [error, setError] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
 
   const { data: settings } = useStoreSettings();
   const regions =
     settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
+
+  const orderQuery = useQuery({
+    queryKey: verifiedPhone
+      ? queryKeys.trackOrder(orderId, verifiedPhone)
+      : queryKeys.myOrder(user?.id, orderId),
+    queryFn: () =>
+      verifiedPhone ? api.getOrder(orderId, verifiedPhone) : api.getMyOrder(orderId),
+    enabled: Boolean(orderId && (verifiedPhone || user)),
+    retry: false,
+  });
+
+  const order = orderQuery.data ?? null;
+  const loading = orderQuery.isLoading;
+  const error = orderQuery.isError;
 
   // Frozen at placement, so later setting changes never rewrite this order.
   const promisedLabel = usePromisedLabel(
@@ -76,36 +88,6 @@ export function OrderConfirmationPage() {
     canonical: null,
     robots: 'noindex,nofollow',
   });
-
-  useEffect(() => {
-    if (!orderId || (!verifiedPhone && !user)) {
-      setLoading(false);
-      return;
-    }
-
-    let isMounted = true;
-    setLoading(true);
-    setError(false);
-
-    const request = verifiedPhone
-      ? api.getOrder(orderId, verifiedPhone)
-      : api.getMyOrder(orderId);
-
-    request
-      .then((res) => {
-        if (isMounted) setOrder(res);
-      })
-      .catch(() => {
-        if (isMounted) setError(true);
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [orderId, verifiedPhone, user]);
 
   useEffect(() => {
     if (!order) {

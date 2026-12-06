@@ -1,21 +1,25 @@
 import { useTranslation } from 'react-i18next';
+import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { cn } from '../../lib/utils';
 import { getStockStatusTone, StatusPill } from '../admin/StatusPill';
 
 type StockBadgeProps = {
   stock: number;
+  threshold?: number;
   className?: string;
 };
 
-export function StockBadge({ stock, className }: StockBadgeProps) {
+export function StockBadge({ stock, threshold, className }: StockBadgeProps) {
   const { t } = useTranslation();
+  const { data: settings } = useStoreSettings();
+  const effectiveThreshold = threshold ?? settings?.defaultLowStockThreshold ?? 3;
 
-  const tone = getStockStatusTone(stock);
+  const tone = getStockStatusTone(stock, effectiveThreshold);
 
   const label =
     stock <= 0
       ? t('product.outOfStock')
-      : stock <= 3
+      : stock <= effectiveThreshold
         ? t('product.lowStock', { count: stock })
         : t('product.inStock');
 

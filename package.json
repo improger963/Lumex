@@ -16,6 +16,7 @@
     "assets:studio": "node scripts/generate-studio-images.mjs",
     "test": "vitest run",
     "test:e2e": "node scripts/run-e2e.mjs",
+    "test:sync": "node scripts/run-sync-e2e.mjs",
     "test:e2e:delivery": "node scripts/run-delivery-e2e.mjs",
     "test:realtime-e2e": "node scripts/run-realtime-e2e.mjs",
     "test:responsive": "node scripts/test-responsive.mjs",

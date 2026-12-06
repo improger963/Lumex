@@ -17,6 +17,39 @@ export function resolveWishlistOwnerKey(userId?: string | null): string {
   return userId ? `user:${userId}` : getGuestWishlistOwnerKey();
 }
 
+const WISHLIST_CHANNEL_NAME = 'lumex_wishlist_sync';
+const WISHLIST_STORAGE_KEY = 'lumex_wishlist_sync_event';
+
+let wishlistBroadcast: BroadcastChannel | null = null;
+if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+  try {
+    wishlistBroadcast = new BroadcastChannel(WISHLIST_CHANNEL_NAME);
+  } catch {
+    wishlistBroadcast = null;
+  }
+}
+
+type WishlistSyncMessage = {
+  ownerKey: string;
+  items: string[];
+  ts: number;
+};
+
+function syncWishlistAcrossTabs(ownerKey: string, items: string[]) {
+  if (typeof window === 'undefined') return;
+  const payload: WishlistSyncMessage = { ownerKey, items, ts: Date.now() };
+  try {
+    wishlistBroadcast?.postMessage(payload);
+  } catch {
+    // ignore broadcast failure
+  }
+  try {
+    window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage failure
+  }
+}
+
 type WishlistState = {
   items: string[];
   ownerKey: string;
@@ -53,6 +86,7 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
         userId ?? undefined,
       );
       set({ items: res.items, ownerKey, hydrated: true });
+      syncWishlistAcrossTabs(ownerKey, res.items);
       return res.added;
     } catch (err) {
       set({ items: prev });
@@ -62,10 +96,37 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
   mergeOnLogin: async (userId) => {
     const guestKey = getGuestWishlistOwnerKey();
     const merged = await api.mergeWishlist(guestKey, userId);
+    const nextOwnerKey = `user:${userId}`;
     set({
       items: merged,
-      ownerKey: `user:${userId}`,
+      ownerKey: nextOwnerKey,
       hydrated: true,
     });
+    syncWishlistAcrossTabs(nextOwnerKey, merged);
   },
 }));
+
+if (typeof window !== 'undefined') {
+  const applyRemoteWishlist = (msg: WishlistSyncMessage | null | undefined) => {
+    if (!msg || !Array.isArray(msg.items)) return;
+    if (msg.ownerKey === useWishlistStore.getState().ownerKey) {
+      useWishlistStore.setState({ items: msg.items, hydrated: true });
+    }
+  };
+
+  if (wishlistBroadcast) {
+    wishlistBroadcast.onmessage = (event: MessageEvent<WishlistSyncMessage>) => {
+      applyRemoteWishlist(event.data);
+    };
+  }
+
+  window.addEventListener('storage', (event) => {
+    if (event.key !== WISHLIST_STORAGE_KEY || !event.newValue) return;
+    try {
+      const parsed = JSON.parse(event.newValue) as WishlistSyncMessage;
+      applyRemoteWishlist(parsed);
+    } catch {
+      // ignore invalid payload
+    }
+  });
+}

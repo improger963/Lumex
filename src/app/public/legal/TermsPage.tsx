@@ -1,8 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { LegalPageLayout } from '../../../components/legal/LegalPageLayout';
 import { RichText } from '../../../components/common/RichText';
-import { useCmsPageOverride } from '../../../hooks/useContent';
+import {
+  useCmsPageOverride,
+  useContentTranslator,
+  useMediaMap,
+  useSiteBrand,
+} from '../../../hooks/useContent';
 import { legalHy, legalRu } from '../../../lib/legalContent';
+import { extractRichTextHeadings } from '../../../lib/richText';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../../../lib/seo';
 import type { Locale } from '../../../services/types';
 import { useUiStore } from '../../../store/uiStore';
@@ -10,6 +16,9 @@ import { useUiStore } from '../../../store/uiStore';
 export function TermsPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const { brandName, formatTitle } = useSiteBrand();
+  const tr = useContentTranslator();
+  const mediaMap = useMediaMap();
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
@@ -17,11 +26,15 @@ export function TermsPage() {
   const content = lang === 'ru' ? legalRu.terms : legalHy.terms;
   const cms = useCmsPageOverride('terms');
   const title = cms?.title || content.title;
+  const cmsToc = cms ? extractRichTextHeadings(cms.nodes) : undefined;
 
   usePageSeo({
-    title: cms?.title ? `${cms.title} — LUMEX` : content.seoTitle,
-    description: content.seoDescription,
+    title: cms
+      ? tr(cms.page.seo?.title, '') || formatTitle(cms.title)
+      : formatTitle(content.title),
+    description: tr(cms?.page.seo?.description, content.seoDescription),
     canonical,
+    siteName: brandName,
     jsonLd: buildBreadcrumbJsonLd([
       { name: t('common.breadcrumbHome'), url: `${origin}/` },
       { name: title, url: canonical },
@@ -32,9 +45,15 @@ export function TermsPage() {
     <LegalPageLayout
       title={title}
       sections={cms ? [] : content.sections}
+      tocSections={cms ? cmsToc : undefined}
       extraContent={
         cms ? (
-          <RichText nodes={cms.nodes} lang={cms.lang} className="space-y-3" />
+          <RichText
+            nodes={cms.nodes}
+            lang={cms.lang}
+            resolveMedia={(id) => mediaMap[id] ?? null}
+            className="space-y-3"
+          />
         ) : undefined
       }
     />

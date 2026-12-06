@@ -711,18 +711,25 @@ export function ProductPage() {
                 )}
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <StockBadge stock={availableStock} />
+                  <StockBadge
+                    stock={availableStock}
+                    threshold={product.lowStockThreshold}
+                  />
                   {liveUpdated && (
                     <span className="text-caption font-semibold text-emerald-800">
                       {t('realtimeUi.updatedJustNow')}
                     </span>
                   )}
                 </div>
-                {availableStock > 0 && availableStock <= 5 && (
-                  <p className="text-caption font-semibold text-status-warning">
-                    {t('productExtra.onlyLeftNotice', { count: availableStock })}
-                  </p>
-                )}
+                {availableStock > 0 &&
+                  availableStock <=
+                    (product.lowStockThreshold ??
+                      settings?.defaultLowStockThreshold ??
+                      3) && (
+                    <p className="text-caption font-semibold text-status-warning">
+                      {t('productExtra.onlyLeftNotice', { count: availableStock })}
+                    </p>
+                  )}
               </div>
 
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}

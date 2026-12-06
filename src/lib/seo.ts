@@ -1,6 +1,10 @@
 import { useEffect } from 'react';
 import defaultOgHeroImg from '../assets/images/hero_lumex_tools_1200.webp';
 
+import type { Locale, StoreSettings } from '../services/types';
+
+export const DEFAULT_BRAND_NAME = 'LUMEX';
+
 export type RobotsDirective = 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
 
 export type JsonLdSchema = Record<string, unknown> & {
@@ -15,6 +19,7 @@ export type PageSeoOptions = {
   robots?: RobotsDirective;
   ogType?: 'website' | 'product';
   ogImage?: string;
+  siteName?: string;
   productPriceAmount?: number;
   productPriceCurrency?: string;
   jsonLd?: JsonLdSchema | JsonLdSchema[];
@@ -22,6 +27,35 @@ export type PageSeoOptions = {
 
 const MAX_TITLE_LEN = 60;
 const MAX_DESCRIPTION_LEN = 155;
+
+export function formatBrandTitle(
+  pageTitle: string,
+  template?: string | null,
+  brandName?: string | null,
+): string {
+  const brand = (brandName || DEFAULT_BRAND_NAME).trim() || DEFAULT_BRAND_NAME;
+  const tpl = (template || `%s — ${DEFAULT_BRAND_NAME}`).trim();
+  const cleanTitle = pageTitle.trim();
+  if (!cleanTitle) return brand;
+  const applied = tpl.includes('%s')
+    ? tpl.replace(/%s/g, cleanTitle)
+    : `${cleanTitle} — ${brand}`;
+  return brand !== DEFAULT_BRAND_NAME && applied.includes(DEFAULT_BRAND_NAME)
+    ? applied.split(DEFAULT_BRAND_NAME).join(brand)
+    : applied;
+}
+
+export function resolvePickupAddress(
+  settings: StoreSettings | undefined | null,
+  lang: Locale,
+  fallback: string,
+): string {
+  if (!settings?.address) return fallback;
+  const primary = settings.address[lang]?.trim();
+  if (primary) return primary;
+  const other = settings.address[lang === 'ru' ? 'hy' : 'ru']?.trim();
+  return other || fallback;
+}
 
 export function truncateSeoText(text: string, maxLength: number): string {
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -254,6 +288,7 @@ export function usePageSeo({
   robots = 'index,follow',
   ogType = 'website',
   ogImage,
+  siteName,
   productPriceAmount,
   productPriceCurrency,
   jsonLd,
@@ -320,7 +355,7 @@ export function usePageSeo({
         : `${origin}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`
       : fallbackOgImg;
 
-    upsertMeta('property', 'og:site_name', 'LUMEX');
+    upsertMeta('property', 'og:site_name', siteName?.trim() || DEFAULT_BRAND_NAME);
     upsertMeta('property', 'og:type', ogType);
     upsertMeta('property', 'og:title', safeTitle);
     upsertMeta('property', 'og:description', safeDesc);
@@ -364,6 +399,7 @@ export function usePageSeo({
     robots,
     ogType,
     ogImage,
+    siteName,
     productPriceAmount,
     productPriceCurrency,
     schemaKey,

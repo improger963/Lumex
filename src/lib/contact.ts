@@ -65,21 +65,26 @@ export function buildContactContextMessage(
   settings: StoreSettings | undefined,
   locale: Locale,
 ): string {
+  const storeName =
+    settings?.storeName?.[locale]?.trim() ||
+    settings?.storeName?.[locale === 'ru' ? 'hy' : 'ru']?.trim() ||
+    'LUMEX';
+
   if (context.type === 'product') {
     const pageUrl =
       context.url ||
       (typeof window !== 'undefined' ? window.location.href : '');
     if (locale === 'ru') {
-      return `Здравствуйте, LUMEX! Вопрос по товару «${context.productName}» (SKU: ${context.sku})${pageUrl ? `\n${pageUrl}` : ''}`;
+      return `Здравствуйте, ${storeName}! Вопрос по товару «${context.productName}» (SKU: ${context.sku})${pageUrl ? `\n${pageUrl}` : ''}`;
     }
-    return `Բարև ձեզ, LUMEX։ Հարց ունեմ «${context.productName}» (SKU: ${context.sku}) ապրանքի վերաբերյալ${pageUrl ? `\n${pageUrl}` : ''}`;
+    return `Բարև ձեզ, ${storeName}։ Հարց ունեմ «${context.productName}» (SKU: ${context.sku}) ապրանքի վերաբերյալ${pageUrl ? `\n${pageUrl}` : ''}`;
   }
 
   if (context.type === 'order') {
     if (locale === 'ru') {
-      return `Здравствуйте, LUMEX! Вопрос по заказу ${context.orderId}.`;
+      return `Здравствуйте, ${storeName}! Вопрос по заказу ${context.orderId}.`;
     }
-    return `Բարև ձեզ, LUMEX։ Հարց ունեմ ${context.orderId} պատվերի վերաբերյալ։`;
+    return `Բարև ձեզ, ${storeName}։ Հարց ունեմ ${context.orderId} պատվերի վերաբերյալ։`;
   }
 
   const configuredGreeting = settings?.communication?.defaultGreeting?.[locale]?.trim();
@@ -88,8 +93,8 @@ export function buildContactContextMessage(
   }
 
   return locale === 'ru'
-    ? 'Здравствуйте, LUMEX! Хотел(а) бы проконсультироваться.'
-    : 'Բարև ձեզ, LUMEX։ Կցանկանայի խորհրդակցել։';
+    ? `Здравствуйте, ${storeName}! Хотел(а) бы проконсультироваться.`
+    : `Բարև ձեզ, ${storeName}։ Կցանկանայի խորհրդակցել։`;
 }
 
 export function buildTelegramUrl(username: string, text: string): string {

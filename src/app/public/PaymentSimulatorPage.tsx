@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Link,
   useLocation,
@@ -6,7 +6,7 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, CheckCircle2, CreditCard, ShieldCheck, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,11 +14,13 @@ import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { Money } from '../../components/common/Money';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
+import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { PAYMENT_METHODS } from '../../lib/constants';
+import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { formatAmd, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
-import type { Locale, Order } from '../../services/types';
+import type { Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
@@ -31,6 +33,7 @@ export function PaymentSimulatorPage() {
   const queryClient = useQueryClient();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
+  const { data: settings } = useStoreSettings();
 
   const routeState = location.state as {
     phone?: string;
@@ -39,53 +42,34 @@ export function PaymentSimulatorPage() {
   const phone = routeState?.phone ?? searchParams.get('phone') ?? undefined;
   const priceChanged = Boolean(routeState?.priceChanged);
 
-  const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(true);
   const [submittingOutcome, setSubmittingOutcome] = useState<'paid' | 'failed' | null>(null);
-  const [error, setError] = useState(false);
+
+  const orderQuery = useQuery({
+    queryKey: phone
+      ? queryKeys.trackOrder(orderId, phone)
+      : queryKeys.myOrder(user?.id, orderId),
+    queryFn: () => (phone ? api.getOrder(orderId, phone) : api.getMyOrder(orderId)),
+    enabled: Boolean(orderId && (phone || user)),
+    retry: false,
+  });
+
+  const order = orderQuery.data ?? null;
+  const loading = orderQuery.isLoading;
+  const error = !orderId || (!phone && !user) || orderQuery.isError;
 
   usePageSeo({
-    title: `${t('checkoutExtra.paymentSimTitle')} — LUMEX`,
+    title: `${t('checkoutExtra.paymentSimTitle')} — ${getLocalized(settings?.storeName ?? 'LUMEX', lang)}`,
     description: t('pages.homeSeoDesc'),
     canonical: null,
     robots: 'noindex,nofollow',
   });
-
-  useEffect(() => {
-    if (!orderId || (!phone && !user)) {
-      setLoading(false);
-      setError(true);
-      return;
-    }
-
-    let mounted = true;
-    setLoading(true);
-    setError(false);
-
-    const request = phone ? api.getOrder(orderId, phone) : api.getMyOrder(orderId);
-    request
-      .then((res) => {
-        if (mounted) setOrder(res);
-      })
-      .catch(() => {
-        if (mounted) setError(true);
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [orderId, phone, user]);
 
   const handleOutcome = async (outcome: 'paid' | 'failed') => {
     if (!order) return;
     setSubmittingOutcome(outcome);
     try {
       await api.simulateOrderPayment(order.id, outcome, phone ?? order.customer.phone);
-      void queryClient.invalidateQueries({ queryKey: ['my-orders'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+      invalidateDomain(queryClient, 'orderChanged');
       if (outcome === 'paid') {
         toast.success(t('toast.orderPlaced'));
       }

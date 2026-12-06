@@ -241,7 +241,7 @@ export function ComparePage() {
                 </th>
                 {orderedProducts.map((p) => (
                   <td key={p.id} className="border-l border-border-subtle px-4 py-3">
-                    <StockBadge stock={p.stock} />
+                    <StockBadge stock={p.stock} threshold={p.lowStockThreshold} />
                   </td>
                 ))}
               </tr>

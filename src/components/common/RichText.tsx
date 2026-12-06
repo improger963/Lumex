@@ -79,23 +79,24 @@ export function RichText({
         const key = `b${index}`;
         switch (block.type) {
           case 'heading': {
+            const headingId = `section-${index}`;
             const children = renderInlines(block.children, lang, key);
             if (block.level === 1) {
               return (
-                <h1 key={key} className="font-heading text-h3 font-bold text-ink">
+                <h1 id={headingId} key={key} className="scroll-mt-28 font-heading text-h3 font-bold text-ink">
                   {children}
                 </h1>
               );
             }
             if (block.level === 2) {
               return (
-                <h2 key={key} className="font-heading text-h4 font-bold text-ink">
+                <h2 id={headingId} key={key} className="scroll-mt-28 font-heading text-h4 font-bold text-ink">
                   {children}
                 </h2>
               );
             }
             return (
-              <h3 key={key} className="font-heading text-body font-semibold text-ink">
+              <h3 id={headingId} key={key} className="scroll-mt-28 font-heading text-body font-semibold text-ink">
                 {children}
               </h3>
             );

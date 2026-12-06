@@ -9,6 +9,7 @@ import {
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
+import type { PageContent } from './types';
 import { sanitizePlainText } from '../lib/notifications';
 import {
   dateKeyToUtcMs,
@@ -25,9 +26,12 @@ import {
   resolveShippingMethodConfig,
 } from '../lib/delivery';
 import { scoreProductRelevance } from '../lib/search';
+import { isRecordEffective } from '../lib/contentRules';
+import { canViewCostPrice } from '../lib/permissions';
 import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
+import { ensureContentSeeded } from './contentSeed';
 import { getDb } from './db';
 import {
   emitOrderOutboxAndNotification,
@@ -189,7 +193,12 @@ function filterAndSortProducts(
       return false;
     }
     if (stock === 'out' && p.stock !== 0) return false;
-    if (stock === 'low' && p.stock > (p.lowStockThreshold ?? 3)) return false;
+    if (
+      stock === 'low' &&
+      p.stock > (p.lowStockThreshold ?? deliverySettings?.defaultLowStockThreshold ?? 3)
+    ) {
+      return false;
+    }
     if (onOrder) {
       const mode = estimateOf(p).mode;
       if (mode !== 'on_order' && mode !== 'out_of_stock') return false;
@@ -373,22 +382,42 @@ export async function getProduct(
 export async function getSitemapEntries(): Promise<SitemapEntry[]> {
   await simulateNetwork(false);
   const db = await getDb();
-  const [products, categories, brands] = await Promise.all([
+  await ensureContentSeeded(db);
+  const [products, categories, brands, contentRecords] = await Promise.all([
     db.getAll('products'),
     db.getAll('categories'),
     db.getAll('brands'),
+    db.getAll('content'),
   ]);
   const entries: SitemapEntry[] = [
     { loc: '/', type: 'page' },
     { loc: '/catalog', type: 'page' },
+    { loc: '/brands', type: 'page' },
     { loc: '/faq', type: 'page' },
     { loc: '/contact', type: 'page' },
     { loc: '/track-order', type: 'page' },
-    { loc: '/sitemap', type: 'page' },
+    { loc: '/legal/delivery', type: 'page' },
+    { loc: '/legal/returns', type: 'page' },
+    { loc: '/legal/privacy', type: 'page' },
+    { loc: '/legal/terms', type: 'page' },
   ];
+  const dedicatedSlugs = new Set(['contact', 'delivery', 'returns', 'privacy', 'terms']);
+  const nowMs = Date.now();
+  for (const record of contentRecords) {
+    if (record.kind !== 'page' || !isRecordEffective(record, nowMs)) continue;
+    const pageData = record.data as PageContent;
+    const slug = (pageData.slug || record.key.replace(/^page:/, '')).trim().toLowerCase();
+    if (!slug || dedicatedSlugs.has(slug)) continue;
+    entries.push({
+      loc: `/page/${slug}`,
+      type: 'page',
+      lastmod: record.updatedAt,
+      label: pageData.title,
+    });
+  }
   for (const cat of [...categories].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
     entries.push({
-      loc: `/catalog/${cat.slug}`,
+      loc: `/category/${cat.slug}`,
       type: 'category',
       label: cat.name,
     });
@@ -1585,13 +1614,15 @@ export async function adminGetProducts(
   params: GetProductsParams = {},
 ): Promise<Paginated<AdminProduct>> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
+  const { user } = await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
-  const [all, promoRules] = await Promise.all([
+  const [all, promoRules, settings] = await Promise.all([
     db.getAll('products'),
     db.getAll('promoRules'),
+    getOrInitSettings(),
   ]);
   const nowMs = Date.now();
+  const canSeeCost = canViewCostPrice(user.role);
   const filtered = filterAndSortProducts(
     all,
     {
@@ -1601,9 +1632,12 @@ export async function adminGetProducts(
     nowMs,
     true,
     promoRules,
+    undefined,
+    undefined,
+    { settings, now: new Date(nowMs) },
   );
   return paginate(
-    filtered.map((p) => toAdminProduct(p, nowMs, promoRules)),
+    filtered.map((p) => toAdminProduct(p, nowMs, promoRules, canSeeCost)),
     params.page ?? 1,
     params.pageSize ?? 20,
   );
@@ -1611,7 +1645,7 @@ export async function adminGetProducts(
 
 export async function adminGetProduct(id: string): Promise<AdminProduct> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
+  const { user } = await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
   const [product, promoRules] = await Promise.all([
     db.get('products', id),
@@ -1620,7 +1654,7 @@ export async function adminGetProduct(id: string): Promise<AdminProduct> {
   if (!product) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
-  return toAdminProduct(product, Date.now(), promoRules);
+  return toAdminProduct(product, Date.now(), promoRules, canViewCostPrice(user.role));
 }
 
 function normalizeAndValidateDiscount(
@@ -1701,7 +1735,9 @@ export async function adminCreateProduct(
   await simulateNetwork(false);
   const { user } = await requireAuthorizedSession(['admin', 'manager']);
 
+  const canSeeCost = canViewCostPrice(user.role);
   if (
+    canSeeCost &&
     'cost' in payload &&
     payload.cost !== undefined &&
     (typeof payload.cost !== 'number' ||
@@ -1711,6 +1747,7 @@ export async function adminCreateProduct(
     throw new ApiError(400, 'INVALID_COST', 'Cost must be greater than 0');
   }
   if (
+    canSeeCost &&
     'markupPercent' in payload &&
     payload.markupPercent !== undefined &&
     (typeof payload.markupPercent !== 'number' ||
@@ -1728,9 +1765,11 @@ export async function adminCreateProduct(
   const settings = await getOrInitSettings();
   const defaultMarkup = settings.defaultMarkupPercent ?? 50;
 
-  let nextCost = payload.cost;
+  let nextCost = canSeeCost ? payload.cost : undefined;
   const nextMarkupPercent =
-    payload.markupPercent !== undefined ? payload.markupPercent : defaultMarkup;
+    canSeeCost && payload.markupPercent !== undefined
+      ? payload.markupPercent
+      : defaultMarkup;
 
   if (nextCost === undefined) {
     if (
@@ -1743,7 +1782,11 @@ export async function adminCreateProduct(
         roundTo10(payload.originalPrice / (1 + nextMarkupPercent / 100)),
       );
     } else {
-      throw new ApiError(400, 'INVALID_COST', 'Cost must be greater than 0');
+      throw new ApiError(
+        400,
+        canSeeCost ? 'INVALID_COST' : 'INVALID_ORIGINAL_PRICE',
+        canSeeCost ? 'Cost must be greater than 0' : 'Selling price must be greater than 0',
+      );
     }
   }
 
@@ -1883,7 +1926,7 @@ export async function adminCreateProduct(
     after: { sku: product.sku, price: product.price, stock: product.stock },
   });
   const promoRules = await db.getAll('promoRules');
-  return toAdminProduct(product, Date.now(), promoRules);
+  return toAdminProduct(product, Date.now(), promoRules, canSeeCost);
 }
 
 export async function adminUpdateProduct(
@@ -1898,9 +1941,11 @@ export async function adminUpdateProduct(
   }
   assertExpectedVersion(existing, payload.expectedVersion);
 
-  const nextCost = payload.cost !== undefined ? payload.cost : existing.cost;
+  const canSeeCost = canViewCostPrice(user.role);
+  const nextCost =
+    canSeeCost && payload.cost !== undefined ? payload.cost : existing.cost;
   const nextMarkupPercent =
-    payload.markupPercent !== undefined
+    canSeeCost && payload.markupPercent !== undefined
       ? payload.markupPercent
       : existing.markupPercent;
 
@@ -1940,7 +1985,10 @@ export async function adminUpdateProduct(
       );
     }
     baseOriginalPrice = payload.originalPrice;
-  } else if (payload.cost !== undefined || payload.markupPercent !== undefined) {
+  } else if (
+    canSeeCost &&
+    (payload.cost !== undefined || payload.markupPercent !== undefined)
+  ) {
     baseOriginalPrice = sellingFromCost;
   } else {
     baseOriginalPrice = existing.originalPrice ?? existing.price;
@@ -2064,7 +2112,7 @@ export async function adminUpdateProduct(
   });
   await processBackInStockRestock(db, updated, existing.stock, updated.stock, user);
   const promoRules = await db.getAll('promoRules');
-  return toAdminProduct(updated, Date.now(), promoRules);
+  return toAdminProduct(updated, Date.now(), promoRules, canSeeCost);
 }
 
 export async function adminDeleteProduct(id: string): Promise<void> {
@@ -2108,7 +2156,7 @@ export async function adminToggleProduct(id: string): Promise<AdminProduct> {
     after: { active: updated.active },
   });
   const promoRules = await db.getAll('promoRules');
-  return toAdminProduct(updated, Date.now(), promoRules);
+  return toAdminProduct(updated, Date.now(), promoRules, canViewCostPrice(user.role));
 }
 
 export async function adminBulkToggleProducts(
@@ -2118,6 +2166,7 @@ export async function adminBulkToggleProducts(
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const promoRules = await db.getAll('promoRules');
+  const canSeeCost = canViewCostPrice(user.role);
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
   const nowMs = Date.now();
@@ -2126,7 +2175,7 @@ export async function adminBulkToggleProducts(
     if (prod) {
       const next = { ...prod, active, version: nextVersion(prod.version) };
       await tx.store.put(next);
-      updated.push(toAdminProduct(next, nowMs, promoRules));
+      updated.push(toAdminProduct(next, nowMs, promoRules, canSeeCost));
     }
   }
   await tx.done;
@@ -2145,7 +2194,7 @@ export async function adminBulkUpdateMarkup(
   markupPercent: number,
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
-  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const { db, user } = await requireAuthorizedSession(['admin']);
 
   if (
     typeof markupPercent !== 'number' ||
@@ -2200,7 +2249,7 @@ export async function adminBulkUpdateMarkup(
       }
 
       await tx.store.put(next);
-      updated.push(toAdminProduct(next, nowMs, promoRules));
+      updated.push(toAdminProduct(next, nowMs, promoRules, canViewCostPrice(user.role)));
     }
   }
   await tx.done;
@@ -2244,16 +2293,20 @@ export async function adminGetDiscounts(
   params: AdminDiscountsParams = {},
 ): Promise<Paginated<AdminProduct>> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
+  const { user } = await requireAuthorizedSession(['admin', 'manager']);
   const db = await getDb();
-  const all = await db.getAll('products');
+  const [all, promoRules] = await Promise.all([
+    db.getAll('products'),
+    db.getAll('promoRules'),
+  ]);
   const nowMs = Date.now();
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   const q = params.q?.trim().toLowerCase();
+  const canSeeCost = canViewCostPrice(user.role);
 
   const withDiscount = all
     .filter((p) => Boolean(p.discount))
-    .map((p) => toAdminProduct(p, nowMs));
+    .map((p) => toAdminProduct(p, nowMs, promoRules, canSeeCost));
 
   const filtered = withDiscount
     .filter((p) => {
@@ -2314,6 +2367,8 @@ export async function adminBulkToggleDiscount(
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const promoRules = await db.getAll('promoRules');
+  const canSeeCost = canViewCostPrice(user.role);
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
   const nowMs = Date.now();
@@ -2339,7 +2394,7 @@ export async function adminBulkToggleDiscount(
       version: nextVersion(prod.version),
     };
     await tx.store.put(next);
-    updated.push(toAdminProduct(next, nowMs));
+    updated.push(toAdminProduct(next, nowMs, promoRules, canSeeCost));
   }
 
   await tx.done;
@@ -2358,8 +2413,11 @@ export async function adminBulkDeleteDiscount(
 ): Promise<AdminProduct[]> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  const promoRules = await db.getAll('promoRules');
+  const canSeeCost = canViewCostPrice(user.role);
   const tx = db.transaction('products', 'readwrite');
   const updated: AdminProduct[] = [];
+  const nowMs = Date.now();
 
   for (const id of ids) {
     const prod = await tx.store.get(id);
@@ -2376,7 +2434,7 @@ export async function adminBulkDeleteDiscount(
     delete next.discount;
     delete next.originalPrice;
     await tx.store.put(next);
-    updated.push(toAdminProduct(next));
+    updated.push(toAdminProduct(next, nowMs, promoRules, canSeeCost));
   }
 
   await tx.done;
@@ -3649,7 +3707,8 @@ export async function adminGetStats(
   period: AdminStatsPeriod = 30,
 ): Promise<AdminStats> {
   await simulateNetwork(false);
-  await requireAuthorizedSession(['admin', 'manager']);
+  const { user } = await requireAuthorizedSession(['admin', 'manager']);
+  const canSeeCost = canViewCostPrice(user.role);
   const db = await getDb();
   const [
     orders,
@@ -3794,7 +3853,7 @@ export async function adminGetStats(
     .sort((a, b) => a.stock - b.stock);
 
   const avgMarginPercent =
-    activeProductList.length > 0
+    canSeeCost && activeProductList.length > 0
       ? Math.round(
           (activeProductList.reduce((sum, p) => {
             const resolved = resolveProductPricing(p, now, promoRules);
@@ -3944,7 +4003,7 @@ export async function adminGetStats(
     recentAuditLogs,
     lowStockProducts: lowStockList
       .slice(0, 8)
-      .map((p) => toAdminProduct(p, now, promoRules)),
+      .map((p) => toAdminProduct(p, now, promoRules, canSeeCost)),
   };
 }
 

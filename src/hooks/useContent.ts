@@ -1,10 +1,13 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useContext, useMemo } from 'react';
 import {
+  QueryClient,
+  QueryClientContext,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../lib/queryKeys';
+import { DEFAULT_BRAND_NAME, formatBrandTitle } from '../lib/seo';
 import { resolveLocalized, resolveLocalizedRichText } from '../lib/richText';
 import { api } from '../services/apiClient';
 import { useUiStore } from '../store/uiStore';
@@ -23,6 +26,7 @@ import type {
   HomeContent,
   Locale,
   LocalizedString,
+  MediaAsset,
   NavigationContent,
   PageContent,
   SeoDefaultsContent,
@@ -189,6 +193,80 @@ export function usePage(slug: string | undefined) {
     return data?.pages[slug] ?? null;
   }, [data, slug]);
   return { page, isLoading };
+}
+
+export function useMediaMap(): Record<string, MediaAsset> {
+  const { data } = useSiteContent();
+  return useMemo(() => data?.mediaUrls ?? {}, [data]);
+}
+
+export function useMediaUrl(mediaId: string | undefined): string | null {
+  const mediaMap = useMediaMap();
+  if (!mediaId) return null;
+  return mediaMap[mediaId]?.url ?? null;
+}
+
+const FALLBACK_NOOP_QUERY_CLIENT = new QueryClient();
+
+/**
+ * Provider-safe dynamic brand/SEO hook for Logo, RouteErrorFallback, and all pages.
+ * Falls back gracefully when rendered inside an isolated test without QueryClientProvider.
+ */
+export function useSiteBrand() {
+  const ctxClient = useContext(QueryClientContext);
+  const client = ctxClient ?? FALLBACK_NOOP_QUERY_CLIENT;
+  const lang = useContentLang();
+
+  const contentQuery = useQuery(
+    {
+      queryKey: queryKeys.content.public,
+      queryFn: () => api.getPublicSiteContent(),
+      staleTime: PUBLIC_CONTENT_STALE_MS,
+      enabled: Boolean(ctxClient),
+    },
+    client,
+  );
+  const settingsQuery = useQuery(
+    {
+      queryKey: queryKeys.storeSettings,
+      queryFn: () => api.adminGetSettings(),
+      staleTime: 1000 * 60 * 5,
+      enabled: Boolean(ctxClient),
+    },
+    client,
+  );
+
+  const siteInfo = contentQuery.data?.siteInfo;
+  const seo = contentQuery.data?.seo;
+  const mediaUrls = contentQuery.data?.mediaUrls;
+  const settings = settingsQuery.data;
+
+  const settingsName = resolveLocalized(settings?.storeName, lang, '');
+  const brandName = resolveLocalized(
+    siteInfo?.brandName,
+    lang,
+    settingsName || DEFAULT_BRAND_NAME,
+  );
+  const legalName = resolveLocalized(siteInfo?.legalName, lang, brandName);
+  const logoUrl = siteInfo?.logoMediaId
+    ? mediaUrls?.[siteInfo.logoMediaId]?.url ?? null
+    : null;
+  const titleTemplate = seo?.titleTemplate ?? `%s — ${DEFAULT_BRAND_NAME}`;
+
+  const formatTitle = useCallback(
+    (pageTitle: string) =>
+      formatBrandTitle(pageTitle, titleTemplate, brandName),
+    [titleTemplate, brandName],
+  );
+
+  return {
+    brandName,
+    legalName,
+    taxId: siteInfo?.taxId?.trim() || '',
+    logoUrl,
+    titleTemplate,
+    formatTitle,
+  };
 }
 
 /**

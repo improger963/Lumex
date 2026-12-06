@@ -16,7 +16,11 @@ import { TooltipProvider } from './components/ui/tooltip';
 import i18n from './lib/i18n';
 import { useLumexReducedMotion } from './lib/motion';
 import { getOrCreateVisitorId } from './lib/notifications';
-import { notifySessionExpired } from './lib/queryKeys';
+import {
+  notifySessionExpired,
+  onDomainSync,
+  subscribeCrossTabDomainSync,
+} from './lib/queryKeys';
 import { cn } from './lib/utils';
 import { api } from './services/apiClient';
 import { getRealtimeClient } from './services/realtime';
@@ -81,10 +85,10 @@ const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
-      staleTime: 5 * 60 * 1000,
+      staleTime: 30 * 1000,
       gcTime: 10 * 60 * 1000,
       retry: 1,
-      refetchOnWindowFocus: false,
+      refetchOnWindowFocus: true,
     },
   },
 });
@@ -222,7 +226,50 @@ function RealtimeBridge() {
       };
     });
     void client.start();
+
+    const unsubDomain = subscribeCrossTabDomainSync(queryClient);
+    const syncSessionFromRemote = () => {
+      const currentToken = useAuthStore.getState().token;
+      if (!currentToken) return;
+      void api
+        .me()
+        .then((nextUser) => {
+          const latestToken = useAuthStore.getState().token;
+          if (!latestToken) return;
+          if (nextUser) {
+            useAuthStore.getState().setAuth(nextUser, latestToken);
+          } else {
+            useAuthStore.getState().logout();
+            notifySessionExpired();
+            queryClient.clear();
+          }
+        })
+        .catch(() => {
+          if (useAuthStore.getState().token) {
+            useAuthStore.getState().logout();
+            notifySessionExpired();
+            queryClient.clear();
+          }
+        });
+    };
+    const unsubUserSync = onDomainSync('userChanged', syncSessionFromRemote);
+    const unsubBackupSync = onDomainSync('backupRestored', syncSessionFromRemote);
+
+    let lastVisibilityRefresh = 0;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastVisibilityRefresh < 2000) return;
+      lastVisibilityRefresh = now;
+      void queryClient.invalidateQueries({ type: 'active', stale: true });
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      unsubUserSync();
+      unsubBackupSync();
+      unsubDomain();
       client.stop();
     };
   }, []);

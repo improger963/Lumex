@@ -6,7 +6,14 @@ import { LumexImage } from '../../components/common/LumexImage';
 import { PriceBlock } from '../../components/common/PriceBlock';
 import { Section } from '../../components/common/Section';
 import { Skeleton } from '../../components/ui/skeleton';
-import { useContentTranslator, useHeroContent, useSiteInfo } from '../../hooks/useContent';
+import {
+  useContentTranslator,
+  useHeroContent,
+  useMediaUrl,
+  useSeoDefaults,
+  useSiteBrand,
+  useSiteInfo,
+} from '../../hooks/useContent';
 import { useProducts } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import {
@@ -15,7 +22,7 @@ import {
   usePageSeo,
 } from '../../lib/seo';
 import { STUDIO_HERO_IMAGE } from '../../lib/studioImages';
-import { getLocalized } from '../../lib/utils';
+import { cn, getLocalized } from '../../lib/utils';
 import type { Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
@@ -53,8 +60,10 @@ export function HomePage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
-  const { hero } = useHeroContent();
+  const { hero, isLoading: heroLoading } = useHeroContent();
   const { siteInfo } = useSiteInfo();
+  const { seo: seoDefaults } = useSeoDefaults();
+  const { brandName } = useSiteBrand();
   const tr = useContentTranslator();
   const dealQuery = useProducts({
     page: 1,
@@ -65,6 +74,7 @@ export function HomePage() {
   });
 
   // Hero copy comes from the CMS with the seed/i18n text as the fallback chain.
+  const showHero = heroLoading || Boolean(hero);
   const heroEyebrow = tr(hero?.eyebrow, t('home.banner.eyebrow'));
   const heroHeadline = tr(hero?.headline, t('home.banner.title'));
   const heroSubtext = tr(hero?.subtext, t('home.banner.subtitle'));
@@ -73,7 +83,13 @@ export function HomePage() {
   const heroSecondaryLabel = tr(hero?.secondaryCta?.label, t('home.banner.cta'));
   const heroSecondaryUrl =
     hero?.secondaryCta?.url?.trim() || '/catalog?discounted=true';
-  const brandName = tr(siteInfo?.brandName, 'LUMEX');
+
+  const heroMediaUrl = useMediaUrl(hero?.imageMediaId);
+  const seoOgMediaUrl = useMediaUrl(
+    seoDefaults?.ogImageMediaId || siteInfo?.ogImageMediaId,
+  );
+  const resolvedHeroImg = heroMediaUrl || STUDIO_HERO_IMAGE;
+  const resolvedOgImg = seoOgMediaUrl || resolvedHeroImg;
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
@@ -105,9 +121,13 @@ export function HomePage() {
 
   usePageSeo({
     title: t('pages.homeSeoTitle'),
-    description: tr(siteInfo?.description, t('pages.homeSeoDesc')),
+    description: tr(
+      siteInfo?.description,
+      tr(seoDefaults?.defaultDescription, t('pages.homeSeoDesc')),
+    ),
     canonical,
-    ogImage: STUDIO_HERO_IMAGE,
+    siteName: brandName,
+    ogImage: resolvedOgImg,
     jsonLd,
   });
 
@@ -127,69 +147,71 @@ export function HomePage() {
       <section className="lumex-container pt-4 pb-4 sm:pt-6">
         <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
           {/* Primary Wide Marketplace Campaign Banner */}
-          <div className="relative overflow-hidden rounded-hero bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-700 text-white shadow-3 lg:col-span-8 xl:col-span-9">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-lumex-emerald-glow"
-            />
-            <div className="relative grid h-full min-h-[320px] grid-cols-1 items-stretch sm:min-h-[384px] sm:grid-cols-12 lg:min-h-[440px]">
-              <div className="relative z-10 flex flex-col justify-between gap-6 p-6 sm:col-span-7 sm:p-8 lg:p-12">
-                <div className="space-y-4">
-                  <p className="text-overline uppercase text-emerald-200">
-                    {heroEyebrow}
-                  </p>
+          {showHero && (
+            <div className="relative overflow-hidden rounded-hero bg-gradient-to-br from-emerald-900 via-emerald-800 to-emerald-700 text-white shadow-3 lg:col-span-8 xl:col-span-9">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-lumex-emerald-glow"
+              />
+              <div className="relative grid h-full min-h-[320px] grid-cols-1 items-stretch sm:min-h-[384px] sm:grid-cols-12 lg:min-h-[440px]">
+                <div className="relative z-10 flex flex-col justify-between gap-6 p-6 sm:col-span-7 sm:p-8 lg:p-12">
+                  <div className="space-y-4">
+                    <p className="text-overline uppercase text-emerald-200">
+                      {heroEyebrow}
+                    </p>
 
-                  <h1 className="max-w-[28ch] font-heading text-h1 text-balance text-white">
-                    {heroHeadline}
-                  </h1>
+                    <h1 className="max-w-[28ch] font-heading text-h1 text-balance text-white">
+                      {heroHeadline}
+                    </h1>
 
-                  <p className="max-w-md text-small leading-relaxed text-emerald-50 sm:text-lead">
-                    {heroSubtext}
-                  </p>
+                    <p className="max-w-md text-small leading-relaxed text-emerald-50 sm:text-lead">
+                      {heroSubtext}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    <HeroCta
+                      to={heroPrimaryUrl}
+                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-control bg-surface px-7 text-small font-bold text-emerald-900 shadow-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-800 sm:w-auto"
+                    >
+                      <span>{heroPrimaryLabel}</span>
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </HeroCta>
+                    <HeroCta
+                      to={heroSecondaryUrl}
+                      className="inline-flex h-12 w-full items-center justify-center rounded-control border border-white/30 bg-white/10 px-6 text-small font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
+                    >
+                      {heroSecondaryLabel}
+                    </HeroCta>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <HeroCta
-                    to={heroPrimaryUrl}
-                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-control bg-surface px-7 text-small font-bold text-emerald-900 shadow-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-800 sm:w-auto"
-                  >
-                    <span>{heroPrimaryLabel}</span>
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </HeroCta>
-                  <HeroCta
-                    to={heroSecondaryUrl}
-                    className="inline-flex h-12 w-full items-center justify-center rounded-control border border-white/30 bg-white/10 px-6 text-small font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
-                  >
-                    {heroSecondaryLabel}
-                  </HeroCta>
+                <div className="relative hidden min-h-[260px] overflow-hidden sm:col-span-5 sm:block">
+                  <LumexImage
+                    src={resolvedHeroImg}
+                    alt={t('home.hero.imageAlt')}
+                    width={720}
+                    height={480}
+                    sizes="(max-width: 1024px) 42vw, 480px"
+                    priority
+                    className="h-full w-full"
+                    imgClassName="h-full w-full object-cover"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-800 via-emerald-800/55 to-emerald-800/0"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-emerald-800/80 to-transparent"
+                  />
                 </div>
-              </div>
-
-              <div className="relative hidden min-h-[260px] overflow-hidden sm:col-span-5 sm:block">
-                <LumexImage
-                  src={STUDIO_HERO_IMAGE}
-                  alt={t('home.hero.imageAlt')}
-                  width={720}
-                  height={480}
-                  sizes="(max-width: 1024px) 42vw, 480px"
-                  priority
-                  className="h-full w-full"
-                  imgClassName="h-full w-full object-cover"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-800 via-emerald-800/55 to-emerald-800/0"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-emerald-800/80 to-transparent"
-                />
               </div>
             </div>
-          </div>
+          )}
 
           {/* Right Marketplace Deal Spotlight Card */}
-          <div className="lg:col-span-4 xl:col-span-3">
+          <div className={cn(showHero ? 'lg:col-span-4 xl:col-span-3' : 'lg:col-span-12')}>
             {dealQuery.isLoading ? (
               <div className="flex h-full min-h-[248px] flex-col justify-between rounded-hero border border-border-subtle bg-surface p-5 shadow-1">
                 <Skeleton className="h-4 w-28 lumex-shimmer" />

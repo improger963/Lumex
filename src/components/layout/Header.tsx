@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLogout } from '../../hooks/useAuth';
+import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import { useNavigation, useContentTranslator } from '../../hooks/useContent';
 import { useSearchSuggestions, useWishlist } from '../../hooks/useCommerce';
@@ -78,8 +79,6 @@ function highlightMatch(text: string, query: string) {
   );
 }
 
-const POPULAR_SEARCH_TERMS = ['Bosch', 'DeWalt', 'Makita', 'GSR'];
-
 /** A CMS-managed header link (internal route or external URL). */
 function CmsNavItem({
   label,
@@ -132,6 +131,7 @@ export function Header() {
   const { navigation } = useNavigation();
   const tr = useContentTranslator();
   const categoriesQuery = useCategories();
+  const brandsQuery = useBrands();
   const cartCount = useCartStore((s) => s.count);
   const { items: wishlistItems } = useWishlist();
   const compareIds = useCompareStore((s) => s.ids);
@@ -308,7 +308,14 @@ export function Header() {
   };
 
   const topCategories = parentCategories.slice(0, 6);
+  const popularSearchTerms = useMemo(
+    () => (brandsQuery.data ?? []).slice(0, 4).map((b) => b.name),
+    [brandsQuery.data],
+  );
   const cmsHeaderLinks = (navigation?.header ?? []).filter(
+    (link) => link.enabled && link.url,
+  );
+  const cmsMegaFeatured = (navigation?.megaMenuFeatured ?? []).filter(
     (link) => link.enabled && link.url,
   );
   const suggestions = suggestionsQuery.data;
@@ -718,7 +725,7 @@ export function Header() {
                             {t('searchExtra.popularQueriesLabel')}
                           </p>
                           <div className="flex flex-wrap gap-2 px-1">
-                            {POPULAR_SEARCH_TERMS.map((term) => (
+                            {popularSearchTerms.map((term) => (
                               <button
                                 key={term}
                                 type="button"
@@ -980,7 +987,7 @@ export function Header() {
                               >
                                 <span className="size-8 shrink-0 overflow-hidden rounded-control bg-surface-muted">
                                   <LumexImage
-                                    src={getCategoryStudioImage(cat.slug)}
+                                    src={cat.image || getCategoryStudioImage(cat.slug)}
                                     alt={catName}
                                     width={64}
                                     height={64}
@@ -1177,7 +1184,11 @@ export function Header() {
 
                   <div className="mt-auto space-y-1 border-t border-border-subtle pt-4 text-caption text-ink-muted">
                     <p className="font-semibold text-ink tabular-nums">{formattedPhone}</p>
-                    <p>{t('footer.hours')}</p>
+                    <p>
+                      {settings
+                        ? getLocalized(settings.workingHours, lang)
+                        : t('footer.hours')}
+                    </p>
                   </div>
                 </div>
               </SheetContent>
@@ -1236,6 +1247,15 @@ export function Header() {
                     >
                       {t('home.featured.tabDiscounts')}
                     </Link>
+                    {cmsMegaFeatured.map((item) => (
+                      <CmsNavItem
+                        key={item.id}
+                        label={tr(item.label)}
+                        url={item.url}
+                        onNavigate={() => setMegaOpen(false)}
+                        className="rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
+                      />
+                    ))}
                   </div>
 
                   <button
@@ -1272,7 +1292,7 @@ export function Header() {
                           <span className="flex min-w-0 items-center gap-3">
                             <span className="size-8 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                               <LumexImage
-                                src={getCategoryStudioImage(cat.slug)}
+                                src={cat.image || getCategoryStudioImage(cat.slug)}
                                 alt={catName}
                                 width={64}
                                 height={64}
@@ -1301,7 +1321,7 @@ export function Header() {
                           <div className="flex items-center gap-4">
                             <div className="size-14 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-muted">
                               <LumexImage
-                                src={getCategoryStudioImage(activeParent.slug)}
+                                src={activeParent.image || getCategoryStudioImage(activeParent.slug)}
                                 alt={getLocalized(activeParent.name, lang)}
                                 width={120}
                                 height={120}
@@ -1346,7 +1366,7 @@ export function Header() {
                                   <span className="flex min-w-0 items-center gap-3">
                                     <span className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                                       <LumexImage
-                                        src={getCategoryStudioImage(sub.slug)}
+                                        src={sub.image || getCategoryStudioImage(sub.slug)}
                                         alt={subName}
                                         width={88}
                                         height={88}

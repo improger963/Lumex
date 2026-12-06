@@ -228,3 +228,18 @@ export function plainTextToRichText(text: string): RichText {
     children: [{ type: 'text' as const, text: line }],
   }));
 }
+
+/** Extracts TOC anchor entries matching RichText component's heading IDs. */
+export function extractRichTextHeadings(
+  nodes: RichText | undefined,
+): { id: string; title: string }[] {
+  const safe = sanitizeRichText(nodes);
+  const headings: { id: string; title: string }[] = [];
+  safe.forEach((block, index) => {
+    if (block.type !== 'heading') return;
+    const title = block.children.map((inline) => inline.text).join('').trim();
+    if (!title) return;
+    headings.push({ id: `section-${index}`, title });
+  });
+  return headings;
+}

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useForm } from 'react-hook-form';
@@ -29,6 +29,7 @@ import {
   useAdminProducts,
   useAdminStockMovements,
   useAdminUpdateLowStockThreshold,
+  useStoreSettings,
 } from '../../features/admin';
 import { cn, formatDateTime, getLocalized } from '../../lib/utils';
 import {
@@ -66,13 +67,23 @@ export function InventoryPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState<'stock' | 'ledger'>('stock');
   const [search, setSearch] = useState('');
-  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [lowStockOnly, setLowStockOnly] = useState(
+    () => searchParams.get('low') === '1',
+  );
   const [adjustTarget, setAdjustTarget] = useState<AdminProduct | null>(null);
   const [thresholdDrafts, setThresholdDrafts] = useState<Record<string, string>>(
     {},
   );
+
+  useEffect(() => {
+    setLowStockOnly(searchParams.get('low') === '1');
+  }, [searchParams]);
+
+  const settingsQuery = useStoreSettings();
+  const defaultThreshold = settingsQuery.data?.defaultLowStockThreshold ?? 3;
 
   const productsQuery = useAdminProducts({
     page: 1,
@@ -171,7 +182,7 @@ export function InventoryPage() {
             <span className="font-sans text-small font-semibold tabular-nums">
               {row.original.stock}
             </span>
-            <StockBadge stock={row.original.stock} />
+            <StockBadge stock={row.original.stock} threshold={row.original.lowStockThreshold} />
           </div>
         ),
       },
@@ -181,8 +192,9 @@ export function InventoryPage() {
         meta: { align: 'center' },
         cell: ({ row }) => {
           const p = row.original;
+          const baseThreshold = p.lowStockThreshold ?? defaultThreshold;
           const current =
-            thresholdDrafts[p.id] ?? String(p.lowStockThreshold ?? 3);
+            thresholdDrafts[p.id] ?? String(baseThreshold);
           return (
             <div className="flex items-center justify-center gap-2">
               <Input
@@ -199,7 +211,7 @@ export function InventoryPage() {
                 aria-label={t('adminExtra.inventoryThresholdLabel')}
               />
               {thresholdDrafts[p.id] !== undefined &&
-                Number(thresholdDrafts[p.id]) !== (p.lowStockThreshold ?? 3) && (
+                Number(thresholdDrafts[p.id]) !== baseThreshold && (
                   <Button
                     type="button"
                     size="xs"
@@ -232,7 +244,7 @@ export function InventoryPage() {
         ),
       },
     ],
-    [lang, t, thresholdDrafts, thresholdMutation.isPending],
+    [lang, t, thresholdDrafts, thresholdMutation.isPending, defaultThreshold],
   );
 
   const ledgerColumns = useMemo<ColumnDef<StockMovement, unknown>[]>(
@@ -370,7 +382,17 @@ export function InventoryPage() {
               <label className="flex min-h-11 sm:min-h-0 cursor-pointer items-center gap-3 text-small font-medium text-ink">
                 <Switch
                   checked={lowStockOnly}
-                  onCheckedChange={(val) => setLowStockOnly(Boolean(val))}
+                  onCheckedChange={(val) => {
+                    const nextLow = Boolean(val);
+                    setLowStockOnly(nextLow);
+                    const nextParams = new URLSearchParams(searchParams);
+                    if (nextLow) {
+                      nextParams.set('low', '1');
+                    } else {
+                      nextParams.delete('low');
+                    }
+                    setSearchParams(nextParams, { replace: true });
+                  }}
                 />
                 <span>{t('adminExtra.lowStockOnlyFilter')}</span>
               </label>

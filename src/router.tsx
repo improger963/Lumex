@@ -141,6 +141,9 @@ const PrivacyPage = lazy(() =>
 const TermsPage = lazy(() =>
   import('./app/public/legal/TermsPage').then((m) => ({ default: m.TermsPage })),
 );
+const CmsPage = lazy(() =>
+  import('./app/public/CmsPage').then((m) => ({ default: m.CmsPage })),
+);
 const NotFoundPage = lazy(() =>
   import('./app/public/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -203,6 +206,8 @@ export const router = createBrowserRouter([
       { path: 'legal/returns', element: <ReturnsPage /> },
       { path: 'legal/privacy', element: <PrivacyPage /> },
       { path: 'legal/terms', element: <TermsPage /> },
+      { path: 'legal/:slug', element: <CmsPage /> },
+      { path: 'page/:slug', element: <CmsPage /> },
       { path: 'dev/styleguide', element: <StyleguidePage /> },
       { path: '403', element: <ForbiddenPage /> },
       { path: '*', element: <NotFoundPage /> },

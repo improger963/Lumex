@@ -372,7 +372,11 @@ async function assembleSiteContent(
   now: number,
   includeDrafts: boolean,
 ): Promise<PublicSiteContent> {
-  const all = await db.getAll('content');
+  const [all, mediaList] = await Promise.all([
+    db.getAll('content'),
+    db.getAll('media'),
+  ]);
+  const mediaUrls = Object.fromEntries(mediaList.map((m) => [m.id, m]));
   const visible = includeDrafts
     ? all
     : all.filter((record) => isRecordEffective(record, now));
@@ -441,6 +445,7 @@ async function assembleSiteContent(
       overrides: [],
     },
     pages,
+    mediaUrls,
   };
 }
 

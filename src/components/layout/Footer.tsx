@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -8,9 +9,12 @@ import { toast } from 'sonner';
 import {
   useContentTranslator,
   useNavigation,
+  useSiteBrand,
   useSiteInfo,
 } from '../../hooks/useContent';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { invalidateDomain } from '../../lib/queryKeys';
+import { isExternalUrl, safeUrl } from '../../lib/richText';
 import { newsletterSchema, type NewsletterFormValues } from '../../lib/validation';
 import { cn, formatPhone, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
@@ -24,10 +28,12 @@ import { Logo } from './Logo';
 
 export function Footer() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
   const { navigation } = useNavigation();
   const { siteInfo } = useSiteInfo();
+  const { brandName, legalName, taxId } = useSiteBrand();
   const tr = useContentTranslator();
   const [subscribed, setSubscribed] = useState(false);
   const [openSection, setOpenSection] = useState<'catalog' | 'info' | 'contact' | null>('contact');
@@ -46,6 +52,7 @@ export function Footer() {
   const onSubscribe = async (values: NewsletterFormValues) => {
     try {
       await api.subscribeNewsletter(values.email, lang);
+      invalidateDomain(queryClient, 'moderationChanged');
       setSubscribed(true);
       reset();
       toast.success(t('trust.newsletterSuccess'));
@@ -83,8 +90,15 @@ export function Footer() {
               «{tagline}»
             </p>
             <p className="text-small leading-relaxed text-ink-subtle">
-              {t('brand.about')}
+              {tr(siteInfo?.description, t('brand.about'))}
             </p>
+            {(legalName && legalName !== brandName) || taxId ? (
+              <p className="text-caption text-ink-subtle">
+                {[legalName !== brandName ? legalName : '', taxId ? `${t('admin.cms.field.taxId')}: ${taxId}` : '']
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            ) : null}
 
             {/* Newsletter signup */}
             <div className="space-y-3 border-t border-obsidian-800 pt-5">
@@ -333,13 +347,31 @@ export function Footer() {
                   {tr(column.title)}
                 </p>
                 <ul className="space-y-2 text-small">
-                  {column.links.map((link) => (
-                    <li key={link.id}>
-                      <Link to={link.url} className={linkClass}>
-                        {tr(link.label)}
-                      </Link>
-                    </li>
-                  ))}
+                  {column.links.map((link) => {
+                    const cleanUrl = safeUrl(link.url);
+                    const useAnchor =
+                      isExternalUrl(cleanUrl) ||
+                      cleanUrl.startsWith('mailto:') ||
+                      cleanUrl.startsWith('tel:');
+                    return (
+                      <li key={link.id}>
+                        {useAnchor ? (
+                          <a
+                            href={cleanUrl}
+                            target={isExternalUrl(cleanUrl) ? '_blank' : undefined}
+                            rel={isExternalUrl(cleanUrl) ? 'noopener noreferrer' : undefined}
+                            className={linkClass}
+                          >
+                            {tr(link.label)}
+                          </a>
+                        ) : (
+                          <Link to={cleanUrl} className={linkClass}>
+                            {tr(link.label)}
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ))}

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type {
+  CellContext,
   ColumnDef,
+  HeaderContext,
   RowSelectionState,
   VisibilityState,
 } from '@tanstack/react-table';
@@ -78,6 +80,7 @@ import {
 } from '../../features/admin';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import { canViewCostPrice } from '../../lib/permissions';
 import { cn, formatAmd, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type {
@@ -87,6 +90,7 @@ import type {
   Locale,
   ProductAvailabilityType,
 } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
 const PRESETS_STORAGE_KEY = 'lumex_admin_product_filter_presets_v1';
@@ -143,6 +147,8 @@ export function ProductsListPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const role = useAuthStore((s) => s.role);
+  const canSeeCost = canViewCostPrice(role);
 
   const qParam = searchParams.get('q') ?? '';
   const categoryId = searchParams.get('categoryId') ?? '';
@@ -166,8 +172,8 @@ export function ProductsListPage() {
   const prevQRef = useRef(qParam);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({
-    cost: true,
-    margin: true,
+    cost: canSeeCost,
+    margin: canSeeCost,
   });
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
     try {
@@ -636,8 +642,7 @@ export function ProductsListPage() {
         'name_ru',
         'categoryId',
         'brandId',
-        'cost',
-        'markupPercent',
+        ...(canSeeCost ? ['cost', 'markupPercent'] : []),
         'price',
         'stock',
         'active',
@@ -655,8 +660,7 @@ export function ProductsListPage() {
         escapeCell(p.name.ru),
         escapeCell(p.categoryId),
         escapeCell(p.brandId),
-        escapeCell(p.cost),
-        escapeCell(p.markupPercent),
+        ...(canSeeCost ? [escapeCell(p.cost), escapeCell(p.markupPercent)] : []),
         escapeCell(p.price),
         escapeCell(p.stock),
         escapeCell(p.active),
@@ -764,14 +768,14 @@ export function ProductsListPage() {
     () => [
       {
         id: 'select',
-        header: ({ table }) => (
+        header: ({ table }: HeaderContext<AdminProduct, unknown>) => (
           <Checkbox
             checked={table.getIsAllPageRowsSelected()}
             onCheckedChange={(val) => table.toggleAllPageRowsSelected(Boolean(val))}
             aria-label={t('admin.common.selectAll')}
           />
         ),
-        cell: ({ row }) => (
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => (
           <Checkbox
             checked={row.getIsSelected()}
             onCheckedChange={(val) => row.toggleSelected(Boolean(val))}
@@ -783,7 +787,7 @@ export function ProductsListPage() {
         id: 'internalCode',
         header: t('admin.products.columns.code'),
         meta: { sortKey: 'internalCode', align: 'left', sticky: true },
-        cell: ({ row }) => {
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const code = row.original.internalCode;
           return (
             <button
@@ -812,7 +816,7 @@ export function ProductsListPage() {
         id: 'name',
         header: t('admin.products.columns.product'),
         meta: { sortKey: 'name' },
-        cell: ({ row }) => {
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           return (
             <div className="flex min-w-[220px] items-center gap-3">
@@ -843,7 +847,7 @@ export function ProductsListPage() {
       {
         id: 'category',
         header: t('admin.products.columns.category'),
-        cell: ({ row }) => (
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => (
           <span className="whitespace-nowrap text-ink-muted">
             {categoryMap.get(row.original.categoryId) ?? '—'}
           </span>
@@ -852,7 +856,7 @@ export function ProductsListPage() {
       {
         id: 'brand',
         header: t('admin.products.columns.brand'),
-        cell: ({ row }) => (
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => (
           <span className="whitespace-nowrap text-ink">
             {brandMap.get(row.original.brandId) ?? '—'}
           </span>
@@ -862,7 +866,7 @@ export function ProductsListPage() {
         id: 'cost',
         header: t('admin.products.columns.cost'),
         meta: { align: 'right' },
-        cell: ({ row }) => (
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => (
           <span className="block text-right font-sans text-small font-medium text-ink-muted tabular-nums whitespace-nowrap">
             {formatAmd(row.original.cost)}
           </span>
@@ -872,7 +876,7 @@ export function ProductsListPage() {
         id: 'price',
         header: t('admin.products.columns.price'),
         meta: { sortKey: 'price', align: 'right' },
-        cell: ({ row }) => {
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           const isEditingThis =
             editingCell?.id === p.id && editingCell.field === 'price';
@@ -887,9 +891,9 @@ export function ProductsListPage() {
                   min={10}
                   step="10"
                   aria-label={t('adminExtra.inlinePriceLabel')}
-                  value={editingCell.value}
+                  value={editingCell?.value ?? ''}
                   onChange={(e) =>
-                    setEditingCell({ ...editingCell, value: e.target.value })
+                    editingCell && setEditingCell({ ...editingCell, value: e.target.value })
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -963,7 +967,7 @@ export function ProductsListPage() {
         id: 'margin',
         header: t('admin.products.columns.margin'),
         meta: { align: 'right' },
-        cell: ({ row }) => {
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const pct = row.original.marginPercent;
           const formatted = `${pct.toFixed(1).replace(/\.0$/, '')}%`;
           return (
@@ -982,7 +986,7 @@ export function ProductsListPage() {
         id: 'stock',
         header: t('admin.products.columns.stock'),
         meta: { sortKey: 'stock', align: 'center' },
-        cell: ({ row }) => {
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           const isEditingThis =
             editingCell?.id === p.id && editingCell.field === 'stock';
@@ -996,9 +1000,9 @@ export function ProductsListPage() {
                   type="number"
                   min={0}
                   aria-label={t('adminExtra.inlineStockLabel')}
-                  value={editingCell.value}
+                  value={editingCell?.value ?? ''}
                   onChange={(e) =>
-                    setEditingCell({ ...editingCell, value: e.target.value })
+                    editingCell && setEditingCell({ ...editingCell, value: e.target.value })
                   }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -1057,7 +1061,7 @@ export function ProductsListPage() {
                   <Pencil className="size-4 text-ink-muted" />
                 </Button>
               </div>
-              <StockBadge stock={p.stock} />
+              <StockBadge stock={p.stock} threshold={p.lowStockThreshold} />
             </div>
           );
         },
@@ -1066,7 +1070,7 @@ export function ProductsListPage() {
         id: 'delivery',
         header: t('delivery.filters.group'),
         meta: { align: 'center' },
-        cell: ({ row }) => {
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           const availability =
             p.availabilityType ?? (p.stock > 0 ? 'in_stock' : 'on_order');
@@ -1104,7 +1108,7 @@ export function ProductsListPage() {
         id: 'status',
         header: t('admin.products.columns.status'),
         meta: { align: 'center' },
-        cell: ({ row }) => {
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           return (
             <div className="flex items-center justify-center gap-2">
@@ -1127,7 +1131,7 @@ export function ProductsListPage() {
         id: 'actions',
         header: t('admin.products.columns.actions'),
         meta: { align: 'right' },
-        cell: ({ row }) => {
+        cell: ({ row }: CellContext<AdminProduct, unknown>) => {
           const p = row.original;
           return (
             <div className="flex items-center justify-end gap-1">
@@ -1185,8 +1189,8 @@ export function ProductsListPage() {
           );
         },
       },
-    ],
-    [lang, t, categoryMap, brandMap, navigate, toggleMutation.isPending, toggleMutation.variables, editingCell],
+    ].filter((col) => canSeeCost || (col.id !== 'cost' && col.id !== 'margin')),
+    [lang, t, categoryMap, brandMap, navigate, toggleMutation.isPending, toggleMutation.variables, editingCell, canSeeCost],
   );
 
   const activeFiltersCount = [
@@ -1247,46 +1251,48 @@ export function ProductsListPage() {
                 : t('admin.perfection.densityComfortable')}
             </span>
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button type="button" variant="secondary" size="sm" />
-              }
-            >
-              <Columns3 className="size-4" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">
-                {t('admin.products.columns.visibility')}
-              </span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuLabel>
-                {t('admin.products.columns.visibility')}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={columnVisibility.cost !== false}
-                onCheckedChange={(checked) =>
-                  setColumnVisibility((prev) => ({
-                    ...prev,
-                    cost: Boolean(checked),
-                  }))
+          {canSeeCost && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button type="button" variant="secondary" size="sm" />
                 }
               >
-                {t('admin.products.columns.cost')}
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={columnVisibility.margin !== false}
-                onCheckedChange={(checked) =>
-                  setColumnVisibility((prev) => ({
-                    ...prev,
-                    margin: Boolean(checked),
-                  }))
-                }
-              >
-                {t('admin.products.columns.margin')}
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <Columns3 className="size-4" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">
+                  {t('admin.products.columns.visibility')}
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuLabel>
+                  {t('admin.products.columns.visibility')}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                  checked={columnVisibility.cost !== false}
+                  onCheckedChange={(checked) =>
+                    setColumnVisibility((prev) => ({
+                      ...prev,
+                      cost: Boolean(checked),
+                    }))
+                  }
+                >
+                  {t('admin.products.columns.cost')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={columnVisibility.margin !== false}
+                  onCheckedChange={(checked) =>
+                    setColumnVisibility((prev) => ({
+                      ...prev,
+                      margin: Boolean(checked),
+                    }))
+                  }
+                >
+                  {t('admin.products.columns.margin')}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           <Button
             size="sm"
@@ -1509,7 +1515,7 @@ export function ProductsListPage() {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <StockBadge stock={prod.stock} />
+                    <StockBadge stock={prod.stock} threshold={prod.lowStockThreshold} />
                     <Switch
                       checked={prod.active}
                       onCheckedChange={() => void handleToggle(prod)}
@@ -1622,19 +1628,21 @@ export function ProductsListPage() {
                 <Sparkles className="size-3.5" aria-hidden="true" />
                 <span>{t('adminExtra.bulkApplyDiscount')}</span>
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setBulkMarkupError(null);
-                  setBulkMarkupOpen(true);
-                }}
-                disabled={bulkMarkupMutation.isPending}
-              >
-                <Percent className="size-3.5" aria-hidden="true" />
-                <span>{t('admin.products.bulk.changeMarkup')}</span>
-              </Button>
+              {canSeeCost && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setBulkMarkupError(null);
+                    setBulkMarkupOpen(true);
+                  }}
+                  disabled={bulkMarkupMutation.isPending}
+                >
+                  <Percent className="size-3.5" aria-hidden="true" />
+                  <span>{t('admin.products.bulk.changeMarkup')}</span>
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"

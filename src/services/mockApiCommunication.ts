@@ -1052,11 +1052,15 @@ export async function sendVisitorChatMessage(payload: {
 
   let autoReplyMsg: ChatMessage | null = null;
   if (needsAutoReply) {
+    const storeName =
+      settings?.storeName?.[locale]?.trim() ||
+      settings?.storeName?.[locale === 'ru' ? 'hy' : 'ru']?.trim() ||
+      'LUMEX';
     autoReplyMsg = {
       id: `cmsg-${(nowMs + 1).toString(36)}-${generateSalt().slice(0, 6)}`,
       conversationId: conversation.id,
       senderRole: 'system',
-      senderName: 'LUMEX',
+      senderName: storeName,
       text: buildAutoReplyText(withinWorkingHours, locale),
       createdAt: new Date(nowMs + 5).toISOString(),
     };

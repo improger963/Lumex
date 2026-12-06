@@ -56,9 +56,9 @@ export function getPaymentStatusTone(status?: PaymentStatus): StatusPillTone {
   return PAYMENT_STATUS_TONES[status ?? 'unpaid'] ?? 'neutral';
 }
 
-export function getStockStatusTone(stock: number): StatusPillTone {
+export function getStockStatusTone(stock: number, threshold = 3): StatusPillTone {
   if (stock <= 0) return 'neutral';
-  if (stock <= 3) return 'warning';
+  if (stock <= threshold) return 'warning';
   return 'emerald';
 }
 

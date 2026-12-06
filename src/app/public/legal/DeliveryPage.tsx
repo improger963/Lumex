@@ -5,10 +5,17 @@ import { LegalPageLayout } from '../../../components/legal/LegalPageLayout';
 import { RichText } from '../../../components/common/RichText';
 import { Money } from '../../../components/common/Money';
 import { Button } from '../../../components/ui/button';
-import { useCmsPageOverride } from '../../../hooks/useContent';
+import {
+  useCmsPageOverride,
+  useContentTranslator,
+  useMediaMap,
+  useSiteBrand,
+} from '../../../hooks/useContent';
 import { useStoreSettings } from '../../../hooks/useStoreSettings';
 import { REGIONS } from '../../../lib/constants';
+import { resolveShippingMethodConfig } from '../../../lib/delivery';
 import { legalHy, legalRu } from '../../../lib/legalContent';
+import { extractRichTextHeadings } from '../../../lib/richText';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../../../lib/seo';
 import { getLocalized } from '../../../lib/utils';
 import type { Locale } from '../../../services/types';
@@ -18,6 +25,9 @@ export function DeliveryPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
+  const { brandName, formatTitle } = useSiteBrand();
+  const tr = useContentTranslator();
+  const mediaMap = useMediaMap();
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
@@ -25,6 +35,7 @@ export function DeliveryPage() {
   const content = lang === 'ru' ? legalRu.delivery : legalHy.delivery;
   const cms = useCmsPageOverride('delivery');
   const title = cms?.title || content.title;
+  const cmsToc = cms ? extractRichTextHeadings(cms.nodes) : undefined;
   const regions =
     settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
   const address = settings
@@ -34,10 +45,32 @@ export function DeliveryPage() {
     ? getLocalized(settings.workingHours, lang)
     : t('footer.hours');
 
+  const yerevanCfg = resolveShippingMethodConfig('yerevan_courier', settings);
+  const regionsCfg = resolveShippingMethodConfig('regions_courier', settings);
+  const getRegionTransitLabel = (regionId: string) => {
+    const range =
+      regionId === 'yerevan'
+        ? yerevanCfg.transitDays
+        : regionsCfg.regionTransitDays?.[regionId] ?? regionsCfg.transitDays;
+    if (settings?.shippingMethods && range) {
+      const label =
+        range.min === range.max
+          ? `${range.min}`
+          : `${range.min}–${range.max}`;
+      return lang === 'ru' ? `${label} раб. дн.` : `${label} աշխ. օր`;
+    }
+    return regionId === 'yerevan'
+      ? t('legal.delivery.yerevanTime')
+      : t('legal.delivery.marzTime');
+  };
+
   usePageSeo({
-    title: cms?.title ? `${cms.title} — LUMEX` : content.seoTitle,
-    description: content.seoDescription,
+    title: cms
+      ? tr(cms.page.seo?.title, '') || formatTitle(cms.title)
+      : formatTitle(content.title),
+    description: tr(cms?.page.seo?.description, content.seoDescription),
     canonical,
+    siteName: brandName,
     jsonLd: buildBreadcrumbJsonLd([
       { name: t('common.breadcrumbHome'), url: `${origin}/` },
       { name: title, url: canonical },
@@ -48,10 +81,16 @@ export function DeliveryPage() {
     <LegalPageLayout
       title={title}
       sections={cms ? [] : content.sections}
+      tocSections={cms ? cmsToc : undefined}
       extraContent={
         <div className="space-y-6">
           {cms ? (
-            <RichText nodes={cms.nodes} lang={cms.lang} className="space-y-3" />
+            <RichText
+              nodes={cms.nodes}
+              lang={cms.lang}
+              resolveMedia={(id) => mediaMap[id] ?? null}
+              className="space-y-3"
+            />
           ) : null}
           <section className="space-y-3">
             <h2 className="font-heading text-h3 font-bold text-ink">
@@ -71,11 +110,7 @@ export function DeliveryPage() {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-ink-muted">
-                      <span>
-                        {region.id === 'yerevan'
-                          ? t('legal.delivery.yerevanTime')
-                          : t('legal.delivery.marzTime')}
-                      </span>
+                      <span>{getRegionTransitLabel(region.id)}</span>
                       <span className="tabular-nums">
                         {t('legal.delivery.freeAboveCol')}:{' '}
                         {region.freeAbove ? (
@@ -114,9 +149,7 @@ export function DeliveryPage() {
                           {getLocalized(region.name, lang)}
                         </td>
                         <td className="px-4 py-2.5 text-ink-muted">
-                          {region.id === 'yerevan'
-                            ? t('legal.delivery.yerevanTime')
-                            : t('legal.delivery.marzTime')}
+                          {getRegionTransitLabel(region.id)}
                         </td>
                         <td className="px-4 py-2.5 text-right font-semibold text-ink tabular-nums">
                           <Money amount={region.shippingCost} />

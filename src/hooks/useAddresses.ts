@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '../lib/queryKeys';
+import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
 import type { AddressPayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
@@ -18,7 +18,7 @@ export function useCreateAddress() {
   return useMutation({
     mutationFn: (payload: AddressPayload) => api.createAddress(payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myAddresses() });
+      invalidateDomain(queryClient, 'userChanged');
     },
   });
 }
@@ -34,7 +34,7 @@ export function useUpdateAddress() {
       payload: Partial<AddressPayload>;
     }) => api.updateAddress(id, payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myAddresses() });
+      invalidateDomain(queryClient, 'userChanged');
     },
   });
 }
@@ -44,7 +44,7 @@ export function useDeleteAddress() {
   return useMutation({
     mutationFn: (id: string) => api.deleteAddress(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myAddresses() });
+      invalidateDomain(queryClient, 'userChanged');
     },
   });
 }
@@ -54,7 +54,7 @@ export function useSetDefaultAddress() {
   return useMutation({
     mutationFn: (id: string) => api.setDefaultAddress(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myAddresses() });
+      invalidateDomain(queryClient, 'userChanged');
     },
   });
 }

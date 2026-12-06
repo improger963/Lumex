@@ -23,6 +23,7 @@ import { Skeleton } from '../../../components/ui/skeleton';
 import { useUpdateProfile } from '../../../hooks/useAuth';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useMyOrders } from '../../../hooks/useOrders';
+import { invalidateDomain } from '../../../lib/queryKeys';
 import { usePageSeo } from '../../../lib/seo';
 import { formatShortDate } from '../../../lib/utils';
 import {
@@ -184,6 +185,7 @@ export function ProfilePage() {
   const handleDeleteAccount = async (values: DeleteAccountFormValues) => {
     try {
       await api.deleteMyAccount(values.password);
+      invalidateDomain(queryClient, 'userChanged');
       queryClient.clear();
       setDeleteDialogOpen(false);
       toast.success(t('accountExtra.deleteAccountSuccess'));

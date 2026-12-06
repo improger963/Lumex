@@ -6,6 +6,7 @@ import { GitCompareArrows, Heart, Plus, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWishlist } from '../../hooks/useCommerce';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
+import { queryKeys } from '../../lib/queryKeys';
 import { resolveProductPricing } from '../../lib/pricing';
 import { cn, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
@@ -72,9 +73,9 @@ function ProductCardInner({
     }
     prefetchTimerRef.current = setTimeout(() => {
       void queryClient.prefetchQuery({
-        queryKey: ['product', product.slug],
+        queryKey: queryKeys.product(product.slug),
         queryFn: () => api.getProduct(product.slug),
-        staleTime: 60_000,
+        staleTime: 30_000,
       });
     }, 100);
   };

@@ -14,14 +14,17 @@ import { useUiStore } from '../../store/uiStore';
 type LegalPageLayoutProps = {
   title: string;
   sections: readonly LegalSection[];
+  tocSections?: readonly { id: string; title: string }[];
   extraContent?: ReactNode;
 };
 
 export function LegalPageLayout({
   title,
   sections,
+  tocSections,
   extraContent,
 }: LegalPageLayoutProps) {
+  const navSections = tocSections ?? sections;
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const headingRef = useFocusHeading();
@@ -57,7 +60,7 @@ export function LegalPageLayout({
           </summary>
           <nav aria-label={t('legal.tocTitle')} className="border-t border-border-subtle px-4 py-3">
             <ol className="space-y-1 text-small">
-              {sections.map((section, idx) => (
+              {navSections.map((section, idx) => (
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
@@ -84,7 +87,7 @@ export function LegalPageLayout({
               {t('legal.tocTitle')}
             </p>
             <ol className="space-y-2 text-small">
-              {sections.map((section, idx) => (
+              {navSections.map((section, idx) => (
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}

@@ -81,8 +81,18 @@ export function toAdminProduct(
   product: Product,
   nowMs = Date.now(),
   promoRules: PromoRule[] = [],
+  canViewCost = true,
 ): AdminProduct {
   const resolved = resolveProductPricing(product, nowMs, promoRules);
+  if (!canViewCost) {
+    return {
+      ...resolved,
+      cost: 0,
+      markupPercent: 0,
+      margin: 0,
+      marginPercent: 0,
+    };
+  }
   const { margin, marginPercent } = computeMargin(resolved.price, resolved.cost);
   return {
     ...resolved,

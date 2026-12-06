@@ -1,4 +1,5 @@
 import { getOrCreateVisitorId } from '../lib/notifications';
+import { broadcastDomainEvent } from '../lib/queryKeys';
 import * as mock from './mockApi';
 import { registerInAppNotificationListener } from './mockApiCommunication';
 import {
@@ -774,6 +775,7 @@ export const api = {
       changedFields: ['role'],
       hint: { adminOnly: true },
     } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    broadcastDomainEvent('userChanged', updated.id);
     return updated;
   },
 
@@ -788,6 +790,7 @@ export const api = {
       changedFields: ['blocked'],
       hint: { adminOnly: true },
     } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    broadcastDomainEvent('userChanged', updated.id);
     return updated;
   },
 
@@ -800,6 +803,7 @@ export const api = {
       changedFields: ['deleted'],
       hint: { adminOnly: true },
     } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    broadcastDomainEvent('userChanged', args[0]);
   },
 
   async adminUpdateUserNote(
@@ -813,7 +817,76 @@ export const api = {
       changedFields: ['note'],
       hint: { adminOnly: true },
     } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    broadcastDomainEvent('userChanged', updated.id);
     return updated;
+  },
+
+  async updateProfile(...args: Parameters<typeof mock.updateProfile>) {
+    const updated = await mock.updateProfile(...args);
+    broadcastDomainEvent('userChanged', updated.id);
+    return updated;
+  },
+
+  async deleteMyAccount(...args: Parameters<typeof mock.deleteMyAccount>) {
+    const res = await mock.deleteMyAccount(...args);
+    broadcastDomainEvent('userChanged');
+    return res;
+  },
+
+  async requestPasswordReset(
+    ...args: Parameters<typeof mock.requestPasswordReset>
+  ) {
+    const res = await mock.requestPasswordReset(...args);
+    broadcastDomainEvent('outboxChanged');
+    return res;
+  },
+
+  async createAddress(...args: Parameters<typeof mock.createAddress>) {
+    const created = await mock.createAddress(...args);
+    broadcastDomainEvent('userChanged', created.id);
+    return created;
+  },
+
+  async updateAddress(...args: Parameters<typeof mock.updateAddress>) {
+    const updated = await mock.updateAddress(...args);
+    broadcastDomainEvent('userChanged', updated.id);
+    return updated;
+  },
+
+  async deleteAddress(...args: Parameters<typeof mock.deleteAddress>) {
+    await mock.deleteAddress(...args);
+    broadcastDomainEvent('userChanged', args[0]);
+  },
+
+  async setDefaultAddress(...args: Parameters<typeof mock.setDefaultAddress>) {
+    const updated = await mock.setDefaultAddress(...args);
+    broadcastDomainEvent('userChanged', updated.id);
+    return updated;
+  },
+
+  async updateMyNotificationPreferences(
+    ...args: Parameters<typeof mock.updateMyNotificationPreferences>
+  ) {
+    const updated = await mock.updateMyNotificationPreferences(...args);
+    broadcastDomainEvent('outboxChanged');
+    broadcastDomainEvent('userChanged');
+    return updated;
+  },
+
+  async markInAppNotificationRead(
+    ...args: Parameters<typeof mock.markInAppNotificationRead>
+  ) {
+    const res = await mock.markInAppNotificationRead(...args);
+    broadcastDomainEvent('userChanged', args[0]);
+    return res;
+  },
+
+  async markAllInAppNotificationsRead(
+    ...args: Parameters<typeof mock.markAllInAppNotificationsRead>
+  ) {
+    const res = await mock.markAllInAppNotificationsRead(...args);
+    broadcastDomainEvent('userChanged');
+    return res;
   },
 
   // ---------------- REVIEWS, CALLBACKS & BACK IN STOCK ----------------
@@ -912,7 +985,56 @@ export const api = {
     return updated;
   },
 
-  // ---------------- LIVE CHAT ----------------
+  async subscribeNewsletter(
+    ...args: Parameters<typeof mock.subscribeNewsletter>
+  ) {
+    const sub = await mock.subscribeNewsletter(...args);
+    publishRealtime({
+      type: 'review.changed',
+      topic: 'admin',
+      entityIds: [sub.email],
+      changedFields: ['newsletter'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    broadcastDomainEvent('moderationChanged', sub.email);
+    return sub;
+  },
+
+  // ---------------- LIVE CHAT & OUTBOX ----------------
+
+  async startOrUpdateVisitorChat(
+    ...args: Parameters<typeof mock.startOrUpdateVisitorChat>
+  ) {
+    const res = await mock.startOrUpdateVisitorChat(...args);
+    getRealtimeClient().registerOwnedChatConversation(res.conversation.id);
+    publishRealtime({
+      type: 'chat.read',
+      topic: 'admin',
+      payload: {
+        conversationId: res.conversation.id,
+        visitorId: res.conversation.visitorId,
+        readerRole: 'visitor',
+        readAt: res.conversation.updatedAt,
+      },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    broadcastDomainEvent('chatChanged', res.conversation.id);
+    return res;
+  },
+
+  async adminResendOutboxMessage(
+    ...args: Parameters<typeof mock.adminResendOutboxMessage>
+  ) {
+    const updated = await mock.adminResendOutboxMessage(...args);
+    broadcastDomainEvent('outboxChanged', updated.id);
+    return updated;
+  },
+
+  async adminUpdateNotificationTemplate(
+    ...args: Parameters<typeof mock.adminUpdateNotificationTemplate>
+  ) {
+    const updated = await mock.adminUpdateNotificationTemplate(...args);
+    broadcastDomainEvent('outboxChanged', args[0]);
+    return updated;
+  },
 
   async sendVisitorChatMessage(
     ...args: Parameters<typeof mock.sendVisitorChatMessage>
@@ -1089,9 +1211,10 @@ export const api = {
       type: 'user.changed',
       topic: 'admin',
       entityIds: ['backup'],
-      changedFields: ['backup'],
+      changedFields: ['backupRestored'],
       hint: { adminOnly: true },
     } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    broadcastDomainEvent('backupRestored');
     return res;
   },
 

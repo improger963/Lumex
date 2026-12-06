@@ -28,10 +28,13 @@ import {
   useAdminOrders,
   useAdminProducts,
   useAdminStats,
+  useStoreSettings,
 } from '../../features/admin';
 import { useLumexReducedMotion } from '../../lib/motion';
+import { canViewCostPrice } from '../../lib/permissions';
 import { cn, formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
 import type { AdminStatsPeriod, Locale } from '../../services/types';
+import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
 const DashboardRevenueChart = React.lazy(
@@ -56,6 +59,10 @@ export function DashboardPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const role = useAuthStore((s) => s.role);
+  const canSeeCost = canViewCostPrice(role);
+  const settingsQuery = useStoreSettings();
+  const defaultThreshold = settingsQuery.data?.defaultLowStockThreshold ?? 3;
   const prefersReduced = useLumexReducedMotion();
   const [period, setPeriod] = useState<AdminStatsPeriod>(30);
   const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
@@ -310,12 +317,14 @@ export function DashboardPage() {
                 count: stats.products.inactive,
               })}
             />
-            <StatsCard
-              icon={Percent}
-              label={t('admin.dashboard.avgMargin')}
-              value={`${stats.avgMarginPercent.toFixed(1).replace(/\.0$/, '')}%`}
-              sublabel={t('admin.dashboard.stats.products')}
-            />
+            {canSeeCost && (
+              <StatsCard
+                icon={Percent}
+                label={t('admin.dashboard.avgMargin')}
+                value={`${stats.avgMarginPercent.toFixed(1).replace(/\.0$/, '')}%`}
+                sublabel={t('admin.dashboard.stats.products')}
+              />
+            )}
             <StatsCard
               icon={Users}
               label={t('admin.dashboard.stats.users')}
@@ -359,11 +368,14 @@ export function DashboardPage() {
             </div>
             <div className="space-y-1">
               <p className="text-small font-semibold text-ink">
-                {t('admin.dashboard.lowStockTitle')}
+                {t('admin.dashboard.lowStockTitleDynamic', {
+                  threshold: defaultThreshold,
+                })}
               </p>
               <p className="text-caption text-ink-muted">
-                {t('admin.dashboard.lowStockDesc', {
+                {t('admin.dashboard.lowStockDescDynamic', {
                   count: stats.products.lowStock,
+                  threshold: defaultThreshold,
                 })}
               </p>
               {lowStockQuery.data && lowStockQuery.data.items.length > 0 && (

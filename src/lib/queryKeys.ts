@@ -185,8 +185,10 @@ export const queryKeys = {
         ? (['admin', 'chat-messages', conversationId] as const)
         : (['admin', 'chat-messages'] as const),
     staffUsers: ['admin', 'staff-users'] as const,
-    globalSearch: (query: string) =>
-      ['admin', 'global-search', query] as const,
+    globalSearch: (query?: string) =>
+      query !== undefined
+        ? (['admin', 'global-search', query] as const)
+        : (['admin', 'global-search'] as const),
   },
 } as const;
 
@@ -228,6 +230,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.backInStock,
     queryKeys.admin.outbox,
     queryKeys.inAppNotifications(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   stockChanged: [
@@ -243,6 +246,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.backInStock,
     queryKeys.admin.outbox,
     queryKeys.inAppNotifications(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   priceChanged: [
@@ -255,6 +259,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.product(),
     queryKeys.admin.discounts,
     queryKeys.admin.stats(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   discountChanged: [
@@ -267,6 +272,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.products,
     queryKeys.admin.product(),
     queryKeys.admin.stats(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   promoRuleChanged: [
@@ -281,6 +287,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.products,
     queryKeys.admin.product(),
     queryKeys.admin.stats(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   couponChanged: [
@@ -298,6 +305,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.sitemap,
     queryKeys.admin.products,
     queryKeys.admin.stats(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   brandChanged: [
@@ -308,6 +316,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.sitemap,
     queryKeys.admin.products,
     queryKeys.admin.stats(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   orderChanged: [
@@ -331,6 +340,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.backInStock,
     queryKeys.inAppNotifications(),
     queryKeys.myMessageHistory(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   settingsChanged: [
@@ -378,17 +388,25 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.reviews,
     queryKeys.admin.callbacks,
     queryKeys.admin.backInStock,
+    queryKeys.admin.newsletter,
     queryKeys.admin.stats(),
     queryKeys.admin.outbox,
     queryKeys.admin.auditLogs,
   ],
   userChanged: [
     queryKeys.me(),
+    queryKeys.myOrders(),
+    queryKeys.myOrder(),
+    queryKeys.myAddresses(),
+    queryKeys.myNotificationPreferences(),
+    queryKeys.myMessageHistory(),
+    queryKeys.inAppNotifications(),
     queryKeys.admin.users,
     queryKeys.admin.userOrderCounts,
     queryKeys.admin.userOrderStats,
     queryKeys.admin.staffUsers,
     queryKeys.admin.stats(),
+    queryKeys.admin.globalSearch(),
     queryKeys.admin.auditLogs,
   ],
   chatChanged: [
@@ -404,6 +422,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.notificationTemplates,
     queryKeys.myMessageHistory(),
     queryKeys.myNotificationPreferences(),
+    queryKeys.inAppNotifications(),
     queryKeys.admin.stats(),
     queryKeys.admin.auditLogs,
   ],
@@ -461,10 +480,41 @@ export function broadcastDomainEvent(
   }
 }
 
+const domainSyncListeners = new Map<DomainEvent, Set<() => void>>();
+
+export function onDomainSync(
+  event: DomainEvent,
+  handler: () => void,
+): () => void {
+  let listeners = domainSyncListeners.get(event);
+  if (!listeners) {
+    listeners = new Set();
+    domainSyncListeners.set(event, listeners);
+  }
+  listeners.add(handler);
+  return () => {
+    const current = domainSyncListeners.get(event);
+    if (!current) return;
+    current.delete(handler);
+    if (current.size === 0) {
+      domainSyncListeners.delete(event);
+    }
+  };
+}
+
+function notifyDomainSyncListeners(event: DomainEvent): void {
+  const listeners = domainSyncListeners.get(event);
+  if (!listeners) return;
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
 export function applyDomainInvalidation(
   queryClient: QueryClient,
   event: DomainEvent,
 ): void {
+  notifyDomainSyncListeners(event);
   if (event === 'backupRestored') {
     void queryClient.invalidateQueries();
     return;

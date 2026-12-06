@@ -1351,6 +1351,7 @@ export type PublicSiteContent = {
   consent: ConsentContent;
   seo: SeoDefaultsContent;
   pages: Record<string, PageContent>;
+  mediaUrls?: Record<string, MediaAsset>;
 };
 
 export type ContentListEntry = Pick<

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -28,6 +28,7 @@ import { Logo } from './Logo';
 
 export function Footer() {
   const { t } = useTranslation();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
@@ -70,6 +71,11 @@ export function Footer() {
   const hours = settings ? getLocalized(settings.workingHours, lang) : t('footer.hours');
   const copyrightText =
     tr(siteInfo?.copyright, '') || t('footer.copyright', { year });
+  // Product and cart routes stack a sticky action bar above the mobile bottom
+  // nav; reserve that height so the newsletter form stays tappable.
+  const hasStickyBar =
+    location.pathname.startsWith('/product/') || location.pathname === '/cart';
+
   const cmsColumns = (navigation?.footerColumns ?? [])
     .map((column) => ({
       ...column,
@@ -82,7 +88,13 @@ export function Footer() {
 
   return (
     <footer className="no-print relative mt-8 overflow-hidden rounded-t-hero bg-obsidian-900 text-white">
-      <div className="lumex-container py-12 pb-24 sm:py-14 md:pb-16 lg:py-16">
+      <div
+        className={cn(
+          'lumex-container pt-12 pb-24 sm:pt-14 md:pb-16 lg:pt-16',
+          hasStickyBar &&
+            'pb-[calc(9.75rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]',
+        )}
+      >
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12 lg:gap-10">
           <div className="space-y-4 md:col-span-2 lg:col-span-4 lg:pr-6">
             <Logo size="md" variant="light" />

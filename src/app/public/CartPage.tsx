@@ -751,7 +751,7 @@ export function CartPage() {
 
       {items.length > 0 && !keyboardOpen && (
         <div className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom,0px))] z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-2 backdrop-blur-md md:bottom-0 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
-          <div className="min-w-0">
+          <div className="min-w-0 shrink-0">
             <p className="text-caption text-ink-muted">
               {t('checkout.summary.total')}
             </p>
@@ -764,7 +764,7 @@ export function CartPage() {
             onClick={() => navigate('/checkout')}
             className="shrink-0"
           >
-            <span>{t('cart.checkout')}</span>
+            <span>{t('cart.checkoutShort')}</span>
             <ArrowRight className="ml-2 size-4" />
           </Button>
         </div>

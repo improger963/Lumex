@@ -58,7 +58,7 @@ export function CatalogToolbar({
             variant="outline"
             size="sm"
             onClick={onOpenMobileFilters}
-            className="min-h-11 lg:hidden sm:min-h-9"
+            className="min-h-11 lg:hidden"
           >
             <SlidersHorizontal className="size-4" />
             <span>{t('catalog.filters.mobileButton')}</span>
@@ -95,7 +95,7 @@ export function CatalogToolbar({
             >
               <SelectTrigger
                 aria-label={t('searchExtra.perPage')}
-                className="h-10 w-[76px] font-sans font-semibold tabular-nums text-ink sm:h-9"
+                className="h-10 w-[76px] font-sans font-semibold tabular-nums text-ink sm:h-9 [@media(pointer:coarse)]:h-11"
               >
                 <SelectValue>{pageSize}</SelectValue>
               </SelectTrigger>
@@ -120,7 +120,7 @@ export function CatalogToolbar({
           >
             <SelectTrigger
               aria-label={t('catalog.sort.label')}
-              className="h-11 w-full min-w-[140px] text-ink sm:h-9 sm:w-auto sm:min-w-[165px]"
+              className="h-11 w-full min-w-[140px] text-ink sm:h-9 sm:w-auto sm:min-w-[165px] [@media(pointer:coarse)]:h-11"
             >
               <SelectValue>{sortLabels[sort]}</SelectValue>
             </SelectTrigger>

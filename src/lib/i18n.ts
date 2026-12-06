@@ -274,6 +274,7 @@ export const resources = {
         subtotal: 'Ենթագումար',
         shippingNote: 'Առաքման արժեքը կհաշվարկվի պատվերի ձևակերպման պահին',
         checkout: 'Գնալ պատվերի ձևակերպման',
+        checkoutShort: 'Ձևակերպել',
         continue: 'Շարունակել գնումները',
         remove: 'Հեռացնել',
         qtyTimes: '× {{count}}',
@@ -1391,6 +1392,7 @@ export const resources = {
       },
       product: {
         addToCart: 'Ավելացնել զամբյուղ',
+        addToCartShort: 'Ավելացնել',
         quickOrder: 'Արագ պատվեր',
         quickOrderTitle: 'Արագ պատվեր',
         quickOrderDesc:
@@ -2694,6 +2696,7 @@ export const resources = {
         subtotal: 'Подытог',
         shippingNote: 'Стоимость доставки будет рассчитана при оформлении заказа',
         checkout: 'Перейти к оформлению',
+        checkoutShort: 'Оформить',
         continue: 'Продолжить покупки',
         remove: 'Удалить',
         qtyTimes: '× {{count}}',
@@ -3813,6 +3816,7 @@ export const resources = {
       },
       product: {
         addToCart: 'В корзину',
+        addToCartShort: 'В корзину',
         quickOrder: 'Быстрый заказ',
         quickOrderTitle: 'Быстрый заказ',
         quickOrderDesc:

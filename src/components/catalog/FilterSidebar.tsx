@@ -170,7 +170,7 @@ export function FilterSidebar({
       </div>
 
       <CollapsibleFilterGroup title={t('catalog.filters.category')}>
-        <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+        <div className="max-h-60 space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">
           {orderedCategories.map(({ category, depth }) => {
             const isLocked = lockedCategorySlug === category.slug;
             const checked =
@@ -216,7 +216,7 @@ export function FilterSidebar({
       <Separator />
 
       <CollapsibleFilterGroup title={t('catalog.filters.brand')}>
-        <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+        <div className="max-h-56 space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">
           {brands.map((brand) => {
             const isLocked = lockedBrandSlug === brand.slug;
             const checked = isLocked || filters.brands.includes(brand.slug);
@@ -412,7 +412,7 @@ export function FilterSidebar({
         <>
           <Separator />
           <CollapsibleFilterGroup title={t('searchExtra.specFilters')}>
-            <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+            <div className="max-h-64 space-y-3 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">
               {specGroups.map((group) => (
                 <div key={group.groupLabel} className="space-y-2">
                   <p className="text-caption font-semibold text-ink-muted">

@@ -8,6 +8,7 @@ const customTwMerge = extendTailwindMerge({
   extend: {
     theme: {
       text: [
+        'micro',
         'overline',
         'eyebrow',
         'caption',
@@ -22,9 +23,10 @@ const customTwMerge = extendTailwindMerge({
         'display-xl',
         'price',
         'price-lg',
+        'metric',
       ],
-      radius: ['control', 'card', 'hero', 'pill', 'sm', 'md', 'lg', 'xl'],
-      shadow: ['1', '2', '3', 'soft', 'card', 'hover', 'float'],
+      radius: ['checkbox', 'control', 'card', 'hero', 'pill', 'sm', 'md', 'lg', 'xl'],
+      shadow: ['1', '2', '3', 'edge', 'soft', 'card', 'hover', 'float'],
     },
   },
 });

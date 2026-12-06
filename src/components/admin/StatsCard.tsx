@@ -3,7 +3,6 @@ import type { LucideIcon } from 'lucide-react';
 import { useLumexReducedMotion } from '../../lib/motion';
 import { Badge } from '../ui/badge';
 import { Card, CardContent } from '../ui/card';
-import { cn } from '../../lib/utils';
 
 type StatsCardProps = {
   icon: LucideIcon;

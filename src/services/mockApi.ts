@@ -4,7 +4,6 @@ import {
   computeDiscountedPrice,
   computeIncludedVat,
   computeMargin,
-  computeMarkupFromPrice,
   computeRawDiscountedPrice,
   computeSellingPrice,
   resolveProductPricing,
@@ -26,7 +25,6 @@ import {
   resolveShippingMethodConfig,
 } from '../lib/delivery';
 import { scoreProductRelevance } from '../lib/search';
-import { getCategoryStudioImage } from '../lib/studioImages';
 import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';

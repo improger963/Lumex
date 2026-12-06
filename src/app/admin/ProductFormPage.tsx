@@ -18,7 +18,6 @@ import {
   ChevronUp,
   Copy,
   ExternalLink,
-  Info,
   Lock,
   Plus,
   Sparkles,

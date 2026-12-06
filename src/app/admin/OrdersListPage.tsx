@@ -6,7 +6,7 @@ import type {
   VisibilityState,
 } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { Columns3, Download, Eye, FileText, Phone, Rows3, Search, X } from 'lucide-react';
+import { Columns3, Download, Eye, FileText, Rows3, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminFilters } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
@@ -14,10 +14,7 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ErrorState } from '../../components/common/ErrorState';
-import {
-  DataTable,
-  type DataTableSortState,
-} from '../../components/admin/DataTable';
+import type { DataTableSortState } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { StatusDropdown } from '../../components/admin/StatusDropdown';

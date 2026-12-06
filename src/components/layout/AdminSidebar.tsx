@@ -33,7 +33,6 @@ import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/mo
 import { can, type Capability } from '../../lib/permissions';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
-import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Sheet, SheetContent } from '../ui/sheet';
 import { Logo } from './Logo';

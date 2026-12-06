@@ -32,18 +32,13 @@ import { SavedViews } from '../../components/admin/SavedViews';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
-import {
-  DataTable,
-  type DataTableSortState,
-} from '../../components/admin/DataTable';
+import type { DataTableSortState } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
-import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { StatusPill, getDeliveryModeTone } from '../../components/admin/StatusPill';
 import { StockBadge } from '../../components/common/StockBadge';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
@@ -91,7 +86,6 @@ import type {
   CsvImportValidationResult,
   Locale,
   ProductAvailabilityType,
-  ProductPayload,
 } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 

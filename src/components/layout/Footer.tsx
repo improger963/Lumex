@@ -61,7 +61,6 @@ export function Footer() {
   const telHref = `tel:${rawPhone.replace(/[^+\d]/g, '')}`;
   const email = settings?.contactEmail || t('footer.email');
   const hours = settings ? getLocalized(settings.workingHours, lang) : t('footer.hours');
-  const paymentLabels = [t('footer.paymentCashShort'), t('footer.paymentTransferShort')];
   const copyrightText =
     tr(siteInfo?.copyright, '') || t('footer.copyright', { year });
   const cmsColumns = (navigation?.footerColumns ?? [])

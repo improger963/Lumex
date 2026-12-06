@@ -1,12 +1,12 @@
 # LUMEX API Contract & Functional Specification v2
 
-All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), currently backed by IndexedDB (`src/services/db.ts` schema v7, `src/services/seed.ts` seed v11) via `src/services/mockApi.ts`, `src/services/mockApiExtensions.ts`, and `src/services/mockApiCommunication.ts`.
+All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), currently backed by IndexedDB (`src/services/db.ts` schema v8, `src/services/seed.ts` seed v12, `src/services/contentSeed.ts` content seed v1) via `src/services/mockApi.ts`, `src/services/mockApiExtensions.ts`, `src/services/mockApiCommunication.ts`, and `src/services/mockApiContent.ts`.
 
 ---
 
 ## 1. IndexedDB Schema & Non-Destructive Seeding
 
-- **Database**: `lumex_db` (`DB_VERSION = 7`, `SEED_VERSION = 11`)
+- **Database**: `lumex_db` (`DB_VERSION = 8`, `SEED_VERSION = 12`, `CONTENT_SEED_VERSION = 1`)
 - **Object Stores**:
   - `products` (`keyPath: 'id'`, indexes: `by-slug`, `by-category`, `by-brand`, `by-active`, `by-internalCode`)
   - `categories` (`keyPath: 'id'`, indexes: `by-slug`, `by-parent`)

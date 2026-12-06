@@ -5,15 +5,12 @@ import {
   AlertTriangle,
   ArrowRight,
   Banknote,
-  CheckCircle2,
   Clock,
-  FolderTree,
   MessageSquareWarning,
   Package,
   Percent,
   Plus,
   Receipt,
-  RotateCcw,
   ShoppingBag,
   Sparkles,
   Ticket,
@@ -24,7 +21,6 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { StatsCard } from '../../components/admin/StatsCard';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { ErrorState } from '../../components/common/ErrorState';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';

@@ -15,7 +15,6 @@ import {
   LogOut,
   Menu,
   PackageSearch,
-  Phone,
   Search,
   ShoppingBag,
   ShoppingCart,
@@ -29,7 +28,7 @@ import { useNavigation, useContentTranslator } from '../../hooks/useContent';
 import { useSearchSuggestions, useWishlist } from '../../hooks/useCommerce';
 import { useProducts } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
-import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
+import { LUMEX_EASE, useLumexReducedMotion } from '../../lib/motion';
 import { getCategoryStudioImage } from '../../lib/studioImages';
 import { cn, formatPhone, getLocalized } from '../../lib/utils';
 import type { Category, Locale } from '../../services/types';
@@ -149,7 +148,6 @@ export function Header() {
 
   const rawPhone = settings?.contactPhone || t('footer.phone');
   const formattedPhone = formatPhone(rawPhone);
-  const telHref = `tel:${rawPhone.replace(/[^+\d]/g, '')}`;
   const isTrackActive = location.pathname.startsWith('/track-order');
 
   const allCategories = categoriesQuery.data ?? [];

@@ -1,8 +1,39 @@
+# Dependencies
 node_modules/
+
+# Build output
 build/
 dist/
+.vite/
+*.tsbuildinfo
+
+# Test & audit output
 coverage/
-.DS_Store
-*.log
+test-results/
+playwright-report/
+blob-report/
+.nyc_output/
+docs/ux/
+
+# Environment
 .env*
 !.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editors & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
+*.orig
+*.swp

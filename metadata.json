@@ -1,6 +1,5 @@
 {
   "name": "LUMEX — Լույս քո աշխատանքին",
   "description": "LUMEX — Լույս քո աշխատանքին։ Պրոֆեսիոնալ շինարարական գործիքներ և սարքավորումներ Հայաստանում։",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "requestFramePermissions": []
 }

@@ -18,7 +18,7 @@ import {
   isLikelyDesktop,
 } from '../../lib/contact';
 import { getOrCreateVisitorId } from '../../lib/notifications';
-import { cn, formatPhone } from '../../lib/utils';
+import { formatPhone } from '../../lib/utils';
 import type { Locale, MessengerChannelId } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { LiveChatWidget } from './LiveChatWidget';

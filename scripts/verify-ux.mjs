@@ -349,6 +349,19 @@ async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) 
     auditRoute(`admin-orders-${lang}-${suffix}`),
   );
 
+  // 16b. Admin Content hub + Home builder editor (WS2 CMS)
+  await page.goto(`${BASE_URL}/admin/content`, { waitUntil: 'networkidle' });
+  await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 12000 });
+  await maybeScreenshot(page, `admin-content-hub-${lang}-${suffix}.png`, () =>
+    auditRoute(`admin-content-hub-${lang}-${suffix}`),
+  );
+
+  await page.goto(`${BASE_URL}/admin/content/home`, { waitUntil: 'networkidle' });
+  await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 12000 });
+  await maybeScreenshot(page, `admin-content-home-${lang}-${suffix}.png`, () =>
+    auditRoute(`admin-content-home-${lang}-${suffix}`),
+  );
+
   // 17. Admin Users (Customers)
   await page.goto(`${BASE_URL}/admin/users`, { waitUntil: 'networkidle' });
   await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 10000 });

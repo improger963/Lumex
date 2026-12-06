@@ -8,8 +8,10 @@ import type {
   Category,
   ChatConversation,
   ChatMessage,
+  ContentRecord,
   Coupon,
   InAppNotification,
+  MediaAsset,
   NewsletterSubscription,
   NotificationPreferences,
   NotificationTemplate,
@@ -217,10 +219,26 @@ export interface LumexDB extends DBSchema {
       'by-created': string;
     };
   };
+  content: {
+    key: string;
+    value: ContentRecord;
+    indexes: {
+      'by-key': string;
+      'by-kind': string;
+      'by-status': string;
+    };
+  };
+  media: {
+    key: string;
+    value: MediaAsset;
+    indexes: {
+      'by-created': string;
+    };
+  };
 }
 
 export const DB_NAME = 'lumex_db';
-export const DB_VERSION = 7;
+export const DB_VERSION = 8;
 
 let dbPromise: Promise<IDBPDatabase<LumexDB>> | null = null;
 
@@ -425,6 +443,20 @@ export function getDb(): Promise<IDBPDatabase<LumexDB>> {
           });
           chatMsgStore.createIndex('by-conversation', 'conversationId');
           chatMsgStore.createIndex('by-created', 'createdAt');
+        }
+
+        if (!db.objectStoreNames.contains('content')) {
+          const contentStore = db.createObjectStore('content', {
+            keyPath: 'id',
+          });
+          contentStore.createIndex('by-key', 'key', { unique: true });
+          contentStore.createIndex('by-kind', 'kind');
+          contentStore.createIndex('by-status', 'status');
+        }
+
+        if (!db.objectStoreNames.contains('media')) {
+          const mediaStore = db.createObjectStore('media', { keyPath: 'id' });
+          mediaStore.createIndex('by-created', 'createdAt');
         }
       },
     });

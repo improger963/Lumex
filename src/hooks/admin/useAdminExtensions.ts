@@ -139,6 +139,7 @@ export function useAdminGlobalSearch(query: string) {
 
 export function useAdminAuditLogs(params: {
   entityType?: string;
+  search?: string;
   page?: number;
   pageSize?: number;
 } = {}) {

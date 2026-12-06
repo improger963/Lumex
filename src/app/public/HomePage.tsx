@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo } from 'react';
+import { Suspense, lazy, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react';
@@ -6,6 +6,7 @@ import { LumexImage } from '../../components/common/LumexImage';
 import { PriceBlock } from '../../components/common/PriceBlock';
 import { Section } from '../../components/common/Section';
 import { Skeleton } from '../../components/ui/skeleton';
+import { useContentTranslator, useHeroContent, useSiteInfo } from '../../hooks/useContent';
 import { useProducts } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import {
@@ -24,10 +25,37 @@ const HomeBelowFold = lazy(() =>
   })),
 );
 
+/** Hero CTA: internal paths use the router, absolute URLs open as-is. */
+function HeroCta({
+  to,
+  className,
+  children,
+}: {
+  to: string;
+  className: string;
+  children: ReactNode;
+}) {
+  if (/^https?:\/\//i.test(to)) {
+    return (
+      <a href={to} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={to} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export function HomePage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
+  const { hero } = useHeroContent();
+  const { siteInfo } = useSiteInfo();
+  const tr = useContentTranslator();
   const dealQuery = useProducts({
     page: 1,
     pageSize: 1,
@@ -35,6 +63,17 @@ export function HomePage() {
     inStock: true,
     sort: 'featured',
   });
+
+  // Hero copy comes from the CMS with the seed/i18n text as the fallback chain.
+  const heroEyebrow = tr(hero?.eyebrow, t('home.banner.eyebrow'));
+  const heroHeadline = tr(hero?.headline, t('home.banner.title'));
+  const heroSubtext = tr(hero?.subtext, t('home.banner.subtitle'));
+  const heroPrimaryLabel = tr(hero?.primaryCta.label, t('home.hero.ctaCatalog'));
+  const heroPrimaryUrl = hero?.primaryCta.url?.trim() || '/catalog';
+  const heroSecondaryLabel = tr(hero?.secondaryCta?.label, t('home.banner.cta'));
+  const heroSecondaryUrl =
+    hero?.secondaryCta?.url?.trim() || '/catalog?discounted=true';
+  const brandName = tr(siteInfo?.brandName, 'LUMEX');
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
@@ -49,7 +88,7 @@ export function HomePage() {
 
     return [
       buildOrganizationJsonLd({
-        name: 'LUMEX',
+        name: brandName,
         url: canonical,
         logo: `${origin}/favicon.svg`,
         telephone: settings?.contactPhone,
@@ -57,16 +96,16 @@ export function HomePage() {
         sameAs,
       }),
       buildWebSiteJsonLd({
-        name: 'LUMEX',
+        name: brandName,
         url: canonical,
         searchUrlTemplate: `${origin}/catalog?q={search_term_string}`,
       }),
     ];
-  }, [canonical, origin, settings]);
+  }, [brandName, canonical, origin, settings]);
 
   usePageSeo({
     title: t('pages.homeSeoTitle'),
-    description: t('pages.homeSeoDesc'),
+    description: tr(siteInfo?.description, t('pages.homeSeoDesc')),
     canonical,
     ogImage: STUDIO_HERO_IMAGE,
     jsonLd,
@@ -97,32 +136,32 @@ export function HomePage() {
               <div className="relative z-10 flex flex-col justify-between gap-6 p-6 sm:col-span-7 sm:p-8 lg:p-12">
                 <div className="space-y-4">
                   <p className="text-overline uppercase text-emerald-200">
-                    {t('home.banner.eyebrow')}
+                    {heroEyebrow}
                   </p>
 
                   <h1 className="max-w-[28ch] font-heading text-h1 text-balance text-white">
-                    {t('home.banner.title')}
+                    {heroHeadline}
                   </h1>
 
                   <p className="max-w-md text-small leading-relaxed text-emerald-50 sm:text-lead">
-                    {t('home.banner.subtitle')}
+                    {heroSubtext}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link
-                    to="/catalog"
+                  <HeroCta
+                    to={heroPrimaryUrl}
                     className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-control bg-surface px-7 text-small font-bold text-emerald-900 shadow-2 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-800 sm:w-auto"
                   >
-                    <span>{t('home.hero.ctaCatalog')}</span>
+                    <span>{heroPrimaryLabel}</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
-                  <Link
-                    to="/catalog?discounted=true"
+                  </HeroCta>
+                  <HeroCta
+                    to={heroSecondaryUrl}
                     className="inline-flex h-12 w-full items-center justify-center rounded-control border border-white/30 bg-white/10 px-6 text-small font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto"
                   >
-                    {t('home.banner.cta')}
-                  </Link>
+                    {heroSecondaryLabel}
+                  </HeroCta>
                 </div>
               </div>
 

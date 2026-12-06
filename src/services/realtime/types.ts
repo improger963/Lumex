@@ -106,6 +106,12 @@ export interface SettingsChangedEvent extends RealtimeEventBase<'settings.change
   hint?: EntityHintMeta;
 }
 
+export interface ContentChangedEvent extends RealtimeEventBase<'content.changed'> {
+  entityIds: string[];
+  changedFields?: string[];
+  hint?: EntityHintMeta;
+}
+
 export interface OrderCreatedEvent extends RealtimeEventBase<'order.created'> {
   entityIds: string[];
   changedFields?: string[];
@@ -198,6 +204,7 @@ export type RealtimeEvent =
   | CategoryChangedEvent
   | BrandChangedEvent
   | SettingsChangedEvent
+  | ContentChangedEvent
   | OrderCreatedEvent
   | OrderStatusEvent
   | PaymentStatusEvent

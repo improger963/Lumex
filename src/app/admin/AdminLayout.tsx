@@ -8,6 +8,7 @@ import {
 } from '../../components/admin/AdminBreadcrumb';
 import { AdminErrorBoundary } from '../../components/admin/AdminErrorBoundary';
 import { GlobalSearchModal } from '../../components/admin/GlobalSearchModal';
+import { RequireCapability } from '../../components/admin/RequireCapability';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { PageTransition } from '../../components/common/PageTransition';
 import { AdminSidebar } from '../../components/layout/AdminSidebar';
@@ -28,6 +29,22 @@ import { usePageSeo } from '../../lib/seo';
 import { cn } from '../../lib/utils';
 import { useRealtimeStatus } from '../../services/realtime';
 import { useAuthStore } from '../../store/authStore';
+
+/** /admin/content/<segment> → i18n leaf under admin.cms.kinds. */
+const CONTENT_TITLE_KEYS: Record<string, string> = {
+  'site-info': 'siteInfo',
+  navigation: 'navigation',
+  home: 'home',
+  banners: 'banners',
+  announcement: 'announcement',
+  benefits: 'benefits',
+  cta: 'cta',
+  faq: 'faq',
+  seo: 'seo',
+  legal: 'legal',
+  pages: 'pages',
+  media: 'media',
+};
 
 export function AdminLayout() {
   const { t } = useTranslation();
@@ -98,6 +115,11 @@ export function AdminLayout() {
   });
 
   const getPageTitle = (pathname: string): string => {
+    if (pathname.startsWith('/admin/content')) {
+      const segment = pathname.split('/')[3];
+      const titleKey = segment ? CONTENT_TITLE_KEYS[segment] : undefined;
+      return titleKey ? t(`admin.cms.kinds.${titleKey}`) : t('admin.sidebar.cms');
+    }
     if (pathname.startsWith('/admin/products/new')) return t('admin.products.form.newTitle');
     if (pathname.startsWith('/admin/products/')) return t('admin.products.form.editTitle');
     if (pathname.startsWith('/admin/products')) return t('admin.sidebar.products');
@@ -136,6 +158,9 @@ export function AdminLayout() {
     } else if (pathname.startsWith('/admin/orders/')) {
       items.push({ label: t('admin.sidebar.orders'), to: '/admin/orders' });
       items.push({ label: t('admin.orderDetail') });
+    } else if (pathname.startsWith('/admin/content') && pathname !== '/admin/content') {
+      items.push({ label: t('admin.sidebar.cms'), to: '/admin/content' });
+      items.push({ label: getPageTitle(pathname) });
     } else {
       items.push({ label: getPageTitle(pathname) });
     }
@@ -292,7 +317,9 @@ export function AdminLayout() {
           <div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
             <AdminErrorBoundary resetKey={location.pathname}>
               <PageTransition key={location.pathname}>
-                <Outlet />
+                <RequireCapability>
+                  <Outlet />
+                </RequireCapability>
               </PageTransition>
             </AdminErrorBoundary>
           </div>

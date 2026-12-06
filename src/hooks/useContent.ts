@@ -1,0 +1,383 @@
+import { useCallback, useMemo } from 'react';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../lib/queryKeys';
+import { resolveLocalized, resolveLocalizedRichText } from '../lib/richText';
+import { api } from '../services/apiClient';
+import { useUiStore } from '../store/uiStore';
+import type {
+  AnnouncementContent,
+  Banner,
+  BannerPlacement,
+  BenefitsContent,
+  ConsentContent,
+  ContentKind,
+  ContentPayload,
+  CtaContent,
+  FaqContent,
+  HeroBlock,
+  HomeBlock,
+  HomeContent,
+  Locale,
+  LocalizedString,
+  NavigationContent,
+  PageContent,
+  SeoDefaultsContent,
+  SiteInfoContent,
+} from '../services/types';
+
+/**
+ * CMS read/write hooks (see docs/CONTENT.md).
+ *
+ * The storefront reads through ONE aggregated public query (`useSiteContent`)
+ * so every section shares a single IndexedDB read + cache entry; the derived
+ * hooks below are cheap `useMemo` selectors over that aggregate. Admin screens
+ * use the record/list/version queries and the mutation hooks, which invalidate
+ * the central `contentChanged` domain so every open tab (storefront + admin)
+ * stays in sync without a reload.
+ */
+
+const PUBLIC_CONTENT_STALE_MS = 120_000;
+const ADMIN_CONTENT_STALE_MS = 30_000;
+
+// ---------------------------------------------------------- language helpers
+
+/** Current UI locale, the `lang` half of the content fallback chain. */
+export function useContentLang(): Locale {
+  return useUiStore((s) => s.lang);
+}
+
+/**
+ * Returns a resolver that applies the content fallback chain (requested locale
+ * → other locale → seed default → '') for the active language. Components use
+ * this instead of reading `.hy`/`.ru` directly so a missing translation can
+ * never surface as a raw key, "undefined" or an empty string.
+ */
+export function useContentTranslator() {
+  const lang = useContentLang();
+  return useCallback(
+    (value: LocalizedString | undefined | null, seedDefault?: string): string =>
+      resolveLocalized(value, lang, seedDefault),
+    [lang],
+  );
+}
+
+// ------------------------------------------------------- storefront: public
+
+/** The single aggregated public read of all published content. */
+export function useSiteContent() {
+  return useQuery({
+    queryKey: queryKeys.content.public,
+    queryFn: () => api.getPublicSiteContent(),
+    staleTime: PUBLIC_CONTENT_STALE_MS,
+  });
+}
+
+export function useSiteInfo() {
+  const { data, isLoading } = useSiteContent();
+  const siteInfo = useMemo<SiteInfoContent | null>(
+    () => data?.siteInfo ?? null,
+    [data],
+  );
+  return { siteInfo, isLoading };
+}
+
+export function useNavigation() {
+  const { data, isLoading } = useSiteContent();
+  const navigation = useMemo<NavigationContent | null>(
+    () => data?.navigation ?? null,
+    [data],
+  );
+  return { navigation, isLoading };
+}
+
+export function useHomeContent() {
+  const { data, isLoading } = useSiteContent();
+  const home = useMemo<HomeContent | null>(() => data?.home ?? null, [data]);
+  return { home, isLoading };
+}
+
+/** Enabled home-builder blocks, ordered — what the storefront renders. */
+export function useSections() {
+  const { data, isLoading } = useSiteContent();
+  const sections = useMemo<HomeBlock[]>(() => {
+    const blocks = data?.home.blocks ?? [];
+    return blocks
+      .filter((block) => block.enabled)
+      .sort((a, b) => a.order - b.order);
+  }, [data]);
+  return { sections, isLoading };
+}
+
+/** The first enabled hero block, or null when the hero is turned off. */
+export function useHeroContent() {
+  const { data, isLoading } = useSiteContent();
+  const hero = useMemo<HeroBlock | null>(() => {
+    const blocks = data?.home.blocks ?? [];
+    const found = blocks.find((block) => block.kind === 'hero' && block.enabled);
+    return found && found.kind === 'hero' ? found : null;
+  }, [data]);
+  return { hero, isLoading };
+}
+
+export function useBenefits() {
+  const { data, isLoading } = useSiteContent();
+  const benefits = useMemo<BenefitsContent | null>(
+    () => data?.benefits ?? null,
+    [data],
+  );
+  return { benefits, isLoading };
+}
+
+export function useFaq() {
+  const { data, isLoading } = useSiteContent();
+  const faq = useMemo<FaqContent | null>(() => data?.faq ?? null, [data]);
+  return { faq, isLoading };
+}
+
+export function useCta() {
+  const { data, isLoading } = useSiteContent();
+  const cta = useMemo<CtaContent | null>(() => data?.cta ?? null, [data]);
+  return { cta, isLoading };
+}
+
+export function useAnnouncement() {
+  const { data, isLoading } = useSiteContent();
+  const announcement = useMemo<AnnouncementContent | null>(
+    () => data?.announcement ?? null,
+    [data],
+  );
+  return { announcement, isLoading };
+}
+
+export function useConsent() {
+  const { data, isLoading } = useSiteContent();
+  const consent = useMemo<ConsentContent | null>(
+    () => data?.consent ?? null,
+    [data],
+  );
+  return { consent, isLoading };
+}
+
+export function useSeoDefaults() {
+  const { data, isLoading } = useSiteContent();
+  const seo = useMemo<SeoDefaultsContent | null>(() => data?.seo ?? null, [data]);
+  return { seo, isLoading };
+}
+
+/**
+ * Enabled banners for a placement, already window-filtered and priority-sorted
+ * by the aggregate. Omit `placement` to get every live banner.
+ */
+export function useBanners(placement?: BannerPlacement) {
+  const { data, isLoading } = useSiteContent();
+  const banners = useMemo<Banner[]>(() => {
+    const all = data?.banners ?? [];
+    return placement ? all.filter((banner) => banner.placement === placement) : all;
+  }, [data, placement]);
+  return { banners, isLoading };
+}
+
+/** A single published page by slug (about/contact/delivery/privacy/…). */
+export function usePage(slug: string | undefined) {
+  const { data, isLoading } = useSiteContent();
+  const page = useMemo<PageContent | null>(() => {
+    if (!slug) return null;
+    return data?.pages[slug] ?? null;
+  }, [data, slug]);
+  return { page, isLoading };
+}
+
+/**
+ * Legal/informational page override.
+ *
+ * Returns the published CMS title + resolved rich-text body when a page record
+ * carries editor content; returns `null` when the record is missing or empty so
+ * the caller keeps rendering the bundled `legalContent` fallback verbatim.
+ */
+export function useCmsPageOverride(slug: string) {
+  const { page, isLoading } = usePage(slug);
+  const lang = useContentLang();
+  const tr = useContentTranslator();
+  return useMemo(() => {
+    if (!page) return null;
+    const nodes = resolveLocalizedRichText(page.body, lang);
+    const title = tr(page.title, '');
+    if (!title && nodes.length === 0) return null;
+    return { title, nodes, lang, page };
+  }, [page, lang, tr, isLoading]);
+}
+
+// ------------------------------------------------------------ admin: reads
+
+export function useContentList(kind?: ContentKind) {
+  return useQuery({
+    queryKey: queryKeys.content.list(kind),
+    queryFn: () => api.listContentRecords(kind),
+    staleTime: ADMIN_CONTENT_STALE_MS,
+  });
+}
+
+export function useContentRecord(key: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.content.record(key),
+    queryFn: () => api.getContentRecord(key as string),
+    enabled: Boolean(key),
+    staleTime: ADMIN_CONTENT_STALE_MS,
+  });
+}
+
+export function useContentVersions(key: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.content.versions(key),
+    queryFn: () => api.listContentVersions(key as string),
+    enabled: Boolean(key),
+  });
+}
+
+export function useContentCompleteness() {
+  return useQuery({
+    queryKey: queryKeys.content.completeness,
+    queryFn: () => api.checkContentCompleteness(),
+    staleTime: ADMIN_CONTENT_STALE_MS,
+  });
+}
+
+/** Staff-only preview aggregate (includes drafts) for the admin Preview pane. */
+export function usePreviewSiteContent(enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.content.public, 'preview'] as const,
+    queryFn: () => api.previewSiteContent(),
+    enabled,
+    staleTime: ADMIN_CONTENT_STALE_MS,
+  });
+}
+
+// ------------------------------------------------------- admin: mutations
+
+export function useSaveContentDraft() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, payload }: { key: string; payload: ContentPayload }) =>
+      api.saveContentDraft(key, payload),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+export function usePublishContent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      key,
+      expectedVersion,
+    }: {
+      key: string;
+      expectedVersion?: number;
+    }) => api.publishContentRecord(key, expectedVersion),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+export function useUnpublishContent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      key,
+      expectedVersion,
+    }: {
+      key: string;
+      expectedVersion?: number;
+    }) => api.unpublishContentRecord(key, expectedVersion),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+export function useScheduleContent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      key,
+      publishAt,
+      unpublishAt,
+      expectedVersion,
+    }: {
+      key: string;
+      publishAt: string;
+      unpublishAt?: string;
+      expectedVersion?: number;
+    }) => api.scheduleContentRecord(key, publishAt, unpublishAt, expectedVersion),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+export function useRevertContent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, version }: { key: string; version: number }) =>
+      api.revertContentToVersion(key, version),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+// ------------------------------------------------------------- admin: media
+
+export function useMediaAssets() {
+  return useQuery({
+    queryKey: queryKeys.media.all,
+    queryFn: () => api.listMediaAssets(),
+    staleTime: ADMIN_CONTENT_STALE_MS,
+  });
+}
+
+export function useMediaUsage(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.media.usage(id),
+    queryFn: () => api.getMediaAssetUsage(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreateMediaAsset() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof api.createMediaAsset>[0]) =>
+      api.createMediaAsset(input),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+export function useUpdateMediaAlt() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, alt }: { id: string; alt: LocalizedString }) =>
+      api.updateMediaAssetAlt(id, alt),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}
+
+export function useDeleteMediaAsset() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteMediaAsset(id),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'contentChanged');
+    },
+  });
+}

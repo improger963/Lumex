@@ -1,0 +1,140 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { ArrowLeft, FileText } from 'lucide-react';
+import { AdminPage } from '../../components/admin/AdminPage';
+import { Badge } from '../../components/ui/badge';
+import { ContentEditorShell } from '../../components/admin/content/ContentEditorShell';
+import { ContentKindForm } from '../../components/admin/content/ContentKindForm';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { pageKey } from '../../lib/contentRules';
+import { cn } from '../../lib/utils';
+import { useContentList, useContentRecord } from '../../hooks/useContent';
+import type { ContentDataByKind, ContentKind } from '../../services/types';
+
+export function ContentPagesPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const { t } = useTranslation();
+
+  const listQuery = useContentList('page');
+  const entries = useMemo(() => listQuery.data ?? [], [listQuery.data]);
+
+  const currentKey = slug ? pageKey(slug) : undefined;
+  const recordQuery = useContentRecord(currentKey);
+  const record = recordQuery.data ?? null;
+
+  const [draft, setDraft] = useState<ContentDataByKind[ContentKind] | null>(null);
+
+  useEffect(() => {
+    if (record) setDraft(record.data);
+  }, [record]);
+
+  const dirty = Boolean(
+    record && draft && JSON.stringify(draft) !== JSON.stringify(record.data),
+  );
+
+  const backLink = (
+    <Link
+      to="/admin/content"
+      className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+    >
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      {t('admin.cms.backToContent')}
+    </Link>
+  );
+
+  const renderEditor = () => {
+    if (!slug) {
+      return (
+        <div className="flex min-h-40 items-center justify-center rounded-card border border-dashed border-border-strong bg-surface p-6 text-center">
+          <p className="text-small text-ink-muted">{t('admin.cms.pages.select')}</p>
+        </div>
+      );
+    }
+    if (recordQuery.isLoading) {
+      return (
+        <div className="flex justify-center py-12">
+          <SparkSpinner size={22} />
+        </div>
+      );
+    }
+    if (!record || !draft) {
+      return (
+        <div className="rounded-card border border-border-subtle bg-surface p-6">
+          <p className="text-small text-ink-muted">{t('admin.cms.notFound')}</p>
+        </div>
+      );
+    }
+    return (
+      <ContentEditorShell record={record} draft={draft} dirty={dirty}>
+        <ContentKindForm
+          kind={record.kind}
+          value={draft}
+          onChange={(next) => setDraft(next)}
+        />
+      </ContentEditorShell>
+    );
+  };
+
+  return (
+    <AdminPage
+      title={t('admin.cms.kinds.pages')}
+      subtitle={t('admin.cms.pages.subtitle')}
+      actions={backLink}
+    >
+      <p className="text-caption text-ink-muted">{t('admin.cms.pages.seededNote')}</p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:items-start">
+        <nav
+          aria-label={t('admin.cms.kinds.pages')}
+          className="rounded-card border border-border-subtle bg-surface p-2"
+        >
+          {listQuery.isLoading ? (
+            <div className="flex justify-center py-6">
+              <SparkSpinner size={18} />
+            </div>
+          ) : entries.length === 0 ? (
+            <p className="p-3 text-small text-ink-muted">{t('admin.cms.pages.empty')}</p>
+          ) : (
+            <ul className="space-y-1">
+              {entries.map((entry) => {
+                const entrySlug = entry.key.replace(/^page:/, '');
+                const active = entrySlug === slug;
+                return (
+                  <li key={entry.key}>
+                    <Link
+                      to={`/admin/content/pages/${encodeURIComponent(entrySlug)}`}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex min-h-11 items-center justify-between gap-2 rounded-control px-3 py-2 text-small transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                        active
+                          ? 'bg-emerald-50 font-semibold text-emerald-900'
+                          : 'text-ink hover:bg-surface-muted',
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <FileText className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                        <span className="truncate font-mono text-caption">/{entrySlug}</span>
+                      </span>
+                      <Badge
+                        variant={entry.status === 'published' ? 'success' : 'secondary'}
+                        className="shrink-0 text-micro"
+                      >
+                        {t(`admin.cms.status.${entry.status}`)}
+                      </Badge>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </nav>
+        <div className="min-w-0">{renderEditor()}</div>
+      </div>
+      {dirty && (
+        <p className="sr-only" role="status">
+          {t('admin.cms.unsaved')}
+        </p>
+      )}
+    </AdminPage>
+  );
+}

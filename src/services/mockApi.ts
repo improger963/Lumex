@@ -3952,3 +3952,4 @@ export async function adminGetStats(
 
 export * from './mockApiExtensions';
 export * from './mockApiCommunication';
+export * from './mockApiContent';

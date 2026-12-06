@@ -23,6 +23,7 @@ export {
   type ChatMessageEvent,
   type ChatReadEvent,
   type ChatTypingEvent,
+  type ContentChangedEvent,
   type CouponChangedEvent,
   type DiscountChangedEvent,
   type EntityHintMeta,

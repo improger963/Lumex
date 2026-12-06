@@ -571,6 +571,9 @@ export class RealtimeClient {
           this.queuedDomains.add('deliveryChanged');
         }
         break;
+      case 'content.changed':
+        this.queuedDomains.add('contentChanged');
+        break;
       case 'order.created':
       case 'order.status':
       case 'payment.status':

@@ -185,8 +185,10 @@ export function ImageUploader({
           onClick={handleAddUrl}
           disabled={images.length >= maxImages}
           className="h-11 shrink-0"
+          aria-label={t('admin.products.form.addImageUrl')}
+          title={t('admin.products.form.addImageUrl')}
         >
-          <ImagePlus className="size-4" />
+          <ImagePlus className="size-4" aria-hidden="true" />
           <span className="hidden sm:inline">
             {t('admin.products.form.addImageUrl')}
           </span>
@@ -270,7 +272,8 @@ export function ImageUploader({
                     className="[@media(pointer:coarse)]:size-11"
                     disabled={idx === 0}
                     onClick={() => handleMove(idx, -1)}
-                    aria-label="Move left"
+                    aria-label={t('admin.common.moveLeft')}
+                    title={t('admin.common.moveLeft')}
                   >
                     <ArrowLeft className="size-4" />
                   </Button>
@@ -281,7 +284,8 @@ export function ImageUploader({
                     className="[@media(pointer:coarse)]:size-11"
                     disabled={idx === images.length - 1}
                     onClick={() => handleMove(idx, 1)}
-                    aria-label="Move right"
+                    aria-label={t('admin.common.moveRight')}
+                    title={t('admin.common.moveRight')}
                   >
                     <ArrowRight className="size-4" />
                   </Button>

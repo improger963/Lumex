@@ -71,10 +71,14 @@ describe('CartPage coupon recalculation & minSubtotal auto-removal', () => {
       </QueryClientProvider>,
     );
 
-    // Wait for product details and applied SAVE5000 coupon chip to render
-    await waitFor(() => {
-      expect(screen.getByText(/SAVE5000/i)).toBeTruthy();
-    });
+    // Wait for product details and applied SAVE5000 coupon chip to render.
+    // Generous timeout: the page resolves catalogue data through a simulated network.
+    await waitFor(
+      () => {
+        expect(screen.getByText(/SAVE5000/i)).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
 
     // Decrease qty from 2 to 1 -> subtotal drops below 35,000 AMD
     const decreaseBtn = screen.getByRole('button', {

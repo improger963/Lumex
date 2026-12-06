@@ -34,8 +34,16 @@ const VIEWPORTS = [
   { name: '2560x1080', width: 2560, height: 1080, touch: false },
 ];
 
-const PUBLIC_ROUTES = ['/', '/catalog', '/cart', '/checkout', '/track-order', '/contact', '/login'];
-const ADMIN_ROUTES = ['/admin', '/admin/orders', '/admin/products', '/admin/settings'];
+const PUBLIC_ROUTES = ['/', '/catalog', '/cart', '/checkout', '/track-order', '/contact', '/login', '/faq', '/legal/privacy', '/legal/delivery'];
+const ADMIN_ROUTES = [
+  '/admin',
+  '/admin/orders',
+  '/admin/products',
+  '/admin/settings',
+  '/admin/content',
+  '/admin/content/home',
+  '/admin/content/media',
+];
 
 async function auditCurrentPage(page, route, vp, lang, checkTouchTargets) {
   const result = await page.evaluate((shouldCheckTouch) => {
@@ -152,6 +160,13 @@ async function run() {
         page.on('console', (msg) => {
           const text = msg.text();
           if (text.includes('picsum.photos') || text.includes('WebSocket') || text.includes('ws://')) {
+            return;
+          }
+          // Remote Google Fonts (and any other public-internet asset) fail in an
+          // offline/sandboxed run. Those are environment failures, not app
+          // regressions, so they are excluded by request origin.
+          const origin = msg.location()?.url ?? '';
+          if (/^https?:\/\/(?!127\.0\.0\.1|localhost)/.test(origin)) {
             return;
           }
           if (msg.type() === 'error') {

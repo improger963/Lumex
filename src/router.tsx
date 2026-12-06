@@ -349,6 +349,49 @@ export const router = createBrowserRouter([
         },
       },
       {
+        path: 'content',
+        lazy: async () => {
+          const { ContentHubPage } = await import('./app/admin/ContentHubPage');
+          return { Component: ContentHubPage };
+        },
+      },
+      {
+        path: 'content/pages',
+        lazy: async () => {
+          const { ContentPagesPage } = await import(
+            './app/admin/ContentPagesPage'
+          );
+          return { Component: ContentPagesPage };
+        },
+      },
+      {
+        path: 'content/pages/:slug',
+        lazy: async () => {
+          const { ContentPagesPage } = await import(
+            './app/admin/ContentPagesPage'
+          );
+          return { Component: ContentPagesPage };
+        },
+      },
+      {
+        path: 'content/media',
+        lazy: async () => {
+          const { MediaLibraryPage } = await import(
+            './app/admin/MediaLibraryPage'
+          );
+          return { Component: MediaLibraryPage };
+        },
+      },
+      {
+        path: 'content/:kind',
+        lazy: async () => {
+          const { ContentEditorPage } = await import(
+            './app/admin/ContentEditorPage'
+          );
+          return { Component: ContentEditorPage };
+        },
+      },
+      {
         path: 'users',
         lazy: async () => {
           const { UsersPage } = await import('./app/admin/UsersPage');

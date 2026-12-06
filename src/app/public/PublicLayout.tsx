@@ -6,13 +6,17 @@ import { toast } from 'sonner';
 import { PageLoader } from '../../components/common/PageLoader';
 import { PageTransition } from '../../components/common/PageTransition';
 import { FloatingContactWidget } from '../../components/communication/FloatingContactWidget';
+import { AnnouncementBar } from '../../components/layout/AnnouncementBar';
 import { Footer } from '../../components/layout/Footer';
 import { Header } from '../../components/layout/Header';
 import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
 import { CartDrawer } from '../../components/cart/CartDrawer';
 import { Button } from '../../components/ui/button';
 import { useCommunicationSync } from '../../hooks/useCommunication';
+import { useSeoDefaults, useConsent, useContentTranslator } from '../../hooks/useContent';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
+import { resolveLocalized } from '../../lib/richText';
+import { truncateSeoText } from '../../lib/seo';
 import { cn } from '../../lib/utils';
 import { useRealtimeEvent } from '../../services/realtime';
 import type { Locale } from '../../services/types';
@@ -25,6 +29,8 @@ export function PublicLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const { consent } = useConsent();
+  const tr = useContentTranslator();
   const isHome = location.pathname === '/';
   const isAuthPage =
     location.pathname === '/login' ||
@@ -32,6 +38,30 @@ export function PublicLayout() {
     location.pathname === '/forgot-password';
 
   useCommunicationSync();
+
+  // Apply CMS SEO overrides for the current path. The route's own `usePageSeo`
+  // effect runs first (child effects fire before parent effects), so an override
+  // is a deliberate editor decision that wins over the page default.
+  const { seo: seoDefaults } = useSeoDefaults();
+  useEffect(() => {
+    const override = seoDefaults?.overrides.find(
+      (item) => item.path === location.pathname,
+    );
+    if (!override) return;
+    const title = resolveLocalized(override.title, lang);
+    const description = resolveLocalized(override.description, lang);
+    if (title) document.title = truncateSeoText(title, 60);
+    if (!description) return;
+    let meta = document.head.querySelector<HTMLMetaElement>(
+      'meta[name="description"]',
+    );
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'description');
+      document.head.appendChild(meta);
+    }
+    meta.content = truncateSeoText(description, 155);
+  }, [seoDefaults, location.pathname, lang]);
 
   useRealtimeEvent('notification.new', (event) => {
     const notif = event.payload.notification;
@@ -107,6 +137,14 @@ export function PublicLayout() {
     setCookieBannerEl(null);
   };
 
+  const handleDeclineCookies = () => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(COOKIE_CONSENT_KEY, 'declined');
+    }
+    setCookieAccepted(true);
+    setCookieBannerEl(null);
+  };
+
   return (
     <div className="flex min-h-dvh flex-col bg-bg-page text-ink">
       <a
@@ -125,6 +163,7 @@ export function PublicLayout() {
         </div>
       )}
       <Header />
+      <AnnouncementBar />
       <CartDrawer />
       <main
         id="main-content"
@@ -150,26 +189,37 @@ export function PublicLayout() {
         <div
           ref={setCookieBannerEl}
           role="region"
-          aria-label={t('trust.cookieDetails')}
+          aria-label={tr(consent?.cookieBanner.title, t('trust.cookieDetails'))}
           className="no-print fixed right-4 bottom-[74px] left-4 z-30 mx-auto flex max-w-2xl flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 text-ink shadow-3 sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:z-50"
         >
           <p className="text-caption leading-relaxed text-ink-muted">
-            {t('trust.cookieText')}{' '}
+            {tr(consent?.cookieBanner.text, t('trust.cookieText'))}{' '}
             <Link
-              to="/legal/privacy"
+              to={consent?.cookieBanner.policyLink?.trim() || '/legal/privacy'}
               className="font-semibold text-emerald-700 underline decoration-emerald-600/40 underline-offset-4 hover:text-emerald-800"
             >
               {t('trust.cookieDetails')}
             </Link>
           </p>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleAcceptCookies}
-            className="min-h-11 shrink-0 sm:min-h-10"
-          >
-            {t('trust.cookieAccept')}
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={handleDeclineCookies}
+              className="min-h-11 sm:min-h-10"
+            >
+              {tr(consent?.cookieBanner.rejectLabel, t('common.cancel'))}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleAcceptCookies}
+              className="min-h-11 sm:min-h-10"
+            >
+              {tr(consent?.cookieBanner.acceptLabel, t('trust.cookieAccept'))}
+            </Button>
+          </div>
         </div>
       )}
     </div>

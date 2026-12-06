@@ -4,24 +4,47 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EditorialHeader } from '../../components/common/EditorialHeader';
+import { RichText } from '../../components/common/RichText';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { useContentLang, useContentTranslator, useFaq } from '../../hooks/useContent';
+import { resolveLocalizedRichText, richTextToPlainText } from '../../lib/richText';
 import { buildBreadcrumbJsonLd, usePageSeo, type JsonLdSchema } from '../../lib/seo';
 import { cn } from '../../lib/utils';
+import type { RichText as RichTextAst } from '../../services/types';
 
 type FaqEntry = {
   q: string;
   a: string;
+  /** CMS answers keep their structured AST so formatting survives. */
+  nodes?: RichTextAst;
 };
 
 export function FaqPage() {
   const { t } = useTranslation();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const { faq } = useFaq();
+  const tr = useContentTranslator();
+  const lang = useContentLang();
 
   const items = useMemo(() => {
+    const fromCms: FaqEntry[] = [...(faq?.items ?? [])]
+      .filter((item) => item.enabled)
+      .sort((a, b) => a.order - b.order)
+      .map((item) => {
+        const nodes = resolveLocalizedRichText(item.answer, lang);
+        return {
+          q: tr(item.question),
+          a: richTextToPlainText(nodes),
+          nodes,
+        };
+      })
+      .filter((item) => item.q.length > 0);
+    if (fromCms.length > 0) return fromCms;
+
     const raw = t('trust.faqItems', { returnObjects: true });
     return Array.isArray(raw) ? (raw as FaqEntry[]) : [];
-  }, [t]);
+  }, [faq, lang, t, tr]);
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
@@ -96,7 +119,11 @@ export function FaqPage() {
               </button>
               {isOpen && (
                 <div className="border-t border-border-subtle bg-surface-muted/45 px-4 py-4 text-body leading-relaxed text-ink-muted sm:px-6">
-                  {item.a}
+                  {item.nodes && item.nodes.length > 0 ? (
+                    <RichText nodes={item.nodes} lang={lang} />
+                  ) : (
+                    item.a
+                  )}
                 </div>
               )}
             </Card>

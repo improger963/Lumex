@@ -5,6 +5,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  useContentTranslator,
+  useNavigation,
+  useSiteInfo,
+} from '../../hooks/useContent';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { newsletterSchema, type NewsletterFormValues } from '../../lib/validation';
 import { cn, formatPhone, getLocalized } from '../../lib/utils';
@@ -21,6 +26,9 @@ export function Footer() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
+  const { navigation } = useNavigation();
+  const { siteInfo } = useSiteInfo();
+  const tr = useContentTranslator();
   const [subscribed, setSubscribed] = useState(false);
   const [openSection, setOpenSection] = useState<'catalog' | 'info' | 'contact' | null>('contact');
   const year = new Date().getFullYear();
@@ -54,6 +62,14 @@ export function Footer() {
   const email = settings?.contactEmail || t('footer.email');
   const hours = settings ? getLocalized(settings.workingHours, lang) : t('footer.hours');
   const paymentLabels = [t('footer.paymentCashShort'), t('footer.paymentTransferShort')];
+  const copyrightText =
+    tr(siteInfo?.copyright, '') || t('footer.copyright', { year });
+  const cmsColumns = (navigation?.footerColumns ?? [])
+    .map((column) => ({
+      ...column,
+      links: column.links.filter((link) => link.enabled && link.url),
+    }))
+    .filter((column) => column.links.length > 0);
 
   const linkClass =
     'inline-flex min-h-11 md:min-h-0 items-center text-ink-subtle transition-colors hover:text-white';
@@ -310,9 +326,30 @@ export function Footer() {
           </div>
         </div>
 
+        {cmsColumns.length > 0 && (
+          <div className="mt-10 grid grid-cols-1 gap-8 border-t border-obsidian-800 pt-8 sm:grid-cols-2 lg:grid-cols-4">
+            {cmsColumns.map((column) => (
+              <div key={column.id}>
+                <p className="mb-4 text-caption font-semibold uppercase tracking-wider text-emerald-300">
+                  {tr(column.title)}
+                </p>
+                <ul className="space-y-2 text-small">
+                  {column.links.map((link) => (
+                    <li key={link.id}>
+                      <Link to={link.url} className={linkClass}>
+                        {tr(link.label)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="mt-10 flex flex-col gap-4 border-t border-obsidian-800 pt-8 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-caption text-ink-subtle">
-            {t('footer.copyright', { year })}
+            {copyrightText}
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <Link

@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { LegalPageLayout } from '../../../components/legal/LegalPageLayout';
+import { RichText } from '../../../components/common/RichText';
 import { Money } from '../../../components/common/Money';
 import { Button } from '../../../components/ui/button';
+import { useCmsPageOverride } from '../../../hooks/useContent';
 import { useStoreSettings } from '../../../hooks/useStoreSettings';
 import { REGIONS } from '../../../lib/constants';
 import { legalHy, legalRu } from '../../../lib/legalContent';
@@ -21,6 +23,8 @@ export function DeliveryPage() {
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
   const canonical = `${origin}/legal/delivery`;
   const content = lang === 'ru' ? legalRu.delivery : legalHy.delivery;
+  const cms = useCmsPageOverride('delivery');
+  const title = cms?.title || content.title;
   const regions =
     settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
   const address = settings
@@ -31,21 +35,24 @@ export function DeliveryPage() {
     : t('footer.hours');
 
   usePageSeo({
-    title: content.seoTitle,
+    title: cms?.title ? `${cms.title} — LUMEX` : content.seoTitle,
     description: content.seoDescription,
     canonical,
     jsonLd: buildBreadcrumbJsonLd([
       { name: t('common.breadcrumbHome'), url: `${origin}/` },
-      { name: content.title, url: canonical },
+      { name: title, url: canonical },
     ]),
   });
 
   return (
     <LegalPageLayout
-      title={content.title}
-      sections={content.sections}
+      title={title}
+      sections={cms ? [] : content.sections}
       extraContent={
         <div className="space-y-6">
+          {cms ? (
+            <RichText nodes={cms.nodes} lang={cms.lang} className="space-y-3" />
+          ) : null}
           <section className="space-y-3">
             <h2 className="font-heading text-h3 font-bold text-ink">
               {t('legal.delivery.zonesTitle')}

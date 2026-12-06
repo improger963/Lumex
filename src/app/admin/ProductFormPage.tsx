@@ -849,6 +849,8 @@ export function ProductFormPage() {
                       size="sm"
                       onClick={handleAutoSlug}
                       className="h-11 shrink-0"
+                      aria-label={t('admin.products.form.slugAuto')}
+                      title={t('admin.products.form.slugAuto')}
                     >
                       <Wand2 className="size-3.5 text-emerald-700" aria-hidden="true" />
                       <span className="hidden sm:inline">{t('admin.products.form.slugAuto')}</span>

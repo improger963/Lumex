@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminFilters } from '../../components/admin/AdminFilters';
+import { SavedViews } from '../../components/admin/SavedViews';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -279,6 +280,13 @@ export function ProductsListPage() {
   const resetFilters = () => {
     setSearchInput('');
     setSearchParams(new URLSearchParams());
+    setRowSelection({});
+  };
+
+  const applySavedView = (query: string) => {
+    const next = new URLSearchParams(query);
+    setSearchInput(next.get('q') ?? '');
+    setSearchParams(next);
     setRowSelection({});
   };
 
@@ -766,7 +774,7 @@ export function ProductsListPage() {
           <Checkbox
             checked={table.getIsAllPageRowsSelected()}
             onCheckedChange={(val) => table.toggleAllPageRowsSelected(Boolean(val))}
-            aria-label="Select all"
+            aria-label={t('admin.common.selectAll')}
           />
         ),
         cell: ({ row }) => (
@@ -1298,6 +1306,12 @@ export function ProductsListPage() {
       }
     >
       <div className="space-y-4 pb-20">
+        <SavedViews
+          scope="products"
+          currentQuery={searchParams.toString()}
+          onApply={applySavedView}
+        />
+
         <AdminFilters
           activeCount={activeFiltersCount}
           onReset={resetFilters}
@@ -1414,7 +1428,8 @@ export function ProductsListPage() {
                     setPresets((prev) => prev.filter((p) => p.id !== preset.id))
                   }
                   className="flex size-6 [@media(pointer:coarse)]:size-9 items-center justify-center rounded-full text-ink-muted hover:text-status-danger"
-                  aria-label="Delete preset"
+                  aria-label={t('admin.common.deletePreset')}
+                  title={t('admin.common.deletePreset')}
                 >
                   <X className="size-3" />
                 </button>

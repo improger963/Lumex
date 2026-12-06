@@ -25,6 +25,7 @@ import {
 import { toast } from 'sonner';
 import { useLogout } from '../../hooks/useAuth';
 import { useCategories } from '../../hooks/useCategories';
+import { useNavigation, useContentTranslator } from '../../hooks/useContent';
 import { useSearchSuggestions, useWishlist } from '../../hooks/useCommerce';
 import { useProducts } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
@@ -80,6 +81,32 @@ function highlightMatch(text: string, query: string) {
 
 const POPULAR_SEARCH_TERMS = ['Bosch', 'DeWalt', 'Makita', 'GSR'];
 
+/** A CMS-managed header link (internal route or external URL). */
+function CmsNavItem({
+  label,
+  url,
+  className,
+  onNavigate,
+}: {
+  label: string;
+  url: string;
+  className: string;
+  onNavigate?: () => void;
+}) {
+  if (/^https?:\/\//i.test(url)) {
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" className={className}>
+        {label}
+      </a>
+    );
+  }
+  return (
+    <Link to={url} onClick={onNavigate} className={className}>
+      {label}
+    </Link>
+  );
+}
+
 export function Header() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -103,6 +130,8 @@ export function Header() {
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
 
   const { data: settings } = useStoreSettings();
+  const { navigation } = useNavigation();
+  const tr = useContentTranslator();
   const categoriesQuery = useCategories();
   const cartCount = useCartStore((s) => s.count);
   const { items: wishlistItems } = useWishlist();
@@ -281,6 +310,9 @@ export function Header() {
   };
 
   const topCategories = parentCategories.slice(0, 6);
+  const cmsHeaderLinks = (navigation?.header ?? []).filter(
+    (link) => link.enabled && link.url,
+  );
   const suggestions = suggestionsQuery.data;
   const hasSuggestions = Boolean(
     debouncedQuery.length >= 2 &&
@@ -1023,6 +1055,23 @@ export function Header() {
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
 
+                  {cmsHeaderLinks.length > 0 && (
+                    <nav
+                      aria-label={t('nav.secondaryNav')}
+                      className="flex flex-col gap-1"
+                    >
+                      {cmsHeaderLinks.map((item) => (
+                        <CmsNavItem
+                          key={item.id}
+                          label={tr(item.label)}
+                          url={item.url}
+                          onNavigate={() => setMobileMenuOpen(false)}
+                          className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+                        />
+                      ))}
+                    </nav>
+                  )}
+
                   <nav className="flex flex-col gap-1">
                     <NavLink
                       to="/wishlist"
@@ -1137,6 +1186,26 @@ export function Header() {
             </Sheet>
           </div>
         </div>
+
+        {/* CMS-managed secondary navigation (hidden until links are added) */}
+        {cmsHeaderLinks.length > 0 && (
+          <div className="hidden border-b border-border-subtle bg-surface/90 backdrop-blur-xl md:block">
+            <nav
+              aria-label={t('nav.secondaryNav')}
+              className="lumex-container flex h-9 items-center gap-6 overflow-x-auto"
+            >
+              {cmsHeaderLinks.map((item) => (
+                <CmsNavItem
+                  key={item.id}
+                  label={tr(item.label)}
+                  url={item.url}
+                  onNavigate={() => setMegaOpen(false)}
+                  className="shrink-0 text-caption font-semibold whitespace-nowrap text-ink-muted transition-colors hover:text-ink"
+                />
+              ))}
+            </nav>
+          </div>
+        )}
 
         {/* Desktop Catalog Mega-Menu */}
         {megaOpen && (

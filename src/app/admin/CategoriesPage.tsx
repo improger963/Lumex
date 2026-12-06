@@ -316,7 +316,8 @@ export function CategoriesPage() {
                         }
                         disabled={children.length === 0}
                         className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted disabled:opacity-30"
-                        aria-label="Toggle children"
+                        aria-label={t('admin.common.toggleChildren')}
+                        title={t('admin.common.toggleChildren')}
                       >
                         {isExpanded ? (
                           <ChevronDown className="size-4" />
@@ -351,7 +352,8 @@ export function CategoriesPage() {
                         className="[@media(pointer:coarse)]:size-11"
                         disabled={rootIdx === 0 || reorderMutation.isPending}
                         onClick={() => void handleMove(roots, null, rootIdx, -1)}
-                        aria-label="Move up"
+                        aria-label={t('admin.common.moveUp')}
+                        title={t('admin.common.moveUp')}
                       >
                         <ArrowUp className="size-4" />
                       </Button>
@@ -364,7 +366,8 @@ export function CategoriesPage() {
                           rootIdx === roots.length - 1 || reorderMutation.isPending
                         }
                         onClick={() => void handleMove(roots, null, rootIdx, 1)}
-                        aria-label="Move down"
+                        aria-label={t('admin.common.moveDown')}
+                        title={t('admin.common.moveDown')}
                       >
                         <ArrowDown className="size-4" />
                       </Button>
@@ -374,8 +377,10 @@ export function CategoriesPage() {
                         size="xs"
                         className="[@media(pointer:coarse)]:min-h-11"
                         onClick={() => openCreateModal(root.id)}
+                        aria-label={t('admin.categories.addChild')}
+                        title={t('admin.categories.addChild')}
                       >
-                        <Plus className="size-4" />
+                        <Plus className="size-4" aria-hidden="true" />
                         <span className="hidden sm:inline">
                           {t('admin.categories.addChild')}
                         </span>
@@ -453,7 +458,8 @@ export function CategoriesPage() {
                               onClick={() =>
                                 void handleMove(children, root.id, childIdx, -1)
                               }
-                              aria-label="Move up"
+                              aria-label={t('admin.common.moveUp')}
+                              title={t('admin.common.moveUp')}
                             >
                               <ArrowUp className="size-4" />
                             </Button>
@@ -469,7 +475,8 @@ export function CategoriesPage() {
                               onClick={() =>
                                 void handleMove(children, root.id, childIdx, 1)
                               }
-                              aria-label="Move down"
+                              aria-label={t('admin.common.moveDown')}
+                              title={t('admin.common.moveDown')}
                             >
                               <ArrowDown className="size-4" />
                             </Button>

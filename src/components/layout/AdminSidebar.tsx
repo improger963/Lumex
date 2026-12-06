@@ -9,7 +9,9 @@ import {
   FolderTree,
   History,
   Inbox,
+  Images,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Mail,
   MessagesSquare,
@@ -28,6 +30,7 @@ import {
 import { useAdminStats } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
+import { can, type Capability } from '../../lib/permissions';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
 import { Badge } from '../ui/badge';
@@ -50,6 +53,8 @@ type NavGroup = {
     icon: LucideIcon;
     end: boolean;
     adminOnly?: boolean;
+    /** Capability that gates the item (see lib/permissions). */
+    capability?: Capability;
     badgeKey?: 'moderation' | 'chats' | 'outbox';
   }[];
 };
@@ -151,6 +156,25 @@ const NAV_GROUPS: NavGroup[] = [
         labelKey: 'admin.sidebar.coupons',
         icon: Ticket,
         end: false,
+      },
+    ],
+  },
+  {
+    id: 'content',
+    labelKey: 'admin.sidebar.groups.content',
+    items: [
+      {
+        to: '/admin/content',
+        labelKey: 'admin.sidebar.cms',
+        icon: LayoutTemplate,
+        end: false,
+      },
+      {
+        to: '/admin/content/media',
+        labelKey: 'admin.sidebar.cmsMedia',
+        icon: Images,
+        end: true,
+        capability: 'content.media',
       },
     ],
   },
@@ -303,9 +327,11 @@ export function AdminSidebar({
           aria-label={t('admin.panelTitle')}
         >
           {visibleGroups.map((group, groupIdx) => {
-            const items = group.items.filter(
-              (item) => !item.adminOnly || role === 'admin',
-            );
+            const items = group.items.filter((item) => {
+              if (item.adminOnly && role !== 'admin') return false;
+              if (item.capability && !can(role, item.capability)) return false;
+              return true;
+            });
             if (items.length === 0) return null;
 
             return (

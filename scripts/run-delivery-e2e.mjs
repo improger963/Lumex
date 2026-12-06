@@ -278,6 +278,26 @@ async function run() {
     throw new Error('dist/index.html missing. Run npm run build before the delivery E2E.');
   }
 
+  // Rebuild with the cross-tab transport forced to BroadcastChannel (`VITE_WS_URL`
+  // empty). Two reasons: this suite asserts that a settings change in one tab
+  // reaches another tab without a reload, and a previous `run-realtime-e2e` run
+  // leaves `dist/` built for the WebSocket relay, which would silently disable
+  // BroadcastChannel here.
+  await new Promise((resolve, reject) => {
+    const build = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, VITE_WS_URL: '' },
+    });
+    let stderr = '';
+    build.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    build.on('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`vite build failed (${code}): ${stderr}`));
+    });
+  });
+
   const server = spawn(
     process.execPath,
     ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],

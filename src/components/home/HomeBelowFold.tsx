@@ -10,10 +10,15 @@ import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
   Award,
+  BadgeCheck,
+  Clock,
   Headset,
+  PackageCheck,
   Search,
   ShieldCheck,
+  Sparkles,
   Truck,
+  type LucideIcon,
 } from 'lucide-react';
 import { EditorialHeader } from '../common/EditorialHeader';
 import { ErrorState } from '../common/ErrorState';
@@ -29,6 +34,7 @@ import { Skeleton } from '../ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import { useBenefits, useContentTranslator } from '../../hooks/useContent';
 import { useProducts } from '../../hooks/useProducts';
 import { getCategoryStudioImage } from '../../lib/studioImages';
 import { getLocalized } from '../../lib/utils';
@@ -38,6 +44,18 @@ import { useUiStore } from '../../store/uiStore';
 
 type FeaturedTab = 'new' | 'featured' | 'discounts';
 
+/** Lucide icon allowlist for CMS benefit items (mirrors contentSeed). */
+const BENEFIT_ICONS: Record<string, LucideIcon> = {
+  ShieldCheck,
+  Truck,
+  Headset,
+  BadgeCheck,
+  Sparkles,
+  PackageCheck,
+  Clock,
+  Award,
+};
+
 export function HomeBelowFold() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -45,6 +63,8 @@ export function HomeBelowFold() {
   const recentViewedIds = useRecentlyViewedStore((s) => s.ids);
   const [bannerQuery, setBannerQuery] = useState('');
   const [featuredTab, setFeaturedTab] = useState<FeaturedTab>('new');
+  const { benefits } = useBenefits();
+  const tr = useContentTranslator();
 
   const brandsStripRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef({
@@ -92,32 +112,46 @@ export function HomeBelowFold() {
     return counts;
   }, [allProductsCountQuery.data?.items, allCategories]);
 
-  const whyItems = [
-    {
-      key: 'genuine',
-      icon: ShieldCheck,
-      title: t('home.why.items.genuine.title'),
-      desc: t('home.why.items.genuine.desc'),
-    },
-    {
-      key: 'delivery',
-      icon: Truck,
-      title: t('home.why.items.delivery.title'),
-      desc: t('home.why.items.delivery.desc'),
-    },
-    {
-      key: 'warranty',
-      icon: Award,
-      title: t('home.why.items.warranty.title'),
-      desc: t('home.why.items.warranty.desc'),
-    },
-    {
-      key: 'support',
-      icon: Headset,
-      title: t('home.why.items.support.title'),
-      desc: t('home.why.items.support.desc'),
-    },
-  ];
+  const whyItems = useMemo(() => {
+    const fromCms = (benefits?.items ?? [])
+      .filter((item) => item.enabled)
+      .map((item) => ({
+        key: item.id,
+        icon: BENEFIT_ICONS[item.icon] ?? ShieldCheck,
+        title: tr(item.title),
+        desc: tr(item.text),
+      }))
+      .filter((item) => item.title.length > 0 || item.desc.length > 0);
+    if (fromCms.length > 0) return fromCms;
+    return [
+      {
+        key: 'genuine',
+        icon: ShieldCheck,
+        title: t('home.why.items.genuine.title'),
+        desc: t('home.why.items.genuine.desc'),
+      },
+      {
+        key: 'delivery',
+        icon: Truck,
+        title: t('home.why.items.delivery.title'),
+        desc: t('home.why.items.delivery.desc'),
+      },
+      {
+        key: 'warranty',
+        icon: Award,
+        title: t('home.why.items.warranty.title'),
+        desc: t('home.why.items.warranty.desc'),
+      },
+      {
+        key: 'support',
+        icon: Headset,
+        title: t('home.why.items.support.title'),
+        desc: t('home.why.items.support.desc'),
+      },
+    ];
+  }, [benefits, tr, t]);
+
+  const benefitsTitle = tr(benefits?.title, t('home.why.title'));
 
   const handleBannerSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -339,7 +373,7 @@ export function HomeBelowFold() {
         <div className="mb-8">
           <EditorialHeader
             eyebrow={t('home.why.eyebrow')}
-            title={t('home.why.title')}
+            title={benefitsTitle}
           />
         </div>
 

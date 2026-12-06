@@ -954,3 +954,409 @@ export class ApiError extends Error {
     this.details = details;
   }
 }
+
+/* ==========================================================================
+ * CMS / CONTENT LAYER (add-only — see docs/CONTENT.md)
+ *
+ * Marketing & informational content that a visitor reads/sees. System UI
+ * strings stay in src/lib/i18n.ts; everything below is admin-managed and
+ * stored in the `content` IndexedDB store. Every record is versioned and
+ * carries a status (draft | published | scheduled) plus optional publish /
+ * unpublish timestamps.
+ * ========================================================================== */
+
+export type ContentStatus = 'draft' | 'published' | 'scheduled';
+
+export type ContentKind =
+  | 'siteInfo'
+  | 'navigation'
+  | 'home'
+  | 'banners'
+  | 'announcement'
+  | 'benefits'
+  | 'cta'
+  | 'faq'
+  | 'page'
+  | 'consent'
+  | 'seo';
+
+/**
+ * Safe rich text stored as a structured AST (never raw HTML). The renderer
+ * walks these nodes and produces React elements; no dangerouslySetInnerHTML.
+ */
+export type RichTextInline =
+  | { type: 'text'; text: string; bold?: boolean; italic?: boolean }
+  | { type: 'link'; text: string; href: string };
+
+export type RichTextBlock =
+  | { type: 'paragraph'; children: RichTextInline[] }
+  | { type: 'heading'; level: 1 | 2 | 3; children: RichTextInline[] }
+  | { type: 'list'; ordered: boolean; items: RichTextInline[][] }
+  | { type: 'image'; mediaId: string; alt?: LocalizedString }
+  | { type: 'break' };
+
+export type RichText = RichTextBlock[];
+
+export type LocalizedRichText = {
+  hy: RichText;
+  ru: RichText;
+};
+
+export type SiteInfoContent = {
+  brandName: LocalizedString;
+  legalName?: LocalizedString;
+  tagline: LocalizedString;
+  description: LocalizedString;
+  /** Armenian tax id — ՀՎՀՀ. */
+  taxId?: string;
+  logoMediaId?: string;
+  faviconMediaId?: string;
+  ogImageMediaId?: string;
+  copyright: LocalizedString;
+};
+
+export type NavLink = {
+  id: string;
+  label: LocalizedString;
+  url: string;
+  enabled: boolean;
+  children?: NavLink[];
+};
+
+export type FooterColumn = {
+  id: string;
+  title: LocalizedString;
+  links: NavLink[];
+};
+
+export type NavigationContent = {
+  header: NavLink[];
+  megaMenuFeatured: NavLink[];
+  footerColumns: FooterColumn[];
+  bottomNav: NavLink[];
+};
+
+export type HeroBlock = {
+  id: string;
+  kind: 'hero';
+  enabled: boolean;
+  order: number;
+  eyebrow?: LocalizedString;
+  headline: LocalizedString;
+  subtext: LocalizedString;
+  primaryCta: { label: LocalizedString; url: string };
+  secondaryCta?: { label: LocalizedString; url: string };
+  imageMediaId?: string;
+};
+
+export type CategoryTilesBlock = {
+  id: string;
+  kind: 'categoryTiles';
+  enabled: boolean;
+  order: number;
+  title?: LocalizedString;
+  categoryIds?: string[];
+};
+
+export type ProductRailBlock = {
+  id: string;
+  kind: 'productRail';
+  enabled: boolean;
+  order: number;
+  title: LocalizedString;
+  source: 'new' | 'popular' | 'discounted' | 'manual';
+  productIds?: string[];
+};
+
+export type BrandsRowBlock = {
+  id: string;
+  kind: 'brandsRow';
+  enabled: boolean;
+  order: number;
+  title?: LocalizedString;
+};
+
+export type BenefitItem = {
+  id: string;
+  /** Allowed Lucide icon name (validated against an allowlist). */
+  icon: string;
+  title: LocalizedString;
+  text: LocalizedString;
+  enabled: boolean;
+};
+
+export type BenefitsBlock = {
+  id: string;
+  kind: 'benefits';
+  enabled: boolean;
+  order: number;
+  title?: LocalizedString;
+  /**
+   * Optional inline items. When omitted the block renders the standalone
+   * `benefits` content record (single source of truth for the Benefits page).
+   */
+  items?: BenefitItem[];
+};
+
+export type BannerStripBlock = {
+  id: string;
+  kind: 'bannerStrip';
+  enabled: boolean;
+  order: number;
+  bannerIds: string[];
+};
+
+export type DarkCtaBlock = {
+  id: string;
+  kind: 'darkCta';
+  enabled: boolean;
+  order: number;
+  /**
+   * Optional overrides. When omitted the block renders the standalone `cta`
+   * content record (single source of truth for the CTA band admin page).
+   */
+  title?: LocalizedString;
+  text?: LocalizedString;
+  button?: { label: LocalizedString; url: string };
+};
+
+export type NewsletterBlock = {
+  id: string;
+  kind: 'newsletter';
+  enabled: boolean;
+  order: number;
+  title: LocalizedString;
+  text: LocalizedString;
+};
+
+export type CallbackBlock = {
+  id: string;
+  kind: 'callback';
+  enabled: boolean;
+  order: number;
+  title: LocalizedString;
+  text: LocalizedString;
+};
+
+export type TestimonialsBlock = {
+  id: string;
+  kind: 'testimonials';
+  enabled: boolean;
+  order: number;
+  title?: LocalizedString;
+};
+
+export type RichTextBlockNode = {
+  id: string;
+  kind: 'richText';
+  enabled: boolean;
+  order: number;
+  body: LocalizedRichText;
+};
+
+export type FaqTeaserBlock = {
+  id: string;
+  kind: 'faqTeaser';
+  enabled: boolean;
+  order: number;
+  title?: LocalizedString;
+  count?: number;
+};
+
+export type HomeBlock =
+  | HeroBlock
+  | CategoryTilesBlock
+  | ProductRailBlock
+  | BrandsRowBlock
+  | BenefitsBlock
+  | BannerStripBlock
+  | DarkCtaBlock
+  | NewsletterBlock
+  | CallbackBlock
+  | TestimonialsBlock
+  | RichTextBlockNode
+  | FaqTeaserBlock;
+
+export type HomeContent = {
+  blocks: HomeBlock[];
+};
+
+/** Standalone Benefits content (also editable outside the Home builder). */
+export type BenefitsContent = {
+  title?: LocalizedString;
+  items: BenefitItem[];
+};
+
+/** Standalone Dark CTA band content. */
+export type CtaContent = {
+  title: LocalizedString;
+  text: LocalizedString;
+  button: { label: LocalizedString; url: string };
+  enabled: boolean;
+};
+
+export type BannerPlacement = 'home' | 'catalog' | 'category' | 'cart' | 'checkout';
+
+export type Banner = {
+  id: string;
+  imageMediaId?: string;
+  title: LocalizedString;
+  text?: LocalizedString;
+  link?: string;
+  placement: BannerPlacement;
+  priority: number;
+  enabled: boolean;
+  startsAt?: string;
+  endsAt?: string;
+};
+
+export type BannersContent = {
+  items: Banner[];
+};
+
+export type AnnouncementContent = {
+  enabled: boolean;
+  text: LocalizedString;
+  link?: string;
+  tone?: 'info' | 'warning' | 'success';
+  startsAt?: string;
+  endsAt?: string;
+};
+
+export type FaqCategory = {
+  id: string;
+  title: LocalizedString;
+  order: number;
+};
+
+export type FaqItem = {
+  id: string;
+  categoryId?: string;
+  question: LocalizedString;
+  answer: LocalizedRichText;
+  order: number;
+  enabled: boolean;
+};
+
+export type FaqContent = {
+  categories: FaqCategory[];
+  items: FaqItem[];
+};
+
+export type PageContent = {
+  slug: string;
+  title: LocalizedString;
+  body: LocalizedRichText;
+  seo?: {
+    title?: LocalizedString;
+    description?: LocalizedString;
+  };
+};
+
+export type ConsentContent = {
+  cookieBanner: {
+    title: LocalizedString;
+    text: LocalizedString;
+    acceptLabel: LocalizedString;
+    rejectLabel: LocalizedString;
+    policyLink?: string;
+  };
+};
+
+export type SeoOverride = {
+  path: string;
+  title?: LocalizedString;
+  description?: LocalizedString;
+};
+
+export type SeoDefaultsContent = {
+  /** e.g. '%s — LUMEX' where %s is the page title. */
+  titleTemplate: string;
+  defaultDescription: LocalizedString;
+  ogImageMediaId?: string;
+  hreflang: { hy: string; ru: string };
+  overrides: SeoOverride[];
+};
+
+export type ContentDataByKind = {
+  siteInfo: SiteInfoContent;
+  navigation: NavigationContent;
+  home: HomeContent;
+  banners: BannersContent;
+  announcement: AnnouncementContent;
+  benefits: BenefitsContent;
+  cta: CtaContent;
+  faq: FaqContent;
+  page: PageContent;
+  consent: ConsentContent;
+  seo: SeoDefaultsContent;
+};
+
+export type ContentVersionSnapshot = {
+  version: number;
+  /** Serialized payload at that version (typed by the record's kind). */
+  data: ContentDataByKind[ContentKind];
+  diffSummary: string;
+  updatedAt: string;
+  updatedBy: string;
+  updatedById: string;
+};
+
+export type ContentRecord<K extends ContentKind = ContentKind> = {
+  id: string;
+  kind: K;
+  /** Stable key, e.g. 'site-info', 'home', 'faq', 'page:about'. */
+  key: string;
+  status: ContentStatus;
+  publishAt?: string;
+  unpublishAt?: string;
+  data: ContentDataByKind[K];
+  version: number;
+  updatedAt: string;
+  updatedBy: string;
+  updatedById: string;
+  /** Last 20 versions, newest first. */
+  history: ContentVersionSnapshot[];
+};
+
+export type ContentPayload<K extends ContentKind = ContentKind> = {
+  data: ContentDataByKind[K];
+  status?: ContentStatus;
+  publishAt?: string;
+  unpublishAt?: string;
+  expectedVersion?: number;
+};
+
+export type MediaAsset = {
+  id: string;
+  url: string;
+  filename: string;
+  alt: LocalizedString;
+  width?: number;
+  height?: number;
+  createdAt: string;
+  uploadedBy?: string;
+};
+
+/** One aggregated public read of all published content (long staleTime). */
+export type PublicSiteContent = {
+  siteInfo: SiteInfoContent;
+  navigation: NavigationContent;
+  home: HomeContent;
+  banners: Banner[];
+  announcement: AnnouncementContent | null;
+  benefits: BenefitsContent;
+  cta: CtaContent | null;
+  faq: FaqContent;
+  consent: ConsentContent;
+  seo: SeoDefaultsContent;
+  pages: Record<string, PageContent>;
+};
+
+export type ContentListEntry = Pick<
+  ContentRecord,
+  'id' | 'kind' | 'key' | 'status' | 'version' | 'updatedAt' | 'updatedBy'
+> & {
+  publishAt?: string;
+  unpublishAt?: string;
+};

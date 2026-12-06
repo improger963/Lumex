@@ -29,6 +29,20 @@ function publishRealtime(
   void client.publish(fullEvent);
 }
 
+/**
+ * Publishes a single `content.changed` event on the public topic after a CMS
+ * mutation commits, so every open tab refreshes through the central
+ * invalidation map (`contentChanged`).
+ */
+function publishContentChanged(key: string, kind: string): void {
+  publishRealtime({
+    type: 'content.changed',
+    topic: 'public',
+    entityIds: [key],
+    changedFields: [kind],
+  } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+}
+
 function getOrderCustomerTopic(
   order: Pick<Order, 'userId' | 'visitorId'>,
 ): RealtimeTopic | null {
@@ -1078,6 +1092,71 @@ export const api = {
       changedFields: ['backup'],
       hint: { adminOnly: true },
     } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return res;
+  },
+
+  // ---------------- CMS CONTENT ----------------
+  // Each mutation publishes ONE `content.changed` event on the public topic so
+  // every open tab (storefront + admin) refreshes via the central invalidation
+  // map. Cross-tab sync is handled by subscribeCrossTabDomainSync in the hooks.
+
+  async saveContentDraft(
+    ...args: Parameters<typeof mock.saveContentDraft>
+  ) {
+    const record = await mock.saveContentDraft(...args);
+    publishContentChanged(record.key, record.kind);
+    return record;
+  },
+
+  async publishContentRecord(
+    ...args: Parameters<typeof mock.publishContentRecord>
+  ) {
+    const record = await mock.publishContentRecord(...args);
+    publishContentChanged(record.key, record.kind);
+    return record;
+  },
+
+  async unpublishContentRecord(
+    ...args: Parameters<typeof mock.unpublishContentRecord>
+  ) {
+    const record = await mock.unpublishContentRecord(...args);
+    publishContentChanged(record.key, record.kind);
+    return record;
+  },
+
+  async scheduleContentRecord(
+    ...args: Parameters<typeof mock.scheduleContentRecord>
+  ) {
+    const record = await mock.scheduleContentRecord(...args);
+    publishContentChanged(record.key, record.kind);
+    return record;
+  },
+
+  async revertContentToVersion(
+    ...args: Parameters<typeof mock.revertContentToVersion>
+  ) {
+    const record = await mock.revertContentToVersion(...args);
+    publishContentChanged(record.key, record.kind);
+    return record;
+  },
+
+  async createMediaAsset(...args: Parameters<typeof mock.createMediaAsset>) {
+    const asset = await mock.createMediaAsset(...args);
+    publishContentChanged(asset.id, 'media');
+    return asset;
+  },
+
+  async updateMediaAssetAlt(
+    ...args: Parameters<typeof mock.updateMediaAssetAlt>
+  ) {
+    const asset = await mock.updateMediaAssetAlt(...args);
+    publishContentChanged(asset.id, 'media');
+    return asset;
+  },
+
+  async deleteMediaAsset(...args: Parameters<typeof mock.deleteMediaAsset>) {
+    const res = await mock.deleteMediaAsset(...args);
+    publishContentChanged(args[0], 'media');
     return res;
   },
 };

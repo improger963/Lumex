@@ -1,0 +1,195 @@
+import type { UserRole } from '../services/types';
+
+/**
+ * SINGLE SOURCE OF TRUTH for admin authorization.
+ *
+ * This one data structure is consumed by BOTH:
+ *  - UI guards (`RequireAdminRole`, sidebar visibility, field-level hiding), and
+ *  - every role-restricted `api` function (checked inside the api layer, not just the UI).
+ *
+ * Mirror of the matrix documented in `docs/ADMIN.md`. Keep the two in sync.
+ *
+ * Rules (from the master plan):
+ *  - `admin`    = everything.
+ *  - `manager`  = orders, inventory, chats/inbox, moderation, products (NO cost price unless
+ *                 explicitly granted via `products.costPrice`), merchandising content
+ *                 (banners, announcement, FAQ, CTA, Home rails, benefits, media upload).
+ *                 Manager can NOT access Users, Settings, Audit, Backup, SiteInfo, Navigation,
+ *                 Legal/consent pages, or SEO defaults.
+ *  - `customer` = no admin capabilities at all.
+ */
+export type Capability =
+  // Operations cockpit
+  | 'dashboard'
+  | 'orders'
+  | 'orders.fulfill'
+  | 'orders.documents'
+  | 'inventory'
+  | 'products'
+  | 'products.costPrice'
+  | 'products.margin'
+  | 'categories'
+  | 'brands'
+  | 'discounts'
+  | 'coupons'
+  | 'promoRules'
+  | 'priceListImport'
+  | 'chats'
+  | 'inbox'
+  | 'moderation'
+  | 'outbox'
+  | 'customers'
+  // CMS — merchandising (manager-editable)
+  | 'content.banners'
+  | 'content.announcement'
+  | 'content.faq'
+  | 'content.cta'
+  | 'content.benefits'
+  | 'content.homeRails'
+  | 'content.media'
+  // CMS — structural / brand (admin-only)
+  | 'content.siteInfo'
+  | 'content.navigation'
+  | 'content.pages'
+  | 'content.legal'
+  | 'content.seo'
+  | 'content.homeBuilder'
+  // Control plane (admin-only)
+  | 'users'
+  | 'settings'
+  | 'audit'
+  | 'backup';
+
+const MANAGER_CAPABILITIES: readonly Capability[] = [
+  'dashboard',
+  'orders',
+  'orders.fulfill',
+  'orders.documents',
+  'inventory',
+  'products',
+  'categories',
+  'brands',
+  'discounts',
+  'coupons',
+  'promoRules',
+  'priceListImport',
+  'chats',
+  'inbox',
+  'moderation',
+  'outbox',
+  'customers',
+  'content.banners',
+  'content.announcement',
+  'content.faq',
+  'content.cta',
+  'content.benefits',
+  'content.homeRails',
+  'content.media',
+];
+
+/** Every capability — admin implicitly holds all of them. */
+export const ALL_CAPABILITIES: readonly Capability[] = [
+  ...MANAGER_CAPABILITIES,
+  'products.costPrice',
+  'products.margin',
+  'content.siteInfo',
+  'content.navigation',
+  'content.pages',
+  'content.legal',
+  'content.seo',
+  'content.homeBuilder',
+  'users',
+  'settings',
+  'audit',
+  'backup',
+];
+
+export const PERMISSION_MATRIX: Record<UserRole, ReadonlySet<Capability>> = {
+  admin: new Set<Capability>(ALL_CAPABILITIES),
+  manager: new Set<Capability>(MANAGER_CAPABILITIES),
+  customer: new Set<Capability>(),
+};
+
+/** True when `role` holds `capability`. Unknown/absent roles are denied. */
+export function can(
+  role: UserRole | null | undefined,
+  capability: Capability,
+): boolean {
+  if (!role) return false;
+  return PERMISSION_MATRIX[role]?.has(capability) ?? false;
+}
+
+/** True when `role` holds every listed capability. */
+export function canAll(
+  role: UserRole | null | undefined,
+  capabilities: readonly Capability[],
+): boolean {
+  return capabilities.every((c) => can(role, c));
+}
+
+/** True when `role` holds at least one of the listed capabilities. */
+export function canAny(
+  role: UserRole | null | undefined,
+  capabilities: readonly Capability[],
+): boolean {
+  return capabilities.some((c) => can(role, c));
+}
+
+/**
+ * Cost price / margin visibility is configurable per role. By default only admin
+ * sees cost & margin; a manager is granted it only if `products.costPrice` is in
+ * their capability set (it is NOT by default — see matrix).
+ */
+export function canViewCostPrice(role: UserRole | null | undefined): boolean {
+  return can(role, 'products.costPrice');
+}
+
+export function canViewMargin(role: UserRole | null | undefined): boolean {
+  return can(role, 'products.margin');
+}
+
+/** Roles allowed to reach the admin area at all. */
+export const STAFF_ROLES: readonly UserRole[] = ['admin', 'manager'];
+
+export function isStaff(role: UserRole | null | undefined): boolean {
+  return role === 'admin' || role === 'manager';
+}
+
+/**
+ * Maps an admin route segment to the capability that gates it. Consumed by the
+ * sidebar (to hide links) and by route guards (to redirect to /403). `null`
+ * means "any staff member" (no specific capability required).
+ */
+export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
+  '': null, // dashboard index
+  products: 'products',
+  categories: 'categories',
+  brands: 'brands',
+  orders: 'orders',
+  inventory: 'inventory',
+  discounts: 'discounts',
+  coupons: 'coupons',
+  'promo-rules': 'promoRules',
+  moderation: 'moderation',
+  chats: 'chats',
+  outbox: 'outbox',
+  inbox: 'inbox',
+  customers: 'customers',
+  users: 'users',
+  settings: 'settings',
+  audit: 'audit',
+  backup: 'backup',
+  content: null, // hub — any staff member sees the entries they can manage
+  'content/site-info': 'content.siteInfo',
+  'content/navigation': 'content.navigation',
+  'content/home': 'content.homeBuilder',
+  'content/banners': 'content.banners',
+  'content/announcement': 'content.announcement',
+  'content/benefits': 'content.benefits',
+  'content/cta': 'content.cta',
+  'content/faq': 'content.faq',
+  'content/pages': 'content.pages',
+  'content/legal': 'content.legal',
+  'content/seo': 'content.seo',
+  'content/media': 'content.media',
+};

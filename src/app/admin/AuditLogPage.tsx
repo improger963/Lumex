@@ -1,13 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
+import { Download, Search } from 'lucide-react';
+import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
+import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
 import { useAdminAuditLogs } from '../../features/admin';
+import { downloadCsvFile } from '../../lib/csv';
 import { formatDateTime } from '../../lib/utils';
+import { api } from '../../services/apiClient';
 import type { AuditLogEntry, Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
@@ -30,14 +37,62 @@ export function AuditLogPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const [entityType, setEntityType] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+  const [exporting, setExporting] = useState(false);
+
+  // Debounce so typing does not fire a query per keystroke.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const logsQuery = useAdminAuditLogs({
     entityType: entityType || undefined,
+    search: search || undefined,
     page,
     pageSize,
   });
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const all = await api.adminGetAuditLogs({
+        entityType: entityType || undefined,
+        search: search || undefined,
+        page: 1,
+        pageSize: 10000,
+      });
+      if (all.items.length === 0) {
+        toast.info(t('adminExtra.auditExportEmpty'));
+        return;
+      }
+      const headers = [
+        t('adminExtra.auditDate'),
+        t('adminExtra.auditActor'),
+        t('adminExtra.auditAction'),
+        t('adminExtra.auditEntity'),
+        t('adminExtra.auditSummary'),
+      ];
+      const rows = all.items.map((entry) => [
+        entry.createdAt,
+        entry.actorName,
+        entry.action,
+        `${entry.entityType}:${entry.entityId}`,
+        entry.summary,
+      ]);
+      downloadCsvFile(`lumex-audit-log-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    } catch {
+      toast.error(t('adminExtra.auditExportEmpty'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const columns = useMemo<ColumnDef<AuditLogEntry, unknown>[]>(
     () => [
@@ -99,22 +154,49 @@ export function AuditLogPage() {
     <AdminPage
       title={t('adminExtra.auditTitle')}
       actions={
-        <select
-          value={entityType}
-          onChange={(e) => {
-            setEntityType(e.target.value);
-            setPage(1);
-          }}
-          aria-label={t('adminExtra.auditEntityFilter')}
-          className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
-        >
-          <option value="">{t('adminExtra.auditFilterAll')}</option>
-          {ENTITY_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <div className="relative sm:w-72">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
+              aria-hidden="true"
+            />
+            <Input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder={t('adminExtra.auditSearch')}
+              aria-label={t('adminExtra.auditSearchLabel')}
+              type="search"
+              className="h-11 pl-9 text-base sm:h-10 sm:text-small"
+            />
+          </div>
+          <select
+            value={entityType}
+            onChange={(e) => {
+              setEntityType(e.target.value);
+              setPage(1);
+            }}
+            aria-label={t('adminExtra.auditEntityFilter')}
+            className="h-11 rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:h-10 sm:text-small"
+          >
+            <option value="">{t('adminExtra.auditFilterAll')}</option>
+            {ENTITY_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-11 shrink-0 sm:h-10"
+            onClick={() => void handleExport()}
+            disabled={exporting}
+          >
+            {exporting ? <SparkSpinner size={15} /> : <Download className="size-4" aria-hidden="true" />}
+            <span>{t('adminExtra.auditExport')}</span>
+          </Button>
+        </div>
       }
     >
 

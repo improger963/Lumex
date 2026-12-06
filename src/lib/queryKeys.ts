@@ -46,6 +46,32 @@ export const queryKeys = {
   promoRules: ['promo-rules'] as const,
   sitemap: ['sitemap-entries'] as const,
 
+  content: {
+    all: ['content'] as const,
+    list: (kind?: string) =>
+      kind !== undefined
+        ? (['content', 'list', kind] as const)
+        : (['content', 'list'] as const),
+    record: (key?: string) =>
+      key !== undefined
+        ? (['content', 'record', key] as const)
+        : (['content', 'record'] as const),
+    versions: (key?: string) =>
+      key !== undefined
+        ? (['content', 'versions', key] as const)
+        : (['content', 'versions'] as const),
+    public: ['content', 'public'] as const,
+    completeness: ['content', 'completeness'] as const,
+  },
+
+  media: {
+    all: ['media'] as const,
+    usage: (id?: string) =>
+      id !== undefined
+        ? (['media', 'usage', id] as const)
+        : (['media', 'usage'] as const),
+  },
+
   searchSuggestions: (query?: string) =>
     query !== undefined
       ? (['search-suggestions', query] as const)
@@ -172,6 +198,7 @@ export type DomainEvent =
   | 'couponChanged'
   | 'orderChanged'
   | 'settingsChanged'
+  | 'contentChanged'
   | 'reviewChanged'
   | 'userChanged'
   | 'categoryChanged'
@@ -378,6 +405,20 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.myMessageHistory(),
     queryKeys.myNotificationPreferences(),
     queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  // Any CMS content change: refresh the aggregated public read, every content
+  // record/list/version query, the media registry and the sitemap (published
+  // pages only). Storefront and admin stay in sync without a reload.
+  contentChanged: [
+    queryKeys.content.all,
+    queryKeys.content.public,
+    queryKeys.content.list(),
+    queryKeys.content.record(),
+    queryKeys.content.versions(),
+    queryKeys.content.completeness,
+    queryKeys.media.all,
+    queryKeys.sitemap,
     queryKeys.admin.auditLogs,
   ],
   backupRestored: [],

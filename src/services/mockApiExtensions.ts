@@ -11,7 +11,7 @@ import { getCategoryStudioImage } from '../lib/studioImages';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
-import { getDb } from './db';
+import { DB_VERSION, getDb } from './db';
 import {
   emitOrderOutboxAndNotification,
   enqueueOutboxNotifications,
@@ -1486,6 +1486,7 @@ export async function adminGetUserOrderStats(): Promise<
 
 export async function adminGetAuditLogs(params?: {
   entityType?: string;
+  search?: string;
   page?: number;
   pageSize?: number;
 }): Promise<Paginated<AuditLogEntry>> {
@@ -1493,9 +1494,18 @@ export async function adminGetAuditLogs(params?: {
   await requireAuthorizedSession(['admin']);
   const db = await getDb();
   const all = await db.getAll('auditLogs');
+  const needle = params?.search?.trim().toLowerCase() ?? '';
   const filtered = all
     .filter(
       (entry) => !params?.entityType || entry.entityType === params.entityType,
+    )
+    .filter(
+      (entry) =>
+        !needle ||
+        entry.actorName.toLowerCase().includes(needle) ||
+        entry.action.toLowerCase().includes(needle) ||
+        entry.entityId.toLowerCase().includes(needle) ||
+        entry.summary.toLowerCase().includes(needle),
     )
     .sort(
       (a, b) =>
@@ -1528,6 +1538,9 @@ const BACKUP_STORE_NAMES = [
   'inAppNotifications',
   'chatConversations',
   'chatMessages',
+  // CMS layer (DB v8): content records carry their own 20-deep version history.
+  'content',
+  'media',
 ] as const;
 
 export async function adminExportDatabase(): Promise<DatabaseBackupPayload> {
@@ -1545,7 +1558,7 @@ export async function adminExportDatabase(): Promise<DatabaseBackupPayload> {
     summary: `Exported JSON database backup (${BACKUP_STORE_NAMES.length} stores)`,
   });
   return {
-    version: 7,
+    version: DB_VERSION,
     exportedAt: new Date().toISOString(),
     stores,
   };
@@ -1596,20 +1609,22 @@ export async function adminImportDatabase(
 
   for (const storeName of BACKUP_STORE_NAMES) {
     const store = tx.objectStore(storeName);
-    await store.clear();
     const rows = payload.stores[storeName];
-    if (Array.isArray(rows)) {
-      let count = 0;
-      for (const row of rows) {
-        if (row && typeof row === 'object') {
-          await store.put(row as never);
-          count += 1;
-        }
-      }
-      restoredCounts[storeName] = count;
-    } else {
-      restoredCounts[storeName] = 0;
+    if (!Array.isArray(rows)) {
+      // The file predates this store (e.g. a pre-v8 backup without `content`).
+      // Leave the live rows intact instead of wiping them.
+      restoredCounts[storeName] = await store.count();
+      continue;
     }
+    await store.clear();
+    let count = 0;
+    for (const row of rows) {
+      if (row && typeof row === 'object') {
+        await store.put(row as never);
+        count += 1;
+      }
+    }
+    restoredCounts[storeName] = count;
   }
   await tx.done;
 

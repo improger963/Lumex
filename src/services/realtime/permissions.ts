@@ -173,6 +173,7 @@ export function canPublishEvent(
     event.type === 'discount.changed' ||
     event.type === 'coupon.changed' ||
     event.type === 'category.changed' ||
+    event.type === 'content.changed' ||
     event.type === 'brand.changed'
   ) {
     return role === 'admin' || role === 'manager';

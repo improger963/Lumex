@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Columns3, Download, Eye, FileText, Phone, Rows3, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminFilters } from '../../components/admin/AdminFilters';
+import { SavedViews } from '../../components/admin/SavedViews';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -220,6 +221,13 @@ export function OrdersListPage() {
     setRowSelection({});
   };
 
+  const applySavedView = (query: string) => {
+    const next = new URLSearchParams(query);
+    setSearchInput(next.get('q') ?? '');
+    setSearchParams(next);
+    setRowSelection({});
+  };
+
   const { data: storeSettings } = useStoreSettings();
 
   const ordersQuery = useAdminOrders({
@@ -386,7 +394,7 @@ export function OrdersListPage() {
           <Checkbox
             checked={table.getIsAllPageRowsSelected()}
             onCheckedChange={(val) => table.toggleAllPageRowsSelected(Boolean(val))}
-            aria-label="Select all"
+            aria-label={t('admin.common.selectAll')}
           />
         ),
         cell: ({ row }) => (
@@ -692,6 +700,12 @@ export function OrdersListPage() {
             );
           })}
         </div>
+
+        <SavedViews
+          scope="orders"
+          currentQuery={searchParams.toString()}
+          onApply={applySavedView}
+        />
 
         <AdminFilters
           activeCount={activeFiltersCount}

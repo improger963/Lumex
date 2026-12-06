@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { LegalPageLayout } from '../../../components/legal/LegalPageLayout';
+import { RichText } from '../../../components/common/RichText';
+import { useCmsPageOverride } from '../../../hooks/useContent';
 import { legalHy, legalRu } from '../../../lib/legalContent';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../../../lib/seo';
 import type { Locale } from '../../../services/types';
@@ -13,16 +15,28 @@ export function TermsPage() {
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
   const canonical = `${origin}/legal/terms`;
   const content = lang === 'ru' ? legalRu.terms : legalHy.terms;
+  const cms = useCmsPageOverride('terms');
+  const title = cms?.title || content.title;
 
   usePageSeo({
-    title: content.seoTitle,
+    title: cms?.title ? `${cms.title} — LUMEX` : content.seoTitle,
     description: content.seoDescription,
     canonical,
     jsonLd: buildBreadcrumbJsonLd([
       { name: t('common.breadcrumbHome'), url: `${origin}/` },
-      { name: content.title, url: canonical },
+      { name: title, url: canonical },
     ]),
   });
 
-  return <LegalPageLayout title={content.title} sections={content.sections} />;
+  return (
+    <LegalPageLayout
+      title={title}
+      sections={cms ? [] : content.sections}
+      extraContent={
+        cms ? (
+          <RichText nodes={cms.nodes} lang={cms.lang} className="space-y-3" />
+        ) : undefined
+      }
+    />
+  );
 }

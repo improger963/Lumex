@@ -52,7 +52,7 @@ export function RecentlyViewedStrip({
 
   return (
     <section className={embedded ? 'space-y-5' : 'space-y-5 border-t border-border-subtle pt-8 md:pt-10'}>
-      <EditorialHeader size={embedded ? 'compact' : 'normal'} title={t('cartExtra.recentlyViewed')} />
+      <EditorialHeader size="compact" title={t('cartExtra.recentlyViewed')} />
       <ProductGrid products={orderedProducts} brandsById={brandsById} cols={4} mobileScrollSnap />
     </section>
   );

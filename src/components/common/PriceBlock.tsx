@@ -27,7 +27,7 @@ export function PriceBlock({
   const showOriginal = originalPrice !== undefined && originalPrice > price;
   const priceSizeClass =
     size === 'detail'
-      ? 'text-price-lg md:text-h2 font-extrabold text-ink whitespace-nowrap'
+      ? 'text-price-lg md:text-section font-extrabold text-ink whitespace-nowrap'
       : size === 'card'
         ? 'text-h3 font-extrabold text-ink whitespace-nowrap'
         : size === 'lg'

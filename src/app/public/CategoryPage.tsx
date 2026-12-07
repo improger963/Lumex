@@ -101,7 +101,7 @@ export function CategoryPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 md:pr-14 2xl:pr-0">
       {categoriesQuery.isLoading ? (
         <div className="space-y-3">
           <Skeleton className="h-4 w-48" />
@@ -121,12 +121,14 @@ export function CategoryPage() {
 
           <section className="space-y-2">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <h1 className="font-heading text-h2 font-bold text-ink">{categoryName}</h1>
-              {total !== undefined && <p className="text-small text-ink-muted tabular-nums">{t('catalog.resultCount', { count: total })}</p>}
+              <h1 className="min-w-0 break-words font-heading text-section font-bold text-ink">{categoryName}</h1>
+              <p aria-live="polite" className="text-small text-ink-muted tabular-nums">
+                {total !== undefined ? t('catalog.resultCount', { count: total }) : null}
+              </p>
             </div>
             <details className="max-w-3xl text-small text-ink-muted">
               <summary className="w-fit cursor-pointer py-3 font-medium text-emerald-800">{t('product.tabs.description')}</summary>
-              <p className="pb-2 leading-relaxed">{categoryDescription}</p>
+              <p className="whitespace-pre-line break-words pb-2 leading-relaxed">{categoryDescription}</p>
             </details>
           </section>
 

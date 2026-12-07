@@ -187,3 +187,12 @@ Touched files: `src/index.css`, `src/components/common/Section.tsx`,
 - Quick native preview at 789×687 only: homepage, catalog dropdown and `bo` search suggestions inspected; query cleared without submitting. Native resizing unavailable. No obvious header/hero/offer clipping observed; desktop category-fold target, mobile flows, long CMS content and all fixed-widget collisions still need final-audit confirmation.
 - Photography gap remains: shared studio imagery can mismatch individual products (visible on the offer card). No new or reassigned images.
 - Automated tests: **DEFERRED TO FINAL AUDIT**. No tests, TypeScript checks, builds, Playwright, audit scripts or screenshot matrices run; existing tests and guards unchanged.
+
+## Workstream 02 — Catalog & product refinement (PARTIAL)
+
+- Refined catalog/search/category/brand headings, shared cards/list skeletons, toolbar, active chips, price range and filter sheet. Added wrapping delivery text, wishlist pending/error feedback and correctly linked filter labels. Counts now appear once near catalog headings; scoped tablet/standard-desktop gutters reserve room for support launchers without changing the 1360px container or global dock.
+- Refined ProductPage, ProductGallery, PriceBlock, wishlist/comparison and related/recent sections: bounded fullscreen zoom, review navigation, purchase-control sizing, responsive comparison columns and unresolved saved-item notices. Added matching Armenian/Russian strings.
+- Preserved Workstream 01, pricing/inventory/cart rules, stores, API contracts, schemas, query keys, user data and image assignments. Dedicated photography remains missing for the user-reported 300 products / seven originals; no images generated or reassigned.
+- Quick native preview at 789×687: catalog grid/list and filter sheet, product gallery/zoom and empty saved-item pages inspected. Follow-up page snapshot confirmed one catalog count; screenshot capture was unavailable, so final gutter geometry was not visually rechecked.
+- Remaining: 1366×768 first-row target, populated wishlist/comparison, narrow-mobile sticky controls, responsive/accessibility coverage and fixed-widget clearance need final-audit confirmation. An unresolved footer `{{year}}` appeared in the earlier snapshot and remains outside this pass.
+- Automated tests: DEFERRED TO FINAL AUDIT. No tests, TypeScript checks, production builds, Playwright/Vitest, audit scripts or screenshot matrices run; tests and guards unchanged.

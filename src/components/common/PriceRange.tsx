@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatAmd } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 
@@ -112,7 +113,7 @@ export function PriceRange({ minPrice, maxPrice, priceCeiling, onChange }: Price
               setMaxText(e.target.value);
               if (error) setError(false);
             }}
-            placeholder="250000"
+            placeholder={priceCeiling ? String(priceCeiling) : undefined}
             aria-invalid={error || isInvalid}
             aria-describedby={error || isInvalid ? `${idPrefix}-error` : undefined}
             className="h-11 min-w-0 px-2 font-sans text-base tabular-nums md:text-base"
@@ -129,6 +130,7 @@ export function PriceRange({ minPrice, maxPrice, priceCeiling, onChange }: Price
             step={500}
             value={sliderMinValue}
             aria-label={t('catalog.filters.priceMin')}
+            aria-valuetext={formatAmd(sliderMinValue)}
             onChange={(event) => {
               setMinText(String(Math.min(Number(event.target.value), sliderMaxValue ?? sliderMax)));
               setError(false);
@@ -142,6 +144,7 @@ export function PriceRange({ minPrice, maxPrice, priceCeiling, onChange }: Price
             step={500}
             value={sliderMaxValue ?? sliderMax}
             aria-label={t('catalog.filters.priceMax')}
+            aria-valuetext={formatAmd(sliderMaxValue ?? sliderMax)}
             onChange={(event) => {
               setMaxText(String(Math.max(Number(event.target.value), sliderMinValue)));
               setError(false);
@@ -161,7 +164,7 @@ export function PriceRange({ minPrice, maxPrice, priceCeiling, onChange }: Price
         type="submit"
         size="sm"
         variant="secondary"
-        className="w-full"
+        className="min-h-11 w-full"
         disabled={isInvalid}
       >
         {t('common.apply')}

@@ -71,11 +71,11 @@ export function ActiveFilterChips({
   }
 
   const chipBtnClass =
-    'inline-flex shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-caption font-medium text-emerald-900 transition-colors hover:border-emerald-600/50 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 whitespace-nowrap';
+    'inline-flex max-w-full shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-left text-caption font-medium text-emerald-900 transition-colors hover:border-emerald-600/50 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [&>span]:min-w-0 [&>span]:break-words';
 
   return (
     <div
-      className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 lumex-no-scrollbar md:flex-wrap md:overflow-visible md:pb-0"
+      className="flex flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 md:flex-wrap md:overflow-visible md:pb-0"
       role="group"
       aria-label={t('catalog.activeFilters')}
     >
@@ -278,7 +278,7 @@ export function ActiveFilterChips({
           variant="ghost"
           size="xs"
           onClick={onClearAll}
-          className="rounded-full text-ink-muted hover:text-ink"
+          className="min-h-11 shrink-0 rounded-full text-ink-muted hover:text-ink"
         >
           {t('catalog.clearAll')}
         </Button>

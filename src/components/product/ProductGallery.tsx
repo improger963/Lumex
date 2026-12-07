@@ -19,6 +19,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const openerRef = useRef<HTMLButtonElement | null>(null);
+  const zoomRegionRef = useRef<HTMLDivElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const uniqueImages = [...new Set(images.filter((image) => image.trim()))];
@@ -50,6 +51,10 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   };
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1 || zoomed) {
+      touchStartRef.current = null;
+      return;
+    }
     const touch = e.touches[0];
     if (!touch) return;
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
@@ -79,6 +84,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
         className="group/gallery relative overflow-hidden rounded-card border border-border-subtle bg-surface"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => { touchStartRef.current = null; }}
       >
         <div className="relative aspect-square w-full overflow-hidden bg-surface max-lg:max-h-[60dvh]">
           <button
@@ -111,7 +117,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   sizes="(max-width: 1024px) 92vw, 580px"
                   priority
                   className="h-full w-full bg-surface"
-                  imgClassName="p-6 sm:p-8 transition-transform duration-200 ease-out group-hover/gallery:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/gallery:scale-100"
+                  imgClassName="p-4 sm:p-6 transition-transform duration-200 ease-out group-hover/gallery:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/gallery:scale-100"
                 />
               </motion.div>
             </AnimatePresence>
@@ -132,6 +138,9 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
 
           {safeImages.length > 1 && (
             <>
+              <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-surface-muted px-3 py-1 text-caption font-medium text-ink-muted tabular-nums" aria-live="polite" aria-atomic="true">
+                {t('product.imagePosition', { current: currentIndex + 1, total: safeImages.length })}
+              </span>
               <button
                 type="button"
                 onClick={(e) => {
@@ -195,7 +204,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       {/* Tablet / Desktop thumbnail rail */}
       {safeImages.length > 1 && (
         <div
-          className="hidden gap-2 overflow-x-auto pb-1 sm:flex"
+          className="hidden gap-2 overflow-x-auto overscroll-x-contain pb-2 sm:flex"
           role="group"
           aria-label={productName}
         >
@@ -238,15 +247,18 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
           showCloseButton={false}
           finalFocus={openerRef}
           onKeyDown={handleKeyDown}
-          className="flex flex-col gap-3 bg-surface p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:max-w-5xl sm:p-5"
+          className="flex flex-col gap-3 overflow-hidden bg-surface p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:h-[min(52rem,calc(100dvh-2rem))] sm:max-w-5xl sm:p-5"
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex shrink-0 items-center justify-between gap-3">
             <DialogTitle className="line-clamp-2 min-w-0 text-small">{productName}</DialogTitle>
             <div className="flex shrink-0 gap-2">
               {currentSrc && (
                 <button
                   type="button"
-                  onClick={() => setZoomed((value) => !value)}
+                  onClick={() => {
+                    setZoomed((value) => !value);
+                    if (!zoomed) zoomRegionRef.current?.focus({ preventScroll: true });
+                  }}
                   aria-pressed={zoomed}
                   aria-label={zoomed ? t('product.zoomOut') : t('product.zoomIn')}
                   className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink"
@@ -263,11 +275,13 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             className="relative min-h-0 flex-1 overflow-hidden rounded-card bg-surface"
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={() => { touchStartRef.current = null; }}
           >
             <div
-              className="h-[70dvh] overflow-auto overscroll-contain"
+              ref={zoomRegionRef}
+              className="h-full overflow-auto overscroll-contain rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
               role="region"
-              tabIndex={zoomed ? 0 : undefined}
+              tabIndex={0}
               aria-label={productName}
               onKeyDown={(event) => {
                 if (zoomed && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
@@ -275,7 +289,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 }
               }}
             >
-              <div className={cn(zoomed ? 'h-[140dvh] w-[200%]' : 'h-full w-full')}>
+              <div className={cn(zoomed ? 'h-[200%] w-[200%]' : 'h-full w-full')}>
                 <LumexImage
                   src={currentSrc}
                   alt={`${productName} (${currentIndex + 1})`}
@@ -310,8 +324,8 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
             )}
           </div>
           {safeImages.length > 1 && (
-            <p className="pt-2 text-center font-sans text-caption font-semibold text-ink-muted tabular-nums">
-              {currentIndex + 1} / {safeImages.length}
+            <p className="shrink-0 text-center font-sans text-caption font-semibold text-ink-muted tabular-nums" aria-live="polite" aria-atomic="true">
+              {t('product.imagePosition', { current: currentIndex + 1, total: safeImages.length })}
             </p>
           )}
         </DialogContent>

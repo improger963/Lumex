@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Clock, Search } from 'lucide-react';
+import { Clock, Search, X } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -127,7 +127,7 @@ export function SearchPage() {
           <button
             type="button"
             onClick={clearRecentSearches}
-            className="min-h-11 px-2 text-caption font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-8"
+            className="min-h-11 px-2 text-caption font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             {t('searchExtra.clearRecent')}
           </button>
@@ -161,7 +161,7 @@ export function SearchPage() {
           <Link
             key={cat.id}
             to={`/category/${cat.slug}`}
-            className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-10"
+            className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             {getLocalized(cat.name, lang)}
           </Link>
@@ -177,7 +177,7 @@ export function SearchPage() {
       fallbackSuggestions.brands.length > 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 md:pr-14 2xl:pr-0">
       <div className="space-y-3">
         <Breadcrumbs
           items={[
@@ -185,7 +185,7 @@ export function SearchPage() {
             { label: t('search.title') },
           ]}
         />
-        <h1 className="font-heading text-h2 font-bold text-ink">
+        <h1 className="break-words font-heading text-section font-bold text-ink">
           {hasQuery
             ? t('search.resultsFor', { q: trimmedQuery })
             : t('search.title')}
@@ -194,6 +194,7 @@ export function SearchPage() {
 
       <form
         onSubmit={handleSubmit}
+        role="search"
         className="flex max-w-2xl items-start gap-2"
       >
         <div className="relative min-w-0 flex-1">
@@ -204,8 +205,21 @@ export function SearchPage() {
             onChange={(e) => setInputValue(e.target.value)}
             placeholder={t('search.placeholder')}
             aria-label={t('nav.searchButton')}
-            className="h-11 pl-10 text-base md:text-base"
+            className="h-11 pl-10 pr-12 text-base md:text-base"
           />
+          {inputValue && (
+            <button
+              type="button"
+              onClick={() => {
+                setInputValue('');
+                inputRef.current?.focus({ preventScroll: true });
+              }}
+              aria-label={t('searchExtra.clearQuery')}
+              className="absolute inset-y-0 right-0 flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
         <Button type="submit" className="h-11 shrink-0">
           {t('nav.searchButton')}
@@ -221,6 +235,7 @@ export function SearchPage() {
         <div className="space-y-4">
           <CatalogToolbar
             total={productsQuery.data?.total ?? 0}
+            loading={productsQuery.isLoading || productsQuery.isPlaceholderData}
             sort={effectiveSort}
             onSortChange={setSort}
             pageSize={filters.pageSize}

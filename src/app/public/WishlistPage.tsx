@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ArrowRight } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -43,7 +44,7 @@ export function WishlistPage() {
   const isLoading = !hydrated || (wishlistIds.length > 0 && productsQuery.isLoading);
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-5 md:pr-14 2xl:pr-0">
       <Breadcrumbs
         className="mb-4"
         items={[
@@ -52,9 +53,9 @@ export function WishlistPage() {
         ]}
       />
 
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="font-heading text-h2 font-bold text-ink">{t('wishlist.title')}</h1>
+          <h1 className="font-heading text-section font-bold text-ink">{t('wishlist.title')}</h1>
           {hydrated && (
             <p className="text-small text-ink-muted" aria-live="polite">
               {t('wishlist.savedCount', { count: wishlistIds.length })}
@@ -62,11 +63,18 @@ export function WishlistPage() {
           )}
         </div>
         {wishlistIds.length > 0 && (
-          <Link to="/catalog" className="inline-flex min-h-11 items-center rounded-control text-small font-semibold text-emerald-700 hover:text-emerald-800">
+          <Link to="/catalog" className="inline-flex min-h-11 items-center gap-2 rounded-control text-small font-semibold text-emerald-700 hover:text-emerald-800">
             {t('nav.catalog')}
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         )}
       </header>
+
+      {hydrated && productsQuery.isSuccess && !productsQuery.isPlaceholderData && wishlistIds.length > orderedProducts.length && (
+        <p role="status" className="rounded-control bg-surface-muted px-4 py-3 text-small text-ink-muted">
+          {t('catalog.unavailableCount', { count: wishlistIds.length - orderedProducts.length })}
+        </p>
+      )}
 
       {productsQuery.isError ? (
         <ErrorState onRetry={() => void productsQuery.refetch()} />
@@ -75,9 +83,7 @@ export function WishlistPage() {
           title={t('wishlist.emptyTitle')}
           description={t('wishlist.emptyDesc')}
           action={
-            <Link to="/catalog">
-              <Button>{t('nav.catalog')}</Button>
-            </Link>
+            <Button nativeButton={false} render={<Link to="/catalog" />}>{t('nav.catalog')}</Button>
           }
         />
       ) : (
@@ -92,9 +98,7 @@ export function WishlistPage() {
               title={t('wishlist.emptyTitle')}
               description={t('wishlist.emptyDesc')}
               action={
-                <Link to="/catalog">
-                  <Button>{t('nav.catalog')}</Button>
-                </Link>
+                <Button nativeButton={false} render={<Link to="/catalog" />}>{t('nav.catalog')}</Button>
               }
             />
           }

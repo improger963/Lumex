@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ShoppingCart, Star, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Check, ShoppingCart, Star, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -29,6 +29,7 @@ export function ComparePage() {
   const removeCompare = useCompareStore((s) => s.remove);
   const clearCompare = useCompareStore((s) => s.clear);
   const addToCart = useCartStore((s) => s.add);
+  const cartItems = useCartStore((s) => s.items);
 
   const [onlyDifferences, setOnlyDifferences] = useState(false);
 
@@ -88,7 +89,7 @@ export function ComparePage() {
   }, [orderedProducts, lang, onlyDifferences]);
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-5 md:pr-14 2xl:pr-0">
       <Breadcrumbs
         className="mb-4"
         items={[
@@ -100,39 +101,58 @@ export function ComparePage() {
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-4">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h1 className="font-heading text-h2 font-bold text-ink">{t('compare.title')}</h1>
+            <h1 className="break-words font-heading text-section font-bold text-ink">{t('compare.title')}</h1>
             <p className="text-small text-ink-muted" aria-live="polite">
               {t('compare.selectedCount', { count: compareIds.length })}
             </p>
           </div>
           <p className="text-small text-ink-muted">{t('compare.subtitle')}</p>
         </div>
-        {orderedProducts.length > 0 && (
-          <div className="flex flex-wrap items-center gap-4">
-            <label
-              htmlFor="compare-only-diff"
-              className="flex min-h-11 cursor-pointer items-center gap-2 text-small font-medium text-ink select-none"
-            >
-              <Checkbox
-                id="compare-only-diff"
-                checked={onlyDifferences}
-                onCheckedChange={(v) => setOnlyDifferences(Boolean(v))}
-              />
-              <span>{t('compare.onlyDifferences')}</span>
-            </label>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11"
-              onClick={clearCompare}
-            >
-              <Trash2 className="size-4" />
-              <span>{t('compare.clearAll')}</span>
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to="/catalog" className="inline-flex min-h-11 items-center gap-2 rounded-control text-small font-semibold text-emerald-800 hover:underline">
+            {t('nav.catalog')}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+          {compareIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-4">
+              <label
+                htmlFor="compare-only-diff"
+                className="flex min-h-11 cursor-pointer items-center gap-2 text-small font-medium text-ink select-none"
+              >
+                <Checkbox
+                  id="compare-only-diff"
+                  checked={onlyDifferences}
+                  disabled={orderedProducts.length < 2}
+                  onCheckedChange={(v) => setOnlyDifferences(Boolean(v))}
+                />
+                <span>{t('compare.onlyDifferences')}</span>
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={clearCompare}
+              >
+                <Trash2 className="size-4" />
+                <span>{t('compare.clearAll')}</span>
+              </Button>
+            </div>
+          )}
+        </div>
       </header>
+
+      {productsQuery.isSuccess && !productsQuery.isPlaceholderData && compareIds.length > orderedProducts.length && (
+        <p role="status" className="rounded-control bg-surface-muted px-4 py-3 text-small text-ink-muted">
+          {t('catalog.unavailableCount', { count: compareIds.length - orderedProducts.length })}
+        </p>
+      )}
+      {orderedProducts.length > 1 && (
+        <p id="compare-scroll-hint" className="flex items-start gap-2 text-caption text-ink-muted">
+          <ArrowLeftRight className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {t('compare.scrollHint')}
+        </p>
+      )}
 
       {productsQuery.isError ? (
         <ErrorState onRetry={() => void productsQuery.refetch()} />
@@ -143,24 +163,23 @@ export function ComparePage() {
           title={t('compare.emptyTitle')}
           description={t('compare.emptyDesc')}
           action={
-            <Link to="/catalog">
-              <Button>{t('nav.catalog')}</Button>
-            </Link>
+            <Button nativeButton={false} render={<Link to="/catalog" />}>{t('nav.catalog')}</Button>
           }
         />
       ) : (
         <div
           role="region"
           aria-label={t('compare.title')}
+          aria-describedby={orderedProducts.length > 1 ? 'compare-scroll-hint' : undefined}
           tabIndex={0}
-          className="max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-border-subtle bg-surface shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-border-subtle bg-surface shadow-1 [--compare-label:6rem] [--compare-product:12.5rem] sm:[--compare-label:10rem] sm:[--compare-product:15rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
         >
           <table
             className="w-full table-fixed border-collapse text-small [&_td]:break-words [&_th]:break-words"
-            style={{ minWidth: 112 + orderedProducts.length * 240 }}
+            style={{ minWidth: `calc(var(--compare-label) + ${orderedProducts.length} * var(--compare-product))` }}
           >
             <colgroup>
-              <col className="w-28 sm:w-44" />
+              <col className="w-[var(--compare-label)]" />
               {orderedProducts.map((product) => <col key={product.id} />)}
             </colgroup>
             <thead>
@@ -170,7 +189,6 @@ export function ComparePage() {
                 </th>
                 {orderedProducts.map((product) => {
                   const name = getLocalized(product.name, lang);
-                  const resolved = resolveProductPricing(product);
                   return (
                     <th scope="col" key={product.id} className="border-l border-border-subtle p-3 text-left font-normal sm:p-4">
                       <div className="space-y-3">
@@ -205,19 +223,7 @@ export function ComparePage() {
                         >
                           {name}
                         </Link>
-                        <Button
-                          type="button"
-                          disabled={product.stock <= 0}
-                          onClick={() => {
-                            addToCart(product.id, 1, { expectedPrice: resolved.price });
-                            toast.success(t('toast.addedToCart'));
-                          }}
-                          className="h-11 w-full min-w-0 gap-2 px-2 active:scale-[0.98] motion-reduce:transform-none"
-                          title={t('product.addToCart')}
-                        >
-                          <ShoppingCart className="size-5 shrink-0" aria-hidden="true" />
-                          <span className="truncate">{t('product.addToCartShort')}</span>
-                        </Button>
+                        <p className="min-h-5 truncate text-caption font-medium text-ink-muted">{brandsById[product.brandId]?.name ?? '—'}</p>
                       </div>
                     </th>
                   );
@@ -238,7 +244,22 @@ export function ComparePage() {
                         originalPrice={resolved.discountStatus === 'active' ? p.originalPrice : undefined}
                         size="card"
                         layout="column"
+                        className="min-h-14"
                       />
+                      <Button
+                        type="button"
+                        disabled={p.stock <= 0}
+                        onClick={() => {
+                          addToCart(p.id, 1, { expectedPrice: resolved.price });
+                          toast.success(t('toast.addedToCart'));
+                        }}
+                        className="mt-3 h-11 w-full min-w-0 gap-2 px-2 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
+                        aria-label={`${t('product.addToCart')}: ${getLocalized(p.name, lang)}`}
+                        title={t('product.addToCart')}
+                      >
+                        {cartItems.some((item) => item.productId === p.id) ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
+                        <span className="truncate">{p.stock <= 0 ? t('product.outOfStock') : t('product.addToCartShort')}</span>
+                      </Button>
                     </td>
                   );
                 })}
@@ -291,6 +312,13 @@ export function ComparePage() {
                   </td>
                 ))}
               </tr>
+              {onlyDifferences && orderedProducts.length > 1 && specRows.length === 0 && orderedProducts.some((product) => product.specs.length > 0) && (
+                <tr>
+                  <td colSpan={orderedProducts.length + 1} className="px-4 py-5 text-small text-ink-muted">
+                    {t('compare.noDifferences')}
+                  </td>
+                </tr>
+              )}
               {specRows.map((row) => (
                 <tr key={row.hyKey}>
                   <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">

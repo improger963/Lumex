@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
 import type { Brand, PublicProduct } from '../../services/types';
 import { EmptyState } from '../common/EmptyState';
@@ -29,6 +30,7 @@ export function ProductGrid({
   brandsById,
   staggerKey,
 }: ProductGridProps) {
+  const { t } = useTranslation();
   const gridColsClass =
     viewMode === 'list'
       ? 'grid-cols-1'
@@ -40,15 +42,16 @@ export function ProductGrid({
 
   const snapMobileClass =
     mobileScrollSnap && viewMode === 'grid'
-      ? 'max-md:flex max-md:flex-nowrap max-md:overflow-x-auto max-md:snap-x max-md:snap-mandatory max-md:lumex-no-scrollbar max-md:pb-2 max-md:[&>*]:w-[72vw] max-md:[&>*]:max-w-[272px] max-md:[&>*]:shrink-0 max-md:[&>*]:snap-start md:grid'
+      ? 'max-md:flex max-md:flex-nowrap max-md:overflow-x-auto max-md:overscroll-x-contain max-md:snap-x max-md:snap-proximity max-md:pb-3 max-md:[&>*]:w-[72vw] max-md:[&>*]:max-w-[272px] max-md:[&>*]:shrink-0 max-md:[&>*]:snap-start md:grid'
       : 'grid';
 
   if (loading) {
     return (
-      <div className={cn('gap-3 md:gap-4 lg:gap-5 xl:gap-6', snapMobileClass, gridColsClass)}>
+      <div role="status" aria-label={t('common.loading')} aria-busy="true" className={cn('gap-3 md:gap-4 lg:gap-5 xl:gap-6', snapMobileClass, gridColsClass)}>
         {Array.from({ length: skeletonCount }).map((_, idx) => (
           <SkeletonCard
             key={idx}
+            variant={viewMode}
             style={{ animationDelay: `${Math.min(idx, 7) * 50}ms` }}
           />
         ))}

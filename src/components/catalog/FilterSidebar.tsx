@@ -59,6 +59,7 @@ type FilterSidebarProps = {
   onClearAll: () => void;
   activeFilterCount: number;
   priceCeiling?: number;
+  showHeader?: boolean;
   deliveryCounts?: DeliveryFilterCounts;
   regions?: RegionOption[];
   onDeliverySpeedChange?: (speed: DeliverySpeedFilter) => void;
@@ -121,6 +122,7 @@ export function FilterSidebar({
   onClearAll,
   activeFilterCount,
   priceCeiling,
+  showHeader = true,
   deliveryCounts,
   regions = [],
   onDeliverySpeedChange,
@@ -131,6 +133,9 @@ export function FilterSidebar({
 }: FilterSidebarProps) {
   const { t } = useTranslation();
   const idPrefix = useId();
+  const [showAllBrands, setShowAllBrands] = useState(false);
+  const collapsedBrands = brands.filter((brand, index) => index < 6 || filters.brands.includes(brand.slug) || brand.slug === lockedBrandSlug);
+  const visibleBrands = showAllBrands ? brands : collapsedBrands;
   const lang = useUiStore((s) => s.lang) as Locale;
   const countBadgeClass =
     'shrink-0 text-caption font-medium text-ink-muted tabular-nums';
@@ -158,22 +163,24 @@ export function FilterSidebar({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-heading text-h4 font-bold text-ink">
-          {t('catalog.filters.title')}
-        </h2>
-        {activeFilterCount > 0 && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={onClearAll}
-            className="text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
-          >
-            {t('catalog.clearAll')}
-          </Button>
-        )}
-      </div>
+      {showHeader && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-h4 font-bold text-ink">
+            {t('catalog.filters.title')}
+          </h2>
+          {activeFilterCount > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={onClearAll}
+              className="min-h-11 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+            >
+              {t('catalog.clearAll')}
+            </Button>
+          )}
+        </div>
+      )}
 
       <CollapsibleFilterGroup title={t('catalog.filters.category')}>
         <div className="space-y-1">
@@ -222,8 +229,8 @@ export function FilterSidebar({
       <Separator />
 
       <CollapsibleFilterGroup title={t('catalog.filters.brand')}>
-        <div className="space-y-1">
-          {brands.map((brand) => {
+        <div id={`${idPrefix}-brand-options`} className="space-y-1">
+          {visibleBrands.map((brand) => {
             const isLocked = lockedBrandSlug === brand.slug;
             const checked = isLocked || filters.brands.includes(brand.slug);
             const disabled = Boolean(lockedBrandSlug);
@@ -258,6 +265,17 @@ export function FilterSidebar({
             );
           })}
         </div>
+        {brands.length > collapsedBrands.length && (
+          <button
+            type="button"
+            onClick={() => setShowAllBrands((value) => !value)}
+            aria-expanded={showAllBrands}
+            aria-controls={`${idPrefix}-brand-options`}
+            className="mt-1 min-h-11 rounded-control px-2 text-left text-caption font-semibold text-emerald-800 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          >
+            {showAllBrands ? t('catalog.filters.showLess') : t('catalog.filters.showMore', { count: brands.length - collapsedBrands.length })}
+          </button>
+        )}
       </CollapsibleFilterGroup>
 
       <Separator />
@@ -299,7 +317,7 @@ export function FilterSidebar({
                     />
                     <span
                       className={cn(
-                        'truncate',
+                        'break-words leading-snug',
                         filters.deliverySpeed === option &&
                           'font-semibold text-emerald-800',
                       )}
@@ -316,7 +334,7 @@ export function FilterSidebar({
           </RadioGroup>
 
           <div className="space-y-1">
-            <label htmlFor="filter-in-stock" className={deliveryRowClass}>
+            <label htmlFor={`${idPrefix}-filter-in-stock`} className={deliveryRowClass}>
               <span className="flex min-w-0 items-center gap-3">
                 <Checkbox
                   id={`${idPrefix}-filter-in-stock`}
@@ -332,7 +350,7 @@ export function FilterSidebar({
               )}
             </label>
 
-            <label htmlFor="filter-pickup-today" className={deliveryRowClass}>
+            <label htmlFor={`${idPrefix}-filter-pickup-today`} className={deliveryRowClass}>
               <span className="flex min-w-0 items-center gap-3">
                 <Checkbox
                   id={`${idPrefix}-filter-pickup-today`}
@@ -352,7 +370,7 @@ export function FilterSidebar({
               )}
             </label>
 
-            <label htmlFor="filter-free-shipping" className={deliveryRowClass}>
+            <label htmlFor={`${idPrefix}-filter-free-shipping`} className={deliveryRowClass}>
               <span className="flex min-w-0 items-center gap-3">
                 <Checkbox
                   id={`${idPrefix}-filter-free-shipping`}
@@ -372,14 +390,14 @@ export function FilterSidebar({
               )}
             </label>
 
-            <label htmlFor="filter-on-order" className={deliveryRowClass}>
+            <label htmlFor={`${idPrefix}-filter-on-order`} className={deliveryRowClass}>
               <span className="flex min-w-0 items-center gap-3">
                 <Checkbox
                   id={`${idPrefix}-filter-on-order`}
                   checked={filters.onOrder}
                   onCheckedChange={(val) => onOnOrderChange?.(Boolean(val))}
                 />
-                <span className="truncate">{t('delivery.filters.onOrder')}</span>
+                <span className="break-words">{t('delivery.filters.onOrder')}</span>
               </span>
               {typeof deliveryCounts?.onOrder === 'number' && (
                 <span className={countBadgeClass}>
@@ -441,7 +459,7 @@ export function FilterSidebar({
                               checked={checked}
                               onCheckedChange={() => onToggleSpecKey(opt.specKey)}
                             />
-                            <span className="truncate">{opt.valueLabel}</span>
+                            <span className="break-words">{opt.valueLabel}</span>
                           </span>
                           <span className={countBadgeClass}>
                             {opt.count}
@@ -474,12 +492,12 @@ export function FilterSidebar({
         </label>
       </fieldset>
 
-      {activeFilterCount > 0 && (
+      {showHeader && activeFilterCount > 0 && (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="w-full"
+          className="min-h-11 w-full"
           onClick={onClearAll}
         >
           {t('catalog.clearAll')}

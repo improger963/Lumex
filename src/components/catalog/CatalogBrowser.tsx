@@ -356,11 +356,16 @@ export function CatalogBrowser({
   }, [onSeoDataChange, products, filters.page, activeFilterCount]);
 
   useEffect(() => {
-    onTotalChange?.(productsQuery.isError ? undefined : data?.total);
-  }, [onTotalChange, data?.total, productsQuery.isError]);
+    onTotalChange?.(
+      productsQuery.isError || isInitialLoading || productsQuery.isPlaceholderData
+        ? undefined
+        : data?.total,
+    );
+  }, [onTotalChange, data?.total, productsQuery.isError, isInitialLoading, productsQuery.isPlaceholderData]);
 
-  const sidebarContent = (
+  const renderSidebar = (showHeader = true) => (
     <FilterSidebar
+      showHeader={showHeader}
       filters={filters}
       categories={categories}
       brands={brands}
@@ -391,12 +396,14 @@ export function CatalogBrowser({
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       <aside className="hidden w-60 shrink-0 rounded-card border border-border-subtle bg-surface p-4 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain xl:w-64">
-        {sidebarContent}
+        {renderSidebar()}
       </aside>
 
-      <div className="min-w-0 flex-1 space-y-4">
+      <div className="min-w-0 flex-1 space-y-4" aria-busy={productsQuery.isFetching}>
         <CatalogToolbar
           total={total}
+          loading={isInitialLoading || productsQuery.isPlaceholderData}
+          showResultCount={!onTotalChange}
           sort={filters.sort}
           onSortChange={setSort}
           pageSize={filters.pageSize}
@@ -470,8 +477,8 @@ export function CatalogBrowser({
               <X className="size-5" aria-hidden="true" />
             </SheetClose>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
-            {sidebarContent}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+            {renderSidebar(false)}
           </div>
           <div className="safe-bottom-bar flex shrink-0 flex-wrap items-center gap-3 border-t border-border-subtle bg-surface px-5 pt-4">
             {activeFilterCount > 0 && (
@@ -489,7 +496,7 @@ export function CatalogBrowser({
               onClick={() => setMobileFiltersOpen(false)}
               className="h-12 min-w-0 flex-1 whitespace-normal text-center"
             >
-              {t('catalog.applyFiltersCount', { count: total })}
+              {productsQuery.isFetching ? t('common.loading') : productsQuery.isError ? t('common.close') : t('catalog.applyFiltersCount', { count: total })}
             </Button>
           </div>
         </SheetContent>

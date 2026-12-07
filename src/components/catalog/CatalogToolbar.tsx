@@ -14,6 +14,8 @@ import {
 
 type CatalogToolbarProps = {
   total: number;
+  loading?: boolean;
+  showResultCount?: boolean;
   sort: ProductSort;
   onSortChange: (sort: ProductSort) => void;
   pageSize?: CatalogPageSize;
@@ -27,6 +29,8 @@ type CatalogToolbarProps = {
 
 export function CatalogToolbar({
   total,
+  loading = false,
+  showResultCount = true,
   sort,
   onSortChange,
   pageSize,
@@ -70,12 +74,14 @@ export function CatalogToolbar({
           </Button>
         )}
 
-        <p
-          aria-live="polite"
-          className="font-sans text-small font-semibold text-ink-muted tabular-nums"
-        >
-          {t('catalog.resultCount', { count: total })}
-        </p>
+        {showResultCount && (
+          <p
+            aria-live="polite"
+            className="font-sans text-small font-semibold text-ink-muted tabular-nums"
+          >
+            {loading ? t('common.loading') : t('catalog.resultCount', { count: total })}
+          </p>
+        )}
       </div>
 
       <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-3">
@@ -99,7 +105,7 @@ export function CatalogToolbar({
               >
                 <SelectValue>{pageSize}</SelectValue>
               </SelectTrigger>
-              <SelectContent align="end">
+              <SelectContent align="end" className="[&_[data-slot=select-item]]:min-h-11">
                 <SelectItem value="12">12</SelectItem>
                 <SelectItem value="24">24</SelectItem>
                 <SelectItem value="48">48</SelectItem>
@@ -122,9 +128,9 @@ export function CatalogToolbar({
               aria-label={t('catalog.sort.label')}
               className="h-11 w-full min-w-0 bg-surface text-base text-ink sm:w-auto sm:min-w-[165px]"
             >
-              <SelectValue>{sortLabels[sort]}</SelectValue>
+              <SelectValue className="min-w-0 truncate">{sortLabels[sort]}</SelectValue>
             </SelectTrigger>
-            <SelectContent align="end">
+            <SelectContent align="end" className="[&_[data-slot=select-item]]:min-h-11">
               <SelectItem value="new">{sortLabels.new}</SelectItem>
               <SelectItem value="featured">{sortLabels.featured}</SelectItem>
               <SelectItem value="relevance">{sortLabels.relevance}</SelectItem>

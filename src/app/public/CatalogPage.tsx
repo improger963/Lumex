@@ -52,7 +52,7 @@ export function CatalogPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 md:pr-14 2xl:pr-0">
       <div className="space-y-3">
         <Breadcrumbs
           className="mb-3"
@@ -62,8 +62,10 @@ export function CatalogPage() {
           ]}
         />
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="font-heading text-h2 font-bold text-ink">{t('catalog.title')}</h1>
-          {total !== undefined && <p className="text-small text-ink-muted tabular-nums">{t('catalog.resultCount', { count: total })}</p>}
+          <h1 className="font-heading text-section font-bold text-ink">{t('catalog.title')}</h1>
+          <p aria-live="polite" className="text-small text-ink-muted tabular-nums">
+            {total !== undefined ? t('catalog.resultCount', { count: total }) : null}
+          </p>
         </div>
       </div>
 

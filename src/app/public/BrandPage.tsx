@@ -178,7 +178,7 @@ export function BrandPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 md:pr-14 2xl:pr-0">
       {brandsQuery.isLoading ? (
         <div className="space-y-3">
           <Skeleton className="h-4 w-48" />
@@ -198,8 +198,10 @@ export function BrandPage() {
 
           <section className="space-y-2">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <h1 className="font-heading text-h2 font-bold text-ink">{brand.name}</h1>
-              {total !== undefined && <p className="text-small text-ink-muted tabular-nums">{t('catalog.resultCount', { count: total })}</p>}
+              <h1 className="min-w-0 break-words font-heading text-section font-bold text-ink">{brand.name}</h1>
+              <p aria-live="polite" className="text-small text-ink-muted tabular-nums">
+                {total !== undefined ? t('catalog.resultCount', { count: total }) : null}
+              </p>
             </div>
             <p className="max-w-2xl text-small text-ink-muted">{t('brandPage.subtitle', { brand: brand.name })}</p>
           </section>

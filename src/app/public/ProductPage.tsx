@@ -96,6 +96,8 @@ export function ProductPage() {
   const toggleCompare = useCompareStore((s) => s.toggle);
 
   const [qty, setQty] = useState(1);
+  const [wishlistPending, setWishlistPending] = useState(false);
+  const reviewsRef = useRef<HTMLDetailsElement | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(
     undefined,
   );
@@ -406,7 +408,7 @@ export function ProductPage() {
       <div className="space-y-4">
         <Skeleton className="h-4 w-2/3 max-w-72" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-8">
-          <Skeleton className="aspect-square w-full rounded-card" />
+          <Skeleton className="aspect-square w-full rounded-card max-lg:max-h-[60dvh]" />
           <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 sm:p-6">
             <Skeleton className="h-6 w-28 rounded-full" />
             <Skeleton className="h-12 w-3/4" />
@@ -463,9 +465,14 @@ export function ProductPage() {
   };
 
   const handleToggleWishlist = () => {
-    void toggleWishlist(product.id).then((added) => {
-      toast.success(added ? t('wishlist.addedToast') : t('wishlist.removedToast'));
-    });
+    if (wishlistPending) return;
+    setWishlistPending(true);
+    void toggleWishlist(product.id)
+      .then((added) => {
+        toast.success(added ? t('wishlist.addedToast') : t('wishlist.removedToast'));
+      })
+      .catch(() => toast.error(t('common.errorDescription')))
+      .finally(() => setWishlistPending(false));
   };
 
   const handleToggleCompare = () => {
@@ -613,16 +620,20 @@ export function ProductPage() {
                   </p>
                 </div>
 
-                <h1 className="break-words font-heading text-price-lg font-bold leading-snug text-ink md:text-h2">
+                <h1 className="break-words font-heading text-price-lg font-bold leading-snug text-ink md:text-section">
                   {productName}
                 </h1>
 
                 {reviewCount > 0 && (
-                  <div className="inline-flex items-center gap-2 text-caption text-ink-muted tabular-nums">
+                  <Link
+                    to="#product-reviews"
+                    onClick={() => { if (reviewsRef.current) reviewsRef.current.open = true; }}
+                    className="inline-flex min-h-11 flex-wrap items-center gap-2 rounded-control text-caption text-ink-muted tabular-nums hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  >
                     <Star className="size-4 fill-status-warning text-status-warning" aria-hidden="true" />
                     <span className="font-semibold text-ink">{ratingAvg.toFixed(1)}</span>
-                    <span>({t('productExtra.reviewsCount', { count: reviewCount })})</span>
-                  </div>
+                    <span className="underline underline-offset-4">{t('productExtra.reviewsCount', { count: reviewCount })}</span>
+                  </Link>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
                   <StockBadge stock={availableStock} threshold={product.lowStockThreshold} />
@@ -668,10 +679,10 @@ export function ProductPage() {
               {/* Product Variants Selector */}
               {product.variants && product.variants.length > 0 && (
                 <div className="space-y-3">
-                  <p className="text-overline uppercase text-ink-muted">
+                  <p className="text-small font-medium text-ink-muted">
                     {t('productExtra.variantLabel')}
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={t('productExtra.variantLabel')}>
                     {product.variants.map((variant) => {
                       const active = selectedVariant?.id === variant.id;
                       const variantOut = (variant.stock ?? product.stock) <= 0;
@@ -682,7 +693,7 @@ export function ProductPage() {
                           onClick={() => setSelectedVariantId(variant.id)}
                           aria-pressed={active}
                           className={cn(
-                            'inline-flex min-h-11 items-center gap-2 rounded-control border px-4 py-2 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                             active
                               ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
                               : 'border-border-strong bg-surface text-ink hover:border-emerald-400',
@@ -815,7 +826,7 @@ export function ProductPage() {
                       min={1}
                       max={maxStock}
                       onChange={setQty}
-                      className="rounded-control"
+                      className="h-12 gap-0 rounded-control p-0 [&_button]:size-11 [&_button]:rounded-control"
                       valueTestId="product-qty-value"
                       decreaseLabel={t('product.decreaseQty')}
                       increaseLabel={t('product.increaseQty')}
@@ -826,10 +837,11 @@ export function ProductPage() {
                       type="button"
                       size="lg"
                       onClick={handleAddToCart}
-                      className="h-12 min-w-[160px] flex-1 px-4 active:scale-[0.98] motion-reduce:transform-none"
+                      disabled={isOutOfStock}
+                      className="min-h-12 h-auto min-w-[160px] flex-1 whitespace-normal px-4 py-3 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
                     >
                       <ShoppingCart className="size-5" aria-hidden="true" />
-                      <span>{t('product.addToCart')}</span>
+                      <span>{isOutOfStock ? t('product.outOfStock') : t('product.addToCart')}</span>
                     </Button>
                   </div>
                 </div>
@@ -851,6 +863,7 @@ export function ProductPage() {
                   type="button"
                   variant={wishlisted ? 'secondary' : 'ghost'}
                   onClick={handleToggleWishlist}
+                  loading={wishlistPending}
                   aria-pressed={wishlisted}
                 >
                   <Heart
@@ -910,7 +923,7 @@ export function ProductPage() {
                         key={idx}
                         className="grid grid-cols-2 items-start gap-4 py-2.5"
                       >
-                        <dt className="text-ink-muted">
+                        <dt className="min-w-0 break-words text-ink-muted">
                           {getLocalized(spec.key, lang)}
                         </dt>
                         <dd className="break-words text-right font-semibold text-ink tabular-nums">
@@ -947,7 +960,7 @@ export function ProductPage() {
               </Button>
             </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {relatedBundleProducts.map((rel) => {
               const checked = bundleCheckedIds.includes(rel.id);
               const relPrice = resolveProductPricing(rel).price;
@@ -1009,6 +1022,7 @@ export function ProductPage() {
             </p>
           </details>
 
+          {product.specs.length > 0 && (
           <details>
             <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.specs')}</summary>
             <div className="mb-6 overflow-hidden rounded-control border border-border-subtle">
@@ -1058,6 +1072,7 @@ export function ProductPage() {
               </table>
             </div>
           </details>
+          )}
 
           <details>
             <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.delivery')}</summary>
@@ -1069,7 +1084,7 @@ export function ProductPage() {
             </div>
           </details>
 
-          <details>
+          <details id="product-reviews" ref={reviewsRef} className="scroll-mt-32">
             <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.reviews')} ({reviewCount})</summary>
             <div className="space-y-6 pb-6">
             {reviewsQuery.isError ? (
@@ -1148,7 +1163,7 @@ export function ProductPage() {
                     <span className="text-caption font-medium text-ink-muted">
                       {t('productExtra.ratingLabel')}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('productExtra.ratingLabel')}>
                       {[1, 2, 3, 4, 5].map((star) => {
                         const selected = reviewForm.watch('rating') >= star;
                         return (
@@ -1214,11 +1229,9 @@ export function ProductPage() {
                   <p className="text-small text-ink-muted">
                     {t('productExtra.reviewLoginRequired')}
                   </p>
-                  <Link to="/login">
-                    <Button variant="secondary" size="sm">
-                      {t('nav.login')}
-                    </Button>
-                  </Link>
+                  <Button nativeButton={false} render={<Link to="/login" />} variant="secondary" size="sm" className="min-h-11">
+                    {t('nav.login')}
+                  </Button>
                 </div>
               )}
             </div>
@@ -1230,7 +1243,7 @@ export function ProductPage() {
       {/* Related pieces */}
       {(relatedQuery.isLoading || relatedQuery.isError || (relatedQuery.data?.length ?? 0) > 0) && (
         <section className="space-y-5 border-t border-border-subtle pt-8 md:pt-10">
-          <EditorialHeader title={t('product.related')} />
+          <EditorialHeader size="compact" title={t('product.related')} />
           {relatedQuery.isError ? (
             <ErrorState onRetry={() => void relatedQuery.refetch()} />
           ) : (
@@ -1270,7 +1283,7 @@ export function ProductPage() {
           <div className="flex min-w-0 items-center gap-2">
             {/* Below 360px the bar cannot fit price, stepper and CTA at once;
                 the buy box keeps its own quantity control. */}
-            <div className="hidden min-[360px]:block">
+            <div className="hidden sm:block">
               <QuantityStepper
                 size="sm"
                 value={qty}
@@ -1287,10 +1300,11 @@ export function ProductPage() {
               size="md"
               onClick={handleAddToCart}
               title={t('product.addToCart')}
-              className="h-12 shrink-0"
+              aria-label={t('product.addToCart')}
+              className="h-12 min-w-11 shrink-0 px-3 [&_svg]:size-5"
             >
               <ShoppingCart className="size-5" aria-hidden="true" />
-              <span className="truncate">{t('product.addToCartShort')}</span>
+              <span className="hidden min-[360px]:inline">{t('product.addToCartShort')}</span>
             </Button>
           </div>
         </div>

@@ -11,7 +11,7 @@ import { getDeliveryModeTone, StatusPill } from '../admin/StatusPill';
 type DeliveryChipViewProps = {
   estimate: DeliveryEstimate | null;
   /** `pill` for cards, `inline` for dense rows (list card, cart line). */
-  variant?: 'pill' | 'inline';
+  variant?: 'pill' | 'inline' | 'card';
   className?: string;
 };
 
@@ -32,14 +32,15 @@ export function DeliveryChipView({
       className={cn(
         'max-w-full border px-2 py-1 font-sans text-micro leading-tight sm:text-caption',
         variant === 'inline' && 'px-2 py-0 text-micro',
+        variant === 'card' && 'rounded-none border-0 bg-transparent p-0 text-caption font-medium leading-snug whitespace-normal [&>span]:min-w-0',
         !estimate.available && 'opacity-80',
         className,
       )}
       title={label}
     >
-      <span className="inline-flex min-w-0 items-center gap-1">
-        <Truck aria-hidden="true" className="size-3 shrink-0" />
-        <span className="truncate">{label}</span>
+      <span className={cn('inline-flex min-w-0 gap-1', variant === 'card' ? 'items-start' : 'items-center')}>
+        <Truck aria-hidden="true" className={cn('size-3 shrink-0', variant === 'card' && 'mt-0.5')} />
+        <span className={variant === 'card' ? 'break-words' : 'truncate'}>{label}</span>
       </span>
     </StatusPill>
   );
@@ -49,7 +50,7 @@ type DeliveryChipProps = {
   product: DeliveryProductInput;
   quantity?: number;
   methodId?: ShippingMethod | null;
-  variant?: 'pill' | 'inline';
+  variant?: 'pill' | 'inline' | 'card';
   className?: string;
 };
 

@@ -1343,6 +1343,7 @@ export const resources = {
         seoDescription:
           'Շինարարական, էլեկտրական և չափիչ գործիքների ամբողջական կատալոգ LUMEX-ում։',
         resultCount: 'Գտնվել է {{count}} ապրանք',
+        unavailableCount: 'Այս պահին անհասանելի ապրանքներ՝ {{count}}',
         activeFilters: 'Ակտիվ ֆիլտրեր',
         searchChip: 'Որոնում՝ «{{q}}»',
         sort: {
@@ -1366,6 +1367,8 @@ export const resources = {
           inStockOnly: 'Միայն պահեստում',
           lockedCategory: 'Կատեգորիա՝ {{name}}',
           lockedBrand: 'Բրենդ՝ {{name}}',
+          showMore: 'Ցույց տալ ևս {{count}}',
+          showLess: 'Ցույց տալ ավելի քիչ',
         },
         clearAll: 'Մաքրել բոլորը',
         applyFiltersCount: 'Կիրառել ({{count}})',
@@ -1415,6 +1418,7 @@ export const resources = {
         openGallery: 'Բացել {{name}} ապրանքի նկարները',
         zoomIn: 'Մեծացնել նկարը',
         zoomOut: 'Փոքրացնել նկարը',
+        imagePosition: 'Նկար {{current}}՝ {{total}}-ից',
         tabs: {
           description: 'Նկարագրություն',
           specs: 'Բնութագրեր',
@@ -1514,6 +1518,8 @@ export const resources = {
         remove: 'Հեռացնել համեմատությունից',
         limitReached: 'Կարելի է համեմատել առավելագույնը 4 ապրանք',
         onlyDifferences: 'Ցույց տալ միայն տարբերությունները',
+        scrollHint: 'Սահեցրեք աղյուսակը՝ բոլոր ապրանքները տեսնելու համար։',
+        noDifferences: 'Տեխնիկական բնութագրերը համընկնում են։',
         clearAll: 'Մաքրել ցուցակը',
         openCompare: 'Համեմատել ({{count}})',
         emptyTitle: 'Համեմատության ցուցակը դատարկ է',
@@ -3773,6 +3779,7 @@ export const resources = {
         seoDescription:
           'Полный каталог строительного, электрического и измерительного инструмента в LUMEX.',
         resultCount: 'Найдено {{count}} товаров',
+        unavailableCount: 'Сейчас недоступно товаров: {{count}}',
         activeFilters: 'Активные фильтры',
         searchChip: 'Поиск: «{{q}}»',
         sort: {
@@ -3796,6 +3803,8 @@ export const resources = {
           inStockOnly: 'Только в наличии',
           lockedCategory: 'Категория: {{name}}',
           lockedBrand: 'Бренд: {{name}}',
+          showMore: 'Показать ещё {{count}}',
+          showLess: 'Свернуть',
         },
         clearAll: 'Очистить все',
         applyFiltersCount: 'Применить ({{count}})',
@@ -3845,6 +3854,7 @@ export const resources = {
         openGallery: 'Открыть фотографии товара {{name}}',
         zoomIn: 'Увеличить изображение',
         zoomOut: 'Уменьшить изображение',
+        imagePosition: 'Изображение {{current}} из {{total}}',
         tabs: {
           description: 'Описание',
           specs: 'Характеристики',
@@ -3944,6 +3954,8 @@ export const resources = {
         remove: 'Убрать из сравнения',
         limitReached: 'Можно сравнивать максимум 4 товара',
         onlyDifferences: 'Показать только отличия',
+        scrollHint: 'Прокрутите таблицу по горизонтали, чтобы увидеть все товары.',
+        noDifferences: 'Технические характеристики совпадают.',
         clearAll: 'Очистить список',
         openCompare: 'Сравнить ({{count}})',
         emptyTitle: 'Список сравнения пуст',

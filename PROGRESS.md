@@ -168,3 +168,22 @@ Touched files: `src/index.css`, `src/components/common/Section.tsx`,
   (no campaign crop); at 1366×768 only the top ~134 px of the category imagery
   is inside the fold (a full row fits from 768 px width); `docs/ux/after`
   screenshot pack predates these edits.
+
+## Workstream 02 — Catalog & product experience
+
+- Refined catalog/search/category/brand listings, toolbar, filters and mobile sheet; retained the 1360px container and URL-backed behavior.
+- Unified product cards, price hierarchy, permanent cart actions and matching skeletons; refined product details, delivery disclosure, gallery zoom/focus return, information accordions and recommendations.
+- Updated wishlist counts and comparison imagery, controls, sticky specification labels and contained table scrolling. Added matching Armenian/Russian strings.
+- Pricing, inventory, cart stores, API contracts, schemas and image assignments were not changed. Dedicated photography remains missing for the user-reported 300-product / seven-original-image catalog.
+- Quick native preview only at 788×687: catalog alignment and product purchase layout inspected; wishlist/compare were empty. Desktop resizing was unavailable. The tablet gallery height was subsequently capped; that adjustment was not visually rechecked.
+- Remaining: floating contact/chat dock overlaps catalog card text at that viewport; the 1366×768 first-row target, populated saved-item layouts and comprehensive responsive/accessibility flows remain unverified.
+- Automated tests: **DEFERRED TO FINAL AUDIT (Workstream 07)**. No TypeScript check, production build, Playwright/Vitest run or audit script was executed; tests and guards remain untouched.
+
+## Workstream 01 — Homepage & navigation refinement
+
+- Refined Header, Logo, LanguageSwitch, MobileBottomNav and FloatingContactWidget: matching 44px search/catalog actions, compact tablet language selection, keyboard-linked search suggestions, mobile loading/empty states, localized drawer controls and bounded scrolling. The tablet/desktop support dock now has a 44px-wide vertical footprint; existing safe-area/funnel behavior is retained.
+- Refined HomePage and HomeBelowFold: compact hero typography and directional overlay, wrapping CTAs, contained offer imagery, simpler category/section headings, CMS product-rail titles, newsletter sizing, benefits and promotional surfaces. Added opt-in compact heading/embedded-recent presentation; separate CMS rail groups now maintain independent selections and queries.
+- Preserved prior Workstream 02 edits, CMS-authored copy and ordering, routes, API contracts, stored data, pricing and stock logic. Added matching hy/ru back-action text and documented scoped typography tokens; container remains 1360px (12px side padding below 360px).
+- Quick native preview at 789×687 only: homepage, catalog dropdown and `bo` search suggestions inspected; query cleared without submitting. Native resizing unavailable. No obvious header/hero/offer clipping observed; desktop category-fold target, mobile flows, long CMS content and all fixed-widget collisions still need final-audit confirmation.
+- Photography gap remains: shared studio imagery can mismatch individual products (visible on the offer card). No new or reassigned images.
+- Automated tests: **DEFERRED TO FINAL AUDIT**. No tests, TypeScript checks, builds, Playwright, audit scripts or screenshot matrices run; existing tests and guards unchanged.

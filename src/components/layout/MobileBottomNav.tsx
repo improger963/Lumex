@@ -87,8 +87,8 @@ export function MobileBottomNav() {
 
   const itemClass = (active: boolean) =>
     cn(
-      'flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-micro font-semibold transition-colors',
-      active ? 'text-emerald-800' : 'text-ink-muted hover:text-ink',
+      'flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-micro font-semibold transition-colors duration-150',
+      active ? 'bg-emerald-50 text-emerald-800' : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
     );
 
   const cmsBottomLinks = (navigation?.bottomNav ?? []).filter(
@@ -121,7 +121,7 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      aria-label={t('accessibility.mobileNavigation', { defaultValue: 'Mobile navigation' })}
+      aria-label={t('accessibility.mobileNavigation')}
       className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 backdrop-blur-lg safe-bottom md:hidden"
     >
       <div className="mx-auto flex max-w-md items-stretch justify-around gap-1 px-2 py-1">
@@ -141,6 +141,7 @@ export function MobileBottomNav() {
               >
                 {iconForPath(url, active)}
                 <span className="max-w-full truncate">{tr(item.label)}</span>
+                {url.startsWith('/cart') && cartCount > 0 && <span className="sr-only">({cartCount})</span>}
               </Link>
             );
           })
@@ -175,6 +176,7 @@ export function MobileBottomNav() {
                 )}
               </span>
               <span className="max-w-full truncate">{t('nav.cart')}</span>
+              {cartCount > 0 && <span className="sr-only">({cartCount})</span>}
             </Link>
 
             <Link to={user ? '/account' : '/login'} aria-current={isAccount ? 'page' : undefined} className={itemClass(isAccount)}>

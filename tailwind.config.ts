@@ -91,6 +91,8 @@ const config: Config = {
         h2: ['clamp(1.75rem, 2.4vw, 2.25rem)', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '700' }],
         h1: ['clamp(2rem, 3.2vw, 3.25rem)', { lineHeight: '1.08', letterSpacing: '-0.02em', fontWeight: '800' }],
         display: ['clamp(2.125rem, 3.5vw, 3.5rem)', { lineHeight: '1.08', letterSpacing: '-0.02em', fontWeight: '800' }],
+        hero: ['clamp(2.5rem, 3.2vw, 3rem)', { lineHeight: '1.12', letterSpacing: '-0.02em', fontWeight: '800' }],
+        section: ['clamp(1.5rem, 2.3vw, 2rem)', { lineHeight: '1.2', letterSpacing: '-0.02em', fontWeight: '700' }],
         price: ['1.0625rem', { lineHeight: '1.25', letterSpacing: '-0.01em', fontWeight: '700' }],
         'price-lg': ['1.5rem', { lineHeight: '1.2', letterSpacing: '-0.015em', fontWeight: '800' }],
         metric: ['clamp(1.125rem, 2.2vw, 1.625rem)', { lineHeight: '1.12', letterSpacing: '-0.02em', fontWeight: '800' }],

@@ -39,7 +39,6 @@ import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Textarea } from '../../components/ui/textarea';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
@@ -404,18 +403,11 @@ export function ProductPage() {
 
   if (productQuery.isLoading || !product) {
     return (
-      <div className="space-y-10">
-        <Skeleton className="h-4 w-72" />
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="space-y-4 lg:col-span-6">
-            <Skeleton className="aspect-square w-full rounded-hero" />
-            <div className="grid grid-cols-4 gap-3">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="aspect-square w-full rounded-control" />
-              ))}
-            </div>
-          </div>
-          <div className="space-y-5 lg:col-span-6">
+      <div className="space-y-4">
+        <Skeleton className="h-4 w-2/3 max-w-72" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-8">
+          <Skeleton className="aspect-square w-full rounded-card" />
+          <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 sm:p-6">
             <Skeleton className="h-6 w-28 rounded-full" />
             <Skeleton className="h-12 w-3/4" />
             <Skeleton className="h-4 w-32" />
@@ -591,24 +583,24 @@ export function ProductPage() {
       .reduce((sum, p) => sum + resolveProductPricing(p).price, 0);
 
   return (
-    <div className={cn('space-y-14', !isOutOfStock && 'pb-20 lg:pb-0')}>
+    <div className={cn('space-y-8 md:space-y-10 lg:space-y-12', !isOutOfStock && 'pb-20 lg:pb-0')}>
       <div>
-        <Breadcrumbs items={breadcrumbItems} />
+        <Breadcrumbs items={breadcrumbItems} className="mb-4" />
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:sticky lg:top-28 lg:col-span-6 lg:self-start">
-            <ProductGallery images={product.images} productName={productName} />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-8">
+          <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+            <ProductGallery key={product.id} images={product.images} productName={productName} />
           </div>
 
-          <div className="lg:col-span-6">
+          <div className="min-w-0">
             {/* SaaS Buy Box */}
-            <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1 sm:p-8">
+            <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 sm:p-6">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {brand ? (
                     <Link
                       to={`/brand/${brand.slug}`}
-                      className="text-overline font-semibold uppercase tracking-wider text-emerald-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                      className="text-caption font-semibold uppercase text-emerald-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                     >
                       {brand.name}
                     </Link>
@@ -616,31 +608,33 @@ export function ProductPage() {
                     <span />
                   )}
 
-                  {reviewCount > 0 && (
-                    <div className="inline-flex items-center gap-2 text-caption text-ink-muted tabular-nums">
-                      <Star className="size-3.5 fill-status-warning text-status-warning" aria-hidden="true" />
-                      <span className="font-semibold text-ink">
-                        {ratingAvg.toFixed(1)}
-                      </span>
-                      <span>
-                        ({t('productExtra.reviewsCount', { count: reviewCount })})
-                      </span>
-                    </div>
-                  )}
+                  <p className="break-all font-mono text-caption text-ink-muted">
+                    {t('product.sku')}: {displaySku}
+                  </p>
                 </div>
 
-                <h1 className="text-balance font-heading text-h1 font-extrabold tracking-[-0.03em] text-ink">
+                <h1 className="break-words font-heading text-price-lg font-bold leading-snug text-ink md:text-h2">
                   {productName}
                 </h1>
 
-                <p className="font-mono text-caption text-ink-muted">
-                  {t('product.sku')}: {displaySku}
-                </p>
+                {reviewCount > 0 && (
+                  <div className="inline-flex items-center gap-2 text-caption text-ink-muted tabular-nums">
+                    <Star className="size-4 fill-status-warning text-status-warning" aria-hidden="true" />
+                    <span className="font-semibold text-ink">{ratingAvg.toFixed(1)}</span>
+                    <span>({t('productExtra.reviewsCount', { count: reviewCount })})</span>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <StockBadge stock={availableStock} threshold={product.lowStockThreshold} />
+                  {availableStock > 0 && availableStock <= (product.lowStockThreshold ?? settings?.defaultLowStockThreshold ?? 3) && (
+                    <p className="text-caption font-semibold text-lumex-warning-text">{t('productExtra.onlyLeftNotice', { count: availableStock })}</p>
+                  )}
+                </div>
               </div>
 
               <div
                 className={cn(
-                  'space-y-2 border-y border-border-subtle py-4 transition-colors duration-500 motion-reduce:transition-none',
+                  'space-y-2 border-t border-border-subtle pt-4 transition-colors duration-200 motion-reduce:transition-none',
                   liveUpdated && 'rounded-control bg-emerald-50/60 px-3 -mx-3 ring-1 ring-emerald-500/40',
                 )}
               >
@@ -649,7 +643,7 @@ export function ProductPage() {
                     price={unitPrice}
                     originalPrice={hasActiveDiscount ? originalUnitPrice : undefined}
                     discountPercent={discountPercent}
-                    size="lg"
+                    size="detail"
                   />
                   {liveUpdated && (
                     <StatusPill
@@ -686,8 +680,9 @@ export function ProductPage() {
                           key={variant.id}
                           type="button"
                           onClick={() => setSelectedVariantId(variant.id)}
+                          aria-pressed={active}
                           className={cn(
-                            'inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9',
+                            'inline-flex min-h-11 items-center gap-2 rounded-control border px-4 py-2 text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                             active
                               ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
                               : 'border-border-strong bg-surface text-ink hover:border-emerald-400',
@@ -702,33 +697,12 @@ export function ProductPage() {
                 </div>
               )}
 
-              <div
-                className={cn(
-                  'space-y-2 transition-colors duration-500 motion-reduce:transition-none',
-                  liveUpdated && 'rounded-control bg-emerald-50/45 px-3 py-2 -mx-3',
-                )}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <StockBadge
-                    stock={availableStock}
-                    threshold={product.lowStockThreshold}
-                  />
-                  {liveUpdated && (
-                    <span className="text-caption font-semibold text-emerald-800">
-                      {t('realtimeUi.updatedJustNow')}
-                    </span>
-                  )}
-                </div>
-                {availableStock > 0 &&
-                  availableStock <=
-                    (product.lowStockThreshold ??
-                      settings?.defaultLowStockThreshold ??
-                      3) && (
-                    <p className="text-caption font-semibold text-status-warning">
-                      {t('productExtra.onlyLeftNotice', { count: availableStock })}
-                    </p>
-                  )}
-              </div>
+              <details className="rounded-control bg-surface-muted/60">
+                <summary className="cursor-pointer px-4 py-3 text-small font-medium text-ink">
+                  {t('delivery.product.title')}{deliveryRangeLabel ? ` · ${deliveryRangeLabel}` : ''}
+                </summary>
+                <ProductDeliveryBlock product={product} quantity={qty} className="rounded-none border-0 bg-transparent" />
+              </details>
 
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
               {needsBackInStock ? (
@@ -791,12 +765,13 @@ export function ProductPage() {
                   ) : (
                     <form
                       onSubmit={backInStockForm.handleSubmit(handleBackInStockSubmit)}
-                      className="flex flex-col gap-2 sm:flex-row"
+                      className="flex flex-wrap gap-2"
                       noValidate
                     >
-                      <div className="flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 basis-44 space-y-1">
                         <Input
                           type="email"
+                          className="md:text-base"
                           placeholder={t('trust.newsletterPlaceholder')}
                           aria-label={t('auth.emailLabel')}
                           {...backInStockForm.register('email')}
@@ -840,6 +815,7 @@ export function ProductPage() {
                       min={1}
                       max={maxStock}
                       onChange={setQty}
+                      className="rounded-control"
                       valueTestId="product-qty-value"
                       decreaseLabel={t('product.decreaseQty')}
                       increaseLabel={t('product.increaseQty')}
@@ -850,9 +826,9 @@ export function ProductPage() {
                       type="button"
                       size="lg"
                       onClick={handleAddToCart}
-                      className="min-w-[200px] flex-1"
+                      className="h-12 min-w-[160px] flex-1 px-4 active:scale-[0.98] motion-reduce:transform-none"
                     >
-                      <ShoppingCart className="size-4" aria-hidden="true" />
+                      <ShoppingCart className="size-5" aria-hidden="true" />
                       <span>{t('product.addToCart')}</span>
                     </Button>
                   </div>
@@ -860,7 +836,7 @@ export function ProductPage() {
               )}
 
               {/* Secondary Actions */}
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <div className="grid grid-cols-2 gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:min-w-0 [&_button]:whitespace-normal [&_button]:px-2 [&_button]:py-2 [&_button]:text-caption">
                 {!isOutOfStock && (
                   <Button
                     type="button"
@@ -875,6 +851,7 @@ export function ProductPage() {
                   type="button"
                   variant={wishlisted ? 'secondary' : 'ghost'}
                   onClick={handleToggleWishlist}
+                  aria-pressed={wishlisted}
                 >
                   <Heart
                     className={cn(
@@ -891,6 +868,7 @@ export function ProductPage() {
                   type="button"
                   variant={compared ? 'secondary' : 'ghost'}
                   onClick={handleToggleCompare}
+                  aria-pressed={compared}
                 >
                   <GitCompareArrows className="size-4" aria-hidden="true" />
                   <span>{compared ? t('compare.remove') : t('product.compare')}</span>
@@ -906,7 +884,7 @@ export function ProductPage() {
               </div>
 
               {/* Ask about this product via messengers */}
-              <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-4">
+              <div className="border-t border-border-subtle pt-4">
                 <MessengerLinks
                   context={{
                     type: 'product',
@@ -930,12 +908,12 @@ export function ProductPage() {
                     {product.specs.slice(0, 3).map((spec, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between gap-4 py-3"
+                        className="grid grid-cols-2 items-start gap-4 py-2.5"
                       >
                         <dt className="text-ink-muted">
                           {getLocalized(spec.key, lang)}
                         </dt>
-                        <dd className="text-right font-semibold text-ink tabular-nums">
+                        <dd className="break-words text-right font-semibold text-ink tabular-nums">
                           {getLocalized(spec.value, lang)}
                         </dd>
                       </div>
@@ -944,7 +922,6 @@ export function ProductPage() {
                 </div>
               )}
 
-              <ProductDeliveryBlock product={product} quantity={qty} />
             </div>
           </div>
         </div>
@@ -952,12 +929,12 @@ export function ProductPage() {
 
       {/* Frequently Bought Together Bundle */}
       {relatedBundleProducts.length > 0 && (
-        <section className="space-y-4 rounded-card border border-border-subtle bg-surface p-6 shadow-1">
+        <section className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="font-heading text-h4 font-bold text-ink">
               {t('productExtra.frequentlyBought')}
             </h2>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3">
               <Money amount={bundleTotal} className="text-price-lg text-ink" />
               <Button
                 type="button"
@@ -1002,10 +979,11 @@ export function ProductPage() {
                       fit="contain"
                       sizes="48px"
                       className="size-full"
+                      imgClassName="p-0 sm:p-0"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-caption font-medium text-ink">
+                    <p title={relName} className="line-clamp-2 text-caption font-medium text-ink">
                       {relName}
                     </p>
                     <Money
@@ -1021,31 +999,19 @@ export function ProductPage() {
       )}
 
       {/* Product Details Tabs */}
-      <section className="rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-8">
-        <Tabs defaultValue="description" className="w-full min-w-0">
-          <TabsList className="h-auto w-full max-w-full flex-nowrap justify-start gap-2 overflow-x-auto rounded-control border border-border-subtle bg-surface-muted p-1 lumex-no-scrollbar sm:inline-flex sm:w-auto">
-            <TabsTrigger value="description">
-              {t('product.tabs.description')}
-            </TabsTrigger>
-            <TabsTrigger value="specs">
-              {t('product.tabs.specs')}
-            </TabsTrigger>
-            <TabsTrigger value="delivery">
-              {t('product.tabs.delivery')}
-            </TabsTrigger>
-            <TabsTrigger value="reviews">
-              {t('product.tabs.reviews')} ({reviewCount})
-            </TabsTrigger>
-          </TabsList>
+      <section className="rounded-card border border-border-subtle bg-surface px-4 sm:px-6">
+        <div className="w-full min-w-0 divide-y divide-border-subtle">
 
-          <TabsContent value="description" className="pt-6">
-            <p className="max-w-3xl text-body leading-relaxed text-ink">
+          <details open>
+            <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.description')}</summary>
+            <p className="max-w-3xl whitespace-pre-line break-words pb-6 text-body leading-relaxed text-ink">
               {productDescription}
             </p>
-          </TabsContent>
+          </details>
 
-          <TabsContent value="specs" className="pt-6">
-            <div className="overflow-hidden rounded-card border border-border-subtle">
+          <details>
+            <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.specs')}</summary>
+            <div className="mb-6 overflow-hidden rounded-control border border-border-subtle">
               {/* Mobile stacked key/value specs */}
               <dl className="divide-y divide-border-subtle sm:hidden">
                 {product.specs.map((spec, idx) => (
@@ -1059,7 +1025,7 @@ export function ProductPage() {
                     <dt className="text-caption font-medium text-ink-muted">
                       {getLocalized(spec.key, lang)}
                     </dt>
-                    <dd className="font-semibold text-ink tabular-nums">
+                    <dd className="break-words font-semibold text-ink tabular-nums">
                       {getLocalized(spec.value, lang)}
                     </dd>
                   </div>
@@ -1067,7 +1033,7 @@ export function ProductPage() {
               </dl>
 
               {/* Tablet / Desktop table */}
-              <table className="hidden w-full border-collapse text-small sm:table">
+              <table className="hidden w-full table-fixed border-collapse text-small sm:table [&_td]:break-words [&_th]:break-words">
                 <tbody>
                   {product.specs.map((spec, idx) => (
                     <tr
@@ -1091,17 +1057,24 @@ export function ProductPage() {
                 </tbody>
               </table>
             </div>
-          </TabsContent>
+          </details>
 
-          <TabsContent value="delivery" className="space-y-3 pt-6 text-body text-ink">
-            <p className="max-w-3xl">{t('product.tabs.deliveryText')}</p>
-            <p className="max-w-3xl text-ink-muted">
-              {t('product.tabs.returnsText')}
-            </p>
-          </TabsContent>
+          <details>
+            <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.delivery')}</summary>
+            <div className="space-y-3 pb-6 text-body text-ink">
+              <p className="max-w-3xl">{t('product.tabs.deliveryText')}</p>
+              <p className="max-w-3xl text-ink-muted">
+                {t('product.tabs.returnsText')}
+              </p>
+            </div>
+          </details>
 
-          <TabsContent value="reviews" className="space-y-8 pt-6">
-            {reviewsQuery.isLoading ? (
+          <details>
+            <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.reviews')} ({reviewCount})</summary>
+            <div className="space-y-6 pb-6">
+            {reviewsQuery.isError ? (
+              <ErrorState onRetry={() => void reviewsQuery.refetch()} />
+            ) : reviewsQuery.isLoading ? (
               <div className="space-y-3">
                 <Skeleton className="h-20 w-full rounded-card" />
                 <Skeleton className="h-20 w-full rounded-card" />
@@ -1116,10 +1089,10 @@ export function ProductPage() {
                 {reviews.map((rev) => (
                   <article
                     key={rev.id}
-                    className="space-y-2 rounded-card border border-border-subtle bg-surface-muted/50 p-5"
+                    className="space-y-3 border-b border-border-subtle py-5 last:border-0"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-heading text-small font-bold text-ink">
                           {rev.userName}
                         </span>
@@ -1152,7 +1125,7 @@ export function ProductPage() {
                         {rev.title}
                       </p>
                     )}
-                    <p className="text-small leading-relaxed text-ink-muted">
+                    <p className="whitespace-pre-line break-words text-small leading-relaxed text-ink-muted">
                       {rev.comment}
                     </p>
                   </article>
@@ -1183,8 +1156,9 @@ export function ProductPage() {
                             key={star}
                             type="button"
                             onClick={() => reviewForm.setValue('rating', star)}
-                            aria-label={`${star}`}
-                            className="inline-flex size-11 items-center justify-center rounded-control transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-9"
+                            aria-label={`${t('productExtra.ratingLabel')}: ${star}/5`}
+                            aria-pressed={reviewForm.watch('rating') === star}
+                            className="inline-flex size-11 items-center justify-center rounded-control transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                           >
                             <Star
                               className={cn(
@@ -1205,6 +1179,7 @@ export function ProductPage() {
                   >
                     <Input
                       id="review-title"
+                      className="md:text-base"
                       placeholder={t('productExtra.reviewTitlePlaceholder')}
                       {...reviewForm.register('title')}
                     />
@@ -1220,6 +1195,7 @@ export function ProductPage() {
                   >
                     <Textarea
                       id="review-comment"
+                      className="md:text-base"
                       rows={3}
                       placeholder={t('productExtra.reviewCommentPlaceholder')}
                       aria-invalid={Boolean(reviewForm.formState.errors.comment)}
@@ -1246,29 +1222,31 @@ export function ProductPage() {
                 </div>
               )}
             </div>
-          </TabsContent>
-        </Tabs>
+            </div>
+          </details>
+        </div>
       </section>
 
       {/* Related pieces */}
-      <section className="space-y-8 border-t border-border-subtle pt-12">
-        <EditorialHeader title={t('product.related')} />
+      {(relatedQuery.isLoading || relatedQuery.isError || (relatedQuery.data?.length ?? 0) > 0) && (
+        <section className="space-y-5 border-t border-border-subtle pt-8 md:pt-10">
+          <EditorialHeader title={t('product.related')} />
+          {relatedQuery.isError ? (
+            <ErrorState onRetry={() => void relatedQuery.refetch()} />
+          ) : (
+            <ProductGrid
+              products={relatedQuery.data ?? []}
+              loading={relatedQuery.isLoading}
+              skeletonCount={4}
+              cols={4}
+              mobileScrollSnap
+              brandsById={brandsById}
+            />
+          )}
+        </section>
+      )}
 
-        {relatedQuery.isError ? (
-          <ErrorState onRetry={() => void relatedQuery.refetch()} />
-        ) : (
-          <ProductGrid
-            products={relatedQuery.data ?? []}
-            loading={relatedQuery.isLoading}
-            skeletonCount={4}
-            cols={4}
-            mobileScrollSnap
-            brandsById={brandsById}
-          />
-        )}
-      </section>
-
-      <RecentlyViewedStrip excludeProductId={product.id} />
+      <RecentlyViewedStrip excludeProductId={product.id} excludeProductIds={(relatedQuery.data ?? []).map((item) => item.id)} />
 
       <QuickOrderModal
         product={product}
@@ -1308,10 +1286,10 @@ export function ProductPage() {
               type="button"
               size="md"
               onClick={handleAddToCart}
-              aria-label={t('product.addToCart')}
-              className="shrink-0"
+              title={t('product.addToCart')}
+              className="h-12 shrink-0"
             >
-              <ShoppingCart className="size-4" aria-hidden="true" />
+              <ShoppingCart className="size-5" aria-hidden="true" />
               <span className="truncate">{t('product.addToCartShort')}</span>
             </Button>
           </div>

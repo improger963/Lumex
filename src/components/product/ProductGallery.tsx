@@ -1,11 +1,11 @@
 import { useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { LUMEX_EASE, useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { LumexImage } from '../common/LumexImage';
-import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog';
 
 type ProductGalleryProps = {
   images: string[];
@@ -17,27 +17,34 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   const prefersReduced = useLumexReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
-  const safeImages = images.length > 0 ? images : [''];
+  const uniqueImages = [...new Set(images.filter((image) => image.trim()))];
+  const safeImages = uniqueImages.length > 0 ? uniqueImages : [''];
   const currentIndex = Math.min(activeIndex, safeImages.length - 1);
   const currentSrc = safeImages[currentIndex] ?? '';
 
   const goPrev = () => {
-    setActiveIndex((prev) => (prev - 1 + safeImages.length) % safeImages.length);
+    setZoomed(false);
+    setActiveIndex((currentIndex - 1 + safeImages.length) % safeImages.length);
   };
 
   const goNext = () => {
-    setActiveIndex((prev) => (prev + 1) % safeImages.length);
+    setZoomed(false);
+    setActiveIndex((currentIndex + 1) % safeImages.length);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (safeImages.length <= 1) return;
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      e.stopPropagation();
       goPrev();
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
+      e.stopPropagation();
       goNext();
     }
   };
@@ -49,7 +56,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
   };
 
   const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
-    if (safeImages.length <= 1 || !touchStartRef.current) return;
+    if (zoomed || safeImages.length <= 1 || !touchStartRef.current) return;
     const touch = e.changedTouches[0];
     if (!touch) return;
     const dx = touch.clientX - touchStartRef.current.x;
@@ -63,35 +70,39 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
 
   return (
     <div
-      className="space-y-4 outline-none"
+      className="min-w-0 space-y-3"
       onKeyDown={handleKeyDown}
-      tabIndex={0}
+      role="group"
       aria-label={productName}
     >
       <div
-        className="group/gallery relative overflow-hidden rounded-hero border border-border-subtle bg-surface p-3 shadow-1 sm:p-4"
+        className="group/gallery relative overflow-hidden rounded-card border border-border-subtle bg-surface"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <div className="relative aspect-square w-full overflow-hidden rounded-card bg-surface">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={currentSrc || currentIndex}
-              initial={prefersReduced ? false : { opacity: 0, scale: 1.02 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={prefersReduced ? undefined : { opacity: 0 }}
-              transition={
-                prefersReduced
-                  ? { duration: 0 }
-                  : { duration: 0.25, ease: LUMEX_EASE }
-              }
-              className="h-full w-full"
-            >
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(true)}
-                aria-label={productName}
-                className="block h-full w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+        <div className="relative aspect-square w-full overflow-hidden bg-surface max-lg:max-h-[60dvh]">
+          <button
+            type="button"
+            onClick={(event) => {
+              openerRef.current = event.currentTarget;
+              setZoomed(false);
+              setLightboxOpen(true);
+            }}
+            aria-label={t('product.openGallery', { name: productName })}
+            className="block h-full w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={currentSrc || currentIndex}
+                initial={prefersReduced ? false : { opacity: 0, scale: 1.02 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={prefersReduced ? undefined : { opacity: 0 }}
+                transition={
+                  prefersReduced
+                    ? { duration: 0 }
+                    : { duration: 0.2, ease: LUMEX_EASE }
+                }
+                className="h-full w-full"
               >
                 <LumexImage
                   src={currentSrc}
@@ -99,20 +110,24 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   fit="contain"
                   sizes="(max-width: 1024px) 92vw, 580px"
                   priority
-                  className="h-full w-full"
-                  imgClassName="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/gallery:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/gallery:scale-100"
+                  className="h-full w-full bg-surface"
+                  imgClassName="p-6 sm:p-8 transition-transform duration-200 ease-out group-hover/gallery:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/gallery:scale-100"
                 />
-              </button>
-            </motion.div>
-          </AnimatePresence>
+              </motion.div>
+            </AnimatePresence>
+          </button>
 
           <button
             type="button"
-            onClick={() => setLightboxOpen(true)}
-            aria-label={productName}
+            onClick={(event) => {
+              openerRef.current = event.currentTarget;
+              setZoomed(false);
+              setLightboxOpen(true);
+            }}
+            aria-label={t('product.openGallery', { name: productName })}
             className="absolute right-3 bottom-3 z-10 flex size-10 items-center justify-center rounded-full border border-border-subtle bg-surface/95 text-ink shadow-1 backdrop-blur-sm transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
           >
-            <ZoomIn className="size-4" aria-hidden="true" />
+            <ZoomIn className="size-5" aria-hidden="true" />
           </button>
 
           {safeImages.length > 1 && (
@@ -147,8 +162,8 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       {/* Mobile swipe pagination dots */}
       {safeImages.length > 1 && (
         <div
-          className="flex items-center justify-center gap-1 sm:hidden"
-          role="tablist"
+          className="flex flex-wrap items-center justify-center gap-1 sm:hidden"
+          role="group"
           aria-label={productName}
         >
           {safeImages.map((imgSrc, idx) => {
@@ -157,10 +172,12 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               <button
                 key={`dot-${imgSrc}-${idx}`}
                 type="button"
-                role="tab"
-                aria-selected={isSelected}
+                aria-pressed={isSelected}
                 aria-label={`${productName} ${idx + 1}`}
-                onClick={() => setActiveIndex(idx)}
+                onClick={() => {
+                  setZoomed(false);
+                  setActiveIndex(idx);
+                }}
                 className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <span
@@ -178,8 +195,8 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       {/* Tablet / Desktop thumbnail rail */}
       {safeImages.length > 1 && (
         <div
-          className="hidden grid-cols-5 gap-3 sm:grid lg:grid-cols-6"
-          role="listbox"
+          className="hidden gap-2 overflow-x-auto pb-1 sm:flex"
+          role="group"
           aria-label={productName}
         >
           {safeImages.map((imgSrc, idx) => {
@@ -188,14 +205,16 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               <button
                 key={`${imgSrc}-${idx}`}
                 type="button"
-                role="option"
-                aria-selected={isSelected}
+                aria-pressed={isSelected}
                 aria-label={`${productName} ${idx + 1}`}
-                onClick={() => setActiveIndex(idx)}
+                onClick={() => {
+                  setZoomed(false);
+                  setActiveIndex(idx);
+                }}
                 className={cn(
-                  'relative aspect-square overflow-hidden rounded-control border-2 bg-surface transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                  'relative size-20 shrink-0 overflow-hidden rounded-control border-2 bg-surface transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                   isSelected
-                    ? 'border-emerald-600 ring-2 ring-emerald-500/25'
+                    ? 'border-emerald-700 bg-emerald-50'
                     : 'border-border-subtle opacity-75 hover:opacity-100',
                 )}
               >
@@ -203,8 +222,9 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   src={imgSrc}
                   alt={`${productName} ${idx + 1}`}
                   fit="contain"
-                  sizes="96px"
-                  className="h-full w-full"
+                  sizes="80px"
+                  className="h-full w-full bg-surface"
+                  imgClassName="p-1 sm:p-1"
                 />
               </button>
             );
@@ -215,21 +235,57 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
         <DialogContent
           fullScreenMobile
-          className="max-w-3xl border-border-subtle bg-surface p-3 sm:p-5"
+          showCloseButton={false}
+          finalFocus={openerRef}
+          onKeyDown={handleKeyDown}
+          className="flex flex-col gap-3 bg-surface p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:max-w-5xl sm:p-5"
         >
-          <DialogTitle className="sr-only">{productName}</DialogTitle>
+          <div className="flex items-center justify-between gap-3">
+            <DialogTitle className="line-clamp-2 min-w-0 text-small">{productName}</DialogTitle>
+            <div className="flex shrink-0 gap-2">
+              {currentSrc && (
+                <button
+                  type="button"
+                  onClick={() => setZoomed((value) => !value)}
+                  aria-pressed={zoomed}
+                  aria-label={zoomed ? t('product.zoomOut') : t('product.zoomIn')}
+                  className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink"
+                >
+                  {zoomed ? <ZoomOut className="size-5" aria-hidden="true" /> : <ZoomIn className="size-5" aria-hidden="true" />}
+                </button>
+              )}
+              <DialogClose aria-label={t('common.close')} className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink">
+                <X className="size-5" aria-hidden="true" />
+              </DialogClose>
+            </div>
+          </div>
           <div
-            className="relative flex flex-1 items-center justify-center overflow-hidden rounded-card bg-surface-muted"
+            className="relative min-h-0 flex-1 overflow-hidden rounded-card bg-surface"
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
           >
-            <div className="aspect-square w-full max-h-[75dvh]">
-              <LumexImage
-                src={currentSrc}
-                alt={`${productName} (${currentIndex + 1})`}
-                className="h-full w-full"
-                imgClassName="object-contain"
-              />
+            <div
+              className="h-[70dvh] overflow-auto overscroll-contain"
+              role="region"
+              tabIndex={zoomed ? 0 : undefined}
+              aria-label={productName}
+              onKeyDown={(event) => {
+                if (zoomed && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+                  event.stopPropagation();
+                }
+              }}
+            >
+              <div className={cn(zoomed ? 'h-[140dvh] w-[200%]' : 'h-full w-full')}>
+                <LumexImage
+                  src={currentSrc}
+                  alt={`${productName} (${currentIndex + 1})`}
+                  fit="contain"
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 1024px"
+                  className="h-full w-full bg-surface"
+                  imgClassName="p-4 sm:p-4"
+                />
+              </div>
             </div>
 
             {safeImages.length > 1 && (

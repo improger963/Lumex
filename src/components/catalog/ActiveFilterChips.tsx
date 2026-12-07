@@ -71,11 +71,12 @@ export function ActiveFilterChips({
   }
 
   const chipBtnClass =
-    'inline-flex shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 text-caption font-medium text-ink shadow-1 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 whitespace-nowrap';
+    'inline-flex shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-caption font-medium text-emerald-900 transition-colors hover:border-emerald-600/50 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 whitespace-nowrap';
 
   return (
     <div
       className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 lumex-no-scrollbar md:flex-wrap md:overflow-visible md:pb-0"
+      role="group"
       aria-label={t('catalog.activeFilters')}
     >
       {trimmedQ && (
@@ -85,7 +86,7 @@ export function ActiveFilterChips({
           className={chipBtnClass}
         >
           <span>{t('catalog.searchChip', { q: trimmedQ })}</span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
       {lockedCategorySlug && (
@@ -124,7 +125,7 @@ export function ActiveFilterChips({
               className={chipBtnClass}
             >
               <span>{label}</span>
-              <X className="size-3.5 text-ink-muted" />
+              <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
             </button>
           );
         })}
@@ -140,7 +141,7 @@ export function ActiveFilterChips({
               className={chipBtnClass}
             >
               <span>{brand?.name ?? slug}</span>
-              <X className="size-3.5 text-ink-muted" />
+              <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
             </button>
           );
         })}
@@ -156,7 +157,7 @@ export function ActiveFilterChips({
             className={chipBtnClass}
           >
             <span>{label}</span>
-            <X className="size-3.5 text-ink-muted" />
+            <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
           </button>
         );
       })}
@@ -170,7 +171,7 @@ export function ActiveFilterChips({
           <span>
             {t('catalog.filters.priceMin')}: {formatAmd(filters.minPrice)}
           </span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 
@@ -183,7 +184,7 @@ export function ActiveFilterChips({
           <span>
             {t('catalog.filters.priceMax')}: {formatAmd(filters.maxPrice)}
           </span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 
@@ -194,7 +195,7 @@ export function ActiveFilterChips({
           className={chipBtnClass}
         >
           <span>{t('catalog.filters.inStockOnly')}</span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 
@@ -205,7 +206,7 @@ export function ActiveFilterChips({
           className={chipBtnClass}
         >
           <span>{t('catalog.filterDiscounted')}</span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 
@@ -220,7 +221,7 @@ export function ActiveFilterChips({
             {t('delivery.filters.activePrefix')}:{' '}
             {t(`delivery.filters.${filters.deliverySpeed}`)}
           </span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 
@@ -231,7 +232,7 @@ export function ActiveFilterChips({
           className={chipBtnClass}
         >
           <span>{t('delivery.filters.pickupToday')}</span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 
@@ -242,7 +243,7 @@ export function ActiveFilterChips({
           className={chipBtnClass}
         >
           <span>{t('delivery.filters.freeShipping')}</span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 
@@ -253,7 +254,7 @@ export function ActiveFilterChips({
           className={chipBtnClass}
         >
           <span>{t('delivery.filters.onOrder')}</span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 
@@ -267,7 +268,7 @@ export function ActiveFilterChips({
             {t('delivery.filters.regionLabel')}:{' '}
             {getLocalized(activeRegion.name, lang)}
           </span>
-          <X className="size-3.5 text-ink-muted" />
+          <X className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
         </button>
       )}
 

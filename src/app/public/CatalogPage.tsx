@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
-import { useSiteBrand } from '../../hooks/useContent';
 import { buildItemListJsonLd, usePageSeo } from '../../lib/seo';
 import { getLocalized } from '../../lib/utils';
 import type { Locale, PublicProduct } from '../../services/types';
@@ -13,7 +12,7 @@ export function CatalogPage() {
   const { t } = useTranslation();
   const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
-  const { brandName } = useSiteBrand();
+  const [total, setTotal] = useState<number | undefined>();
   const [seoMeta, setSeoMeta] = useState<{
     products: PublicProduct[];
     page: number;
@@ -53,26 +52,22 @@ export function CatalogPage() {
   });
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-3 border-b border-border-subtle pb-6">
+    <div className="space-y-5">
+      <div className="space-y-3">
         <Breadcrumbs
+          className="mb-3"
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
             { label: t('catalog.title') },
           ]}
         />
-        <p className="text-overline uppercase text-emerald-800">
-          {brandName}
-        </p>
-        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
-          {t('catalog.title')}
-        </h1>
-        <p className="max-w-2xl text-lead text-ink-muted">
-          {t('catalog.seoDescription')}
-        </p>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1 className="font-heading text-h2 font-bold text-ink">{t('catalog.title')}</h1>
+          {total !== undefined && <p className="text-small text-ink-muted tabular-nums">{t('catalog.resultCount', { count: total })}</p>}
+        </div>
       </div>
 
-      <CatalogBrowser onSeoDataChange={handleSeoDataChange} />
+      <CatalogBrowser onSeoDataChange={handleSeoDataChange} onTotalChange={setTotal} />
     </div>
   );
 }

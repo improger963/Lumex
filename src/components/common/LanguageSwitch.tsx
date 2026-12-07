@@ -4,19 +4,34 @@ import { useUiStore } from '../../store/uiStore';
 
 type LanguageSwitchProps = {
   tone?: 'light' | 'dark';
+  compact?: boolean;
 };
 
-export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
+export function LanguageSwitch({ tone = 'light', compact = false }: LanguageSwitchProps) {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang);
   const setLang = useUiStore((s) => s.setLang);
 
   const isDark = tone === 'dark';
 
+  if (compact) {
+    return (
+      <select
+        value={lang}
+        onChange={(event) => setLang(event.target.value === 'ru' ? 'ru' : 'hy')}
+        aria-label={t('common.language')}
+        className="h-11 w-20 rounded-control border border-border-subtle bg-surface px-2 font-sans text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+      >
+        <option value="hy" lang="hy">ՀԱՅ</option>
+        <option value="ru" lang="ru">РУС</option>
+      </select>
+    );
+  }
+
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border p-1',
+        'inline-flex items-center rounded-control border',
         isDark
           ? 'border-obsidian-700 bg-obsidian-800'
           : 'border-border-subtle bg-surface-muted',
@@ -27,8 +42,10 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
       <button
         type="button"
         onClick={() => setLang('hy')}
+        aria-pressed={lang === 'hy'}
+        lang="hy"
         className={cn(
-          'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
+          'min-h-11 min-w-11 rounded-control px-2 py-2 font-sans text-caption font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
           lang === 'hy'
             ? isDark
               ? 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-600'
@@ -43,8 +60,10 @@ export function LanguageSwitch({ tone = 'light' }: LanguageSwitchProps) {
       <button
         type="button"
         onClick={() => setLang('ru')}
+        aria-pressed={lang === 'ru'}
+        lang="ru"
         className={cn(
-          'rounded-full px-3 py-1 font-sans text-caption font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
+          'min-h-11 min-w-11 rounded-control px-2 py-2 font-sans text-caption font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
           lang === 'ru'
             ? isDark
               ? 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-600'

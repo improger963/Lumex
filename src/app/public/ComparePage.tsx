@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Plus, Star, Trash2, X } from 'lucide-react';
+import { ShoppingCart, Star, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
-import { EditorialHeader } from '../../components/common/EditorialHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
-import { Money } from '../../components/common/Money';
+import { PriceBlock } from '../../components/common/PriceBlock';
 import { StockBadge } from '../../components/common/StockBadge';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
+import { Skeleton } from '../../components/ui/skeleton';
 import { useBrands } from '../../hooks/useBrands';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { resolveProductPricing } from '../../lib/pricing';
@@ -88,25 +88,30 @@ export function ComparePage() {
   }, [orderedProducts, lang, onlyDifferences]);
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-5">
       <Breadcrumbs
+        className="mb-4"
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
           { label: t('compare.title') },
         ]}
       />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <EditorialHeader
-          eyebrow={t('compare.title')}
-          title={t('compare.title')}
-          subtitle={t('compare.subtitle')}
-        />
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-4">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h1 className="font-heading text-h2 font-bold text-ink">{t('compare.title')}</h1>
+            <p className="text-small text-ink-muted" aria-live="polite">
+              {t('compare.selectedCount', { count: compareIds.length })}
+            </p>
+          </div>
+          <p className="text-small text-ink-muted">{t('compare.subtitle')}</p>
+        </div>
         {orderedProducts.length > 0 && (
           <div className="flex flex-wrap items-center gap-4">
             <label
               htmlFor="compare-only-diff"
-              className="flex cursor-pointer items-center gap-2 text-small font-medium text-ink select-none"
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-small font-medium text-ink select-none"
             >
               <Checkbox
                 id="compare-only-diff"
@@ -119,6 +124,7 @@ export function ComparePage() {
               type="button"
               variant="outline"
               size="sm"
+              className="min-h-11"
               onClick={clearCompare}
             >
               <Trash2 className="size-4" />
@@ -126,11 +132,13 @@ export function ComparePage() {
             </Button>
           </div>
         )}
-      </div>
+      </header>
 
       {productsQuery.isError ? (
         <ErrorState onRetry={() => void productsQuery.refetch()} />
-      ) : compareIds.length === 0 ? (
+      ) : productsQuery.isLoading && compareIds.length > 0 ? (
+        <Skeleton className="h-96 w-full rounded-card lumex-shimmer" />
+      ) : orderedProducts.length === 0 ? (
         <EmptyState
           title={t('compare.emptyTitle')}
           description={t('compare.emptyDesc')}
@@ -141,59 +149,74 @@ export function ComparePage() {
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-card border border-border-subtle bg-surface shadow-1">
-          <table className="w-full min-w-[640px] border-collapse text-small">
+        <div
+          role="region"
+          aria-label={t('compare.title')}
+          tabIndex={0}
+          className="max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-border-subtle bg-surface shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        >
+          <table
+            className="w-full table-fixed border-collapse text-small [&_td]:break-words [&_th]:break-words"
+            style={{ minWidth: 112 + orderedProducts.length * 240 }}
+          >
+            <colgroup>
+              <col className="w-28 sm:w-44" />
+              {orderedProducts.map((product) => <col key={product.id} />)}
+            </colgroup>
             <thead>
               <tr className="border-b border-border-subtle align-top">
-                <th className="sticky left-0 z-10 w-36 bg-surface-muted p-3 text-left text-overline uppercase text-ink-muted sm:w-48 sm:p-4">
+                <th scope="col" className="sticky left-0 z-10 bg-surface-muted p-3 text-left text-caption font-semibold text-ink-muted shadow-edge sm:p-4">
                   {t('compare.specLabel')}
                 </th>
                 {orderedProducts.map((product) => {
                   const name = getLocalized(product.name, lang);
                   const resolved = resolveProductPricing(product);
                   return (
-                    <th key={product.id} className="min-w-[180px] border-l border-border-subtle p-3 text-left font-normal sm:min-w-[200px] sm:p-4">
+                    <th scope="col" key={product.id} className="border-l border-border-subtle p-3 text-left font-normal sm:p-4">
                       <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="relative">
                           <Link
                             to={`/product/${product.slug}`}
-                            className="block size-20 overflow-hidden rounded-control border border-border-subtle bg-surface p-1"
+                            className="mx-auto block aspect-square w-full max-w-60 overflow-hidden rounded-control bg-surface"
                           >
                             <LumexImage
                               src={product.images[0] ?? ''}
                               alt={name}
                               fit="contain"
-                              sizes="80px"
-                              className="size-full"
+                              sizes="240px"
+                              className="size-full bg-surface"
+                              imgClassName="p-3 sm:p-4"
                             />
                           </Link>
                           <button
                             type="button"
                             onClick={() => removeCompare(product.id)}
-                            aria-label={t('compare.remove')}
-                            className="inline-flex size-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:size-11"
+                            aria-label={`${t('compare.remove')}: ${name}`}
+                            title={t('compare.remove')}
+                            className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
                           >
-                            <X className="size-4" />
+                            <X className="size-5" aria-hidden="true" />
                           </button>
                         </div>
                         <Link
                           to={`/product/${product.slug}`}
-                          className="line-clamp-2 block font-heading text-small font-semibold text-ink hover:text-emerald-700"
+                          title={name}
+                          className="line-clamp-2 block min-h-11 rounded-control font-heading text-body leading-snug font-semibold text-ink hover:text-emerald-700"
                         >
                           {name}
                         </Link>
                         <Button
                           type="button"
-                          size="xs"
                           disabled={product.stock <= 0}
                           onClick={() => {
                             addToCart(product.id, 1, { expectedPrice: resolved.price });
                             toast.success(t('toast.addedToCart'));
                           }}
-                          className="w-full"
+                          className="h-11 w-full min-w-0 gap-2 px-2 active:scale-[0.98] motion-reduce:transform-none"
+                          title={t('product.addToCart')}
                         >
-                          <Plus className="size-3.5" />
-                          <span>{t('product.addToCart')}</span>
+                          <ShoppingCart className="size-5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{t('product.addToCartShort')}</span>
                         </Button>
                       </div>
                     </th>
@@ -203,20 +226,25 @@ export function ComparePage() {
             </thead>
             <tbody className="divide-y divide-border-subtle">
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
+                <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">
                   {t('compare.priceRow')}
                 </th>
                 {orderedProducts.map((p) => {
                   const resolved = resolveProductPricing(p);
                   return (
-                    <td key={p.id} className="border-l border-border-subtle px-4 py-3 font-bold text-ink">
-                      <Money amount={resolved.price} />
+                    <td key={p.id} className="border-l border-border-subtle px-4 py-4 align-top">
+                      <PriceBlock
+                        price={resolved.price}
+                        originalPrice={resolved.discountStatus === 'active' ? p.originalPrice : undefined}
+                        size="card"
+                        layout="column"
+                      />
                     </td>
                   );
                 })}
               </tr>
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
+                <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">
                   {t('compare.brandRow')}
                 </th>
                 {orderedProducts.map((p) => (
@@ -226,7 +254,7 @@ export function ComparePage() {
                 ))}
               </tr>
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
+                <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">
                   {t('compare.skuRow')}
                 </th>
                 {orderedProducts.map((p) => (
@@ -236,7 +264,7 @@ export function ComparePage() {
                 ))}
               </tr>
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
+                <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">
                   {t('compare.stockRow')}
                 </th>
                 {orderedProducts.map((p) => (
@@ -246,7 +274,7 @@ export function ComparePage() {
                 ))}
               </tr>
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
+                <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">
                   {t('compare.ratingRow')}
                 </th>
                 {orderedProducts.map((p) => (
@@ -265,14 +293,14 @@ export function ComparePage() {
               </tr>
               {specRows.map((row) => (
                 <tr key={row.hyKey}>
-                  <th className="sticky left-0 z-10 bg-surface-muted px-3 py-3 text-left font-medium text-ink-muted sm:px-4">
+                  <th scope="row" className="sticky left-0 z-10 bg-surface-muted px-3 py-4 text-left text-caption font-medium text-ink-muted shadow-edge sm:px-4">
                     {row.label}
                   </th>
                   {row.values.map((val, idx) => (
                     <td
                       key={`${row.hyKey}-${idx}`}
                       className={cn(
-                        'border-l border-border-subtle px-4 py-3 text-ink tabular-nums',
+                        'border-l border-border-subtle px-4 py-4 align-top leading-relaxed text-ink tabular-nums',
                         row.differs && orderedProducts.length > 1 && 'bg-emerald-50/50 font-semibold',
                       )}
                     >

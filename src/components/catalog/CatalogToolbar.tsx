@@ -50,8 +50,8 @@ export function CatalogToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1 sm:py-4">
-      <div className="flex min-w-0 items-center gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         {showFilterButton && onOpenMobileFilters && (
           <Button
             type="button"
@@ -72,7 +72,7 @@ export function CatalogToolbar({
 
         <p
           aria-live="polite"
-          className="font-sans text-small font-semibold text-ink-muted tabular-nums whitespace-nowrap"
+          className="font-sans text-small font-semibold text-ink-muted tabular-nums"
         >
           {t('catalog.resultCount', { count: total })}
         </p>
@@ -81,7 +81,7 @@ export function CatalogToolbar({
       <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-3">
         {pageSize !== undefined && onPageSizeChange && (
           <div className="hidden items-center gap-2 sm:flex">
-            <span className="hidden text-small text-ink-muted md:inline">
+            <span className="hidden text-small text-ink-muted 2xl:inline">
               {t('searchExtra.perPage')}
             </span>
             <Select
@@ -95,7 +95,7 @@ export function CatalogToolbar({
             >
               <SelectTrigger
                 aria-label={t('searchExtra.perPage')}
-                className="h-10 w-[76px] font-sans font-semibold tabular-nums text-ink sm:h-9 [@media(pointer:coarse)]:h-11"
+                className="h-11 w-[76px] bg-surface font-sans text-base font-semibold tabular-nums text-ink"
               >
                 <SelectValue>{pageSize}</SelectValue>
               </SelectTrigger>
@@ -109,7 +109,7 @@ export function CatalogToolbar({
         )}
 
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
-          <span className="hidden text-small text-ink-muted sm:inline">
+          <span className="hidden text-small text-ink-muted 2xl:inline">
             {t('catalog.sort.label')}:
           </span>
           <Select
@@ -120,7 +120,7 @@ export function CatalogToolbar({
           >
             <SelectTrigger
               aria-label={t('catalog.sort.label')}
-              className="h-11 w-full min-w-[140px] text-ink sm:h-9 sm:w-auto sm:min-w-[165px] [@media(pointer:coarse)]:h-11"
+              className="h-11 w-full min-w-0 bg-surface text-base text-ink sm:w-auto sm:min-w-[165px]"
             >
               <SelectValue>{sortLabels[sort]}</SelectValue>
             </SelectTrigger>
@@ -139,7 +139,7 @@ export function CatalogToolbar({
         </div>
 
         <div
-          className="inline-flex shrink-0 items-center rounded-control border border-border-subtle bg-surface-muted p-1"
+          className="inline-flex shrink-0 items-center gap-1 rounded-control bg-surface-muted p-0.5"
           role="group"
           aria-label={t('common.gridView')}
         >
@@ -149,13 +149,13 @@ export function CatalogToolbar({
             aria-label={t('common.gridView')}
             aria-pressed={viewMode === 'grid'}
             className={cn(
-              'inline-flex size-10 items-center justify-center rounded-control transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-8 [@media(pointer:coarse)]:size-11',
+              'inline-flex size-11 items-center justify-center rounded-control transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
               viewMode === 'grid'
-                ? 'bg-surface text-ink shadow-1'
+                ? 'bg-surface text-emerald-800 shadow-1'
                 : 'text-ink-muted hover:text-ink',
             )}
           >
-            <LayoutGrid className="size-4" />
+            <LayoutGrid className="size-5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -163,13 +163,13 @@ export function CatalogToolbar({
             aria-label={t('common.listView')}
             aria-pressed={viewMode === 'list'}
             className={cn(
-              'inline-flex size-10 items-center justify-center rounded-control transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:size-8 [@media(pointer:coarse)]:size-11',
+              'inline-flex size-11 items-center justify-center rounded-control transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
               viewMode === 'list'
-                ? 'bg-surface text-ink shadow-1'
+                ? 'bg-surface text-emerald-800 shadow-1'
                 : 'text-ink-muted hover:text-ink',
             )}
           >
-            <List className="size-4" />
+            <List className="size-5" aria-hidden="true" />
           </button>
         </div>
       </div>

@@ -11,7 +11,7 @@ type ProductGridProps = {
   loading?: boolean;
   skeletonCount?: number;
   emptyState?: ReactNode;
-  cols?: 3 | 4;
+  cols?: 3 | 4 | 'catalog';
   viewMode?: 'grid' | 'list';
   mobileScrollSnap?: boolean;
   brandsById?: Record<string, Brand>;
@@ -32,9 +32,11 @@ export function ProductGrid({
   const gridColsClass =
     viewMode === 'list'
       ? 'grid-cols-1'
-      : cols === 3
-        ? 'grid-cols-2 md:grid-cols-3'
-        : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
+      : cols === 'catalog'
+        ? 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4'
+        : cols === 3
+          ? 'grid-cols-2 md:grid-cols-3'
+          : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
 
   const snapMobileClass =
     mobileScrollSnap && viewMode === 'grid'
@@ -43,7 +45,7 @@ export function ProductGrid({
 
   if (loading) {
     return (
-      <div className={cn('gap-4 md:gap-5 lg:gap-6', snapMobileClass, gridColsClass)}>
+      <div className={cn('gap-3 md:gap-4 lg:gap-5 xl:gap-6', snapMobileClass, gridColsClass)}>
         {Array.from({ length: skeletonCount }).map((_, idx) => (
           <SkeletonCard
             key={idx}
@@ -61,10 +63,10 @@ export function ProductGrid({
   return (
     <StaggerList
       key={staggerKey}
-      className={cn('gap-4 md:gap-5 lg:gap-6', snapMobileClass, gridColsClass)}
+      className={cn('gap-3 md:gap-4 lg:gap-5 xl:gap-6', snapMobileClass, gridColsClass)}
     >
       {products.map((product) => (
-        <StaggerItem key={product.id} className="h-full">
+        <StaggerItem key={product.id} className="h-full min-w-0">
           <ProductCard
             product={product}
             brand={brandsById?.[product.brandId]}

@@ -24,6 +24,7 @@ export function BrandPage() {
   const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const brandsQuery = useBrands();
+  const [total, setTotal] = useState<number | undefined>();
   const [seoMeta, setSeoMeta] = useState<{
     products: PublicProduct[];
     page: number;
@@ -177,9 +178,9 @@ export function BrandPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {brandsQuery.isLoading ? (
-        <div className="space-y-3 rounded-hero border border-border-subtle bg-surface p-6 sm:p-8">
+        <div className="space-y-3">
           <Skeleton className="h-4 w-48" />
           <Skeleton className="h-9 w-56" />
           <Skeleton className="h-4 w-80 max-w-full" />
@@ -187,6 +188,7 @@ export function BrandPage() {
       ) : brand ? (
         <>
           <Breadcrumbs
+            className="mb-3"
             items={[
               { label: t('common.breadcrumbHome'), to: '/' },
               { label: t('nav.brands'), to: '/brands' },
@@ -194,24 +196,19 @@ export function BrandPage() {
             ]}
           />
 
-          <section className="rounded-hero border border-border-subtle bg-surface bg-lumex-hero-soft p-6 shadow-1 sm:p-8">
-            <div className="space-y-3">
-              <p className="text-overline uppercase text-emerald-800">
-                {t('nav.brands')}
-              </p>
-              <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
-                {brand.name}
-              </h1>
-              <p className="max-w-2xl text-lead text-ink-muted">
-                {t('brandPage.subtitle', { brand: brand.name })}
-              </p>
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h1 className="font-heading text-h2 font-bold text-ink">{brand.name}</h1>
+              {total !== undefined && <p className="text-small text-ink-muted tabular-nums">{t('catalog.resultCount', { count: total })}</p>}
             </div>
+            <p className="max-w-2xl text-small text-ink-muted">{t('brandPage.subtitle', { brand: brand.name })}</p>
           </section>
         </>
       ) : null}
 
       <CatalogBrowser
         lockedBrandSlug={slug}
+        onTotalChange={setTotal}
         onSeoDataChange={handleSeoDataChange}
       />
     </div>

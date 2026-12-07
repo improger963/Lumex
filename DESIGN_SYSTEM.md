@@ -61,6 +61,8 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `text-price` | Manrope (`tabular-nums`) | `18px` / `24px` (`text-price-lg`) | `1.2` / `-0.01em` | `700` | All product & cart prices |
 | `text-metric` | Manrope (`tabular-nums`) | `18–26px` (`clamp(1.125rem,2.2vw,1.625rem)`) | `1.12` / `-0.02em` | `800` | KPI/stat figures only (admin dashboard, account stats) |
 | `text-display` | Manrope | `34–56px` (`clamp(2.125rem,3.5vw,3.5rem)`) | `1.08` / `-0.02em` | `800` | Storefront hero headline only — never inside admin |
+| `text-hero` | Manrope | `40–48px` | `1.12` / `-0.02em` | `800` | Compact homepage hero at md+; mobile uses `text-h2` |
+| `text-section` | Manrope | `24–32px` | `1.2` / `-0.02em` | `700` | Compact homepage section headings |
 | `text-overline` | Manrope | `12px` | `1.4` / `0.08em` | `600` | Uppercase eyebrow & table-column labels (never combined with `tracking-wider` twice) |
 | `font-mono` | JetBrains Mono | `12–13px` (`tabular-nums`) | `1.4` / `normal` | `500` | Strictly SKU, `internalCode`, order IDs |
 

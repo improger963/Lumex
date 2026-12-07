@@ -16,8 +16,8 @@ const sizeMap = {
     gap: 'gap-2',
   },
   md: {
-    text: 'text-h4',
-    badge: 'size-7',
+    text: 'text-price-lg',
+    badge: 'size-8',
     spark: 'size-4',
     gap: 'gap-2',
   },
@@ -60,6 +60,7 @@ export function Logo({
             fit="contain"
             priority
             className="size-full"
+            imgClassName="p-0 sm:p-0"
           />
         </span>
       ) : (

@@ -141,7 +141,7 @@ export function SearchPage() {
                 setInputValue(q);
                 setQuery(q);
               }}
-              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 text-small font-medium text-ink shadow-1 transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-11"
             >
               <Clock className="size-4 text-ink-muted" />
               <span>{q}</span>
@@ -177,15 +177,15 @@ export function SearchPage() {
       fallbackSuggestions.brands.length > 0);
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-3 border-b border-border-subtle pb-6">
+    <div className="space-y-5">
+      <div className="space-y-3">
         <Breadcrumbs
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
             { label: t('search.title') },
           ]}
         />
-        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
+        <h1 className="font-heading text-h2 font-bold text-ink">
           {hasQuery
             ? t('search.resultsFor', { q: trimmedQuery })
             : t('search.title')}
@@ -194,9 +194,9 @@ export function SearchPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="flex max-w-2xl flex-col gap-3 sm:flex-row"
+        className="flex max-w-2xl items-start gap-2"
       >
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             ref={inputRef}
@@ -204,10 +204,10 @@ export function SearchPage() {
             onChange={(e) => setInputValue(e.target.value)}
             placeholder={t('search.placeholder')}
             aria-label={t('nav.searchButton')}
-            className="pl-10"
+            className="h-11 pl-10 text-base md:text-base"
           />
         </div>
-        <Button type="submit" size="lg" className="shrink-0">
+        <Button type="submit" className="h-11 shrink-0">
           {t('nav.searchButton')}
         </Button>
       </form>
@@ -218,7 +218,7 @@ export function SearchPage() {
           {popularCategoriesSection}
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <CatalogToolbar
             total={productsQuery.data?.total ?? 0}
             sort={effectiveSort}
@@ -257,7 +257,7 @@ export function SearchPage() {
                           <Link
                             key={cat.id}
                             to={`/category/${cat.slug}`}
-                            className="inline-flex min-h-11 items-center rounded-control border border-emerald-200 bg-emerald-50 px-4 text-small font-medium text-emerald-800 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9"
+                            className="inline-flex min-h-11 items-center rounded-control border border-emerald-200 bg-emerald-50 px-4 text-small font-medium text-emerald-800 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-11"
                           >
                             {getLocalized(cat.name, lang)}
                           </Link>
@@ -266,7 +266,7 @@ export function SearchPage() {
                           <Link
                             key={b.id}
                             to={`/brand/${b.slug}`}
-                            className="inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface-muted px-4 text-small font-semibold uppercase text-ink hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9"
+                            className="inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface-muted px-4 text-small font-semibold uppercase text-ink hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-11"
                           >
                             {b.name}
                           </Link>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { X } from 'lucide-react';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import { useDeliveryContext } from '../../hooks/useDelivery';
@@ -31,6 +32,7 @@ import { ProductGrid } from '../product/ProductGrid';
 import { Button } from '../ui/button';
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -46,6 +48,7 @@ import {
 type CatalogBrowserProps = {
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
+  onTotalChange?: (total: number | undefined) => void;
   onSeoDataChange?: (meta: {
     products: PublicProduct[];
     page: number;
@@ -56,6 +59,7 @@ type CatalogBrowserProps = {
 export function CatalogBrowser({
   lockedCategorySlug,
   lockedBrandSlug,
+  onTotalChange,
   onSeoDataChange,
 }: CatalogBrowserProps) {
   const { t } = useTranslation();
@@ -351,6 +355,10 @@ export function CatalogBrowser({
     });
   }, [onSeoDataChange, products, filters.page, activeFilterCount]);
 
+  useEffect(() => {
+    onTotalChange?.(productsQuery.isError ? undefined : data?.total);
+  }, [onTotalChange, data?.total, productsQuery.isError]);
+
   const sidebarContent = (
     <FilterSidebar
       filters={filters}
@@ -369,6 +377,7 @@ export function CatalogBrowser({
       onDiscountedChange={setDiscounted}
       onClearAll={clearAll}
       activeFilterCount={activeFilterCount}
+      priceCeiling={Math.max(0, ...(facetPoolQuery.data?.items ?? []).map((product) => product.price))}
       deliveryCounts={deliveryCounts}
       regions={deliveryRegions}
       onDeliverySpeedChange={setDeliverySpeed}
@@ -380,12 +389,12 @@ export function CatalogBrowser({
   );
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-      <aside className="hidden w-68 shrink-0 rounded-card border border-border-subtle bg-surface p-5 shadow-1 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:overscroll-contain">
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <aside className="hidden w-60 shrink-0 rounded-card border border-border-subtle bg-surface p-4 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain xl:w-64">
         {sidebarContent}
       </aside>
 
-      <div className="min-w-0 flex-1 space-y-5">
+      <div className="min-w-0 flex-1 space-y-4">
         <CatalogToolbar
           total={total}
           sort={filters.sort}
@@ -417,7 +426,7 @@ export function CatalogBrowser({
             products={products}
             loading={isInitialLoading}
             skeletonCount={12}
-            cols={3}
+            cols="catalog"
             viewMode={viewMode}
             brandsById={brandsById}
             staggerKey={`${filters.page}-${filters.pageSize}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.specKeys.join(',')}-${filters.inStock}-${filters.discounted}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}-${filters.deliverySpeed}-${filters.region}-${filters.pickupToday}-${filters.freeShipping}-${filters.onOrder}`}
@@ -450,21 +459,27 @@ export function CatalogBrowser({
       <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
         <SheetContent
           side="bottom"
-          className="flex h-[92dvh] max-h-[92dvh] flex-col p-0"
+          showCloseButton={false}
+          className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 data-[side=bottom]:h-[92dvh]"
         >
-          <SheetHeader className="shrink-0 border-b border-border-subtle bg-surface px-5 py-4">
-            <SheetTitle>{t('catalog.filters.title')}</SheetTitle>
+          <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b border-border-subtle bg-surface px-5 py-3">
+            <SheetTitle>
+              {t('catalog.filters.title')}{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+            </SheetTitle>
+            <SheetClose aria-label={t('common.close')} className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted">
+              <X className="size-5" aria-hidden="true" />
+            </SheetClose>
           </SheetHeader>
-          <div className="flex-1 overflow-y-auto overscroll-contain p-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
             {sidebarContent}
           </div>
-          <div className="safe-bottom-bar flex shrink-0 items-center gap-3 border-t border-border-subtle bg-surface px-5 pt-4">
+          <div className="safe-bottom-bar flex shrink-0 flex-wrap items-center gap-3 border-t border-border-subtle bg-surface px-5 pt-4">
             {activeFilterCount > 0 && (
               <Button
                 type="button"
                 variant="outline"
                 onClick={clearAll}
-                className="shrink-0"
+                className="h-12 shrink-0"
               >
                 {t('catalog.clearAll')}
               </Button>
@@ -472,7 +487,7 @@ export function CatalogBrowser({
             <Button
               type="button"
               onClick={() => setMobileFiltersOpen(false)}
-              className="flex-1"
+              className="h-12 min-w-0 flex-1 whitespace-normal text-center"
             >
               {t('catalog.applyFiltersCount', { count: total })}
             </Button>

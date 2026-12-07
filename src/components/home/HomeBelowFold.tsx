@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -127,6 +126,55 @@ function BannerLink({
   );
 }
 
+function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; brandsById: Record<string, Brand> }) {
+  const { t } = useTranslation();
+  const tr = useContentTranslator();
+  const [activeRailId, setActiveRailId] = useState(rails[0]?.id ?? '');
+  const selectedRail = rails.find((rail) => rail.id === activeRailId) ?? rails[0];
+  const isManual = selectedRail.source === 'manual';
+  const featuredQuery = useProducts({
+    page: 1,
+    pageSize: 8,
+    sort: selectedRail.source === 'popular' || selectedRail.source === 'discounted' ? 'featured' : 'new',
+    discounted: selectedRail.source === 'discounted' ? true : undefined,
+  }, !isManual);
+  const manualQuery = useProductsByIds(isManual ? selectedRail.productIds ?? [] : []);
+  const query = isManual ? manualQuery : featuredQuery;
+  const products = isManual ? manualQuery.data ?? [] : featuredQuery.data?.items ?? [];
+  const viewAllUrl = selectedRail.source === 'discounted' ? '/catalog?discounted=true'
+    : selectedRail.source === 'popular' ? '/catalog?sort=featured'
+      : selectedRail.source === 'new' ? '/catalog?sort=new' : '/catalog';
+
+  return (
+    <Section className="border-t border-border-subtle bg-surface">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
+        <EditorialHeader size="compact" title={tr(selectedRail.title, t('home.featured.title'))} />
+        <Link to={viewAllUrl} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50">
+          <span>{t('home.featured.viewAll')}</span>
+          <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+        </Link>
+      </div>
+      {rails.length > 1 && (
+        <Tabs value={selectedRail.id} onValueChange={setActiveRailId} className="mb-5 min-w-0">
+          <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1">
+            {rails.map((rail) => {
+              const defaultLabel = rail.source === 'new' ? t('home.featured.tabNew')
+                : rail.source === 'popular' ? t('home.featured.tabPopular')
+                  : rail.source === 'discounted' ? t('home.featured.tabDiscounts') : t('home.featured.title');
+              return <TabsTrigger key={rail.id} value={rail.id} className="min-h-11 whitespace-normal px-4 py-2">{tr(rail.title, defaultLabel)}</TabsTrigger>;
+            })}
+          </TabsList>
+        </Tabs>
+      )}
+      {query.isError ? (
+        <ErrorState onRetry={() => void query.refetch()} />
+      ) : (
+        <ProductGrid products={products} loading={query.isLoading} skeletonCount={8} cols={4} brandsById={brandsById} staggerKey={selectedRail.id} />
+      )}
+    </Section>
+  );
+}
+
 export function HomeBelowFold() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -134,7 +182,6 @@ export function HomeBelowFold() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const recentViewedIds = useRecentlyViewedStore((s) => s.ids);
   const [bannerQuery, setBannerQuery] = useState('');
-  const [activeRailId, setActiveRailId] = useState<string>('');
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
 
@@ -155,44 +202,12 @@ export function HomeBelowFold() {
   });
 
   const renderUnits = useMemo(() => groupHomeSections(sections), [sections]);
-  const allProductRails = useMemo(
-    () => sections.filter((b): b is ProductRailBlock => b.kind === 'productRail'),
-    [sections],
-  );
-
-  useEffect(() => {
-    if (allProductRails.length === 0) return;
-    if (!activeRailId || !allProductRails.some((r) => r.id === activeRailId)) {
-      setActiveRailId(allProductRails[0].id);
-    }
-  }, [allProductRails, activeRailId]);
-
-  const activeRail =
-    allProductRails.find((r) => r.id === activeRailId) ?? allProductRails[0];
-
   const categoriesQuery = useCategories();
   const allProductsCountQuery = useProducts({
     page: 1,
     pageSize: 500,
     activeOnly: true,
   });
-
-  const isManualRail = activeRail?.source === 'manual';
-  const featuredQuery = useProducts(
-    {
-      page: 1,
-      pageSize: 8,
-      sort:
-        activeRail?.source === 'popular' || activeRail?.source === 'discounted'
-          ? 'featured'
-          : 'new',
-      discounted: activeRail?.source === 'discounted' ? true : undefined,
-    },
-    Boolean(activeRail && !isManualRail),
-  );
-  const manualRailQuery = useProductsByIds(
-    isManualRail ? activeRail?.productIds ?? [] : [],
-  );
 
   const brandsQuery = useBrands();
 
@@ -288,7 +303,7 @@ export function HomeBelowFold() {
   const renderBannerStrip = (bannerList: Banner[], keyPrefix: string) => {
     if (bannerList.length === 0) return null;
     return (
-      <Section key={keyPrefix} className="bg-bg-page pt-2 pb-6">
+      <Section key={keyPrefix} className="bg-bg-page">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {bannerList.map((banner) => {
             const mediaUrl = banner.imageMediaId
@@ -300,7 +315,7 @@ export function HomeBelowFold() {
               <BannerLink
                 key={banner.id}
                 href={banner.link}
-                className="group relative flex min-h-[140px] items-center justify-between gap-4 overflow-hidden rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2"
+                className="group relative flex min-h-40 items-center justify-between gap-4 overflow-hidden rounded-hero border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2 motion-reduce:transform-none motion-reduce:transition-none"
               >
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <p className="font-heading text-h4 font-bold text-ink group-hover:text-emerald-800">
@@ -338,94 +353,7 @@ export function HomeBelowFold() {
 
   const renderUnit = (unit: RenderUnit) => {
     if (unit.kind === 'railGroup') {
-      const rails = unit.rails;
-      const selectedRail =
-        rails.find((r) => r.id === activeRailId) ?? rails[0];
-      const railViewAllUrl =
-        selectedRail.source === 'discounted'
-          ? '/catalog?discounted=true'
-          : selectedRail.source === 'popular'
-            ? '/catalog?sort=featured'
-            : selectedRail.source === 'new'
-              ? '/catalog?sort=new'
-              : '/catalog';
-      const railProducts =
-        selectedRail.source === 'manual'
-          ? manualRailQuery.data ?? []
-          : featuredQuery.data?.items ?? [];
-      const railLoading =
-        selectedRail.source === 'manual'
-          ? manualRailQuery.isLoading
-          : featuredQuery.isLoading;
-      const railError =
-        selectedRail.source === 'manual'
-          ? manualRailQuery.isError
-          : featuredQuery.isError;
-
-      return (
-        <Section key={unit.key} className="border-t border-border-subtle bg-surface">
-          <div className="mb-6 flex flex-col gap-5 lg:mb-7 lg:flex-row lg:items-end lg:justify-between">
-            <EditorialHeader
-              eyebrow={t('home.featured.eyebrow')}
-              title={t('home.featured.title')}
-            />
-
-            <div className="flex flex-wrap items-center gap-3">
-              {rails.length > 1 && (
-                <Tabs
-                  value={selectedRail.id}
-                  onValueChange={(val) => setActiveRailId(val)}
-                >
-                  <TabsList>
-                    {rails.map((rail) => {
-                      const defaultLabel =
-                        rail.source === 'new'
-                          ? t('home.featured.tabNew')
-                          : rail.source === 'popular'
-                            ? t('home.featured.tabPopular')
-                            : rail.source === 'discounted'
-                              ? t('home.featured.tabDiscounts')
-                              : t('home.featured.title');
-                      return (
-                        <TabsTrigger key={rail.id} value={rail.id}>
-                          {tr(rail.title, defaultLabel)}
-                        </TabsTrigger>
-                      );
-                    })}
-                  </TabsList>
-                </Tabs>
-              )}
-
-              <Link
-                to={railViewAllUrl}
-                className="inline-flex shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
-              >
-                <span>{t('home.featured.viewAll')}</span>
-                <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-
-          {railError ? (
-            <ErrorState
-              onRetry={() =>
-                void (selectedRail.source === 'manual'
-                  ? manualRailQuery.refetch()
-                  : featuredQuery.refetch())
-              }
-            />
-          ) : (
-            <ProductGrid
-              products={railProducts}
-              loading={railLoading}
-              skeletonCount={8}
-              cols={4}
-              brandsById={brandsById}
-              staggerKey={selectedRail.id}
-            />
-          )}
-        </Section>
-      );
+      return <HomeProductRails key={unit.key} rails={unit.rails} brandsById={brandsById} />;
     }
 
     const block = unit.block;
@@ -435,20 +363,21 @@ export function HomeBelowFold() {
           block.categoryIds && block.categoryIds.length > 0
             ? allCategories.filter((c) => block.categoryIds!.includes(c.id))
             : rootCategories.slice(0, 8);
+        if (!categoriesQuery.isLoading && !categoriesQuery.isError && categories.length === 0) return null;
         return (
           <Section
             key={unit.key}
             id="home-categories"
-            className="scroll-mt-24 bg-bg-page pt-8 pb-8 md:pt-10 md:pb-10 lg:pt-12 lg:pb-12"
+            className="scroll-mt-24 bg-bg-page py-8 md:py-10 lg:pt-10 lg:pb-12"
           >
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:mb-7">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
               <EditorialHeader
-                eyebrow={t('home.categories.eyebrow')}
+                size="compact"
                 title={tr(block.title, t('home.categories.title'))}
               />
               <Link
                 to="/catalog"
-                className="inline-flex shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
+                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
               >
                 <span>{t('nav.allProducts')}</span>
                 <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -458,7 +387,7 @@ export function HomeBelowFold() {
             {categoriesQuery.isError ? (
               <ErrorState onRetry={() => void categoriesQuery.refetch()} />
             ) : categoriesQuery.isLoading ? (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, idx) => (
                   <div
                     key={idx}
@@ -469,7 +398,7 @@ export function HomeBelowFold() {
                 ))}
               </div>
             ) : (
-              <StaggerList className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              <StaggerList className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
                 {categories.map((cat, idx) => {
                   const catName = getLocalized(cat.name, lang);
                   const studioSrc = cat.image || getCategoryStudioImage(cat.slug);
@@ -495,9 +424,9 @@ export function HomeBelowFold() {
                             aria-hidden="true"
                             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian-900/90 via-obsidian-900/35 to-obsidian-900/0"
                           />
-                          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4">
+                          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 sm:p-4">
                             <div className="min-w-0">
-                              <h3 className="line-clamp-2 font-heading text-small leading-tight font-bold break-words text-white sm:text-h4">
+                              <h3 className="line-clamp-2 font-heading text-small leading-snug font-semibold break-words text-white md:text-body">
                                 {catName}
                               </h3>
                               {typeof count === 'number' && count > 0 && (
@@ -522,23 +451,26 @@ export function HomeBelowFold() {
       }
 
       case 'brandsRow':
+        if (!brandsQuery.isLoading && !brandsQuery.isError && brands.length === 0) return null;
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-bg-page">
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:mb-7">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
               <EditorialHeader
-                eyebrow={t('home.brands.eyebrow')}
+                size="compact"
                 title={tr(block.title, t('home.brands.title'))}
               />
               <Link
                 to="/brands"
-                className="inline-flex shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
+                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
               >
                 <span>{t('common.viewAll')}</span>
                 <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
               </Link>
             </div>
 
-            {brandsQuery.isLoading ? (
+            {brandsQuery.isError ? (
+              <ErrorState onRetry={() => void brandsQuery.refetch()} />
+            ) : brandsQuery.isLoading ? (
               <div className="flex gap-4 overflow-hidden">
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <Skeleton key={idx} className="h-14 w-44 shrink-0 rounded-control lumex-shimmer" />
@@ -551,7 +483,10 @@ export function HomeBelowFold() {
                 onMouseMove={handleStripMouseMove}
                 onMouseUp={stopStripDrag}
                 onMouseLeave={stopStripDrag}
-                className="lumex-no-scrollbar flex touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto pb-2 select-none cursor-grab active:cursor-grabbing"
+                tabIndex={0}
+                role="region"
+                aria-label={tr(block.title, t('home.brands.title'))}
+                className="flex min-w-0 touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain rounded-control pb-3 select-none cursor-grab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 active:cursor-grabbing"
               >
                 {brands.map((brand) => (
                   <Link
@@ -563,9 +498,9 @@ export function HomeBelowFold() {
                       }
                     }}
                     draggable={false}
-                    className="group/brand flex min-w-[168px] shrink-0 snap-start items-center justify-center rounded-control border border-border-subtle bg-surface px-6 py-4 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="group/brand flex min-h-16 min-w-40 shrink-0 snap-start items-center justify-center rounded-control border border-border-subtle bg-surface px-6 py-4 transition-colors duration-200 hover:border-emerald-600/40 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                   >
-                    <span className="font-heading text-small font-extrabold tracking-[0.06em] uppercase text-ink transition-colors group-hover/brand:text-emerald-800 whitespace-nowrap">
+                    <span className="font-heading text-body font-bold text-ink transition-colors group-hover/brand:text-emerald-800 whitespace-nowrap">
                       {brand.name}
                     </span>
                   </Link>
@@ -598,7 +533,7 @@ export function HomeBelowFold() {
           <Section key={unit.key} className="border-t border-border-subtle bg-surface">
             <div className="mb-6 lg:mb-7">
               <EditorialHeader
-                eyebrow={t('home.why.eyebrow')}
+                size="compact"
                 title={benefitsTitle}
               />
             </div>
@@ -608,11 +543,11 @@ export function HomeBelowFold() {
                 const Icon = item.icon;
                 return (
                   <StaggerItem key={item.key}>
-                    <div className="flex h-full flex-col justify-between rounded-card border border-border-subtle bg-bg-page p-6 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface hover:shadow-2">
+                    <div className="flex h-full flex-col gap-4 rounded-card bg-surface-muted/60 p-5">
                       <div className="flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800">
                         <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
                       </div>
-                      <div className="mt-6 space-y-2">
+                      <div className="space-y-2">
                         <h3 className="font-heading text-h4 font-bold text-ink">
                           {item.title}
                         </h3>
@@ -643,14 +578,14 @@ export function HomeBelowFold() {
         const preview = faqPreviewItems.slice(0, count);
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-surface">
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:mb-7">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
               <EditorialHeader
-                eyebrow={t('trust.faqNav')}
+                size="compact"
                 title={tr(block.title, t('trust.faqTitle'))}
               />
               <Link
                 to="/faq"
-                className="inline-flex shrink-0 items-center gap-2 rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800 whitespace-nowrap"
+                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
               >
                 <span>{t('common.viewAll')}</span>
                 <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -698,7 +633,7 @@ export function HomeBelowFold() {
       case 'newsletter':
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-bg-page">
-            <div className="flex flex-col justify-between gap-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1 sm:flex-row sm:items-center sm:p-8">
+            <div className="flex flex-col justify-between gap-5 rounded-hero border border-border-subtle bg-surface p-5 sm:p-8 lg:flex-row lg:items-center">
               <div className="max-w-xl space-y-1.5">
                 <h2 className="font-heading text-h3 font-bold text-ink">
                   {tr(block.title, t('trust.newsletterTitle'))}
@@ -709,7 +644,7 @@ export function HomeBelowFold() {
               </div>
               <form
                 onSubmit={(e) => void handleInlineNewsletter(e)}
-                className="flex w-full max-w-md flex-col gap-2 sm:flex-row"
+                className="flex w-full min-w-0 max-w-lg flex-wrap gap-2"
               >
                 <Input
                   type="email"
@@ -717,9 +652,11 @@ export function HomeBelowFold() {
                   value={newsletterEmail}
                   onChange={(e) => setNewsletterEmail(e.target.value)}
                   placeholder={t('trust.newsletterPlaceholder')}
-                  className="h-11"
+                  aria-label={t('trust.newsletterPlaceholder')}
+                  autoComplete="email"
+                  className="h-12 min-w-0 flex-1 basis-48 text-base md:text-base"
                 />
-                <Button type="submit" loading={newsletterSubmitting} className="h-11 shrink-0">
+                <Button type="submit" loading={newsletterSubmitting} className="h-12 shrink-0">
                   {t('trust.newsletterBtn')}
                 </Button>
               </form>
@@ -730,7 +667,7 @@ export function HomeBelowFold() {
       case 'callback':
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-surface">
-            <div className="flex flex-col justify-between gap-4 rounded-card border border-border-subtle bg-bg-page p-6 shadow-1 sm:flex-row sm:items-center sm:p-8">
+            <div className="flex flex-col justify-between gap-4 rounded-hero bg-surface-muted p-5 sm:p-8 md:flex-row md:items-center">
               <div className="max-w-xl space-y-1.5">
                 <h2 className="font-heading text-h3 font-bold text-ink">
                   {tr(block.title, t('trust.callbackTitle'))}
@@ -762,30 +699,30 @@ export function HomeBelowFold() {
           <div key={unit.key}>
             {recentViewedIds.length > 0 && (
               <Section className="border-t border-border-subtle bg-bg-page">
-                <RecentlyViewedStrip />
+                <RecentlyViewedStrip embedded />
               </Section>
             )}
 
-            <Section className="space-y-8 bg-bg-page py-12 md:py-14">
-              <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-8 text-white shadow-3 sm:p-12 lg:p-14">
+            <Section className="bg-bg-page">
+              <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-6 text-white shadow-2 sm:p-8 lg:p-10">
                 <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
                   <div className="max-w-xl space-y-4">
                     <p className="inline-flex items-center gap-2 text-overline uppercase text-emerald-400">
                       <Spark size={12} className="text-emerald-400" />
                       <span>{t('home.ctaBanner.eyebrow')}</span>
                     </p>
-                    <h2 className="font-heading text-h2 font-bold tracking-[-0.02em] text-white">
+                    <h2 className="font-heading text-section font-bold text-white">
                       {ctaTitle}
                     </h2>
-                    <p className="text-lead text-ink-subtle">{ctaText}</p>
+                    <p className="text-body text-white/80">{ctaText}</p>
                   </div>
 
                   {ctaUrl === '/catalog' ? (
                     <form
                       onSubmit={handleBannerSubmit}
-                      className="flex w-full max-w-lg flex-col gap-3 sm:flex-row"
+                      className="flex w-full min-w-0 max-w-lg flex-wrap gap-3"
                     >
-                      <div className="relative flex-1">
+                      <div className="relative min-w-0 flex-1 basis-48">
                         <Search
                           className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-muted"
                           aria-hidden="true"
@@ -795,7 +732,7 @@ export function HomeBelowFold() {
                           onChange={(e) => setBannerQuery(e.target.value)}
                           placeholder={t('home.ctaBanner.placeholder')}
                           aria-label={ctaBtnLabel}
-                          className="h-12 rounded-control border-transparent bg-surface pl-11 text-body text-ink focus-visible:ring-emerald-500"
+                          className="h-12 rounded-control border-transparent bg-surface pl-11 text-base text-ink focus-visible:ring-emerald-500 md:text-base"
                         />
                       </div>
                       <Button
@@ -809,7 +746,7 @@ export function HomeBelowFold() {
                   ) : (
                     <BannerLink
                       href={ctaUrl}
-                      className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-control bg-emerald-600 px-8 text-small font-semibold text-white transition-colors hover:bg-emerald-500"
+                      className="inline-flex min-h-12 max-w-full shrink-0 items-center justify-center gap-2 rounded-control bg-emerald-700 px-6 py-3 text-center text-small font-semibold text-white transition-colors hover:bg-emerald-800"
                     >
                       <span>{ctaBtnLabel}</span>
                       <ArrowRight className="size-4" aria-hidden="true" />
@@ -839,7 +776,7 @@ export function HomeBelowFold() {
       {renderUnits.map(renderUnit)}
       {!hasDarkCtaRendered && recentViewedIds.length > 0 && (
         <Section className="border-t border-border-subtle bg-bg-page">
-          <RecentlyViewedStrip />
+          <RecentlyViewedStrip embedded />
         </Section>
       )}
     </>

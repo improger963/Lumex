@@ -123,7 +123,7 @@ export function ProductDeliveryBlock({
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
           <div className="min-w-0">
@@ -131,7 +131,7 @@ export function ProductDeliveryBlock({
               {t('delivery.product.title')}
             </p>
             <p
-              className="truncate text-caption text-ink-muted"
+              className="break-words text-caption text-ink-muted"
               data-testid="product-delivery-summary"
             >
               {activeLabel}
@@ -157,7 +157,7 @@ export function ProductDeliveryBlock({
             value={region}
             onChange={(event) => handleRegionChange(event.target.value)}
             data-testid="product-delivery-region"
-            className="h-11 w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25 sm:text-small"
+            className="h-11 w-full min-w-0 rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25"
           >
             {regions.map((reg) => (
               <option key={reg.id} value={reg.id}>
@@ -209,10 +209,10 @@ export function ProductDeliveryBlock({
                   />
                 )}
                 <span className="min-w-0">
-                  <span className="block truncate text-small font-medium text-ink">
+                  <span className="block break-words text-small font-medium text-ink">
                     {t(`delivery.method.${method.id}`)}
                   </span>
-                  <span className="block truncate text-caption text-ink-muted">
+                  <span className="block break-words text-caption text-ink-muted">
                     {label}
                   </span>
                 </span>

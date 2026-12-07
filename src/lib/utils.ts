@@ -21,6 +21,8 @@ const customTwMerge = extendTailwindMerge({
         'h1',
         'display',
         'display-xl',
+        'hero',
+        'section',
         'price',
         'price-lg',
         'metric',

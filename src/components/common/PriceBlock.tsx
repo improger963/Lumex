@@ -6,7 +6,7 @@ export type PriceBlockProps = {
   originalPrice?: number;
   discountPercent?: number;
   unitLabel?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'card' | 'detail';
   layout?: 'row' | 'column';
   badgeTone?: 'emerald' | 'danger';
   align?: 'start' | 'end';
@@ -26,11 +26,15 @@ export function PriceBlock({
 }: PriceBlockProps) {
   const showOriginal = originalPrice !== undefined && originalPrice > price;
   const priceSizeClass =
-    size === 'lg'
-      ? 'text-price-lg text-ink whitespace-nowrap'
-      : size === 'sm'
-        ? 'text-small font-bold text-ink whitespace-nowrap'
-        : 'text-price font-extrabold text-ink whitespace-nowrap';
+    size === 'detail'
+      ? 'text-price-lg md:text-h2 font-extrabold text-ink whitespace-nowrap'
+      : size === 'card'
+        ? 'text-h3 font-extrabold text-ink whitespace-nowrap'
+        : size === 'lg'
+          ? 'text-price-lg text-ink whitespace-nowrap'
+          : size === 'sm'
+            ? 'text-small font-bold text-ink whitespace-nowrap'
+            : 'text-price font-extrabold text-ink whitespace-nowrap';
   const originalSizeClass =
     size === 'lg'
       ? 'text-body text-ink-muted whitespace-nowrap'

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
-import { EditorialHeader } from '../../components/common/EditorialHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { ProductGrid } from '../../components/product/ProductGrid';
@@ -44,18 +43,30 @@ export function WishlistPage() {
   const isLoading = !hydrated || (wishlistIds.length > 0 && productsQuery.isLoading);
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-5">
       <Breadcrumbs
+        className="mb-4"
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
           { label: t('wishlist.title') },
         ]}
       />
 
-      <EditorialHeader
-        eyebrow={t('wishlist.title')}
-        title={t('wishlist.title')}
-      />
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1 className="font-heading text-h2 font-bold text-ink">{t('wishlist.title')}</h1>
+          {hydrated && (
+            <p className="text-small text-ink-muted" aria-live="polite">
+              {t('wishlist.savedCount', { count: wishlistIds.length })}
+            </p>
+          )}
+        </div>
+        {wishlistIds.length > 0 && (
+          <Link to="/catalog" className="inline-flex min-h-11 items-center rounded-control text-small font-semibold text-emerald-700 hover:text-emerald-800">
+            {t('nav.catalog')}
+          </Link>
+        )}
+      </header>
 
       {productsQuery.isError ? (
         <ErrorState onRetry={() => void productsQuery.refetch()} />

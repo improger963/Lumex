@@ -3,16 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { useBrands } from '../../hooks/useBrands';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useRecentlyViewedStore } from '../../store/recentlyViewedStore';
-import { ProductCard } from './ProductCard';
+import { ProductGrid } from './ProductGrid';
+import { EditorialHeader } from '../common/EditorialHeader';
 
 type RecentlyViewedStripProps = {
   excludeProductId?: string;
+  excludeProductIds?: string[];
   limit?: number;
+  embedded?: boolean;
 };
 
 export function RecentlyViewedStrip({
   excludeProductId,
+  excludeProductIds,
   limit = 4,
+  embedded = false,
 }: RecentlyViewedStripProps) {
   const { t } = useTranslation();
   const rawIds = useRecentlyViewedStore((s) => s.ids);
@@ -20,9 +25,9 @@ export function RecentlyViewedStrip({
   const ids = useMemo(
     () =>
       rawIds
-        .filter((id) => Boolean(id) && id !== excludeProductId)
+        .filter((id) => Boolean(id) && id !== excludeProductId && !excludeProductIds?.includes(id))
         .slice(0, limit),
-    [rawIds, excludeProductId, limit],
+    [rawIds, excludeProductId, excludeProductIds, limit]
   );
 
   const productsQuery = useProductsByIds(ids);
@@ -46,21 +51,9 @@ export function RecentlyViewedStrip({
   }
 
   return (
-    <section className="space-y-5 border-t border-border-subtle pt-10">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="font-heading text-h3 font-bold tracking-tight text-ink">
-          {t('cartExtra.recentlyViewed')}
-        </h2>
-      </div>
-      <div className="max-md:flex max-md:flex-nowrap max-md:overflow-x-auto max-md:snap-x max-md:snap-mandatory max-md:lumex-no-scrollbar max-md:pb-2 max-md:[&>*]:w-[72vw] max-md:[&>*]:max-w-[272px] max-md:[&>*]:shrink-0 max-md:[&>*]:snap-start md:grid md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-        {orderedProducts.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            brand={brandsById[product.brandId]}
-          />
-        ))}
-      </div>
+    <section className={embedded ? 'space-y-5' : 'space-y-5 border-t border-border-subtle pt-8 md:pt-10'}>
+      <EditorialHeader size={embedded ? 'compact' : 'normal'} title={t('cartExtra.recentlyViewed')} />
+      <ProductGrid products={orderedProducts} brandsById={brandsById} cols={4} mobileScrollSnap />
     </section>
   );
 }

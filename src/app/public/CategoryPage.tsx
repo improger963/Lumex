@@ -21,6 +21,7 @@ export function CategoryPage() {
   const { slug = '' } = useParams();
   const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const [total, setTotal] = useState<number | undefined>();
   const [seoMeta, setSeoMeta] = useState<{
     products: PublicProduct[];
     page: number;
@@ -100,9 +101,9 @@ export function CategoryPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {categoriesQuery.isLoading ? (
-        <div className="space-y-3 rounded-hero border border-border-subtle bg-surface p-6 sm:p-8">
+        <div className="space-y-3">
           <Skeleton className="h-4 w-48" />
           <Skeleton className="h-9 w-72" />
           <Skeleton className="h-4 w-96 max-w-full" />
@@ -110,6 +111,7 @@ export function CategoryPage() {
       ) : category ? (
         <>
           <Breadcrumbs
+            className="mb-3"
             items={[
               { label: t('common.breadcrumbHome'), to: '/' },
               { label: t('nav.catalog'), to: '/catalog' },
@@ -117,31 +119,28 @@ export function CategoryPage() {
             ]}
           />
 
-          <section className="relative overflow-hidden rounded-hero border border-border-subtle bg-surface bg-lumex-hero-soft p-6 shadow-1 sm:p-8">
-            <div className="space-y-3">
-              <p className="text-overline uppercase text-emerald-800">
-                {t('nav.catalog')}
-              </p>
-              <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
-                {categoryName}
-              </h1>
-              <p className="max-w-2xl text-lead text-ink-muted">
-                {categoryDescription}
-              </p>
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h1 className="font-heading text-h2 font-bold text-ink">{categoryName}</h1>
+              {total !== undefined && <p className="text-small text-ink-muted tabular-nums">{t('catalog.resultCount', { count: total })}</p>}
             </div>
+            <details className="max-w-3xl text-small text-ink-muted">
+              <summary className="w-fit cursor-pointer py-3 font-medium text-emerald-800">{t('product.tabs.description')}</summary>
+              <p className="pb-2 leading-relaxed">{categoryDescription}</p>
+            </details>
           </section>
 
           {subcategories.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-overline uppercase text-ink-muted">
+            <section className="space-y-2">
+              <h2 className="sr-only">
                 {t('categoryPage.subcategories')}
               </h2>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2">
                 {subcategories.map((sub) => (
                   <Link
                     key={sub.id}
                     to={`/category/${sub.slug}`}
-                    className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-all duration-150 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-10"
+                    className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-all duration-150 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-11"
                   >
                     {getLocalized(sub.name, lang)}
                   </Link>
@@ -154,6 +153,7 @@ export function CategoryPage() {
 
       <CatalogBrowser
         lockedCategorySlug={slug}
+        onTotalChange={setTotal}
         onSeoDataChange={handleSeoDataChange}
       />
     </div>

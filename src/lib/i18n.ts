@@ -61,6 +61,7 @@ export const resources = {
         close: 'Փակել',
         apply: 'Կիրառել',
         backHome: 'Գլխավոր',
+        back: 'Հետ',
         breadcrumbHome: 'Գլխավոր',
         viewAll: 'Տեսնել բոլորը',
         gridView: 'Ցանց',
@@ -1411,6 +1412,9 @@ export const resources = {
         related: 'Նմանատիպ ապրանքներ',
         prevImage: 'Նախորդ նկարը',
         nextImage: 'Հաջորդ նկարը',
+        openGallery: 'Բացել {{name}} ապրանքի նկարները',
+        zoomIn: 'Մեծացնել նկարը',
+        zoomOut: 'Փոքրացնել նկարը',
         tabs: {
           description: 'Նկարագրություն',
           specs: 'Բնութագրեր',
@@ -1494,6 +1498,7 @@ export const resources = {
       },
       wishlist: {
         title: 'Նախընտրածներ',
+        savedCount: 'Պահված ապրանքներ՝ {{count}}',
         emptyTitle: 'Նախընտրած ապրանքներ չկան',
         emptyDesc: 'Ավելացրեք ձեզ հետաքրքրող գործիքները սրտիկի միջոցով՝ արագ վերադառնալու համար։',
         add: 'Ավելացնել նախընտրածներ',
@@ -1503,6 +1508,7 @@ export const resources = {
       },
       compare: {
         title: 'Ապրանքների համեմատություն',
+        selectedCount: 'Ընտրված ապրանքներ՝ {{count}}',
         subtitle: 'Համեմատեք մինչև 4 գործիքի տեխնիկական բնութագրերը կողք կողքի',
         add: 'Համեմատել',
         remove: 'Հեռացնել համեմատությունից',
@@ -2484,6 +2490,7 @@ export const resources = {
         close: 'Закрыть',
         apply: 'Применить',
         backHome: 'Главная',
+        back: 'Назад',
         breadcrumbHome: 'Главная',
         viewAll: 'Смотреть все',
         gridView: 'Сетка',
@@ -3835,6 +3842,9 @@ export const resources = {
         related: 'Похожие товары',
         prevImage: 'Предыдущее фото',
         nextImage: 'Следующее фото',
+        openGallery: 'Открыть фотографии товара {{name}}',
+        zoomIn: 'Увеличить изображение',
+        zoomOut: 'Уменьшить изображение',
         tabs: {
           description: 'Описание',
           specs: 'Характеристики',
@@ -3918,6 +3928,7 @@ export const resources = {
       },
       wishlist: {
         title: 'Избранное',
+        savedCount: 'Сохранено товаров: {{count}}',
         emptyTitle: 'В избранном пока пусто',
         emptyDesc: 'Добавляйте понравившиеся инструменты с помощью сердечка, чтобы быстро вернуться к ним.',
         add: 'В избранное',
@@ -3927,6 +3938,7 @@ export const resources = {
       },
       compare: {
         title: 'Сравнение товаров',
+        selectedCount: 'Выбрано товаров: {{count}}',
         subtitle: 'Сравните технические характеристики до 4 инструментов рядом',
         add: 'Сравнить',
         remove: 'Убрать из сравнения',

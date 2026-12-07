@@ -430,6 +430,12 @@
   padding-inline: clamp(16px, 2.5vw, 32px);
 }
 
+@media (max-width: 359px) {
+  .lumex-container {
+    padding-inline: 12px;
+  }
+}
+
 .lumex-touch-reveal {
   opacity: 0;
   transition: opacity 150ms ease;

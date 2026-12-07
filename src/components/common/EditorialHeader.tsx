@@ -7,7 +7,7 @@ export type EditorialHeaderProps = {
   subtitle?: string;
   align?: 'left' | 'center';
   accent?: boolean;
-  size?: 'normal' | 'lg';
+  size?: 'normal' | 'lg' | 'compact';
   className?: string;
 };
 
@@ -38,7 +38,7 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
       <h2
         className={cn(
           'font-heading font-bold tracking-[-0.02em] text-ink',
-          size === 'lg' ? 'text-h1' : 'text-h2',
+          size === 'lg' ? 'text-h1' : size === 'compact' ? 'text-section' : 'text-h2',
         )}
       >
         {title}

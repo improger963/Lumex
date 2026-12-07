@@ -54,6 +54,7 @@ export function FloatingContactWidget({
   const [chatOpen, setChatOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [bottomPx, setBottomPx] = useState(80);
+  const [launcherHeight, setLauncherHeight] = useState(44);
   const dockRef = useRef<HTMLDivElement | null>(null);
 
   const channels = getActiveMessengerChannels(settings, contactContext, lang);
@@ -143,6 +144,7 @@ export function FloatingContactWidget({
       }
 
       setBottomPx(base);
+      setLauncherHeight(vw >= 768 && (channels.length > 0 || Boolean(rawPhone)) ? 96 : 44);
     };
 
     recompute();
@@ -198,12 +200,20 @@ export function FloatingContactWidget({
           ref={dockRef}
           data-testid="floating-contact-dock"
           style={{ bottom: `calc(${bottomPx}px + env(safe-area-inset-bottom, 0px))` }}
-          className="no-print fixed right-4 z-40 flex flex-col items-end gap-2"
+          className="no-print fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && menuOpen) {
+              setMenuOpen(false);
+              dockRef.current?.querySelector<HTMLButtonElement>('[data-testid="floating-contact-trigger"]')?.focus();
+            }
+          }}
         >
           {menuOpen && (
             <div
+              id="floating-contact-menu"
               data-testid="floating-contact-menu"
-              className="flex flex-col items-end gap-2"
+              style={{ maxHeight: `calc(100dvh - ${bottomPx + launcherHeight + 112}px - env(safe-area-inset-bottom, 0px))` }}
+              className="flex max-w-full flex-col items-end gap-2 overflow-y-auto overscroll-contain rounded-card p-1"
             >
               {channels.map((ch) => (
                 <a
@@ -238,12 +248,13 @@ export function FloatingContactWidget({
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 md:flex-col">
             {(channels.length > 0 || Boolean(rawPhone)) && (
               <button
                 type="button"
                 data-testid="floating-contact-trigger"
                 aria-expanded={menuOpen}
+                aria-controls={menuOpen ? 'floating-contact-menu' : undefined}
                 aria-label={
                   menuOpen
                     ? t('comm.messengers.closeFloatingLabel')
@@ -254,12 +265,12 @@ export function FloatingContactWidget({
                   setChatOpen(false);
                   setMenuOpen((prev) => !prev);
                 }}
-                className="inline-flex size-11 items-center justify-center rounded-full border border-border-subtle bg-surface text-small font-semibold text-ink shadow-3 transition-all hover:border-emerald-600 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-border-subtle bg-surface text-small font-semibold text-ink shadow-2 transition-colors duration-200 hover:border-emerald-600 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 {menuOpen ? (
-                  <X className="size-4 text-ink" aria-hidden="true" />
+                  <X className="size-5 text-ink" aria-hidden="true" />
                 ) : (
-                  <PhoneCall className="size-4 text-emerald-700" aria-hidden="true" />
+                  <PhoneCall className="size-5 text-emerald-700" aria-hidden="true" />
                 )}
                 <span className="sr-only">
                   {t('comm.messengers.floatingLabel')}
@@ -276,14 +287,14 @@ export function FloatingContactWidget({
                 setMenuOpen(false);
                 setChatOpen((prev) => !prev);
               }}
-              className="relative inline-flex size-11 items-center justify-center rounded-full bg-emerald-700 text-small font-semibold text-white shadow-3 transition-all hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="relative inline-flex size-11 items-center justify-center rounded-full bg-emerald-700 text-small font-semibold text-white shadow-2 transition-colors duration-200 hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
-              <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
+              <MessagesSquare className="size-5 shrink-0" aria-hidden="true" />
               <span className="sr-only">{t('comm.chat.openButton')}</span>
               {unreadChat > 0 && (
                 <span
                   data-testid="floating-chat-unread-badge"
-                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-obsidian-900 px-1 text-micro font-bold text-white tabular-nums"
+                  className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-status-danger px-1 text-micro font-bold text-white tabular-nums"
                 >
                   {unreadChat}
                 </span>
@@ -296,7 +307,7 @@ export function FloatingContactWidget({
       <LiveChatWidget
         open={chatOpen}
         onOpenChange={setChatOpen}
-        bottomOffsetPx={bottomPx + 56}
+        bottomOffsetPx={bottomPx + launcherHeight + 12}
       />
     </>
   );

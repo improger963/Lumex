@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import type { ProductFiltersState } from '../../hooks/useProductFilters';
@@ -58,6 +58,7 @@ type FilterSidebarProps = {
   onDiscountedChange: (val: boolean) => void;
   onClearAll: () => void;
   activeFilterCount: number;
+  priceCeiling?: number;
   deliveryCounts?: DeliveryFilterCounts;
   regions?: RegionOption[];
   onDeliverySpeedChange?: (speed: DeliverySpeedFilter) => void;
@@ -77,13 +78,16 @@ function CollapsibleFilterGroup({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
   return (
-    <fieldset className="space-y-3">
+    <fieldset className="min-w-0 space-y-2">
+      <legend className="sr-only">{title}</legend>
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-caption font-bold uppercase tracking-wider text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-9"
+        aria-controls={contentId}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control text-left text-small font-semibold text-ink transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
       >
         <span>{title}</span>
         <ChevronDown
@@ -94,7 +98,7 @@ function CollapsibleFilterGroup({
           aria-hidden="true"
         />
       </button>
-      {open && <div>{children}</div>}
+      <div id={contentId} hidden={!open}>{children}</div>
     </fieldset>
   );
 }
@@ -116,6 +120,7 @@ export function FilterSidebar({
   onDiscountedChange,
   onClearAll,
   activeFilterCount,
+  priceCeiling,
   deliveryCounts,
   regions = [],
   onDeliverySpeedChange,
@@ -125,11 +130,12 @@ export function FilterSidebar({
   onRegionChange,
 }: FilterSidebarProps) {
   const { t } = useTranslation();
+  const idPrefix = useId();
   const lang = useUiStore((s) => s.lang) as Locale;
   const countBadgeClass =
     'shrink-0 text-caption font-medium text-ink-muted tabular-nums';
   const deliveryRowClass =
-    'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-9 sm:py-1';
+    'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50';
 
   const topCategories = categories.filter((c) => !c.parentId);
   const childrenByParent = new Map<string, Category[]>();
@@ -151,8 +157,8 @@ export function FilterSidebar({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-2">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-heading text-h4 font-bold text-ink">
           {t('catalog.filters.title')}
         </h2>
@@ -170,13 +176,13 @@ export function FilterSidebar({
       </div>
 
       <CollapsibleFilterGroup title={t('catalog.filters.category')}>
-        <div className="max-h-60 space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">
+        <div className="space-y-1">
           {orderedCategories.map(({ category, depth }) => {
             const isLocked = lockedCategorySlug === category.slug;
             const checked =
               isLocked || filters.categories.includes(category.slug);
             const disabled = Boolean(lockedCategorySlug);
-            const checkboxId = `filter-cat-${category.slug}`;
+            const checkboxId = `${idPrefix}-filter-cat-${category.slug}`;
             const count = categoryCounts?.[category.id];
 
             return (
@@ -184,13 +190,13 @@ export function FilterSidebar({
                 key={category.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small leading-snug text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-9 sm:py-1',
+                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small leading-snug text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50',
                   depth > 0 && 'pl-5',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
                   isLocked && 'font-semibold text-emerald-800',
                 )}
               >
-                <span className="flex items-start gap-3">
+                <span className="flex min-w-0 items-start gap-3">
                   <Checkbox
                     id={checkboxId}
                     checked={checked}
@@ -198,7 +204,7 @@ export function FilterSidebar({
                     onCheckedChange={() => onToggleCategory(category.slug)}
                     className="mt-1 shrink-0"
                   />
-                  <span className="leading-snug">
+                  <span className="break-words leading-snug">
                     {getLocalized(category.name, lang)}
                   </span>
                 </span>
@@ -216,12 +222,12 @@ export function FilterSidebar({
       <Separator />
 
       <CollapsibleFilterGroup title={t('catalog.filters.brand')}>
-        <div className="max-h-56 space-y-2 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">
+        <div className="space-y-1">
           {brands.map((brand) => {
             const isLocked = lockedBrandSlug === brand.slug;
             const checked = isLocked || filters.brands.includes(brand.slug);
             const disabled = Boolean(lockedBrandSlug);
-            const checkboxId = `filter-brand-${brand.slug}`;
+            const checkboxId = `${idPrefix}-filter-brand-${brand.slug}`;
             const count = brandCounts?.[brand.id];
 
             return (
@@ -229,7 +235,7 @@ export function FilterSidebar({
                 key={brand.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-9 sm:py-1',
+                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
                   isLocked && 'font-semibold text-emerald-800',
                 )}
@@ -241,7 +247,7 @@ export function FilterSidebar({
                     disabled={disabled}
                     onCheckedChange={() => onToggleBrand(brand.slug)}
                   />
-                  <span className="truncate">{brand.name}</span>
+                  <span className="break-words">{brand.name}</span>
                 </span>
                 {typeof count === 'number' && (
                   <span className={countBadgeClass}>
@@ -261,6 +267,7 @@ export function FilterSidebar({
           minPrice={filters.minPrice}
           maxPrice={filters.maxPrice}
           onChange={onPriceChange}
+          priceCeiling={priceCeiling}
         />
       </CollapsibleFilterGroup>
 
@@ -281,12 +288,12 @@ export function FilterSidebar({
               return (
                 <label
                   key={option}
-                  htmlFor={`delivery-speed-${option}`}
+                  htmlFor={`${idPrefix}-delivery-speed-${option}`}
                   className={deliveryRowClass}
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <RadioGroupItem
-                      id={`delivery-speed-${option}`}
+                      id={`${idPrefix}-delivery-speed-${option}`}
                       value={option}
                       data-testid={`delivery-filter-${option}`}
                     />
@@ -312,11 +319,11 @@ export function FilterSidebar({
             <label htmlFor="filter-in-stock" className={deliveryRowClass}>
               <span className="flex min-w-0 items-center gap-3">
                 <Checkbox
-                  id="filter-in-stock"
+                  id={`${idPrefix}-filter-in-stock`}
                   checked={filters.inStock}
                   onCheckedChange={(val) => onInStockChange(Boolean(val))}
                 />
-                <span className="truncate">
+                <span className="min-w-0 break-words">
                   {t('delivery.filters.inStockOnly')}
                 </span>
               </span>
@@ -328,13 +335,13 @@ export function FilterSidebar({
             <label htmlFor="filter-pickup-today" className={deliveryRowClass}>
               <span className="flex min-w-0 items-center gap-3">
                 <Checkbox
-                  id="filter-pickup-today"
+                  id={`${idPrefix}-filter-pickup-today`}
                   checked={filters.pickupToday}
                   onCheckedChange={(val) =>
                     onPickupTodayChange?.(Boolean(val))
                   }
                 />
-                <span className="truncate">
+                <span className="min-w-0 break-words">
                   {t('delivery.filters.pickupToday')}
                 </span>
               </span>
@@ -348,13 +355,13 @@ export function FilterSidebar({
             <label htmlFor="filter-free-shipping" className={deliveryRowClass}>
               <span className="flex min-w-0 items-center gap-3">
                 <Checkbox
-                  id="filter-free-shipping"
+                  id={`${idPrefix}-filter-free-shipping`}
                   checked={filters.freeShipping}
                   onCheckedChange={(val) =>
                     onFreeShippingChange?.(Boolean(val))
                   }
                 />
-                <span className="truncate">
+                <span className="min-w-0 break-words">
                   {t('delivery.filters.freeShipping')}
                 </span>
               </span>
@@ -368,7 +375,7 @@ export function FilterSidebar({
             <label htmlFor="filter-on-order" className={deliveryRowClass}>
               <span className="flex min-w-0 items-center gap-3">
                 <Checkbox
-                  id="filter-on-order"
+                  id={`${idPrefix}-filter-on-order`}
                   checked={filters.onOrder}
                   onCheckedChange={(val) => onOnOrderChange?.(Boolean(val))}
                 />
@@ -385,17 +392,17 @@ export function FilterSidebar({
           {regions.length > 0 && onRegionChange && (
             <div className="flex flex-col gap-2 px-2 pt-2">
               <label
-                htmlFor="filter-delivery-region"
+                htmlFor={`${idPrefix}-filter-delivery-region`}
                 className="text-caption font-medium text-ink-muted"
               >
                 {t('delivery.filters.regionLabel')}
               </label>
               <select
-                id="filter-delivery-region"
+                id={`${idPrefix}-filter-delivery-region`}
                 value={filters.region}
                 onChange={(event) => onRegionChange(event.target.value)}
                 data-testid="delivery-region-select"
-                className="h-11 w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25 sm:h-9 sm:text-small"
+                className="h-11 w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 {regions.map((region) => (
                   <option key={region.id} value={region.id}>
@@ -412,7 +419,7 @@ export function FilterSidebar({
         <>
           <Separator />
           <CollapsibleFilterGroup title={t('searchExtra.specFilters')}>
-            <div className="max-h-64 space-y-3 overflow-y-auto pr-1 lg:max-h-none lg:overflow-visible">
+            <div className="space-y-3">
               {specGroups.map((group) => (
                 <div key={group.groupLabel} className="space-y-2">
                   <p className="text-caption font-semibold text-ink-muted">
@@ -421,12 +428,12 @@ export function FilterSidebar({
                   <div className="space-y-1">
                     {group.options.map((opt) => {
                       const checked = filters.specKeys.includes(opt.specKey);
-                      const checkboxId = `filter-spec-${opt.specKey}`;
+                      const checkboxId = `${idPrefix}-filter-spec-${opt.specKey}`;
                       return (
                         <label
                           key={opt.specKey}
                           htmlFor={checkboxId}
-                          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-9 sm:py-1"
+                          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50"
                         >
                           <span className="flex min-w-0 items-center gap-3">
                             <Checkbox
@@ -455,11 +462,11 @@ export function FilterSidebar({
       <fieldset className="space-y-3">
         <legend className="sr-only">{t('catalog.filterDiscounted')}</legend>
         <label
-          htmlFor="filter-discounted"
-          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2 py-2 text-small font-medium text-ink hover:bg-surface-muted select-none sm:min-h-9 sm:py-1"
+          htmlFor={`${idPrefix}-filter-discounted`}
+          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2 py-2 text-small font-medium text-ink hover:bg-surface-muted select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50"
         >
           <Checkbox
-            id="filter-discounted"
+            id={`${idPrefix}-filter-discounted`}
             checked={filters.discounted}
             onCheckedChange={(val) => onDiscountedChange(Boolean(val))}
           />

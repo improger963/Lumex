@@ -23,12 +23,15 @@ type ProductCardProps = {
   product: PublicProduct;
   brand?: Brand;
   variant?: 'grid' | 'list';
+  /** Above-the-fold cards load their image eagerly so it can become the LCP. */
+  priority?: boolean;
 };
 
 function ProductCardInner({
   product,
   brand,
   variant = 'grid',
+  priority = false,
 }: ProductCardProps) {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
@@ -274,6 +277,7 @@ function ProductCardInner({
             src={primaryImage}
             alt={name}
             fit="contain"
+            priority={priority}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 280px"
             className="h-full w-full bg-surface"
             imgClassName={cn(

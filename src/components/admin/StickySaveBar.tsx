@@ -39,7 +39,10 @@ export function StickySaveBar({
     <div
       data-admin-chrome
       role="region"
-      aria-label={saveLabel ?? t('admin.common.save')}
+      /* The bar mirrors an action that also exists in the page toolbar, so it is
+         named for its purpose: naming it after the button made screen readers
+         announce the same label twice. */
+      aria-label={hint ?? t('admin.perfection.unsavedHint')}
       className={cn(
         'sticky bottom-0 z-20 flex flex-col gap-3 rounded-card border border-emerald-200 bg-surface/95 p-3 shadow-2 backdrop-blur-md safe-bottom-bar sm:bottom-3 sm:flex-row sm:items-center sm:justify-between sm:p-4',
         className,

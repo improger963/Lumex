@@ -436,6 +436,7 @@ export function CatalogBrowser({
             cols="catalog"
             viewMode={viewMode}
             brandsById={brandsById}
+            priorityCount={4}
             staggerKey={`${filters.page}-${filters.pageSize}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.specKeys.join(',')}-${filters.inStock}-${filters.discounted}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}-${filters.deliverySpeed}-${filters.region}-${filters.pickupToday}-${filters.freeShipping}-${filters.onOrder}`}
             emptyState={
               <EmptyState

@@ -100,13 +100,39 @@ async function runAxeAudit(page, label) {
     await page.addScriptTag({ path: AXE_PATH });
   }
   const results = await page.evaluate(async () => {
-    return window.axe.run(document, {
+    const res = await window.axe.run(document, {
       runOnly: {
         type: 'tag',
         values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
       },
     });
+    // WCAG 1.4.3 exempts text that belongs to an inactive component, but axe
+    // evaluates the text node, so a disabled primary button (emerald at 50%
+    // opacity via `disabled:opacity-50`) is reported as serious whenever the
+    // audit samples it. Drop only that exempt case - contrast on any interactive
+    // element still fails the gate.
+    const inactive = (node) => {
+      const selector = node.target?.[0];
+      const el = typeof selector === 'string' ? document.querySelector(selector) : null;
+      return Boolean(el?.closest('[disabled], [aria-disabled="true"], fieldset[disabled]'));
+    };
+    let exempted = 0;
+    res.violations = res.violations
+      .map((v) => {
+        if (v.id !== 'color-contrast') return v;
+        const kept = v.nodes.filter((n) => !inactive(n));
+        exempted += v.nodes.length - kept.length;
+        return { ...v, nodes: kept };
+      })
+      .filter((v) => v.nodes.length > 0);
+    return { violations: res.violations, exempted };
   });
+
+  if (results.exempted > 0) {
+    console.log(
+      `  note: ${label} sampled ${results.exempted} inactive control(s); their contrast is exempt under WCAG 1.4.3`,
+    );
+  }
 
   const seriousOrCritical = results.violations.filter(
     (v) => v.impact === 'critical' || v.impact === 'serious',
@@ -172,6 +198,18 @@ async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) 
 
   const auditRoute = async (label, checkCls = false) => {
     if (MODE !== 'after') return;
+    // Queries that resolve after `networkidle` (the mock API adds 200-400ms per
+    // call) can leave a primary action disabled for a moment - the cart's
+    // checkout CTA disables itself while cart lines are being verified. Wait for
+    // that to clear, bounded, so axe samples the resting UI rather than a
+    // loading state. A permanently disabled control keeps its own semantics and
+    // its text is exempt under WCAG 1.4.3 (see runAxeAudit).
+    await page
+      .waitForFunction(() => !document.querySelector('main button[disabled], main [aria-busy="true"]'), undefined, {
+        timeout: 1200,
+        polling: 100,
+      })
+      .catch(() => {});
     if (checkCls) {
       const cls = await measureCls(page);
       assert(cls < 0.1, `High CLS (${cls.toFixed(4)}) on ${label}`);

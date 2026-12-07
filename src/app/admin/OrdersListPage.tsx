@@ -49,6 +49,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { formatDeliveryDate, isPromiseAtRisk, isPromiseOverdue } from '../../lib/delivery';
+import { escapeCsvCell } from '../../lib/csv';
 import { queryKeys } from '../../lib/queryKeys';
 import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
@@ -93,14 +94,6 @@ function toOrderSort(next: DataTableSortState): OrderSort {
     return next.dir === 'asc' ? 'total_asc' : 'total_desc';
   }
   return next.dir === 'asc' ? 'createdAt_asc' : 'createdAt_desc';
-}
-
-function escapeCsvCell(val: string | number): string {
-  const s = String(val);
-  if (/[",\n]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
 }
 
 export function OrdersListPage() {

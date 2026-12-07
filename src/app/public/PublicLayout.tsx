@@ -68,6 +68,7 @@ export function PublicLayout() {
   useLayoutEffect(() => {
     const root = document.documentElement;
     let frame = 0;
+    let settleFrame = 0;
     const observed = new Set<Element>();
     const clearance = (element: Element | null) => {
       if (!element) return 0;
@@ -79,7 +80,6 @@ export function PublicLayout() {
       if (root.style.getPropertyValue(name) !== next) root.style.setProperty(name, next);
     };
     const update = () => {
-      frame = 0;
       const layers = document.querySelectorAll<HTMLElement>('[data-fixed-layer]');
       const current = new Set<Element>(layers);
       for (const element of observed) {
@@ -100,12 +100,32 @@ export function PublicLayout() {
       const actionClearance = Math.max(clearance(nav), clearance(purchase));
       setPixels('--lumex-action-clearance', actionClearance);
       const cookie = document.querySelector('[data-fixed-layer="cookie"]');
-      setPixels('--lumex-floating-bottom', Math.max(actionClearance, clearance(cookie)) + 12);
+      // The banner's own `bottom` is driven by --lumex-action-clearance, so when the
+      // purchase bar mounts the banner moves without changing size - and a move is
+      // invisible to ResizeObserver, so its rect here can lag one frame behind. Derive
+      // the banner's extent from the offset actually applied instead, otherwise the
+      // contact dock settles on top of it (same value as the rect when it is fresh).
+      const cookieHeight = cookie?.getBoundingClientRect().height ?? 0;
+      const cookieExtent = cookieHeight > 0 ? actionClearance + 12 + cookieHeight : 0;
+      setPixels('--lumex-floating-bottom', Math.max(actionClearance, cookieExtent) + 12);
       const support = document.querySelector('[data-fixed-layer="support"]');
       setPixels('--lumex-support-height', support?.getBoundingClientRect().height ?? 0);
     };
     const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        update();
+        // A layer that mounts in the same commit only has a measurable box after
+        // layout, so a clearance read in this frame can still be 0. Re-measure on the
+        // next frame instead of waiting for an unrelated mutation to correct it.
+        if (!settleFrame) {
+          settleFrame = window.requestAnimationFrame(() => {
+            settleFrame = 0;
+            update();
+          });
+        }
+      });
     };
     const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
     const mutationObserver = new MutationObserver(schedule);
@@ -115,6 +135,7 @@ export function PublicLayout() {
     update();
     return () => {
       window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(settleFrame);
       resizeObserver?.disconnect();
       mutationObserver.disconnect();
       window.removeEventListener('resize', schedule);
@@ -273,6 +294,10 @@ export function PublicLayout() {
         tabIndex={-1}
         className={cn(
           'w-full flex-1 outline-none',
+          // Reserve the same height as the route fallback (PageLoader) so a short
+          // page does not pull the tall footer up into the viewport after the
+          // lazy chunk resolves - that swap was the source of the cart/checkout CLS.
+          !isHome && 'min-h-[calc(100dvh-4rem)]',
           !isHome && !isAuthPage && 'lumex-container py-6 md:py-8 lg:py-10',
           !isHome && !isAuthPage && hasSupportDock && 'lumex-support-page',
         )}

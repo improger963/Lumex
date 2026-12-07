@@ -293,9 +293,13 @@ export function DashboardPage() {
       )}
 
       {statsQuery.isLoading ? (
+        // Reserve the height a real StatsCard settles at (icon row + metric +
+        // delta badge inside p-4, ~152px). A 128px placeholder made both rows
+        // grow when the data landed and pushed the ~900px chart block down,
+        // which was the measurable part of the dashboard's 0.10-0.13 CLS.
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-card" />
+            <Skeleton key={i} className="h-[9.5rem] rounded-card" />
           ))}
         </div>
       ) : (

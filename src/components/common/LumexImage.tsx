@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { getStudioImageSrcSet, resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
 
@@ -31,17 +31,16 @@ export function LumexImage({
   const [errored, setErrored] = useState(() => !resolvedSrc);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
-  useEffect(() => {
-    setLoaded(false);
-    setErrored(!resolvedSrc);
-  }, [resolvedSrc]);
-
   // A cached image can finish decoding before the load handler is attached, so
   // the `load` event never fires and the frame stays transparent. Reconcile
-  // against the element's own state on every source change.
-  useEffect(() => {
+  // against the element's own state on every source change - and do it before
+  // paint: as a passive effect the fade-in marker only landed after another
+  // commit, which delayed the LCP paint by a measured 0.4-1.0s behind the image
+  // itself (the largest element stayed at `opacity-0` until then).
+  useLayoutEffect(() => {
     const node = imgRef.current;
-    if (node?.complete && node.naturalWidth > 0) setLoaded(true);
+    setErrored(!resolvedSrc);
+    setLoaded(Boolean(node?.complete && node.naturalWidth > 0));
   }, [resolvedSrc]);
 
   const showFallback = errored || !resolvedSrc;
@@ -100,7 +99,10 @@ export function LumexImage({
           className={cn(
             'h-full w-full transition-opacity duration-300 motion-reduce:transition-none',
             fit === 'contain' ? 'object-contain p-3 sm:p-4' : 'object-cover',
-            loaded ? 'opacity-100' : 'opacity-0',
+            // Above-the-fold/LCP images paint the moment the decoder hands them
+            // over instead of waiting for a state change; the shimmer behind them
+            // already covers the not-yet-decoded frame.
+            loaded || priority ? 'opacity-100' : 'opacity-0',
             imgClassName,
           )}
         />

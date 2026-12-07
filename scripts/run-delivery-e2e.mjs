@@ -80,7 +80,11 @@ async function waitForResultTotal(page, expected) {
     (target) => {
       const el = document.querySelector('main p[aria-live="polite"]');
       if (!el) return false;
-      const digits = (el.textContent || '').replace(/[^0-9]/g, '');
+      const text = (el.textContent || '').trim();
+      // The live region is emptied while the next page loads; an empty string
+      // would read as "0" and match an expected 0 before the grid settles.
+      if (!text) return false;
+      const digits = text.replace(/[^0-9]/g, '');
       return Number(digits || '0') === target;
     },
     expected,
@@ -225,6 +229,18 @@ async function openFirstProductCard(page) {
   await page.waitForURL(/\/product\//);
   await page.locator('h1').first().waitFor({ state: 'visible', timeout: 20000 });
   return href;
+}
+
+/** Opens the collapsed delivery <details> on a product page and returns its block. */
+async function openProductDeliveryBlock(page) {
+  const details = page.locator('main details:has([data-testid="product-delivery-block"])').first();
+  await details.waitFor({ state: 'visible', timeout: 30000 });
+  if (!(await details.evaluate((node) => node.open))) {
+    await details.locator('summary').first().click();
+  }
+  const block = page.locator('[data-testid="product-delivery-block"]').first();
+  await block.waitFor({ state: 'visible', timeout: 15000 });
+  return block;
 }
 
 async function waitForSummaryChange(page, previous, timeout = 40000) {
@@ -452,8 +468,10 @@ async function run() {
     );
     await secondTab.close();
 
-    // Russian must expose the same counts and no raw keys.
-    await page.getByRole('button', { name: 'РУС' }).click();
+    // Russian must expose the same counts and no raw keys. The footer carries its
+    // own language switch, so the header (banner) scope is required.
+    const headerLangSwitch = page.getByRole('banner').getByRole('group', { name: /Լեզու|Язык/ });
+    await headerLangSwitch.getByRole('button', { name: 'РУС' }).click();
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
     await waitForResultTotal(page, filteredTotal);
     const ruBadges = await readSpeedBadges(page);
@@ -477,15 +495,19 @@ async function run() {
     const productHref = await openFirstProductCard(page);
     assert(Boolean(productHref), 'Expected a product URL from the filtered catalog');
 
-    const block = page.locator('[data-testid="product-delivery-block"]');
-    await block.waitFor({ state: 'visible', timeout: 20000 });
-    const summary = page.locator('[data-testid="product-delivery-summary"]');
+    // The delivery block lives inside a collapsed <details> (buy-box summary), so
+    // it has to be opened before any control inside it can be used.
+    const deliveryDetails = page
+      .locator('main details:has([data-testid="product-delivery-block"])')
+      .first();
+    await openProductDeliveryBlock(page);
+    const summary = page.locator('[data-testid="product-delivery-summary"]').first();
     const initialSummary = (await summary.innerText()).trim();
     assert(initialSummary.length > 0, 'Product delivery summary must not be empty');
     assert(!initialSummary.includes('delivery.'), `Raw key in delivery summary: ${initialSummary}`);
     await assertNoHorizontalOverflow(page, 'desktop /product');
 
-    const regionSelect = page.locator('[data-testid="product-delivery-region"]');
+    const regionSelect = page.locator('[data-testid="product-delivery-region"]:visible').first();
     let chosenRegion = null;
     if ((await regionSelect.count()) > 0) {
       const options = await regionSelect.locator('option').evaluateAll((nodes) =>
@@ -506,7 +528,7 @@ async function run() {
       assert((await summary.innerText()).trim().length > 0, 'Summary must survive a region change');
     }
 
-    const pickupRow = page.locator('[data-testid="product-delivery-method-pickup"]');
+    const pickupRow = page.locator('[data-testid="product-delivery-method-pickup"]:visible').first();
     if ((await pickupRow.count()) > 0 && (await pickupRow.isEnabled())) {
       await pickupRow.click();
       await page.waitForFunction(
@@ -518,15 +540,16 @@ async function run() {
         { timeout: 10000, polling: 400 },
       );
     }
-    const courierRow = page.locator('[data-testid="product-delivery-method-yerevan_courier"]');
+    const courierRow = page.locator('[data-testid="product-delivery-method-yerevan_courier"]:visible').first();
     if ((await courierRow.count()) > 0 && (await courierRow.isEnabled())) {
       await courierRow.click();
     }
 
     if (chosenRegion) {
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await block.waitFor({ state: 'visible', timeout: 60000 });
-      const restored = await page.locator('[data-testid="product-delivery-region"]').inputValue();
+      await deliveryDetails.waitFor({ state: 'visible', timeout: 60000 });
+      await openProductDeliveryBlock(page);
+      const restored = await page.locator('[data-testid="product-delivery-region"]:visible').first().inputValue();
       assert(
         restored === chosenRegion,
         `Region must be remembered across reloads (${restored} vs ${chosenRegion})`,
@@ -536,11 +559,15 @@ async function run() {
     // ---------------------------------------------------------------
     // 3. Cart line reuses the same estimate source.
     // ---------------------------------------------------------------
-    await page.locator('main button:has(svg.lucide-shopping-cart)').first().click();
-    await page.waitForFunction(() => {
-      const el = document.querySelector('[data-testid="cart-count"]');
-      return el && Number((el.textContent || '0').trim()) >= 1;
-    });
+    await page.locator('main [data-testid="product-add-to-cart"]:visible').first().click();
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector('[data-testid="cart-count"]');
+        return Boolean(el) && Number((el.textContent || '0').trim()) >= 1;
+      },
+      undefined,
+      { timeout: 15000, polling: 300 },
+    );
     await page.goto(`${BASE_URL}/cart`, { waitUntil: 'domcontentloaded' });
     await page.locator('[data-testid^="cart-line-delivery-"]').first().waitFor({
       state: 'visible',
@@ -565,13 +592,10 @@ async function run() {
       { timeout: 90000, polling: 400 },
     );
     await openFirstProductCard(watch);
-    await watch.locator('[data-testid="product-delivery-block"]').waitFor({
-      state: 'visible',
-      timeout: 30000,
-    });
+    await openProductDeliveryBlock(watch);
     // Pin the watched product to the Yerevan default so the shipping-rule edit
     // below (Yerevan transit window) is guaranteed to move this promise.
-    const watchRegion = watch.locator('[data-testid="product-delivery-region"]');
+    const watchRegion = watch.locator('[data-testid="product-delivery-region"]:visible').first();
     if ((await watchRegion.count()) > 0) {
       await watchRegion.selectOption('yerevan');
       await watch.waitForFunction(
@@ -616,7 +640,7 @@ async function run() {
     );
 
     // The cart (same calculation) reflects the new rules without a reload of the app state.
-    await watch.locator('main button:has(svg.lucide-shopping-cart)').first().click();
+    await watch.locator('main [data-testid="product-add-to-cart"]:visible').first().click();
     await watch.goto(`${BASE_URL}/cart`, { waitUntil: 'domcontentloaded' });
     await watch.locator('[data-testid^="cart-line-delivery-"]').first().waitFor({
       state: 'visible',
@@ -639,10 +663,7 @@ async function run() {
       { timeout: 90000, polling: 400 },
     );
     await openFirstProductCard(preorderTab);
-    await preorderTab.locator('[data-testid="product-delivery-summary"]').waitFor({
-      state: 'visible',
-      timeout: 30000,
-    });
+    await openProductDeliveryBlock(preorderTab);
     const seedSlug = new URL(preorderTab.url()).pathname.replace(/^\/product\//, '').replace(/\/$/, '');
     const seedProduct = await readSeedProduct(preorderTab, seedSlug);
     assert(Boolean(seedProduct?.sku), 'Seed product must be readable from IndexedDB');

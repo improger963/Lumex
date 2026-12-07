@@ -38,4 +38,18 @@ describe('csv helpers', () => {
   it('handles an empty row set by emitting only the header', () => {
     expect(buildCsvText(['id', 'name'], []).slice(1)).toBe('id,name');
   });
+
+  it('neutralises formula payloads so an export cannot execute on open', () => {
+    expect(escapeCsvCell('=1+1')).toBe("'=1+1");
+    // Quoting and doubling still apply on top of the text-marker prefix.
+    expect(escapeCsvCell('=HYPERLINK("http://evil","x")')).toBe(
+      `"'=HYPERLINK(""http://evil"",""x"")"`,
+    );
+    expect(escapeCsvCell('+37491554433')).toBe("'+37491554433");
+    expect(escapeCsvCell('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(escapeCsvCell('=1,2')).toBe(`"'=1,2"`);
+    // Real numbers keep their sign; only text needs the text-marker prefix.
+    expect(escapeCsvCell(-5)).toBe('-5');
+    expect(escapeCsvCell('Լուսավոր')).toBe('Լուսավոր');
+  });
 });

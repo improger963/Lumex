@@ -202,6 +202,16 @@ describe('mockApi functional hardening', () => {
       await db.put('products', { ...zeroStockProd, active: true, stock: 0 });
     }
     const inactiveProd = all.find((p) => !p.active)!;
+    const storedSettings = await db.get('settings', 'default');
+    const storedDelivery = storedSettings?.delivery;
+    // Pin the strict branch first: with on-order purchases disabled a shortage
+    // must block, which is what the cart page relies on.
+    if (storedSettings && storedDelivery) {
+      await db.put('settings', {
+        ...storedSettings,
+        delivery: { ...storedDelivery, allowOnOrderPurchases: false },
+      });
+    }
 
     const result = await mockApi.validateCartLines([
       {
@@ -217,6 +227,22 @@ describe('mockApi functional hardening', () => {
     expect(result.issues.some((i) => i.productId === inStockProd.id && i.type === 'price_changed')).toBe(true);
     expect(result.issues.some((i) => i.productId === zeroStockProd.id && i.type === 'out_of_stock')).toBe(true);
     expect(result.issues.some((i) => i.productId === inactiveProd.id && i.type === 'unavailable')).toBe(true);
+
+    // Same lines with on-order purchases allowed: the shortage becomes a
+    // backorder, so it must not be reported as a blocking stock issue.
+    if (storedSettings) {
+      await db.put('settings', storedSettings);
+      const backorderResult = await mockApi.validateCartLines([
+        { productId: inStockProd.id, qty: inStockProd.stock + 5 },
+        { productId: zeroStockProd.id, qty: 1 },
+      ]);
+      const stockIssues = backorderResult.issues.filter(
+        (i) =>
+          (i.productId === inStockProd.id || i.productId === zeroStockProd.id) &&
+          (i.type === 'qty_reduced' || i.type === 'out_of_stock'),
+      );
+      expect(stockIssues).toEqual([]);
+    }
   });
 
   it('applies brand/category promo rules to public pricing and enforces manager vs admin RBAC', async () => {
@@ -310,6 +336,107 @@ describe('mockApi functional hardening', () => {
     const afterCancel = await db.get('products', withVariant.id);
     expect(afterCancel?.stock).toBe(5);
     expect(afterCancel?.variants?.[0].stock).toBe(4);
+  });
+
+  it('accepts a backordered variant line while on-order purchases are allowed', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const all = await db.getAll('products');
+    const baseProd = all.find((p) => p.active && p.stock >= 2)!;
+    const backordered = {
+      ...baseProd,
+      stock: 2,
+      availabilityType: 'in_stock' as const,
+      variants: [
+        {
+          id: 'var-backorder-1',
+          label: { hy: 'Կապույտ', ru: 'Синий' },
+          skuSuffix: 'BLUE',
+          stock: 0,
+          priceDelta: 0,
+        },
+      ],
+    };
+    await db.put('products', backordered);
+
+    const order = await mockApi.createOrder({
+      items: [{ productId: backordered.id, variantId: 'var-backorder-1', qty: 2 }],
+      customer: { name: 'Անի', phone: '+37491554433' },
+      shipping: {
+        region: 'yerevan',
+        city: 'Երևան',
+        address: 'Մաշտոց 5',
+        method: 'yerevan_courier' as const,
+      },
+      payment: 'cash_on_delivery' as const,
+    });
+    const afterOrder = await db.get('products', backordered.id);
+    expect(afterOrder?.variants?.[0].stock).toBe(0);
+    expect(afterOrder?.stock).toBe(2);
+
+    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled');
+    const afterCancel = await db.get('products', backordered.id);
+    expect(afterCancel?.variants?.[0].stock).toBe(0);
+    expect(afterCancel?.stock).toBe(2);
+  });
+
+  it('does not invent stock when a backordered order is cancelled', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const all = await db.getAll('products');
+    const zeroStockProd = all.find((p) => p.active && p.stock === 0)!;
+    await db.put('products', {
+      ...zeroStockProd,
+      stock: 0,
+      availabilityType: 'on_order',
+    });
+
+    const order = await mockApi.createOrder({
+      items: [{ productId: zeroStockProd.id, qty: 3 }],
+      customer: { name: 'Պողոս', phone: '+37491123456' },
+      shipping: {
+        region: 'yerevan',
+        city: 'Երևան',
+        address: 'Տիգրան Մեծ 12',
+        method: 'yerevan_courier' as const,
+      },
+      payment: 'cash_on_delivery' as const,
+    });
+    const afterOrder = await db.get('products', zeroStockProd.id);
+    expect(afterOrder?.stock).toBe(0);
+
+    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled');
+    const afterCancel = await db.get('products', zeroStockProd.id);
+    // Backordered units never left stock, so the cancel credits nothing back.
+    expect(afterCancel?.stock).toBe(0);
+  });
+
+  it('refuses to order a discontinued product and leaves its stock untouched', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const all = await db.getAll('products');
+    const target = all.find((p) => p.active && p.stock > 1)!;
+    await db.put('products', { ...target, availabilityType: 'discontinued' });
+
+    await expect(
+      mockApi.createOrder({
+        items: [{ productId: target.id, qty: 1 }],
+        customer: { name: 'Անի', phone: '+37491554433' },
+        shipping: {
+          region: 'yerevan',
+          city: 'Երևան',
+          address: 'Մաշտոց 5',
+          method: 'yerevan_courier' as const,
+        },
+        payment: 'cash_on_delivery' as const,
+      }),
+    ).rejects.toMatchObject({ status: 400, code: 'PRODUCT_UNAVAILABLE' });
+
+    const after = await db.get('products', target.id);
+    expect(after?.stock).toBe(target.stock);
   });
 
   it('throttles repeated failed login attempts and blocks unauthorized user wishlist access', async () => {

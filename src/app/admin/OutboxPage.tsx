@@ -45,6 +45,7 @@ import {
   TEMPLATE_VARIABLES_BY_KEY,
 } from '../../lib/notifications';
 import { cn, formatDateTime } from '../../lib/utils';
+import { escapeCsvCell as sharedEscapeCsvCell } from '../../lib/csv';
 import {
   notificationTemplateSchema,
   type NotificationTemplateValues,
@@ -76,12 +77,9 @@ const ALL_TEMPLATE_KEYS: NotificationTemplateKey[] = [
   'password_reset',
 ];
 
+/** Outbox rows are flattened to one line, then escaped like every other admin export. */
 function escapeCsvCell(value: string): string {
-  const clean = value.replace(/\r?\n/g, ' ');
-  if (/[",]/.test(clean)) {
-    return `"${clean.replace(/"/g, '""')}"`;
-  }
-  return clean;
+  return sharedEscapeCsvCell(value.replace(/\r?\n/g, ' '));
 }
 
 export function OutboxPage() {

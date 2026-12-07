@@ -165,6 +165,23 @@ keys, requires a reason, appends a `kind: 'delivery'` timeline entry, writes an 
 `isPromiseOverdue` / `isPromiseAtRisk` drive the admin `late` / `at risk` filters and the dashboard
 `ordersAtRisk` counter (open orders only — delivered, cancelled and returned are excluded).
 
+### Pre-order positioning and stock restoration
+
+`allowOnOrderPurchases` (default `true`) is the single switch for selling beyond stock on hand:
+
+- `estimateDelivery` reports `available` for `on_order` / `out_of_stock` lines while the switch is on,
+  so the product page and the delivery label advertise the backorder honestly.
+- `validateCartLines` (the cart/checkout gate) raises `out_of_stock` only when a line cannot be sold:
+  `discontinued`, or zero/short stock with the switch **off**. A short line with the switch on is a
+  backorder, not a blocking issue; `price_changed` is likewise only relevant for sellable lines.
+- `createOrder` enforces the same rule for plain and variant lines — a variant line is blocked only
+  when `variant.stock < qty` **and** the switch is off. Stock and the `stockMovements` ledger record
+  only the units actually taken (`fromStock = min(stock, qty)`), so a fully backordered line writes no
+  movement and never drives the stored stock below zero.
+- Cancelling or returning an order restores only the quantity the ledger proves was deducted for that
+  order (`reason: 'order'`, matched per product+variant and clamped to the ordered quantity). A
+  backordered unit that never left stock is never invented back into it.
+
 ---
 
 ## 6. Filters and sorting

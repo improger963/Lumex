@@ -255,6 +255,7 @@ export function SearchPage() {
               cols={4}
               viewMode={viewMode}
               brandsById={brandsById}
+              priorityCount={4}
               staggerKey={`${trimmedQuery}-${filters.page}-${filters.pageSize}-${effectiveSort}`}
               emptyState={
                 <div className="space-y-8">

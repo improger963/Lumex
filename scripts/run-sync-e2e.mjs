@@ -33,6 +33,7 @@ const UI = {
     publish: 'Հրապարակել',
     draftBadge: 'Սևագիր',
     schedule: 'Պլանավորել',
+    unsavedBar: 'Կան չպահպանված փոփոխություններ',
     settingsSave: 'Պահպանել փոփոխությունները',
     lowStock: (n) => `Քիչ է (${n} հատ)`,
     freeShippingUnlocked: 'Դուք ստացել եք անվճար առաքում Երևանում',
@@ -45,6 +46,7 @@ const UI = {
     publish: 'Опубликовать',
     draftBadge: 'Черновик',
     schedule: 'Запланировать',
+    unsavedBar: 'Есть несохранённые изменения',
     settingsSave: 'Сохранить изменения',
     lowStock: (n) => `Мало (${n} шт.)`,
     freeShippingUnlocked: 'Вам доступна бесплатная доставка по Еревану',
@@ -208,7 +210,9 @@ async function addCurrentProductToCart(storefront) {
   const before = Number(
     (await storefront.locator('[data-testid="cart-count"]').first().textContent().catch(() => '0')) ?? '0',
   );
-  await storefront.locator('main button:has(svg.lucide-shopping-cart)').first().click();
+  const primaryCta = storefront.locator('main [data-testid="product-add-to-cart"]');
+  await primaryCta.waitFor({ state: 'visible', timeout: 15000 });
+  await primaryCta.first().click();
   await storefront.waitForFunction(
     (prev) => {
       const el = document.querySelector('[data-testid="cart-count"]');
@@ -246,8 +250,30 @@ async function addSecondDistinctProduct(storefront, firstPath) {
       return Number(el?.textContent ?? '0');
     });
     await goto(storefront, href);
-    const addBtn = storefront.locator('main button:has(svg.lucide-shopping-cart)').first();
-    if ((await addBtn.count()) === 0) {
+    // The product query resolves after networkidle, so the buy box (and its
+    // CTA) mounts a beat later - wait for the real heading text first (the
+    // loading skeleton renders an empty h1).
+    const rendered = await storefront
+      .waitForFunction(
+        () => {
+          const h1 = document.querySelector('main h1');
+          return Boolean(h1 && (h1.textContent ?? '').trim().length > 0);
+        },
+        undefined,
+        { timeout: 15000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    if (!rendered) {
+      diagnostics.push(`${href}: product page never rendered`);
+      continue;
+    }
+    const addBtn = storefront.locator('main [data-testid="product-add-to-cart"]:visible').first();
+    const hasCta = await addBtn
+      .waitFor({ state: 'visible', timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!hasCta) {
       diagnostics.push(`${href}: no add button`);
       continue;
     }
@@ -345,7 +371,11 @@ async function openSettings(admin) {
 }
 
 async function saveContentDraft(admin, locale) {
-  await admin.getByRole('button', { name: UI[locale].saveDraft, exact: true }).click();
+  // The CMS editor renders this action twice: once in the header toolbar and once
+  // in the sticky unsaved-changes bar. Both are equivalent; the bar exists exactly
+  // while the draft is dirty, which is the state this helper is called in.
+  const stickyBar = admin.getByRole('region', { name: UI[locale].unsavedBar });
+  await stickyBar.getByRole('button', { name: UI[locale].saveDraft, exact: true }).click();
   await waitForToast(admin);
 }
 

@@ -95,6 +95,7 @@ export function WishlistPage() {
           skeletonCount={4}
           cols={4}
           brandsById={brandsById}
+          priorityCount={4}
           emptyState={
             <EmptyState
               compact

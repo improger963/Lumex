@@ -17,6 +17,8 @@ type ProductGridProps = {
   mobileScrollSnap?: boolean;
   brandsById?: Record<string, Brand>;
   staggerKey?: string;
+  /** Leading cards whose image is above the fold and must load eagerly (LCP). */
+  priorityCount?: number;
 };
 
 export function ProductGrid({
@@ -29,6 +31,7 @@ export function ProductGrid({
   mobileScrollSnap = false,
   brandsById,
   staggerKey,
+  priorityCount = 0,
 }: ProductGridProps) {
   const { t } = useTranslation();
   const gridColsClass =
@@ -68,12 +71,13 @@ export function ProductGrid({
       key={staggerKey}
       className={cn('gap-3 md:gap-4 lg:gap-5 xl:gap-6', snapMobileClass, gridColsClass)}
     >
-      {products.map((product) => (
+      {products.map((product, index) => (
         <StaggerItem key={product.id} className="h-full min-w-0">
           <ProductCard
             product={product}
             brand={brandsById?.[product.brandId]}
             variant={viewMode}
+            priority={index < priorityCount}
           />
         </StaggerItem>
       ))}

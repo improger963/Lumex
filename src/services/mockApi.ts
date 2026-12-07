@@ -106,6 +106,33 @@ import {
   type UserRole,
 } from './types';
 
+function stockLineKey(productId: string, variantId?: string): string {
+  return `${productId}::${variantId ?? ''}`;
+}
+
+/**
+ * Units that actually left stock when the order was placed. A backordered line
+ * never deducted its full quantity, so cancelling a return/refund path that
+ * credited the ordered quantity back invented stock out of nothing. The ledger
+ * is the source of truth, clamped to the ordered quantity.
+ */
+async function readOrderStockDeductions(order: Order): Promise<Map<string, number>> {
+  const db = await getDb();
+  const movements = await db.getAll('stockMovements');
+  const deducted = new Map<string, number>();
+  for (const movement of movements) {
+    if (movement.refOrderId !== order.id || movement.reason !== 'order') continue;
+    const key = stockLineKey(movement.productId, movement.variantId);
+    deducted.set(key, (deducted.get(key) ?? 0) + Math.abs(movement.delta));
+  }
+  const clamped = new Map<string, number>();
+  for (const item of order.items) {
+    const key = stockLineKey(item.productId, item.variantId);
+    clamped.set(key, Math.min(deducted.get(key) ?? 0, item.qty));
+  }
+  return clamped;
+}
+
 function filterAndSortProducts(
   all: Product[],
   params: GetProductsParams = {},
@@ -645,7 +672,8 @@ export async function createOrder(
     let working = workingProducts.get(line.productId);
     if (!working) {
       const fetched = await productsStore.get(line.productId);
-      if (!fetched || !fetched.active) {
+      // A discontinued product is never purchasable, whatever the backorder policy.
+      if (!fetched || !fetched.active || fetched.availabilityType === 'discontinued') {
         throw new ApiError(
           400,
           'PRODUCT_UNAVAILABLE',
@@ -673,7 +701,10 @@ export async function createOrder(
     }
 
     if (variant && typeof variant.stock === 'number') {
-      if (variant.stock < line.qty) {
+      // Same backorder policy as a plain line: a short variant is still sellable
+      // while the store allows on-order purchases.
+      const allowOnOrder = settings.delivery?.allowOnOrderPurchases ?? true;
+      if (variant.stock < line.qty && !allowOnOrder) {
         throw new ApiError(
           409,
           'OUT_OF_STOCK',
@@ -686,20 +717,21 @@ export async function createOrder(
         );
       }
       const prevStock = variant.stock;
-      variant.stock -= line.qty;
-      working.stock = Math.max(0, working.stock - line.qty);
-      lineMovements.push({
-        product: working,
-        delta: -line.qty,
-        prevStock,
-        nextStock: variant.stock,
-        variantId: variant.id,
-      });
+      const fromStock = Math.min(variant.stock, line.qty);
+      variant.stock -= fromStock;
+      working.stock = Math.max(0, working.stock - fromStock);
+      if (fromStock > 0) {
+        lineMovements.push({
+          product: working,
+          delta: -fromStock,
+          prevStock,
+          nextStock: variant.stock,
+          variantId: variant.id,
+        });
+      }
     } else {
       const canBackorder =
         working.stock < line.qty &&
-        (working.availabilityType === 'on_order' ||
-          working.availabilityType === 'out_of_stock') &&
         (settings.delivery?.allowOnOrderPurchases ?? true);
       if (working.stock < line.qty && !canBackorder) {
         throw new ApiError(
@@ -1344,10 +1376,14 @@ export async function cancelMyOrder(id: string): Promise<Order> {
     version: nextVersion(order.version),
   };
 
+  const deductedByLine = await readOrderStockDeductions(order);
   const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   await tx.objectStore('orders').put(updatedOrder);
   const productCache = new Map<string, { prev: Product; current: Product }>();
   for (const item of order.items) {
+    const restoreQty = deductedByLine.get(stockLineKey(item.productId, item.variantId)) ?? 0;
+    // Backordered units never left stock, so they are never credited back.
+    if (restoreQty <= 0) continue;
     let entry = productCache.get(item.productId);
     if (!entry) {
       const fetched = await tx.objectStore('products').get(item.productId);
@@ -1369,17 +1405,17 @@ export async function cancelMyOrder(id: string): Promise<Order> {
         ? prod.variants?.find((v) => v.id === item.variantId)
         : undefined;
       let prevStock = prod.stock;
-      let nextStock = prod.stock + item.qty;
+      let nextStock = prod.stock + restoreQty;
       prod.stock = nextStock;
       if (variant && typeof variant.stock === 'number') {
         prevStock = variant.stock;
-        variant.stock += item.qty;
+        variant.stock += restoreQty;
         nextStock = variant.stock;
       }
       await tx.objectStore('stockMovements').put(
         buildStockMovementEntry({
           product: entry.prev,
-          delta: item.qty,
+          delta: restoreQty,
           previousStock: prevStock,
           nextStock,
           reason: 'cancel_restore',
@@ -2930,10 +2966,14 @@ export async function adminUpdateOrderStatus(
       note: mergedNote,
       version: nextVersion(order.version),
     };
+    const deductedByLine = await readOrderStockDeductions(order);
     const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
     await tx.objectStore('orders').put(updatedOrder);
     const productCache = new Map<string, { prev: Product; current: Product }>();
     for (const item of order.items) {
+      const restoreQty = deductedByLine.get(stockLineKey(item.productId, item.variantId)) ?? 0;
+      // Backordered units never left stock, so they are never credited back.
+      if (restoreQty <= 0) continue;
       let entry = productCache.get(item.productId);
       if (!entry) {
         const fetched = await tx.objectStore('products').get(item.productId);
@@ -2955,17 +2995,17 @@ export async function adminUpdateOrderStatus(
           ? prod.variants?.find((v) => v.id === item.variantId)
           : undefined;
         let prevStock = prod.stock;
-        let nextStock = prod.stock + item.qty;
+        let nextStock = prod.stock + restoreQty;
         prod.stock = nextStock;
         if (variant && typeof variant.stock === 'number') {
           prevStock = variant.stock;
-          variant.stock += item.qty;
+          variant.stock += restoreQty;
           nextStock = variant.stock;
         }
         await tx.objectStore('stockMovements').put(
           buildStockMovementEntry({
             product: entry.prev,
-            delta: item.qty,
+            delta: restoreQty,
             previousStock: prevStock,
             nextStock,
             reason: status === 'returned' ? 'return_restore' : 'cancel_restore',
@@ -3175,10 +3215,14 @@ export async function adminCancelOrder(id: string): Promise<Order> {
     version: nextVersion(order.version),
   };
 
+  const deductedByLine = await readOrderStockDeductions(order);
   const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
   await tx.objectStore('orders').put(updatedOrder);
   const productCache = new Map<string, { prev: Product; current: Product }>();
   for (const item of order.items) {
+    const restoreQty = deductedByLine.get(stockLineKey(item.productId, item.variantId)) ?? 0;
+    // Backordered units never left stock, so they are never credited back.
+    if (restoreQty <= 0) continue;
     let entry = productCache.get(item.productId);
     if (!entry) {
       const fetched = await tx.objectStore('products').get(item.productId);
@@ -3200,17 +3244,17 @@ export async function adminCancelOrder(id: string): Promise<Order> {
         ? prod.variants?.find((v) => v.id === item.variantId)
         : undefined;
       let prevStock = prod.stock;
-      let nextStock = prod.stock + item.qty;
+      let nextStock = prod.stock + restoreQty;
       prod.stock = nextStock;
       if (variant && typeof variant.stock === 'number') {
         prevStock = variant.stock;
-        variant.stock += item.qty;
+        variant.stock += restoreQty;
         nextStock = variant.stock;
       }
       await tx.objectStore('stockMovements').put(
         buildStockMovementEntry({
           product: entry.prev,
-          delta: item.qty,
+          delta: restoreQty,
           previousStock: prevStock,
           nextStock,
           reason: 'cancel_restore',

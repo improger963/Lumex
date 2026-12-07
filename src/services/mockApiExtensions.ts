@@ -4,6 +4,7 @@ import {
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
+import { resolveDeliverySettings } from '../lib/delivery';
 import { getOrCreateVisitorId, sanitizePlainText } from '../lib/notifications';
 import { canViewCostPrice } from '../lib/permissions';
 import { buildSearchSuggestions } from '../lib/search';
@@ -74,13 +75,18 @@ export async function validateCartLines(
 ): Promise<{ issues: CartValidationLineIssue[]; products: PublicProduct[] }> {
   await simulateNetwork(false);
   const db = await getDb();
-  const [promoRules, allCategories, allBrands] = await Promise.all([
+  const [promoRules, allCategories, allBrands, settings] = await Promise.all([
     db.getAll('promoRules'),
     db.getAll('categories'),
     db.getAll('brands'),
+    db.get('settings', 'default'),
   ]);
   void allCategories;
   void allBrands;
+  // The cart must judge stock with the same policy the delivery promise and the
+  // order API use, otherwise a pre-orderable line is announced as buyable and
+  // then blocked at checkout.
+  const { allowOnOrderPurchases } = resolveDeliverySettings(settings);
   const nowMs = Date.now();
   const issues: CartValidationLineIssue[] = [];
   const loadedProducts: PublicProduct[] = [];
@@ -108,6 +114,9 @@ export async function validateCartLines(
       resolved.price + (variant?.priceDelta ?? 0),
     );
     const availableStock = variant?.stock ?? prod.stock;
+    const purchasable =
+      prod.availabilityType !== 'discontinued' &&
+      (availableStock > 0 || allowOnOrderPurchases);
 
     if (!seenIds.has(prod.id)) {
       seenIds.add(prod.id);
@@ -122,16 +131,16 @@ export async function validateCartLines(
       loadedProducts.push(pub);
     }
 
-    if (availableStock <= 0) {
+    if (!purchasable) {
       issues.push({
         productId: prod.id,
         variantId: line.variantId,
         type: 'out_of_stock',
         currentPrice,
         requestedQty: line.qty,
-        availableStock: 0,
+        availableStock: Math.max(0, availableStock),
       });
-    } else if (line.qty > availableStock) {
+    } else if (availableStock < line.qty && !allowOnOrderPurchases) {
       issues.push({
         productId: prod.id,
         variantId: line.variantId,
@@ -146,7 +155,7 @@ export async function validateCartLines(
       typeof line.expectedPrice === 'number' &&
       line.expectedPrice > 0 &&
       line.expectedPrice !== currentPrice &&
-      availableStock > 0
+      purchasable
     ) {
       issues.push({
         productId: prod.id,

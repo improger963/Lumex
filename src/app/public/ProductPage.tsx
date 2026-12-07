@@ -176,6 +176,10 @@ export function ProductPage() {
   const availableStock = product
     ? (selectedVariant?.stock ?? product.stock)
     : 0;
+  const selectedVariantStock =
+    selectedVariant && typeof selectedVariant.stock === 'number'
+      ? selectedVariant.stock
+      : null;
 
   useEffect(() => {
     if (!product) return;
@@ -424,10 +428,21 @@ export function ProductPage() {
 
   const maxStock = Math.max(1, availableStock);
   // Backorders: an on-order item stays buyable while the store allows it, even
-  // with zero stock on hand. The estimate is the single source of that truth.
-  const purchasable = deliveryEstimate
-    ? deliveryEstimate.available
-    : availableStock > 0;
+  // with zero stock on hand. Variant stock is narrower than product stock, so a
+  // variant that is on hand is always sellable and a short variant follows the
+  // same store-wide backorder rule the order API applies.
+  const requestedQty = Math.max(1, qty);
+  const allowOnOrder = settings?.delivery?.allowOnOrderPurchases ?? true;
+  const discontinued =
+    product.availabilityType === 'discontinued' ||
+    deliveryEstimate?.mode === 'discontinued';
+  const purchasable = discontinued
+    ? false
+    : selectedVariantStock !== null
+      ? selectedVariantStock >= requestedQty || allowOnOrder
+      : deliveryEstimate
+        ? deliveryEstimate.available
+        : availableStock > 0;
   const isOutOfStock = !purchasable;
   const needsBackInStock = availableStock <= 0;
   const resolvedPricing = resolveProductPricing(product);
@@ -836,6 +851,7 @@ export function ProductPage() {
                     <Button
                       type="button"
                       size="lg"
+                      data-testid="product-add-to-cart"
                       onClick={handleAddToCart}
                       disabled={isOutOfStock}
                       className="min-h-12 h-auto min-w-[160px] flex-1 whitespace-normal px-4 py-3 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
@@ -1298,6 +1314,7 @@ export function ProductPage() {
             <Button
               type="button"
               size="md"
+              data-testid="product-add-to-cart-sticky"
               onClick={handleAddToCart}
               title={t('product.addToCart')}
               aria-label={t('product.addToCart')}

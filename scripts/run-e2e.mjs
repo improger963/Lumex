@@ -49,9 +49,17 @@ async function assertNoFloatingDockOverlap(page, label) {
   const cookieRegion = page.locator('div[role="region"]').last();
   if ((await cookieRegion.count()) > 0 && (await cookieRegion.isVisible())) {
     const cookieBox = await cookieRegion.boundingBox();
+    const vars = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        action: style.getPropertyValue('--lumex-action-clearance').trim(),
+        floating: style.getPropertyValue('--lumex-floating-bottom').trim(),
+        vh: window.innerHeight,
+      };
+    });
     assert(
       !rectsOverlap(dockBox, cookieBox),
-      `Floating dock overlaps cookie banner on ${label}: dock=${JSON.stringify(dockBox)} vs cookie=${JSON.stringify(cookieBox)}`,
+      `Floating dock overlaps cookie banner on ${label}: dock=${JSON.stringify(dockBox)} vs cookie=${JSON.stringify(cookieBox)} vars=${JSON.stringify(vars)}`,
     );
   }
 
@@ -163,9 +171,12 @@ async function run() {
     await assertNoHorizontalOverflow(page, 'desktop /');
     await assertNoFloatingDockOverlap(page, 'desktop /');
 
-    await page.getByRole('button', { name: 'РУС' }).click();
+    // The footer carries its own language switch, so the header (banner) scope is
+    // required for an unambiguous target.
+    const headerLangSwitch = page.getByRole('banner').getByRole('group', { name: /Լեզու|Язык/ });
+    await headerLangSwitch.getByRole('button', { name: 'РУС' }).click();
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
-    await page.getByRole('button', { name: 'ՀԱՅ' }).click();
+    await headerLangSwitch.getByRole('button', { name: 'ՀԱՅ' }).click();
     await page.waitForFunction(() => document.documentElement.lang === 'hy');
 
     const searchInput = page.locator('header input').first();
@@ -482,13 +493,23 @@ async function run() {
     await tgSwitch.waitFor({ state: 'visible' });
     await tgSwitch.click();
     await page.locator('form button[type="submit"]:visible').first().click();
-    await page.waitForTimeout(500);
+    // The commit is asynchronous: wait for the saved toast instead of a fixed
+    // delay, otherwise the storefront can read the pre-save settings.
+    await page.locator('[data-sonner-toast]').first().waitFor({ state: 'visible', timeout: 15000 });
 
     await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
     await page.locator('[data-testid="floating-contact-trigger"]').click();
     await page.locator('[data-testid="floating-contact-menu"]').waitFor({ state: 'visible' });
+    const telegramHidden = await page
+      .waitForFunction(
+        () => document.querySelectorAll('[data-testid="floating-messenger-telegram"]').length === 0,
+        undefined,
+        { timeout: 15000, polling: 300 },
+      )
+      .then(() => true)
+      .catch(() => false);
     assert(
-      (await page.locator('[data-testid="floating-messenger-telegram"]').count()) === 0,
+      telegramHidden,
       'Disabled Telegram channel should be hidden in FloatingContactWidget',
     );
     await page.locator('[data-testid="floating-contact-trigger"]').click();
@@ -497,7 +518,7 @@ async function run() {
     await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: 'networkidle' });
     await page.locator('[data-testid="settings-telegram-enabled"]').click();
     await page.locator('form button[type="submit"]:visible').first().click();
-    await page.waitForTimeout(500);
+    await page.locator('[data-sonner-toast]').first().waitFor({ state: 'visible', timeout: 15000 });
 
     // Pick a non-variant in-stock product, set stock to 0, subscribe, restock, verify bell
     await page.goto(`${BASE_URL}/catalog?q=LX-105&inStock=true`, { waitUntil: 'networkidle' });

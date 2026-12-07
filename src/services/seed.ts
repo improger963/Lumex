@@ -4,6 +4,7 @@ import {
   REGIONS,
 } from '../lib/constants';
 import { getDefaultDeliverySettings } from '../lib/delivery';
+import { markStage } from '../lib/perfStages';
 import {
   computeDiscountedPrice,
   computeIncludedVat,
@@ -912,6 +913,7 @@ export async function ensureSeeded(): Promise<void> {
   if (seedingPromise) return seedingPromise;
 
   seedingPromise = (async () => {
+    markStage('seed:start');
     const db = await getDb();
     const [seededMeta, versionMeta, nextInternalCodeMeta, nextOrderNumberMeta] =
       await Promise.all([
@@ -1231,6 +1233,7 @@ export async function ensureSeeded(): Promise<void> {
     await Promise.all(ops);
     await tx.done;
   })().finally(() => {
+    markStage('seed:end');
     seedingPromise = null;
   });
 

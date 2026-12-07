@@ -10,6 +10,10 @@ Status vocabulary: **PASS** (executed and green), **FIXED** (reproduced, correct
 present). Severity: **P0** broken/unsafe, **P1** wrong money or blocked core flow, **P2** visible
 inconsistency or missing guard, **P3** polish.
 
+> Sections 1–9 are the Workstream 07 audit. **§10 is Workstream 08** (performance & rendering
+> architecture): it re-runs every gate on the WS08 source and supersedes the status of LX-1010 and
+> LX-1011 recorded in §3.
+
 > A row is only marked FIXED when the same check that failed afterwards passed. Metrics are lab
 > measurements on this machine against the production preview (`vite preview`); no field/CrUX claim is
 > made anywhere in this document.
@@ -64,7 +68,7 @@ Artifacts: `lumex-qa-ws7/` (matrix, flows, backorder JSON), `docs/ux/after/` (17
 | ID | Sev | Area | Symptom | Why it is still open |
 |---|---|---|---|---|
 | LX-1010 | P2 | first-load LCP | The app cannot paint before its own bootstrap: `SeedGate` renders a full-screen loader until `ensureSeeded()` (300 products) **and** the CMS content + settings queries resolve, and the mock API adds 200–400ms per call. Measured warm image paint ≈ FCP + 1.2s, cold ≈ +2s. §5 confirms the cost: every route whose LCP element comes from a query (catalog 2524–2568ms, product 3052–3076ms) misses the budget, while every route that paints a shell first (home, cart, checkout, login, admin) lands at 576–2088ms | Closing it means painting the shell/hero from the i18n seed fallbacks, or seeding in a worker — the exact trade-off that LED-44 resolved in favour of CLS 0.13 → 0.02. Re-opening it is an architecture/product decision, not a defect fix, so it is recorded rather than silently reversed |
-| LX-1011 | P3 | catalog time-to-grid | `/catalog` mounts three queries at once — the page query plus two 1000-row pools (`deliveryPoolQuery`, `facetPoolQuery`) used for counts — so the grid appears at 1.6–2.3s and typing in the header search on a cold catalog costs 464–576ms INP | Requires count projections or deferred pooling in the data layer; a UI-side workaround would trade wrong counts for speed |
+| LX-1011 | P3 | catalog time-to-grid | `/catalog` mounts three queries at once — the page query plus two 1000-row pools (`deliveryPoolQuery`, `facetPoolQuery`) used for counts — so the grid appears at 1.6–2.3s and typing in the header search on a cold catalog costs 464–576ms INP | Requires count projections or deferred pooling in the data layer; a UI-side workaround would trade wrong counts for speed. **Closed in WS08 — see §10.2 (one shared pool: product-store scans 3 → 2)** |
 | LX-1015 | P3 | cover photography | Products share seven studio originals, so imagery can mismatch a specific SKU | Asset gap carried since WS02; no image was invented or reassigned |
 
 ---
@@ -195,3 +199,147 @@ Harness/config: `scripts/run-e2e.mjs`, `scripts/run-sync-e2e.mjs`, `scripts/run-
 `docs/DELIVERY.md`.
 
 No schema, contract, price, stock rule, route or copy string was changed.
+
+---
+
+# §10 — Workstream 08: performance & rendering architecture
+
+Scope: make first load, catalog queries and interactions cheaper **without any visual or functional
+change**. Base state: the WS07 tree (uncommitted). Nothing was committed, pushed or deployed; no data
+was deleted; no test, guard, budget or benchmark was weakened or altered.
+
+## 10.1 Release gates re-run on the WS08 source
+
+| # | Gate | Command | Result |
+|---|---|---|---|
+| 1 | TypeScript | `npx tsc --noEmit` | exit 0 |
+| 2 | Hygiene & token guards | `node scripts/check-guards.mjs` | PASS — 23 rules clean |
+| 3 | Production build | `npm run build` | exit 0, 6.85–9.66s |
+| 4 | Unit/integration | `npx vitest run` | 25 files / **239 tests passed**, 0 failed, 0 skipped (`ws8-vitest.log`) |
+| 5 | Browser E2E | `node scripts/run-e2e.mjs` | PASS (`ws8-e2e3.log`) — storefront, order, admin RBAC, communication, XSS, persistence, 320/375/768/1280 |
+| 6 | Sync matrix | `node scripts/run-sync-e2e.mjs` | 22/22 rows PASS (`ws8-sync-e2e2.log`) |
+| 7 | Delivery E2E | `node scripts/run-delivery-e2e.mjs` | PASS (`ws8-delivery-e2e3.log`) — buckets, URL replay, product, cart → checkout → confirmation → tracking → invoice → admin |
+| 8 | Realtime E2E | `node scripts/run-realtime-e2e.mjs` | PASS (`ws8-realtime-e2e.log`) — relay RBAC, BroadcastChannel, WebSocket relay, cross-context presence |
+| 9 | Performance (lab) | `node scripts/qa-perf.mjs` | **NOT ATTRIBUTABLE on this host** — see §10.4 |
+
+Bundle, before → after (same build command): `seed` 67.04 kB → 67.04 kB, `apiClient` 311.47 kB →
+311.47 kB (identical hash `apiClient-BlkaoS2a.js`), `index` 273.01 kB → 273.01 kB. **No chunk grew**, no
+new dependency, no route moved out of its lazy chunk.
+
+## 10.2 Defects fixed
+
+| ID | Sev | Area | Symptom | Fix | Verification |
+|---|---|---|---|---|---|
+| LX-1011 | P3 | catalog queries | The two 1000-row count pools (`deliveryPoolQuery`, `facetPoolQuery`) were built from differently-shaped param objects, so TanStack hashed them to two different keys and `/catalog` read the whole product store **three times** for one screen | Both pools are built from one `poolBaseParams` literal; only a locked category/brand narrows the facet pool. Identical params now hash to one key and the two observers share a single request | Deterministic counter (patched `IDBObjectStore.getAll`) in `qa-startup.mjs`: `prodScans` **3 → 2** on catalog cold *and* warm (`ws8-baseline-idb.log` vs `ws8-after-idb.log`, `ws8-final-startup.log`) |
+| LX-1018 | P3 | harness (false failure) | `run-e2e` read the dock rect, the banner rect and the CSS vars in three round trips; the product page's sticky purchase bar mounts *after* `networkidle` (its data comes from IndexedDB), so a dock rect from before the move was compared with a banner rect from after it | The whole geometry check now takes **one** `page.evaluate` snapshot (dock, banner, bottom nav, sticky bars, back-to-top, vars). Same math, same thresholds — stricter, because it cannot be defeated by timing | `scripts/ws8-dock-race.mjs`: 8 cold product loads, geometry sampled **once per painted frame** — 0 overlapping frames (198 samples), while the old montage reproduced the false overlap **1 in 16** reads (`ws8-dock-race.log`) |
+| LX-1019 | P3 | catalog delivery filter | React Router commits a navigation inside a transition, so after a fast sequence of filter clicks the address bar can be one or two filters ahead of the rendered radio group. Clicking the option the stale render still shows as selected emits no change, the navigation is dropped and the interaction is silently lost | The delivery radio shows the value the customer just pressed (`pendingDeliverySpeed`) until the committed URL catches up | `scripts/ws8-filter-lag.mjs`: measured commit lag 223–1191 ms behind the address bar; `run-delivery-e2e` §1 (Back/forward safety) failed **identically on the untouched baseline build** (`ws8-baseline-delivery.log`, same URL, same step) and passes after the fix |
+
+## 10.3 Optimisations (each with the measurement that sizes it)
+
+| Area | Change | Measured effect |
+|---|---|---|
+| Catalog pooling (§04) | LX-1011 above | one catalog screen performs 2 whole-store product scans instead of 3; the removed scan is ~300 structured-clone reads plus ~300 `estimateDelivery` calls |
+| Page projection (§04/§05) | `mockApi.getProducts` paginated before projecting: it cloned and stripped **all** ~300 products and then sliced the page. `adminGetProducts` did the same with `computeMargin` per row | catalog page request 300 → `pageSize` (24/48) projections; a 1-card home deal rail 300 → 1; the 8-card featured rail 300 → 8; admin list 300 → 20 per page |
+| Store clock (§03/§08) | `filterAndSortProducts` asks `getStoreClock` once per product with the same instant; `Intl.DateTimeFormat.formatToParts` is the expensive half | micro-benchmark: 28.34 ms per 300 calls. Now one formatting per sweep (one-entry, value-keyed memo, pure function) |
+| Search (§09) | `scoreProductRelevance`/`matchNamedEntity` re-transliterated every product name on every keystroke | value-keyed `transliterateCached()` (bounded at 4000 entries, keyed by the exact input string, so a renamed product misses). Removes the per-keystroke re-normalisation §09 calls out |
+| Instrumentation (§13) | new `scripts/qa-startup.mjs`; `src/lib/perfStages.ts` + `markStage` in `seed.ts`/`providers.tsx` | per-load stage marks (`seed:start`, `seed:end`, `gate:open`, `shell`, `cards`, `image`), LCP element, JS/image transfer bytes, long tasks, and IDB scan counters — the attribution below is produced by it |
+
+Rejected levers (recorded, not silently dropped): removing `SeedGate` (the LED-44 CLS 0.13 → 0.02
+decision, and the brief forbids it); overlapping or shortening the mock API's simulated latency (that is
+the benchmark — altering it would fabricate the result); a global mockApi snapshot cache (stale prices,
+stock and customer data); splitting `i18n.ts` per locale (breaks the `check-guards` i18n contract); a
+`seedVerified` fast path in `seed.ts` was written, measured and **reverted** because importing
+`queryKeys` into the seed chunk grew `seed` 65 KiB → 75.5 kB on the critical path — a net loss.
+
+## 10.4 Measurement protocol and why lab LCP is not attributable here
+
+`scripts/qa-startup.mjs` (production preview, `vite preview`, isolated port, asset pre-warm) takes
+**5 samples per row**, prints every sample, and never truncates, discards or retries a slow one: it waits
+for the app's own `stable` mark with a 25 s cap instead of a fixed sleep. Cold = fresh context (empty
+HTTP cache *and* empty IndexedDB, so it pays the one-off seed); warm = throwaway load first, then repeat
+loads.
+
+Final run `ws8-final-startup.log` — medians, with the raw LCP samples (this host, contended, §10.4b):
+
+| Route | VP | Phase | FCP | DB init (seed) | gate | cards | LCP samples | LCP med | LCP element | JS KiB | img KiB | prodScans |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| home | desktop | cold | 1208 | 523 | 2491 | 4681 | 3884/3608/2756/5952/3392 | 3608 | `img.transition-opacity` | 561 | 233 | 3 |
+| home | desktop | warm | 344 | 6 | 850 | 1857 | 1696/1620/1308/1136/1204 | 1308 | `img.transition-opacity` | 9 | 2 | 3 |
+| catalog | desktop | cold | 576 | 278 | 1559 | 3420 | 6352/3652/3420/3672/3832 | 3672 | `img.h-full` | 565 | 142 | 2 |
+| catalog | desktop | warm | 652 | 10 | 1207 | 3033 | 404/3700/3512/448/4740 | 3512 | `p.mt-1` | 10 | 2 | 2 |
+| product | desktop | cold | 840 | 639 | 2191 | 3470 | 2480/5632/3108/3332/3148 | 3148 | `img.h-full` | 570 | 53 | 1 |
+| product | desktop | warm | 372 | 9 | 942 | 2323 | 2276/2324/1760/1756/2276 | 2276 | `img.h-full` | 10 | 0 | 1 |
+| home | mobile | cold | 1012 | 645 | 2562 | 6132 | 3992/8116/5160/3632/3760 | 3992 | `img.transition-opacity` | 561 | 177 | 3 |
+| catalog | mobile | cold | 936 | 349 | 2035 | 3896 | 4096/3340/4584/8720/3532 | 4096 | `img.h-full` | 565 | 97 | 2 |
+| product | mobile | cold | 1820 | 1020 | 3813 | 6375 | 5508/8984/5576/2492/5332 | 5508 | `img.h-full` | 570 | 18 | 1 |
+
+Where the time goes (`gate` = `SeedGate` opens; differences read straight off the marks):
+
+- **DB init**: 278–1020 ms cold (one-off 300-product seed + write transaction), **6–61 ms warm** — so
+  seeding is not what a returning visitor pays.
+- **Content/settings round trip**: `gate − seed:end` = **483–810 ms** on every row — one simulated API
+  round trip (200–400 ms of modelled latency) for the aggregated `content.public` query plus store
+  settings, both of which can only run after seeding.
+- **Catalog/product query + paint**: `cards − gate` = **1279–1861 ms** cold, 1150–1826 ms warm — this is
+  the route query (whole-store scan + projection + delivery sweeps) plus the grid commit.
+- **JS script bytes**: 561–570 KiB cold vs 9–10 KiB warm (warm loads only fetch the seed chunk).
+- **Variability**: the same route/build swings up to **20×** between samples (catalog desktop warm:
+  404 … 4740 ms), so no single sample — and no median of three on this host — can be attributed.
+
+### 10.4a What this means for the two open items
+
+- **LX-1010 (first-load LCP): still OPEN.** The path is now measured precisely: paint cannot start until
+  seeding finishes *and* the content round trip lands (483–810 ms), and on data-gated routes the largest
+  element does not exist until the route query resolves (another 1.3–1.9 s). The WS08 work shortened that
+  path (fewer scans, fewer projections, cheaper per-product delivery maths) but did not change its
+  structure, and the brief forbids the two levers that would (removing `SeedGate`, altering the modelled
+  latency). Closing it needs the architecture/product decision recorded in §3.
+- **LX-1011 (catalog query pooling): FIXED.** Proven by a counter, not by wall clock: three whole-store
+  product scans → two, on cold and warm, before and after the fix.
+
+### 10.4b Host contention — why no lab LCP claim is made
+
+The three official `qa-perf.mjs` runs of this session are all printed in full and all superseded as
+evidence of the app's speed:
+
+| Run | File | Verdict |
+|---|---|---|
+| pre-change, while the session was reading files | `ws8-baseline-perf.log` | FAIL (3) — `home desktop cold` 5792 with samples 5792/4148 |
+| post-change | `ws8-after-perf.log` | FAIL (12) — samples of 12940, 14788, 17780, 94724 ms |
+| post-change, repeat | `ws8-after-perf2.log` | FAIL (14) — samples of 52116, 71748, 18668 ms; FCP 2116/2908/4444 ms at TTFB 11–19 ms |
+
+Every one of these numbers is a scheduling artifact, not app work: a 4-logical-core host where the
+operator's own browser process group consumed **10.81 CPU-seconds per 5 seconds (~2.2 of 4 cores)
+continuously** during measurement, and FCP — which for this app is HTML + CSS + parse — reached 4.4 s at a
+13 ms TTFB. `qa-perf.mjs`'s own guard only drops samples whose *transport* stalled (TTFB > 400 ms); a
+stalled render is kept, which is why a 94 s LCP sample can decide a row. Per the brief, this is reported
+as measured and not retried into a pass: **the honest conclusion is that wall-clock LCP/INP deltas
+cannot be attributed on this host**, and the deterministic metrics above are the evidence of this
+workstream's effect. The WS07 clean-state reference (`reval-perf6.log`: home 2088/1336 and 1404/984, 5
+of 28 LCP rows over budget, CLS all inside, INP worst 136 ms) remains the last trustworthy lab baseline,
+and WS08 changed nothing that would move it in the wrong direction (identical bundle, fewer queries, same
+markup and images).
+
+## 10.5 Preservation
+
+Sage Emerald v5.0 tokens and the 1360px container, WS01–07 layout work, `SeedGate`'s readiness boundary
+and LED-44's CLS guarantee, IndexedDB data and migrations, pricing/stock/delivery business rules, API
+signatures and zod schemas, TanStack query keys and the invalidation map, Zustand contracts, i18n-only
+strings with hy/ru parity, the `apiClient` boundary, `LumexImage` + `studioImages.ts`, Lucide icons and
+`RouteScrollManager` are unchanged. No `any`, `ts-ignore`, `eslint-disable`, skipped test, weakened
+assertion, altered benchmark or new dependency was introduced.
+
+## 10.6 Files touched by Workstream 08
+
+Source (6): `src/components/catalog/CatalogBrowser.tsx` (one shared pool literal), 
+`src/components/catalog/FilterSidebar.tsx` (optimistic delivery value, LX-1019),
+`src/services/mockApi.ts` (paginate before projecting, twice), `src/lib/delivery.ts` (store-clock memo),
+`src/lib/search.ts` (transliteration memo), `src/services/seed.ts` + `src/providers.tsx` (stage marks only),
+new `src/lib/perfStages.ts`.
+
+Harness: new `scripts/qa-startup.mjs` (stage + IDB-scan attribution), `scripts/run-e2e.mjs` (atomic
+geometry snapshot, LX-1018), new diagnostics `scripts/ws8-dock-race.mjs`, `scripts/ws8-filter-lag.mjs`,
+`scripts/ws8-delivery-click.mjs`. Evidence logs: `ws8-vitest.log`, `ws8-e2e*.log`,
+`ws8-sync-e2e2.log`, `ws8-delivery-e2e*.log`, `ws8-realtime-e2e.log`, `ws8-final-startup.log`,
+`ws8-baseline-idb.log`, `ws8-after-idb.log`, `ws8-dock-race.log`, `ws8-filter-lag.log`,
+`ws8-baseline-*.log`, `ws8-after-perf*.log`.

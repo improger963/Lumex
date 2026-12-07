@@ -170,11 +170,20 @@ export function CatalogBrowser({
     onOrder: filters.onOrder || undefined,
   });
 
+  // Both pools ask for the same "everything the sidebar counts" snapshot, so they
+  // are built from one literal: identical params hash to one TanStack key and the
+  // two observers share a single request instead of scanning the catalog twice.
+  // Only a locked category/brand narrows the facet pool, which is what keeps its
+  // counts global on a normal catalog page.
+  const poolBaseParams = useMemo(
+    () => ({ page: 1, pageSize: 1000, sort: 'new' as const, activeOnly: true }),
+    [],
+  );
+
   // Same filters minus the delivery constraints: the delivery group counts are
   // bucketed from this list, so they always match what the grid will show.
   const deliveryPoolQuery = useProducts({
-    page: 1,
-    pageSize: 1000,
+    ...poolBaseParams,
     q: filters.q.trim() || undefined,
     categoryIds: resolvedCategoryIds,
     brandIds: resolvedBrandIds,
@@ -183,16 +192,17 @@ export function CatalogBrowser({
     maxPrice: filters.maxPrice,
     inStock: filters.inStock || undefined,
     discounted: filters.discounted || undefined,
-    sort: 'new',
   });
 
-  const facetPoolQuery = useProducts({
-    page: 1,
-    pageSize: 1000,
-    activeOnly: true,
-    categoryIds: lockedCategorySlug ? resolvedCategoryIds : undefined,
-    brandIds: lockedBrandSlug ? resolvedBrandIds : undefined,
-  });
+  const facetPoolQuery = useProducts(
+    lockedCategorySlug || lockedBrandSlug
+      ? {
+          ...poolBaseParams,
+          categoryIds: lockedCategorySlug ? resolvedCategoryIds : undefined,
+          brandIds: lockedBrandSlug ? resolvedBrandIds : undefined,
+        }
+      : poolBaseParams,
+  );
 
   const { categoryCounts, brandCounts, specGroups, specLabelsByKey } = useMemo(() => {
     const allPool = facetPoolQuery.data?.items ?? [];

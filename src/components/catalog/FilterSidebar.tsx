@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import type { ProductFiltersState } from '../../hooks/useProductFilters';
@@ -134,6 +134,19 @@ export function FilterSidebar({
   const { t } = useTranslation();
   const idPrefix = useId();
   const [showAllBrands, setShowAllBrands] = useState(false);
+  // React Router commits a navigation inside a transition, so while the grid
+  // re-renders the address bar already shows the new filter but this radio group
+  // still renders the previous one. Clicking the option that the stale render
+  // still shows as selected then emits no change and the navigation is dropped.
+  // Showing the value the customer just pressed closes that window; the committed
+  // URL takes over as soon as it lands.
+  const [pendingDeliverySpeed, setPendingDeliverySpeed] = useState<DeliverySpeedFilter | null>(null);
+  const deliverySpeedValue = pendingDeliverySpeed ?? filters.deliverySpeed;
+  useEffect(() => {
+    if (pendingDeliverySpeed !== null && filters.deliverySpeed === pendingDeliverySpeed) {
+      setPendingDeliverySpeed(null);
+    }
+  }, [filters.deliverySpeed, pendingDeliverySpeed]);
   const collapsedBrands = brands.filter((brand, index) => index < 6 || filters.brands.includes(brand.slug) || brand.slug === lockedBrandSlug);
   const visibleBrands = showAllBrands ? brands : collapsedBrands;
   const lang = useUiStore((s) => s.lang) as Locale;
@@ -294,10 +307,11 @@ export function FilterSidebar({
       <CollapsibleFilterGroup title={t('delivery.filters.group')}>
         <div className="space-y-3">
           <RadioGroup
-            value={filters.deliverySpeed}
-            onValueChange={(value) =>
-              onDeliverySpeedChange?.(value as DeliverySpeedFilter)
-            }
+            value={deliverySpeedValue}
+            onValueChange={(value) => {
+              setPendingDeliverySpeed(value as DeliverySpeedFilter);
+              onDeliverySpeedChange?.(value as DeliverySpeedFilter);
+            }}
             aria-label={t('delivery.filters.group')}
             className="gap-1"
           >
@@ -318,7 +332,7 @@ export function FilterSidebar({
                     <span
                       className={cn(
                         'break-words leading-snug',
-                        filters.deliverySpeed === option &&
+                        deliverySpeedValue === option &&
                           'font-semibold text-emerald-800',
                       )}
                     >

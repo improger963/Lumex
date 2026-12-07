@@ -63,6 +63,27 @@ export function transliterateToLatin(input: string): string {
   return result.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Transliteration is a pure text transform, so the same input always yields the
+ * same output and the result is safe to reuse across queries. Search scores every
+ * product in the catalog on each keystroke, and re-transliterating the same 300
+ * names was the bulk of that work. Keyed by the exact input string (not by
+ * product identity) so a renamed product simply misses the entry.
+ */
+const transliterationCache = new Map<string, string>();
+const TRANSLITERATION_CACHE_LIMIT = 4000;
+
+function transliterateCached(input: string): string {
+  const hit = transliterationCache.get(input);
+  if (hit !== undefined) return hit;
+  const value = transliterateToLatin(input);
+  if (transliterationCache.size >= TRANSLITERATION_CACHE_LIMIT) {
+    transliterationCache.clear();
+  }
+  transliterationCache.set(input, value);
+  return value;
+}
+
 function buildSearchVariants(query: string): string[] {
   const raw = query.toLowerCase().trim();
   if (!raw) return [];
@@ -107,8 +128,8 @@ export function scoreProductRelevance(
 
   const hyName = product.name.hy.toLowerCase();
   const ruName = product.name.ru.toLowerCase();
-  const hyLatin = transliterateToLatin(hyName);
-  const ruLatin = transliterateToLatin(ruName);
+  const hyLatin = transliterateCached(hyName);
+  const ruLatin = transliterateCached(ruName);
   const sku = product.sku.toLowerCase();
   const slug = product.slug.toLowerCase();
   const brand = extra?.brandName?.toLowerCase() ?? '';
@@ -143,8 +164,8 @@ export function scoreProductRelevance(
       extra?.categoryName &&
       (extra.categoryName.hy.toLowerCase().includes(q) ||
         extra.categoryName.ru.toLowerCase().includes(q) ||
-        transliterateToLatin(extra.categoryName.hy).includes(q) ||
-        transliterateToLatin(extra.categoryName.ru).includes(q))
+        transliterateCached(extra.categoryName.hy).includes(q) ||
+        transliterateCached(extra.categoryName.ru).includes(q))
     ) {
       bestScore = Math.max(bestScore, 55);
     }
@@ -183,7 +204,7 @@ export function matchNamedEntity(
     typeof name === 'string' ? [name.toLowerCase()] : [name.hy.toLowerCase(), name.ru.toLowerCase()];
   const allTargets = [
     ...values,
-    ...values.map((v) => transliterateToLatin(v)),
+    ...values.map((v) => transliterateCached(v)),
   ];
   return variants.some((q) => allTargets.some((t) => t.includes(q)));
 }

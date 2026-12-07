@@ -368,11 +368,13 @@ export async function getProducts(
     catsById,
     { settings, now: new Date(nowMs) },
   );
-  return paginate(
-    filtered.map((p) => toPublicProduct(p, nowMs, promoRules)),
-    params.page ?? 1,
-    params.pageSize ?? 24,
-  );
+  // Paginate before projecting: `toPublicProduct` clones + strips every product,
+  // so slicing first keeps a 24-card page from projecting the whole catalog.
+  const page = paginate(filtered, params.page ?? 1, params.pageSize ?? 24);
+  return {
+    ...page,
+    items: page.items.map((p) => toPublicProduct(p, nowMs, promoRules)),
+  };
 }
 
 export async function getProduct(
@@ -1714,11 +1716,15 @@ export async function adminGetProducts(
     undefined,
     { settings, now: new Date(nowMs) },
   );
-  return paginate(
-    filtered.map((p) => toAdminProduct(p, nowMs, promoRules, canSeeCost)),
-    params.page ?? 1,
-    params.pageSize ?? 20,
-  );
+  // Project only the requested page: `toAdminProduct` recomputes margin for every
+  // row, so a 20-row admin page must not project the whole catalog.
+  const page = paginate(filtered, params.page ?? 1, params.pageSize ?? 20);
+  return {
+    ...page,
+    items: page.items.map((p) =>
+      toAdminProduct(p, nowMs, promoRules, canSeeCost),
+    ),
+  };
 }
 
 export async function adminGetProduct(id: string): Promise<AdminProduct> {

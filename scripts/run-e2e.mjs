@@ -38,62 +38,72 @@ function rectsOverlap(a, b) {
 }
 
 async function assertNoFloatingDockOverlap(page, label) {
-  const dock = page.locator('[data-testid="floating-contact-dock"]');
-  if ((await dock.count()) === 0) return;
-  const dockVisible = await dock.isVisible();
-  if (!dockVisible) return;
-  const dockBox = await dock.boundingBox();
-  if (!dockBox) return;
+  // Every box is read in ONE evaluate, i.e. from a single layout instant. Reading
+  // them in separate round trips produced failures that never existed on screen:
+  // on a product page the sticky purchase bar mounts only after the route query
+  // resolves, which is after `networkidle` because the data comes from IndexedDB.
+  // That mount raises --lumex-action-clearance (57px -> 122px) and moves the banner
+  // and the dock in the same style recalculation, so a dock rect read before the
+  // move and a banner rect read after it disagree. ws8-dock-race.mjs sampled this
+  // geometry once per painted frame over 8 cold product loads: 0 overlapping frames,
+  // while the multi-round-trip montage reproduced the false overlap 1 in 16 reads.
+  const snapshot = await page.evaluate(() => {
+    const rect = (element) => {
+      if (!element) return null;
+      const style = window.getComputedStyle(element);
+      if (style.display === 'none' || style.visibility === 'hidden') return null;
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) return null;
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    };
+    const rootStyle = window.getComputedStyle(document.documentElement);
+    return {
+      dock: rect(document.querySelector('[data-testid="floating-contact-dock"]')),
+      cookie: rect(document.querySelector('[data-fixed-layer="cookie"]')),
+      nav: rect(document.querySelector('nav.safe-bottom')),
+      sticky: Array.from(document.querySelectorAll('main div.fixed.inset-x-0'))
+        .map(rect)
+        .filter(Boolean),
+      backToTop: rect(document.querySelector('button[aria-hidden="false"].fixed')),
+      vars: {
+        action: rootStyle.getPropertyValue('--lumex-action-clearance').trim(),
+        floating: rootStyle.getPropertyValue('--lumex-floating-bottom').trim(),
+        vh: window.innerHeight,
+      },
+    };
+  });
+  const { dock, cookie, nav, sticky, backToTop, vars } = snapshot;
+  if (!dock) return;
 
   // Check cookie banner if visible
-  const cookieRegion = page.locator('div[role="region"]').last();
-  if ((await cookieRegion.count()) > 0 && (await cookieRegion.isVisible())) {
-    const cookieBox = await cookieRegion.boundingBox();
-    const vars = await page.evaluate(() => {
-      const style = getComputedStyle(document.documentElement);
-      return {
-        action: style.getPropertyValue('--lumex-action-clearance').trim(),
-        floating: style.getPropertyValue('--lumex-floating-bottom').trim(),
-        vh: window.innerHeight,
-      };
-    });
+  if (cookie) {
     assert(
-      !rectsOverlap(dockBox, cookieBox),
-      `Floating dock overlaps cookie banner on ${label}: dock=${JSON.stringify(dockBox)} vs cookie=${JSON.stringify(cookieBox)} vars=${JSON.stringify(vars)}`,
+      !rectsOverlap(dock, cookie),
+      `Floating dock overlaps cookie banner on ${label}: dock=${JSON.stringify(dock)} vs cookie=${JSON.stringify(cookie)} vars=${JSON.stringify(vars)}`,
     );
   }
 
   // Check MobileBottomNav if visible
-  const bottomNav = page.locator('nav.safe-bottom');
-  if ((await bottomNav.count()) > 0 && (await bottomNav.isVisible())) {
-    const navBox = await bottomNav.boundingBox();
+  if (nav) {
     assert(
-      !rectsOverlap(dockBox, navBox),
-      `Floating dock overlaps mobile bottom nav on ${label}: dock=${JSON.stringify(dockBox)} vs nav=${JSON.stringify(navBox)}`,
+      !rectsOverlap(dock, nav),
+      `Floating dock overlaps mobile bottom nav on ${label}: dock=${JSON.stringify(dock)} vs nav=${JSON.stringify(nav)}`,
     );
   }
 
   // Check Product/Cart sticky bottom CTA bar if visible
-  const stickyBars = page.locator('main div.fixed.inset-x-0');
-  const stickyCount = await stickyBars.count();
-  for (let i = 0; i < stickyCount; i++) {
-    const bar = stickyBars.nth(i);
-    if (await bar.isVisible()) {
-      const barBox = await bar.boundingBox();
-      assert(
-        !rectsOverlap(dockBox, barBox),
-        `Floating dock overlaps sticky bar on ${label}: dock=${JSON.stringify(dockBox)} vs sticky=${JSON.stringify(barBox)}`,
-      );
-    }
+  for (const barBox of sticky) {
+    assert(
+      !rectsOverlap(dock, barBox),
+      `Floating dock overlaps sticky bar on ${label}: dock=${JSON.stringify(dock)} vs sticky=${JSON.stringify(barBox)}`,
+    );
   }
 
   // Check BackToTop button when visible (aria-hidden=false)
-  const backToTop = page.locator('button[aria-hidden="false"].fixed');
-  if ((await backToTop.count()) > 0 && (await backToTop.first().isVisible())) {
-    const topBox = await backToTop.first().boundingBox();
+  if (backToTop) {
     assert(
-      !rectsOverlap(dockBox, topBox),
-      `Floating dock overlaps BackToTop button on ${label}: dock=${JSON.stringify(dockBox)} vs top=${JSON.stringify(topBox)}`,
+      !rectsOverlap(dock, backToTop),
+      `Floating dock overlaps BackToTop button on ${label}: dock=${JSON.stringify(dock)} vs top=${JSON.stringify(backToTop)}`,
     );
   }
 }

@@ -17,6 +17,7 @@ import { Toaster } from './components/ui/sonner';
 import { TooltipProvider } from './components/ui/tooltip';
 import i18n from './lib/i18n';
 import { useLumexReducedMotion } from './lib/motion';
+import { markStage } from './lib/perfStages';
 import { getOrCreateVisitorId } from './lib/notifications';
 import {
   notifySessionExpired,
@@ -310,6 +311,10 @@ function SeedGate({ children }: { children: ReactNode }) {
     document.documentElement.lang = i18n.language || 'hy';
     runSeed();
   }, []);
+
+  useEffect(() => {
+    if (ready && contentReady) markStage('gate:open');
+  }, [ready, contentReady]);
 
   if (seedError) {
     return (

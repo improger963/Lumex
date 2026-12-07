@@ -217,6 +217,24 @@ function getPartsFormatter(timezone: string): Intl.DateTimeFormat {
 
 /** Current wall clock inside the store timezone, independent of device tz. */
 export function getStoreClock(now: Date, timezone: string): StoreClock {
+  const timeMs = now.getTime();
+  // Catalog/filter paths call this once per product with the same instant, and
+  // `Intl.formatToParts` is the expensive part. The result is a pure function of
+  // (instant, timezone), so a one-entry cache keeps a 300-product sweep from
+  // re-formatting the same date. Callers must treat the value as read-only.
+  if (Number.isFinite(timeMs)) {
+    const cacheKey = `${timezone}|${timeMs}`;
+    if (clockCache && clockCache.key === cacheKey) return clockCache.clock;
+    const clock = computeStoreClock(now, timezone);
+    clockCache = { key: cacheKey, clock };
+    return clock;
+  }
+  return computeStoreClock(now, timezone);
+}
+
+let clockCache: { key: string; clock: StoreClock } | null = null;
+
+function computeStoreClock(now: Date, timezone: string): StoreClock {
   const parts = getPartsFormatter(timezone).formatToParts(now);
   let year = 1970;
   let month = 1;

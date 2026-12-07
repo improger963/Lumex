@@ -269,3 +269,29 @@ FRONTEND STATUS: READY — every functional, responsive and accessibility gate p
 ADMIN STATUS: READY — RBAC, finance, CMS and backup verified; admin CLS 0.13 → 0.08
 DEMO STATUS: READY — client-only IndexedDB build is self-consistent and honest about simulated delivery
 PRODUCTION STATUS: NOT READY — needs a real backend, the LX-1010 LCP decision and host-side deploy verification
+
+---
+
+## Workstream 08 — Performance & rendering architecture
+
+- Started from the uncommitted WS07 tree and measured before changing anything. A new attribution harness (`scripts/qa-startup.mjs`) plus stage marks (`src/lib/perfStages.ts`, `markStage` in `seed.ts` and `providers.tsx`) turn one page load into an ordered account: FCP → `seed:start`/`seed:end` → `gate:open` (SeedGate) → `shell` → `cards` → `image` → LCP, with the LCP element, JS/image transfer bytes, long tasks and a count of whole-store IndexedDB scans. Five samples per row, every sample printed, slow runs never truncated or retried.
+- The critical path is now measured, not guessed: 300-product seeding costs 278–1020 ms cold but only 6–61 ms warm; the aggregated content + store-settings round trip costs 483–810 ms on every row (it can only start after seeding, because the mock API serialises behind it); on data-gated routes the grid then adds 1.3–1.9 s before the largest element exists. Warm loads fetch 9–10 KiB of JS, cold loads 561–570 KiB.
+- LX-1011 fixed at root cause: `/catalog`'s two 1000-row count pools were built from differently-shaped param objects, so TanStack hashed them to two keys and the store was scanned three times per screen. They now share one param literal, and a patched `IDBObjectStore.getAll` proves the change deterministically — 3 scans → 2, cold and warm.
+- Query work removed rather than moved: `getProducts` and `adminGetProducts` paginated before projecting (they cloned and stripped all ~300 products, then sliced the page — a 1-card home rail projected 300 rows); `getStoreClock` is memoised per instant because `Intl.formatToParts` measured 28.34 ms per 300 calls inside the delivery sweep; search transliteration is memoised by input value so a keystroke no longer re-normalises the catalog (§09).
+- Two interaction defects found by the gates and fixed: LX-1018 — `run-e2e`'s dock/banner overlap check compared rects from two different instants and failed on a layout that never existed on screen (frame sampling: 0 overlapped painted frames in 198 vs 1 in 16 montage reads); it now takes one atomic snapshot. LX-1019 — a fast sequence of delivery-filter clicks could be silently dropped because React Router commits the URL inside a transition and the rendered radio lagged it by 223–1191 ms; the radio now shows the pressed value until the URL catches up. LX-1019 reproduced identically on the untouched baseline build, so it is a pre-existing defect, not a WS08 regression.
+- No bundle cost and no new dependency: `seed` 67.04 kB, `apiClient` 311.47 kB (identical hash), `index` 273.01 kB before and after. A `seedVerified` fast path was written, measured to grow the seed chunk 65 KiB → 75.5 kB on the critical path, and reverted.
+- Final gates on the WS08 source: `tsc` 0, guards 23 rules clean, build 0, `vitest` 25 files / 239 tests, browser E2E PASS, sync 22/22, delivery E2E PASS (full cart → checkout → tracking → invoice → admin funnel), realtime E2E PASS.
+- Recorded honestly: the three lab `qa-perf.mjs` runs of this session are printed in full and none is used to claim a speed-up, because the host was saturated (the operator's browser held ~2.2 of 4 cores; FCP reached 4.4 s at a 13 ms TTFB, single LCP samples 10–95 s). Wall-clock LCP is therefore not attributable here; the deterministic metrics are. LX-1010 stays OPEN (the gate is structural and the two levers that would close it are forbidden by the brief: removing `SeedGate` and altering the modelled latency); LX-1011 is FIXED. LX-1015/LX-1016/LX-1017 are untouched and still separate.
+- Preservation: no visual, copy, routing, schema, pricing, stock, RBAC or API change. Strings stay in `src/lib/i18n.ts` with hy/ru parity, images stay behind `LumexImage`/`studioImages.ts`, no `any`, `ts-ignore`, `eslint-disable`, skipped test or weakened assertion, and nothing was committed, pushed or deployed. Full detail: `FINAL_QA_LEDGER.md` §10.
+
+---
+
+WORKSTREAM 08 — PARTIAL
+LCP: 0/28 PASS measured this session (blocked by host contention — last trustworthy lab run remains WS07's 23/28)
+CLS: 28/28 PASS (unchanged; no layout-affecting edit)
+INTERACTION: 28/28 PASS in the WS07 reference run; WS08 added one fix for dropped filter clicks (LX-1019)
+LX-1010: OPEN — structural (SeedGate + modelled latency), attribution measured, levers forbidden by the brief
+LX-1011: FIXED — catalog product-store scans 3 → 2 (deterministic counter), pools share one request
+REGRESSIONS: none — tsc 0, guards 23 clean, build 0, vitest 239/239, E2E PASS, sync 22/22, delivery PASS, realtime PASS, bundle byte-identical
+REMAINING BLOCKERS: wall-clock LCP/INP not attributable on this host (operator browser ~2.2 of 4 cores); LX-1010 needs an architecture/product decision; LX-1016 host deploy check still forbidden
+READY FOR WORKSTREAM 09 — yes, for everything except a trustworthy lab LCP table

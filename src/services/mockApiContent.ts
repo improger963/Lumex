@@ -22,6 +22,7 @@ import {
   type ContentRecord,
   type ContentStatus,
   type ContentVersionSnapshot,
+  type DailyOfferContent,
   type MediaAsset,
   type PageContent,
   type PublicSiteContent,
@@ -348,6 +349,74 @@ function emptyLocalizedString(): LocalizedString {
   return { hy: '', ru: '' };
 }
 
+/** True when `now` sits inside an optional [startsAt, endsAt) window. */
+function withinWindow(
+  startsAt: string | undefined,
+  endsAt: string | undefined,
+  now: number,
+): boolean {
+  if (startsAt && new Date(startsAt).getTime() > now) return false;
+  if (endsAt && new Date(endsAt).getTime() <= now) return false;
+  return true;
+}
+
+/**
+ * Resolve the administratively scheduled daily offers into the single offer the
+ * storefront card receives.
+ *
+ * Conflict rule (deterministic): among the enabled entries whose window is open,
+ * the highest `priority` wins; ties break on the later `startsAt`, then on list
+ * order. With no live entry the base fields of the record apply, so disabling an
+ * entry always degrades to the default offer instead of an empty card.
+ */
+function resolveDailyOffer(
+  record: DailyOfferContent,
+  now: number,
+): DailyOfferContent | null {
+  if (!record.enabled) return null;
+
+  const winner = (record.scheduled ?? [])
+    .map((entry, index) => ({ entry, index }))
+    .filter(
+      ({ entry }) =>
+        entry.enabled && withinWindow(entry.startsAt, entry.endsAt, now),
+    )
+    .sort((a, b) => {
+      if (b.entry.priority !== a.entry.priority) {
+        return b.entry.priority - a.entry.priority;
+      }
+      const aStart = a.entry.startsAt
+        ? new Date(a.entry.startsAt).getTime()
+        : 0;
+      const bStart = b.entry.startsAt
+        ? new Date(b.entry.startsAt).getTime()
+        : 0;
+      if (bStart !== aStart) return bStart - aStart;
+      return a.index - b.index;
+    })[0];
+
+  const merged: DailyOfferContent = winner
+    ? {
+        ...record,
+        productId: winner.entry.productId ?? record.productId,
+        imageMediaId: winner.entry.imageMediaId ?? record.imageMediaId,
+        imageUrl: winner.entry.imageUrl ?? record.imageUrl,
+        label: winner.entry.label ?? record.label,
+        heading: winner.entry.heading ?? record.heading,
+        note: winner.entry.note ?? record.note,
+        ctaLabel: winner.entry.ctaLabel ?? record.ctaLabel,
+        showCountdown: winner.entry.showCountdown,
+        startsAt: winner.entry.startsAt,
+        endsAt: winner.entry.endsAt,
+        scheduled: undefined,
+      }
+    : { ...record, scheduled: undefined };
+
+  if (merged.mode === 'hidden') return null;
+  if (!withinWindow(merged.startsAt, merged.endsAt, now)) return null;
+  return merged;
+}
+
 /**
  * One aggregated read of everything the storefront needs, resolved to only the
  * publicly-effective records at `now`. Public: no auth required.
@@ -402,6 +471,15 @@ async function assembleSiteContent(
     SINGLETON_CONTENT_KEYS.announcement,
   );
   const cta = pick('cta', SINGLETON_CONTENT_KEYS.cta);
+  const heroSlidesRecord =
+    pick('heroSlides', SINGLETON_CONTENT_KEYS.heroSlides) ?? {
+      enabled: true,
+      autoplayMs: 6000,
+      transition: 'fade' as const,
+      slides: [],
+    };
+  const dailyOfferRecord =
+    pick('dailyOffer', SINGLETON_CONTENT_KEYS.dailyOffer) ?? null;
   // Only the public aggregate carries the next schedule boundary; the staff
   // preview already shows drafts and must not auto-refresh on a schedule.
   const nextScheduleChangeAt = includeDrafts
@@ -429,10 +507,21 @@ async function assembleSiteContent(
       .items.filter(
         (banner) =>
           banner.enabled &&
-          (!banner.startsAt || new Date(banner.startsAt).getTime() <= now) &&
-          (!banner.endsAt || new Date(banner.endsAt).getTime() > now),
+          withinWindow(banner.startsAt, banner.endsAt, now),
       )
       .sort((a, b) => b.priority - a.priority),
+    heroSlides: {
+      ...heroSlidesRecord,
+      slides: heroSlidesRecord.slides
+        .filter(
+          (slide) =>
+            slide.enabled && withinWindow(slide.startsAt, slide.endsAt, now),
+        )
+        .sort((a, b) => a.order - b.order),
+    },
+    dailyOffer: dailyOfferRecord
+      ? resolveDailyOffer(dailyOfferRecord, now)
+      : null,
     announcement:
       announcement && announcement.enabled ? announcement : null,
     benefits: pick('benefits', SINGLETON_CONTENT_KEYS.benefits) ?? { items: [] },
@@ -596,6 +685,27 @@ export function checkPublicContentCompleteness(
   if (hero && hero.kind === 'hero') {
     check(hero.headline, 'home.hero.headline', true);
     check(hero.subtext, 'home.hero.subtext');
+  }
+
+  for (const slide of content.heroSlides?.slides ?? []) {
+    check(slide.heading, `heroSlide.${slide.id}.heading`, true);
+    check(slide.description, `heroSlide.${slide.id}.description`);
+  }
+
+  if (content.dailyOffer) {
+    check(content.dailyOffer.heading, 'dailyOffer.heading');
+    const now = Date.now();
+    if (
+      content.dailyOffer.endsAt &&
+      new Date(content.dailyOffer.endsAt).getTime() <= now
+    ) {
+      issues.push({
+        severity: 'warning',
+        code: 'expired_banner',
+        where: 'dailyOffer',
+        detail: 'Daily offer end date has passed',
+      });
+    }
   }
 
   for (const item of content.benefits.items) {

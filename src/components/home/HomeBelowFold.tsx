@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Sparkles,
   Truck,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -407,35 +408,41 @@ export function HomeBelowFold() {
                     <StaggerItem key={cat.id}>
                       <Link
                         to={`/catalog?category=${cat.slug}`}
-                        className="group/cat relative flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-muted shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                        className="group/cat relative flex h-full flex-col overflow-hidden rounded-card bg-surface-muted shadow-1 ring-1 ring-border-subtle transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                       >
                         <div className="relative aspect-[4/3] w-full overflow-hidden">
-                          <LumexImage
-                            src={studioSrc}
-                            alt={catName}
-                            priority={idx < 4}
-                            sizes="(max-width: 640px) 50vw, 280px"
-                            width={600}
-                            height={450}
-                            className="h-full w-full"
-                            imgClassName="transition-transform duration-200 ease-out group-hover/cat:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
-                          />
+                          {studioSrc ? (
+                            <LumexImage
+                              src={studioSrc}
+                              alt={catName}
+                              priority={idx < 4}
+                              sizes="(max-width: 640px) 50vw, 320px"
+                              width={600}
+                              height={450}
+                              className="h-full w-full"
+                              imgClassName="transition-transform duration-300 ease-out group-hover/cat:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-surface-muted text-ink-subtle">
+                              <Wrench className="size-8" aria-hidden="true" />
+                            </div>
+                          )}
                           <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian-900/90 via-obsidian-900/35 to-obsidian-900/0"
+                            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian-900/85 via-obsidian-900/25 to-obsidian-900/0"
                           />
                           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 sm:p-4">
                             <div className="min-w-0">
-                              <h3 className="line-clamp-2 font-heading text-small leading-snug font-semibold break-words text-white md:text-body">
+                              <h3 className="line-clamp-2 font-heading text-body leading-snug font-semibold tracking-tight break-words text-white md:text-h4 md:leading-tight">
                                 {catName}
                               </h3>
                               {typeof count === 'number' && count > 0 && (
-                                <p className="mt-1 text-micro font-medium text-white/85 tabular-nums">
+                                <p className="mt-1 text-micro font-medium text-white/80 tabular-nums">
                                   {t('home.categories.productsCount', { count })}
                                 </p>
                               )}
                             </div>
-                            <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors group-hover/cat:bg-white group-hover/cat:text-obsidian-900 sm:inline-flex">
+                            <span className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/25 backdrop-blur-sm transition-[background-color,color,transform] duration-300 group-hover/cat:translate-x-0.5 group-hover/cat:bg-white group-hover/cat:text-obsidian-900 sm:inline-flex">
                               <ArrowRight className="size-4" aria-hidden="true" />
                             </span>
                           </div>

@@ -405,7 +405,7 @@ export function Header() {
         ref={headerBarRef}
         className={cn(
           'relative border-b border-border-subtle bg-surface/90 backdrop-blur-xl transition-colors duration-200',
-          scrolled && 'bg-surface/96',
+          scrolled && 'bg-surface/95',
         )}
       >
         <div
@@ -435,8 +435,8 @@ export function Header() {
               className={cn(
                 'hidden h-11 shrink-0 items-center gap-2 rounded-control px-3 lg:px-4 text-small font-semibold shadow-1 transition-all duration-150 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
                 megaOpen
-                  ? 'bg-emerald-800 text-white'
-                  : 'bg-emerald-700 text-white hover:bg-emerald-800',
+                  ? 'bg-emerald-900 text-white'
+                  : 'bg-emerald-800 text-white hover:bg-emerald-900 hover:shadow-2',
               )}
             >
               <LayoutGrid className="size-5 shrink-0" aria-hidden="true" />
@@ -476,7 +476,7 @@ export function Header() {
                 aria-controls={showSearchDropdown ? 'header-search-listbox' : undefined}
                 aria-activedescendant={showQueryDropdown && hasSuggestions && activeSuggestionIdx >= 0 ? `header-search-option-${activeSuggestionIdx}` : undefined}
                 placeholder={t('nav.searchPlaceholder')}
-                className={cn('h-11 rounded-control border-border-strong/75 bg-surface-muted pl-10 text-base md:text-base transition-colors duration-200 hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-emerald-600/20', searchTerm ? 'pr-24' : 'pr-12 xl:pr-28')}
+                className={cn('h-11 rounded-control border-border-subtle bg-surface-muted pl-10 text-base md:text-base transition-colors duration-200 hover:bg-surface hover:border-border-strong/60 focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-emerald-600/20', searchTerm ? 'pr-24' : 'pr-12 xl:pr-28')}
                 aria-label={t('nav.searchButton')}
               />
               <div className="absolute inset-y-0 right-0 flex items-center">
@@ -497,7 +497,7 @@ export function Header() {
                 <button
                   type="submit"
                   aria-label={t('nav.searchButton')}
-                                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-700 text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-800 text-white transition-colors hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   <Search className="size-5" aria-hidden="true" />
                 </button>

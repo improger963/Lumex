@@ -50,6 +50,8 @@ const HUB_GROUPS: HubGroup[] = [
     id: 'merchandising',
     titleKey: 'admin.cms.groups.merchandising',
     entries: [
+      { segment: 'slider', titleKey: 'slider', capability: 'content.merchandising', recordKind: 'heroSlides' },
+      { segment: 'daily-offer', titleKey: 'dailyOffer', capability: 'content.merchandising', recordKind: 'dailyOffer' },
       { segment: 'banners', titleKey: 'banners', capability: 'content.banners', recordKind: 'banners' },
       { segment: 'announcement', titleKey: 'announcement', capability: 'content.announcement', recordKind: 'announcement' },
       { segment: 'benefits', titleKey: 'benefits', capability: 'content.benefits', recordKind: 'benefits' },

@@ -3,8 +3,8 @@
 ## 1. Design Philosophy
 Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy e-commerce storefront and operations console:
 - **Light, Airy Canvas**: Soft stone canvas (`#F7F8F6`), crisp pure-white elevated surfaces (`#FFFFFF`), muted sage-stone fills (`#F1F4F1`), and hairline borders (`#E4E9E5` / `#CBD4CE`).
-- **Dark Accent Restraint**: `obsidian-900` (`#0E1512`) is reserved strictly for the Footer and ONE dark CTA band on Home. Navigation, hero, cards, and admin sidebar stay clean and light.
-- **Sage Emerald Identity**: `emerald-600` (`#1F9D6B`) primary actions, `emerald-700` (`#178358`) hover & high-contrast text links, `emerald-50` (`#E8F6EF`) and `emerald-100` (`#CFEDDF`) soft tints.
+- **Dark Accent Restraint**: `obsidian-900` (`#0E1512`) is reserved for the Footer, ONE dark CTA band on Home, and the photographic campaign surfaces added in §7 (hero slide scrims, discount pills). Navigation, product cards, category tile copy and the admin sidebar stay clean and light.
+- **Sage Emerald Identity**: `emerald-600` (`#1F9D6B`) primary brand fill, `emerald-700`/`emerald-800` (`#126946`, intentionally identical) hover, CTA and high-contrast text links, `emerald-50` (`#E8F6EF`) and `emerald-100` (`#CFEDDF`) soft tints.
 - **Unified Rounding**: `6px` (`rounded-checkbox` — compact checkboxes), `12px` (`rounded-control` — inputs, buttons, switches), `20px` (`rounded-card` — product/KPI/section cards), `28px` (`rounded-hero` — hero band, CTA band, modals/drawers, footer top), `9999px` (`rounded-full` — pills, chips, badges, avatars).
 - **3-Level Diffused Shadows**: `shadow-1` (`0 1px 2px rgba(14,21,18,.05)`), `shadow-2` (`0 6px 20px -6px rgba(14,21,18,.10)`), `shadow-3` (`0 24px 48px -16px rgba(14,21,18,.18)`).
 
@@ -97,4 +97,61 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 - **Page Headers**: `AdminPageHeader` renders the H1 at `text-section` (`24–32px`, balance + `break-words`) with a `max-w-[76ch]` subtitle. The title and action cluster stack by default and only share a row at `2xl` (`2xl:flex-row` + `2xl:ml-auto`), so long Armenian titles never collapse into one-character-per-line columns; there is no enforced `min-w-[16rem]`.
 - **Floating Actions**: the contact and chat launchers are `44px` icon-only circles (`title` + `aria-label` for naming) so they never cover a primary CTA such as “Add to cart”. The dock is suppressed on `/cart`, `/checkout`, `/payment-simulator` and `/invoice`, where a sticky primary CTA owns the bottom-right corner; support stays reachable from the header contact link and the footer.
 - **Live Verification Route**: Visit `/dev/styleguide` to inspect all component variants, states (default, hover, focus, active, disabled, loading, error), and Armenian/Russian typography side by side.
+
+---
+
+## 7. Campaign Surface Contracts (Workstream 08A)
+
+### 7.1 Home hero composition
+| Slot | Contract |
+| :--- | :--- |
+| Grid | `grid-cols-1 lg:grid-cols-12`, `gap-4 lg:gap-5` (`16px` / `20px`) |
+| Carousel | `lg:col-span-9` (`75%`) when a daily offer is present, `lg:col-span-12` when the offer is hidden (4/12 columns stay reserved for the offer by the same `gap-5`, so the offer occupies `25%` minus one gap) |
+| Daily offer | `lg:col-span-3`, `lg:h-[440px]` so both columns share one height |
+| Height | `h-[420px] sm:h-[430px] lg:h-[440px]` — inside the allowed 400–460px band |
+| Geometry | `rounded-hero` (`28px`) on both surfaces, `shadow-2`, `overflow-hidden`; no inner frames or nested cards |
+
+### 7.2 Hero scrim recipe
+Overlay intensity is an admin value (`overlayIntensity`, `0–92` → alpha `0–0.92`). The scrim is built from **token gradients plus a single inline `opacity`**, never from interpolated colour strings:
+
+| Text theme | Bottom scrim | Side scrim |
+| :--- | :--- | :--- |
+| `light` (white copy) | `bg-gradient-to-t from-obsidian-900 via-obsidian-900/70 to-transparent` | `bg-gradient-to-r from-obsidian-900 via-obsidian-900/60 to-transparent` |
+| `dark` (ink copy) | `bg-gradient-to-t from-white via-white/70 to-transparent` | `bg-gradient-to-r from-white via-white/60 to-transparent` |
+
+Side scrim opacity is `min(0.94, intensity + 0.16)`; bottom scrim opacity is the intensity itself. Any new overlay must reuse a registered token gradient — `rgba()`/`hsl()` literals are rejected by `check:guards`.
+
+### 7.3 Photographic product card
+| Property | Contract |
+| :--- | :--- |
+| Surface | `rounded-card bg-surface shadow-1 ring-1 ring-border-subtle`; hover `-translate-y-1 shadow-3` over `300ms ease-out`. No full border and no nested frame around the photo |
+| Image well | `aspect-square bg-surface-muted`, photo `fit="contain"` with `p-2.5 sm:p-3` (product fills ~85–90% of the mat), hover `scale-[1.04]` over `300ms` |
+| Alternate photo | Cross-fades only when a genuine second image exists; suppressed under reduced motion |
+| Brand | `text-micro font-semibold uppercase tracking-wide text-ink-muted` (single restrained label) |
+| Title | 2 lines, `min-h-[2.75rem]`, `text-body` heading, `hover:text-emerald-800` |
+| Badge | One discount pill max: `rounded-full bg-obsidian-900/90 text-white` + `backdrop-blur-sm` |
+| Actions | Wishlist / compare are `36px` circles (`44px` on coarse pointers) on `bg-surface/85` with `shadow-1`; compare-selected uses `bg-emerald-800 text-white` |
+| Price + ATC | Price block `min-h-14` above a `44px` full-width emerald button, both pinned to the card bottom (`mt-auto`) so every card in a row aligns |
+| Grid | 4 per row at `lg`+, 2 per row below `md` (`grid-cols-2 md:grid-cols-3 lg:grid-cols-4`) |
+
+### 7.4 Category tile
+`aspect-[4/3]` photography inside `rounded-card` + `ring-1 ring-border-subtle`, hover lift `4px` and image `scale-[1.05]` over `300ms`. Legibility comes from a fixed token scrim `from-obsidian-900/85 via-obsidian-900/25`; the title is `text-body md:text-h4` in white and the trailing arrow is a `36px` white-translucent circle that inverts to white-on-obsidian on hover. Categories without artwork fall back to `bg-surface-muted` + a Lucide `Wrench` glyph — never to another category's photograph.
+
+### 7.5 Motion additions (WS08A)
+| Element | Duration | Easing | Reduced motion |
+| :--- | :--- | :--- | :--- |
+| Hero crossfade / slide | `600ms` | `ease-out` | Crossfade removed, slide jump cut |
+| Card + category hover lift | `300ms` | `ease-out` | Lift disabled, shadow stays |
+| Product image zoom | `300ms` | `ease-out` | Zoom disabled |
+| Icon button / link colour | `150ms` | default | unchanged |
+| Autoplay interval | `6000ms` default (admin `0` disables) | — | Autoplay always off |
+
+### 7.6 Campaign photography spec
+| Slot | Desktop | Mobile | Notes |
+| :--- | :--- | :--- | :--- |
+| Hero slide | `2400×1100` (≥`1800×825` minimum) | `1080×1350` | Separate mobile artwork; uploads go through the media library (≤ 2 MB per file) and are re-encoded by `LumexImage` |
+| Daily offer | `1200×900` | same | Product-led studio shot, no baked-in text |
+| Category tile | `1200×900` (`4:3`) | same | One distinct photograph per category |
+| Product card | `1200×1200` | same | Neutral background, product centred with 5–8% breathing room |
+
 

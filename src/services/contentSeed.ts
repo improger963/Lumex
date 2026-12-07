@@ -9,7 +9,10 @@ import type {
   ContentKind,
   ContentRecord,
   CtaContent,
+  DailyOfferContent,
   FaqContent,
+  HeroSlide,
+  HeroSlidesContent,
   HomeBlock,
   HomeContent,
   LocalizedString,
@@ -18,6 +21,7 @@ import type {
   SiteInfoContent,
   StoreSettings,
 } from './types';
+import { STUDIO_HERO_IMAGE, getCategoryStudioImage } from '../lib/studioImages';
 
 /**
  * Default (seed) content for the CMS layer. Seeded lazily and idempotently via
@@ -27,7 +31,7 @@ import type {
  * valid elsewhere so the storefront fallback chain (content → seed → i18n /
  * legalContent) keeps rendering identical output until an editor fills it in.
  */
-export const CONTENT_SEED_VERSION = 1;
+export const CONTENT_SEED_VERSION = 2;
 
 /** Lucide icon names permitted for Benefit items (validated in the editor). */
 export const ALLOWED_BENEFIT_ICONS = [
@@ -146,6 +150,96 @@ function buildHome(): HomeContent {
   return { blocks };
 }
 
+function buildHeroSlides(): HeroSlidesContent {
+  // Three honest campaigns built from the bundled studio photography. Each
+  // slide uses a different photograph (the art direction forbids recycling the
+  // same hero image) and no slide invents a discount that the pricing engine
+  // does not back.
+  const slides: HeroSlide[] = [
+    {
+      id: 'slide-professional-tools',
+      enabled: true,
+      order: 0,
+      imageUrl: STUDIO_HERO_IMAGE,
+      label: L('LUMEX · Պրոֆեսիոնալ գործիքներ', 'LUMEX · Профессиональный инструмент'),
+      heading: L('Պրոֆեսիոնալ գործիքներ', 'Профессиональный инструмент'),
+      description: L(
+        'Գործիքներ և պարագաներ՝ աշխատանքի ու տան համար։ Առաքում ամբողջ Հայաստանում։',
+        'Инструменты и оснастка для работы и дома. Доставка по всей Армении.',
+      ),
+      primaryCta: { label: L('Անցնել կատալոգ', 'Перейти в каталог'), url: '/catalog' },
+      secondaryCta: {
+        label: L('Դիտել զեղչերը', 'Смотреть скидки'),
+        url: '/catalog?discounted=true',
+      },
+      align: 'left',
+      textTheme: 'light',
+      overlayIntensity: 62,
+      focal: 'center',
+    },
+    {
+      id: 'slide-power-tools',
+      enabled: true,
+      order: 1,
+      imageUrl: getCategoryStudioImage('drills-drivers'),
+      label: L('Էլեկտրական գործիքներ', 'Электроинструмент'),
+      heading: L(
+        'Հզորություն ամեն աշխատանքի համար',
+        'Мощность для любой задачи',
+      ),
+      description: L(
+        'Գայլիկոններ, հարվածային գայլիկոններ և սրճաղացներ՝ առաջատար արտադրողներից։',
+        'Дрели, перфораторы и шлифмашины от ведущих производителей.',
+      ),
+      primaryCta: {
+        label: L('Էլեկտրական գործիքներ', 'Электроинструмент'),
+        url: '/catalog?category=drills-drivers',
+      },
+      secondaryCta: { label: L('Բրենդեր', 'Бренды'), url: '/brands' },
+      align: 'left',
+      textTheme: 'light',
+      overlayIntensity: 58,
+      focal: 'center',
+    },
+    {
+      id: 'slide-hand-tools',
+      enabled: true,
+      order: 2,
+      imageUrl: getCategoryStudioImage('hand-tools'),
+      label: L('Ձեռքի գործիքներ', 'Ручной инструмент'),
+      heading: L('Ճշգրտություն ամեն շարժման մեջ', 'Точность в каждом движении'),
+      description: L(
+        'Բանալիներ, պտուտակիչներ և չափիչ գործիքներ՝ վարպետի ամեն օրվա համար։',
+        'Ключи, отвёртки и измерительный инструмент для ежедневной работы мастера.',
+      ),
+      primaryCta: { label: L('Դիտել ձեռքի գործիքները', 'Смотреть ручной инструмент'), url: '/catalog?category=hand-tools' },
+      secondaryCta: {
+        label: L('Առաքում և վճարում', 'Доставка и оплата'),
+        url: '/legal/delivery',
+      },
+      align: 'left',
+      textTheme: 'light',
+      overlayIntensity: 55,
+      focal: 'center',
+    },
+  ];
+  return { enabled: true, autoplayMs: 6000, transition: 'fade', slides };
+}
+
+function buildDailyOffer(): DailyOfferContent {
+  // `auto` is the honest default: the card shows the strongest genuine product
+  // discount from the existing pricing engine. No product id is invented here
+  // (ids are generated when the catalogue is seeded).
+  return {
+    enabled: true,
+    mode: 'auto',
+    label: L('Օրվա առաջարկ', 'Предложение дня'),
+    heading: L('Օրվա լավագույն զեղչը', 'Лучшая скидка дня'),
+    ctaLabel: L('Դիտել ապրանքը', 'Смотреть товар'),
+    showCountdown: true,
+  };
+}
+
 function buildBenefits(): BenefitsContent {
   const items: BenefitItem[] = [
     {
@@ -250,6 +344,16 @@ export function buildSeedContentRecords(
     makeRecord('navigation', SINGLETON_CONTENT_KEYS.navigation, buildNavigation()),
     makeRecord('home', SINGLETON_CONTENT_KEYS.home, buildHome()),
     makeRecord('banners', SINGLETON_CONTENT_KEYS.banners, { items: [] }),
+    makeRecord(
+      'heroSlides',
+      SINGLETON_CONTENT_KEYS.heroSlides,
+      buildHeroSlides(),
+    ),
+    makeRecord(
+      'dailyOffer',
+      SINGLETON_CONTENT_KEYS.dailyOffer,
+      buildDailyOffer(),
+    ),
     makeRecord('announcement', SINGLETON_CONTENT_KEYS.announcement, {
       enabled: false,
       text: L('', ''),

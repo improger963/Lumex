@@ -295,3 +295,90 @@ LX-1011: FIXED — catalog product-store scans 3 → 2 (deterministic counter), 
 REGRESSIONS: none — tsc 0, guards 23 clean, build 0, vitest 239/239, E2E PASS, sync 22/22, delivery PASS, realtime PASS, bundle byte-identical
 REMAINING BLOCKERS: wall-clock LCP/INP not attributable on this host (operator browser ~2.2 of 4 cores); LX-1010 needs an architecture/product decision; LX-1016 host deploy check still forbidden
 READY FOR WORKSTREAM 09 — yes, for everything except a trustworthy lab LCP table
+
+---
+
+## Workstream 08A — Visual transformation & CMS control
+
+Implemented directly on top of the WS08 tree: no new dependency, no schema removal, no API contract
+change, and no weakened gate. Two content kinds were added additively (`CONTENT_SEED_VERSION 1 → 2`).
+
+### Shipped
+
+- **Hero carousel — content kind `heroSlides`, singleton key `hero-slides`.** `HeroCarousel` renders N
+  slides, each with desktop + mobile artwork, hy/ru label-heading-description, primary and optional
+  secondary CTA (internal route or `https://`), alignment, text theme, overlay intensity, focal point,
+  Asia/Yerevan start/end window, enable flag and explicit order. Image-only slides are valid.
+  Behaviour: 6 s autoplay (`autoplayMs`, `0` disables), 600 ms crossfade or horizontal slide, prev/next,
+  dot indicators with an active progress bar, touch swipe, `ArrowLeft/ArrowRight/Home/End`, pause on
+  hover and focus, pause on `visibilitychange`, full bypass under `prefers-reduced-motion`, all controls
+  hidden for a single slide, zero active slides → the existing static `HeroCarouselFallback` (never
+  invents a campaign), first slide `priority`, every later slide lazy.
+- **Daily offer — content kind `dailyOffer`, singleton key `daily-offer`.** `DailyOfferCard` keeps the
+  premium photographic card: discount label, localized heading, live price + crossed-out previous price,
+  real availability, CTA, and a H/M/S countdown that renders only when a genuine `endsAt` exists
+  (`product.discount.endsAt` or the offer window). Modes: `manual` (admin-selected product), `auto`
+  (highest live discount, one shared `AUTO_OFFER_PARAMS` in `src/lib/offerSource.ts` used by both the
+  homepage and the admin preview), `hidden` (the carousel expands to 12/12). No price is ever stored in
+  the CMS — the card always goes through `resolveProductPricing`.
+- **Multiple scheduled offers, deterministic conflicts.** `DailyOfferContent.scheduled[]` entries are
+  filtered by `enabled` + Yerevan window, then ordered by `priority` desc → later `startsAt` → list
+  position; the winner is merged over the base record and still passes the base window and `hidden`
+  checks (`resolveDailyOffer()` in `src/services/mockApiContent.ts`).
+- **Admin editors reuse storefront components instead of duplicating them.** `HeroSlidesEditor` shows a
+  live `HeroCarousel` preview (desktop/mobile toggle via the new `forceMobile` prop, autoplay off);
+  `DailyOfferEditor` shows the real `DailyOfferCard`. Both mount inside the existing
+  `ContentEditorShell`, so draft/save, schedule, publish, unpublish, versions and revert, audit logging,
+  central query invalidation and cross-tab sync are inherited rather than re-implemented.
+- **Reusable admin fields.** `SelectField`, `DateTimeField` (Yerevan UTC+4 round-trip + window
+  validation), `MediaPickerField` (library search, 2 MB upload through `useCreateMediaAsset`,
+  replace/clear), `ProductPickerField` (name/SKU search across `status:'all'` plus a rail of live
+  discounted products for "select an existing valid promotion"), and `ItemShell` gained duplicate +
+  confirm-before-remove.
+- **Product card, category tiles, header.** Single restrained brand label, borderless card with a
+  hairline ring, larger photographic mat, token discount pill, circular wishlist/compare controls,
+  bottom-aligned price + 44 px ATC, 300 ms hover language; category tiles now use a softer token scrim,
+  a larger title, a 36 px arrow affordance and an artwork-free fallback (Lucide `Wrench`) instead of
+  borrowing another category's photo; header keeps its sticky elevation but moves to the deeper
+  `emerald-800` catalog pill and a lighter search field. Full contract: `DESIGN_SYSTEM.md` §7.
+- **Navigation to the new screens** (both under the existing `content.merchandising` capability):
+  `Admin → Content → Merchandising → Slider` (`/admin/content/slider`) and
+  `Admin → Content → Merchandising → Daily offer` (`/admin/content/daily-offer`); shared artwork lives in
+  `Admin → Content → Media library` (`/admin/content/media`).
+- **i18n.** All new admin and storefront strings are in `src/lib/i18n.ts` with hy/ru parity
+  (`cms.hero.*`, `cms.offer.*`, `cms.mediaPicker.*`, `cms.productPicker.*`, `cms.option.*`,
+  `home.carousel.*`, `home.offer.*`).
+
+### Gates run this session
+
+| Gate | Result |
+| :--- | :--- |
+| `npx tsc --noEmit -p tsconfig.json` | exit 0 |
+| `node scripts/check-guards.mjs` | PASS — 23 hygiene & token rules clean (two regressions it caught in the new code were fixed: a `rounded-pill` and interpolated `rgba()` scrims, now token gradients) |
+| `npx vitest run` | 25 files / 239 tests passed (includes `i18nKeys` parity and `contentRules`) |
+
+### Deferred verification (not run this session)
+
+- Browser matrix: `scripts/verify-ux.mjs` (axe at 390/1440) and `scripts/test-responsive.mjs`
+  (320–2560) were not re-run after the WS08A edits, so the new carousel, offer card, product card and
+  category tiles have **no axe or overflow evidence yet**. Static review only: inactive slides are
+  `aria-hidden` *and* removed from the tab order, every control is a real button with an accessible
+  name, and no new `100vh`/arbitrary colour was introduced.
+- Runtime E2E (`run-e2e`, `run-sync-e2e`, `run-delivery-e2e`, `run-realtime-e2e`) and a production build
+  were not executed, per the workstream's execution mode.
+- CMS walk-through of the two new editors (create → duplicate → reorder → schedule → publish → revert,
+  in two tabs) is manual and still open.
+- Real-network LCP for the carousel first slide and for the daily offer card is unmeasured; only the
+  eager/lazy split is implemented.
+
+### Remaining assets
+
+- Hero slide photography: desktop `2400×1100`, separate mobile `1080×1350` — one distinct campaign
+  image per slide. The CMS ships with no campaign slides, so the storefront currently renders the static
+  fallback until an admin uploads artwork.
+- Daily-offer photography: `1200×900` product-led studio shot (optional; the product image is used when
+  empty).
+- Category artwork: only six bundled studio photographs exist for fifteen category slugs, so several
+  tiles still share a picture. Each category needs its own `1200×900` (`4:3`) image uploaded through the
+  media library to satisfy "category-specific photography".
+

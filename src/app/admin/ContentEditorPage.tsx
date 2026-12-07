@@ -46,6 +46,16 @@ const EDITOR_SEGMENTS: Record<string, EditorConfig> = {
     key: SINGLETON_CONTENT_KEYS.banners,
     titleKey: 'banners',
   },
+  slider: {
+    kind: 'heroSlides',
+    key: SINGLETON_CONTENT_KEYS.heroSlides,
+    titleKey: 'slider',
+  },
+  'daily-offer': {
+    kind: 'dailyOffer',
+    key: SINGLETON_CONTENT_KEYS.dailyOffer,
+    titleKey: 'dailyOffer',
+  },
   announcement: {
     kind: 'announcement',
     key: SINGLETON_CONTENT_KEYS.announcement,

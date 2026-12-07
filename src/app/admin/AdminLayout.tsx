@@ -36,6 +36,8 @@ const CONTENT_TITLE_KEYS: Record<string, string> = {
   'site-info': 'siteInfo',
   navigation: 'navigation',
   home: 'home',
+  slider: 'slider',
+  'daily-offer': 'dailyOffer',
   banners: 'banners',
   announcement: 'announcement',
   benefits: 'benefits',

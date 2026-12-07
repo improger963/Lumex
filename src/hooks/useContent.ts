@@ -20,8 +20,10 @@ import type {
   ContentKind,
   ContentPayload,
   CtaContent,
+  DailyOfferContent,
   FaqContent,
   HeroBlock,
+  HeroSlidesContent,
   HomeBlock,
   HomeContent,
   Locale,
@@ -160,6 +162,37 @@ export function useBenefits() {
     [data],
   );
   return { benefits, isLoading };
+}
+
+/**
+ * Hero carousel configuration with only the slides that are live right now
+ * (enabled + inside their own start/end window, ordered). The aggregate already
+ * filters, this hook only supplies a typed, memoized shape plus the "no slides"
+ * signal the storefront uses to fall back gracefully.
+ */
+export function useHeroSlides() {
+  const { data, isLoading } = useSiteContent();
+  const config = useMemo<HeroSlidesContent>(() => {
+    return (
+      data?.heroSlides ?? {
+        enabled: false,
+        autoplayMs: 6000,
+        transition: 'fade',
+        slides: [],
+      }
+    );
+  }, [data]);
+  return { config, slides: config.slides, isLoading };
+}
+
+/** The live daily-offer merchandising record (null when hidden/off). */
+export function useDailyOffer() {
+  const { data, isLoading } = useSiteContent();
+  const offer = useMemo<DailyOfferContent | null>(
+    () => data?.dailyOffer ?? null,
+    [data],
+  );
+  return { offer, isLoading };
 }
 
 export function useFaq() {

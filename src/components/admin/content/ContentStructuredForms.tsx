@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AddRowButton, ItemShell, LocalizedField, NumberField, Section, TextField, ToggleField } from './contentFields';
+import { DailyOfferEditor } from './DailyOfferEditor';
+import { HeroSlidesEditor } from './HeroSlidesEditor';
 import { Label } from '../../ui/label';
 import { Textarea } from '../../ui/textarea';
 import { plainTextToRichText, richTextToPlainText } from '../../../lib/richText';
@@ -10,10 +12,12 @@ import type {
   BenefitsContent,
   ContentDataByKind,
   ContentKind,
+  DailyOfferContent,
   FaqCategory,
   FaqContent,
   FaqItem,
   FooterColumn,
+  HeroSlidesContent,
   HomeBlock,
   HomeContent,
   LocalizedRichText,
@@ -480,6 +484,10 @@ export function StructuredContentForm({
       return <HomeEditor value={value as HomeContent} onChange={onChange as (n: HomeContent) => void} />;
     case 'banners':
       return <BannersEditor value={value as BannersContent} onChange={onChange as (n: BannersContent) => void} />;
+    case 'heroSlides':
+      return <HeroSlidesEditor value={value as HeroSlidesContent} onChange={onChange as (n: HeroSlidesContent) => void} />;
+    case 'dailyOffer':
+      return <DailyOfferEditor value={value as DailyOfferContent} onChange={onChange as (n: DailyOfferContent) => void} />;
     case 'benefits':
       return <BenefitsEditor value={value as BenefitsContent} onChange={onChange as (n: BenefitsContent) => void} />;
     case 'faq':

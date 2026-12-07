@@ -1331,6 +1331,8 @@ export type ContentKind =
   | 'navigation'
   | 'home'
   | 'banners'
+  | 'heroSlides'
+  | 'dailyOffer'
   | 'announcement'
   | 'benefits'
   | 'cta'
@@ -1573,6 +1575,124 @@ export type BannersContent = {
   items: Banner[];
 };
 
+/* ------------------------------------------------------- hero carousel */
+
+/** Horizontal placement of a slide's copy over the photograph. */
+export type HeroSlideAlign = 'left' | 'center' | 'right';
+
+/** `light` = white copy over a dark photograph, `dark` = graphite copy. */
+export type HeroSlideTextTheme = 'light' | 'dark';
+
+/** Which part of the photograph stays in frame on awkward aspect ratios. */
+export type HeroSlideFocal =
+  | 'center'
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right';
+
+/** Carousel transition between slides. */
+export type HeroTransition = 'fade' | 'slide';
+
+export type HeroSlideCta = {
+  label: LocalizedString;
+  /** Internal route (e.g. `/catalog`) or a safe absolute http(s) URL. */
+  url: string;
+};
+
+/**
+ * One campaign slide. `imageMediaId` points at the media library (an admin
+ * upload); `imageUrl` is the bundled/studio fallback used by the seed so the
+ * storefront never renders an empty hero. Both desktop and mobile artwork are
+ * supported per the art direction (2400×1100 / 1080×1350 recommendations).
+ */
+export type HeroSlide = {
+  id: string;
+  enabled: boolean;
+  order: number;
+  imageMediaId?: string;
+  imageUrl?: string;
+  mobileImageMediaId?: string;
+  mobileImageUrl?: string;
+  /** Small promotional label above the heading (optional). */
+  label?: LocalizedString;
+  heading: LocalizedString;
+  description: LocalizedString;
+  primaryCta?: HeroSlideCta;
+  secondaryCta?: HeroSlideCta;
+  align: HeroSlideAlign;
+  textTheme: HeroSlideTextTheme;
+  /** Photograph darkening, 0–100 (keeps copy readable without a green wash). */
+  overlayIntensity: number;
+  focal: HeroSlideFocal;
+  startsAt?: string;
+  endsAt?: string;
+};
+
+export type HeroSlidesContent = {
+  enabled: boolean;
+  /** Autoplay interval in ms (0 disables rotation). Default 6000. */
+  autoplayMs: number;
+  transition: HeroTransition;
+  slides: HeroSlide[];
+};
+
+/* ---------------------------------------------------------- daily offer */
+
+/**
+ * `manual` = the administrator picks the product, `auto` = the best active
+ * product discount, `hidden` = the section disappears and the hero takes the
+ * full width.
+ */
+export type DailyOfferMode = 'manual' | 'auto' | 'hidden';
+
+/**
+ * A single scheduled offer. Entries are evaluated on the storefront against
+ * their window; overlapping entries resolve deterministically (higher
+ * `priority` wins, then the later `startsAt`, then list order).
+ */
+export type DailyOfferEntry = {
+  id: string;
+  enabled: boolean;
+  productId?: string;
+  imageMediaId?: string;
+  imageUrl?: string;
+  label?: LocalizedString;
+  heading?: LocalizedString;
+  note?: LocalizedString;
+  ctaLabel?: LocalizedString;
+  showCountdown: boolean;
+  startsAt?: string;
+  endsAt?: string;
+  priority: number;
+};
+
+/**
+ * Daily offer merchandising record. Prices are NEVER stored here: the card and
+ * the checkout always read the same pricing engine (`resolveProductPricing`), so
+ * the offer can never advertise a discount the cart does not honour. The base
+ * fields describe the default offer; `scheduled` holds future campaigns that
+ * replace it while their window is open.
+ */
+export type DailyOfferContent = {
+  enabled: boolean;
+  mode: DailyOfferMode;
+  productId?: string;
+  /** Optional dedicated promotional artwork (else the product photo). */
+  imageMediaId?: string;
+  imageUrl?: string;
+  label?: LocalizedString;
+  heading?: LocalizedString;
+  note?: LocalizedString;
+  ctaLabel?: LocalizedString;
+  /** Countdown renders only when a genuine expiration exists. */
+  showCountdown: boolean;
+  startsAt?: string;
+  endsAt?: string;
+  /** Future offers, merged over the base fields while their window is open. */
+  scheduled?: DailyOfferEntry[];
+};
+
 export type AnnouncementContent = {
   enabled: boolean;
   text: LocalizedString;
@@ -1642,6 +1762,8 @@ export type ContentDataByKind = {
   navigation: NavigationContent;
   home: HomeContent;
   banners: BannersContent;
+  heroSlides: HeroSlidesContent;
+  dailyOffer: DailyOfferContent;
   announcement: AnnouncementContent;
   benefits: BenefitsContent;
   cta: CtaContent;
@@ -1703,6 +1825,10 @@ export type PublicSiteContent = {
   navigation: NavigationContent;
   home: HomeContent;
   banners: Banner[];
+  /** Live campaign slides (window-filtered, ordered). */
+  heroSlides?: HeroSlidesContent;
+  /** Live daily offer, or null when hidden/not configured. */
+  dailyOffer?: DailyOfferContent | null;
   announcement: AnnouncementContent | null;
   benefits: BenefitsContent;
   cta: CtaContent | null;

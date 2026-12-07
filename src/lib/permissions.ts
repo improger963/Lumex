@@ -47,6 +47,8 @@ export type Capability =
   | 'content.benefits'
   | 'content.homeRails'
   | 'content.media'
+  /** Hero carousel + daily offer merchandising (storefront campaign surfaces). */
+  | 'content.merchandising'
   // CMS — structural / brand (admin-only)
   | 'content.siteInfo'
   | 'content.navigation'
@@ -88,6 +90,7 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
   'content.benefits',
   'content.homeRails',
   'content.media',
+  'content.merchandising',
 ];
 
 /** Every capability — admin implicitly holds all of them. */
@@ -189,6 +192,8 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   'content/navigation': 'content.navigation',
   'content/home': 'content.homeBuilder',
   'content/banners': 'content.banners',
+  'content/slider': 'content.merchandising',
+  'content/daily-offer': 'content.merchandising',
   'content/announcement': 'content.announcement',
   'content/benefits': 'content.benefits',
   'content/cta': 'content.cta',

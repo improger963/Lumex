@@ -17,6 +17,8 @@ export const KIND_CAPABILITY: Record<ContentKind, Capability> = {
   navigation: 'content.navigation',
   home: 'content.homeBuilder',
   banners: 'content.banners',
+  heroSlides: 'content.merchandising',
+  dailyOffer: 'content.merchandising',
   announcement: 'content.announcement',
   benefits: 'content.benefits',
   cta: 'content.cta',
@@ -35,6 +37,8 @@ export const SINGLETON_CONTENT_KEYS: Record<
   navigation: 'navigation',
   home: 'home',
   banners: 'banners',
+  heroSlides: 'hero-slides',
+  dailyOffer: 'daily-offer',
   announcement: 'announcement',
   benefits: 'benefits',
   cta: 'cta',
@@ -224,6 +228,10 @@ export function isValidContentData(
       return Array.isArray((data as { header?: unknown }).header);
     case 'banners':
       return Array.isArray((data as { items?: unknown }).items);
+    case 'heroSlides':
+      return Array.isArray((data as { slides?: unknown }).slides);
+    case 'dailyOffer':
+      return typeof (data as { mode?: unknown }).mode === 'string';
     case 'faq':
       return Array.isArray((data as { items?: unknown }).items);
     case 'page':

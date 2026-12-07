@@ -223,7 +223,16 @@ function SeoEditor({ value, onChange }: FormProps<'seo'>) {
   );
 }
 
-const STRUCTURED: ContentKind[] = ['navigation', 'home', 'banners', 'benefits', 'faq', 'page'];
+const STRUCTURED: ContentKind[] = [
+  'navigation',
+  'home',
+  'banners',
+  'heroSlides',
+  'dailyOffer',
+  'benefits',
+  'faq',
+  'page',
+];
 
 export function ContentKindForm({
   kind,

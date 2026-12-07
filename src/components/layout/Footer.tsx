@@ -69,8 +69,12 @@ export function Footer() {
   const telHref = `tel:${rawPhone.replace(/[^+\d]/g, '')}`;
   const email = settings?.contactEmail || t('footer.email');
   const hours = settings ? getLocalized(settings.workingHours, lang) : t('footer.hours');
-  const copyrightText =
-    tr(siteInfo?.copyright, '') || t('footer.copyright', { year });
+  // CMS-authored copyright may embed a {{year}} token that i18next does not
+  // interpolate; resolve it here so the rendered line always shows the current
+  // year while preserving the admin-editable string.
+  const copyrightText = (
+    tr(siteInfo?.copyright, '') || t('footer.copyright', { year })
+  ).replace(/\{\{\s*year\s*\}\}/g, String(year));
   // Product and cart routes stack a sticky action bar above the mobile bottom
   // nav; reserve that height so the newsletter form stays tappable.
   const hasStickyBar =

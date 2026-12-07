@@ -227,3 +227,24 @@ Touched files: `src/index.css`, `src/components/common/Section.tsx`,
 - Permission-sensitive areas preserved: manager cost/profitability restrictions, administrator-only finance, route guards and API role checks, self-action and last-admin blocks, RBAC-driven navigation, audit trail. No operational mutations, messages, promotions, CMS content, settings writes, imports, restores or role changes were executed; no data seeded or overwritten.
 - Earlier deferred items remain: 788px dock, populated wishlist/comparison/checkout, invoice print, backorder inconsistency, missing photography, footer limitations, production direct routes and comprehensive responsive/accessibility verification. CMS restore-confirmation dialog focus/busy-fieldset and settings fieldset-disable behavior are not yet runtime-checked.
 - Automated tests: DEFERRED TO FINAL AUDIT (Workstream 07). No tests, TypeScript checks, builds, Playwright/Vitest, audit scripts, screenshot matrices, deployment or commit. No local preview was available; source changes have not been runtime validated.
+
+## Workstream 06 — Complete visual finalization (IMPLEMENTED — source)
+
+- Resolved the long-standing footer interpolation defect: `Footer.tsx` now strips a literal `{{year}}` token from CMS-authored copyright (`contentSeed`/`siteInfo.copyright`) and substitutes the current year, so the bottom bar renders `© 2026 LUMEX …` instead of leaking the raw placeholder. The i18next `footer.copyright` path already interpolated `{ year }`; the admin-editable string and `new Date().getFullYear()` source are preserved.
+- Added a pre-hydration page background/foreground (`index.html`) mirroring `--bg-page`/`--ink`, so the initial paint matches the app surface and there is no white flash before the bundled CSS loads (loading experience, section 09).
+- Cross-platform consistency audit (source-level) confirmed Workstreams 01–05 already converged the shared surface: **0** hardcoded hex/rgb in `.tsx`, **0** default Tailwind palettes (gray/slate/zinc/neutral), **0** emoji-based interface controls (only the typographic `©` mark), `font-mono` confined to technical identifiers (SKU/code/order id/asset id/version/filename/template vars), and every hover-lift (`-translate-y-0.5`), image zoom (`scale-[1.03]`) and `transition-all` guarded by `motion-reduce` fallbacks. `src/lib/motion.ts` is a coherent reduced-motion-aware preset set; `overflow-x-hidden` appears only on contained popover/dropdown surfaces, never as a global page-overflow hack. No regressions were introduced by prior workstreams that required correction, and no already-refined code was rewritten to avoid unverified churn.
+- Scope discipline: motion/global tokens and admin surfaces were reviewed and intentionally left as-is because they are consistent; changing shared durations or re-theming stable primitives without a running preview would be destabilizing scope expansion rather than a visible improvement.
+- Permission-sensitive areas preserved: no business rules, financial calculations, pricing/inventory logic, RBAC/route guards, API contracts, schemas, query keys, IndexedDB data, tests or guards were touched; no data was seeded or overwritten; nothing committed or deployed.
+
+### Consolidated deferred verification checklist (Workstreams 01–06 → final audit / Workstream 07)
+
+- 788px (and 740–1024px) floating dock / chat / back-to-top / sticky-bar clearance and the footer clearance geometry — needs live visual confirmation.
+- Populated wishlist, comparison, cart and checkout states; keyboard-only and validation-recovery flows.
+- Invoice printing and print-surface layout.
+- Documented backorder eligibility inconsistency (drawer vs. product/cart/checkout) — left unchanged by instruction.
+- Missing dedicated product photography (shared studio imagery can mismatch individual products) — recorded for later asset replacement, no images invented or reassigned.
+- Production direct-route 404/deep-link behavior.
+- Mobile virtual-keyboard viewport clearance.
+- Admin runtime specifics: CMS restore-confirmation dialog focus + busy-fieldset, settings fieldset-disable during save, and backup two-stage restore review.
+- Full automated gate sweep: TypeScript check, production build, Vitest, Playwright e2e/realtime/sync, responsive matrix, axe/accessibility and screenshot matrices — all DEFERRED TO FINAL AUDIT (Workstream 07); tests and guards remain untouched.
+- Automated tests: DEFERRED TO FINAL AUDIT (Workstream 07). No tests, TypeScript checks, builds, Playwright/Vitest, audit scripts, screenshot matrices, deployment or commit were run for this workstream. No local preview was available; the two source changes above have not been runtime validated.

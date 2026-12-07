@@ -3,7 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer, FileText, Truck } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Search, AlertCircle, Printer, FileText, Truck, RotateCcw, XCircle } from 'lucide-react';
 import { api } from '../../services/apiClient';
 import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
@@ -20,7 +20,7 @@ import { computeIncludedVat } from '../../lib/pricing';
 import { scaleIn, useLumexVariants } from '../../lib/motion';
 import { queryKeys } from '../../lib/queryKeys';
 import { phoneSchema } from '../../lib/validation';
-import { formatAmd, formatPhone, getLocalized } from '../../lib/utils';
+import { cn, formatAmd, formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
@@ -115,7 +115,7 @@ export function OrderConfirmationPage() {
     return (
       <div className="mx-auto max-w-md space-y-6 py-12 text-center">
         <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
-          <AlertCircle className="size-8" strokeWidth={1.75} />
+          <AlertCircle className="size-10" strokeWidth={1.75} aria-hidden="true" />
         </div>
         <div className="space-y-2">
           <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink">
@@ -126,20 +126,24 @@ export function OrderConfirmationPage() {
           </p>
         </div>
 
-        <form onSubmit={handlePhoneSubmit} className="space-y-4 rounded-card border border-border-subtle bg-surface p-6 text-left shadow-1">
+        <form onSubmit={handlePhoneSubmit} className="lumex-purchase-form space-y-4 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 sm:p-6">
           <div className="space-y-2">
             <Label htmlFor="conf-phone">{t('checkout.fields.phone')}</Label>
             <Input
               id="conf-phone"
+              type="tel"
               inputMode="tel"
+              autoComplete="tel"
+              aria-invalid={Boolean(phoneError)}
+              aria-describedby={phoneError ? 'conf-phone-error' : undefined}
               value={phoneInput}
               onChange={(e) => {
                 setPhoneInput(e.target.value);
                 if (phoneError) setPhoneError(null);
               }}
-              placeholder="+374..."
+              placeholder={t('purchase.phonePlaceholder')}
             />
-            {phoneError && <p className="text-caption text-status-danger">{phoneError}</p>}
+            {phoneError && <p id="conf-phone-error" role="alert" className="text-small text-status-danger">{phoneError}</p>}
           </div>
           <Button type="submit" className="w-full font-semibold">
             {t('order.confirmation.phoneSubmit')}
@@ -159,6 +163,8 @@ export function OrderConfirmationPage() {
 
   if (!order) return null;
 
+  const closedOrder = order.status === 'cancelled' || order.status === 'returned';
+  const ConfirmationIcon = order.status === 'cancelled' ? XCircle : order.status === 'returned' ? RotateCcw : CheckCircle2;
   const paymentStatusCfg = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
   const shippingMethodObj = SHIPPING_METHODS.find((m) => m.id === order.shipping.method);
   const paymentMethodObj = PAYMENT_METHODS.find((p) => p.id === order.payment);
@@ -174,51 +180,57 @@ export function OrderConfirmationPage() {
     .join(', ');
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 py-6">
+    <div className="mx-auto min-w-0 max-w-3xl space-y-5 py-4 [&_button]:min-h-11">
       <div className="no-print">
         <Breadcrumbs
           items={[
             { label: t('common.breadcrumbHome'), to: '/' },
-            { label: t('order.confirmation.title') },
+            { label: t(closedOrder ? `order.status.${order.status}` : 'order.confirmation.title') },
           ]}
         />
       </div>
 
-      <div className="space-y-6 rounded-hero border border-border-subtle bg-surface p-4 text-center shadow-2 sm:p-8 print:border-none print:p-0 print:shadow-none">
+      <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 text-center shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <motion.div
           variants={checkVariants}
           initial="hidden"
           animate="visible"
-          className="mx-auto flex size-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800"
+          className={cn('mx-auto flex size-16 items-center justify-center rounded-full border', closedOrder ? 'border-border-strong bg-surface-muted text-ink-muted' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}
         >
-          <CheckCircle2 className="size-9" strokeWidth={1.75} />
+          <ConfirmationIcon className="size-10" strokeWidth={1.75} aria-hidden="true" />
         </motion.div>
 
         <div className="space-y-2">
-          <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
-            {t('order.confirmation.title')}
+          <h1 className="font-heading text-section font-bold tracking-tight text-ink">
+            {t(closedOrder ? `order.status.${order.status}` : 'order.confirmation.title')}
           </h1>
-          <p className="font-mono text-h4 font-semibold text-ink tabular-nums">
+          <p className="text-small text-ink-muted">{t('purchase.orderNumber')}</p>
+          <p className="break-all font-mono text-h4 font-semibold text-ink tabular-nums">
             {order.id}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div aria-live="polite" className="flex flex-wrap items-center justify-center gap-2">
           <StatusBadge status={order.status} dot />
           <StatusPill tone={getPaymentStatusTone(order.paymentStatus)}>
             {getLocalized(paymentStatusCfg.label, lang)}
           </StatusPill>
         </div>
 
-        {promisedLabel && (
+        <p className="text-small text-ink-muted">
+          {t(!closedOrder && (order.paymentStatus ?? 'unpaid') === 'unpaid' ? 'purchase.createdNotPaid' : 'purchase.storedStatus')}
+        </p>
+        {paymentMethodObj?.isOnline && <p className="rounded-control border border-border-subtle bg-surface-muted p-3 text-left text-caption text-ink-muted">{t('purchase.demoDescription')}</p>}
+
+        {promisedLabel && !closedOrder && (
           <div
             data-testid="order-promised-delivery"
             className="mx-auto inline-flex max-w-full flex-col items-center gap-1 rounded-control border border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-small font-semibold text-emerald-800"
           >
-            <span className="inline-flex items-center gap-2">
-              <Truck className="size-4 shrink-0" aria-hidden="true" />
+            <span data-testid="order-promised-inline" className="inline-flex items-center gap-2">
+              <Truck className="size-5 shrink-0" aria-hidden="true" />
               <span>
-                {t('delivery.order.promisedTitle')}: {promisedLabel}
+                {t(order.promisedAdjustedAt ? 'delivery.order.promisedAdjusted' : 'delivery.order.promisedTitle')}: {promisedLabel}
               </span>
             </span>
             <PromisedDates
@@ -236,10 +248,10 @@ export function OrderConfirmationPage() {
             </span>
             <Link
               to={`/account/orders/${order.id}`}
-              className="inline-flex items-center gap-1 font-semibold text-emerald-800 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
+              className="inline-flex min-h-11 items-center gap-2 font-semibold text-emerald-800 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
             >
               <span>{t('orderConfirmation.viewInAccount')}</span>
-              <ArrowRight className="size-3.5" />
+              <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
         )}
@@ -278,22 +290,6 @@ export function OrderConfirmationPage() {
                   {t('checkoutExtra.etaLabel')}: {getLocalized(order.shipping.eta, lang)}
                 </p>
               )}
-              {promisedLabel && (
-                <div
-                  data-testid="order-promised-inline"
-                  className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-small font-semibold text-emerald-800"
-                >
-                  <Truck className="size-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {t('delivery.order.promisedTitle')}: {promisedLabel}
-                  </span>
-                  <PromisedDates
-                    minDate={order.promisedMinDate}
-                    maxDate={order.promisedMaxDate}
-                    className="font-normal"
-                  />
-                </div>
-              )}
             </div>
           </div>
 
@@ -322,8 +318,9 @@ export function OrderConfirmationPage() {
 
         <div className="space-y-3 border-t border-border-subtle pt-6 text-left">
           <h2 className="font-heading text-h4 text-ink">
-            {t('cart.title')}
+            {t('purchase.summaryTitle')}
           </h2>
+          <p className="text-caption text-ink-muted">{t('cart.itemsCount', { count: order.items.reduce((count, item) => count + item.qty, 0) })}</p>
           <div className="divide-y divide-border-subtle">
             {order.items.map((item) => (
               <div
@@ -337,7 +334,7 @@ export function OrderConfirmationPage() {
                       {getLocalized(item.variantLabel, lang)}
                     </p>
                   )}
-                  <p className="text-caption text-ink-muted tabular-nums">x{item.qty} · <Money amount={item.price} /></p>
+                  <p className="text-caption text-ink-muted tabular-nums">{t('cart.qtyTimes', { count: item.qty })} · <Money amount={item.price} /></p>
                 </div>
                 <Money amount={item.price * item.qty} className="shrink-0 font-semibold text-ink tabular-nums" />
               </div>
@@ -361,7 +358,7 @@ export function OrderConfirmationPage() {
                 {order.shipping.cost === 0 ? t('checkout.summary.free') : <Money amount={order.shipping.cost} />}
               </span>
             </div>
-            <div className="flex items-baseline justify-between border-t border-border-subtle pt-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border-subtle pt-4">
               <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
               <span className="text-price-lg text-ink"><Money amount={order.total} /></span>
             </div>
@@ -388,40 +385,40 @@ export function OrderConfirmationPage() {
             type="button"
             variant="secondary"
             onClick={() => window.print()}
-            className="w-full sm:w-auto"
+            className="h-auto min-h-11 w-full whitespace-normal py-3 sm:w-auto [&_svg]:size-5"
           >
-            <Printer className="size-4" strokeWidth={1.75} />
+            <Printer className="size-5" strokeWidth={1.75} aria-hidden="true" />
             <span>{t('admin.orders.detail.print')}</span>
           </Button>
           <Button
             variant="secondary"
             nativeButton={false}
-            className="w-full sm:w-auto"
+            className="h-auto min-h-11 w-full whitespace-normal py-3 sm:w-auto [&_svg]:size-5"
             render={
               <Link
                 to={`/invoice/${order.id}?phone=${encodeURIComponent(order.customer.phone)}`}
               />
             }
           >
-            <FileText className="size-4" strokeWidth={1.75} />
+            <FileText className="size-5" strokeWidth={1.75} aria-hidden="true" />
             <span>{t('checkoutExtra.invoicePrint')}</span>
           </Button>
           <Button
             variant="secondary"
             nativeButton={false}
-            className="w-full sm:w-auto"
+            className="h-auto min-h-11 w-full whitespace-normal py-3 sm:w-auto [&_svg]:size-5"
             render={
               <Link
                 to={`/track-order?orderId=${order.id}&phone=${encodeURIComponent(order.customer.phone)}`}
               />
             }
           >
-            <Search className="size-4" strokeWidth={1.75} />
+            <Search className="size-5" strokeWidth={1.75} aria-hidden="true" />
             <span>{t('order.confirmation.track')}</span>
           </Button>
-          <Button nativeButton={false} className="w-full sm:w-auto" render={<Link to="/" />}>
-            <span>{t('common.backHome')}</span>
-            <ArrowRight className="size-4" strokeWidth={1.75} />
+          <Button nativeButton={false} className="h-auto min-h-12 w-full whitespace-normal py-3 sm:w-auto [&_svg]:size-6" render={<Link to="/catalog" />}>
+            <span>{t('cart.continue')}</span>
+            <ArrowRight className="size-6" strokeWidth={1.75} aria-hidden="true" />
           </Button>
         </div>
       </div>

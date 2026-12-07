@@ -89,7 +89,7 @@ export function ComparePage() {
   }, [orderedProducts, lang, onlyDifferences]);
 
   return (
-    <div className="min-w-0 space-y-5 md:pr-14 2xl:pr-0">
+    <div className="min-w-0 space-y-5">
       <Breadcrumbs
         className="mb-4"
         items={[

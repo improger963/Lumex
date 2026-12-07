@@ -89,6 +89,7 @@ export function Footer() {
   return (
     <footer className="no-print relative mt-8 overflow-hidden rounded-t-hero bg-obsidian-900 text-white">
       <div
+        style={{ paddingBottom: 'max(6rem, calc(var(--lumex-floating-bottom, 0px) + var(--lumex-support-height, 0px) + 68px))' }}
         className={cn(
           'lumex-container pt-12 pb-24 sm:pt-14 md:pb-16 lg:pt-16',
           hasStickyBar &&

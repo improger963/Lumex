@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,10 +23,6 @@ import type { Locale, MessengerChannelId } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { LiveChatWidget } from './LiveChatWidget';
 
-type FloatingContactWidgetProps = {
-  cookieBannerEl: HTMLElement | null;
-};
-
 function ChannelMiniIcon({ id }: { id: MessengerChannelId }) {
   if (id === 'telegram') {
     return <Send className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />;
@@ -37,9 +33,7 @@ function ChannelMiniIcon({ id }: { id: MessengerChannelId }) {
   return <MessageCircle className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />;
 }
 
-export function FloatingContactWidget({
-  cookieBannerEl,
-}: FloatingContactWidgetProps) {
+export function FloatingContactWidget() {
   const { t } = useTranslation();
   const location = useLocation();
   const lang = useUiStore((s) => s.lang) as Locale;
@@ -53,8 +47,6 @@ export function FloatingContactWidget({
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const [bottomPx, setBottomPx] = useState(80);
-  const [launcherHeight, setLauncherHeight] = useState(44);
   const dockRef = useRef<HTMLDivElement | null>(null);
 
   const channels = getActiveMessengerChannels(settings, contactContext, lang);
@@ -107,60 +99,6 @@ export function FloatingContactWidget({
     };
   }, []);
 
-  // Compute safe bottom offset clearing MobileBottomNav, sticky bars, BackToTopButton, and Cookie banner
-  useLayoutEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const recompute = () => {
-      const vw = window.innerWidth;
-      const path = location.pathname;
-      const hideBottomNav =
-        path.startsWith('/checkout') ||
-        path.startsWith('/payment-simulator') ||
-        path.startsWith('/invoice');
-      const hasStickyBar =
-        path.startsWith('/product/') ||
-        path === '/cart' ||
-        path === '/checkout';
-
-      let base = 76;
-      if (vw < 768) {
-        const navOffset = hideBottomNav || keyboardOpen ? 16 : 74;
-        const stickyOffset = hasStickyBar && !keyboardOpen ? 74 : 0;
-        base = navOffset + stickyOffset;
-      } else if (vw < 1024) {
-        base = hasStickyBar ? 82 : 76;
-      } else {
-        base = 76; // Clears BackToTopButton at bottom-5 (20..60px)
-      }
-
-      if (cookieBannerEl) {
-        const rect = cookieBannerEl.getBoundingClientRect();
-        const dockWidth = dockRef.current?.offsetWidth || 260;
-        if (rect.height > 0 && (rect.right > vw - dockWidth - 28 || vw < 1024)) {
-          const cookieClearance = Math.ceil(window.innerHeight - rect.top) + 12;
-          base = Math.max(base, cookieClearance);
-        }
-      }
-
-      setBottomPx(base);
-      setLauncherHeight(vw >= 768 && (channels.length > 0 || Boolean(rawPhone)) ? 96 : 44);
-    };
-
-    recompute();
-    window.addEventListener('resize', recompute);
-    let ro: ResizeObserver | undefined;
-    if (cookieBannerEl && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(recompute);
-      ro.observe(cookieBannerEl);
-    }
-
-    return () => {
-      window.removeEventListener('resize', recompute);
-      ro?.disconnect();
-    };
-  }, [location.pathname, keyboardOpen, cookieBannerEl, channels.length, rawPhone]);
-
   // The funnel steps and the invoice view either own the bottom-right corner
   // with a sticky primary CTA or are deliberately support-free, so the dock
   // never competes with the action the customer is about to take.
@@ -195,11 +133,14 @@ export function FloatingContactWidget({
 
   return (
     <>
-      {!(keyboardOpen && !chatOpen) && (
-        <div
+      <div
           ref={dockRef}
           data-testid="floating-contact-dock"
-          style={{ bottom: `calc(${bottomPx}px + env(safe-area-inset-bottom, 0px))` }}
+          data-fixed-layer="support"
+          style={{
+            bottom: 'max(var(--lumex-floating-bottom, 16px), calc(env(safe-area-inset-bottom, 0px) + 12px))',
+            display: keyboardOpen || chatOpen ? 'none' : undefined,
+          }}
           className="no-print fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2"
           onKeyDown={(event) => {
             if (event.key === 'Escape' && menuOpen) {
@@ -212,7 +153,7 @@ export function FloatingContactWidget({
             <div
               id="floating-contact-menu"
               data-testid="floating-contact-menu"
-              style={{ maxHeight: `calc(100dvh - ${bottomPx + launcherHeight + 112}px - env(safe-area-inset-bottom, 0px))` }}
+              style={{ maxHeight: 'max(44px, calc(100dvh - var(--lumex-floating-bottom, 16px) - 208px))' }}
               className="flex max-w-full flex-col items-end gap-2 overflow-y-auto overscroll-contain rounded-card p-1"
             >
               {channels.map((ch) => (
@@ -248,7 +189,7 @@ export function FloatingContactWidget({
             </div>
           )}
 
-          <div className="flex items-center gap-2 md:flex-col">
+          <div className="flex items-center gap-2 sm:flex-col">
             {(channels.length > 0 || Boolean(rawPhone)) && (
               <button
                 type="button"
@@ -302,12 +243,17 @@ export function FloatingContactWidget({
             </button>
           </div>
         </div>
-      )}
 
       <LiveChatWidget
         open={chatOpen}
-        onOpenChange={setChatOpen}
-        bottomOffsetPx={bottomPx + launcherHeight + 12}
+        onOpenChange={(open) => {
+          setChatOpen(open);
+          if (!open) {
+            setKeyboardOpen(false);
+            window.requestAnimationFrame(() => dockRef.current?.querySelector<HTMLButtonElement>('[data-testid="floating-chat-trigger"]')?.focus());
+          }
+        }}
+        bottomOffsetPx={16}
       />
     </>
   );

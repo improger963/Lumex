@@ -122,6 +122,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={t('accessibility.mobileNavigation')}
+      data-fixed-layer="navigation"
       className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 backdrop-blur-lg safe-bottom md:hidden"
     >
       <div className="mx-auto flex max-w-md items-stretch justify-around gap-1 px-2 py-1">

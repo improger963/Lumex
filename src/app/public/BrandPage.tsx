@@ -178,7 +178,7 @@ export function BrandPage() {
   }
 
   return (
-    <div className="space-y-4 md:pr-14 2xl:pr-0">
+    <div className="space-y-4">
       {brandsQuery.isLoading ? (
         <div className="space-y-3">
           <Skeleton className="h-4 w-48" />

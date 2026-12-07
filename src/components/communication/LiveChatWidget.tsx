@@ -70,6 +70,7 @@ export function LiveChatWidget({
   useTopic(conversation?.id ? `chat:${conversation.id}` : null, Boolean(conversation?.id));
 
   const listRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const lastTypingEmitRef = useRef(0);
   const typingExpireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
@@ -204,6 +205,11 @@ export function LiveChatWidget({
     }
   }, [messages.length, pendingMessages.length, open, scrollToBottom]);
 
+  useEffect(() => {
+    if (!open) return;
+    panelRef.current?.querySelector<HTMLButtonElement>('[data-testid="live-chat-close"]')?.focus({ preventScroll: true });
+  }, [open]);
+
   if (!open) {
     return null;
   }
@@ -297,17 +303,37 @@ export function LiveChatWidget({
 
   return (
     <section
+      ref={panelRef}
+      data-fixed-layer="chat"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onOpenChange(false);
+        }
+        if (event.key === 'Tab') {
+          const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]')].filter((element) => element.getClientRects().length > 0);
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first?.focus();
+          }
+        }
+      }}
       role="dialog"
       aria-label={t('comm.chat.panelTitle')}
       data-testid="live-chat-panel"
-      style={{ '--lumex-chat-bottom': `${bottomOffsetPx}px` } as React.CSSProperties}
+      style={{ '--lumex-chat-bottom': `max(var(--lumex-floating-bottom, ${bottomOffsetPx}px), env(safe-area-inset-bottom, 0px))` } as React.CSSProperties}
       className={cn(
-        'no-print fixed inset-0 z-[60] flex h-dvh flex-col bg-surface text-ink safe-bottom',
-        'md:inset-auto md:right-4 md:bottom-[var(--lumex-chat-bottom)] md:h-[min(560px,calc(100dvh-110px))] md:w-[380px] md:max-w-[calc(100vw-2rem)] md:rounded-hero md:border md:border-border-subtle md:shadow-3 md:pb-0',
+        'no-print fixed inset-0 z-[60] flex h-dvh flex-col bg-surface text-ink safe-top safe-bottom',
+        'md:inset-auto md:right-4 md:bottom-[var(--lumex-chat-bottom)] md:h-[min(560px,calc(100dvh-var(--lumex-chat-bottom)-16px))] md:w-[380px] md:max-w-[calc(100vw-2rem)] md:rounded-hero md:border md:border-border-subtle md:shadow-3 md:pb-0',
       )}
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-obsidian-900 px-4 py-3 text-white md:rounded-t-hero">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-surface-muted px-4 py-3 text-ink md:rounded-t-hero">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
             <MessagesSquare className="size-4" aria-hidden="true" />
@@ -336,9 +362,9 @@ export function LiveChatWidget({
           onClick={() => onOpenChange(false)}
           aria-label={t('comm.chat.close')}
           data-testid="live-chat-close"
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-obsidian-800 hover:text-white md:size-9"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors duration-200 hover:bg-emerald-50 hover:text-ink"
         >
-          <X className="size-5 md:size-4" aria-hidden="true" />
+          <X className="size-5" aria-hidden="true" />
         </button>
       </div>
 

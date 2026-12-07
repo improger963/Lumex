@@ -1270,7 +1270,7 @@ export function ProductPage() {
 
       {/* Sticky mobile bottom Add-to-Cart bar (stacks above MobileBottomNav on < md, sits at bottom on md) */}
       {!isOutOfStock && !keyboardOpen && (
-        <div className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom,0px))] z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-2 shadow-2 backdrop-blur-md md:bottom-0 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
+        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-2 shadow-2 backdrop-blur-md md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
           <div className="shrink-0">
             <Money amount={unitPrice} className="text-price font-extrabold text-ink" />
             {hasActiveDiscount && originalUnitPrice !== undefined && (

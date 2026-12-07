@@ -436,6 +436,33 @@
   }
 }
 
+@media (min-width: 640px) {
+  .lumex-container.lumex-support-page {
+    padding-right: max(clamp(16px, 2.5vw, 32px), calc(72px - max(0px, (100vw - var(--lumex-container)) / 2)));
+  }
+}
+
+.lumex-purchase-form input:not([type='radio']):not([type='checkbox']),
+.lumex-purchase-form select {
+  min-width: 0;
+  height: 48px;
+  font-size: 16px;
+}
+
+.lumex-purchase-form input,
+.lumex-purchase-form select {
+  scroll-margin-block: 6rem;
+}
+
+.lumex-purchase-form button {
+  min-height: 44px;
+}
+
+body:has([data-fixed-layer='chat']) .lumex-back-to-top {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .lumex-touch-reveal {
   opacity: 0;
   transition: opacity 150ms ease;
@@ -505,6 +532,7 @@ html [data-sonner-toaster] [data-sonner-toast] {
 
 @media print {
   [data-admin-chrome],
+  [data-fixed-layer],
   .no-print {
     display: none !important;
   }

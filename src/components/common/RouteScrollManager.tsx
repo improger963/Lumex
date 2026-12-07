@@ -165,15 +165,8 @@ export function RouteScrollManager() {
 
 function BackToTopButton() {
   const { t } = useTranslation();
-  const location = useLocation();
   const prefersReduced = useLumexReducedMotion();
   const [visible, setVisible] = useState(false);
-  // Mirrors the FloatingContactWidget offsets: the mobile dock clears the
-  // bottom nav (74px) and, on funnel routes, the sticky primary bar too (148px).
-  const hasStickyBar =
-    location.pathname.startsWith('/product/') ||
-    location.pathname === '/cart' ||
-    location.pathname === '/checkout';
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -216,14 +209,9 @@ function BackToTopButton() {
       title={t('accessibility.backToTop')}
       tabIndex={visible ? 0 : -1}
       aria-hidden={!visible}
+      style={{ bottom: 'calc(max(var(--lumex-floating-bottom, 16px), env(safe-area-inset-bottom, 0px)) + var(--lumex-support-height, 0px) + 12px)' }}
       className={cn(
-        // Stacks above the mobile bottom nav, the sticky CTA bar and the
-        // floating contact dock; from md up the nav is gone, so it returns to
-        // the corner.
-        'no-print fixed right-5 z-30 flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink shadow-2 backdrop-blur-md transition-all duration-200 hover:border-emerald-600 hover:bg-emerald-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 md:bottom-5',
-        hasStickyBar
-          ? 'bottom-[calc(12.75rem+env(safe-area-inset-bottom,0px))]'
-          : 'bottom-[calc(8.25rem+env(safe-area-inset-bottom,0px))]',
+        'lumex-back-to-top no-print fixed right-4 z-30 flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink shadow-2 backdrop-blur-md transition-[opacity,transform,background-color] duration-200 motion-reduce:transition-none hover:border-emerald-600 hover:bg-emerald-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
         visible
           ? 'translate-y-0 opacity-100 pointer-events-auto'
           : 'translate-y-3 opacity-0 pointer-events-none',

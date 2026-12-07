@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ShoppingBag, Trash2, Truck, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ShoppingCart, Trash2, Truck, X } from 'lucide-react';
 import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
@@ -27,6 +27,7 @@ import {
 } from '../ui/sheet';
 import { Skeleton } from '../ui/skeleton';
 import { EmptyState } from '../common/EmptyState';
+import { ErrorState } from '../common/ErrorState';
 import { LumexImage } from '../common/LumexImage';
 import { Money } from '../common/Money';
 import { QuantityStepper } from '../common/QuantityStepper';
@@ -56,22 +57,23 @@ const CartRow = memo(function CartRow({
 }: CartRowProps) {
   const { t } = useTranslation();
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const setCartOpen = useUiStore((s) => s.setCartOpen);
 
   if (!product || !product.active) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-card border border-status-danger/30 bg-status-danger/5 p-4 text-small">
         <div className="space-y-1">
           <p className="font-medium text-ink">{t('cartExtra.issueUnavailable')}</p>
-          <p className="font-mono text-caption text-ink-muted">ID: {item.productId}</p>
+          <p className="break-all font-mono text-caption text-ink-muted">{item.productId}</p>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="xs"
           onClick={() => onRemove(item.productId, item.variantId)}
-          className="text-status-danger hover:bg-status-danger/10 hover:text-status-danger"
+          className="size-11 shrink-0 p-0 text-status-danger hover:bg-status-danger/10 hover:text-status-danger [&_svg]:size-5"
         >
-          <Trash2 className="size-4" />
+          <Trash2 className="size-4" aria-hidden="true" />
           <span className="sr-only">{t('cart.remove')}</span>
         </Button>
       </div>
@@ -88,8 +90,8 @@ const CartRow = memo(function CartRow({
   const lineTotal = unitPrice * item.qty;
 
   return (
-    <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors">
-      <div className="flex items-center gap-3">
+    <div className="space-y-3 border-b border-border-subtle pb-4 last:border-0">
+      <div className="flex items-start gap-3">
         <div className="size-16 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
           <LumexImage
             src={product.images[0] || ''}
@@ -103,19 +105,22 @@ const CartRow = memo(function CartRow({
         <div className="min-w-0 flex-1 space-y-2">
           <Link
             to={`/product/${product.slug}`}
-            className="line-clamp-2 text-small font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
+            onClick={() => setCartOpen(false)}
+            title={name}
+            className="line-clamp-2 break-words text-small font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
           >
             {name}
           </Link>
           {variant && (
-            <p className="text-caption text-ink-muted">
+            <p className="break-words text-caption text-ink-muted">
               {getLocalized(variant.label, lang)}
             </p>
           )}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Money amount={unitPrice} className="text-small font-medium text-ink-muted" />
             <QuantityStepper
               size="sm"
+              className="h-12 gap-0 rounded-control p-0 sm:h-12 [&_button]:size-11 [&_button]:rounded-control [&_svg]:size-4"
               value={item.qty}
               min={0}
               max={maxStock}
@@ -126,7 +131,7 @@ const CartRow = memo(function CartRow({
               groupLabel={t('product.qty')}
             />
           </div>
-          <div className="flex items-center justify-between pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="text-small font-bold text-ink">
               <Money amount={lineTotal} />
             </span>
@@ -134,7 +139,7 @@ const CartRow = memo(function CartRow({
             {confirmingRemove ? (
               <div className="flex flex-wrap items-center gap-1">
                 <span className="text-caption font-medium text-status-danger">
-                  {t('cart.removeConfirm')}?
+                  {t('cart.removeConfirm')}
                 </span>
                 <Button
                   type="button"
@@ -158,11 +163,11 @@ const CartRow = memo(function CartRow({
                 type="button"
                 variant="ghost"
                 size="xs"
-                aria-label={t('cart.remove')}
-                className="h-9 rounded-full text-ink-muted hover:text-status-danger sm:h-7 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                aria-label={`${t('cart.remove')}: ${name}`}
+                className="size-11 rounded-control p-0 text-ink-muted hover:text-status-danger [&_svg]:size-5"
                 onClick={() => setConfirmingRemove(true)}
               >
-                <Trash2 className="size-4 sm:size-3.5" />
+                <Trash2 className="size-5" aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -175,7 +180,7 @@ const CartRow = memo(function CartRow({
           className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-status-warning/35 bg-status-warning/10 px-3 py-2 text-caption text-ink"
         >
           <span className="flex items-center gap-2">
-            <AlertTriangle className="size-3.5 shrink-0 text-status-warning" />
+            <AlertTriangle className="size-4 shrink-0 text-lumex-warning-text" aria-hidden="true" />
             {issue.type === 'out_of_stock' && t('cartExtra.issueOutOfStock')}
             {issue.type === 'qty_reduced' &&
               t('cartExtra.issueQtyReduced', { available: issue.availableStock })}
@@ -191,7 +196,7 @@ const CartRow = memo(function CartRow({
               variant="ghost"
               size="xs"
               onClick={() => onRemove(item.productId, item.variantId)}
-              className="h-6 px-2 text-status-danger"
+              className="min-h-11 px-2 text-status-danger"
             >
               {t('cart.remove')}
             </Button>
@@ -204,7 +209,7 @@ const CartRow = memo(function CartRow({
               onClick={() =>
                 onSetQty(item.productId, issue.availableStock, item.variantId)
               }
-              className="h-6 px-2"
+              className="min-h-11 px-2"
             >
               {t('common.apply')} ({issue.availableStock})
             </Button>
@@ -221,7 +226,7 @@ const CartRow = memo(function CartRow({
                   issue.currentPrice!,
                 )
               }
-              className="h-6 px-2"
+              className="min-h-11 px-2"
             >
               {t('cartExtra.dismissNotice')}
             </Button>
@@ -310,13 +315,13 @@ export function CartDrawer() {
 
   return (
     <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-      <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
-        <SheetHeader className="flex flex-row items-center justify-between border-b border-border-subtle px-5 py-4">
+      <SheetContent side="right" showCloseButton={false} className="flex flex-col gap-0 overflow-hidden p-0 duration-200 motion-reduce:transition-none data-[side=right]:w-full data-[side=right]:rounded-none data-[side=right]:sm:max-w-[440px] data-[side=right]:sm:rounded-l-hero [&_button]:min-h-11">
+        <SheetHeader className="flex shrink-0 flex-row items-center justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-5">
           <SheetTitle className="flex items-center gap-2 font-heading text-h4 text-ink">
-            <ShoppingBag className="size-5 text-emerald-800" />
+            <ShoppingCart className="size-5 shrink-0 text-emerald-800" aria-hidden="true" />
             <span>{t('cart.title')}</span>
-            <span className="rounded-full bg-emerald-600 px-2 py-1 text-micro font-bold text-white tabular-nums">
-              {items.length}
+            <span aria-live="polite" className="rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold text-white tabular-nums">
+              {items.reduce((count, item) => count + item.qty, 0)}
             </span>
           </SheetTitle>
           <Button
@@ -325,16 +330,16 @@ export function CartDrawer() {
             size="icon"
             onClick={() => setCartOpen(false)}
             aria-label={t('common.close')}
-            className="size-11 rounded-full sm:size-9"
+            className="size-11 rounded-control sm:size-11 [&_svg]:size-5"
           >
-            <X className="size-5" />
+            <X className="size-5" aria-hidden="true" />
           </Button>
         </SheetHeader>
 
         {items.length > 0 && freeShipping.threshold > 0 && (
-          <div className="space-y-2 border-b border-border-subtle bg-surface-muted/70 px-5 py-3">
+          <div className="shrink-0 space-y-2 border-b border-border-subtle bg-surface-muted/70 px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2 text-caption font-medium text-ink">
-              <Truck className="size-3.5 shrink-0 text-emerald-800" />
+              <Truck className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
               <span>
                 {freeShipping.qualified
                   ? t('cartExtra.freeShippingUnlocked')
@@ -345,17 +350,19 @@ export function CartDrawer() {
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-border-subtle">
               <div
-                className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                className="h-full rounded-full bg-emerald-600 transition-[width] duration-200 motion-reduce:transition-none"
                 style={{ width: `${freeShipping.percent}%` }}
               />
             </div>
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto overscroll-contain p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {items.length === 0 ? (
-            <div className="flex h-full items-center justify-center py-8">
+            <div className="py-3">
               <EmptyState
+                compact
+                icon={<ShoppingCart className="size-10" strokeWidth={1.75} aria-hidden="true" />}
                 title={t('cart.empty')}
                 description={t('cart.emptySubtitle')}
                 action={
@@ -371,6 +378,8 @@ export function CartDrawer() {
                 }
               />
             </div>
+          ) : productsQuery.isError ? (
+            <ErrorState onRetry={() => void productsQuery.refetch()} />
           ) : productsQuery.isLoading && allProducts.length === 0 ? (
             <div className="space-y-3">
               {items.map((item) => (
@@ -407,7 +416,7 @@ export function CartDrawer() {
         </div>
 
         {items.length > 0 && (
-          <div className="safe-bottom-bar space-y-4 border-t border-border-subtle bg-surface-muted/60 p-4 sm:p-5">
+          <div className="safe-bottom-bar max-h-[50dvh] shrink-0 space-y-3 overflow-y-auto overscroll-contain border-t border-border-subtle bg-surface px-4 pt-4 sm:px-5">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-small text-ink-muted">
@@ -415,14 +424,13 @@ export function CartDrawer() {
                 </span>
                 <span
                   aria-live="polite"
-                  className="text-h4 text-ink"
+                  className="text-small font-semibold text-ink"
                 >
                   <Money amount={subtotal} />
                 </span>
               </div>
               {coupon && discount > 0 && (
-                <>
-                  <div className="flex items-center justify-between text-small text-emerald-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-small text-emerald-800">
                     <span>
                       {t('checkout.summary.discount')} ({coupon.code})
                     </span>
@@ -430,7 +438,8 @@ export function CartDrawer() {
                       - <Money amount={discount} />
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-border-subtle pt-2">
+              )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2">
                     <span className="text-small font-semibold text-ink">
                       {t('checkout.summary.total')}
                     </span>
@@ -441,8 +450,6 @@ export function CartDrawer() {
                       <Money amount={total} />
                     </span>
                   </div>
-                </>
-              )}
               <p className="text-caption text-ink-muted">
                 {t('cartExtra.vatIncludedNotice', {
                   rate: vatRate,
@@ -458,13 +465,14 @@ export function CartDrawer() {
               <Button
                 type="button"
                 size="lg"
-                disabled={validItems.length === 0 || hasBlockingIssues}
+                disabled={productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues}
                 onClick={handleCheckout}
-                className="w-full"
+                className="h-auto min-h-12 w-full whitespace-normal py-3 [&_svg]:size-6"
               >
                 {t('cart.checkout')}
+                <ArrowRight className="size-6" aria-hidden="true" />
               </Button>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 [&_button]:h-auto [&_button]:whitespace-normal [&_button]:px-2 [&_button]:py-2">
                 <Button
                   type="button"
                   variant="secondary"

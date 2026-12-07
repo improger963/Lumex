@@ -31,10 +31,10 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
       )}
       {children}
       {hint && !error && (
-        <p className="text-caption text-ink-muted">{hint}</p>
+        <p id={htmlFor ? `${htmlFor}-hint` : undefined} className="text-caption text-ink-muted">{hint}</p>
       )}
       {error && (
-        <p className="text-small text-status-danger" role="alert">
+        <p id={htmlFor ? `${htmlFor}-error` : undefined} className="text-small text-status-danger" role="alert">
           {error}
         </p>
       )}

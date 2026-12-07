@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Search, Truck } from 'lucide-react';
+import { FileText, Search, Truck } from 'lucide-react';
 import { useTrackOrder } from '../../hooks/useOrders';
 import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
-import { PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
+import { PAYMENT_METHODS, PAYMENT_STATUSES, SHIPPING_METHODS } from '../../lib/constants';
 import { phoneSchema } from '../../lib/validation';
 import { cn, formatDateTime, formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
@@ -17,6 +17,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { Money } from '../../components/common/Money';
 import { MessengerLinks } from '../../components/communication/MessengerLinks';
 import { OrderTimeline } from '../../components/order/OrderTimeline';
 
@@ -145,7 +146,7 @@ export function TrackOrderPage() {
     : undefined;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 py-6">
+    <div className="lumex-purchase-form mx-auto min-w-0 max-w-3xl space-y-5 py-4">
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -154,10 +155,10 @@ export function TrackOrderPage() {
       />
 
       <div className="space-y-2 border-b border-border-subtle pb-5">
-        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
+        <h1 className="font-heading text-section font-bold tracking-tight text-ink">
           {t('order.track.title')}
         </h1>
-        <p className="text-lead text-ink-muted">
+        <p className="text-body text-ink-muted">
           {t('order.track.subtitle')}
         </p>
       </div>
@@ -169,7 +170,10 @@ export function TrackOrderPage() {
               id="track-id"
               value={orderIdInput}
               onChange={(e) => setOrderIdInput(e.target.value)}
-              placeholder="ORD-10001"
+              placeholder={t('purchase.orderPlaceholder')}
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby={error ? 'track-error' : undefined}
               required
               className="font-mono uppercase"
             />
@@ -177,17 +181,24 @@ export function TrackOrderPage() {
           <FieldWrapper label={t('checkout.fields.phone')} htmlFor="track-phone">
             <Input
               id="track-phone"
+              type="tel"
               inputMode="tel"
+              autoComplete="tel"
+              aria-invalid={Boolean(validationError)}
+              aria-describedby={error ? 'track-error' : undefined}
               value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-              placeholder="+374..."
+              onChange={(e) => {
+                setPhoneInput(e.target.value);
+                setValidationError(null);
+              }}
+              placeholder={t('purchase.phonePlaceholder')}
               required
             />
           </FieldWrapper>
         </div>
 
         {error && (
-          <div className="rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
+          <div id="track-error" role="alert" className="rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
             {error}
           </div>
         )}
@@ -195,9 +206,9 @@ export function TrackOrderPage() {
         <Button
           type="submit"
           loading={loading}
-          className="w-full font-semibold"
+          className="h-auto min-h-12 w-full whitespace-normal py-3 font-semibold [&_svg]:size-6"
         >
-          <Search className="size-4" strokeWidth={1.75} />
+          <Search className="size-6" strokeWidth={1.75} aria-hidden="true" />
           <span>{t('order.track.submit')}</span>
         </Button>
       </form>
@@ -205,13 +216,14 @@ export function TrackOrderPage() {
       {order && (
         <div
           className={cn(
-            'space-y-8 rounded-hero border bg-surface p-4 shadow-2 transition-colors duration-500 motion-reduce:transition-none sm:p-8',
+            'min-w-0 space-y-6 rounded-card border bg-surface p-4 shadow-1 transition-colors duration-200 motion-reduce:transition-none sm:p-6',
             liveUpdated ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-border-subtle',
           )}
         >
           <div className="flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-center">
             <div>
-              <p className="font-mono text-h4 font-bold text-ink tabular-nums">{order.id}</p>
+              <p className="text-caption text-ink-muted">{t('purchase.orderNumber')}</p>
+              <h2 className="break-all font-mono text-h4 font-bold text-ink tabular-nums">{order.id}</h2>
               <p className="text-caption text-ink-muted tabular-nums">
                 {formatDateTime(order.createdAt, lang)}
               </p>
@@ -231,7 +243,7 @@ export function TrackOrderPage() {
             </div>
           </div>
 
-          {promisedLabel && (
+          {promisedLabel && order.status !== 'cancelled' && order.status !== 'returned' && (
             <div
               data-testid="track-order-promised-delivery"
               className={cn(
@@ -272,7 +284,9 @@ export function TrackOrderPage() {
               <p className="text-ink-muted">
                 {order.customer.name} ({formatPhone(order.customer.phone)})
               </p>
-              <p className="text-ink-muted">{order.shipping.city}, {order.shipping.address}</p>
+              <p className="break-words text-ink-muted">{order.shipping.city}, {order.shipping.address}</p>
+              <p className="text-ink-muted">{getLocalized(SHIPPING_METHODS.find((method) => method.id === order.shipping.method)?.label ?? order.shipping.method, lang)}</p>
+              {order.shipping.notes && <p className="break-words text-caption text-ink-muted">{order.shipping.notes}</p>}
             </div>
             <div className="space-y-2">
               <p className="font-semibold text-ink">{t('checkout.paymentMethodLabel')}</p>
@@ -281,6 +295,7 @@ export function TrackOrderPage() {
                   ? getLocalized(paymentMethodMeta.label, lang)
                   : order.payment}
               </p>
+              {paymentMethodMeta?.isOnline && <p className="text-caption text-ink-muted">{t('purchase.demoLabel')}</p>}
               {paymentStatusMeta && (
                 <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
                   <span>{t('checkoutExtra.paymentStatusLabel')}:</span>
@@ -291,6 +306,36 @@ export function TrackOrderPage() {
               )}
             </div>
           </div>
+
+          <section className="space-y-3 border-t border-border-subtle pt-5" aria-labelledby="track-summary-title">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 id="track-summary-title" className="font-heading text-h4 text-ink">{t('purchase.summaryTitle')}</h3>
+              <span className="text-caption text-ink-muted">{t('cart.itemsCount', { count: order.items.reduce((count, item) => count + item.qty, 0) })}</span>
+            </div>
+            <ul className="divide-y divide-border-subtle">
+              {order.items.map((item) => (
+                <li key={`${item.productId}::${item.variantId ?? ''}`} className="flex items-start justify-between gap-3 py-3 text-small">
+                  <div className="min-w-0 space-y-1">
+                    <p className="break-words font-medium text-ink">{getLocalized(item.name, lang)}</p>
+                    {item.variantLabel && <p className="text-caption text-ink-muted">{getLocalized(item.variantLabel, lang)}</p>}
+                    <p className="text-caption text-ink-muted">{t('cart.qtyTimes', { count: item.qty })} · <Money amount={item.price} /></p>
+                  </div>
+                  <Money amount={item.price * item.qty} className="shrink-0 font-semibold text-ink" />
+                </li>
+              ))}
+            </ul>
+            <dl className="space-y-2 border-t border-border-subtle pt-4 text-small">
+              <div className="flex flex-wrap justify-between gap-2"><dt className="text-ink-muted">{t('checkout.summary.subtotal')}</dt><dd><Money amount={order.subtotal} /></dd></div>
+              {order.discount > 0 && <div className="flex flex-wrap justify-between gap-2 text-emerald-800"><dt>{t('checkout.summary.discount')}</dt><dd>−<Money amount={order.discount} /></dd></div>}
+              <div className="flex flex-wrap justify-between gap-2"><dt className="text-ink-muted">{t('checkout.summary.shipping')}</dt><dd>{order.shipping.cost === 0 ? t('checkout.summary.free') : <Money amount={order.shipping.cost} />}</dd></div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border-subtle pt-3"><dt className="font-semibold">{t('checkout.summary.total')}</dt><dd><Money amount={order.total} className="text-price-lg" /></dd></div>
+              {order.vatAmount !== undefined && order.vatRate !== undefined && <div className="flex flex-wrap justify-between gap-2 text-caption text-ink-muted"><dt>{t('checkoutExtra.invoiceVatNote', { rate: order.vatRate })}</dt><dd><Money amount={order.vatAmount} /></dd></div>}
+            </dl>
+            <Button variant="secondary" nativeButton={false} render={<Link to={`/invoice/${order.id}?phone=${encodeURIComponent(activePhone)}`} />} className="h-auto min-h-11 whitespace-normal py-3 [&_svg]:size-5">
+              <FileText className="size-5" aria-hidden="true" />
+              {t('checkoutExtra.invoicePrint')}
+            </Button>
+          </section>
 
           <div className="border-t border-border-subtle pt-5">
             <MessengerLinks

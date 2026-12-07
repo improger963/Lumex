@@ -177,7 +177,7 @@ export function SearchPage() {
       fallbackSuggestions.brands.length > 0);
 
   return (
-    <div className="space-y-5 md:pr-14 2xl:pr-0">
+    <div className="space-y-5">
       <div className="space-y-3">
         <Breadcrumbs
           items={[

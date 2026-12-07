@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useForm, type FieldPath } from 'react-hook-form';
+import { useForm, type FieldPath, type SubmitErrorHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Check, ChevronDown, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Banknote, Check, ChevronDown, CreditCard, Info, Landmark, Store, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCartValidation } from '../../hooks/useCommerce';
 import { useCartStore } from '../../store/cartStore';
@@ -50,6 +50,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
 import { Stepper } from '../../components/common/Stepper';
@@ -89,6 +90,7 @@ export function CheckoutPage() {
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const orderCompletedRef = useRef(false);
+  const submissionRef = useRef(false);
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
 
   const cartSignature = items
@@ -108,7 +110,7 @@ export function CheckoutPage() {
 
     const onFocusIn = (e: FocusEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit'].includes(target.type)))) {
         setKeyboardOpen(true);
       }
     };
@@ -211,7 +213,7 @@ export function CheckoutPage() {
     }
   }, []);
 
-  const defaultCity = lang === 'ru' ? 'Ереван' : 'Երևան';
+  const defaultCity = t('purchase.defaultCity');
   const defaultShippingMethod =
     visibleShippingMethods[0]?.id ?? 'yerevan_courier';
   const defaultPaymentMethod =
@@ -223,6 +225,7 @@ export function CheckoutPage() {
     watch,
     getValues,
     setValue,
+    setFocus,
     trigger,
     formState: { errors },
   } = useForm<OrderFormValues>({
@@ -372,7 +375,7 @@ export function CheckoutPage() {
 
   // Each method gets its own honest window so the choice is comparable.
   const methodEstimates = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, { label: string; available: boolean }>();
     for (const m of visibleShippingMethods) {
       const estimate = estimateCartDelivery(
         deliveryLines,
@@ -382,7 +385,10 @@ export function CheckoutPage() {
         settings,
       );
       if (estimate) {
-        map.set(m.id, formatDeliveryLabel(estimate, deliveryTranslate, lang));
+        map.set(m.id, {
+          label: formatDeliveryLabel(estimate, deliveryTranslate, lang),
+          available: estimate.available,
+        });
       }
     }
     return map;
@@ -468,7 +474,7 @@ export function CheckoutPage() {
       fieldsToVerify = ['payment'];
     }
 
-    const isValid = await trigger(fieldsToVerify);
+    const isValid = await trigger(fieldsToVerify, { shouldFocus: true });
     if (isValid) {
       if (!completedSteps.includes(step)) {
         setCompletedSteps((prev) => [...prev, step]);
@@ -480,7 +486,7 @@ export function CheckoutPage() {
   };
 
   const onSubmit = async (values: OrderFormValues) => {
-    if (productsQuery.isLoading || validItems.length === 0 || hasBlockingIssues) {
+    if (submissionRef.current || orderCompletedRef.current || productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues) {
       return;
     }
 
@@ -500,6 +506,7 @@ export function CheckoutPage() {
       }
     }
 
+    submissionRef.current = true;
     setSubmitting(true);
     setServerError(null);
 
@@ -609,7 +616,31 @@ export function CheckoutPage() {
         toast.error(t('common.error'));
       }
     } finally {
+      submissionRef.current = false;
       setSubmitting(false);
+    }
+  };
+
+  const onInvalid: SubmitErrorHandler<OrderFormValues> = (fieldErrors) => {
+    let field: FieldPath<OrderFormValues> | undefined;
+    if (fieldErrors.customer) {
+      setActiveStep(1);
+      field = fieldErrors.customer.name ? 'customer.name' : fieldErrors.customer.phone ? 'customer.phone' : 'customer.email';
+    } else if (fieldErrors.shipping) {
+      setActiveStep(2);
+      const shippingFields = ['region', 'city', 'street', 'building', 'apartment', 'address', 'notes', 'method'] as const;
+      const name = shippingFields.find((key) => fieldErrors.shipping?.[key]);
+      if (name) field = `shipping.${name}`;
+    } else if (fieldErrors.payment) {
+      setActiveStep(3);
+      field = 'payment';
+    } else if (fieldErrors.note) {
+      setActiveStep(2);
+      field = 'note';
+    }
+    if (field) {
+      const target = field;
+      window.requestAnimationFrame(() => setFocus(target));
     }
   };
 
@@ -633,28 +664,28 @@ export function CheckoutPage() {
           return (
             <div
               key={`${item.productId}::${item.variantId ?? ''}`}
-              className="flex items-center gap-3 pt-3 first:pt-0"
+              className="flex flex-wrap items-start gap-3 pt-3 first:pt-0"
             >
-              <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
+              <div className="size-14 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted p-1">
                 <LumexImage
                   src={p.images[0] || ''}
                   alt={name}
                   fit="contain"
-                  sizes="48px"
+                  sizes="56px"
                   className="size-full"
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-1 text-small font-medium text-ink">
+                <p title={name} className="line-clamp-2 break-words text-small font-medium text-ink">
                   {name}
                 </p>
                 {variant && (
-                  <p className="truncate text-caption text-ink-muted">
+                  <p className="break-words text-caption text-ink-muted">
                     {getLocalized(variant.label, lang)}
                   </p>
                 )}
                 <p className="text-caption text-ink-muted tabular-nums">
-                  x{item.qty}
+                  {t('cart.qtyTimes', { count: item.qty })}
                 </p>
                 {lineLabels.get(`${item.productId}::${item.variantId ?? ''}`) && (
                   <p className="text-caption text-ink-muted">
@@ -668,7 +699,7 @@ export function CheckoutPage() {
               </div>
               <Money
                 amount={unitPrice * item.qty}
-                className="text-small font-bold text-ink"
+                className="ml-auto shrink-0 text-small font-bold text-ink"
               />
             </div>
           );
@@ -708,13 +739,13 @@ export function CheckoutPage() {
         {cartPromiseLabel && (
           <div
             data-testid="checkout-delivery-estimate"
-            className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted px-3 py-2"
+            className="space-y-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-3"
           >
             <span className="inline-flex min-w-0 items-center gap-2 text-ink-muted">
               <Truck className="size-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{t('delivery.checkout.deliveryEstimate')}</span>
+              <span>{t('delivery.checkout.deliveryEstimate')}</span>
             </span>
-            <span className="shrink-0 text-right">
+            <span className="block">
               <span className="block font-semibold text-ink">{cartPromiseLabel}</span>
               <PromisedDates
                 minDate={cartPromise?.minDate}
@@ -754,7 +785,7 @@ export function CheckoutPage() {
           </div>
         )}
 
-        <div className="flex items-baseline justify-between border-t border-border-subtle pt-4">
+        <div aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border-subtle pt-4">
           <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
           <span className="text-price-lg text-ink">
             <Money amount={total} />
@@ -772,7 +803,7 @@ export function CheckoutPage() {
   );
 
   return (
-    <div className="space-y-6 pb-24 lg:pb-0">
+    <div className="lumex-purchase-form min-w-0 space-y-6 pb-28 lg:pb-0">
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -781,9 +812,9 @@ export function CheckoutPage() {
         ]}
       />
 
-      <div className="flex flex-col gap-4 border-b border-border-subtle pb-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-baseline justify-between gap-3">
-          <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
+      <div className="flex flex-col gap-4 border-b border-border-subtle pb-5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="font-heading text-section font-bold tracking-tight text-ink">
             {t('checkout.title')}
           </h1>
           <span className="shrink-0 whitespace-nowrap text-caption font-semibold text-emerald-800 tabular-nums sm:hidden">
@@ -809,19 +840,20 @@ export function CheckoutPage() {
           type="button"
           onClick={() => setMobileSummaryOpen((prev) => !prev)}
           aria-expanded={mobileSummaryOpen}
+          aria-controls="checkout-mobile-summary"
           className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-muted/60"
         >
           <span className="flex items-center gap-2 text-small font-semibold text-ink">
-            <span>{t('checkout.summary.subtotal')}</span>
+            <span>{t('purchase.summaryTitle')}</span>
             <span className="rounded-full bg-surface-muted px-2 py-1 text-micro font-bold text-ink-muted tabular-nums">
-              {validItems.length}
+              {validItems.reduce((count, item) => count + item.qty, 0)}
             </span>
           </span>
           <span className="flex items-center gap-2">
             <Money amount={total} className="text-price font-extrabold text-ink" />
             <ChevronDown
               className={cn(
-                'size-4 text-ink-muted transition-transform duration-200',
+                'size-5 text-ink-muted transition-transform duration-200 motion-reduce:transition-none',
                 mobileSummaryOpen && 'rotate-180',
               )}
               aria-hidden="true"
@@ -829,7 +861,7 @@ export function CheckoutPage() {
           </span>
         </button>
         {mobileSummaryOpen && (
-          <div className="space-y-4 border-t border-border-subtle p-4">
+          <div id="checkout-mobile-summary" className="space-y-4 border-t border-border-subtle p-4">
             {summaryBody}
           </div>
         )}
@@ -841,7 +873,7 @@ export function CheckoutPage() {
           className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-status-warning/40 bg-status-warning/10 p-4 text-small text-ink"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 shrink-0 text-status-warning" />
+            <AlertTriangle className="size-5 shrink-0 text-lumex-warning-text" aria-hidden="true" />
             <span>{t('checkout.errors.outOfStock')}</span>
           </div>
           <Button
@@ -861,7 +893,7 @@ export function CheckoutPage() {
           className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-status-warning/40 bg-status-warning/10 p-4 text-small text-ink"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 shrink-0 text-status-warning" />
+            <AlertTriangle className="size-5 shrink-0 text-lumex-warning-text" aria-hidden="true" />
             <span>{t('checkoutExtra.liveNoticeUpdated')}</span>
           </div>
           <Button
@@ -875,8 +907,10 @@ export function CheckoutPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 lg:items-start">
-        <div className="space-y-4 lg:col-span-2">
+      {productsQuery.isError && <ErrorState onRetry={() => void productsQuery.refetch()} />}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8">
+        <div className="min-w-0 space-y-4">
           {serverError && (
             <div
               role="alert"
@@ -888,7 +922,11 @@ export function CheckoutPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            onSubmit={handleSubmit(onSubmit, onInvalid)}
+            aria-busy={submitting}
+            className="space-y-4"
+          >
             {/* Step 1: Contact */}
             <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
               <button
@@ -908,7 +946,7 @@ export function CheckoutPage() {
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
-                    {completedSteps.includes(1) ? <Check className="size-4" /> : '1'}
+                    {completedSteps.includes(1) ? <Check className="size-4" aria-hidden="true" /> : '1'}
                   </span>
                   <div className="min-w-0">
                     <span className="block">{t('checkout.steps.contact')}</span>
@@ -927,7 +965,7 @@ export function CheckoutPage() {
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
-                    <ChevronDown className="size-5 shrink-0 text-ink-muted" />
+                    <ChevronDown className="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
                   ))}
               </button>
 
@@ -940,7 +978,7 @@ export function CheckoutPage() {
                       </span>
                       <Link
                         to="/login?next=/checkout"
-                        className="font-semibold text-emerald-800 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
+                        className="inline-flex min-h-11 items-center font-semibold text-emerald-800 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
                       >
                         {t('checkout.changeAccount')}
                       </Link>
@@ -960,6 +998,7 @@ export function CheckoutPage() {
                       id="checkout-name"
                       autoComplete="name"
                       error={Boolean(errors.customer?.name)}
+                      aria-describedby={errors.customer?.name ? 'checkout-name-error' : undefined}
                       {...register('customer.name')}
                       placeholder={t('checkout.fields.name')}
                     />
@@ -980,8 +1019,9 @@ export function CheckoutPage() {
                       inputMode="tel"
                       autoComplete="tel"
                       error={Boolean(errors.customer?.phone)}
+                      aria-describedby={errors.customer?.phone ? 'checkout-phone-error' : undefined}
                       {...register('customer.phone')}
-                      placeholder="+374..."
+                      placeholder={t('purchase.phonePlaceholder')}
                     />
                   </FieldWrapper>
 
@@ -1000,14 +1040,15 @@ export function CheckoutPage() {
                       inputMode="email"
                       autoComplete="email"
                       error={Boolean(errors.customer?.email)}
+                      aria-describedby={errors.customer?.email ? 'checkout-email-error' : undefined}
                       {...register('customer.email')}
-                      placeholder="name@example.com"
+                      placeholder={t('purchase.emailPlaceholder')}
                     />
                   </FieldWrapper>
 
                   {!user && (
                     <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-4">
-                      <label className="flex cursor-pointer items-center gap-3 text-small font-medium text-ink">
+                      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-small font-medium text-ink">
                         <input
                           type="checkbox"
                           checked={createAccount}
@@ -1036,7 +1077,8 @@ export function CheckoutPage() {
                                 setAccountPasswordError(null);
                               }
                             }}
-                            placeholder="••••••••"
+                            error={Boolean(accountPasswordError)}
+                            aria-describedby={accountPasswordError ? 'checkout-create-password-error' : undefined}
                           />
                         </FieldWrapper>
                       )}
@@ -1074,7 +1116,7 @@ export function CheckoutPage() {
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
-                    {completedSteps.includes(2) ? <Check className="size-4" /> : '2'}
+                    {completedSteps.includes(2) ? <Check className="size-4" aria-hidden="true" /> : '2'}
                   </span>
                   <div className="min-w-0">
                     <span className="block">{t('checkout.steps.shipping')}</span>
@@ -1102,23 +1144,26 @@ export function CheckoutPage() {
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
-                    <ChevronDown className="size-5 shrink-0 text-ink-muted" />
+                    <ChevronDown className="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
                   ))}
               </button>
 
               {activeStep === 2 && (
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
-                  <FieldWrapper label={t('checkout.fields.method')}>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      {visibleShippingMethods.map((m) => {
-                        const cfg = shippingMethodConfigs.find(
-                          (c) => c.id === m.id,
-                        );
+                  <fieldset className="min-w-0 space-y-3">
+                    <legend className="mb-3 font-heading text-h4 text-ink">{t('checkout.fields.method')}</legend>
+                    <div className="grid grid-cols-1 gap-3">
+                      {SHIPPING_METHODS.map((m) => {
+                        const estimate = methodEstimates.get(m.id);
+                        const unavailable = !visibleShippingMethods.some((method) => method.id === m.id) || estimate?.available === false;
+                        const { cost } = calculateShippingCost({ method: m.id, regionId: selectedRegionId, subtotal, settings });
+                        const MethodIcon = m.id === 'pickup' ? Store : Truck;
                         return (
                           <label
                             key={m.id}
                             className={cn(
-                              'flex cursor-pointer items-start gap-3 rounded-card border p-4 transition-colors',
+                              'flex items-start gap-3 rounded-control border p-4 transition-colors duration-200 motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                              unavailable ? 'cursor-not-allowed border-border-subtle bg-surface-muted text-ink-muted' : 'cursor-pointer',
                               selectedMethod === m.id
                                 ? 'border-emerald-600 bg-emerald-50/70'
                                 : 'border-border-subtle bg-surface hover:border-border-strong',
@@ -1127,26 +1172,32 @@ export function CheckoutPage() {
                             <input
                               type="radio"
                               value={m.id}
+                              disabled={unavailable || submitting}
+                              aria-invalid={Boolean(errors.shipping?.method)}
+                              aria-describedby={errors.shipping?.method ? 'checkout-method-error' : undefined}
                               {...register('shipping.method')}
-                              className="mt-1 accent-emerald-600"
+                              className="mt-1 size-4 shrink-0 accent-emerald-700"
                             />
-                            <div className="space-y-1">
-                              <span className="font-semibold text-ink">
+                            <div className="min-w-0 flex-1 space-y-2">
+                              <span className="flex items-start gap-2 text-small font-semibold text-ink">
+                                <MethodIcon className="size-5 shrink-0 text-emerald-700" strokeWidth={1.75} aria-hidden="true" />
                                 {getLocalized(m.label, lang)}
                               </span>
-                              <p className="text-caption text-ink-muted">
-                                {methodEstimates.get(m.id) ??
-                                  (cfg
-                                    ? `${t('checkoutExtra.etaLabel')}: ${getLocalized(cfg.eta, lang)}`
-                                    : getLocalized(m.description, lang))}
-                              </p>
+                              <p className="text-caption text-ink-muted">{unavailable ? t('purchase.unavailable') : estimate?.label}</p>
+                              {!unavailable && (
+                                <p className="text-small font-semibold text-ink">
+                                  {cost === 0 ? t('checkout.summary.free') : <Money amount={cost} />}
+                                </p>
+                              )}
                             </div>
                           </label>
                         );
                       })}
                     </div>
-                  </FieldWrapper>
+                    {errors.shipping?.method && <p id="checkout-method-error" role="alert" className="text-small text-status-danger">{t(errors.shipping.method.message || 'validation.required')}</p>}
+                  </fieldset>
 
+                  <h3 className="border-t border-border-subtle pt-4 font-heading text-h4 text-ink">{t('purchase.deliveryAddress')}</h3>
                   {user && savedAddresses.length > 0 && (
                     <FieldWrapper
                       label={t('checkout.pickAddress')}
@@ -1209,19 +1260,19 @@ export function CheckoutPage() {
                     <FieldWrapper
                       label={t('checkout.fields.region')}
                       htmlFor="checkout-region"
+                      error={errors.shipping?.region ? t(errors.shipping.region.message || 'validation.required') : undefined}
                     >
                       <select
                         id="checkout-region"
+                        autoComplete="address-level1"
+                        aria-invalid={Boolean(errors.shipping?.region)}
+                        aria-describedby={errors.shipping?.region ? 'checkout-region-error' : undefined}
                         {...register('shipping.region')}
                         className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
                       >
                         {regions.map((reg) => (
                           <option key={reg.id} value={reg.id}>
-                            {getLocalized(reg.name, lang)} ({formatAmd(reg.shippingCost)}
-                            {reg.freeAbove
-                              ? `, ${t('checkout.summary.free')} > ${formatAmd(reg.freeAbove)}`
-                              : ''}
-                            )
+                            {getLocalized(reg.name, lang)}
                           </option>
                         ))}
                       </select>
@@ -1230,9 +1281,13 @@ export function CheckoutPage() {
                     <FieldWrapper
                       label={t('checkout.fields.city')}
                       htmlFor="checkout-city"
+                      error={errors.shipping?.city ? t(errors.shipping.city.message || 'validation.required') : undefined}
                     >
                       <Input
                         id="checkout-city"
+                        autoComplete="address-level2"
+                        error={Boolean(errors.shipping?.city)}
+                        aria-describedby={errors.shipping?.city ? 'checkout-city-error' : undefined}
                         {...register('shipping.city')}
                         placeholder={t('checkout.fields.city')}
                       />
@@ -1245,9 +1300,13 @@ export function CheckoutPage() {
                         <FieldWrapper
                           label={t('checkoutExtra.streetLabel')}
                           htmlFor="checkout-street"
+                          error={errors.shipping?.street ? t(errors.shipping.street.message || 'validation.required') : undefined}
                         >
                           <Input
                             id="checkout-street"
+                            autoComplete="address-line1"
+                            error={Boolean(errors.shipping?.street)}
+                            aria-describedby={errors.shipping?.street ? 'checkout-street-error' : undefined}
                             {...register('shipping.street')}
                             placeholder={t('checkoutExtra.streetLabel')}
                           />
@@ -1255,9 +1314,13 @@ export function CheckoutPage() {
                         <FieldWrapper
                           label={t('checkoutExtra.buildingLabel')}
                           htmlFor="checkout-building"
+                          error={errors.shipping?.building ? t(errors.shipping.building.message || 'validation.required') : undefined}
                         >
                           <Input
                             id="checkout-building"
+                            autoComplete="address-line2"
+                            error={Boolean(errors.shipping?.building)}
+                            aria-describedby={errors.shipping?.building ? 'checkout-building-error' : undefined}
                             {...register('shipping.building')}
                             placeholder={t('checkoutExtra.buildingLabel')}
                           />
@@ -1265,9 +1328,13 @@ export function CheckoutPage() {
                         <FieldWrapper
                           label={t('checkoutExtra.apartmentLabel')}
                           htmlFor="checkout-apartment"
+                          error={errors.shipping?.apartment ? t(errors.shipping.apartment.message || 'validation.required') : undefined}
                         >
                           <Input
                             id="checkout-apartment"
+                            autoComplete="address-line3"
+                            error={Boolean(errors.shipping?.apartment)}
+                            aria-describedby={errors.shipping?.apartment ? 'checkout-apartment-error' : undefined}
                             {...register('shipping.apartment')}
                             placeholder={t('checkoutExtra.apartmentLabel')}
                           />
@@ -1287,6 +1354,7 @@ export function CheckoutPage() {
                           id="checkout-address"
                           autoComplete="street-address"
                           error={Boolean(errors.shipping?.address)}
+                          aria-describedby={errors.shipping?.address ? 'checkout-address-error' : undefined}
                           {...register('shipping.address')}
                           placeholder={t('checkout.fields.address')}
                         />
@@ -1295,11 +1363,14 @@ export function CheckoutPage() {
                       <FieldWrapper
                         label={t('checkoutExtra.deliveryNotesLabel')}
                         htmlFor="checkout-delivery-notes"
+                        error={errors.shipping?.notes ? t(errors.shipping.notes.message || 'validation.required') : undefined}
                       >
                         <Input
                           id="checkout-delivery-notes"
+                          error={Boolean(errors.shipping?.notes)}
+                          aria-describedby={errors.shipping?.notes ? 'checkout-delivery-notes-error' : undefined}
                           {...register('shipping.notes')}
-                          placeholder="..."
+                          autoComplete="off"
                         />
                       </FieldWrapper>
                     </div>
@@ -1315,8 +1386,9 @@ export function CheckoutPage() {
                   <FieldWrapper
                     label={t('checkout.fields.note')}
                     htmlFor="checkout-note"
+                    error={errors.note ? t(errors.note.message || 'validation.required') : undefined}
                   >
-                    <Input id="checkout-note" {...register('note')} placeholder="..." />
+                    <Input id="checkout-note" {...register('note')} error={Boolean(errors.note)} aria-describedby={errors.note ? 'checkout-note-error' : undefined} autoComplete="off" />
                   </FieldWrapper>
 
                   <div className="flex scroll-mb-28 justify-end pt-2">
@@ -1350,7 +1422,7 @@ export function CheckoutPage() {
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
-                    {completedSteps.includes(3) ? <Check className="size-4" /> : '3'}
+                    {completedSteps.includes(3) ? <Check className="size-4" aria-hidden="true" /> : '3'}
                   </span>
                   <div className="min-w-0">
                     <span className="block">{t('checkout.steps.payment')}</span>
@@ -1374,18 +1446,30 @@ export function CheckoutPage() {
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
-                    <ChevronDown className="size-5 shrink-0 text-ink-muted" />
+                    <ChevronDown className="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
                   ))}
               </button>
 
               {activeStep === 3 && (
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
-                  <div className="space-y-3">
-                    {visiblePaymentMethods.map((p) => (
+                  <div className="flex items-start gap-3 rounded-control border border-border-subtle bg-surface-muted p-4 text-small">
+                    <Info className="mt-0.5 size-5 shrink-0 text-emerald-700" aria-hidden="true" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-ink">{t('purchase.demoLabel')}</p>
+                      <p className="text-ink-muted">{t('purchase.demoDescription')}</p>
+                    </div>
+                  </div>
+                  <fieldset className="min-w-0 space-y-3">
+                    <legend className="sr-only">{t('checkout.paymentMethodLabel')}</legend>
+                    {PAYMENT_METHODS.map((p) => {
+                      const unavailable = !visiblePaymentMethods.some((method) => method.id === p.id);
+                      const PaymentIcon = p.id === 'cash_on_delivery' ? Banknote : p.id === 'bank_transfer' ? Landmark : CreditCard;
+                      return (
                       <label
                         key={p.id}
                         className={cn(
-                          'flex cursor-pointer items-start gap-3 rounded-card border p-4 transition-colors',
+                          'flex items-start gap-3 rounded-control border p-4 transition-colors duration-200 motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                          unavailable ? 'cursor-not-allowed bg-surface-muted text-ink-muted' : 'cursor-pointer',
                           watchedValues.payment === p.id
                             ? 'border-emerald-600 bg-emerald-50/70'
                             : 'border-border-subtle bg-surface hover:border-border-strong',
@@ -1394,15 +1478,19 @@ export function CheckoutPage() {
                         <input
                           type="radio"
                           value={p.id}
+                          disabled={unavailable || submitting}
+                          aria-invalid={Boolean(errors.payment)}
+                          aria-describedby={errors.payment ? 'checkout-payment-error' : undefined}
                           {...register('payment')}
-                          className="mt-1 accent-emerald-600"
+                          className="mt-1 size-4 shrink-0 accent-emerald-700"
                         />
-                        <div className="space-y-1">
-                          <span className="font-semibold text-ink">
+                        <div className="min-w-0 space-y-2">
+                          <span className="flex items-start gap-2 text-small font-semibold text-ink">
+                            <PaymentIcon className="size-5 shrink-0 text-emerald-700" strokeWidth={1.75} aria-hidden="true" />
                             {getLocalized(p.label, lang)}
                           </span>
                           <p className="text-caption text-ink-muted">
-                            {getLocalized(p.description, lang)}
+                            {unavailable ? t('purchase.unavailable') : p.isOnline ? t('purchase.demoLabel') : getLocalized(p.description, lang)}
                           </p>
                           {p.id === 'bank_transfer' &&
                             watchedValues.payment === 'bank_transfer' && (
@@ -1412,8 +1500,10 @@ export function CheckoutPage() {
                             )}
                         </div>
                       </label>
-                    ))}
-                  </div>
+                      );
+                    })}
+                    {errors.payment && <p id="checkout-payment-error" role="alert" className="text-small text-status-danger">{t(errors.payment.message || 'validation.required')}</p>}
+                  </fieldset>
 
                   <div className="flex justify-end pt-2">
                     <Button
@@ -1427,40 +1517,44 @@ export function CheckoutPage() {
               )}
             </div>
 
-            <div className="pt-4">
+            <div className="space-y-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
+              <h2 className="font-heading text-h4 text-ink">{t('purchase.reviewTitle')}</h2>
+              <p className="text-small text-ink-muted">{t('purchase.reviewHint')}</p>
               <Button
                 type="submit"
                 size="lg"
                 loading={submitting}
                 disabled={
                   completedSteps.length < 3 ||
-                  productsQuery.isLoading ||
+                  productsQuery.isFetching || productsQuery.isError ||
                   validItems.length === 0 ||
                   hasBlockingIssues
                 }
-                className="h-14 w-full text-body font-semibold"
+                className="h-auto min-h-12 w-full whitespace-normal py-3 text-small font-semibold [&_svg]:size-6"
               >
                 <span>
                   {t('checkout.submit')} (<Money amount={total} />)
                 </span>
+                <ArrowRight className="size-6 shrink-0" aria-hidden="true" />
               </Button>
             </div>
           </form>
         </div>
 
         {/* Right Summary Column (Desktop) */}
-        <div className="hidden space-y-6 rounded-card border border-border-subtle bg-surface p-6 shadow-1 lg:sticky lg:top-28 lg:block">
-          <h2 className="font-heading text-h4 font-bold text-ink">
-            {t('checkout.summary.subtotal')}
-          </h2>
+        <div className="hidden min-w-0 space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5 lg:sticky lg:top-24 lg:block">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-heading text-h4 font-bold text-ink">{t('purchase.summaryTitle')}</h2>
+            <span className="text-caption text-ink-muted">{t('cart.itemsCount', { count: validItems.reduce((count, item) => count + item.qty, 0) })}</span>
+          </div>
           {summaryBody}
         </div>
       </div>
 
       {/* Sticky mobile bottom Checkout CTA */}
       {!keyboardOpen && (
-        <div className="safe-bottom-bar fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 pt-3 shadow-2 backdrop-blur-md lg:hidden [@media(max-height:460px)]:hidden">
-          <div className="min-w-0">
+        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="safe-bottom-bar fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 pt-3 shadow-2 backdrop-blur-md lg:hidden [@media(max-height:460px)]:hidden">
+          <div className="shrink-0" aria-live="polite">
             <p className="text-caption text-ink-muted">
               {t('checkout.summary.total')}
             </p>
@@ -1471,7 +1565,7 @@ export function CheckoutPage() {
               type="button"
               size="md"
               onClick={() => void handleStepComplete(activeStep)}
-              className="shrink-0"
+              className="h-auto min-h-12 min-w-0 whitespace-normal py-3"
             >
               {t('common.next')}
             </Button>
@@ -1481,12 +1575,12 @@ export function CheckoutPage() {
               size="md"
               loading={submitting}
               disabled={
-                productsQuery.isLoading ||
+                productsQuery.isFetching || productsQuery.isError ||
                 validItems.length === 0 ||
                 hasBlockingIssues
               }
-              onClick={() => void handleSubmit(onSubmit)()}
-              className="shrink-0"
+              onClick={() => void handleSubmit(onSubmit, onInvalid)()}
+              className="h-auto min-h-12 min-w-0 whitespace-normal py-3"
             >
               {t('checkout.submit')}
             </Button>

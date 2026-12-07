@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { WifiOff } from 'lucide-react';
@@ -57,7 +57,73 @@ export function PublicLayout() {
     location.pathname === '/register' ||
     location.pathname === '/forgot-password';
 
+  const hasSupportDock =
+    !location.pathname.startsWith('/invoice') &&
+    !location.pathname.startsWith('/payment-simulator') &&
+    location.pathname !== '/cart' &&
+    location.pathname !== '/checkout';
+
   useCommunicationSync();
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    let frame = 0;
+    const observed = new Set<Element>();
+    const clearance = (element: Element | null) => {
+      if (!element) return 0;
+      const rect = element.getBoundingClientRect();
+      return rect.height > 0 ? Math.max(0, window.innerHeight - rect.top) : 0;
+    };
+    const setPixels = (name: string, value: number) => {
+      const next = `${Math.ceil(value)}px`;
+      if (root.style.getPropertyValue(name) !== next) root.style.setProperty(name, next);
+    };
+    const update = () => {
+      frame = 0;
+      const layers = document.querySelectorAll<HTMLElement>('[data-fixed-layer]');
+      const current = new Set<Element>(layers);
+      for (const element of observed) {
+        if (!current.has(element)) {
+          resizeObserver?.unobserve(element);
+          observed.delete(element);
+        }
+      }
+      for (const element of current) {
+        if (!observed.has(element)) {
+          resizeObserver?.observe(element);
+          observed.add(element);
+        }
+      }
+      const nav = document.querySelector('[data-fixed-layer="navigation"]');
+      setPixels('--lumex-nav-clearance', clearance(nav));
+      const purchase = document.querySelector('[data-fixed-layer="purchase"]');
+      const actionClearance = Math.max(clearance(nav), clearance(purchase));
+      setPixels('--lumex-action-clearance', actionClearance);
+      const cookie = document.querySelector('[data-fixed-layer="cookie"]');
+      setPixels('--lumex-floating-bottom', Math.max(actionClearance, clearance(cookie)) + 12);
+      const support = document.querySelector('[data-fixed-layer="support"]');
+      setPixels('--lumex-support-height', support?.getBoundingClientRect().height ?? 0);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+    const mutationObserver = new MutationObserver(schedule);
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', schedule);
+    window.visualViewport?.addEventListener('resize', schedule);
+    update();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      resizeObserver?.disconnect();
+      mutationObserver.disconnect();
+      window.removeEventListener('resize', schedule);
+      window.visualViewport?.removeEventListener('resize', schedule);
+      for (const name of ['--lumex-nav-clearance', '--lumex-action-clearance', '--lumex-floating-bottom', '--lumex-support-height']) {
+        root.style.removeProperty(name);
+      }
+    };
+  }, [location.pathname]);
 
   // Apply CMS SEO overrides and brand/media metadata for the current path.
   const { seo: seoDefaults } = useSeoDefaults();
@@ -155,9 +221,6 @@ export function PublicLayout() {
     if (typeof window === 'undefined') return true;
     return Boolean(window.localStorage.getItem(COOKIE_CONSENT_KEY));
   });
-  const [cookieBannerEl, setCookieBannerEl] = useState<HTMLDivElement | null>(
-    null,
-  );
 
   useEffect(() => {
     const goOnline = () => setIsOffline(false);
@@ -175,7 +238,6 @@ export function PublicLayout() {
       window.localStorage.setItem(COOKIE_CONSENT_KEY, 'accepted');
     }
     setCookieAccepted(true);
-    setCookieBannerEl(null);
   };
 
   const handleDeclineCookies = () => {
@@ -183,7 +245,6 @@ export function PublicLayout() {
       window.localStorage.setItem(COOKIE_CONSENT_KEY, 'declined');
     }
     setCookieAccepted(true);
-    setCookieBannerEl(null);
   };
 
   return (
@@ -212,6 +273,7 @@ export function PublicLayout() {
         className={cn(
           'w-full flex-1 outline-none',
           !isHome && !isAuthPage && 'lumex-container py-6 md:py-8 lg:py-10',
+          !isHome && !isAuthPage && hasSupportDock && 'lumex-support-page',
         )}
       >
         <PageTransition key={location.pathname}>
@@ -224,16 +286,15 @@ export function PublicLayout() {
       </main>
       <Footer />
       <MobileBottomNav />
-      <FloatingContactWidget
-        cookieBannerEl={cookieAccepted ? null : cookieBannerEl}
-      />
+      <FloatingContactWidget />
 
       {!cookieAccepted && (
         <div
-          ref={setCookieBannerEl}
+          data-fixed-layer="cookie"
+          style={{ bottom: 'calc(max(var(--lumex-action-clearance, 0px), env(safe-area-inset-bottom, 0px)) + 12px)' }}
           role="region"
           aria-label={tr(consent?.cookieBanner.title, t('trust.cookieDetails'))}
-          className="no-print fixed right-4 bottom-[74px] left-4 z-30 mx-auto flex max-w-2xl flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 text-ink shadow-3 sm:flex-row sm:items-center sm:justify-between md:bottom-4 md:z-50"
+          className="no-print fixed right-4 left-4 z-40 mx-auto flex max-h-[55dvh] max-w-2xl flex-col gap-3 overflow-y-auto overscroll-contain rounded-card border border-border-subtle bg-surface p-4 text-ink shadow-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="text-caption leading-relaxed text-ink-muted">
             {tr(consent?.cookieBanner.text, t('trust.cookieText'))}{' '}
@@ -250,7 +311,7 @@ export function PublicLayout() {
               size="sm"
               variant="ghost"
               onClick={handleDeclineCookies}
-              className="min-h-11 sm:min-h-10"
+              className="min-h-11"
             >
               {tr(consent?.cookieBanner.rejectLabel, t('common.cancel'))}
             </Button>
@@ -258,7 +319,7 @@ export function PublicLayout() {
               type="button"
               size="sm"
               onClick={handleAcceptCookies}
-              className="min-h-11 sm:min-h-10"
+              className="min-h-11"
             >
               {tr(consent?.cookieBanner.acceptLabel, t('trust.cookieAccept'))}
             </Button>

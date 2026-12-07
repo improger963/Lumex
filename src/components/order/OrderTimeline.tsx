@@ -65,7 +65,7 @@ export function OrderTimeline({
       data-testid="order-timeline-delivery"
       className="flex items-start gap-3 rounded-card border border-border-subtle bg-surface-muted/70 p-4"
     >
-      <Truck className="mt-1 size-5 shrink-0 text-emerald-700" strokeWidth={1.75} />
+      <Truck className="mt-1 size-5 shrink-0 text-emerald-700" strokeWidth={1.75} aria-hidden="true" />
       <div className="min-w-0 space-y-1">
         <p className="text-caption font-semibold uppercase tracking-wider text-ink-muted">
           {t(promisedAdjusted ? 'delivery.order.promisedAdjusted' : 'delivery.order.promisedTitle')}
@@ -81,7 +81,6 @@ export function OrderTimeline({
     const isReturned = status === 'returned';
     return (
       <div className="space-y-3">
-        {deliveryCard}
         <div
           className={cn(
             'flex items-center gap-3 rounded-card border p-4',
@@ -91,9 +90,9 @@ export function OrderTimeline({
           )}
         >
           {isReturned ? (
-            <RotateCcw className="size-6 shrink-0" strokeWidth={1.75} />
+            <RotateCcw className="size-6 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           ) : (
-            <XCircle className="size-6 shrink-0" strokeWidth={1.75} />
+            <XCircle className="size-6 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           )}
           <div>
             <p className="font-semibold">
@@ -116,54 +115,57 @@ export function OrderTimeline({
     <div className="space-y-4">
       {deliveryCard}
       <div className="relative py-4">
-        <div className="absolute top-1/2 right-8 left-8 hidden h-[2px] -translate-y-1/2 rounded-full bg-border-subtle sm:block" />
+        <div aria-hidden="true" className="absolute top-[38px] right-[10%] left-[10%] hidden h-[2px] rounded-full bg-border-subtle sm:block" />
         <div
           className={cn(
-            'absolute top-1/2 left-8 hidden h-[2px] -translate-y-1/2 rounded-full bg-emerald-600 sm:block',
-            !prefersReduced && 'transition-all duration-300',
+            'absolute top-[38px] left-[10%] hidden h-[2px] rounded-full bg-emerald-700 sm:block',
+            !prefersReduced && 'transition-[width] duration-200',
           )}
+          aria-hidden="true"
           style={{
-            width: `calc(${progressPercent}% - 4rem * ${progressPercent / 100})`,
+            width: `calc(${progressPercent}% * 0.8)`,
           }}
         />
 
-        <div className="relative z-10 grid grid-cols-1 gap-6 sm:grid-cols-5">
+        <ol className="relative z-10 grid grid-cols-1 gap-4 sm:grid-cols-5 sm:gap-0">
           {STEPS.map((step, idx) => {
             const isDone = idx <= currentStepIdx;
             const isCurrent = idx === currentStepIdx;
             const Icon = step.icon;
+            const event = history?.slice().reverse().find((entry) => entry.kind !== 'delivery' && entry.status === step.status);
 
             return (
-              <div
+              <li
                 key={step.status}
-                className="flex items-center gap-4 text-left sm:flex-col sm:gap-2 sm:text-center"
+                aria-current={isCurrent ? 'step' : undefined}
+                className="flex items-center gap-4 text-left sm:flex-col sm:gap-2 sm:px-1 sm:text-center"
               >
                 <div
                   className={cn(
                     'flex size-11 shrink-0 items-center justify-center rounded-full border',
                     !prefersReduced && 'transition-colors duration-200',
-                    isDone
+                    isCurrent
                       ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
-                      : 'border-border-strong bg-surface text-ink-muted',
+                      : isDone
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-border-strong bg-surface text-ink-muted',
                     isCurrent &&
                       status !== 'delivered' &&
                       'ring-4 ring-emerald-500/20',
                   )}
                 >
-                  <Icon className="size-5" strokeWidth={1.75} />
+                  <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
                 </div>
-                <p
-                  className={cn(
-                    'text-small font-semibold',
-                    isCurrent || isDone ? 'text-ink' : 'text-ink-muted',
-                  )}
-                >
-                  {t(step.labelKey)}
-                </p>
-              </div>
+                <div className="min-w-0 space-y-1">
+                  <p className={cn('text-small font-semibold', isCurrent || isDone ? 'text-ink' : 'text-ink-muted')}>
+                    {t(step.labelKey)}
+                  </p>
+                  {event && <time dateTime={event.changedAt} className="block text-caption text-ink-muted tabular-nums">{formatDateTime(event.changedAt, lang)}</time>}
+                </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </div>
 
       {history && history.length > 0 && (
@@ -186,16 +188,16 @@ function OrderHistoryList({
       <p className="mb-2 text-caption font-semibold uppercase tracking-wider text-ink-muted">
         {t('accountExtra.statusTimelineTitle')}
       </p>
-      <ul className="space-y-2 text-caption text-ink">
+      <ul className="divide-y divide-border-subtle text-small text-ink">
         {history.map((entry, idx) => {
           const isDelivery = entry.kind === 'delivery';
           return (
             <li
               key={`${entry.kind ?? 'status'}-${entry.status}-${entry.changedAt}-${idx}`}
-              className="flex flex-wrap items-center justify-between gap-2"
+              className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0"
             >
               <span className={cn('font-medium', isDelivery && 'inline-flex items-center gap-2')}>
-                {isDelivery && <Truck className="size-3.5 shrink-0 text-emerald-700" aria-hidden="true" />}
+                {isDelivery && <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
                 <span>
                   {isDelivery
                     ? entry.note
@@ -205,9 +207,9 @@ function OrderHistoryList({
                   {!isDelivery && entry.changedBy ? ` — ${entry.changedBy}` : ''}
                 </span>
               </span>
-              <span className="text-ink-muted tabular-nums">
+              <time dateTime={entry.changedAt} className="text-caption text-ink-muted tabular-nums">
                 {formatDateTime(entry.changedAt, lang)}
-              </span>
+              </time>
             </li>
           );
         })}

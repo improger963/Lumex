@@ -91,7 +91,7 @@ export function InvoicePage() {
     return (
       <div className="mx-auto max-w-md space-y-5 py-12 text-center">
         <div className="mx-auto flex size-14 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
-          <AlertCircle className="size-7" strokeWidth={1.75} />
+          <AlertCircle className="size-10" strokeWidth={1.75} aria-hidden="true" />
         </div>
         <h1 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
           {t('order.notFound')}
@@ -120,10 +120,11 @@ export function InvoicePage() {
     .join(', ');
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-6">
+    <div className="mx-auto min-w-0 max-w-3xl space-y-5 py-4 print:max-w-none print:py-0 [&_button]:min-h-11">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <Button
           variant="secondary"
+          className="h-auto min-h-11 whitespace-normal py-3 [&_svg]:size-5"
           nativeButton={false}
           render={
             <Link
@@ -137,18 +138,18 @@ export function InvoicePage() {
             />
           }
         >
-          <ArrowLeft className="size-4" strokeWidth={1.75} />
+          <ArrowLeft className="size-5" strokeWidth={1.75} aria-hidden="true" />
           <span>{t('common.previous')}</span>
         </Button>
 
-        <Button type="button" onClick={() => window.print()}>
-          <Printer className="size-4" strokeWidth={1.75} />
+        <Button type="button" onClick={() => window.print()} className="h-auto min-h-12 whitespace-normal py-3 [&_svg]:size-5">
+          <Printer className="size-5" strokeWidth={1.75} aria-hidden="true" />
           <span>{t('checkoutExtra.invoicePrint')}</span>
         </Button>
       </div>
 
-      <article className="space-y-6 rounded-hero border border-border-subtle bg-surface p-4 shadow-1 sm:p-10 print:border-none print:p-0 print:shadow-none">
-        <header className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-start">
+      <article className="min-w-0 space-y-6 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
+        <header className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-start print:break-inside-avoid print:flex-row">
           <div className="space-y-1">
             <p className="font-heading text-price-lg font-extrabold tracking-tight text-ink">
               {brandName}
@@ -175,11 +176,11 @@ export function InvoicePage() {
               </p>
             )}
           </div>
-          <div className="space-y-1 sm:text-right">
+          <div className="min-w-0 space-y-1 sm:text-right print:text-right">
             <h1 className="text-overline font-bold text-ink uppercase">
               {t('checkoutExtra.invoiceTitle')}
             </h1>
-            <p className="font-mono text-h4 font-semibold text-ink tabular-nums">
+            <p className="break-all font-mono text-h4 font-semibold text-ink tabular-nums">
               {order.id}
             </p>
             <p className="text-caption text-ink-muted tabular-nums">
@@ -188,7 +189,7 @@ export function InvoicePage() {
           </div>
         </header>
 
-        <div className="grid grid-cols-1 gap-6 border-b border-border-subtle pb-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 border-b border-border-subtle pb-6 sm:grid-cols-2 print:break-inside-avoid print:grid-cols-2">
           <div className="space-y-1 text-small">
             <p className="font-heading text-overline text-ink-muted uppercase">
               {t('checkout.shipping')}
@@ -198,13 +199,13 @@ export function InvoicePage() {
               {formatPhone(order.customer.phone)}
             </p>
             {order.customer.email && (
-              <p className="text-ink-muted">{order.customer.email}</p>
+              <p className="break-words text-ink-muted">{order.customer.email}</p>
             )}
             <p className="text-ink-muted">
               {regionObj ? getLocalized(regionObj.name, lang) : order.shipping.region},{' '}
               {order.shipping.city}
             </p>
-            <p className="text-ink">
+            <p className="break-words text-ink">
               {structuredAddress || order.shipping.address}
             </p>
             {order.shipping.notes && (
@@ -226,7 +227,7 @@ export function InvoicePage() {
             )}
           </div>
 
-          <div className="space-y-2 text-small sm:text-right">
+          <div className="space-y-2 text-small sm:text-right print:text-right">
             <p className="font-heading text-overline text-ink-muted uppercase">
               {t('checkout.paymentMethodLabel')}
             </p>
@@ -242,6 +243,7 @@ export function InvoicePage() {
                 {getLocalized(paymentStatusObj.label, lang)}
               </StatusPill>
             </div>
+            {paymentObj?.isOnline && <p className="text-caption text-ink-muted">{t('purchase.demoLabel')}</p>}
             <p className="pt-2 text-ink-muted">
               {shippingObj
                 ? getLocalized(shippingObj.label, lang)
@@ -250,25 +252,26 @@ export function InvoicePage() {
           </div>
         </div>
 
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <table className="w-full min-w-[460px] border-collapse text-left text-small">
-            <thead>
+        <div tabIndex={0} role="region" aria-label={t('purchase.summaryTitle')} className="max-w-full overflow-x-auto overscroll-x-contain print:overflow-visible">
+          <table className="w-full min-w-[460px] border-collapse text-left text-small print:min-w-0">
+            <caption className="sr-only">{t('purchase.summaryTitle')} · {order.id}</caption>
+            <thead className="bg-surface-muted print:table-header-group">
               <tr className="border-b border-border-subtle text-caption font-semibold text-ink-muted uppercase">
-                <th className="py-3 pr-4">{t('admin.orders.columns.items')}</th>
-                <th className="px-3 py-3 text-right">{t('product.qty')}</th>
-                <th className="px-3 py-3 text-right">
+                <th scope="col" className="py-3 pr-4 pl-2">{t('admin.orders.columns.items')}</th>
+                <th scope="col" className="px-3 py-3 text-right">{t('product.qty')}</th>
+                <th scope="col" className="px-3 py-3 text-right">
                   {t('admin.products.columns.price')}
                 </th>
-                <th className="py-3 pl-3 text-right">
+                <th scope="col" className="py-3 pr-2 pl-3 text-right">
                   {t('checkout.summary.total')}
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
               {order.items.map((item) => (
-                <tr key={`${item.productId}::${item.variantId ?? ''}`}>
-                  <td className="py-3 pr-4">
-                    <p className="font-medium text-ink">
+                <tr key={`${item.productId}::${item.variantId ?? ''}`} className="align-top print:break-inside-avoid">
+                  <td className="py-4 pr-4 pl-2">
+                    <p className="break-words font-medium text-ink">
                       {getLocalized(item.name, lang)}
                     </p>
                     {item.variantLabel && (
@@ -283,7 +286,7 @@ export function InvoicePage() {
                   <td className="px-3 py-3 text-right tabular-nums">
                     <Money amount={item.price} />
                   </td>
-                  <td className="py-3 pl-3 text-right font-semibold tabular-nums">
+                  <td className="py-3 pr-2 pl-3 text-right font-semibold tabular-nums">
                     <Money amount={item.price * item.qty} />
                   </td>
                 </tr>
@@ -292,7 +295,7 @@ export function InvoicePage() {
           </table>
         </div>
 
-        <footer className="space-y-2 border-t border-border-subtle pt-5 text-small sm:ml-auto sm:max-w-xs">
+        <footer className="space-y-3 border-t border-border-subtle pt-5 text-small sm:ml-auto sm:max-w-xs print:ml-auto print:max-w-xs print:break-inside-avoid">
           <div className="flex justify-between text-ink-muted">
             <span>{t('checkout.summary.subtotal')}</span>
             <Money amount={order.subtotal} className="font-medium text-ink" />
@@ -315,11 +318,11 @@ export function InvoicePage() {
               )}
             </span>
           </div>
-          <div className="flex items-baseline justify-between border-t border-border-subtle pt-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border-subtle pt-3">
             <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
             <Money amount={order.total} className="text-price-lg text-ink" />
           </div>
-          <div className="flex justify-between text-caption text-ink-muted">
+          <div className="flex flex-wrap justify-between gap-2 text-caption text-ink-muted">
             <span>{t('checkoutExtra.invoiceVatNote', { rate: vatRate })}</span>
             <Money amount={vatAmount} />
           </div>

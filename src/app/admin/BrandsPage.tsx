@@ -13,7 +13,6 @@ import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LumexImage } from '../../components/common/LumexImage';
-import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
@@ -39,6 +38,7 @@ export function BrandsPage() {
   const { t } = useTranslation();
   const brandsQuery = useBrands();
   const allProductsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
+  const countsReady = allProductsQuery.isSuccess && allProductsQuery.data.totalPages <= 1;
 
   const createMutation = useAdminCreateBrand();
   const updateMutation = useAdminUpdateBrand();
@@ -185,7 +185,7 @@ export function BrandsPage() {
                   b.name.slice(0, 2).toUpperCase()
                 )}
               </div>
-              <span className="font-medium text-ink">{b.name}</span>
+              <span className="min-w-0 break-words font-medium text-ink">{b.name}</span>
             </div>
           );
         },
@@ -205,9 +205,7 @@ export function BrandsPage() {
         meta: { align: 'center' },
         cell: ({ row }) => (
           <Badge variant="secondary" className="bg-surface-muted font-sans text-ink-muted tabular-nums">
-            {t('admin.brands.productsCount', {
-              count: productCounts.get(row.original.id) ?? 0,
-            })}
+            {countsReady ? t('admin.brands.productsCount', { count: productCounts.get(row.original.id) ?? 0 }) : t('customerSpace.dataUnavailable')}
           </Badge>
         ),
       },
@@ -244,7 +242,7 @@ export function BrandsPage() {
         },
       },
     ],
-    [t, productCounts],
+    [t, productCounts, countsReady],
   );
 
   if (brandsQuery.isError) {
@@ -273,6 +271,7 @@ export function BrandsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('admin.brands.searchPlaceholder')}
+          aria-label={t('admin.brands.searchPlaceholder')}
           className="h-11 sm:h-10 bg-surface pl-9"
         />
       </div>
@@ -296,8 +295,8 @@ export function BrandsPage() {
         }
       />
 
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <Dialog open={modalOpen} onOpenChange={(open) => { if (!saving) setModalOpen(open); }}>
+        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!saving}>
           <DialogHeader>
             <DialogTitle>
               {editing ? t('admin.brands.editTitle') : t('admin.brands.newTitle')}
@@ -333,9 +332,10 @@ export function BrandsPage() {
               error={errors.logo?.message ? t(errors.logo.message) : undefined}
             >
               <div className="space-y-2">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Input
                     id="brand-logo"
+                    className="min-w-0 flex-1 basis-48"
                     placeholder="https://..."
                     {...register('logo')}
                   />
@@ -343,7 +343,7 @@ export function BrandsPage() {
                     ref={logoInputRef}
                     type="file"
                     accept="image/*"
-                    className="sr-only"
+                    className="hidden"
                     onChange={(e) => {
                       handleLogoFile(e.target.files?.[0]);
                       e.target.value = '';
@@ -364,7 +364,7 @@ export function BrandsPage() {
                   <div className="flex size-16 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-2">
                     <LumexImage
                       src={logoVal}
-                      alt="Brand logo preview"
+                      alt={brandName || t('admin.brands.logo')}
                       width={128}
                       height={128}
                       fit="contain"
@@ -381,11 +381,11 @@ export function BrandsPage() {
                 type="button"
                 variant="secondary"
                 onClick={() => setModalOpen(false)}
+                disabled={saving}
               >
                 {t('admin.common.cancel')}
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving && <SparkSpinner size={15} />}
+              <Button type="submit" loading={saving} disabled={saving}>
                 <span>{t('admin.common.save')}</span>
               </Button>
             </DialogFooter>

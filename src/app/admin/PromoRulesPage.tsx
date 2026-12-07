@@ -10,7 +10,6 @@ import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -163,7 +162,7 @@ export function PromoRulesPage() {
             r.targetType === 'category'
               ? categoryMap.get(r.targetId) ?? r.targetId
               : brandMap.get(r.targetId) ?? r.targetId;
-          return <span className="font-medium text-ink">{label}</span>;
+          return <span className="break-words font-medium text-ink">{label}</span>;
         },
       },
       {
@@ -197,6 +196,7 @@ export function PromoRulesPage() {
           <div className="flex justify-center">
             <Switch
               checked={row.original.discount.active}
+              disabled={updateMutation.isPending}
               onCheckedChange={() => void handleToggle(row.original)}
               aria-label={row.original.id}
             />
@@ -221,7 +221,7 @@ export function PromoRulesPage() {
         ),
       },
     ],
-    [lang, t, categoryMap, brandMap],
+    [lang, t, categoryMap, brandMap, updateMutation.isPending],
   );
 
   if (rulesQuery.isError) {
@@ -257,8 +257,8 @@ export function PromoRulesPage() {
         }
       />
 
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <Dialog open={modalOpen} onOpenChange={(open) => { if (!createMutation.isPending) setModalOpen(open); }}>
+        <DialogContent showCloseButton={!createMutation.isPending} className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('adminExtra.promoRulesCreate')}</DialogTitle>
           </DialogHeader>
@@ -271,7 +271,8 @@ export function PromoRulesPage() {
                     type="button"
                     variant={targetType === typeOption ? 'default' : 'secondary'}
                     size="sm"
-                    className="min-h-11 sm:min-h-9"
+                    className="min-h-11"
+                    aria-pressed={targetType === typeOption}
                     onClick={() => {
                       setTargetType(typeOption);
                       setTargetId(
@@ -314,7 +315,7 @@ export function PromoRulesPage() {
               </select>
             </FieldWrapper>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldWrapper
                 htmlFor="promo-disc-type"
                 label={t('adminExtra.discountTypeLabel')}
@@ -377,11 +378,11 @@ export function PromoRulesPage() {
                 type="button"
                 variant="secondary"
                 onClick={() => setModalOpen(false)}
+                disabled={createMutation.isPending}
               >
                 {t('admin.common.cancel')}
               </Button>
-              <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending && <SparkSpinner size={15} />}
+              <Button type="submit" loading={createMutation.isPending}>
                 <span>{t('admin.common.save')}</span>
               </Button>
             </DialogFooter>

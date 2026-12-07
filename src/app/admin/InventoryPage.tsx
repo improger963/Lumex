@@ -12,7 +12,6 @@ import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { StockBadge } from '../../components/common/StockBadge';
 import { Button } from '../../components/ui/button';
 import {
@@ -163,7 +162,7 @@ export function InventoryPage() {
           <div className="min-w-[200px]">
             <Link
               to={`/admin/products/${row.original.id}/edit`}
-              className="line-clamp-1 font-medium text-ink hover:text-emerald-700"
+              className="inline-flex min-h-11 items-center break-words font-medium text-ink hover:text-emerald-700"
             >
               {getLocalized(row.original.name, lang)}
             </Link>
@@ -196,7 +195,7 @@ export function InventoryPage() {
           const current =
             thresholdDrafts[p.id] ?? String(baseThreshold);
           return (
-            <div className="flex items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <Input
                 type="number"
                 min={0}
@@ -253,7 +252,7 @@ export function InventoryPage() {
         id: 'date',
         header: t('adminExtra.auditDate'),
         cell: ({ row }) => (
-          <span className="font-mono text-caption text-ink-muted whitespace-nowrap">
+          <span className="text-caption text-ink-muted whitespace-nowrap">
             {formatDateTime(row.original.createdAt, lang)}
           </span>
         ),
@@ -281,7 +280,7 @@ export function InventoryPage() {
           return (
             <StatusPill
               tone={d > 0 ? 'success' : 'danger'}
-              className="font-mono tabular-nums"
+              className="font-sans tabular-nums"
             >
               {d > 0 ? `+${d}` : d}
             </StatusPill>
@@ -293,7 +292,7 @@ export function InventoryPage() {
         header: t('adminExtra.stockBeforeAfter'),
         meta: { align: 'center' },
         cell: ({ row }) => (
-          <span className="font-mono text-caption tabular-nums text-ink-muted">
+          <span className="font-sans text-small tabular-nums text-ink-muted">
             {row.original.previousStock} → {row.original.nextStock}
           </span>
         ),
@@ -338,10 +337,11 @@ export function InventoryPage() {
   return (
     <AdminPage title={t('adminExtra.inventoryTitle')}>
       <div className="space-y-6">
-        <div className="flex items-center gap-1 border-b border-border-subtle">
+        <div role="group" aria-label={t('adminExtra.inventoryTitle')} className="flex flex-wrap items-center gap-1 rounded-card border border-border-subtle bg-surface p-2">
           <button
             type="button"
             onClick={() => setTab('stock')}
+            aria-pressed={tab === 'stock'}
             className={cn(
               'flex min-h-11 items-center gap-2 border-b-2 px-4 py-2 text-small font-medium transition-colors',
               tab === 'stock'
@@ -355,6 +355,7 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('ledger')}
+            aria-pressed={tab === 'ledger'}
             className={cn(
               'flex min-h-11 items-center gap-2 border-b-2 px-4 py-2 text-small font-medium transition-colors',
               tab === 'ledger'
@@ -376,6 +377,7 @@ export function InventoryPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t('admin.products.searchPlaceholder')}
+                  aria-label={t('admin.products.searchPlaceholder')}
                   className="h-11 sm:h-10 pl-9"
                 />
               </div>
@@ -425,10 +427,10 @@ export function InventoryPage() {
       <Dialog
         open={Boolean(adjustTarget)}
         onOpenChange={(open) => {
-          if (!open) setAdjustTarget(null);
+          if (!open && !adjustMutation.isPending) setAdjustTarget(null);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!adjustMutation.isPending}>
           <DialogHeader>
             <DialogTitle>{t('adminExtra.inventoryAdjust')}</DialogTitle>
           </DialogHeader>
@@ -501,11 +503,11 @@ export function InventoryPage() {
                   type="button"
                   variant="secondary"
                   onClick={() => setAdjustTarget(null)}
+                  disabled={adjustMutation.isPending}
                 >
                   {t('admin.common.cancel')}
                 </Button>
-                <Button type="submit" disabled={adjustMutation.isPending}>
-                  {adjustMutation.isPending && <SparkSpinner size={15} />}
+                <Button type="submit" loading={adjustMutation.isPending} disabled={adjustMutation.isPending}>
                   <span>{t('admin.common.save')}</span>
                 </Button>
               </DialogFooter>

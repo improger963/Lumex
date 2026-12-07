@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Award,
   Boxes,
+  ChevronDown,
+  X,
   DatabaseBackup,
   FolderTree,
   History,
@@ -35,7 +37,8 @@ import { can, type Capability } from '../../lib/permissions';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
 import { Button } from '../ui/button';
-import { Sheet, SheetContent } from '../ui/sheet';
+import { Sheet, SheetContent, SheetTitle } from '../ui/sheet';
+import { toast } from 'sonner';
 import { Logo } from './Logo';
 
 type AdminSidebarProps = {
@@ -74,8 +77,14 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'catalog',
-    labelKey: 'admin.sidebar.groups.catalog',
+    labelKey: 'adminWorkspace.commerce',
     items: [
+      {
+        to: '/admin/orders',
+        labelKey: 'admin.sidebar.orders',
+        icon: ShoppingBag,
+        end: false,
+      },
       {
         to: '/admin/products',
         labelKey: 'admin.sidebar.products',
@@ -103,15 +112,9 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'orders',
-    labelKey: 'admin.sidebar.groups.orders',
+    id: 'communication',
+    labelKey: 'adminWorkspace.communication',
     items: [
-      {
-        to: '/admin/orders',
-        labelKey: 'admin.sidebar.orders',
-        icon: ShoppingBag,
-        end: false,
-      },
       {
         to: '/admin/moderation',
         labelKey: 'adminExtra.navModeration',
@@ -179,8 +182,8 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'system',
-    labelKey: 'admin.sidebar.groups.system',
+    id: 'finance',
+    labelKey: 'finance.title',
     adminOnly: true,
     items: [
       {
@@ -191,6 +194,13 @@ const NAV_GROUPS: NavGroup[] = [
         adminOnly: true,
         capability: 'finance',
       },
+    ],
+  },
+  {
+    id: 'system',
+    labelKey: 'admin.sidebar.groups.system',
+    adminOnly: true,
+    items: [
       {
         to: '/admin/users',
         labelKey: 'admin.sidebar.users',
@@ -242,7 +252,19 @@ export function AdminSidebar({
   const logoutMutation = useLogout();
   const statsQuery = useAdminStats();
   const prefersReduced = useLumexReducedMotion();
-  const [userCollapsedPref, setUserCollapsedPref] = useState<boolean | null>(null);
+  const [userCollapsedPref, setUserCollapsedPref] = useState<boolean | null>(() => {
+    try {
+      const saved = localStorage.getItem('lumex_admin_sidebar_collapsed');
+      return saved === null ? null : saved === 'true';
+    } catch { return null; }
+  });
+  const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
+
+  const toggleSidebar = () => {
+    const next = !collapsed;
+    setUserCollapsedPref(next);
+    try { localStorage.setItem('lumex_admin_sidebar_collapsed', String(next)); } catch {}
+  };
   const [isXlUp, setIsXlUp] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1280px)').matches : true,
   );
@@ -276,23 +298,28 @@ export function AdminSidebar({
     (group) => !group.adminOnly || role === 'admin',
   );
 
-  const isItemActive = (to: string, end: boolean) =>
-    end ? location.pathname === to : location.pathname.startsWith(to);
+  const isItemActive = (to: string, end: boolean) => {
+    if (to === '/admin/content' && location.pathname === '/admin/content/media') return false;
+    return end ? location.pathname === to : location.pathname.startsWith(to);
+  };
 
   const roleLabel =
     role === 'admin' ? t('admin.roleAdmin') : t('admin.roleManager');
 
   const handleLogout = async () => {
-    await logoutMutation.mutateAsync();
-    onMobileOpenChange(false);
-    navigate('/admin/login', { replace: true });
+    if (logoutMutation.isPending) return;
+    try {
+      await logoutMutation.mutateAsync();
+      onMobileOpenChange(false);
+      navigate('/admin/login', { replace: true });
+    } catch { toast.error(t('common.error')); }
   };
 
   const renderSidebarContent = (isMobile: boolean) => {
     const isCompact = !isMobile && collapsed;
 
     return (
-      <div className="flex h-full flex-col bg-surface text-ink">
+      <div className="flex h-full min-h-0 flex-col bg-surface text-ink">
         <div
           className={cn(
             'flex h-16 shrink-0 items-center border-b border-border-subtle px-4',
@@ -316,8 +343,10 @@ export function AdminSidebar({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => setUserCollapsedPref(!collapsed)}
-                aria-label={isCompact ? t('admin.common.menu') : t('admin.common.close')}
+                onClick={toggleSidebar}
+                aria-label={t(isCompact ? 'adminWorkspace.expandNav' : 'adminWorkspace.collapseNav')}
+                title={t(isCompact ? 'adminWorkspace.expandNav' : 'adminWorkspace.collapseNav')}
+                aria-expanded={!isCompact}
                 className="text-ink-muted hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:size-11"
               >
                 {isCompact ? (
@@ -325,6 +354,11 @@ export function AdminSidebar({
                 ) : (
                   <PanelLeftClose className="size-4" />
                 )}
+              </Button>
+            )}
+            {isMobile && (
+              <Button variant="ghost" size="icon" onClick={() => onMobileOpenChange(false)} aria-label={t('common.close')}>
+                <X className="size-5" aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -341,20 +375,29 @@ export function AdminSidebar({
               return true;
             });
             if (items.length === 0) return null;
+            const groupOpen = isCompact || !closedGroups[group.id] || items.some((item) => isItemActive(item.to, item.end));
+            const groupId = `admin-nav-${isMobile ? 'mobile' : 'desktop'}-${group.id}`;
 
             return (
               <div
                 key={group.id}
                 className={cn(
-                  groupIdx > 0 && 'mt-4 border-t border-border-subtle pt-4',
+                  groupIdx > 0 && 'mt-3 border-t border-border-subtle pt-3'
                 )}
               >
                 {!isCompact && (
-                  <p className="mb-2 px-3 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
-                    {t(group.labelKey)}
-                  </p>
+                  <button
+                    type="button"
+                    aria-expanded={groupOpen}
+                    aria-controls={groupId}
+                    onClick={() => setClosedGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
+                    className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-overline text-ink-muted transition-colors duration-150 hover:bg-surface-muted [@media(pointer:coarse)]:min-h-11"
+                  >
+                    <span>{t(group.labelKey)}</span>
+                    <ChevronDown className={cn('size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none', !groupOpen && '-rotate-90')} aria-hidden="true" />
+                  </button>
                 )}
-                <div className="space-y-1">
+                <div id={groupId} hidden={!groupOpen} className="space-y-1">
                   {items.map((item) => {
                     const Icon = item.icon;
                     const active = isItemActive(item.to, item.end);
@@ -365,12 +408,14 @@ export function AdminSidebar({
                         key={item.to}
                         to={item.to}
                         end={item.end}
-                        title={isCompact ? label : undefined}
+                        title={label}
+                        aria-label={isCompact ? label : undefined}
+                        aria-current={active ? 'page' : false}
                         onClick={() => {
                           if (isMobile) onMobileOpenChange(false);
                         }}
                         className={cn(
-                          'relative flex items-center rounded-control py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                          'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                           isMobile && 'min-h-11 py-3',
                           isCompact ? 'justify-center px-2' : 'gap-3 px-3',
                           active
@@ -399,12 +444,12 @@ export function AdminSidebar({
                         <Icon
                           className={cn(
                             'relative z-10 size-5 shrink-0',
-                            active ? 'text-emerald-600' : 'text-ink-subtle',
+                            active ? 'text-emerald-700' : 'text-ink-muted',
                           )}
                           aria-hidden="true"
                         />
                         {!isCompact && (
-                          <span className="relative z-10 flex-1 truncate">{label}</span>
+                          <span className="relative z-10 min-w-0 flex-1 break-words">{label}</span>
                         )}
                         {!isCompact && getBadgeCount(item.badgeKey) > 0 && (
                           <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold leading-none text-white tabular-nums">
@@ -434,12 +479,13 @@ export function AdminSidebar({
         >
           <Link
             to="/"
-            title={isCompact ? t('admin.backToStore') : undefined}
+            title={t('admin.backToStore')}
+                        aria-label={isCompact ? t('admin.backToStore') : undefined}
             onClick={() => {
               if (isMobile) onMobileOpenChange(false);
             }}
             className={cn(
-              'flex items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink',
+              'flex min-h-11 items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink',
               isMobile && 'min-h-11',
               isCompact ? 'justify-center px-2' : 'gap-3 px-3',
             )}
@@ -502,8 +548,8 @@ export function AdminSidebar({
       <aside
         data-admin-chrome
         className={cn(
-          'hidden shrink-0 flex-col border-r border-border-subtle bg-surface transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-dvh',
-          collapsed ? 'w-[76px]' : 'w-[268px]',
+          'hidden shrink-0 flex-col border-r border-border-subtle bg-surface transition-[width] duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-dvh',
+          collapsed ? 'w-[72px]' : 'w-64',
         )}
       >
         {renderSidebarContent(false)}
@@ -512,9 +558,10 @@ export function AdminSidebar({
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
         <SheetContent
           side="left"
-          className="w-[min(86vw,280px)] border-r border-border-subtle bg-surface p-0 sm:max-w-[280px]"
+          className="lumex-admin-surface w-[min(90vw,320px)] gap-0 border-r border-border-subtle bg-surface p-0 sm:max-w-[320px]"
           showCloseButton={false}
         >
+          <SheetTitle className="sr-only">{t('admin.panelTitle')}</SheetTitle>
           {renderSidebarContent(true)}
         </SheetContent>
       </Sheet>

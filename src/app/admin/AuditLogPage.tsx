@@ -8,7 +8,6 @@ import { DataTable } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { TablePagination } from '../../components/admin/TablePagination';
 import { ErrorState } from '../../components/common/ErrorState';
-import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useAdminAuditLogs } from '../../features/admin';
@@ -88,7 +87,7 @@ export function AuditLogPage() {
       ]);
       downloadCsvFile(`lumex-audit-log-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     } catch {
-      toast.error(t('adminExtra.auditExportEmpty'));
+      toast.error(t('common.errorDescription'));
     } finally {
       setExporting(false);
     }
@@ -100,7 +99,7 @@ export function AuditLogPage() {
         id: 'date',
         header: t('adminExtra.auditDate'),
         cell: ({ row }) => (
-          <span className="font-mono text-caption text-ink-muted whitespace-nowrap">
+          <span className="text-caption text-ink-muted tabular-nums">
             {formatDateTime(row.original.createdAt, lang)}
           </span>
         ),
@@ -110,9 +109,15 @@ export function AuditLogPage() {
         header: t('adminExtra.auditActor'),
         cell: ({ row }) => (
           <div className="min-w-[140px]">
-            <p className="font-medium text-ink">{row.original.actorName}</p>
-            <p className="font-mono text-micro uppercase tracking-wide text-ink-muted">
-              {row.original.actorRole}
+            <p className="break-words font-medium text-ink">{row.original.actorName}</p>
+            <p className="text-caption text-ink-muted">
+              {row.original.actorRole === 'admin'
+                ? t('admin.roleAdmin')
+                : row.original.actorRole === 'manager'
+                  ? t('admin.roleManager')
+                  : row.original.actorRole === 'customer'
+                    ? t('admin.roleCustomer')
+                    : row.original.actorRole}
             </p>
           </div>
         ),
@@ -121,7 +126,7 @@ export function AuditLogPage() {
         id: 'action',
         header: t('adminExtra.auditAction'),
         cell: ({ row }) => (
-          <span className="font-mono text-caption text-emerald-700">
+          <span className="break-words font-mono text-caption text-emerald-700">
             {row.original.action}
           </span>
         ),
@@ -130,7 +135,7 @@ export function AuditLogPage() {
         id: 'entity',
         header: t('adminExtra.auditEntity'),
         cell: ({ row }) => (
-          <span className="font-mono text-caption text-ink-muted">
+          <span className="break-all font-mono text-caption text-ink-muted">
             {row.original.entityType}:{row.original.entityId}
           </span>
         ),
@@ -139,7 +144,7 @@ export function AuditLogPage() {
         id: 'summary',
         header: t('adminExtra.auditSummary'),
         cell: ({ row }) => (
-          <span className="text-small text-ink">{row.original.summary}</span>
+          <span className="whitespace-pre-wrap break-words text-small text-ink">{row.original.summary}</span>
         ),
       },
     ],
@@ -154,8 +159,8 @@ export function AuditLogPage() {
     <AdminPage
       title={t('adminExtra.auditTitle')}
       actions={
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-          <div className="relative sm:w-72">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-3">
+          <div className="relative min-w-0 flex-1 basis-64">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
               aria-hidden="true"
@@ -176,7 +181,7 @@ export function AuditLogPage() {
               setPage(1);
             }}
             aria-label={t('adminExtra.auditEntityFilter')}
-            className="h-11 rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:h-10 sm:text-small"
+            className="h-11 min-w-0 max-w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
           >
             <option value="">{t('adminExtra.auditFilterAll')}</option>
             {ENTITY_TYPES.map((type) => (
@@ -191,9 +196,9 @@ export function AuditLogPage() {
             size="sm"
             className="h-11 shrink-0 sm:h-10"
             onClick={() => void handleExport()}
-            disabled={exporting}
+            loading={exporting}
           >
-            {exporting ? <SparkSpinner size={15} /> : <Download className="size-4" aria-hidden="true" />}
+            {!exporting && <Download className="size-4" aria-hidden="true" />}
             <span>{t('adminExtra.auditExport')}</span>
           </Button>
         </div>

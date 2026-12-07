@@ -135,7 +135,7 @@ export function ModerationPage() {
   return (
     <AdminPage title={t('adminExtra.moderationTitle')}>
       <div className="space-y-6">
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-border-subtle">
+        <div className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-2" role="group" aria-label={t('adminExtra.moderationTitle')}>
           {tabs.map((item) => {
             const Icon = item.icon;
             const active = tab === item.key;
@@ -144,10 +144,11 @@ export function ModerationPage() {
                 key={item.key}
                 type="button"
                 onClick={() => setTab(item.key)}
+                aria-pressed={active}
                 className={cn(
-                  'flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-small font-medium transition-colors whitespace-nowrap',
+                  'flex min-h-11 max-w-full items-center gap-2 rounded-control border px-3 py-2 text-small font-medium transition-colors duration-150',
                   active
-                    ? 'border-emerald-600 text-ink'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                     : 'border-transparent text-ink-muted hover:text-ink',
                 )}
               >
@@ -178,12 +179,12 @@ export function ModerationPage() {
                     className="rounded-card border-border-subtle bg-surface shadow-1"
                   >
                     <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="space-y-2">
+                      <div className="min-w-0 flex-1 space-y-2 break-words">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink">
                             {rev.userName}
                           </span>
-                          <span className="inline-flex items-center gap-1 font-sans text-caption text-status-warning">
+                          <span className="inline-flex items-center gap-1 text-caption text-lumex-warning-text" aria-label={t('adminWorkspace.rating', { count: rev.rating })}>
                             {Array.from({ length: rev.rating }).map((_, idx) => (
                               <Star
                                 key={idx}
@@ -193,7 +194,7 @@ export function ModerationPage() {
                             ))}
                           </span>
                           <StatusPill tone={getReviewStatusTone(rev.status)} dot>
-                            {rev.status}
+                            {t(`adminWorkspace.reviewStatus.${rev.status}`)}
                           </StatusPill>
                           {rev.verifiedPurchase && (
                             <Badge variant="outline">
@@ -209,23 +210,24 @@ export function ModerationPage() {
                       {rev.title && (
                         <p className="font-medium text-ink">{rev.title}</p>
                       )}
-                      <p className="text-small text-ink-muted">{rev.comment}</p>
+                      <p className="whitespace-pre-wrap break-words text-small text-ink-muted">{rev.comment}</p>
                       <p className="font-mono text-caption text-ink-muted">
                         {formatDateTime(rev.createdAt, lang)}
                       </p>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex max-w-full flex-wrap items-center gap-2">
                       {rev.status !== 'approved' && (
                         <Button
                           type="button"
                           size="sm"
                           onClick={async () => {
-                            await moderateReviewMutation.mutateAsync({
-                              id: rev.id,
-                              status: 'approved',
-                            });
-                            toast.success(t('adminExtra.reviewApprovedToast'));
+                            try {
+                              await moderateReviewMutation.mutateAsync({ id: rev.id, status: 'approved' });
+                              toast.success(t('adminExtra.reviewApprovedToast'));
+                            } catch {
+                              toast.error(t('common.errorDescription'));
+                            }
                           }}
                           disabled={moderateReviewMutation.isPending}
                         >
@@ -239,11 +241,12 @@ export function ModerationPage() {
                           variant="secondary"
                           size="sm"
                           onClick={async () => {
-                            await moderateReviewMutation.mutateAsync({
-                              id: rev.id,
-                              status: 'hidden',
-                            });
-                            toast.success(t('adminExtra.reviewHiddenToast'));
+                            try {
+                              await moderateReviewMutation.mutateAsync({ id: rev.id, status: 'hidden' });
+                              toast.success(t('adminExtra.reviewHiddenToast'));
+                            } catch {
+                              toast.error(t('common.errorDescription'));
+                            }
                           }}
                           disabled={moderateReviewMutation.isPending}
                         >
@@ -273,7 +276,7 @@ export function ModerationPage() {
                 className="rounded-card border-border-subtle bg-surface shadow-1"
               >
                 <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1 break-words">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink">{cb.name}</span>
                       <a
@@ -283,7 +286,7 @@ export function ModerationPage() {
                         {formatPhone(cb.phone)}
                       </a>
                       <StatusPill tone={cb.status === 'handled' ? 'success' : 'warning'} dot>
-                        {cb.status}
+                        {t(`adminWorkspace.callbackStatus.${cb.status}`)}
                       </StatusPill>
                     </div>
                     {cb.topic && (
@@ -305,8 +308,12 @@ export function ModerationPage() {
                       type="button"
                       size="sm"
                       onClick={async () => {
-                        await handleCallbackMutation.mutateAsync(cb.id);
-                        toast.success(t('adminExtra.callbackHandledToast'));
+                        try {
+                          await handleCallbackMutation.mutateAsync(cb.id);
+                          toast.success(t('adminExtra.callbackHandledToast'));
+                        } catch {
+                          toast.error(t('common.errorDescription'));
+                        }
                       }}
                       disabled={handleCallbackMutation.isPending}
                     >
@@ -334,7 +341,7 @@ export function ModerationPage() {
                 className="rounded-card border-border-subtle bg-surface shadow-1"
               >
                 <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1 break-words">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium text-ink">
                         {getLocalized(sub.productName, lang)}
@@ -363,8 +370,12 @@ export function ModerationPage() {
                       size="sm"
                       variant="secondary"
                       onClick={async () => {
-                        await markNotifiedMutation.mutateAsync(sub.id);
-                        toast.success(t('adminExtra.backInStockNotifiedToast'));
+                        try {
+                          await markNotifiedMutation.mutateAsync(sub.id);
+                          toast.success(t('adminExtra.backInStockNotifiedToast'));
+                        } catch {
+                          toast.error(t('common.errorDescription'));
+                        }
                       }}
                       disabled={markNotifiedMutation.isPending}
                     >
@@ -381,7 +392,7 @@ export function ModerationPage() {
 
       {tab === 'newsletter' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-small font-medium text-ink-muted">
               {t('adminExtra.newsletterCount', {
                 count: newsletterQuery.data?.length ?? 0,
@@ -399,17 +410,19 @@ export function ModerationPage() {
             </Button>
           </div>
 
-          {(newsletterQuery.data ?? []).length === 0 ? (
+          {newsletterQuery.isLoading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : (newsletterQuery.data ?? []).length === 0 ? (
             <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
           ) : (
             <div className="divide-y divide-border-subtle rounded-card border border-border-subtle bg-surface shadow-1">
               {(newsletterQuery.data ?? []).map((entry) => (
                 <div
                   key={entry.email}
-                  className="flex items-center justify-between px-4 py-3 text-small"
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-small"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-ink">{entry.email}</span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="min-w-0 break-all font-medium text-ink">{entry.email}</span>
                     <Badge variant="outline" className="uppercase">
                       {entry.locale}
                     </Badge>

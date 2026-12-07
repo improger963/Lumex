@@ -14,7 +14,8 @@ import {
 } from '../../ui/dialog';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
-import { SparkSpinner } from '../../common/SparkSpinner';
+import { ConfirmDialog } from '../ConfirmDialog';
+import { StickySaveBar } from '../StickySaveBar';
 import { cn } from '../../../lib/utils';
 import {
   usePublishContent,
@@ -35,7 +36,7 @@ function toLocalInput(iso: string | undefined): string {
 
 function statusTone(status: ContentRecord['status']): string {
   if (status === 'published') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-  if (status === 'scheduled') return 'border-amber-200 bg-amber-50 text-amber-800';
+  if (status === 'scheduled') return 'border-status-warning/30 bg-status-warning-soft text-lumex-warning-text';
   return 'border-border-strong bg-surface-muted text-ink-muted';
 }
 
@@ -59,6 +60,7 @@ export function ContentEditorShell({
 
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [revertTarget, setRevertTarget] = useState<number | null>(null);
   const [publishAt, setPublishAt] = useState(toLocalInput(record.publishAt));
   const [unpublishAt, setUnpublishAt] = useState(toLocalInput(record.unpublishAt));
 
@@ -132,6 +134,7 @@ export function ContentEditorShell({
       await revertMutation.mutateAsync({ key: record.key, version });
       toast.success(t('admin.cms.revertedToast'));
       setHistoryOpen(false);
+      setRevertTarget(null);
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -143,8 +146,8 @@ export function ContentEditorShell({
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="min-w-0 space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-card border border-border-subtle bg-surface p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
@@ -164,7 +167,7 @@ export function ContentEditorShell({
             })}
           </span>
           {dirty && (
-            <span className="text-micro font-semibold text-status-warning">
+            <span role="status" className="text-caption font-semibold text-lumex-warning-text">
               {t('admin.cms.unsaved')}
             </span>
           )}
@@ -179,7 +182,7 @@ export function ContentEditorShell({
             title={t('admin.cms.viewStore')}
           >
             <Eye className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('admin.cms.viewStore')}</span>
+            <span>{t('admin.cms.viewStore')}</span>
           </Button>
           <Button
             type="button"
@@ -192,10 +195,10 @@ export function ContentEditorShell({
               setUnpublishAt(toLocalInput(record.unpublishAt));
               setScheduleOpen(true);
             }}
-            disabled={busy}
+            disabled={busy || dirty}
           >
             <CalendarClock className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('admin.cms.schedule')}</span>
+            <span>{t('admin.cms.schedule')}</span>
           </Button>
           <Button
             type="button"
@@ -204,26 +207,30 @@ export function ContentEditorShell({
             aria-label={t('admin.cms.versions')}
             title={t('admin.cms.versions')}
             onClick={() => setHistoryOpen(true)}
-            disabled={record.history.length === 0}
+            disabled={busy || record.history.length === 0}
           >
             <History className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t('admin.cms.versions')}</span>
+            <span>{t('admin.cms.versions')}</span>
           </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => void handleSave()} disabled={busy || !dirty}>
-            {saveMutation.isPending ? <SparkSpinner size={15} /> : <Save className="size-4" />}
+          <Button type="button" variant="secondary" size="sm" onClick={() => void handleSave()} disabled={busy || !dirty} loading={saveMutation.isPending}>
+            {!saveMutation.isPending && <Save className="size-4" aria-hidden="true" />}
             <span>{t('admin.cms.saveDraft')}</span>
           </Button>
-          <Button type="button" size="sm" onClick={() => void handlePublish()} disabled={busy}>
+          <Button type="button" size="sm" variant={record.status === 'published' ? 'secondary' : 'default'} onClick={() => void handlePublish()} disabled={busy || dirty} loading={publishMutation.isPending || unpublishMutation.isPending}>
             {record.status === 'published' ? <Undo2 className="size-4" /> : <Send className="size-4" />}
             <span>{record.status === 'published' ? t('admin.cms.unpublish') : t('admin.cms.publish')}</span>
           </Button>
         </div>
       </div>
 
-      {children}
+      <p className="rounded-control border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900">
+        {t('adminWorkspace.draftHint')} {dirty && t('adminWorkspace.saveBeforePublish')}
+      </p>
+      <fieldset disabled={busy} className="min-w-0">{children}</fieldset>
+      <StickySaveBar dirty={dirty} saving={busy} saveLabel={t('admin.cms.saveDraft')} onSave={() => void handleSave()} />
 
-      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog open={scheduleOpen} onOpenChange={(open) => { if (!busy) setScheduleOpen(open); }}>
+        <DialogContent showCloseButton={!busy} className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('admin.cms.schedule')}</DialogTitle>
           </DialogHeader>
@@ -249,19 +256,18 @@ export function ContentEditorShell({
             <p className="text-caption text-ink-muted">{t('admin.cms.scheduleHint')}</p>
           </div>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setScheduleOpen(false)}>
+            <Button type="button" variant="secondary" onClick={() => setScheduleOpen(false)} disabled={busy}>
               {t('admin.common.cancel')}
             </Button>
-            <Button type="button" onClick={() => void handleSchedule()} disabled={scheduleMutation.isPending}>
-              {scheduleMutation.isPending && <SparkSpinner size={15} />}
+            <Button type="button" onClick={() => void handleSchedule()} loading={scheduleMutation.isPending} disabled={busy}>
               {t('admin.cms.schedule')}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+      <Dialog open={historyOpen} onOpenChange={(open) => { if (!busy) setHistoryOpen(open); }}>
+        <DialogContent showCloseButton={!busy} className="lumex-admin-surface max-h-[85dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('admin.cms.versions')}</DialogTitle>
           </DialogHeader>
@@ -270,9 +276,9 @@ export function ContentEditorShell({
           ) : (
             <ul className="divide-y divide-border-subtle">
               {record.history.map((entry) => (
-                <li key={entry.version} className="flex items-center justify-between gap-3 py-3">
+                <li key={entry.version} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <p className="text-small font-semibold text-ink">
+                    <p className="break-words text-small font-semibold text-ink">
                       v{entry.version} · {entry.diffSummary}
                     </p>
                     <p className="text-caption text-ink-muted">
@@ -283,7 +289,7 @@ export function ContentEditorShell({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => void handleRevert(entry.version)}
+                    onClick={() => setRevertTarget(entry.version)}
                     disabled={revertMutation.isPending}
                   >
                     {t('admin.cms.revert')}
@@ -294,6 +300,15 @@ export function ContentEditorShell({
           )}
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={revertTarget !== null}
+        onOpenChange={(open) => { if (!open) setRevertTarget(null); }}
+        title={t('admin.cms.revert')}
+        description={t('adminWorkspace.restoreVersionDescription', { version: revertTarget })}
+        confirmLabel={t('admin.cms.revert')}
+        loading={revertMutation.isPending}
+        onConfirm={() => { if (revertTarget !== null) void handleRevert(revertTarget); }}
+      />
     </div>
   );
 }

@@ -233,17 +233,17 @@ export function DiscountsPage() {
           const p = row.original;
           return (
             <div className="flex min-w-[210px] items-center gap-3">
-              <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
+              <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                 <LumexImage
                   src={p.images[0] ?? ''}
                   alt={getLocalized(p.name, lang)}
                   fit="contain"
-                  sizes="40px"
+                  sizes="48px"
                   className="size-full"
                 />
               </div>
               <div className="min-w-0">
-                <p className="line-clamp-1 max-w-[240px] font-medium text-ink">
+                <p className="max-w-[240px] break-words font-medium text-ink">
                   {getLocalized(p.name, lang)}
                 </p>
                 <span className="font-mono text-caption text-ink-muted">
@@ -323,7 +323,7 @@ export function DiscountsPage() {
           const startLabel = d.startsAt ? formatShortDate(d.startsAt, lang) : '—';
           const endLabel = d.endsAt ? formatShortDate(d.endsAt, lang) : '∞';
           return (
-            <span className="font-mono text-caption text-ink-muted whitespace-nowrap tabular-nums">
+            <span className="text-caption text-ink-muted tabular-nums">
               {startLabel} — {endLabel}
             </span>
           );
@@ -400,13 +400,14 @@ export function DiscountsPage() {
         </Button>
       }
     >
-      <div className="space-y-4 pb-20">
+      <div className="space-y-5">
         <div className="grid grid-cols-1 gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-2 lg:grid-cols-12">
           <div className="relative lg:col-span-4">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
+              aria-label={t('admin.discounts.searchPlaceholder')}
               placeholder={t('admin.discounts.searchPlaceholder')}
               className="h-11 sm:h-10 pl-9"
             />
@@ -436,7 +437,7 @@ export function DiscountsPage() {
             <option value="inactive">{t('admin.discounts.status.inactive')}</option>
           </select>
 
-          <div className="flex items-center justify-between gap-2 lg:col-span-4">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 lg:col-span-4">
             <label className="flex min-h-11 sm:min-h-10 cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/70 px-3 py-2 text-small font-medium text-ink">
               <Switch
                 checked={expiringSoonParam}
@@ -444,7 +445,7 @@ export function DiscountsPage() {
                   updateParam('expiringSoon', val ? 'true' : 'false')
                 }
               />
-              <span className="whitespace-nowrap">
+              <span className="min-w-0">
                 {t('admin.discounts.filters.expiringSoon')}
               </span>
             </label>
@@ -525,7 +526,7 @@ export function DiscountsPage() {
       {selectedIds.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface/95 px-4 py-3 text-ink shadow-3 backdrop-blur-md lg:left-[268px]"
+          className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
         >
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800">
             {t('admin.common.selected', { count: selectedIds.length })}
@@ -554,6 +555,7 @@ export function DiscountsPage() {
               size="sm"
               variant="destructive"
               onClick={() => setDeleteTargets(selectedProducts)}
+              disabled={bulkToggleMutation.isPending || bulkDeleteMutation.isPending}
             >
               {t('admin.discounts.deleteDiscount')}
             </Button>
@@ -562,6 +564,7 @@ export function DiscountsPage() {
               size="sm"
               variant="ghost"
               onClick={() => setRowSelection({})}
+              disabled={bulkToggleMutation.isPending || bulkDeleteMutation.isPending}
             >
               {t('admin.common.clearSelection')}
             </Button>
@@ -570,7 +573,7 @@ export function DiscountsPage() {
       )}
 
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('admin.discounts.pickerTitle')}</DialogTitle>
             <DialogDescription>
@@ -584,6 +587,7 @@ export function DiscountsPage() {
               <Input
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
+                aria-label={t('admin.products.searchPlaceholder')}
                 placeholder={t('admin.products.searchPlaceholder')}
                 className="h-11 sm:h-10 pl-9"
                 autoFocus
@@ -595,6 +599,8 @@ export function DiscountsPage() {
                 <div className="flex items-center justify-center py-8">
                   <SparkSpinner size={22} />
                 </div>
+              ) : pickerProductsQuery.isError ? (
+                <ErrorState onRetry={() => void pickerProductsQuery.refetch()} />
               ) : (pickerProductsQuery.data?.items ?? []).length === 0 ? (
                 <p className="py-8 text-center text-small text-ink-muted">
                   {t('admin.common.noResults')}
@@ -608,7 +614,7 @@ export function DiscountsPage() {
                       setPickerOpen(false);
                       navigate(`/admin/products/${prod.id}?focus=discount`);
                     }}
-                    className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-3 text-left transition-colors hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+                    className="flex min-h-14 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-colors duration-150 hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="size-9 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
@@ -621,7 +627,7 @@ export function DiscountsPage() {
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-small font-medium text-ink">
+                        <p className="break-words text-small font-medium text-ink">
                           {getLocalized(prod.name, lang)}
                         </p>
                         <p className="font-mono text-caption text-ink-muted">

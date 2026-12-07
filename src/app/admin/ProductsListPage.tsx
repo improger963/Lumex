@@ -848,12 +848,12 @@ export function ProductsListPage() {
           const p = row.original;
           return (
             <div className="flex min-w-[220px] items-center gap-3">
-              <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
+              <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                 <LumexImage
                   src={p.images[0] ?? ''}
                   alt={getLocalized(p.name, lang)}
                   fit="contain"
-                  sizes="40px"
+                  sizes="48px"
                   className="size-full"
                 />
               </div>
@@ -1333,7 +1333,7 @@ export function ProductsListPage() {
         </div>
       }
     >
-      <div className="space-y-4 pb-20">
+      <div className="space-y-5">
         <SavedViews
           scope="products"
           currentQuery={searchParams.toString()}
@@ -1350,6 +1350,7 @@ export function ProductsListPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t('admin.products.searchPlaceholder')}
+                aria-label={t('admin.products.searchPlaceholder')}
                 data-testid="admin-products-search"
                 className="h-11 sm:h-10 pl-9"
               />
@@ -1446,7 +1447,7 @@ export function ProductsListPage() {
                       next.set('stock', preset.stock);
                     setSearchParams(next);
                   }}
-                  className="font-medium hover:text-emerald-800"
+                  className="inline-flex min-h-11 items-center break-words font-medium hover:text-emerald-800"
                 >
                   {preset.name}
                 </button>
@@ -1455,7 +1456,7 @@ export function ProductsListPage() {
                   onClick={() =>
                     setPresets((prev) => prev.filter((p) => p.id !== preset.id))
                   }
-                  className="flex size-6 [@media(pointer:coarse)]:size-9 items-center justify-center rounded-full text-ink-muted hover:text-status-danger"
+                  className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-full text-ink-muted hover:text-status-danger"
                   aria-label={t('admin.common.deletePreset')}
                   title={t('admin.common.deletePreset')}
                 >
@@ -1486,7 +1487,7 @@ export function ProductsListPage() {
             return (
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-start gap-2">
                     {onToggleSelect && (
                       <Checkbox
                         checked={isSelected}
@@ -1508,9 +1509,9 @@ export function ProductsListPage() {
                         to={`/admin/products/${prod.id}/edit`}
                         className="font-medium text-ink hover:text-emerald-800"
                       >
-                        <p className="line-clamp-1">{getLocalized(prod.name, lang)}</p>
+                        <p className="break-words">{getLocalized(prod.name, lang)}</p>
                       </Link>
-                      <div className="flex items-center gap-2 font-mono text-caption text-ink-muted">
+                      <div className="flex flex-wrap items-center gap-x-2 break-all font-mono text-caption text-ink-muted">
                         <span>#{prod.internalCode}</span>
                         <span>·</span>
                         <span>{prod.sku}</span>
@@ -1607,7 +1608,7 @@ export function ProductsListPage() {
         {selectedIds.length > 0 && (
           <div
             aria-live="polite"
-            className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface/95 px-4 py-3 text-ink shadow-3 backdrop-blur-md lg:left-[268px]"
+            className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
           >
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800">
               {t('admin.common.selected', { count: selectedIds.length })}

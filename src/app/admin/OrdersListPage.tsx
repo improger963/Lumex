@@ -661,8 +661,8 @@ export function OrdersListPage() {
         </div>
       }
     >
-      <div className="space-y-4 pb-20">
-        <div className="lumex-no-scrollbar flex items-center gap-2 overflow-x-auto border-b border-border-subtle pb-1">
+      <div className="space-y-5">
+        <div role="group" aria-label={t('admin.orders.columns.status')} className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-2">
           {(['', ...ALL_STATUSES] as const).map((st) => {
             const active = statusParam === st;
             const label =
@@ -675,6 +675,7 @@ export function OrdersListPage() {
                 key={st || 'all'}
                 type="button"
                 onClick={() => updateParam('status', st)}
+                aria-pressed={active}
                 className={cn(
                   'relative flex min-h-10 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
                   active
@@ -714,6 +715,7 @@ export function OrdersListPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t('admin.orders.searchPlaceholder')}
+                aria-label={t('admin.orders.searchPlaceholder')}
                 className="h-11 pl-9 sm:h-10"
               />
             </div>
@@ -942,7 +944,7 @@ export function OrdersListPage() {
         {selectedIds.length > 0 && (
           <div
             aria-live="polite"
-            className="safe-bottom-bar fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-surface px-4 py-3 text-ink shadow-3 lg:left-[268px]"
+            className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
           >
             <span className="inline-flex items-center gap-2 text-small font-semibold text-ink">
               <Badge variant="status" className="tabular-nums">
@@ -1028,11 +1030,11 @@ export function OrdersListPage() {
             if (!open) setQuickViewOrder(null);
           }}
         >
-          <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto p-6 space-y-6">
+          <SheetContent side="right" className="lumex-admin-surface w-full gap-5 overflow-y-auto overscroll-contain p-4 sm:max-w-lg sm:p-6">
             {quickViewOrder && (
               <>
-                <SheetHeader>
-                  <div className="flex items-center justify-between">
+                <SheetHeader className="p-0 pr-10">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <SheetTitle className="font-mono text-h4">
                       {quickViewOrder.id}
                     </SheetTitle>
@@ -1048,7 +1050,7 @@ export function OrdersListPage() {
                     <p className="font-semibold text-ink">{quickViewOrder.customer.name}</p>
                     <p className="font-mono text-caption text-ink-muted">{quickViewOrder.customer.phone}</p>
                     {quickViewOrder.customer.email && (
-                      <p className="text-caption text-ink-muted">{quickViewOrder.customer.email}</p>
+                      <a href={`mailto:${quickViewOrder.customer.email}`} className="inline-flex min-h-11 items-center break-all text-caption text-emerald-800 hover:underline">{quickViewOrder.customer.email}</a>
                     )}
                   </div>
 
@@ -1056,8 +1058,8 @@ export function OrdersListPage() {
                     <p className="font-semibold text-ink">{t('admin.orders.detail.itemsTitle')}</p>
                     <div className="divide-y divide-border-subtle rounded-control border border-border-subtle bg-surface p-3">
                       {quickViewOrder.items.map((it, i) => (
-                        <div key={i} className="flex items-center justify-between py-2 text-caption">
-                          <span className="truncate pr-2">
+                        <div key={i} className="flex flex-wrap items-start justify-between gap-2 py-3 text-small">
+                          <span className="min-w-0 flex-1 basis-40 break-words">
                             {getLocalized(it.name, lang)} x{it.qty}
                           </span>
                           <span className="font-sans font-semibold tabular-nums">
@@ -1073,7 +1075,7 @@ export function OrdersListPage() {
                     <span className="font-sans tabular-nums">{formatAmd(quickViewOrder.total)}</span>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-4">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-4">
                     <Button
                       type="button"
                       variant="secondary"

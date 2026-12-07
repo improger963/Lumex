@@ -586,6 +586,67 @@ html [data-sonner-toaster] [data-sonner-toast] {
   }
 }
 
+:is(.lumex-admin-surface, body:has(.lumex-admin-surface) [data-slot='dialog-content'], body:has(.lumex-admin-surface) [data-slot='sheet-content']) :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='range']):not([type='file']), select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+  scroll-margin-block: 6rem;
+}
+
+:is(.lumex-admin-surface, body:has(.lumex-admin-surface) [data-slot='dialog-content'], body:has(.lumex-admin-surface) [data-slot='sheet-content']) :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='range']):not([type='file']), select, [data-slot='select-trigger']) {
+  min-height: 44px;
+}
+
+.lumex-admin-surface [data-slot='button'] {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  transition-duration: 150ms;
+}
+
+.lumex-admin-surface [data-slot='button']:not([class*='min-h-']):not([class*='h-12']):not([class*='h-14']) {
+  min-height: 40px;
+}
+
+/* Preserve intentionally larger fixed button heights now that height is auto. */
+.lumex-admin-surface [data-slot='button'][class*='h-12'] {
+  min-height: 48px;
+}
+
+.lumex-admin-surface [data-slot='button'][class*='h-14'] {
+  min-height: 56px;
+}
+
+body:has(.lumex-admin-surface) :is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item']) {
+  min-height: 44px;
+}
+
+.lumex-admin-surface :is(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.lumex-admin-surface [data-slot='tabs-list'] {
+  max-width: 100%;
+  height: auto;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lumex-admin-surface [data-slot='tabs-trigger'] {
+  min-height: 44px;
+  white-space: normal;
+}
+
+@media (pointer: coarse) {
+  .lumex-admin-surface [data-slot='button'] {
+    min-width: 44px;
+  }
+
+  .lumex-admin-surface [data-slot='button']:not([class*='min-h-12']):not([class*='min-h-14']):not([class*='h-12']):not([class*='h-14']) {
+    min-height: 44px;
+  }
+}
+
 @media print {
   [data-admin-chrome],
   [data-fixed-layer],

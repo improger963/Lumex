@@ -33,7 +33,7 @@ import {
 import { useLumexReducedMotion } from '../../lib/motion';
 import { canViewCostPrice } from '../../lib/permissions';
 import { cn, formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
-import type { AdminStatsPeriod, Locale } from '../../services/types';
+import type { AdminStatsPeriod, Locale, OrderStatus } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
@@ -43,7 +43,7 @@ const DashboardRevenueChart = React.lazy(
 
 function computePercentDelta(current: number, previous: number): number | null {
   if (previous === 0) {
-    return current > 0 ? 100 : 0;
+    return current === 0 ? 0 : null;
   }
   return ((current - previous) / previous) * 100;
 }
@@ -55,6 +55,19 @@ const PERIOD_OPTIONS: { value: AdminStatsPeriod; labelKey: string }[] = [
   { value: 90, labelKey: 'adminExtra.period90' },
 ];
 
+function OrderStatusSummary({ status }: { status: OrderStatus }) {
+  const { t } = useTranslation();
+  const query = useAdminOrders({ status, page: 1, pageSize: 1 });
+  return (
+    <Link to={`/admin/orders?status=${status}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control px-3 py-2 transition-colors duration-150 hover:bg-emerald-50">
+      <StatusBadge status={status} dot />
+      <div className="text-small font-semibold tabular-nums text-ink">
+        {query.isLoading ? <Skeleton className="h-5 w-8" /> : query.isError ? t('customerSpace.dataUnavailable') : formatNumber(query.data?.total ?? 0)}
+      </div>
+    </Link>
+  );
+}
+
 export function DashboardPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -64,7 +77,7 @@ export function DashboardPage() {
   const settingsQuery = useStoreSettings();
   const defaultThreshold = settingsQuery.data?.defaultLowStockThreshold ?? 3;
   const prefersReduced = useLumexReducedMotion();
-  const [period, setPeriod] = useState<AdminStatsPeriod>(30);
+  const [period, setPeriod] = useState<AdminStatsPeriod>('today');
   const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
     try {
       return localStorage.getItem('lumex_admin_onboarding_v1') === 'dismissed';
@@ -154,7 +167,7 @@ export function DashboardPage() {
           <div
             role="group"
             aria-label={t('admin.dashboard.chartTitle')}
-            className="inline-flex rounded-control border border-border-subtle bg-surface p-1 shadow-1"
+            className="inline-flex max-w-full flex-wrap gap-1 rounded-control border border-border-subtle bg-surface p-1 shadow-1"
           >
             {PERIOD_OPTIONS.map((opt) => (
               <button
@@ -290,14 +303,14 @@ export function DashboardPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatsCard
               icon={Banknote}
-              label={t('admin.dashboard.stats.revenue30d')}
+              label={t('adminWorkspace.revenue')}
               value={formatAmd(stats.revenue30d)}
               delta={revenueDelta}
               deltaLabel={t('admin.dashboard.stats.vsPrev')}
             />
             <StatsCard
               icon={ShoppingBag}
-              label={t('admin.dashboard.stats.orders30d')}
+              label={t('adminWorkspace.orders')}
               value={formatNumber(stats.orders30d)}
               delta={ordersDelta}
               deltaLabel={t('admin.dashboard.stats.vsPrev')}
@@ -311,6 +324,7 @@ export function DashboardPage() {
             />
             <StatsCard
               icon={Package}
+              to="/admin/products"
               label={t('admin.dashboard.stats.products')}
               value={formatNumber(stats.products.total)}
               sublabel={t('admin.dashboard.stats.inactiveCount', {
@@ -410,11 +424,12 @@ export function DashboardPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-7">
+        <Card className="min-w-0 xl:col-span-8">
           <CardHeader className="pb-2">
             <CardTitle>
               {t('admin.dashboard.chartTitle')}
             </CardTitle>
+            <p className="text-caption text-ink-muted">{t('adminWorkspace.selectedPeriod', { period: t(PERIOD_OPTIONS.find((option) => option.value === period)?.labelKey ?? 'adminExtra.periodToday') })}</p>
           </CardHeader>
           <CardContent className="p-4 pt-2 sm:p-6 sm:pt-2">
             {statsQuery.isLoading || !stats ? (
@@ -430,7 +445,17 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 rounded-card border-border-subtle bg-surface shadow-1 xl:col-span-5">
+        <Card className="min-w-0 xl:col-span-4">
+          <CardHeader className="pb-2">
+            <CardTitle>{t('adminWorkspace.orderStates')}</CardTitle>
+            <p className="text-caption text-ink-muted">{t('adminWorkspace.allTime')}</p>
+          </CardHeader>
+          <CardContent className="space-y-1 px-3 pb-3">
+            {(['new', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as const).map((status) => <OrderStatusSummary key={status} status={status} />)}
+          </CardContent>
+        </Card>
+
+        <Card className="min-w-0 xl:col-span-12">
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
             <CardTitle>
               {t('admin.dashboard.recentOrdersTitle')}
@@ -449,6 +474,10 @@ export function DashboardPage() {
                   <Skeleton key={i} className="h-11 w-full rounded-control" />
                 ))}
               </div>
+            ) : recentOrdersQuery.isError ? (
+              <ErrorState onRetry={() => void recentOrdersQuery.refetch()} />
+            ) : !recentOrdersQuery.data?.items.length ? (
+              <p className="px-5 py-8 text-small text-ink-muted">{t('admin.orders.empty')}</p>
             ) : (
               <>
                 <div className="divide-y divide-border-subtle sm:hidden">
@@ -676,7 +705,7 @@ export function DashboardPage() {
         </div>
       )}
 
-      {stats && stats.recentAuditLogs.length > 0 && (
+      {role === 'admin' && stats && stats.recentAuditLogs.length > 0 && (
         <Card className="rounded-card border-border-subtle bg-surface shadow-1">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle>
@@ -719,7 +748,7 @@ export function DashboardPage() {
             <Link
               key={card.to}
               to={card.to}
-              className="group flex items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-1 hover:border-emerald-600/40 hover:shadow-2"
+              className="group flex items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-colors duration-150 hover:border-emerald-200 hover:bg-emerald-50/40"
             >
               <div className="flex min-w-0 items-center gap-4">
                 <div className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-800 transition-colors group-hover:bg-emerald-700 group-hover:text-white">

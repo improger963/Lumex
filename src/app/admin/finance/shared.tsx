@@ -46,13 +46,13 @@ export function SectionCard({
   id?: string;
 }) {
   return (
-    <Card id={id} className={cn('min-w-0', className)}>
-      <CardHeader className="flex flex-col gap-2 pb-2 sm:flex-row sm:items-start sm:justify-between">
+    <Card id={id} className={cn('min-w-0 scroll-mt-24', className)}>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 pb-4">
         <div className="min-w-0 space-y-1">
           <CardTitle className="break-words">{title}</CardTitle>
           {hint && <p className="text-caption text-ink-muted">{hint}</p>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </CardHeader>
       <CardContent className={cn('min-w-0 p-4 pt-2 sm:p-6 sm:pt-2', contentClassName)}>
         {children}
@@ -90,7 +90,7 @@ export function Segmented<T extends string | number>({
           onClick={() => onChange(option.value)}
           aria-pressed={option.value === value}
           className={cn(
-            'min-h-9 rounded-control px-3 py-1 text-caption font-semibold whitespace-nowrap transition-colors [@media(pointer:coarse)]:min-h-11',
+            'min-h-11 max-w-full rounded-control px-3 py-2 text-small font-semibold transition-colors duration-150',
             option.value === value
               ? 'bg-emerald-700 text-white shadow-1'
               : 'text-ink-muted hover:text-ink',
@@ -122,7 +122,7 @@ export function FormField({
         {label}
       </Label>
       {children}
-      {hint && <p className="text-micro text-ink-muted">{hint}</p>}
+      {hint && <p id={id ? `${id}-hint` : undefined} className="text-caption text-ink-muted">{hint}</p>}
     </div>
   );
 }
@@ -157,6 +157,7 @@ export function NumberField({
           id={id}
           type="number"
           inputMode="decimal"
+          aria-describedby={hint ? `${id}-hint` : undefined}
           min={min}
           max={max}
           step={step}

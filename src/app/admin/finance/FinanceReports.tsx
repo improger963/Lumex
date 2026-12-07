@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Download, Printer } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { downloadCsvFile } from '../../../lib/csv';
-import { formatAmd, formatNumber, getLocalized } from '../../../lib/utils';
+import { cn, formatAmd, formatNumber, getLocalized } from '../../../lib/utils';
 import type { FinanceReport, Locale } from '../../../services/types';
 import { EmptyMessage, SectionCard, formatPercent } from './shared';
 
@@ -93,9 +93,9 @@ export function FinanceReports({
       </div>
 
       <SectionCard title={t('finance.reports.pnl.title')} hint={t('finance.reports.pnl.hint')}>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] border-collapse text-left text-small">
-            <thead className="border-y border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
+        <div role="region" aria-label={t('adminWorkspace.tableRegion')} tabIndex={0} className="overflow-x-auto overscroll-contain print:overflow-visible">
+          <table className="w-full min-w-[860px] border-collapse text-left text-small print:min-w-0 print:text-caption">
+            <thead className="border-y border-border-subtle bg-surface-muted text-caption font-semibold text-ink-muted">
               <tr>
                 <th scope="col" className="px-3 py-2">{t('finance.reports.pnl.month')}</th>
                 <th scope="col" className="px-3 py-2 text-right">{t('finance.reports.pnl.orders')}</th>
@@ -145,7 +145,7 @@ export function FinanceReports({
                   <td className="px-3 py-2 text-right tabular-nums text-ink-muted">
                     {formatAmd(row.fixedCosts)}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums font-semibold text-ink">
+                  <td className={cn('px-3 py-2 text-right tabular-nums font-semibold', row.netProfit < 0 ? 'text-lumex-error-text' : 'text-emerald-800')}>
                     {formatAmd(row.netProfit)}
                   </td>
                 </tr>
@@ -183,7 +183,7 @@ export function FinanceReports({
               { label: t('finance.reports.vat.turnover'), value: report.vat.turnoverTax },
               { label: t('finance.reports.vat.net'), value: report.vat.netVat },
             ].map((row) => (
-              <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
+              <div key={row.label} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <dt className="text-ink-muted">{row.label}</dt>
                 <dd className="font-sans font-semibold tabular-nums text-ink">
                   {formatAmd(row.value)}
@@ -200,7 +200,7 @@ export function FinanceReports({
               { label: t('finance.reports.cash.moneyOut'), value: report.cash.moneyOut },
               { label: t('finance.reports.cash.net'), value: report.cash.netCash },
             ].map((row) => (
-              <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
+              <div key={row.label} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <dt className="text-ink-muted">{row.label}</dt>
                 <dd className="font-sans font-semibold tabular-nums text-ink">
                   {formatAmd(row.value)}
@@ -213,7 +213,7 @@ export function FinanceReports({
 
       <SectionCard title={t('finance.reports.inventory.title')}>
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { label: t('finance.reports.inventory.units'), value: formatNumber(report.inventory.units) },
               { label: t('finance.reports.inventory.atCost'), value: formatAmd(report.inventory.valueAtCost) },
@@ -225,7 +225,7 @@ export function FinanceReports({
                 className="rounded-control border border-border-subtle bg-surface-muted/60 p-3"
               >
                 <p className="text-caption text-ink-muted">{item.label}</p>
-                <p className="mt-1 font-sans text-small font-bold tabular-nums text-ink">
+                <p className="mt-2 break-words font-heading text-metric font-bold tabular-nums text-ink">
                   {item.value}
                 </p>
               </div>
@@ -252,11 +252,11 @@ export function FinanceReports({
                     {group.rows.slice(0, 20).map((row) => (
                       <li
                         key={row.productId}
-                        className="flex items-center justify-between gap-3 px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-3"
                       >
                         <Link
                           to={`/admin/products/${row.productId}/edit`}
-                          className="min-w-0 truncate text-small text-ink underline-offset-2 hover:text-emerald-800 hover:underline"
+                          className="min-w-0 break-words text-small text-ink underline-offset-2 hover:text-emerald-800 hover:underline"
                         >
                           {getLocalized(row.name, lang)}
                         </Link>
@@ -278,9 +278,9 @@ export function FinanceReports({
         {report.supplierList.length === 0 ? (
           <EmptyMessage>{t('finance.reports.suppliers.empty')}</EmptyMessage>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-left text-small">
-              <thead className="border-y border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
+          <div role="region" aria-label={t('adminWorkspace.tableRegion')} tabIndex={0} className="overflow-x-auto overscroll-contain print:overflow-visible">
+            <table className="w-full min-w-[720px] border-collapse text-left text-small print:min-w-0 print:text-caption">
+              <thead className="border-y border-border-subtle bg-surface-muted text-caption font-semibold text-ink-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2">{t('finance.reports.suppliers.sku')}</th>
                   <th scope="col" className="px-3 py-2">{t('finance.tools.bundles.product')}</th>

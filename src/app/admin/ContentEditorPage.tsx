@@ -6,6 +6,7 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { ContentEditorShell } from '../../components/admin/content/ContentEditorShell';
 import { ContentKindForm } from '../../components/admin/content/ContentKindForm';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { ErrorState } from '../../components/common/ErrorState';
 import { useContentRecord } from '../../hooks/useContent';
 import { SINGLETON_CONTENT_KEYS } from '../../lib/contentRules';
 import type {
@@ -137,6 +138,8 @@ export function ContentEditorPage() {
         <div className="flex justify-center py-12">
           <SparkSpinner size={22} />
         </div>
+      ) : recordQuery.isError ? (
+        <ErrorState onRetry={() => void recordQuery.refetch()} />
       ) : !record || !draft ? (
         <div className="space-y-4 rounded-card border border-border-subtle bg-surface p-6">
           <p className="text-small text-ink-muted">{t('admin.cms.notFound')}</p>

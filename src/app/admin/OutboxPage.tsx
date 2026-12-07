@@ -232,12 +232,12 @@ export function OutboxPage() {
   };
 
   const sampleVars = {
-    customerName: lang === 'ru' ? 'Арам Акопян' : 'Արամ Հակոբյան',
+    customerName: t('adminWorkspace.templateSampleName'),
     orderId: 'ORD-10025',
     total: 124500,
     orderStatus: 'shipped' as const,
     trackingUrl: 'https://lumex.am/track-order?orderId=ORD-10025',
-    productName: lang === 'ru' ? 'Перфоратор Bosch GBH 2-26' : 'Պերֆորատոր Bosch GBH 2-26',
+    productName: t('adminWorkspace.templateSampleProduct'),
     sku: 'BSH-226-PRO',
     productUrl: 'https://lumex.am/product/bosch-gbh-2-26',
   };
@@ -280,6 +280,7 @@ export function OutboxPage() {
       }
     >
 
+      <p className="rounded-control border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900">{t('customerSpace.simulatedDelivery')}</p>
       <Tabs defaultValue="log" className="space-y-5">
         <TabsList>
           <TabsTrigger value="log" data-testid="outbox-tab-log">
@@ -293,8 +294,8 @@ export function OutboxPage() {
         <TabsContent value="log" className="space-y-4">
           {/* Filter controls */}
           <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-            <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
-              <div className="relative lg:col-span-2">
+            <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="relative min-w-0 sm:col-span-2">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
                 <Input
                   value={searchQ}
@@ -358,7 +359,7 @@ export function OutboxPage() {
                 ))}
               </select>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 sm:col-span-2">
                 <Input
                   type="date"
                   value={fromDate}
@@ -397,9 +398,9 @@ export function OutboxPage() {
             />
           ) : (
             <Card className="overflow-hidden rounded-card border-border-subtle bg-surface shadow-1">
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-small">
-                  <thead className="border-b border-border-subtle bg-surface-muted/70 text-caption font-semibold uppercase text-ink-muted">
+              <div className="overflow-x-auto overscroll-contain" role="region" aria-label={t('adminWorkspace.tableRegion')} tabIndex={0}>
+                <table className="w-full min-w-[760px] border-collapse text-left text-small">
+                  <thead className="border-b border-border-subtle bg-surface-muted/70 text-caption font-semibold text-ink-muted">
                     <tr>
                       <th className="px-4 py-3">{t('comm.outbox.colTime')}</th>
                       <th className="px-4 py-3">{t('comm.outbox.colChannel')}</th>
@@ -431,7 +432,7 @@ export function OutboxPage() {
                             <span>{row.channel}</span>
                           </Badge>
                         </td>
-                        <td className="max-w-[200px] truncate px-4 py-3 font-mono text-caption text-ink">
+                        <td className="max-w-[220px] break-all px-4 py-3 text-small text-ink">
                           {row.recipient}
                         </td>
                         <td className="px-4 py-3">
@@ -522,9 +523,9 @@ export function OutboxPage() {
           ) : templatesQuery.isError ? (
             <ErrorState onRetry={() => void templatesQuery.refetch()} />
           ) : (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               {/* Template selector rail */}
-              <Card className="rounded-card border-border-subtle bg-surface p-2 shadow-1 lg:col-span-4">
+              <Card className="min-w-0 p-2">
                 <div className="space-y-1">
                   {templates.map((tpl) => {
                     const active = activeTemplate?.key === tpl.key;
@@ -534,14 +535,16 @@ export function OutboxPage() {
                         type="button"
                         data-testid={`template-select-${tpl.key}`}
                         onClick={() => setSelectedTemplateKey(tpl.key)}
+                        aria-pressed={active}
+                        disabled={updateTemplateMutation.isPending}
                         className={cn(
-                          'flex min-h-11 w-full items-center justify-between rounded-control px-3 py-2 text-left text-small transition-colors',
+                          'flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-left text-small transition-colors duration-150',
                           active
                             ? 'bg-emerald-50 font-semibold text-emerald-800'
                             : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                         )}
                       >
-                        <span className="truncate">
+                        <span className="min-w-0 break-words">
                           {t(`comm.outbox.templates.${tpl.key}`)}
                         </span>
                         <span className="font-mono text-micro text-ink-muted">
@@ -554,7 +557,7 @@ export function OutboxPage() {
               </Card>
 
               {/* Editor & live preview */}
-              <div className="space-y-4 lg:col-span-8">
+              <div className="min-w-0 space-y-4">
                 {activeTemplate && (
                   <Card className="rounded-card border-border-subtle bg-surface shadow-1">
                     <CardHeader className="border-b border-border-subtle pb-4">
@@ -588,7 +591,9 @@ export function OutboxPage() {
                           labelRu={t('comm.outbox.emailSubjectRu')}
                           registerHy={tplForm.register('emailSubject.hy')}
                           registerRu={tplForm.register('emailSubject.ru')}
-                          disabled={!isAdmin}
+                          errorHy={tplForm.formState.errors.emailSubject?.hy?.message ? t(tplForm.formState.errors.emailSubject.hy.message) : undefined}
+                          errorRu={tplForm.formState.errors.emailSubject?.ru?.message ? t(tplForm.formState.errors.emailSubject.ru.message) : undefined}
+                          disabled={!isAdmin || updateTemplateMutation.isPending}
                           required
                         />
 
@@ -596,24 +601,28 @@ export function OutboxPage() {
                           <FieldWrapper
                             htmlFor="tpl-email-body-hy"
                             label={t('comm.outbox.emailBodyHy')}
+                            error={tplForm.formState.errors.emailBody?.hy?.message ? t(tplForm.formState.errors.emailBody.hy.message) : undefined}
                             required
                           >
                             <Textarea
                               id="tpl-email-body-hy"
+                              lang="hy"
                               rows={4}
-                              disabled={!isAdmin}
+                              disabled={!isAdmin || updateTemplateMutation.isPending}
                               {...tplForm.register('emailBody.hy')}
                             />
                           </FieldWrapper>
                           <FieldWrapper
                             htmlFor="tpl-email-body-ru"
                             label={t('comm.outbox.emailBodyRu')}
+                            error={tplForm.formState.errors.emailBody?.ru?.message ? t(tplForm.formState.errors.emailBody.ru.message) : undefined}
                             required
                           >
                             <Textarea
                               id="tpl-email-body-ru"
+                              lang="ru"
                               rows={4}
-                              disabled={!isAdmin}
+                              disabled={!isAdmin || updateTemplateMutation.isPending}
                               {...tplForm.register('emailBody.ru')}
                             />
                           </FieldWrapper>
@@ -623,24 +632,28 @@ export function OutboxPage() {
                           <FieldWrapper
                             htmlFor="tpl-sms-body-hy"
                             label={t('comm.outbox.smsBodyHy')}
+                            error={tplForm.formState.errors.smsBody?.hy?.message ? t(tplForm.formState.errors.smsBody.hy.message) : undefined}
                             required
                           >
                             <Textarea
                               id="tpl-sms-body-hy"
+                              lang="hy"
                               rows={3}
-                              disabled={!isAdmin}
+                              disabled={!isAdmin || updateTemplateMutation.isPending}
                               {...tplForm.register('smsBody.hy')}
                             />
                           </FieldWrapper>
                           <FieldWrapper
                             htmlFor="tpl-sms-body-ru"
                             label={t('comm.outbox.smsBodyRu')}
+                            error={tplForm.formState.errors.smsBody?.ru?.message ? t(tplForm.formState.errors.smsBody.ru.message) : undefined}
                             required
                           >
                             <Textarea
                               id="tpl-sms-body-ru"
+                              lang="ru"
                               rows={3}
-                              disabled={!isAdmin}
+                              disabled={!isAdmin || updateTemplateMutation.isPending}
                               {...tplForm.register('smsBody.ru')}
                             />
                           </FieldWrapper>
@@ -654,15 +667,15 @@ export function OutboxPage() {
                             </p>
                             <div className="space-y-1 rounded-control border border-border-subtle bg-surface p-3 text-caption">
                               <p className="font-semibold text-ink">
-                                Email: {liveEmailPreview.subject}
+                                {t('comm.account.channelEmail')}: {liveEmailPreview.subject}
                               </p>
-                              <p className="whitespace-pre-wrap text-ink-muted">
+                              <p className="whitespace-pre-wrap break-words text-ink-muted">
                                 {liveEmailPreview.body}
                               </p>
                             </div>
                             <div className="space-y-1 rounded-control border border-border-subtle bg-surface p-3 text-caption">
-                              <p className="font-semibold text-ink">SMS:</p>
-                              <p className="whitespace-pre-wrap text-ink-muted">
+                              <p className="font-semibold text-ink">{t('comm.account.channelSms')}:</p>
+                              <p className="whitespace-pre-wrap break-words text-ink-muted">
                                 {liveSmsPreview.body}
                               </p>
                             </div>
@@ -670,7 +683,8 @@ export function OutboxPage() {
                         )}
 
                         {isAdmin && (
-                          <div className="flex justify-end">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p role="status" className="text-caption text-lumex-warning-text">{tplForm.formState.isDirty ? t('admin.cms.unsaved') : ''}</p>
                             <Button
                               type="submit"
                               data-testid="save-template-btn"
@@ -698,7 +712,7 @@ export function OutboxPage() {
           if (!open) setPreviewItem(null);
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{t('comm.outbox.previewTitle')}</DialogTitle>
             <DialogDescription className="font-mono text-caption">
@@ -707,12 +721,12 @@ export function OutboxPage() {
           </DialogHeader>
           {previewItem && (
             <div className="space-y-3 text-small">
-              <div className="grid grid-cols-2 gap-2 rounded-control border border-border-subtle bg-surface-muted/50 p-3 text-caption">
+              <div className="grid grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3 text-caption sm:grid-cols-2">
                 <div>
                   <span className="text-ink-muted">
                     {t('comm.outbox.recipientLabel')}:
                   </span>
-                  <p className="font-mono font-semibold text-ink">
+                  <p className="break-all font-semibold text-ink">
                     {previewItem.recipient}
                   </p>
                 </div>

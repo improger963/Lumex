@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ErrorState } from '../../../components/common/ErrorState';
+import { CHART_COLORS } from '../../../lib/chartTheme';
+import { useLumexReducedMotion } from '../../../lib/motion';
 import { useCategories } from '../../../hooks/useCategories';
 import { useFinanceSimulator } from '../../../features/admin';
 import { cn, formatAmd, formatNumber, getLocalized } from '../../../lib/utils';
@@ -110,14 +114,16 @@ function SimulatorPanel({ period }: { period: AdminStatsPeriod }) {
 
         {!enabled ? (
           <EmptyMessage>{t('finance.tools.simulator.hint')}</EmptyMessage>
-        ) : simulationQuery.isLoading ? (
+        ) : simulationQuery.isError ? (
+          <ErrorState onRetry={() => void simulationQuery.refetch()} />
+        ) : simulationQuery.isFetching ? (
           <p className="py-6 text-center text-small text-ink-muted">
             {t('finance.common.loading')}
           </p>
         ) : !result ? (
           <EmptyMessage>{t('finance.common.noData')}</EmptyMessage>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               {
                 label: t('finance.tools.simulator.affectedProducts'),
@@ -165,7 +171,7 @@ function SimulatorPanel({ period }: { period: AdminStatsPeriod }) {
                 className="rounded-control border border-border-subtle bg-surface-muted/60 p-3"
               >
                 <p className="text-caption text-ink-muted">{item.label}</p>
-                <p className="mt-1 font-sans text-small font-bold tabular-nums text-ink">
+                <p className="mt-2 break-words font-heading text-metric font-bold tabular-nums text-ink">
                   {item.value}
                 </p>
               </div>
@@ -180,7 +186,7 @@ function SimulatorPanel({ period }: { period: AdminStatsPeriod }) {
 function FreeShippingPanel({ report }: { report: FinanceReport }) {
   const { t } = useTranslation();
   const curve = report.freeShipping.curve;
-  const maxUplift = Math.max(1, ...curve.map((point) => point.requiredUpliftPercent));
+  const reducedMotion = useLumexReducedMotion();
   return (
     <SectionCard
       title={t('finance.tools.freeShipping.title')}
@@ -190,7 +196,7 @@ function FreeShippingPanel({ report }: { report: FinanceReport }) {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3">
             <p className="text-caption text-ink-muted">{t('finance.tools.freeShipping.current')}</p>
-            <p className="mt-1 font-sans text-small font-bold tabular-nums text-ink">
+            <p className="mt-2 break-words font-heading text-metric font-bold tabular-nums text-ink">
               {formatAmd(report.freeShipping.currentThreshold)}
             </p>
           </div>
@@ -204,41 +210,23 @@ function FreeShippingPanel({ report }: { report: FinanceReport }) {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <div
-            className="flex h-28 min-w-[560px] items-end gap-1 border-b border-border-subtle pb-1"
-            role="img"
-            aria-label={t('finance.tools.freeShipping.title')}
-          >
-            {curve.map((point) => {
-              const height = Math.max(
-                2,
-                Math.round((point.requiredUpliftPercent / maxUplift) * 100),
-              );
-              const isRecommended =
-                point.threshold === report.freeShipping.recommendedThreshold;
-              return (
-                <div
-                  key={point.threshold}
-                  className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
-                  title={`${formatAmd(point.threshold)} · ${t('finance.tools.freeShipping.requiredUplift')}: ${formatPercent(point.requiredUpliftPercent)}`}
-                >
-                  <div
-                    className={cn(
-                      'w-full',
-                      isRecommended ? 'bg-emerald-700' : 'bg-emerald-200',
-                    )}
-                    style={{ height: `${height}%` }}
-                  />
-                </div>
-              );
-            })}
+        {curve.length > 0 ? (
+          <div className="h-64 w-full" aria-label={t('finance.tools.freeShipping.title')}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={curve} accessibilityLayer margin={{ top: 12, right: 12, bottom: 8, left: 0 }}>
+                <CartesianGrid vertical={false} stroke={CHART_COLORS.borderSubtle} strokeDasharray="3 3" />
+                <XAxis dataKey="threshold" tickFormatter={(value: number) => formatAmd(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={36} />
+                <YAxis width={56} domain={[0, 'auto']} tickFormatter={(value: number) => formatPercent(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
+                <Tooltip labelFormatter={(value) => formatAmd(Number(value))} formatter={(value) => formatPercent(Number(value))} contentStyle={{ background: CHART_COLORS.surface, borderColor: CHART_COLORS.borderSubtle, borderRadius: 12 }} />
+                <Line dataKey="requiredUpliftPercent" name={t('finance.tools.freeShipping.requiredUplift')} stroke={CHART_COLORS.emerald700} strokeWidth={2} dot={false} isAnimationActive={!reducedMotion} animationDuration={200} />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
-        </div>
+        ) : <EmptyMessage>{t('finance.common.noData')}</EmptyMessage>}
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-small">
-            <thead className="border-y border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
+        <div role="region" aria-label={t('adminWorkspace.tableRegion')} tabIndex={0} className="overflow-x-auto overscroll-contain">
+          <table className="w-full min-w-[640px] border-collapse text-left text-small">
+            <thead className="border-y border-border-subtle bg-surface-muted text-caption font-semibold text-ink-muted">
               <tr>
                 <th scope="col" className="px-3 py-2">{t('finance.tools.freeShipping.threshold')}</th>
                 <th scope="col" className="px-3 py-2 text-right">{t('finance.tools.freeShipping.affectedOrders')}</th>
@@ -294,9 +282,9 @@ function BundlesPanel({ report }: { report: FinanceReport }) {
       {report.bundles.length === 0 ? (
         <EmptyMessage>{t('finance.tools.bundles.empty')}</EmptyMessage>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-small">
-            <thead className="border-y border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
+        <div role="region" aria-label={t('adminWorkspace.tableRegion')} tabIndex={0} className="overflow-x-auto overscroll-contain">
+          <table className="w-full min-w-[640px] border-collapse text-left text-small">
+            <thead className="border-y border-border-subtle bg-surface-muted text-caption font-semibold text-ink-muted">
               <tr>
                 <th scope="col" className="px-3 py-2">{t('finance.tools.bundles.product')}</th>
                 <th scope="col" className="px-3 py-2 text-right">{t('finance.tools.bundles.units')}</th>
@@ -356,8 +344,10 @@ export function FinanceTools({
   report: FinanceReport;
   period: AdminStatsPeriod;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-6">
+      <p className="rounded-control border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900">{t('adminWorkspace.estimates')}</p>
       <SimulatorPanel period={period} />
       <FreeShippingPanel report={report} />
       <BundlesPanel report={report} />

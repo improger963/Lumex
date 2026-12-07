@@ -229,14 +229,14 @@ export function ChatsPage() {
 
   const staff = staffQuery.data ?? [];
   const messages = messagesQuery.data?.messages ?? [];
-  const latestStaffMsgId = [...messages]
-    .reverse()
-    .find((m) => m.senderRole === 'admin')?.id;
+  const latestStaffMsg = [...messages].reverse().find((m) => m.senderRole === 'admin');
+  const latestStaffMsgId = latestStaffMsg?.id;
+  const visitorReadAt = selectedConversation ? visitorReadMap[selectedConversation.id] : undefined;
   const isLatestStaffMsgRead = Boolean(
-    latestStaffMsgId &&
+    latestStaffMsg &&
       selectedConversation &&
       (selectedConversation.unreadByVisitor === 0 ||
-        Boolean(visitorReadMap[selectedConversation.id])),
+        (visitorReadAt && Date.parse(visitorReadAt) >= Date.parse(latestStaffMsg.createdAt))),
   );
 
   return (
@@ -244,11 +244,11 @@ export function ChatsPage() {
       title={t('comm.chatsAdmin.title')}
       subtitle={t('comm.chatsAdmin.subtitle')}
     >
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         {/* Conversation list */}
         <Card
           className={cn(
-            'flex flex-col overflow-hidden rounded-card border-border-subtle bg-surface shadow-1 lg:col-span-4',
+            'flex min-w-0 flex-col gap-0 overflow-hidden py-0',
             selectedConversation ? 'hidden lg:flex' : 'flex',
           )}
         >
@@ -258,21 +258,23 @@ export function ChatsPage() {
               <Input
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
+                aria-label={t('comm.chatsAdmin.searchPlaceholder')}
                 placeholder={t('comm.chatsAdmin.searchPlaceholder')}
                 className="pl-9"
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('comm.chatsAdmin.title')}>
               {(['all', 'open', 'closed'] as const).map((status) => (
                 <button
                   key={status}
                   type="button"
                   onClick={() => setStatusFilter(status)}
+                  aria-pressed={statusFilter === status}
                   className={cn(
-                    'flex min-h-10 [@media(pointer:coarse)]:min-h-11 flex-1 items-center justify-center rounded-full px-3 py-2 text-caption font-semibold transition-colors',
+                    'flex min-h-11 flex-1 items-center justify-center rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-150',
                     statusFilter === status
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-emerald-100 text-emerald-900'
                       : 'bg-surface-muted text-ink-muted hover:text-ink',
                   )}
                 >
@@ -286,7 +288,7 @@ export function ChatsPage() {
             </div>
           </div>
 
-          <div className="max-h-[560px] flex-1 divide-y divide-border-subtle overflow-y-auto">
+          <div className="max-h-[70dvh] flex-1 divide-y divide-border-subtle overflow-y-auto overscroll-contain lg:max-h-[680px]">
             {convsQuery.isLoading ? (
               <div className="space-y-2 p-3">
                 <Skeleton className="h-16 w-full" />
@@ -315,18 +317,19 @@ export function ChatsPage() {
                     type="button"
                     data-testid={`admin-chat-item-${conv.id}`}
                     onClick={() => setSelectedId(conv.id)}
+                    aria-pressed={active}
                     className={cn(
                       'flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-surface-muted/60',
                       active && 'bg-emerald-50/70',
                     )}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-semibold text-ink">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0 break-words font-semibold text-ink">
                         {conv.visitorName}
                       </span>
                       <div className="flex items-center gap-2">
                         {conv.unreadByAdmin > 0 && (
-                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-600 px-2 py-1 text-micro font-bold text-white tabular-nums">
+                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-800 px-2 py-1 text-caption font-bold text-white tabular-nums">
                             {conv.unreadByAdmin}
                           </span>
                         )}
@@ -337,7 +340,7 @@ export function ChatsPage() {
                         </StatusPill>
                       </div>
                     </div>
-                    <p className="truncate font-mono text-micro text-ink-muted">
+                    <p className="break-all text-caption text-ink-muted">
                       {conv.visitorContact}
                     </p>
                     {conv.lastMessagePreview && (
@@ -345,7 +348,7 @@ export function ChatsPage() {
                         {conv.lastMessagePreview}
                       </p>
                     )}
-                    <div className="flex items-center justify-between text-micro text-ink-muted tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-ink-muted tabular-nums">
                       <span>{formatDateTime(conv.lastMessageAt, lang)}</span>
                       {assigned && (
                         <span className="truncate">{assigned.name}</span>
@@ -361,7 +364,7 @@ export function ChatsPage() {
         {/* Thread & controls */}
         <Card
           className={cn(
-            'flex flex-col overflow-hidden rounded-card border-border-subtle bg-surface shadow-1 lg:col-span-8',
+            'flex min-w-0 flex-col gap-0 overflow-hidden py-0',
             !selectedConversation ? 'hidden lg:flex' : 'flex',
           )}
         >
@@ -375,7 +378,7 @@ export function ChatsPage() {
           ) : (
             <>
               {/* Thread header */}
-              <div className="flex flex-col gap-3 border-b border-border-subtle p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle p-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <Button
                     type="button"
@@ -388,8 +391,8 @@ export function ChatsPage() {
                     <ArrowLeft className="size-4" aria-hidden="true" />
                   </Button>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate font-heading text-h4 text-ink">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="break-words font-heading text-h4 text-ink">
                         {selectedConversation.visitorName}
                       </p>
                       <StatusPill tone={getChatStatusTone(selectedConversation.status)} dot>
@@ -398,7 +401,7 @@ export function ChatsPage() {
                           : t('comm.chatsAdmin.statusClosed')}
                       </StatusPill>
                     </div>
-                    <p className="truncate font-mono text-caption text-ink-muted">
+                    <p className="break-all text-caption text-ink-muted">
                       {selectedConversation.visitorContact}
                     </p>
                   </div>
@@ -409,6 +412,7 @@ export function ChatsPage() {
                     aria-label={t('comm.chatsAdmin.assignTo')}
                     value={selectedConversation.assignedManagerId ?? ''}
                     onChange={(e) => void handleAssignManager(e.target.value)}
+                    disabled={updateConvMutation.isPending || !staffQuery.isSuccess}
                     className="h-11 sm:h-9 rounded-control border border-border-strong bg-surface px-3 text-base sm:text-caption text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                   >
                     <option value="">{t('comm.chatsAdmin.unassigned')}</option>
@@ -445,9 +449,20 @@ export function ChatsPage() {
               {/* Messages */}
               <div
                 data-testid="admin-chat-messages"
-                className="min-h-[280px] max-h-[55dvh] lg:max-h-[420px] flex-1 space-y-3 overflow-y-auto bg-bg-page/60 p-4"
+                role="region"
+                aria-label={t('comm.chatsAdmin.title')}
+                aria-busy={messagesQuery.isLoading}
+                tabIndex={0}
+                className="min-h-40 max-h-[55dvh] flex-1 space-y-4 overflow-y-auto overscroll-contain bg-bg-page/60 p-3 sm:p-4 lg:max-h-[480px]"
               >
-                {messages.map((msg) => {
+                {messagesQuery.isLoading ? (
+                  <Skeleton className="h-24 w-full" />
+                ) : messagesQuery.isError ? (
+                  <ErrorState onRetry={() => void messagesQuery.refetch()} />
+                ) : messages.length === 0 ? (
+                  <p className="py-6 text-center text-small text-ink-muted">{t('admin.common.noResults')}</p>
+                ) : null}
+                {messagesQuery.isSuccess && messages.map((msg) => {
                   const isStaff = msg.senderRole === 'admin';
                   const showRead =
                     isStaff && msg.id === latestStaffMsgId && isLatestStaffMsgRead;
@@ -462,9 +477,9 @@ export function ChatsPage() {
                     >
                       <div
                         className={cn(
-                          'max-w-[80%] rounded-card px-4 py-3 text-small shadow-1',
+                          'min-w-0 max-w-[92%] rounded-card px-4 py-3 text-small shadow-1 sm:max-w-[85%]',
                           isStaff
-                            ? 'bg-emerald-600 text-white'
+                            ? 'bg-emerald-800 text-white'
                             : msg.senderRole === 'system'
                               ? 'border border-border-subtle bg-surface-muted text-ink-muted'
                               : 'border border-border-subtle bg-surface text-ink',
@@ -474,7 +489,7 @@ export function ChatsPage() {
                           {msg.text}
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-2 px-1 text-micro text-ink-muted tabular-nums">
+                      <span className="inline-flex max-w-full flex-wrap items-center gap-2 break-words px-1 text-caption text-ink-muted tabular-nums">
                         <span>
                           {msg.senderRole === 'system'
                             ? t('comm.chatsAdmin.systemLabel')
@@ -499,10 +514,10 @@ export function ChatsPage() {
                   <div key={pm.localId} data-message-status={pm.status} className="flex flex-col items-end gap-1">
                     <div
                       className={cn(
-                        'max-w-[80%] rounded-card px-4 py-3 text-small shadow-1',
+                        'min-w-0 max-w-[92%] rounded-card px-4 py-3 text-small shadow-1 sm:max-w-[85%]',
                         pm.status === 'failed'
                           ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
-                          : 'bg-emerald-600/80 text-white',
+                          : 'border border-emerald-200 bg-emerald-50 text-emerald-900',
                       )}
                     >
                       <p className="whitespace-pre-wrap break-words">{pm.text}</p>
@@ -517,7 +532,8 @@ export function ChatsPage() {
                         <button
                           type="button"
                           onClick={() => void submitReplyText(pm.text, pm.localId)}
-                          className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
+                          disabled={replyMutation.isPending}
+                          className="inline-flex min-h-11 items-center gap-1 font-semibold text-emerald-700 hover:underline disabled:opacity-50"
                         >
                           <RotateCcw className="size-3" aria-hidden="true" />
                           <span>{t('comm.chat.retrySend')}</span>
@@ -542,7 +558,7 @@ export function ChatsPage() {
               {/* Reply Box */}
               <form
                 onSubmit={(e) => void handleSendReply(e)}
-                className="flex items-end gap-2 border-t border-border-subtle p-4"
+                className="flex flex-wrap items-end gap-3 border-t border-border-subtle p-3 sm:p-4"
               >
                 <Textarea
                   rows={2}
@@ -555,9 +571,10 @@ export function ChatsPage() {
                     else emitStaffTyping(false);
                   }}
                   onBlur={() => emitStaffTyping(false)}
+                  aria-label={t('comm.chatsAdmin.replyPlaceholder')}
                   placeholder={t('comm.chatsAdmin.replyPlaceholder')}
                   data-testid="admin-chat-reply-input"
-                  className="flex-1 resize-none"
+                  className="min-w-0 flex-1 basis-56 resize-none"
                 />
                 <Button
                   type="submit"
@@ -581,6 +598,7 @@ export function ChatsPage() {
                   <Textarea
                     rows={2}
                     maxLength={1000}
+                    aria-label={t('comm.chatsAdmin.internalNotes')}
                     value={notesDraft}
                     onChange={(e) => setNotesDraft(e.target.value)}
                     className="flex-1 resize-none bg-surface"
@@ -590,7 +608,8 @@ export function ChatsPage() {
                     variant="secondary"
                     size="sm"
                     onClick={() => void handleSaveNotes()}
-                    disabled={updateConvMutation.isPending}
+                    loading={updateConvMutation.isPending}
+                    disabled={notesDraft === (selectedConversation.internalNotes ?? '')}
                   >
                     <Save className="size-4" aria-hidden="true" />
                     <span>{t('comm.chatsAdmin.saveNotes')}</span>

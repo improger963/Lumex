@@ -41,11 +41,14 @@ import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib
 import { ApiError, type Locale, type OrderStatus, type PaymentStatus, type Product } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { ProfitPill } from './finance/shared';
+import { canViewCostPrice } from '../../lib/permissions';
+import { useAuthStore } from '../../store/authStore';
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const canSeeCost = canViewCostPrice(useAuthStore((s) => s.role));
 
   const orderQuery = useAdminOrder(id ?? '');
   const productsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
@@ -130,7 +133,7 @@ export function OrderDetailPage() {
 
   // Snapshot-first: the frozen finance snapshot is authoritative, so historical
   // orders keep their original costs even after prices or cost inputs change.
-  const orderProfit = order.finance
+  const orderProfit = canSeeCost && order.finance
     ? computeOrderProfit(order, productMap, resolveFinanceSettings(settingsQuery.data))
     : null;
 
@@ -257,7 +260,7 @@ export function OrderDetailPage() {
         </div>
       }
     >
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-5">
         {viewers.length > 0 && (
           <div className="space-y-2">
             <div
@@ -292,8 +295,8 @@ export function OrderDetailPage() {
             )}
           </div>
         )}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[2fr_1fr]">
-          <div className="space-y-6">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-5">
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -301,7 +304,7 @@ export function OrderDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto overscroll-contain" role="region" aria-label={t('admin.orders.detail.itemsTitle')} tabIndex={0}>
                   <table className="min-w-[520px] w-full border-collapse text-left text-small">
                     <thead className="border-b border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
                       <tr>
@@ -324,12 +327,12 @@ export function OrderDetailPage() {
                             </td>
                             <td className="px-3 py-3">
                               <div className="flex items-center gap-3">
-                                <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
+                                <div className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted p-1">
                                   <LumexImage
                                     src={prod?.images[0] ?? ''}
                                     alt={getLocalized(item.name, lang)}
                                     fit="contain"
-                                    sizes="40px"
+                                    sizes="48px"
                                     className="size-full"
                                   />
                                 </div>
@@ -441,7 +444,7 @@ export function OrderDetailPage() {
                     <span>{formatPhone(order.customer.phone)}</span>
                   </a>
                   {order.customer.email && (
-                    <p className="text-ink-muted">{order.customer.email}</p>
+                    <a href={`mailto:${order.customer.email}`} className="flex min-h-11 items-center break-all text-emerald-700 hover:underline">{order.customer.email}</a>
                   )}
                 </CardContent>
               </Card>
@@ -458,7 +461,7 @@ export function OrderDetailPage() {
                   <p className="text-ink-muted">
                     {regionLabel}, {order.shipping.city}
                   </p>
-                  <p className="text-ink">{order.shipping.address}</p>
+                  <p className="break-words text-ink">{order.shipping.address}</p>
                   {order.shipping.eta && (
                     <p className="text-caption text-ink-muted">
                       {t('checkoutExtra.etaLabel')}:{' '}
@@ -486,11 +489,11 @@ export function OrderDetailPage() {
             </div>
           </div>
 
-          <div className="space-y-6 lg:sticky lg:top-24">
+          <div className="min-w-0 space-y-5">
             <OrderPromiseCard order={order} />
 
-            <Card className="no-print rounded-card border-border-subtle bg-surface shadow-1">
-              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border-subtle pb-3">
+            {canSeeCost && <Card className="no-print">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
                 <CardTitle>{t('finance.orderCard.title')}</CardTitle>
                 {orderProfit && <ProfitPill status={orderProfit.profitStatus} />}
               </CardHeader>
@@ -576,7 +579,7 @@ export function OrderDetailPage() {
                   </dl>
                 )}
               </CardContent>
-            </Card>
+            </Card>}
 
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
               <CardHeader className="border-b border-border-subtle pb-3">
@@ -608,7 +611,7 @@ export function OrderDetailPage() {
                     >
                       {t('admin.orders.detail.changeStatus')}
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <select
                         id="order-status-select"
                         value={selectedStatus}
@@ -693,7 +696,7 @@ export function OrderDetailPage() {
                     variant="secondary"
                     size="sm"
                     onClick={() => void handleSaveNote()}
-                    disabled={updateNoteMutation.isPending}
+                    disabled={updateNoteMutation.isPending || noteInput === (order.note ?? '')}
                   >
                     {updateNoteMutation.isPending && <SparkSpinner size={14} />}
                     <span>{t('admin.orders.detail.saveNote')}</span>
@@ -701,7 +704,7 @@ export function OrderDetailPage() {
                 </div>
 
                 {order.status !== 'cancelled' && order.status !== 'delivered' && (
-                  <div className="space-y-2 border-t border-border-subtle pt-4">
+                  <div className="space-y-3 rounded-control border border-status-danger/20 bg-status-danger-soft p-3">
                     <p className="text-overline uppercase text-lumex-error-text">
                       {t('admin.orders.detail.dangerZone')}
                     </p>

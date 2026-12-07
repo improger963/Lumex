@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bell, HelpCircle, LogOut, Menu, Search } from 'lucide-react';
+import { Bell, HelpCircle, LogOut, Menu, Search, Store, UserRound } from 'lucide-react';
+import { toast } from 'sonner';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import {
   AdminBreadcrumb,
   type AdminBreadcrumbItem,
@@ -12,7 +14,6 @@ import { RequireCapability } from '../../components/admin/RequireCapability';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { PageTransition } from '../../components/common/PageTransition';
 import { AdminSidebar } from '../../components/layout/AdminSidebar';
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -138,6 +139,7 @@ export function AdminLayout() {
     if (pathname.startsWith('/admin/settings')) return t('admin.sidebar.settings');
     if (pathname.startsWith('/admin/audit')) return t('adminExtra.auditTitle');
     if (pathname.startsWith('/admin/backup')) return t('adminExtra.backupTitle');
+    if (pathname.startsWith('/admin/finance')) return t('finance.title');
     return t('admin.sidebar.dashboard');
   };
 
@@ -173,8 +175,11 @@ export function AdminLayout() {
   }
 
   const handleLogout = async () => {
-    await logoutMutation.mutateAsync();
-    navigate('/admin/login', { replace: true });
+    if (logoutMutation.isPending) return;
+    try {
+      await logoutMutation.mutateAsync();
+      navigate('/admin/login', { replace: true });
+    } catch { toast.error(t('common.error')); }
   };
 
   const roleLabel =
@@ -186,7 +191,7 @@ export function AdminLayout() {
       : t('admin.notifications.allGood');
 
   return (
-    <div className="flex min-h-dvh bg-bg-page text-ink">
+    <div className="lumex-admin-surface flex min-h-dvh bg-bg-page text-ink">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-control focus:bg-emerald-700 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
@@ -197,7 +202,7 @@ export function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-admin-chrome
-          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/90 px-3 backdrop-blur-md sm:gap-3 sm:px-6 [@media(max-height:460px)]:h-12"
+          className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/95 px-3 py-2 backdrop-blur-md sm:gap-3 sm:px-6"
         >
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Button
@@ -220,7 +225,7 @@ export function AdminLayout() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <Button
               type="button"
               variant="secondary"
@@ -260,7 +265,7 @@ export function AdminLayout() {
             <div
               data-testid="admin-realtime-status"
               title={`${realtimeMode === 'websocket' ? t('admin.realtime.modeWs') : t('admin.realtime.modeBroadcast')}: ${t(`admin.realtime.${realtimeStatus}`)}`}
-              className="hidden items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-1 text-micro font-medium text-ink-muted sm:inline-flex"
+              className="hidden items-center gap-2 px-2 py-1 text-caption font-medium text-ink-muted xl:inline-flex"
             >
               <span
                 aria-hidden="true"
@@ -269,44 +274,33 @@ export function AdminLayout() {
                   realtimeStatus === 'online'
                     ? 'bg-emerald-500'
                     : realtimeStatus === 'reconnecting' || realtimeStatus === 'connecting'
-                      ? 'bg-status-warning animate-pulse'
+                      ? 'bg-status-warning motion-safe:animate-pulse'
                       : 'bg-status-danger',
                 )}
               />
               <span>{t(`admin.realtime.${realtimeStatus}`)}</span>
             </div>
 
-            <div className="hidden items-center gap-2 text-small md:flex">
-              <span className="font-semibold text-ink">{user.name}</span>
-              <Badge
-                variant={role === 'admin' ? 'default' : 'secondary'}
-                className="hidden 2xl:inline-flex"
-              >
-                {roleLabel}
-              </Badge>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="size-11 sm:size-9"
-              onClick={() => setShortcutsOpen(true)}
-              aria-label={t('admin.perfection.shortcutsTitle')}
-              title={`${t('admin.perfection.shortcutsTitle')} (?)`}
-            >
-              <HelpCircle className="size-4 text-ink-muted" aria-hidden="true" />
-            </Button>
-            <LanguageSwitch />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="size-11 sm:size-9"
-              onClick={() => void handleLogout()}
-              disabled={logoutMutation.isPending}
-            >
-              <LogOut className="size-4" aria-hidden="true" />
-              <span className="sr-only 2xl:not-sr-only">{t('auth.logout')}</span>
-            </Button>
+            <LanguageSwitch compact />
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" className="min-h-11 gap-2 px-2" />} aria-label={`${user.name} — ${roleLabel}`}>
+                <span className="flex size-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><UserRound className="size-5" aria-hidden="true" /></span>
+                <span className="hidden max-w-36 text-left md:block">
+                  <span className="block truncate text-caption font-semibold">{user.name}</span>
+                  <span className="block text-micro text-ink-muted">{roleLabel}</span>
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="lumex-admin-surface w-64">
+                <div className="border-b border-border-subtle px-3 py-3">
+                  <p className="break-words text-small font-semibold">{user.name}</p>
+                  <p className="text-caption text-ink-muted">{roleLabel}</p>
+                </div>
+                <DropdownMenuItem render={<Link to="/" />}><Store aria-hidden="true" />{t('admin.backToStore')}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => window.requestAnimationFrame(() => setShortcutsOpen(true))}><HelpCircle aria-hidden="true" />{t('admin.perfection.shortcutsTitle')}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" disabled={logoutMutation.isPending} onClick={() => void handleLogout()}><LogOut aria-hidden="true" />{t('auth.logout')}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         <main
@@ -314,7 +308,7 @@ export function AdminLayout() {
           tabIndex={-1}
           className="min-w-0 flex-1 outline-none"
         >
-          <div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-[1440px] px-3 py-5 sm:px-5 sm:py-6 lg:px-6 xl:px-8">
             <AdminErrorBoundary resetKey={location.pathname}>
               <PageTransition key={location.pathname}>
                 <RequireCapability>
@@ -328,7 +322,7 @@ export function AdminLayout() {
       <GlobalSearchModal open={searchOpen} onOpenChange={setSearchOpen} />
 
       <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
-        <DialogContent data-testid="admin-shortcuts-dialog" className="sm:max-w-md">
+        <DialogContent data-testid="admin-shortcuts-dialog" className="lumex-admin-surface sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('admin.perfection.shortcutsTitle')}</DialogTitle>
             <DialogDescription>

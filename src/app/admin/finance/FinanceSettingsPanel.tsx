@@ -71,6 +71,8 @@ export function FinanceSettingsPanel({
         if (dirty && !mutation.isPending) save();
       }}
     >
+      <p className="rounded-control border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900">{t('adminWorkspace.financialAccess')}</p>
+      <fieldset disabled={mutation.isPending} className="min-w-0 space-y-5">
       <SectionCard title={t('finance.settings.title')} hint={t('finance.settings.hint')}>
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -111,7 +113,7 @@ export function FinanceSettingsPanel({
       </SectionCard>
 
       <SectionCard title={t('finance.settings.shippingCosts')} hint={t('finance.settings.shippingHint')}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {SHIPPING_METHODS.map((method) => (
             <NumberField
               key={method.id}
@@ -226,13 +228,14 @@ export function FinanceSettingsPanel({
         ) : (
           <ul className="space-y-3">
             {current.fixedMonthlyCosts.map((row) => (
-              <li key={row.id} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_9rem_auto] sm:items-end">
+              <li key={row.id} className="grid min-w-0 grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_auto] sm:items-end">
                 <div className="space-y-1.5">
                   <Label htmlFor={`cost-${row.id}-hy`} className="text-caption text-ink-muted">
                     {t('finance.settings.costNameHy')}
                   </Label>
                   <Input
                     id={`cost-${row.id}-hy`}
+                    lang="hy"
                     value={row.name.hy}
                     onChange={(event) =>
                       updateFixedCost(row.id, {
@@ -247,6 +250,7 @@ export function FinanceSettingsPanel({
                   </Label>
                   <Input
                     id={`cost-${row.id}-ru`}
+                    lang="ru"
                     value={row.name.ru}
                     onChange={(event) =>
                       updateFixedCost(row.id, {
@@ -290,7 +294,7 @@ export function FinanceSettingsPanel({
       </SectionCard>
 
       <SectionCard title={t('finance.settings.targetMargin')}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <NumberField
             id="finance-target-margin"
             label={t('finance.settings.targetMargin')}
@@ -324,6 +328,7 @@ export function FinanceSettingsPanel({
         </div>
       </SectionCard>
 
+      </fieldset>
       <div role="status" aria-live="polite" className="space-y-1">
         {mutation.isSuccess && !dirty && (
           <p className="text-small font-medium text-emerald-800">{t('finance.settings.saved')}</p>

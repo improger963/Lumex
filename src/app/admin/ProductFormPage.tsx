@@ -749,7 +749,7 @@ export function ProductFormPage() {
         </div>
       }
     >
-      <form noValidate id="product-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6 pb-24 lg:pb-8">
+      <form noValidate id="product-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5 pb-6">
         {isEdit && viewers.length > 0 && (
           <div className="space-y-2">
             <div
@@ -784,7 +784,7 @@ export function ProductFormPage() {
             )}
           </div>
         )}
-        <div className="lumex-no-scrollbar flex items-center gap-2 overflow-x-auto rounded-control border border-border-subtle bg-surface p-2 lg:hidden">
+        <nav aria-label={t('adminWorkspace.editorSections')} className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-2">
           <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.mainInfo')}
           </a>
@@ -800,11 +800,11 @@ export function ProductFormPage() {
           <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.pricingInventory')}
           </a>
-        </div>
+        </nav>
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-6">
-            <Card id="sec-main" className="rounded-card border-border-subtle bg-surface shadow-1">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-5">
+            <Card id="sec-main" className="min-w-0 scroll-mt-24">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.mainInfo')}
@@ -834,7 +834,7 @@ export function ProductFormPage() {
                   required
                 >
                   <div className="flex gap-2">
-                    <div className="relative flex-1">
+                    <div className="relative min-w-0 flex-1">
                       <Input
                         id="product-slug"
                         {...register('slug', {
@@ -900,7 +900,7 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card id="sec-images" className="rounded-card border-border-subtle bg-surface shadow-1">
+            <Card id="sec-images" className="min-w-0 scroll-mt-24">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.imagesTitle')}
@@ -919,7 +919,7 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card id="sec-specs" className="rounded-card border-border-subtle bg-surface shadow-1">
+            <Card id="sec-specs" className="min-w-0 scroll-mt-24">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.specsTitle')}
@@ -936,8 +936,8 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card id="sec-variants" className="rounded-card border-border-subtle bg-surface shadow-1">
-              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border-subtle pb-4">
+            <Card id="sec-variants" className="min-w-0 scroll-mt-24">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('adminExtra.variantsTitle')}
                 </CardTitle>
@@ -963,17 +963,17 @@ export function ProductFormPage() {
                 {variantFields.map((vField, idx) => (
                   <div
                     key={vField.id}
-                    className="grid grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3 sm:grid-cols-12 sm:items-end"
+                    className="grid min-w-0 grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-4 sm:grid-cols-2 sm:items-end"
                   >
-                    <div className="space-y-1 sm:col-span-3">
+                    <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-hy`} className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
                       <Input id={`var-${idx}-hy`} {...register(`variants.${idx}.label.hy`)} />
                     </div>
-                    <div className="space-y-1 sm:col-span-3">
+                    <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-ru`} className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
                       <Input id={`var-${idx}-ru`} {...register(`variants.${idx}.label.ru`)} />
                     </div>
-                    <div className="space-y-1 sm:col-span-2">
+                    <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-delta`} className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
                       <Input
                         id={`var-${idx}-delta`}
@@ -988,7 +988,7 @@ export function ProductFormPage() {
                         className="font-mono"
                       />
                     </div>
-                    <div className="space-y-1 sm:col-span-2">
+                    <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-stock`} className="text-caption">{t('adminExtra.variantStock')}</Label>
                       <Input
                         id={`var-${idx}-stock`}
@@ -1003,7 +1003,7 @@ export function ProductFormPage() {
                         className="font-mono"
                       />
                     </div>
-                    <div className="space-y-1 sm:col-span-1">
+                    <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-suffix`} className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
                       <Input id={`var-${idx}-suffix`} {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
                     </div>
@@ -1024,12 +1024,14 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+            <Card className="min-w-0 scroll-mt-24">
               <CardHeader>
                 <button
                   type="button"
                   onClick={() => setSeoOpen((v) => !v)}
-                  className="flex w-full items-center justify-between text-left"
+                  aria-expanded={seoOpen}
+                  aria-controls="product-seo-fields"
+                  className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
                 >
                   <CardTitle>
                     {t('admin.products.form.seoTitle')}
@@ -1042,7 +1044,7 @@ export function ProductFormPage() {
                 </button>
               </CardHeader>
               {seoOpen && (
-                <CardContent className="space-y-4 border-t border-border-subtle pt-5">
+                <CardContent id="product-seo-fields" className="space-y-4 border-t border-border-subtle pt-5">
                   <BilingualInput
                     idPrefix="seo-title"
                     labelHy={t('admin.products.form.metaTitleHy')}
@@ -1064,8 +1066,8 @@ export function ProductFormPage() {
             </Card>
           </div>
 
-          <div className="space-y-6 lg:sticky lg:top-24">
-            <Card id="sec-pricing" className="rounded-card border-border-subtle bg-surface shadow-1">
+          <div className="min-w-0 space-y-5">
+            <Card id="sec-pricing" className="min-w-0 scroll-mt-24">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.pricingInventory')}

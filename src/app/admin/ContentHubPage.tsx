@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronRight, Info, Image as ImageIcon } from 'lucide-re
 import { AdminPage } from '../../components/admin/AdminPage';
 import { Badge } from '../../components/ui/badge';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { ErrorState } from '../../components/common/ErrorState';
 import {
   useContentCompleteness,
   useContentList,
@@ -81,8 +82,8 @@ function IssueRow({ issue }: { issue: CompletenessIssue }) {
         <Info className="mt-0.5 size-4 shrink-0 text-status-warning" aria-hidden="true" />
       )}
       <div className="min-w-0">
-        <p className="truncate text-small font-medium text-ink">{issue.where}</p>
-        <p className="text-caption text-ink-muted">{issue.detail}</p>
+        <p className="break-words text-small font-medium text-ink">{issue.where}</p>
+        <p className="break-words text-caption text-ink-muted">{issue.detail}</p>
       </div>
     </li>
   );
@@ -125,7 +126,9 @@ export function ContentHubPage() {
     if (!entry.recordKind) {
       return (
         <span className="text-caption text-ink-muted">
-          {t('admin.cms.media.count', { count: mediaQuery.data?.length ?? 0 })}
+          {mediaQuery.isSuccess
+            ? t('admin.cms.media.count', { count: mediaQuery.data.length })
+            : t('customerSpace.dataUnavailable')}
         </span>
       );
     }
@@ -149,7 +152,7 @@ export function ContentHubPage() {
       actions={
         <Link
           to="/"
-          className="text-small font-semibold text-emerald-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="inline-flex min-h-11 items-center text-small font-semibold text-emerald-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
         >
           {t('admin.cms.viewStore')}
         </Link>
@@ -162,6 +165,8 @@ export function ContentHubPage() {
           </h2>
           {completenessQuery.isLoading ? (
             <SparkSpinner size={16} />
+          ) : completenessQuery.isError ? (
+            <ErrorState onRetry={() => void completenessQuery.refetch()} />
           ) : (
             <Badge variant={errorCount > 0 ? 'destructive' : 'success'}>
               {errorCount > 0
@@ -170,7 +175,7 @@ export function ContentHubPage() {
             </Badge>
           )}
         </div>
-        {!completenessQuery.isLoading && issues.length > 0 && (
+        {completenessQuery.isSuccess && issues.length > 0 && (
           <>
             <ul className="mt-2 divide-y divide-border-subtle">
               {visibleIssues.map((issue, index) => (
@@ -192,6 +197,8 @@ export function ContentHubPage() {
         <div className="flex justify-center py-10">
           <SparkSpinner size={22} />
         </div>
+      ) : listQuery.isError ? (
+        <ErrorState onRetry={() => void listQuery.refetch()} />
       ) : (
         groups.map((group) => (
           <section key={group.id} className="space-y-3">
@@ -214,7 +221,7 @@ export function ContentHubPage() {
                         </span>
                       )}
                       <div className="min-w-0">
-                        <p className="truncate text-small font-semibold text-ink">
+                        <p className="break-words text-small font-semibold text-ink">
                           {t(`admin.cms.kinds.${entry.titleKey}`)}
                         </p>
                         <div className="mt-1">{renderMeta(entry)}</div>

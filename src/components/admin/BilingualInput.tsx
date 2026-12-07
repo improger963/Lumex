@@ -38,8 +38,8 @@ export function BilingualInput({
   const ruId = `${idPrefix}-ru`;
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <div className="space-y-2">
+    <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="min-w-0 space-y-2">
         <Label htmlFor={hyId}>
           {labelHy}
           {required && <span className="ml-1 text-lumex-error-text">*</span>}
@@ -47,6 +47,8 @@ export function BilingualInput({
         {multiline ? (
           <Textarea
             id={hyId}
+            lang="hy"
+            aria-required={required}
             rows={rows}
             disabled={disabled}
             placeholder={placeholderHy}
@@ -57,6 +59,8 @@ export function BilingualInput({
         ) : (
           <Input
             id={hyId}
+            lang="hy"
+            aria-required={required}
             disabled={disabled}
             placeholder={placeholderHy}
             aria-invalid={Boolean(errorHy)}
@@ -71,7 +75,7 @@ export function BilingualInput({
         )}
       </div>
 
-      <div className="space-y-2">
+      <div className="min-w-0 space-y-2">
         <Label htmlFor={ruId}>
           {labelRu}
           {required && <span className="ml-1 text-lumex-error-text">*</span>}
@@ -79,6 +83,8 @@ export function BilingualInput({
         {multiline ? (
           <Textarea
             id={ruId}
+            lang="ru"
+            aria-required={required}
             rows={rows}
             disabled={disabled}
             placeholder={placeholderRu}
@@ -89,6 +95,8 @@ export function BilingualInput({
         ) : (
           <Input
             id={ruId}
+            lang="ru"
+            aria-required={required}
             disabled={disabled}
             placeholder={placeholderRu}
             aria-invalid={Boolean(errorRu)}

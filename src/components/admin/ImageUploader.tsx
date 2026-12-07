@@ -128,6 +128,7 @@ export function ImageUploader({
           void handleFiles(e.dataTransfer.files);
         }}
         onClick={() => fileInputRef.current?.click()}
+        aria-label={t('admin.products.form.dropImages')}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
@@ -137,7 +138,7 @@ export function ImageUploader({
           }
         }}
         className={cn(
-          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-colors',
+          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
           draggingOver
             ? 'border-emerald-600 bg-emerald-50/70'
             : 'border-border-strong bg-surface-muted/60 hover:border-emerald-600',
@@ -148,7 +149,8 @@ export function ImageUploader({
           type="file"
           accept="image/*"
           multiple
-          className="sr-only"
+          className="hidden"
+          onClick={(e) => e.stopPropagation()}
           onChange={(e) => {
             void handleFiles(e.target.files);
             e.target.value = '';
@@ -165,12 +167,14 @@ export function ImageUploader({
         </p>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Input
           type="url"
           value={urlInput}
           onChange={(e) => setUrlInput(e.target.value)}
           placeholder={t('admin.products.form.imageUrlPlaceholder')}
+          aria-label={t('admin.products.form.imageUrlPlaceholder')}
+          className="min-w-0 flex-1 basis-48"
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -218,7 +222,7 @@ export function ImageUploader({
               >
                 <LumexImage
                   src={studioSrc}
-                  alt={`Studio #${idx + 1}`}
+                  alt=""
                   width={96}
                   height={96}
                   fit="contain"
@@ -232,12 +236,13 @@ export function ImageUploader({
       </div>
 
       {images.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 2xl:grid-cols-3">
           {images.map((src, idx) => (
             <div
               key={`${idx}-${src.slice(0, 32)}`}
               draggable
               onDragStart={() => setDragIdx(idx)}
+              onDragEnd={() => setDragIdx(null)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleItemDrop(idx)}
               className={cn(
@@ -263,8 +268,8 @@ export function ImageUploader({
                 </Badge>
               )}
 
-              <div className="flex items-center justify-between gap-1 border-t border-border-subtle bg-surface p-2">
-                <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border-subtle bg-surface p-2">
+                <div className="flex flex-wrap items-center gap-1">
                   <Button
                     type="button"
                     variant="ghost"

@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
+import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CHART_COLORS } from '../../lib/chartTheme';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Button } from '../../components/ui/button';
@@ -42,43 +44,65 @@ const PERIOD_OPTIONS: Array<{ value: string; labelKey: string }> = [
   { value: '90', labelKey: 'finance.period.days90' },
 ];
 
+type KpiCard = {
+  label: string;
+  value: string;
+  delta: number | null;
+  drill: DrillTarget;
+  hint?: string;
+  primary?: boolean;
+  negative?: boolean;
+};
+
+function KpiGrid({ cards, onDrill }: { cards: KpiCard[]; onDrill: (target: DrillTarget) => void }) {
+  const { t } = useTranslation();
+  const renderCard = (card: KpiCard) => (
+    <button key={card.label} type="button" onClick={() => onDrill(card.drill)}
+      className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 transition-colors duration-150 hover:border-emerald-600/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <span className="text-small text-ink-muted">{card.label}</span>
+        <DeltaTag value={card.delta} />
+      </div>
+      <p className={cn('mt-3 break-words font-heading text-metric font-bold tabular-nums', card.negative ? 'text-lumex-error-text' : 'text-ink')}>{card.value}</p>
+      {card.hint && <p className="mt-2 text-caption text-ink-muted">{card.hint}</p>}
+    </button>
+  );
+  return (
+    <div className="space-y-5">
+      <section aria-label={t('adminWorkspace.financialSummary')} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.filter((card) => card.primary).map(renderCard)}
+      </section>
+      <details className="group rounded-card border border-border-subtle bg-surface p-4">
+        <summary className="min-h-11 cursor-pointer content-center text-small font-semibold text-ink">{t('adminWorkspace.financialDetails')}</summary>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.filter((card) => !card.primary).map(renderCard)}
+        </div>
+      </details>
+    </div>
+  );
+}
+
 function DailyChart({ points }: { points: FinanceDailyPoint[] }) {
   const { t } = useTranslation();
-  const maxRevenue = Math.max(1, ...points.map((point) => point.revenue));
-  const maxContribution = Math.max(1, ...points.map((point) => Math.max(0, point.contribution)));
-  const polyline = points
-    .map((point, index) => {
-      const y = 100 - (Math.max(0, point.contribution) / maxContribution) * 100;
-      return `${index + 0.5},${Math.max(0, Math.min(100, y))}`;
-    })
-    .join(' ');
+  const lang = useUiStore((state) => state.lang) as Locale;
+  const reducedMotion = useLumexReducedMotion();
+  if (!points.length || points.every((point) => point.revenue === 0 && point.contribution === 0)) {
+    return <EmptyMessage>{t('finance.orders.empty')}</EmptyMessage>;
+  }
   return (
-    <div className="space-y-3">
-      <div className="relative h-40 w-full" role="img" aria-label={t('finance.chart.title')}>
-        <div className="absolute inset-0 flex items-end gap-px">
-          {points.map((point) => (
-            <div
-              key={point.date}
-              title={`${point.date} · ${formatAmd(point.revenue)}`}
-              className="min-w-0 flex-1 bg-emerald-200"
-              style={{ height: `${Math.max(1, (point.revenue / maxRevenue) * 100)}%` }}
-            />
-          ))}
-        </div>
-        <svg
-          className="pointer-events-none absolute inset-0 h-full w-full"
-          viewBox={`0 0 ${Math.max(1, points.length)} 100`}
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <polyline
-            fill="none"
-            strokeWidth={1.5}
-            vectorEffect="non-scaling-stroke"
-            className="stroke-emerald-700"
-            points={polyline}
-          />
-        </svg>
+    <div className="min-w-0 space-y-3">
+      <div className="h-72 w-full" aria-label={t('finance.chart.title')}>
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={points} accessibilityLayer margin={{ top: 12, right: 12, bottom: 8, left: 0 }}>
+            <CartesianGrid vertical={false} stroke={CHART_COLORS.borderSubtle} strokeDasharray="3 3" />
+            <XAxis dataKey="date" tickFormatter={(value: string) => formatShortDate(value, lang)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={32} />
+            <YAxis width={66} domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]} tickFormatter={(value: number) => new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'hy-AM', { notation: 'compact' }).format(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
+            <ReferenceLine y={0} stroke={CHART_COLORS.inkMuted} />
+            <Tooltip labelFormatter={(value) => formatShortDate(String(value), lang)} formatter={(value) => formatAmd(Number(value))} contentStyle={{ background: CHART_COLORS.surface, borderColor: CHART_COLORS.borderSubtle, borderRadius: 12 }} />
+            <Bar dataKey="revenue" name={t('finance.chart.revenue')} fill={CHART_COLORS.emerald100} maxBarSize={28} isAnimationActive={!reducedMotion} animationDuration={200} />
+            <Line dataKey="contribution" name={t('finance.chart.contribution')} stroke={CHART_COLORS.emerald700} strokeWidth={2} dot={points.length === 1} isAnimationActive={!reducedMotion} animationDuration={200} />
+          </ComposedChart>
+        </ResponsiveContainer>
       </div>
       <div className="flex flex-wrap items-center gap-4 text-caption text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
@@ -188,7 +212,7 @@ function OrdersTable({
       ) : (
         <>
           <div className="space-y-2 lg:hidden">
-            {rows.slice(0, 50).map((row) => (
+            {rows.map((row) => (
               <Link
                 key={row.id}
                 to={`/admin/orders/${row.id}`}
@@ -217,7 +241,7 @@ function OrdersTable({
 
           <div className="hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[900px] border-collapse text-left text-small">
-              <thead className="border-y border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
+              <thead className="border-y border-border-subtle bg-surface-muted text-caption font-semibold text-ink-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2">{t('admin.orders.columns.id')}</th>
                   <th scope="col" className="px-3 py-2">{t('finance.margins.status')}</th>
@@ -314,9 +338,9 @@ function DimensionPanel({ report, lang }: { report: FinanceReport; lang: Locale 
       {rows.length === 0 ? (
         <EmptyMessage>{t('finance.margins.empty')}</EmptyMessage>
       ) : (
-        <div className="overflow-x-auto">
+        <div role="region" aria-label={t('adminWorkspace.tableRegion')} tabIndex={0} className="overflow-x-auto overscroll-contain">
           <table className="w-full min-w-[720px] border-collapse text-left text-small">
-            <thead className="border-y border-border-subtle bg-surface-muted/80 text-micro font-semibold tracking-wider uppercase text-ink-muted">
+            <thead className="border-y border-border-subtle bg-surface-muted text-caption font-semibold text-ink-muted">
               <tr>
                 <th scope="col" className="px-3 py-2">{t('finance.margins.label')}</th>
                 <th scope="col" className="px-3 py-2 text-right">{t('finance.margins.orders')}</th>
@@ -509,8 +533,7 @@ export function FinancePage() {
 
       {tab === 'overview' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[
+          <KpiGrid onDrill={drill} cards={[
               {
                 label: t('finance.kpi.grossRevenue'),
                 value: formatAmd(report.current.grossRevenue),
@@ -519,6 +542,7 @@ export function FinancePage() {
                 hint: undefined,
               },
               {
+                primary: true,
                 label: t('finance.kpi.netRevenue'),
                 value: formatAmd(report.current.netRevenue),
                 delta: percentDelta(report.current.netRevenue, report.previous.netRevenue),
@@ -533,6 +557,7 @@ export function FinancePage() {
                 hint: undefined,
               },
               {
+                primary: true,
                 label: t('finance.kpi.cogs'),
                 value: formatAmd(report.current.cogs),
                 delta: percentDelta(report.current.cogs, report.previous.cogs),
@@ -547,6 +572,8 @@ export function FinancePage() {
                 hint: formatAmd(report.current.grossMargin),
               },
               {
+                primary: true,
+                negative: report.current.contribution < 0,
                 label: t('finance.kpi.contribution'),
                 value: formatAmd(report.current.contribution),
                 delta: percentDelta(report.current.contribution, report.previous.contribution),
@@ -554,6 +581,8 @@ export function FinancePage() {
                 hint: formatPercent(report.current.contributionMarginPercent),
               },
               {
+                primary: true,
+                negative: report.current.netProfit < 0,
                 label: t('finance.kpi.netProfit'),
                 value: formatAmd(report.current.netProfit),
                 delta: percentDelta(report.current.netProfit, report.previous.netProfit),
@@ -623,26 +652,7 @@ export function FinancePage() {
                 drill: 'all' as DrillTarget,
                 hint: undefined,
               },
-            ].map((card) => (
-              <button
-                key={card.label}
-                type="button"
-                onClick={() => drill(card.drill)}
-                className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 transition-colors hover:border-emerald-600/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-caption text-ink-muted">{card.label}</span>
-                  <DeltaTag value={card.delta} />
-                </div>
-                <p className="mt-2 font-sans text-lg font-bold tabular-nums text-ink">
-                  {card.value}
-                </p>
-                {card.hint && (
-                  <p className="mt-1 line-clamp-2 text-micro text-ink-muted">{card.hint}</p>
-                )}
-              </button>
-            ))}
-          </div>
+            ]} />
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <SectionCard

@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   flexRender,
   getCoreRowModel,
@@ -61,6 +62,7 @@ export function DataTable<TData>({
   renderMobileCard,
 }: DataTableProps<TData>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const { t } = useTranslation();
 
   const handleRowSelectionChange = (updater: Updater<RowSelectionState>) => {
     if (!onRowSelectionChange) return;
@@ -105,7 +107,7 @@ export function DataTable<TData>({
 
   if (isLoading) {
     return (
-      <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4 shadow-1">
+      <div role="status" aria-label={t('common.loading')} aria-busy="true" className="space-y-2 rounded-card border border-border-subtle bg-surface p-4 shadow-1">
         <Skeleton className="h-9 w-full rounded-control" />
         {Array.from({ length: 6 }).map((_, idx) => (
           <Skeleton key={idx} className="h-12 w-full rounded-control" />
@@ -172,6 +174,13 @@ export function DataTable<TData>({
             return (
               <div
                 key={row.id}
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={(e) => {
+                  if (onRowClick && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onRowClick(row.original);
+                  }
+                }}
                 onClick={(e) => {
                   if (!onRowClick) return;
                   const target = e.target as HTMLElement;
@@ -185,7 +194,7 @@ export function DataTable<TData>({
                   onRowClick(row.original);
                 }}
                 className={cn(
-                  'p-4 transition-colors',
+                  'p-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                   isSelected && 'bg-emerald-50/80',
                   onRowClick && 'cursor-pointer active:bg-emerald-50/50',
                 )}
@@ -205,6 +214,13 @@ export function DataTable<TData>({
           return (
             <div
               key={row.id}
+              tabIndex={onRowClick ? 0 : undefined}
+              onKeyDown={(e) => {
+                if (onRowClick && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onRowClick(row.original);
+                }
+              }}
               onClick={(e) => {
                 if (!onRowClick) return;
                 const target = e.target as HTMLElement;
@@ -218,7 +234,7 @@ export function DataTable<TData>({
                 onRowClick(row.original);
               }}
               className={cn(
-                'space-y-3 p-4 transition-colors',
+                'space-y-3 p-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                 isSelected && 'bg-emerald-50/80',
                 onRowClick && 'cursor-pointer active:bg-emerald-50/50',
               )}
@@ -274,13 +290,16 @@ export function DataTable<TData>({
 
       <div
         ref={scrollRef}
+        role="region"
+        aria-label={t('adminWorkspace.tableRegion')}
+        tabIndex={0}
         className={cn(
-          'hidden w-full overflow-x-auto overflow-y-auto sm:block',
+          'hidden w-full overflow-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 sm:block',
           shouldVirtualize && maxHeightClassName,
         )}
       >
         <table className="w-full border-collapse text-left text-small">
-          <thead className="sticky top-0 z-10 border-b border-border-subtle bg-surface-muted/85 text-micro font-semibold tracking-[0.06em] uppercase text-ink-muted backdrop-blur-xs">
+          <thead className="sticky top-0 z-10 border-b border-border-subtle bg-surface-muted text-caption font-semibold text-ink-muted">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -312,7 +331,7 @@ export function DataTable<TData>({
                         'whitespace-nowrap select-none',
                         meta?.sticky &&
                           'sticky left-0 z-20 bg-surface-muted/95 shadow-edge',
-                        meta?.align === 'right' && 'text-right',
+                        meta?.align === 'right' && 'text-right tabular-nums',
                         meta?.align === 'center' && 'text-center',
                       )}
                     >
@@ -364,6 +383,7 @@ export function DataTable<TData>({
             {visibleRows.map((row) => (
               <tr
                 key={row.id}
+                data-selected={row.getIsSelected() || undefined}
                 tabIndex={onRowClick ? 0 : undefined}
                 onClick={(e) => handleRowClick(e, row.original)}
                 onKeyDown={(e) => {
@@ -377,7 +397,7 @@ export function DataTable<TData>({
                   }
                 }}
                 className={cn(
-                  'group transition-colors hover:bg-emerald-50/45',
+                  'group transition-colors duration-150 hover:bg-emerald-50/45',
                   row.getIsSelected() && 'bg-emerald-50/80',
                   onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                 )}
@@ -399,7 +419,7 @@ export function DataTable<TData>({
                               ? 'bg-emerald-50'
                               : 'bg-surface group-hover:bg-emerald-50/90',
                           ),
-                        meta?.align === 'right' && 'text-right',
+                        meta?.align === 'right' && 'text-right tabular-nums',
                         meta?.align === 'center' && 'text-center',
                       )}
                     >

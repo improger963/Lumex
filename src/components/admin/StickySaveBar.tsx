@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
-import { SparkSpinner } from '../common/SparkSpinner';
+import { CircleAlert, Save } from 'lucide-react';
 import { Button } from '../ui/button';
 
 type StickySaveBarProps = {
@@ -41,11 +41,12 @@ export function StickySaveBar({
       role="region"
       aria-label={saveLabel ?? t('admin.common.save')}
       className={cn(
-        'sticky bottom-3 z-20 flex flex-col gap-3 rounded-card border border-emerald-200 bg-surface/95 p-4 shadow-2 backdrop-blur-md safe-bottom-bar sm:flex-row sm:items-center sm:justify-between',
+        'sticky bottom-0 z-20 flex flex-col gap-3 rounded-card border border-emerald-200 bg-surface/95 p-3 shadow-2 backdrop-blur-md safe-bottom-bar sm:bottom-3 sm:flex-row sm:items-center sm:justify-between sm:p-4',
         className,
       )}
     >
-      <p className="text-small font-medium text-ink">
+      <p role="status" className="flex min-w-0 items-center gap-2 text-small font-medium text-ink">
+        <CircleAlert className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />
         {hint ?? t('admin.perfection.unsavedHint')}
       </p>
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -65,8 +66,10 @@ export function StickySaveBar({
           form={onSave ? undefined : formId}
           onClick={onSave}
           disabled={saving}
+          loading={saving}
+          className="min-h-11"
         >
-          {saving && <SparkSpinner size={16} />}
+          {!saving && <Save className="size-4" aria-hidden="true" />}
           <span>{saveLabel ?? t('admin.common.save')}</span>
         </Button>
       </div>

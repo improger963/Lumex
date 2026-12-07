@@ -28,7 +28,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 sm:p-5">
+    <section className="min-w-0 space-y-4 rounded-card border border-border-subtle bg-surface p-4 sm:p-5">
       {(title || actions) && (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -73,7 +73,7 @@ export function LocalizedField({
     const id = `${idPrefix}-${lang}`;
     const langLabel = `${label} · ${lang.toUpperCase()}`;
     return (
-      <div key={lang} className="space-y-2">
+      <div key={lang} className="min-w-0 space-y-2">
         <Label htmlFor={id} className="text-small font-medium text-ink">
           {langLabel}
           {required && <span className="ml-1 text-status-danger">*</span>}
@@ -81,6 +81,8 @@ export function LocalizedField({
         {multiline ? (
           <Textarea
             id={id}
+            lang={lang}
+            aria-required={required}
             rows={rows}
             placeholder={placeholder}
             value={value[lang]}
@@ -89,6 +91,8 @@ export function LocalizedField({
         ) : (
           <Input
             id={id}
+            lang={lang}
+            aria-required={required}
             placeholder={placeholder}
             value={value[lang]}
             onChange={(e) => onChange({ ...value, [lang]: e.target.value })}
@@ -98,7 +102,7 @@ export function LocalizedField({
     );
   };
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
       {render('hy')}
       {render('ru')}
     </div>
@@ -127,20 +131,22 @@ export function TextField({
   mono?: boolean;
 }) {
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <Label htmlFor={id} className="text-small font-medium text-ink">
         {label}
         {required && <span className="ml-1 text-status-danger">*</span>}
       </Label>
       <Input
         id={id}
+        aria-required={required}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         type={type}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={cn(mono && 'font-mono')}
       />
-      {hint && <p className="text-caption text-ink-muted">{hint}</p>}
+      {hint && <p id={`${id}-hint`} className="text-caption text-ink-muted">{hint}</p>}
     </div>
   );
 }
@@ -163,12 +169,13 @@ export function NumberField({
   hint?: string;
 }) {
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <Label htmlFor={id} className="text-small font-medium text-ink">
         {label}
       </Label>
       <Input
         id={id}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         type="number"
         min={min}
         max={max}
@@ -176,7 +183,7 @@ export function NumberField({
         onChange={(e) => onChange(Number(e.target.value))}
         className="tabular-nums"
       />
-      {hint && <p className="text-caption text-ink-muted">{hint}</p>}
+      {hint && <p id={`${id}-hint`} className="text-caption text-ink-muted">{hint}</p>}
     </div>
   );
 }
@@ -233,9 +240,9 @@ export function ItemShell({
   const { t } = useTranslation();
   return (
     <div className="rounded-control border border-border-subtle bg-surface-muted/40 p-3 sm:p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="truncate text-small font-semibold text-ink">{title}</p>
-        <div className="flex shrink-0 items-center gap-1">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 break-words text-small font-semibold text-ink">{title}</p>
+        <div className="flex max-w-full flex-wrap items-center gap-1">
           <Button
             type="button"
             variant="ghost"

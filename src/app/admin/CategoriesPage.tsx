@@ -21,7 +21,7 @@ import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { LumexImage } from '../../components/common/LumexImage';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
@@ -97,6 +97,7 @@ export function CategoriesPage() {
   }, [nameHy, slugManual, editing, setValue]);
 
   const categories = categoriesQuery.data ?? [];
+  const countsReady = allProductsQuery.isSuccess && allProductsQuery.data.totalPages <= 1;
 
   const productCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -315,6 +316,7 @@ export function CategoriesPage() {
                           }))
                         }
                         disabled={children.length === 0}
+                        aria-expanded={children.length > 0 ? isExpanded : undefined}
                         className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted disabled:opacity-30"
                         aria-label={t('admin.common.toggleChildren')}
                         title={t('admin.common.toggleChildren')}
@@ -325,7 +327,9 @@ export function CategoriesPage() {
                           <ChevronRight className="size-4" />
                         )}
                       </button>
-                      <FolderTree className="size-4 shrink-0 text-emerald-700" />
+                      {root.image ? (
+                        <LumexImage src={root.image} alt="" fit="contain" sizes="44px" className="size-11 shrink-0 rounded-control bg-surface-muted" />
+                      ) : <FolderTree className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />}
                       <div className="min-w-0">
                         <p className="font-medium text-ink">
                           {getLocalized(root.name, lang)}
@@ -341,9 +345,7 @@ export function CategoriesPage() {
                         variant="secondary"
                         className="bg-surface-muted font-sans text-ink-muted tabular-nums"
                       >
-                        {t('admin.categories.productsCount', {
-                          count: rootProducts,
-                        })}
+                        {countsReady ? t('admin.categories.productsCount', { count: rootProducts }) : t('customerSpace.dataUnavailable')}
                       </Badge>
                       <Button
                         type="button"
@@ -422,7 +424,7 @@ export function CategoriesPage() {
                             void handleDropReorder(children, root.id, child.id)
                           }
                           className={cn(
-                            'flex min-h-12 flex-wrap items-center justify-between gap-3 bg-surface-muted/45 py-3 pr-4 pl-12 transition-colors hover:bg-surface-muted',
+                            'flex min-h-12 flex-wrap items-center justify-between gap-3 border-l-2 border-emerald-200 bg-surface-muted/45 py-3 pr-4 pl-5 transition-colors duration-150 hover:bg-surface-muted sm:pl-12',
                             dragId === child.id && 'border-y border-emerald-600 bg-emerald-50/70',
                           )}
                         >
@@ -438,14 +440,12 @@ export function CategoriesPage() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex max-w-full flex-wrap items-center gap-2">
                             <Badge
                               variant="secondary"
                               className="bg-surface-muted font-sans text-ink-muted tabular-nums"
                             >
-                              {t('admin.categories.productsCount', {
-                                count: childCount,
-                              })}
+                              {countsReady ? t('admin.categories.productsCount', { count: childCount }) : t('customerSpace.dataUnavailable')}
                             </Badge>
                             <Button
                               type="button"
@@ -511,8 +511,8 @@ export function CategoriesPage() {
         </div>
       )}
 
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <Dialog open={modalOpen} onOpenChange={(open) => { if (!saving) setModalOpen(open); }}>
+        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto sm:max-w-2xl" showCloseButton={!saving}>
           <DialogHeader>
             <DialogTitle>
               {editing
@@ -591,11 +591,11 @@ export function CategoriesPage() {
                 type="button"
                 variant="secondary"
                 onClick={() => setModalOpen(false)}
+                disabled={saving}
               >
                 {t('admin.common.cancel')}
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving && <SparkSpinner size={15} />}
+              <Button type="submit" loading={saving} disabled={saving}>
                 <span>{t('admin.common.save')}</span>
               </Button>
             </DialogFooter>

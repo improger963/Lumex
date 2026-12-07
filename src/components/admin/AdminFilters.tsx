@@ -74,7 +74,7 @@ export function AdminFilters({
       <div className="hidden min-w-0 flex-col gap-3 sm:flex">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-            {search && <div className="min-w-0 w-full sm:w-64 lg:w-72">{search}</div>}
+            {search && <div className="min-w-0 w-full sm:w-72 xl:w-80">{search}</div>}
             {filters}
             {activeCount > 0 && onReset && (
               <Button type="button" variant="ghost" size="sm" onClick={onReset}>
@@ -91,12 +91,12 @@ export function AdminFilters({
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetContent
             side="bottom"
-            className="max-h-[85dvh] rounded-t-hero border-t border-border-subtle bg-surface p-5 safe-bottom-bar"
+            className="lumex-admin-surface max-h-[90dvh] gap-0 rounded-t-hero border-t border-border-subtle bg-surface p-4 safe-bottom-bar"
           >
-            <SheetHeader className="pb-3">
+            <SheetHeader className="px-0 pb-4 pt-0 pr-12">
               <SheetTitle>{t('admin.perfection.filtersTitle')}</SheetTitle>
             </SheetHeader>
-            <div className="flex max-h-[58dvh] flex-col gap-3 overflow-y-auto py-1">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain py-1 [&>*]:w-full">
               {filters}
             </div>
             <div className="mt-4 flex items-center justify-end gap-2 border-t border-border-subtle pt-3">

@@ -15,6 +15,7 @@ import type { Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { SparkSpinner } from '../common/SparkSpinner';
+import { ErrorState } from '../common/ErrorState';
 import { Badge } from '../ui/badge';
 import {
   Dialog,
@@ -78,11 +79,11 @@ export function GlobalSearchModal({
   const hasResults =
     Boolean(data?.products.length) ||
     Boolean(data?.orders.length) ||
-    Boolean(data?.users.length);
+    (role === 'admin' && Boolean(data?.users.length));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent fullScreenMobile className="gap-3 p-4 sm:max-w-xl sm:p-5">
+      <DialogContent fullScreenMobile className="lumex-admin-surface gap-4 p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
           <DialogTitle>{t('admin.perfection.globalSearchTitle')}</DialogTitle>
           <DialogDescription>
@@ -100,7 +101,9 @@ export function GlobalSearchModal({
             value={rawQuery}
             onChange={(e) => setRawQuery(e.target.value)}
             placeholder={t('admin.perfection.globalSearchPlaceholder')}
-            className="pl-9 pr-9"
+            aria-label={t('admin.perfection.globalSearchTitle')}
+            autoComplete="off"
+            className="min-h-12 pl-9 pr-9"
           />
           {searchQuery.isFetching && (
             <span className="absolute top-1/2 right-3 -translate-y-1/2">
@@ -129,6 +132,8 @@ export function GlobalSearchModal({
                 ))}
               </div>
             </div>
+          ) : searchQuery.isError ? (
+            <ErrorState onRetry={() => void searchQuery.refetch()} />
           ) : !searchQuery.isLoading && !hasResults ? (
             <p className="py-6 text-center text-small text-ink-muted">
               {t('admin.perfection.globalSearchEmpty')}
@@ -147,7 +152,7 @@ export function GlobalSearchModal({
                         key={p.id}
                         type="button"
                         onClick={() => go(`/admin/products/${p.id}/edit`)}
-                        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-colors duration-150 hover:bg-emerald-50/50"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-small font-semibold text-ink">
@@ -185,7 +190,7 @@ export function GlobalSearchModal({
                         key={o.id}
                         type="button"
                         onClick={() => go(`/admin/orders/${o.id}`)}
-                        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-colors duration-150 hover:bg-emerald-50/50"
                       >
                         <div className="min-w-0">
                           <p className="font-mono text-small font-semibold text-ink">
@@ -207,7 +212,7 @@ export function GlobalSearchModal({
                 </div>
               )}
 
-              {data && data.users.length > 0 && (
+              {role === 'admin' && data && data.users.length > 0 && (
                 <div className="space-y-2">
                   <p className="flex items-center gap-2 text-micro font-semibold tracking-[0.08em] uppercase text-ink-muted">
                     <Users className="size-4" />
@@ -221,7 +226,7 @@ export function GlobalSearchModal({
                         onClick={() =>
                           go(`/admin/users?q=${encodeURIComponent(u.email)}`)
                         }
-                        className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-emerald-50/50"
+                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-colors duration-150 hover:bg-emerald-50/50"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-small font-semibold text-ink">

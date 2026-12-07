@@ -9,7 +9,9 @@ import {
   YAxis,
 } from 'recharts';
 import { CHART_COLORS } from '../../lib/chartTheme';
-import { formatAmd } from '../../lib/utils';
+import { formatAmd, formatShortDate } from '../../lib/utils';
+import { useUiStore } from '../../store/uiStore';
+import { ChartNoAxesCombined } from 'lucide-react';
 
 type DashboardRevenueChartProps = {
   data: { date: string; revenue: number; orders: number }[];
@@ -21,6 +23,11 @@ export default function DashboardRevenueChart({
   prefersReducedMotion,
 }: DashboardRevenueChartProps) {
   const { t } = useTranslation();
+  const lang = useUiStore((state) => state.lang);
+
+  if (!data.length || data.every((point) => point.orders === 0 && point.revenue === 0)) {
+    return <div className="flex h-[280px] flex-col items-center justify-center gap-3 text-small text-ink-muted"><ChartNoAxesCombined className="size-8" strokeWidth={1.5} aria-hidden="true" />{t('admin.common.noResults')}</div>;
+  }
 
   return (
     <div
@@ -31,6 +38,7 @@ export default function DashboardRevenueChart({
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={data}
+          accessibilityLayer
           margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
         >
           <defs>
@@ -46,20 +54,19 @@ export default function DashboardRevenueChart({
           />
           <XAxis
             dataKey="date"
-            tickFormatter={(val: string) => val.slice(5)}
-            tick={{ fill: CHART_COLORS.inkMuted, fontSize: 11 }}
+            tickFormatter={(val: string) => formatShortDate(val, lang)}
+            tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }}
             axisLine={{ stroke: CHART_COLORS.borderSubtle }}
             tickLine={false}
             minTickGap={24}
           />
           <YAxis
-            tickFormatter={(val: number) =>
-              val >= 1000 ? `${Math.round(val / 1000)}k` : String(val)
-            }
-            tick={{ fill: CHART_COLORS.inkMuted, fontSize: 11 }}
+            domain={[0, 'auto']}
+            tickFormatter={(val: number) => new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'hy-AM', { notation: 'compact', maximumFractionDigits: 1 }).format(val)}
+            tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }}
             axisLine={false}
             tickLine={false}
-            width={44}
+            width={64}
           />
           <Tooltip
             contentStyle={{
@@ -71,9 +78,9 @@ export default function DashboardRevenueChart({
             }}
             formatter={(val) => [
               formatAmd(Number(val ?? 0)),
-              t('admin.dashboard.stats.revenue30d'),
+              t('adminWorkspace.revenue'),
             ]}
-            labelFormatter={(label) => String(label)}
+            labelFormatter={(label) => formatShortDate(String(label), lang)}
           />
           <Area
             type="monotone"
@@ -83,6 +90,7 @@ export default function DashboardRevenueChart({
             fillOpacity={1}
             fill="url(#lumexRevenueFill)"
             isAnimationActive={!prefersReducedMotion}
+            animationDuration={200}
           />
         </AreaChart>
       </ResponsiveContainer>

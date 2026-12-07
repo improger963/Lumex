@@ -51,6 +51,10 @@ export function UsersPage() {
   const prevQRef = useRef(qParam);
   const [blockTarget, setBlockTarget] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [roleTarget, setRoleTarget] = useState<{
+    user: User;
+    role: UserRole;
+  } | null>(null);
 
   useEffect(() => {
     if (prevQRef.current !== qParam) {
@@ -103,6 +107,8 @@ export function UsersPage() {
   const updateRoleMutation = useAdminUpdateUserRole();
   const toggleBlockMutation = useAdminToggleUserBlock();
   const deleteUserMutation = useAdminDeleteUser();
+  const mutationPending = updateRoleMutation.isPending ||
+    toggleBlockMutation.isPending || deleteUserMutation.isPending;
 
   const orderCounts = orderCountsQuery.data ?? {};
   const orderStats = orderStatsQuery.data ?? {};
@@ -126,6 +132,7 @@ export function UsersPage() {
     try {
       await updateRoleMutation.mutateAsync({ id: user.id, role: nextRole });
       toast.success(t('admin.users.roleUpdatedToast'));
+      setRoleTarget(null);
     } catch (err) {
       handleApiError(err);
     }
@@ -173,8 +180,8 @@ export function UsersPage() {
                 {getInitials(u.name)}
               </div>
               <div className="min-w-0">
-                <p className="truncate font-medium text-ink">{u.name}</p>
-                <p className="truncate text-caption text-ink-muted">{u.email}</p>
+                <p className="break-words font-medium text-ink">{u.name}</p>
+                <p className="break-all text-caption text-ink-muted">{u.email}</p>
               </div>
             </div>
           );
@@ -198,11 +205,12 @@ export function UsersPage() {
           return (
             <select
               value={u.role}
-              disabled={isSelf || updateRoleMutation.isPending}
-              onChange={(e) =>
-                void handleRoleChange(u, e.target.value as UserRole)
-              }
-              aria-label={t('admin.users.changeRole')}
+              disabled={isSelf || mutationPending}
+              onChange={(e) => {
+                const role = e.target.value as UserRole;
+                if (role !== u.role) setRoleTarget({ user: u, role });
+              }}
+              aria-label={`${t('admin.users.changeRole')}: ${u.name}`}
               className="h-11 sm:h-9 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-caption font-medium text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 disabled:opacity-60"
             >
               <option value="customer">{t('admin.roleCustomer')}</option>
@@ -225,11 +233,19 @@ export function UsersPage() {
       {
         id: 'orders',
         header: t('admin.users.columns.orders'),
-        meta: { align: 'center' },
+        meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-sans font-medium tabular-nums">
-            {orderStats[row.original.id]?.count ?? orderCounts[row.original.id] ?? 0}
-          </span>
+          orderStatsQuery.isSuccess || orderCountsQuery.isSuccess ? (
+            <span className="font-sans font-medium tabular-nums">
+              {orderStatsQuery.isSuccess
+                ? orderStats[row.original.id]?.count ?? 0
+                : orderCounts[row.original.id] ?? 0}
+            </span>
+          ) : (
+            <span className="text-caption text-ink-muted">
+              {t('customerSpace.dataUnavailable')}
+            </span>
+          )
         ),
       },
       {
@@ -237,9 +253,15 @@ export function UsersPage() {
         header: t('adminExtra.customerLtv'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-sans font-semibold tabular-nums whitespace-nowrap">
-            {formatAmd(orderStats[row.original.id]?.ltv ?? 0)}
-          </span>
+          orderStatsQuery.isSuccess ? (
+            <span className="font-sans font-semibold tabular-nums whitespace-nowrap">
+              {formatAmd(orderStats[row.original.id]?.ltv ?? 0)}
+            </span>
+          ) : (
+            <span className="text-caption text-ink-muted">
+              {t('customerSpace.dataUnavailable')}
+            </span>
+          )
         ),
       },
       {
@@ -265,7 +287,7 @@ export function UsersPage() {
                 variant="ghost"
                 size="icon-sm"
                 className="[@media(pointer:coarse)]:size-11"
-                disabled={isSelf}
+                disabled={isSelf || mutationPending}
                 onClick={() => setBlockTarget(u)}
                 title={
                   u.blocked ? t('admin.users.unblock') : t('admin.users.block')
@@ -284,7 +306,7 @@ export function UsersPage() {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                disabled={isSelf}
+                disabled={isSelf || mutationPending}
                 onClick={() => setDeleteTarget(u)}
                 aria-label={t('admin.common.delete')}
                 className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
@@ -296,7 +318,8 @@ export function UsersPage() {
         },
       },
     ],
-    [t, lang, currentUser?.id, orderCounts, orderStats, updateRoleMutation.isPending],
+    [t, lang, currentUser?.id, orderCounts, orderStats,
+      orderCountsQuery.isSuccess, orderStatsQuery.isSuccess, mutationPending],
   );
 
   const hasFilters = Boolean(qParam || roleParam || statusParam !== 'all');
@@ -310,13 +333,15 @@ export function UsersPage() {
       title={t('admin.users.title')}
       subtitle={t('admin.users.subtitle')}
     >
-      <div className="grid grid-cols-1 gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-12">
-        <div className="relative sm:col-span-6">
+      <div className="grid min-w-0 grid-cols-1 gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="relative min-w-0 sm:col-span-2">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t('admin.users.searchPlaceholder')}
+            aria-label={t('admin.users.searchPlaceholder')}
+            type="search"
             className="h-11 sm:h-10 pl-9"
           />
         </div>
@@ -325,7 +350,7 @@ export function UsersPage() {
           value={roleParam}
           onChange={(e) => updateParam('role', e.target.value)}
           aria-label={t('admin.users.columns.role')}
-          className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:col-span-3"
+          className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
         >
           <option value="">
             {t('admin.users.columns.role')}: {t('admin.common.all')}
@@ -335,7 +360,7 @@ export function UsersPage() {
           <option value="admin">{t('admin.roleAdmin')}</option>
         </select>
 
-        <div className="flex gap-2 sm:col-span-3">
+        <div className="flex min-w-0 gap-2">
           <select
             value={statusParam}
             onChange={(e) => updateParam('status', e.target.value)}
@@ -397,6 +422,24 @@ export function UsersPage() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={roleTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRoleTarget(null);
+        }}
+        title={t('admin.users.changeRole')}
+        description={roleTarget ? t('adminWorkspace.roleChangeDescription', {
+          name: roleTarget.user.name,
+          role: t(roleTarget.role === 'admin'
+            ? 'admin.roleAdmin'
+            : roleTarget.role === 'manager' ? 'admin.roleManager' : 'admin.roleCustomer'),
+        }) : undefined}
+        loading={updateRoleMutation.isPending}
+        onConfirm={() => {
+          if (roleTarget) void handleRoleChange(roleTarget.user, roleTarget.role);
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(blockTarget)}

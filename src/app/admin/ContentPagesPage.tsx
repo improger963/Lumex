@@ -7,6 +7,7 @@ import { Badge } from '../../components/ui/badge';
 import { ContentEditorShell } from '../../components/admin/content/ContentEditorShell';
 import { ContentKindForm } from '../../components/admin/content/ContentKindForm';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { ErrorState } from '../../components/common/ErrorState';
 import { pageKey } from '../../lib/contentRules';
 import { cn } from '../../lib/utils';
 import { useContentList, useContentRecord } from '../../hooks/useContent';
@@ -58,6 +59,9 @@ export function ContentPagesPage() {
         </div>
       );
     }
+    if (recordQuery.isError) {
+      return <ErrorState onRetry={() => void recordQuery.refetch()} />;
+    }
     if (!record || !draft) {
       return (
         <div className="rounded-card border border-border-subtle bg-surface p-6">
@@ -83,7 +87,7 @@ export function ContentPagesPage() {
       actions={backLink}
     >
       <p className="text-caption text-ink-muted">{t('admin.cms.pages.seededNote')}</p>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] xl:items-start">
         <nav
           aria-label={t('admin.cms.kinds.pages')}
           className="rounded-card border border-border-subtle bg-surface p-2"
@@ -92,6 +96,8 @@ export function ContentPagesPage() {
             <div className="flex justify-center py-6">
               <SparkSpinner size={18} />
             </div>
+          ) : listQuery.isError ? (
+            <ErrorState onRetry={() => void listQuery.refetch()} />
           ) : entries.length === 0 ? (
             <p className="p-3 text-small text-ink-muted">{t('admin.cms.pages.empty')}</p>
           ) : (
@@ -105,7 +111,7 @@ export function ContentPagesPage() {
                       to={`/admin/content/pages/${encodeURIComponent(entrySlug)}`}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'flex min-h-11 items-center justify-between gap-2 rounded-control px-3 py-2 text-small transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                        'flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-small transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                         active
                           ? 'bg-emerald-50 font-semibold text-emerald-900'
                           : 'text-ink hover:bg-surface-muted',
@@ -113,7 +119,7 @@ export function ContentPagesPage() {
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <FileText className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                        <span className="truncate font-mono text-caption">/{entrySlug}</span>
+                        <span className="break-all text-small">/{entrySlug}</span>
                       </span>
                       <Badge
                         variant={entry.status === 'published' ? 'success' : 'secondary'}

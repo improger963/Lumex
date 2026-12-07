@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Copy, ImagePlus, Pencil, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
+import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
+import { ErrorState } from '../../components/common/ErrorState';
+import { getLocalized } from '../../lib/utils';
+import { useUiStore } from '../../store/uiStore';
 import { LocalizedField } from '../../components/admin/content/contentFields';
 import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
@@ -36,6 +40,7 @@ function readAsDataUrl(file: File): Promise<string> {
 
 export function MediaLibraryPage() {
   const { t } = useTranslation();
+  const lang = useUiStore((state) => state.lang);
   const assetsQuery = useMediaAssets();
   const createMutation = useCreateMediaAsset();
   const updateAltMutation = useUpdateMediaAlt();
@@ -142,7 +147,7 @@ export function MediaLibraryPage() {
         ref={inputRef}
         type="file"
         accept="image/*"
-        className="sr-only"
+        className="hidden"
         aria-label={t('admin.cms.media.upload')}
         onChange={(e) => void handleFiles(e.target.files)}
       />
@@ -152,6 +157,8 @@ export function MediaLibraryPage() {
         <div className="flex justify-center py-12">
           <SparkSpinner size={22} />
         </div>
+      ) : assetsQuery.isError ? (
+        <ErrorState onRetry={() => void assetsQuery.refetch()} />
       ) : assets.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border-strong bg-surface p-10 text-center">
           <ImagePlus className="size-8 text-ink-muted" aria-hidden="true" />
@@ -165,19 +172,20 @@ export function MediaLibraryPage() {
           {assets.map((asset) => (
             <li
               key={asset.id}
-              className="flex flex-col overflow-hidden rounded-card border border-border-subtle bg-surface"
+              className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1"
             >
               <LumexImage
                 src={asset.url}
-                alt={asset.alt.hy || asset.filename}
+                alt={getLocalized(asset.alt, lang) || asset.filename}
+                fit="contain"
                 className="aspect-[4/3] w-full"
                 sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
               />
               <div className="flex flex-1 flex-col gap-2 p-3">
-                <p className="truncate text-small font-semibold text-ink">{asset.filename}</p>
+                <p className="break-all text-small font-semibold text-ink">{asset.filename}</p>
                 <p className="truncate font-mono text-micro text-ink-muted">{asset.id}</p>
                 <p className="line-clamp-2 text-caption text-ink-muted">
-                  {asset.alt.hy || asset.alt.ru || t('admin.cms.media.altMissing')}
+                  {getLocalized(asset.alt, lang) || t('admin.cms.media.altMissing')}
                 </p>
                 <div className="mt-auto flex flex-wrap items-center gap-1">
                   <Button
@@ -220,11 +228,11 @@ export function MediaLibraryPage() {
         </ul>
       )}
 
-      <Dialog open={altTarget !== null} onOpenChange={(open) => !open && setAltTarget(null)}>
-        <DialogContent className="sm:max-w-lg">
+      <Dialog open={altTarget !== null} onOpenChange={(open) => { if (!open && !updateAltMutation.isPending) setAltTarget(null); }}>
+        <DialogContent showCloseButton={!updateAltMutation.isPending} className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('admin.cms.media.editAlt')}</DialogTitle>
-            <DialogDescription>{altTarget?.filename}</DialogDescription>
+            <DialogDescription className="break-all">{altTarget?.filename}</DialogDescription>
           </DialogHeader>
           <LocalizedField
             idPrefix="media-alt"
@@ -235,43 +243,30 @@ export function MediaLibraryPage() {
             rows={2}
           />
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setAltTarget(null)}>
+            <Button type="button" variant="secondary" onClick={() => setAltTarget(null)} disabled={updateAltMutation.isPending}>
               {t('admin.common.cancel')}
             </Button>
             <Button
               type="button"
               onClick={() => void handleSaveAlt()}
-              disabled={updateAltMutation.isPending}
+              loading={updateAltMutation.isPending}
             >
-              {updateAltMutation.isPending && <SparkSpinner size={15} />}
               {t('admin.common.save')}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('admin.cms.media.delete')}</DialogTitle>
-            <DialogDescription>{t('admin.cms.media.deleteText')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)}>
-              {t('admin.common.cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => void handleDelete()}
-              disabled={deleteMutation.isPending}
-            >
-              {deleteMutation.isPending && <SparkSpinner size={15} />}
-              {t('admin.common.delete')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        title={t('admin.cms.media.delete')}
+        description={t('admin.cms.media.deleteText')}
+        confirmLabel={t('admin.common.delete')}
+        variant="destructive"
+        loading={deleteMutation.isPending}
+        onConfirm={() => void handleDelete()}
+      />
     </AdminPage>
   );
 }

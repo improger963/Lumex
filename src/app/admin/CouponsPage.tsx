@@ -13,7 +13,6 @@ import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -131,7 +130,7 @@ export function CouponsPage() {
       await navigator.clipboard.writeText(code);
       toast.success(t('admin.coupons.copiedToast', { code }));
     } catch {
-      toast.success(t('admin.coupons.copiedToast', { code }));
+      toast.error(t('common.errorDescription'));
     }
   };
 
@@ -201,9 +200,9 @@ export function CouponsPage() {
           <button
             type="button"
             onClick={() => void handleCopyCode(row.original.code)}
-            className="group inline-flex min-h-11 sm:min-h-8 items-center gap-2 rounded-control px-2 py-1 font-mono font-bold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="group inline-flex min-h-11 max-w-full items-center gap-2 rounded-control px-2 py-1 font-mono font-bold text-ink transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
-            <span>{row.original.code}</span>
+            <span className="break-all">{row.original.code}</span>
             <Copy
               className="size-4 text-ink-muted opacity-70 transition-opacity group-hover:text-emerald-700 group-hover:opacity-100"
               aria-hidden="true"
@@ -262,12 +261,15 @@ export function CouponsPage() {
         header: t('admin.coupons.columns.usage'),
         meta: { align: 'center' },
         cell: ({ row }) => {
+          if (!usageQuery.isSuccess) {
+            return <span className="text-caption text-ink-muted">{t('customerSpace.dataUnavailable')}</span>;
+          }
           const count = usageMap[row.original.code.toUpperCase()] ?? 0;
           const limit = row.original.usageLimit;
           return (
             <span
               title={t('admin.coupons.usageTooltip', { count })}
-              className="inline-flex min-h-6 items-center justify-center rounded-control bg-surface-muted px-2 font-mono text-caption font-medium text-ink-muted tabular-nums"
+              className="inline-flex min-h-6 items-center justify-center rounded-control bg-surface-muted px-2 text-caption font-medium text-ink-muted tabular-nums"
             >
               {limit ? `${count} / ${limit}` : count}
             </span>
@@ -282,6 +284,7 @@ export function CouponsPage() {
           <div className="flex justify-center">
             <Switch
               checked={row.original.active}
+              disabled={saving}
               onCheckedChange={() => void handleToggleActive(row.original)}
               aria-label={row.original.code}
             />
@@ -318,7 +321,7 @@ export function CouponsPage() {
         ),
       },
     ],
-    [lang, t, usageMap],
+    [lang, t, usageMap, usageQuery.isSuccess, saving],
   );
 
   if (couponsQuery.isError) {
@@ -342,6 +345,7 @@ export function CouponsPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t('admin.coupons.searchPlaceholder')}
             placeholder={t('admin.coupons.searchPlaceholder')}
             className="h-11 sm:h-10 pl-10"
           />
@@ -373,8 +377,8 @@ export function CouponsPage() {
         }
       />
 
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <Dialog open={modalOpen} onOpenChange={(open) => { if (!saving) setModalOpen(open); }}>
+        <DialogContent showCloseButton={!saving} className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {editing ? t('admin.coupons.editTitle') : t('admin.coupons.newTitle')}
@@ -407,7 +411,7 @@ export function CouponsPage() {
                     <label
                       key={optionType}
                       className={cn(
-                        'flex min-h-11 sm:min-h-10 cursor-pointer items-center justify-center rounded-control border px-3 py-2 text-small font-medium transition-colors',
+                        'flex min-h-11 sm:min-h-10 cursor-pointer items-center justify-center rounded-control border px-3 py-2 text-small font-medium transition-colors focus-within:ring-2 focus-within:ring-emerald-600',
                         selected
                           ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                           : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
@@ -441,11 +445,11 @@ export function CouponsPage() {
                 type="number"
                 min={1}
                 {...register('value', { valueAsNumber: true })}
-                className="font-mono"
+                className="tabular-nums"
               />
             </FieldWrapper>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldWrapper
                 htmlFor="coupon-min"
                 label={t('admin.coupons.minSubtotalLabel')}
@@ -460,7 +464,7 @@ export function CouponsPage() {
                         ? undefined
                         : Number(v),
                   })}
-                  className="font-mono"
+                  className="tabular-nums"
                 />
               </FieldWrapper>
 
@@ -480,7 +484,7 @@ export function CouponsPage() {
               <p className="text-caption font-medium text-ink-muted">
                 {t('adminExtra.usageLimitsTitle')}
               </p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FieldWrapper
                   htmlFor="coupon-usage-limit"
                   label={t('adminExtra.usageLimitLabel')}
@@ -495,7 +499,7 @@ export function CouponsPage() {
                           ? undefined
                           : Number(v),
                     })}
-                    className="font-mono"
+                    className="tabular-nums"
                   />
                 </FieldWrapper>
 
@@ -513,7 +517,7 @@ export function CouponsPage() {
                           ? undefined
                           : Number(v),
                     })}
-                    className="font-mono"
+                    className="tabular-nums"
                   />
                 </FieldWrapper>
               </div>
@@ -535,11 +539,11 @@ export function CouponsPage() {
                 type="button"
                 variant="secondary"
                 onClick={() => setModalOpen(false)}
+                disabled={saving}
               >
                 {t('admin.common.cancel')}
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving && <SparkSpinner size={15} />}
+              <Button type="submit" loading={saving}>
                 <span>{t('admin.common.save')}</span>
               </Button>
             </DialogFooter>

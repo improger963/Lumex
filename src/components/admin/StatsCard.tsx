@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { useLumexReducedMotion } from '../../lib/motion';
+import { Link } from 'react-router-dom';
+import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Card, CardContent } from '../ui/card';
 
@@ -11,29 +11,8 @@ type StatsCardProps = {
   delta?: number | null;
   deltaLabel?: string;
   sublabel?: string;
+  to?: string;
 };
-
-function formatAnimatedValue(
-  template: string,
-  target: number,
-  current: number,
-  decimals: number,
-): string {
-  const match = template.match(/[\d\s.,]+/);
-  if (!match || target <= 0) return template;
-  const raw = match[0];
-  if (decimals > 0) {
-    const formattedDecimal = current.toFixed(decimals);
-    return template.replace(raw.trim(), formattedDecimal);
-  }
-  const sepMatch = raw.match(/\d([^\d])\d/);
-  const sep = sepMatch ? sepMatch[1] : '';
-  const rounded = Math.round(current);
-  const formattedNum = sep
-    ? rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, sep)
-    : rounded.toString();
-  return template.replace(raw.trim(), formattedNum);
-}
 
 export function StatsCard({
   icon: Icon,
@@ -42,61 +21,28 @@ export function StatsCard({
   delta,
   deltaLabel,
   sublabel,
+  to,
 }: StatsCardProps) {
-  const prefersReduced = useLumexReducedMotion();
-  const [displayValue, setDisplayValue] = useState(value);
-
-  useEffect(() => {
-    const cleanNumeric = value.replace(/[^\d.]/g, '');
-    const target = cleanNumeric ? Number.parseFloat(cleanNumeric) : NaN;
-    const decimals = cleanNumeric.includes('.')
-      ? cleanNumeric.split('.')[1]?.length ?? 0
-      : 0;
-    if (prefersReduced || !Number.isFinite(target) || target <= 0) {
-      setDisplayValue(value);
-      return;
-    }
-
-    let rafId = 0;
-    const duration = 800;
-    const start = performance.now();
-
-    const tick = (now: number) => {
-      const elapsed = now - start;
-      const progress = Math.min(1, elapsed / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      if (progress >= 1) {
-        setDisplayValue(value);
-        return;
-      }
-      setDisplayValue(
-        formatAnimatedValue(value, target, target * eased, decimals),
-      );
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [value, prefersReduced]);
 
   const hasDelta = typeof delta === 'number' && !Number.isNaN(delta);
   const isPositive = (delta ?? 0) >= 0;
 
   return (
-    <Card className="min-w-0">
+    <Card className={cn('relative min-w-0 h-full', to && 'transition-colors duration-150 hover:border-emerald-200')}>
       <CardContent className="min-w-0 p-4 2xl:p-5">
         <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 flex-1 break-words text-caption font-semibold tracking-wide text-ink-muted">
+          <p className="min-w-0 flex-1 break-words text-small font-medium text-ink-muted">
             {label}
           </p>
           <div className="flex size-10 shrink-0 items-center justify-center rounded-control border border-emerald-100 bg-emerald-50 text-emerald-700">
-            <Icon className="size-4" aria-hidden="true" />
+            <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
           </div>
         </div>
 
-        <p className="mt-3 font-heading text-metric whitespace-nowrap text-ink tabular-nums">
-          {displayValue}
+        <p className="mt-3 break-words font-heading text-metric text-ink tabular-nums">
+          {value}
         </p>
+        {to && <Link to={to} className="absolute inset-0 rounded-card" aria-label={`${label}: ${value}`} />}
 
         {(hasDelta || sublabel) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-caption">

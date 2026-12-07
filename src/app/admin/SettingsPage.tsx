@@ -24,7 +24,6 @@ import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { StickySaveBar } from '../../components/admin/StickySaveBar';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
-import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -84,6 +83,7 @@ type SettingsSectionProps = {
   description?: string;
   icon: LucideIcon;
   actions?: ReactNode;
+  disabled?: boolean;
   children: ReactNode;
 };
 
@@ -97,13 +97,15 @@ function SettingsSection({
   description,
   icon: Icon,
   actions,
+  disabled = false,
   children,
 }: SettingsSectionProps) {
   const titleId = `${id}-title`;
   return (
-    <section id={id} aria-labelledby={titleId} className="scroll-mt-24">
+    <section id={id} aria-labelledby={titleId} className="min-w-0 scroll-mt-24">
       <Card>
-        <header className="flex flex-col gap-3 border-b border-border-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <fieldset disabled={disabled} className="min-w-0">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
             <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700">
               <Icon className="size-[18px]" aria-hidden="true" />
@@ -123,12 +125,13 @@ function SettingsSection({
             </div>
           </div>
           {actions && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
               {actions}
             </div>
           )}
         </header>
-        <div className="space-y-6 px-5 py-5 sm:px-6 sm:py-6">{children}</div>
+        <div className="min-w-0 space-y-5 p-4 sm:p-6">{children}</div>
+        </fieldset>
       </Card>
     </section>
   );
@@ -143,9 +146,9 @@ function SettingsGroup({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <div className="flex items-center gap-3">
-        <h3 className="text-overline uppercase text-ink-muted">{title}</h3>
+        <h3 className="text-small font-semibold text-ink-muted">{title}</h3>
         <span aria-hidden="true" className="h-px flex-1 bg-border-subtle" />
       </div>
       <div className="space-y-4">{children}</div>
@@ -598,14 +601,13 @@ export function SettingsPage() {
     <form
       noValidate
       onSubmit={handleSubmit(onSubmit)}
-      className="space-y-6 pb-24 lg:pb-8"
+      className="min-w-0 space-y-5 pb-6"
     >
       <AdminPageHeader
         title={t('admin.settings.title')}
         subtitle={t('admin.settings.subtitle')}
         actions={
-          <Button type="submit" size="sm" disabled={saving} className="hidden lg:inline-flex">
-            {saving && <SparkSpinner size={15} />}
+          <Button type="submit" loading={saving} disabled={!isDirty}>
             <span>{t('admin.settings.save')}</span>
           </Button>
         }
@@ -622,12 +624,12 @@ export function SettingsPage() {
         aria-label={t('admin.settings.title')}
         className="rounded-card border border-border-subtle bg-surface px-3 py-3 shadow-1 sm:px-4"
       >
-        <ol className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <ol className="flex flex-wrap gap-2">
           {SETTINGS_SECTIONS.map(({ id, icon: Icon, labelKey }, index) => (
-            <li key={id} className="shrink-0">
+            <li key={id} className="min-w-0 max-w-full">
               <a
                 href={`#${id}`}
-                className="group flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/60 px-3 text-caption font-semibold text-ink transition-colors hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-10"
+                className="group flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2 text-caption font-semibold text-ink transition-colors duration-150 hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <span className="text-micro font-semibold tabular-nums text-ink-muted group-hover:text-emerald-700">
                   {index + 1}
@@ -636,7 +638,7 @@ export function SettingsPage() {
                   className="size-4 shrink-0 text-ink-muted group-hover:text-emerald-700"
                   aria-hidden="true"
                 />
-                <span className="whitespace-nowrap">{t(labelKey)}</span>
+                <span className="min-w-0 break-words">{t(labelKey)}</span>
               </a>
             </li>
           ))}
@@ -644,6 +646,7 @@ export function SettingsPage() {
       </nav>
 
       <SettingsSection
+        disabled={saving}
         id="store-identity"
         icon={Store}
         title={t('admin.settings.sections.storeInfo')}
@@ -702,8 +705,9 @@ export function SettingsPage() {
             >
               <Input
                 id="store-phone"
+                type="tel"
                 {...register('contactPhone')}
-                className="font-mono"
+                className="font-sans tabular-nums"
               />
             </FieldWrapper>
 
@@ -761,10 +765,10 @@ export function SettingsPage() {
         </SettingsGroup>
 
         <SettingsGroup title={t('admin.settings.sections.social')}>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <FieldWrapper
               htmlFor="social-ig"
-              label="Instagram"
+              label={t('adminWorkspace.socialLabels.instagram')}
               error={
                 errors.socialLinks?.instagram?.message
                   ? t(errors.socialLinks.instagram.message)
@@ -780,7 +784,7 @@ export function SettingsPage() {
             </FieldWrapper>
             <FieldWrapper
               htmlFor="social-fb"
-              label="Facebook"
+              label={t('adminWorkspace.socialLabels.facebook')}
               error={
                 errors.socialLinks?.facebook?.message
                   ? t(errors.socialLinks.facebook.message)
@@ -796,7 +800,7 @@ export function SettingsPage() {
             </FieldWrapper>
             <FieldWrapper
               htmlFor="social-tg"
-              label="Telegram"
+              label={t('adminWorkspace.socialLabels.telegram')}
               error={
                 errors.socialLinks?.telegram?.message
                   ? t(errors.socialLinks.telegram.message)
@@ -815,6 +819,7 @@ export function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection
+        disabled={saving}
         id="delivery-regions"
         icon={MapPin}
         title={t('admin.settings.sections.shipping')}
@@ -860,18 +865,18 @@ export function SettingsPage() {
                 </Button>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="space-y-1.5">
                   <Label htmlFor={`region-${idx}-name-hy`} className="text-caption text-ink-muted">
                     {t('admin.settings.fields.regionNameHy')}
                   </Label>
-                  <Input id={`region-${idx}-name-hy`} {...register(`regions.${idx}.name.hy`)} />
+                  <Input id={`region-${idx}-name-hy`} lang="hy" {...register(`regions.${idx}.name.hy`)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor={`region-${idx}-name-ru`} className="text-caption text-ink-muted">
                     {t('admin.settings.fields.regionNameRu')}
                   </Label>
-                  <Input id={`region-${idx}-name-ru`} {...register(`regions.${idx}.name.ru`)} />
+                  <Input id={`region-${idx}-name-ru`} lang="ru" {...register(`regions.${idx}.name.ru`)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor={`region-${idx}-cost`} className="text-caption text-ink-muted">
@@ -884,7 +889,7 @@ export function SettingsPage() {
                     {...register(`regions.${idx}.shippingCost`, {
                       valueAsNumber: true,
                     })}
-                    className="font-mono"
+                    className="font-sans tabular-nums"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -901,7 +906,7 @@ export function SettingsPage() {
                           ? undefined
                           : Number(v),
                     })}
-                    className="font-mono"
+                    className="font-sans tabular-nums"
                   />
                 </div>
               </div>
@@ -909,7 +914,7 @@ export function SettingsPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 border-t border-border-subtle pt-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 border-t border-border-subtle pt-5 sm:grid-cols-2 xl:grid-cols-3">
           <FieldWrapper
             htmlFor="settings-free-shipping"
             label={t('adminExtra.freeShippingThresholdLabel')}
@@ -926,9 +931,9 @@ export function SettingsPage() {
                       ? undefined
                       : Number(v),
                 })}
-                className="pr-8 font-mono"
+                className="pr-8 font-sans tabular-nums"
               />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans tabular-nums text-small text-ink-muted">
                 ֏
               </span>
             </div>
@@ -937,6 +942,7 @@ export function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection
+        disabled={saving}
         id="shipping-methods"
         icon={Truck}
         title={t('adminExtra.shippingMethodsTitle')}
@@ -978,7 +984,7 @@ export function SettingsPage() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <div className="space-y-1.5">
                     <Label htmlFor={`sm-${smField.id}-cost`} className="text-caption text-ink-muted">
                       {t('admin.settings.fields.shippingCost')}
@@ -990,7 +996,7 @@ export function SettingsPage() {
                       {...register(`shippingMethods.${idx}.cost`, {
                         valueAsNumber: true,
                       })}
-                      className="font-mono"
+                      className="font-sans tabular-nums"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -1007,20 +1013,20 @@ export function SettingsPage() {
                             ? undefined
                             : Number(v),
                       })}
-                      className="font-mono"
+                      className="font-sans tabular-nums"
                     />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor={`sm-${smField.id}-eta-hy`} className="text-caption text-ink-muted">
                       {t('adminExtra.shippingEtaHy')}
                     </Label>
-                    <Input id={`sm-${smField.id}-eta-hy`} {...register(`shippingMethods.${idx}.eta.hy`)} />
+                    <Input id={`sm-${smField.id}-eta-hy`} lang="hy" {...register(`shippingMethods.${idx}.eta.hy`)} />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor={`sm-${smField.id}-eta-ru`} className="text-caption text-ink-muted">
                       {t('adminExtra.shippingEtaRu')}
                     </Label>
-                    <Input id={`sm-${smField.id}-eta-ru`} {...register(`shippingMethods.${idx}.eta.ru`)} />
+                    <Input id={`sm-${smField.id}-eta-ru`} lang="ru" {...register(`shippingMethods.${idx}.eta.ru`)} />
                   </div>
                 </div>
               </div>
@@ -1030,6 +1036,7 @@ export function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection
+        disabled={saving}
         id="delivery-schedule"
         icon={CalendarClock}
         title={t('delivery.admin.settingsTitle')}
@@ -1050,7 +1057,7 @@ export function SettingsPage() {
                 id="delivery-cutoff"
                 type="time"
                 {...register('delivery.cutoffTime')}
-                className="w-full font-mono sm:w-40"
+                className="w-full font-sans tabular-nums sm:w-40"
               />
             </FieldWrapper>
             <div className="space-y-2">
@@ -1065,7 +1072,7 @@ export function SettingsPage() {
                       aria-pressed={active}
                       onClick={() => toggleWorkingDay(day)}
                       className={cn(
-                        'min-h-11 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none sm:min-h-10',
+                        'min-h-11 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none',
                         active
                           ? 'border-emerald-700 bg-emerald-50 text-emerald-800'
                           : 'border-border-subtle bg-surface text-ink-muted hover:text-ink',
@@ -1089,7 +1096,7 @@ export function SettingsPage() {
                 value={holidayInput}
                 onChange={(e) => setHolidayInput(e.target.value)}
                 aria-label={t('delivery.admin.holidays')}
-                className="w-full font-mono sm:w-44"
+                className="w-full font-sans tabular-nums sm:w-44"
               />
               <Button
                 type="button"
@@ -1130,7 +1137,7 @@ export function SettingsPage() {
         </SettingsGroup>
 
         <SettingsGroup title={t('admin.settings.groups.ranges')}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <RangeField
               idPrefix="delivery-handling"
               label={t('delivery.admin.handlingInStock')}
@@ -1141,7 +1148,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.handlingDaysMin', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
               maxField={
@@ -1151,7 +1158,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.handlingDaysMax', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
             />
@@ -1165,7 +1172,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.defaultLeadMin', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
               maxField={
@@ -1175,7 +1182,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.defaultLeadMax', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
             />
@@ -1189,7 +1196,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.pickupReadyMin', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
               maxField={
@@ -1199,7 +1206,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.pickupReadyMax', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
             />
@@ -1213,7 +1220,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.yerevanTransitMin', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
               maxField={
@@ -1223,7 +1230,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.yerevanTransitMax', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
             />
@@ -1237,7 +1244,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.regionsTransitMin', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
               maxField={
@@ -1247,7 +1254,7 @@ export function SettingsPage() {
                   min={0}
                   max={365}
                   {...register('delivery.regionsTransitMax', { valueAsNumber: true })}
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                 />
               }
             />
@@ -1313,7 +1320,7 @@ export function SettingsPage() {
                       {...register(`delivery.regionTransit.${index}.min`, {
                         valueAsNumber: true,
                       })}
-                      className="font-mono sm:w-24"
+                      className="font-sans tabular-nums sm:w-24"
                     />
                     <Input
                       type="number"
@@ -1325,7 +1332,7 @@ export function SettingsPage() {
                       {...register(`delivery.regionTransit.${index}.max`, {
                         valueAsNumber: true,
                       })}
-                      className="font-mono sm:w-24"
+                      className="font-sans tabular-nums sm:w-24"
                     />
                   </div>
                 );
@@ -1372,7 +1379,7 @@ export function SettingsPage() {
             <CalendarClock className="size-3.5" aria-hidden="true" />
             {t('delivery.admin.previewTitle')}
           </p>
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div className="rounded-control border border-border-subtle bg-surface p-3">
               <dt className="text-caption text-ink-muted">
                 {t('delivery.admin.previewInStock')}
@@ -1402,11 +1409,12 @@ export function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection
+        disabled={saving}
         id="payment-methods"
         icon={CreditCard}
         title={t('adminExtra.paymentMethodsTitle')}
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {PAYMENT_METHODS.map((pm) => {
             const current = watch('enabledPaymentMethods') ?? [];
             const checked = current.includes(pm.id);
@@ -1447,11 +1455,12 @@ export function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection
+        disabled={saving}
         id="pricing"
         icon={Tags}
         title={t('admin.settings.pricing.title')}
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <FieldWrapper
             htmlFor="settings-default-markup"
             label={t('admin.settings.pricing.defaultMarkup')}
@@ -1471,9 +1480,9 @@ export function SettingsPage() {
                 max={500}
                 step="0.1"
                 {...register('defaultMarkupPercent', { valueAsNumber: true })}
-                className="pr-8 font-mono"
+                className="pr-8 font-sans tabular-nums"
               />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans tabular-nums text-small text-ink-muted">
                 %
               </span>
             </div>
@@ -1496,9 +1505,9 @@ export function SettingsPage() {
                       ? undefined
                       : Number(v),
                 })}
-                className="pr-8 font-mono"
+                className="pr-8 font-sans tabular-nums"
               />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-small text-ink-muted">
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans tabular-nums text-small text-ink-muted">
                 %
               </span>
             </div>
@@ -1519,7 +1528,7 @@ export function SettingsPage() {
                     ? undefined
                     : Number(v),
               })}
-              className="font-mono"
+              className="font-sans tabular-nums"
             />
           </FieldWrapper>
         </div>
@@ -1535,12 +1544,13 @@ export function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection
+        disabled={saving}
         id="communication"
         icon={MessagesSquare}
         title={t('comm.settings.title')}
       >
         <SettingsGroup title={t('admin.settings.groups.channels')}>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="comm-tg-enabled" className="font-semibold text-ink">
@@ -1594,7 +1604,7 @@ export function SettingsPage() {
                   id="comm-viber-number"
                   data-testid="settings-viber-number"
                   placeholder="+37410554433"
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                   {...register('communication.viber.number')}
                 />
               </FieldWrapper>
@@ -1624,7 +1634,7 @@ export function SettingsPage() {
                   id="comm-wa-number"
                   data-testid="settings-whatsapp-number"
                   placeholder="+37410554433"
-                  className="font-mono"
+                  className="font-sans tabular-nums"
                   {...register('communication.whatsapp.number')}
                 />
               </FieldWrapper>
@@ -1643,7 +1653,7 @@ export function SettingsPage() {
         </SettingsGroup>
 
         <SettingsGroup title={t('admin.settings.groups.schedule')}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <FieldWrapper
               htmlFor="comm-hours-start"
               label={t('comm.settings.hoursStart')}
@@ -1656,7 +1666,7 @@ export function SettingsPage() {
               <Input
                 id="comm-hours-start"
                 placeholder="09:00"
-                className="font-mono"
+                className="font-sans tabular-nums"
                 {...register('communication.businessHours.start')}
               />
             </FieldWrapper>
@@ -1672,7 +1682,7 @@ export function SettingsPage() {
               <Input
                 id="comm-hours-end"
                 placeholder="19:00"
-                className="font-mono"
+                className="font-sans tabular-nums"
                 {...register('communication.businessHours.end')}
               />
             </FieldWrapper>
@@ -1683,7 +1693,7 @@ export function SettingsPage() {
               <Input
                 id="comm-timezone"
                 placeholder="Asia/Yerevan"
-                className="font-mono"
+                className="font-sans tabular-nums"
                 {...register('communication.businessHours.timezone')}
               />
             </FieldWrapper>
@@ -1733,15 +1743,6 @@ export function SettingsPage() {
         saveLabel={t('admin.settings.save')}
         onCancel={() => reset()}
       />
-
-      {!isDirty && (
-        <div className="safe-bottom-bar fixed right-0 bottom-0 left-0 z-20 flex items-center justify-end gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 backdrop-blur-md lg:hidden">
-          <Button type="submit" disabled={saving}>
-            {saving && <SparkSpinner size={15} />}
-            <span>{t('admin.settings.save')}</span>
-          </Button>
-        </div>
-      )}
 
       <ConfirmDialog
         open={blocker.state === 'blocked'}

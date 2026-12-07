@@ -329,7 +329,7 @@ function ProductCardInner({
           </div>
           <Link
             to={productUrl}
-            className="line-clamp-2 block min-h-[2.75rem] rounded-control font-heading text-small leading-snug font-bold text-ink transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:text-body"
+            className="line-clamp-2 block min-h-[2.75rem] rounded-control font-heading text-body leading-snug font-bold text-ink transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
             {name}
           </Link>

@@ -122,6 +122,12 @@ export function Header() {
   const [cartBump, setCartBump] = useState(false);
   const [bumpSeq, setBumpSeq] = useState(0);
   const prefersReduced = useLumexReducedMotion();
+  const isMacPlatform = useMemo(
+    () =>
+      typeof navigator !== 'undefined' &&
+      /Mac|iPhone|iPad|iPod/.test(navigator.platform),
+    [],
+  );
   const headerBarRef = useRef<HTMLDivElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -369,7 +375,7 @@ export function Header() {
         <div
           className={cn(
             'lumex-container lumex-header-bar flex items-center justify-between gap-2 sm:gap-3 lg:gap-5 transition-[height] duration-200',
-            scrolled ? 'h-14 md:h-[62px]' : 'h-[58px] md:h-[70px]',
+            scrolled ? 'h-14 md:h-16' : 'h-[60px] md:h-[72px]',
           )}
         >
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
@@ -391,7 +397,7 @@ export function Header() {
               aria-expanded={megaOpen}
               aria-haspopup="true"
               className={cn(
-                'hidden h-10 shrink-0 items-center gap-2 rounded-control px-4 text-small font-semibold shadow-1 transition-all duration-150 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
+                'hidden h-11 shrink-0 items-center gap-2 rounded-control px-4 text-small font-semibold shadow-1 transition-all duration-150 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
                 megaOpen
                   ? 'bg-emerald-800 text-white'
                   : 'bg-emerald-700 text-white hover:bg-emerald-800',
@@ -410,10 +416,10 @@ export function Header() {
           </div>
 
           {/* Prominent SaaS Command-Style Search Bar (routes to /catalog?q=...) */}
-          <div ref={searchBoxRef} className="relative hidden flex-1 max-w-2xl md:block">
+          <div ref={searchBoxRef} className="relative hidden max-w-3xl flex-1 md:block">
             <form onSubmit={handleSearch} className="group relative flex items-center">
               <Search
-                className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-muted transition-colors group-focus-within:text-emerald-600"
+                className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-muted transition-colors group-focus-within:text-emerald-600"
                 aria-hidden="true"
               />
               <Input
@@ -463,7 +469,7 @@ export function Header() {
                 aria-autocomplete="list"
                 aria-controls="header-search-listbox"
                 placeholder={t('nav.searchPlaceholder')}
-                className="h-11 rounded-full border-border-strong/75 bg-surface-muted/85 pr-12 pl-10 text-small shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:ring-4 focus-visible:ring-emerald-600/12 focus-visible:shadow-2 lg:pl-11 xl:pr-44"
+                className="h-11 rounded-full border-border-strong/75 bg-surface-muted/85 pr-14 pl-12 text-small shadow-1 transition-all duration-200 hover:border-border-strong hover:bg-surface focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:ring-4 focus-visible:ring-emerald-600/12 focus-visible:shadow-2 xl:pr-48"
                 aria-label={t('nav.searchButton')}
               />
               <div className="absolute right-2 flex items-center gap-2">
@@ -472,20 +478,20 @@ export function Header() {
                     type="button"
                     onClick={handleClearSearch}
                     aria-label={t('searchExtra.clearQuery')}
-                    className="inline-flex size-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                   >
-                    <X className="size-3.5" aria-hidden="true" />
+                    <X className="size-4" aria-hidden="true" />
                   </button>
                 ) : (
                   <kbd className="pointer-events-none hidden h-5 items-center rounded-full border border-border-subtle bg-surface px-2 font-mono text-micro font-semibold text-ink-muted xl:inline-flex">
-                    ⌘K
+                    {isMacPlatform ? '⌘K' : 'Ctrl K'}
                   </kbd>
                 )}
                 <button
                   type="submit"
-                  className="inline-flex size-8 items-center justify-center gap-2 rounded-full bg-emerald-700 text-caption font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 xl:h-8 xl:w-auto xl:px-4"
+                  className="inline-flex size-9 items-center justify-center gap-2 rounded-full bg-emerald-700 text-caption font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 xl:h-9 xl:w-auto xl:px-4"
                 >
-                  <Search className="size-3.5" aria-hidden="true" />
+                  <Search className="size-4" aria-hidden="true" />
                   <span className="sr-only xl:not-sr-only">{t('nav.searchButton')}</span>
                 </button>
               </div>
@@ -495,7 +501,7 @@ export function Header() {
               <div
                 id="header-search-listbox"
                 role={showQueryDropdown && hasSuggestions ? 'listbox' : undefined}
-                className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-card border border-border-subtle bg-surface p-4 shadow-3"
+                className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[75vh] animate-in overflow-y-auto rounded-card border border-border-subtle bg-surface p-4 shadow-3 duration-150 fade-in-0 slide-in-from-top-1"
               >
                 {showIdleDropdown && (
                   <div className="space-y-4">
@@ -773,17 +779,21 @@ export function Header() {
               )}
             >
               {mobileSearchOpen ? (
-                <X className="size-4" aria-hidden="true" />
+                <X className="size-5" aria-hidden="true" />
               ) : (
-                <Search className="size-4" aria-hidden="true" />
+                <Search className="size-5" aria-hidden="true" />
               )}
             </button>
+
+            <div className="hidden shrink-0 xl:block">
+              <LanguageSwitch tone="light" />
+            </div>
 
             <Link
               to="/compare"
               className="relative hidden size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink lg:inline-flex"
             >
-              <GitCompareArrows className="size-4" aria-hidden="true" />
+              <GitCompareArrows className="size-5" aria-hidden="true" />
               {/* Icon-only link: the name comes from content (sr-only) instead of an
                   aria-label so the visible badge count stays part of the name. */}
               <span className="sr-only">
@@ -802,7 +812,7 @@ export function Header() {
               to="/wishlist"
               className="relative hidden size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink sm:inline-flex"
             >
-              <Heart className="size-4" aria-hidden="true" />
+              <Heart className="size-5" aria-hidden="true" />
               {/* Icon-only link: the name comes from content (sr-only) instead of an
                   aria-label so the visible badge count stays part of the name. */}
               <span className="sr-only">
@@ -830,7 +840,7 @@ export function Header() {
                     />
                   }
                 >
-                  <User className="size-4 text-ink-muted" />
+                  <User className="size-5 text-ink-muted" />
                   <span className="sr-only xl:hidden">{t('nav.account')}</span>
                   <span className="hidden xl:inline font-semibold">
                     {user.name.split(' ')[0]}
@@ -887,7 +897,7 @@ export function Header() {
                 to="/login"
                 className="hidden h-11 shrink-0 items-center gap-2 rounded-full px-3 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink whitespace-nowrap sm:inline-flex"
               >
-                <User className="size-4" />
+                <User className="size-5" />
                 <span className="sr-only xl:not-sr-only">{t('nav.login')}</span>
               </Link>
             )}
@@ -899,7 +909,7 @@ export function Header() {
                 cartBump && 'border-emerald-600 bg-emerald-50',
               )}
             >
-              <ShoppingCart className="size-4 text-ink" strokeWidth={1.75} />
+              <ShoppingCart className="size-5 text-ink" strokeWidth={1.75} />
               <span className="sr-only lg:not-sr-only">{t('nav.cart')}</span>
               <motion.span
                 key={bumpSeq}
@@ -1005,7 +1015,7 @@ export function Header() {
                                   onClick={() =>
                                     setMobileOpenCatId(isOpen ? null : cat.id)
                                   }
-                                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink"
+                                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink"
                                 >
                                   <ChevronDown
                                     className={cn(
@@ -1218,7 +1228,7 @@ export function Header() {
 
         {/* Desktop Catalog Mega-Menu */}
         {megaOpen && (
-          <div className="absolute top-full right-0 left-0 z-50 hidden pt-2 md:block">
+          <div className="absolute top-full right-0 left-0 z-50 hidden animate-in pt-2 duration-150 fade-in-0 slide-in-from-top-1 md:block">
             <div className="lumex-container">
               <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-3">
                 {/* Mega-Menu Top Action Strip with "All Products" */}
@@ -1283,7 +1293,7 @@ export function Header() {
                           onFocus={() => setActiveParentId(cat.id)}
                           onClick={() => setMegaOpen(false)}
                           className={cn(
-                            'flex items-center justify-between gap-3 rounded-control px-3 py-2 text-small font-medium transition-colors',
+                            'flex items-center justify-between gap-3 rounded-control px-3 py-2.5 text-small font-medium transition-colors',
                             isActive
                               ? 'bg-emerald-50 font-semibold text-emerald-800'
                               : 'text-ink hover:bg-surface',
@@ -1478,7 +1488,7 @@ export function Header() {
 
         {/* Full-width mobile search sheet with live autocomplete */}
         {mobileSearchOpen && (
-          <div className="absolute top-full right-0 left-0 z-50 max-h-[calc(100dvh-64px)] overflow-y-auto overscroll-contain border-t border-b border-border-subtle bg-surface px-4 py-3 shadow-3 md:hidden">
+          <div className="absolute top-full right-0 left-0 z-50 max-h-[calc(100dvh-64px)] animate-in overflow-y-auto overscroll-contain border-t border-b border-border-subtle bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-3 duration-150 fade-in-0 slide-in-from-top-2 md:hidden">
             <form onSubmit={handleSearch} className="relative flex items-center gap-2">
               <div className="relative flex-1">
                 <Search

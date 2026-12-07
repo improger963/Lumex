@@ -55,7 +55,7 @@ export function NotificationBell() {
           />
         }
       >
-        <Bell className="size-4" aria-hidden="true" />
+        <Bell className="size-5" aria-hidden="true" />
         {totalUnread > 0 && (
           <span
             data-testid="notification-bell-badge"

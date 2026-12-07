@@ -67,7 +67,7 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 ---
 
 ## 4. Radii, Shadows & Motion
-- **Container**: `.lumex-container` (`width:100%`, `max-width:1280px`, centered) with fluid side padding `clamp(16px, 2.5vw, 32px)` (`16px` xs, `20px` sm, `24px` md/lg, `32px` xl+). Never re-declare a bespoke `max-w-*` container.
+- **Container**: `.lumex-container` (`width:100%`, `max-width:1360px`, centered) with fluid side padding `clamp(16px, 2.5vw, 32px)` (`16px` xs, `20px` sm, `24px` md/lg, `32px` xl+). Never re-declare a bespoke `max-w-*` container.
 - **Focus**: every interactive element shows a `2px` `emerald-600` outline with `2px` offset (`:focus-visible`) unless it opts into a component-level `focus-visible:ring-*`; focus is never suppressed without a replacement indicator.
 - **Radii**: `rounded-checkbox` (`6px`), `rounded-control` (`12px`), `rounded-card` (`20px`), `rounded-hero` (`28px`), `rounded-full` (`9999px`).
 - **Shadows**: `shadow-1`, `shadow-2`, `shadow-3`, plus `shadow-edge` (`2px 0 6px -2px`) reserved for sticky `DataTable` columns. Never ship `shadow-[…]` arbitrary values in components.
@@ -84,7 +84,7 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `md` | `768–1023px` | Tablets portrait (`768`, `820`) & compact foldables | 3-col product/category grids, full-width slide-out admin drawer, compact header bar |
 | `lg` | `1024–1279px` | Tablets landscape (`1024+`) & small laptops | 4-col storefront grids, sticky catalog sidebar, collapsible admin icon-rail sidebar |
 | `xl` | `1280–1535px` | Standard desktops & laptops (`1280`, `1366`, `1440`) | Persistent full admin sidebar (`256px`), desktop mega-menu, two-col checkout |
-| `2xl` | `1536px+` | Large desktops & ultrawide (`1920`, `2560`, `3440`) | Centered `1280px` storefront (`1440px` admin) container with generous outer whitespace; no stretched rows; up to 5–6 cols in catalog/category strips |
+| `2xl` | `1536px+` | Large desktops & ultrawide (`1920`, `2560`, `3440`) | Centered `1360px` storefront (`1440px` admin) container with generous outer whitespace; no stretched rows; up to 5–6 cols in catalog/category strips |
 
 ---
 

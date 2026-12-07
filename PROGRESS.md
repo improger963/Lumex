@@ -123,3 +123,48 @@ weakened.
    the Workstream 1 scope) rather than the storefront.
 
 Everything else in the exit criteria was executed and verified.
+
+## Workstream 01 — Homepage & global navigation
+
+Fast implementation pass over the storefront entry points. No build, tsc, test,
+Playwright or audit script was executed in this workstream (deferred to the final
+audit); no guard, test or assertion was touched.
+
+Touched files: `src/index.css`, `src/components/common/Section.tsx`,
+`src/app/public/HomePage.tsx`, `src/components/home/HomeBelowFold.tsx`,
+`src/components/layout/Header.tsx`, `src/components/communication/NotificationBell.tsx`,
+`src/components/product/ProductCard.tsx`, `src/components/product/ProductGrid.tsx`,
+`src/lib/i18n.ts`, `src/services/contentSeed.ts`,
+`src/components/common/LumexImage.tsx`, `DESIGN_SYSTEM.md`.
+
+- Container `--lumex-container` 1280 → **1360 px** (doc updated); section rhythm
+  `Section` `py-8 / md:py-10 / lg:py-14`.
+- Hero rebuilt: full-bleed `LumexImage` background + directional emerald gradients
+  (vertical under `md`, horizontal from 25 % to `emerald-900/10` above), single
+  content column capped at 62–64 %, `min-h` 340/380, 48 px CTAs, one-line-ish
+  Armenian headline «Պրոֆեսիոնալ գործիքներ», subtext «Գործիքներ և պարագաներ…
+  Հայաստանում։», CTA «Անցնել կատալոգ» / «Դիտել զեղչերը» (+ ru). Hero 9/12,
+  daily offer 3/12 with a matching-height card (image + discount badge overlay).
+- Categories: compact heading (no subtitle), grid `2 / 3 / 4`, gaps 16 px,
+  hover `-translate-y-0.5` + image `scale-[1.03]`, `duration-200`, reduce-motion
+  guard kept; heading block `mb-6 lg:mb-7` everywhere.
+- Header: 60/72 px (56/64 scrolled), catalog trigger + search field 44 px,
+  search `max-w-3xl`, all header icons 20 px, `⌘K / Ctrl K` label per platform,
+  desktop language switch at `xl`, 150–200 ms enter animations on the search
+  suggestions, mega menu and mobile search sheet.
+- Offer card height: the product `<img>` intrinsic portrait ratio inflated the
+  grid row to 559 px (hero inherited it). Image slot is now `lg:aspect-[4/3]` +
+  `min-h-0`, so hero/offer both measure **389 px** at 1366×768 (380 at 1280,
+  340 at 768, 362 at 390) — inside the 340–400 px target.
+- `LumexImage`: a cached image can decode before the `load` handler attaches, so
+  the frame stayed transparent (measured `complete: true`, `opacity: 0`). Added a
+  ref + `complete/naturalWidth` reconcile on every source change.
+- Copy lives in `i18n.ts` (hy/ru parity) and as CMS **seed defaults** only;
+  admin-authored hero content still wins via `tr(hero?.x, t(...))`.
+- Measured after the edits (dev server, same-origin iframes): hero 389 / offer
+  389 px at 1366×768, category image row starts at y 634 (134 px of photography
+  in the fold), 0 px horizontal overflow, 0 console errors at 1366/768/390.
+- Not done / deferrable: hero photography is still the single studio hero asset
+  (no campaign crop); at 1366×768 only the top ~134 px of the category imagery
+  is inside the fold (a full row fits from 768 px width); `docs/ux/after`
+  screenshot pack predates these edits.

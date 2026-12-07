@@ -364,7 +364,7 @@ export function HomeBelowFold() {
 
       return (
         <Section key={unit.key} className="border-t border-border-subtle bg-surface">
-          <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="mb-6 flex flex-col gap-5 lg:mb-7 lg:flex-row lg:items-end lg:justify-between">
             <EditorialHeader
               eyebrow={t('home.featured.eyebrow')}
               title={t('home.featured.title')}
@@ -436,12 +436,15 @@ export function HomeBelowFold() {
             ? allCategories.filter((c) => block.categoryIds!.includes(c.id))
             : rootCategories.slice(0, 8);
         return (
-          <Section key={unit.key} id="home-categories" className="scroll-mt-24 bg-bg-page">
-            <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <Section
+            key={unit.key}
+            id="home-categories"
+            className="scroll-mt-24 bg-bg-page pt-8 pb-8 md:pt-10 md:pb-10 lg:pt-12 lg:pb-12"
+          >
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:mb-7">
               <EditorialHeader
                 eyebrow={t('home.categories.eyebrow')}
                 title={tr(block.title, t('home.categories.title'))}
-                subtitle={t('home.categories.subtitle')}
               />
               <Link
                 to="/catalog"
@@ -455,7 +458,7 @@ export function HomeBelowFold() {
             {categoriesQuery.isError ? (
               <ErrorState onRetry={() => void categoriesQuery.refetch()} />
             ) : categoriesQuery.isLoading ? (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, idx) => (
                   <div
                     key={idx}
@@ -466,7 +469,7 @@ export function HomeBelowFold() {
                 ))}
               </div>
             ) : (
-              <StaggerList className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5">
+              <StaggerList className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {categories.map((cat, idx) => {
                   const catName = getLocalized(cat.name, lang);
                   const studioSrc = cat.image || getCategoryStudioImage(cat.slug);
@@ -475,7 +478,7 @@ export function HomeBelowFold() {
                     <StaggerItem key={cat.id}>
                       <Link
                         to={`/catalog?category=${cat.slug}`}
-                        className="group/cat relative flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-muted shadow-1 transition-all duration-200 hover:-translate-y-1 hover:border-border-strong hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                        className="group/cat relative flex h-full flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-muted shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                       >
                         <div className="relative aspect-[4/3] w-full overflow-hidden">
                           <LumexImage
@@ -486,7 +489,7 @@ export function HomeBelowFold() {
                             width={600}
                             height={450}
                             className="h-full w-full"
-                            imgClassName="transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/cat:scale-105 motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
+                            imgClassName="transition-transform duration-200 ease-out group-hover/cat:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
                           />
                           <div
                             aria-hidden="true"
@@ -521,7 +524,7 @@ export function HomeBelowFold() {
       case 'brandsRow':
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-bg-page">
-            <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:mb-7">
               <EditorialHeader
                 eyebrow={t('home.brands.eyebrow')}
                 title={tr(block.title, t('home.brands.title'))}
@@ -593,7 +596,7 @@ export function HomeBelowFold() {
         );
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-surface">
-            <div className="mb-8">
+            <div className="mb-6 lg:mb-7">
               <EditorialHeader
                 eyebrow={t('home.why.eyebrow')}
                 title={benefitsTitle}
@@ -640,7 +643,7 @@ export function HomeBelowFold() {
         const preview = faqPreviewItems.slice(0, count);
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-surface">
-            <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:mb-7">
               <EditorialHeader
                 eyebrow={t('trust.faqNav')}
                 title={tr(block.title, t('trust.faqTitle'))}

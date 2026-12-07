@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getStudioImageSrcSet, resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
 
@@ -29,10 +29,19 @@ export function LumexImage({
   const srcSet = getStudioImageSrcSet(resolvedSrc);
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(() => !resolvedSrc);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
     setLoaded(false);
     setErrored(!resolvedSrc);
+  }, [resolvedSrc]);
+
+  // A cached image can finish decoding before the load handler is attached, so
+  // the `load` event never fires and the frame stays transparent. Reconcile
+  // against the element's own state on every source change.
+  useEffect(() => {
+    const node = imgRef.current;
+    if (node?.complete && node.naturalWidth > 0) setLoaded(true);
   }, [resolvedSrc]);
 
   const showFallback = errored || !resolvedSrc;
@@ -75,6 +84,7 @@ export function LumexImage({
         </div>
       ) : (
         <img
+          ref={imgRef}
           src={resolvedSrc}
           srcSet={srcSet}
           sizes={srcSet ? sizes : undefined}

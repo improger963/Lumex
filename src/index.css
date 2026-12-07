@@ -166,7 +166,7 @@
   --shadow-level-2: 0 6px 20px -6px rgba(14, 21, 18, 0.10);
   --shadow-level-3: 0 24px 48px -16px rgba(14, 21, 18, 0.18);
 
-  --lumex-container: 1280px;
+  --lumex-container: 1360px;
 
   --background: var(--bg-page);
   --foreground: var(--ink);

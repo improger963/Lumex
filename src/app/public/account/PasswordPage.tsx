@@ -2,6 +2,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { KeyRound } from 'lucide-react';
 import { PasswordInput } from '../../../components/auth/PasswordInput';
 import { PasswordStrengthHint } from '../../../components/auth/PasswordStrengthHint';
 import { FieldWrapper } from '../../../components/common/FieldWrapper';
@@ -71,13 +72,16 @@ export function PasswordPage() {
   };
 
   return (
-    <div className="max-w-[560px]">
+    <div className="w-full max-w-2xl">
       <Card>
-        <CardHeader className="space-y-2 p-6 pb-2 md:p-8 md:pb-2">
+        <CardHeader className="space-y-3 border-b border-border-subtle p-4 sm:p-6">
+          <span className="flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800">
+            <KeyRound className="size-6" aria-hidden="true" strokeWidth={1.75} />
+          </span>
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-heading text-h3 font-bold tracking-tight text-ink outline-none sm:text-h2"
+            className="font-heading text-section font-bold text-ink outline-none"
           >
             {t('account.password.title')}
           </h1>
@@ -85,10 +89,10 @@ export function PasswordPage() {
             {t('account.password.subtitle')}
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-6 pt-4 md:p-8 md:pt-4">
+        <CardContent className="p-4 sm:p-6">
           <form
             onSubmit={handleSubmit(onSubmit)}
-            className="space-y-4"
+            className="space-y-5"
             noValidate
           >
             <FieldWrapper
@@ -104,6 +108,7 @@ export function PasswordPage() {
                 id="pw-current"
                 autoComplete="current-password"
                 aria-invalid={Boolean(errors.currentPassword)}
+                aria-describedby={errors.currentPassword ? 'pw-current-error' : undefined}
                 {...register('currentPassword')}
               />
             </FieldWrapper>
@@ -121,7 +126,7 @@ export function PasswordPage() {
                 id="pw-new"
                 autoComplete="new-password"
                 aria-invalid={Boolean(errors.newPassword)}
-                aria-describedby="pw-new-hint"
+                aria-describedby={errors.newPassword ? 'pw-new-hint pw-new-error' : 'pw-new-hint'}
                 {...register('newPassword')}
               />
               <PasswordStrengthHint id="pw-new-hint" password={newPasswordValue} />
@@ -140,15 +145,16 @@ export function PasswordPage() {
                 id="pw-confirm"
                 autoComplete="new-password"
                 aria-invalid={Boolean(errors.confirmPassword)}
+                aria-describedby={errors.confirmPassword ? 'pw-confirm-error' : undefined}
                 {...register('confirmPassword')}
               />
             </FieldWrapper>
 
-            <div className="space-y-3 pt-2">
+            <div className="space-y-3 border-t border-border-subtle pt-5">
               <Button
                 type="submit"
                 size="lg"
-                className="w-full"
+                className="min-h-12 w-full"
                 loading={changePasswordMutation.isPending}
               >
                 <span>{t('account.password.submit')}</span>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Bell, CheckCheck, ExternalLink, Mail, MessageSquare, Save } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,7 +9,8 @@ import { ErrorState } from '../../../components/common/ErrorState';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
-import { Checkbox } from '../../../components/ui/checkbox';
+import { Switch } from '../../../components/ui/switch';
+import { NotificationIcon } from '../../../components/communication/NotificationBell';
 import { Skeleton } from '../../../components/ui/skeleton';
 import {
   useInAppNotifications,
@@ -49,6 +50,7 @@ export function NotificationsPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const headingRef = useFocusHeading();
+  const navigate = useNavigate();
 
   usePageSeo({
     title: t('comm.account.title'),
@@ -93,7 +95,13 @@ export function NotificationsPage() {
     }));
   };
 
+  const savedPrefs = prefsQuery.data;
+  const prefsChanged = savedPrefs && EVENT_GROUP_KEYS.some((key) =>
+    groups[key].email !== savedPrefs[key].email || groups[key].sms !== savedPrefs[key].sms,
+  );
+
   const handleSavePrefs = async () => {
+    if (!prefsQuery.isSuccess || updatePrefs.isPending || !prefsChanged) return;
     try {
       await updatePrefs.mutateAsync(groups);
       toast.success(t('comm.account.prefsSaved'));
@@ -112,7 +120,7 @@ export function NotificationsPage() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="font-heading text-h2 font-bold text-ink outline-none"
+          className="font-heading text-section font-bold text-ink outline-none"
         >
           {t('comm.account.title')}
         </h1>
@@ -120,8 +128,8 @@ export function NotificationsPage() {
       </div>
 
       {/* Email & SMS Preferences */}
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border-subtle pb-4">
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4 sm:p-6">
           <CardTitle>
             {t('comm.account.prefsTitle')}
           </CardTitle>
@@ -130,13 +138,16 @@ export function NotificationsPage() {
             size="sm"
             data-testid="save-notification-prefs-btn"
             loading={updatePrefs.isPending}
+            disabled={!prefsQuery.isSuccess || !prefsChanged}
+            className="min-h-12 w-full py-3 sm:w-auto"
             onClick={() => void handleSavePrefs()}
           >
             <Save className="size-4" aria-hidden="true" />
             <span>{t('comm.account.savePrefs')}</span>
           </Button>
         </CardHeader>
-        <CardContent className="pt-5">
+        <CardContent className="space-y-4 p-4 sm:p-6">
+          <p className="rounded-control bg-surface-muted p-3 text-caption leading-relaxed text-ink-muted">{t('customerSpace.simulatedDelivery')}</p>
           {prefsQuery.isLoading ? (
             <div className="space-y-3">
               <Skeleton className="h-12 w-full" />
@@ -150,32 +161,27 @@ export function NotificationsPage() {
               {EVENT_GROUP_KEYS.map((key) => (
                 <div
                   key={key}
-                  className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between"
                 >
-                  <span className="text-small font-medium text-ink">
-                    {t(`comm.account.groups.${key}`)}
-                  </span>
-                  <div className="flex items-center gap-6">
-                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-small text-ink sm:min-h-0">
-                      <Checkbox
-                        data-testid={`pref-${key}-email`}
-                        checked={groups[key].email}
-                        onCheckedChange={(val) =>
-                          handleToggle(key, 'email', Boolean(val))
-                        }
-                      />
-                      <span>{t('comm.account.channelEmail')}</span>
-                    </label>
-                    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-small text-ink sm:min-h-0">
-                      <Checkbox
-                        data-testid={`pref-${key}-sms`}
-                        checked={groups[key].sms}
-                        onCheckedChange={(val) =>
-                          handleToggle(key, 'sms', Boolean(val))
-                        }
-                      />
-                      <span>{t('comm.account.channelSms')}</span>
-                    </label>
+                  <div className="min-w-0 space-y-1">
+                    <p id={`pref-${key}-label`} className="text-small font-semibold text-ink">{t(`comm.account.groups.${key}`)}</p>
+                    <p id={`pref-${key}-hint`} className="max-w-md text-caption text-ink-muted">{t(`customerSpace.preferenceHints.${key}`)}</p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
+                    {(['email', 'sms'] as const).map((channel) => (
+                      <label key={channel} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-small text-ink">
+                        <Switch
+                          data-testid={`pref-${key}-${channel}`}
+                          className="my-0 sm:min-h-11 sm:min-w-11"
+                          checked={groups[key][channel]}
+                          disabled={updatePrefs.isPending}
+                          aria-labelledby={`pref-${key}-label pref-${key}-${channel}-label`}
+                          aria-describedby={`pref-${key}-hint`}
+                          onCheckedChange={(val) => handleToggle(key, channel, val)}
+                        />
+                        <span id={`pref-${key}-${channel}-label`}>{t(channel === 'email' ? 'comm.account.channelEmail' : 'comm.account.channelSms')}</span>
+                      </label>
+                    ))}
                   </div>
                 </div>
               ))}
@@ -185,10 +191,10 @@ export function NotificationsPage() {
       </Card>
 
       {/* In-App Notifications */}
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
-        <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border-subtle pb-4">
-          <div className="flex items-center gap-2">
-            <Bell className="size-4 text-emerald-800" aria-hidden="true" />
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4 sm:p-6">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Bell className="size-5 text-emerald-800" aria-hidden="true" />
             <CardTitle>
               {t('comm.account.inAppTitle')}
             </CardTitle>
@@ -199,7 +205,7 @@ export function NotificationsPage() {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => markAllRead.mutate()}
+              onClick={() => markAllRead.mutate(undefined, { onError: () => toast.error(t('common.errorDescription')) })}
               disabled={markAllRead.isPending}
             >
               <CheckCheck className="size-4" aria-hidden="true" />
@@ -207,55 +213,61 @@ export function NotificationsPage() {
             </Button>
           )}
         </CardHeader>
-        <CardContent className="pt-5">
-          {inAppItems.length === 0 ? (
-            <EmptyState
+        <CardContent className="p-4 sm:p-6">
+          {inAppQuery.isLoading ? (
+            <div role="status" aria-label={t('common.loading')} className="space-y-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
+          ) : inAppQuery.isError ? (
+            <ErrorState onRetry={() => void inAppQuery.refetch()} />
+          ) : inAppItems.length === 0 ? (
+            <EmptyState compact icon={<Bell className="size-8" aria-hidden="true" strokeWidth={1.75} />}
               title={t('comm.bell.empty')}
-              description={t('comm.account.subtitle')}
+              description={t('customerSpace.notificationsHint')}
+              action={<Button variant="outline" onClick={() => navigate('/account/orders')}>{t('account.sidebar.orders')}</Button>}
             />
           ) : (
-            <div className="divide-y divide-border-subtle">
+            <div className="space-y-3">
               {inAppItems.map((item) => (
                 <div
                   key={item.id}
                   className={cn(
-                    'flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between',
-                    !item.read && 'rounded-control bg-emerald-50/40 px-3',
+                    'space-y-3 rounded-control border p-4',
+                    item.read ? 'border-border-subtle bg-surface' : 'border-emerald-200 bg-emerald-50/40',
                   )}
                 >
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-small font-semibold text-ink">
-                      {item.title[lang] || item.title.hy}
-                    </p>
-                    <p className="text-caption text-ink-muted">
-                      {item.body[lang] || item.body.hy}
-                    </p>
-                    <p className="text-micro text-ink-muted tabular-nums">
-                      {formatDateTime(item.createdAt, lang)}
-                    </p>
+                  <div className="flex items-start gap-3">
+                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-control', item.read ? 'bg-surface-muted text-ink-muted' : 'bg-emerald-100 text-emerald-800')}><NotificationIcon type={item.type} /></span>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <p className="break-words text-small font-semibold text-ink">{item.title[lang] || item.title.hy}</p>
+                      <p className="whitespace-pre-wrap break-words text-small text-ink-muted">{item.body[lang] || item.body.hy}</p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
+                        <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>
+                        <span className={cn(!item.read && 'font-semibold text-emerald-800')}>{t(item.read ? 'comm.chat.readStatus' : 'customerSpace.unread')}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     {!item.read && (
                       <Button
                         type="button"
                         variant="ghost"
                         size="xs"
-                        onClick={() => markRead.mutate(item.id)}
+                        disabled={markRead.isPending}
+                        onClick={() => markRead.mutate(item.id, { onError: () => toast.error(t('common.errorDescription')) })}
                       >
-                        {t('comm.bell.markAllRead')}
+                        {t('customerSpace.markRead')}
                       </Button>
                     )}
-                    {item.linkUrl && item.linkUrl !== '#open-chat' && (
-                      <Link
-                        to={item.linkUrl}
+                    {item.linkUrl && (
+                      <Button type="button" variant="outline" size="sm"
                         onClick={() => {
-                          if (!item.read) markRead.mutate(item.id);
+                          if (!item.read) markRead.mutate(item.id, { onError: () => toast.error(t('common.errorDescription')) });
+                          if (item.linkUrl === '#open-chat') window.dispatchEvent(new CustomEvent('lumex:open-chat'));
+                          else navigate(item.linkUrl);
                         }}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3 text-caption font-semibold text-emerald-800 hover:bg-emerald-50 sm:min-h-9"
                       >
                         <span>{t('comm.bell.openItem')}</span>
-                        <ExternalLink className="size-3" aria-hidden="true" />
-                      </Link>
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -266,13 +278,13 @@ export function NotificationsPage() {
       </Card>
 
       {/* Customer Email / SMS Message History */}
-      <Card className="rounded-card border-border-subtle bg-surface shadow-1">
+      <Card>
         <CardHeader className="border-b border-border-subtle pb-4">
           <CardTitle>
             {t('comm.account.historyTitle')}
           </CardTitle>
         </CardHeader>
-        <CardContent className="pt-5" data-testid="account-message-history">
+        <CardContent className="p-4 sm:p-6" data-testid="account-message-history">
           {historyQuery.isLoading ? (
             <div className="space-y-3">
               <Skeleton className="h-20 w-full" />
@@ -281,9 +293,9 @@ export function NotificationsPage() {
           ) : historyQuery.isError ? (
             <ErrorState onRetry={() => void historyQuery.refetch()} />
           ) : historyItems.length === 0 ? (
-            <EmptyState
+            <EmptyState compact icon={<Mail className="size-8" aria-hidden="true" strokeWidth={1.75} />}
               title={t('comm.account.historyEmpty')}
-              description={t('comm.account.subtitle')}
+              description={t('customerSpace.simulatedDelivery')}
             />
           ) : (
             <div className="space-y-3">
@@ -306,7 +318,7 @@ export function NotificationsPage() {
                         {t(`comm.outbox.templates.${msg.templateKey}`)}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 text-caption text-ink-muted tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted tabular-nums">
                       <StatusPill
                         tone={
                           msg.status === 'sent'
@@ -336,7 +348,7 @@ export function NotificationsPage() {
                   <p className="whitespace-pre-wrap break-words text-caption leading-relaxed text-ink-muted">
                     {msg.body}
                   </p>
-                  <p className="font-mono text-micro text-ink-muted">
+                  <p className="break-all text-caption text-ink-muted">
                     {msg.recipient}
                   </p>
                 </article>

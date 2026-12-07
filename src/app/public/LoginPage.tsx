@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
@@ -19,6 +19,7 @@ import {
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { useLogin } from '../../hooks/useAuth';
+import { useFocusHeading } from '../../hooks/useFocusHeading';
 import { getSafeRedirectPath } from '../../lib/authRedirect';
 import { usePageSeo } from '../../lib/seo';
 import { loginFormSchema, type LoginFormValues } from '../../lib/validation';
@@ -32,6 +33,7 @@ export function LoginPage() {
   const user = useAuthStore((s) => s.user);
   const loginMutation = useLogin();
   const justLoggedInRef = useRef(false);
+  const headingRef = useFocusHeading();
 
   const nextPath = getSafeRedirectPath(searchParams.get('next'), '/account');
 
@@ -70,6 +72,7 @@ export function LoginPage() {
   });
 
   const onSubmit = async (values: LoginFormValues) => {
+    if (justLoggedInRef.current || lockSeconds > 0) return;
     try {
       justLoggedInRef.current = true;
       await loginMutation.mutateAsync(values);
@@ -94,7 +97,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100dvh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-3 py-8 sm:px-6 sm:py-12">
+    <div className="lumex-customer-surface flex flex-col items-center py-4 sm:justify-center sm:py-10 lg:min-h-[calc(100dvh-16rem)]">
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
           <Link
@@ -106,12 +109,12 @@ export function LoginPage() {
           </Link>
         </div>
 
-        <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
+        <Card className="rounded-hero shadow-2">
           <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
-            <h1 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-balance text-ink">
+            <h1 ref={headingRef} tabIndex={-1} className="font-heading text-section font-bold text-balance text-ink outline-none">
               {t('auth.login.title')}
             </h1>
-            <CardDescription className="text-lead text-ink-muted">
+            <CardDescription className="text-small leading-relaxed">
               {t('auth.loginSubtitle')}
             </CardDescription>
           </CardHeader>
@@ -140,15 +143,17 @@ export function LoginPage() {
                   id="login-email"
                   type="email"
                   inputMode="email"
-                  autoFocus
                   autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? 'login-email-error' : undefined}
                   {...register('email')}
                 />
               </FieldWrapper>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <Label
                     htmlFor="login-password"
                     className="text-small font-medium text-ink"
@@ -157,7 +162,7 @@ export function LoginPage() {
                   </Label>
                   <Link
                     to="/forgot-password"
-                    className="text-caption font-medium text-emerald-800 underline-offset-4 transition-colors hover:underline"
+                    className="inline-flex min-h-11 items-center text-caption font-medium text-emerald-800 underline-offset-4 transition-colors duration-150 hover:underline"
                   >
                     {t('auth.login.forgot')}
                   </Link>
@@ -185,10 +190,12 @@ export function LoginPage() {
               <Button
                 type="submit"
                 size="lg"
-                className="w-full"
+                className="min-h-12 w-full py-3 [&_svg]:size-6"
+                disabled={lockSeconds > 0}
                 loading={loginMutation.isPending}
               >
                 <span>{t('auth.login.submit')}</span>
+                <ArrowRight className="size-6" aria-hidden="true" />
               </Button>
 
               <p className="pt-1 text-center text-small text-ink-muted">
@@ -199,7 +206,7 @@ export function LoginPage() {
                       ? `/register?next=${encodeURIComponent(nextPath)}`
                       : '/register'
                   }
-                  className="font-semibold text-emerald-800 underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center font-semibold text-emerald-800 underline-offset-4 hover:underline"
                 >
                   {t('nav.register')}
                 </Link>

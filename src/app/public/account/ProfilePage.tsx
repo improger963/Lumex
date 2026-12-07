@@ -1,12 +1,16 @@
 import { memo, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Lock } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bell, Heart, Lock, MapPin, Package, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { FieldWrapper } from '../../../components/common/FieldWrapper';
+import { EmptyState } from '../../../components/common/EmptyState';
+import { ErrorState } from '../../../components/common/ErrorState';
+import { PasswordInput } from '../../../components/auth/PasswordInput';
+import { StatusBadge } from '../../../components/admin/StatusBadge';
 import { Money } from '../../../components/common/Money';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardHeader } from '../../../components/ui/card';
@@ -21,6 +25,10 @@ import {
 import { Input } from '../../../components/ui/input';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { useUpdateProfile } from '../../../hooks/useAuth';
+import { useMyAddresses } from '../../../hooks/useAddresses';
+import { useInAppNotifications } from '../../../hooks/useCommunication';
+import { useWishlist } from '../../../hooks/useCommerce';
+import { useWishlistStore } from '../../../store/wishlistStore';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useMyOrders } from '../../../hooks/useOrders';
 import { invalidateDomain } from '../../../lib/queryKeys';
@@ -50,7 +58,7 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
     handleSubmit,
     reset,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
@@ -91,6 +99,7 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
             id="profile-name"
             autoComplete="name"
             aria-invalid={Boolean(errors.name)}
+            aria-describedby={errors.name ? 'profile-name-error' : undefined}
             {...register('name')}
           />
         </FieldWrapper>
@@ -102,9 +111,11 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
         >
           <Input
             id="profile-phone"
+            type="tel"
             inputMode="tel"
             autoComplete="tel"
             aria-invalid={Boolean(errors.phone)}
+            aria-describedby={errors.phone ? 'profile-phone-error' : undefined}
             {...register('phone')}
           />
         </FieldWrapper>
@@ -126,15 +137,20 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
             type="email"
             value={user.email}
             readOnly
-            disabled
+            aria-describedby="profile-email-hint"
             className="bg-surface-muted pl-10 text-ink-muted"
           />
         </div>
       </FieldWrapper>
 
-      <div className="flex justify-end pt-2">
+      <div className="flex flex-wrap justify-end gap-3 border-t border-border-subtle pt-5">
+        <Button type="button" variant="secondary" disabled={!isDirty || updateProfileMutation.isPending} onClick={() => reset({ name: user.name, phone: user.phone })}>
+          {t('common.cancel')}
+        </Button>
         <Button
           type="submit"
+          className="min-h-12"
+          disabled={!isDirty}
           loading={updateProfileMutation.isPending}
         >
           <span>{t('account.profile.save')}</span>
@@ -151,6 +167,10 @@ export function ProfilePage() {
   const user = useAuthStore((s) => s.user);
   const lang = useUiStore((s) => s.lang) as Locale;
   const ordersQuery = useMyOrders();
+  const addressesQuery = useMyAddresses();
+  const notificationsQuery = useInAppNotifications();
+  const { items: savedItems } = useWishlist();
+  const wishlistReady = useWishlistStore((s) => s.hydrated && s.ownerKey === `user:${user?.id}`);
   const headingRef = useFocusHeading();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
@@ -181,6 +201,13 @@ export function ProfilePage() {
     .filter((o) => o.status !== 'cancelled' && o.status !== 'returned')
     .reduce((sum, o) => sum + o.total, 0);
   const memberSince = formatShortDate(user.createdAt, lang);
+  const recentOrders = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 3);
+  const overviewItems = [
+    { to: '/account/orders', label: t('account.stats.activeOrders'), icon: Package, value: activeOrders, ready: ordersQuery.isSuccess },
+    { to: '/wishlist', label: t('wishlist.title'), icon: Heart, value: savedItems.length, ready: wishlistReady },
+    { to: '/account/addresses', label: t('account.sidebar.addresses'), icon: MapPin, value: addressesQuery.data?.length ?? 0, ready: addressesQuery.isSuccess },
+    { to: '/account/notifications', label: t('customerSpace.unread'), icon: Bell, value: notificationsQuery.data?.filter((item) => !item.read).length ?? 0, ready: notificationsQuery.isSuccess },
+  ];
 
   const handleDeleteAccount = async (values: DeleteAccountFormValues) => {
     try {
@@ -207,70 +234,57 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
+      <div className="space-y-2">
+        <h1 ref={headingRef} tabIndex={-1} className="font-heading text-section font-bold text-ink outline-none">{t('customerSpace.overview')}</h1>
+        <p className="text-small text-ink-muted">{t('customerSpace.overviewHint')}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {overviewItems.map(({ to, label, icon: Icon, value, ready }) => (
+          <Link key={to} to={to} className="group min-w-0 space-y-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors duration-200 hover:border-emerald-200 hover:bg-emerald-50/40">
+            <div className="flex items-center justify-between gap-2">
+              <Icon className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
+              <ArrowRight className="size-4 text-ink-muted" aria-hidden="true" />
+            </div>
+            <p className="font-heading text-metric font-bold tabular-nums text-ink">{ready ? value : <span className="text-caption font-normal text-ink-muted">{t('customerSpace.dataUnavailable')}</span>}</p>
+            <p className="break-words text-small font-medium text-ink-muted">{label}</p>
+          </Link>
+        ))}
+      </div>
+      <section aria-labelledby="recent-orders-title" className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3 sm:px-6">
+          <h2 id="recent-orders-title" className="font-heading text-h4 font-bold text-ink">{t('customerSpace.recentOrders')}</h2>
+          <Link to="/account/orders" className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-emerald-800 hover:underline">{t('account.orders.title')}<ArrowRight className="size-4" aria-hidden="true" /></Link>
+        </div>
+        {ordersQuery.isLoading ? <div className="space-y-3 p-5"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : ordersQuery.isError ? <ErrorState onRetry={() => void ordersQuery.refetch()} /> : recentOrders.length === 0 ? (
+          <EmptyState compact icon={<Package className="size-10" aria-hidden="true" strokeWidth={1.75} />} title={t('account.orders.empty')} description={t('account.orders.emptyDesc')} action={<Button nativeButton={false} render={<Link to="/catalog" />}>{t('account.orders.emptyCta')}</Button>} />
+        ) : (
+          <div className="divide-y divide-border-subtle">
+            {recentOrders.map((order) => (
+              <Link key={order.id} to={`/account/orders/${order.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 transition-colors duration-150 hover:bg-surface-muted sm:px-6">
+                <div className="min-w-0 space-y-1"><p className="break-all font-mono text-small font-semibold text-ink">{order.id}</p><time dateTime={order.createdAt} className="text-caption text-ink-muted">{formatShortDate(order.createdAt, lang)}</time></div>
+                <div className="flex flex-wrap items-center gap-3"><StatusBadge status={order.status} dot /><Money amount={order.total} /><ArrowRight className="size-4 text-emerald-800" aria-hidden="true" /></div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
       <Card>
-        <CardHeader className="space-y-2 p-4 pb-2 sm:p-6 sm:pb-2 md:p-8 md:pb-2">
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="font-heading text-h3 font-bold tracking-tight text-ink outline-none sm:text-h2"
-          >
+        <CardHeader className="space-y-2 border-b border-border-subtle p-4 sm:p-6">
+          <h2 className="flex items-center gap-3 font-heading text-h4 font-bold text-ink">
+            <UserRound className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
             {t('account.profile.title')}
-          </h1>
+          </h2>
         </CardHeader>
         <CardContent className="p-4 pt-4 sm:p-6 sm:pt-4 md:p-8 md:pt-4">
           <ProfileForm user={user} />
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-        <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
-          <p className="text-overline uppercase text-ink-muted">
-            {t('account.stats.totalOrders')}
-          </p>
-          {ordersQuery.isLoading ? (
-            <Skeleton className="h-7 w-14" />
-          ) : (
-            <p className="font-heading text-price-lg text-ink tabular-nums">
-              {totalOrders}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
-          <p className="text-overline uppercase text-ink-muted">
-            {t('account.stats.activeOrders')}
-          </p>
-          {ordersQuery.isLoading ? (
-            <Skeleton className="h-7 w-14" />
-          ) : (
-            <p className="font-heading text-price-lg text-ink tabular-nums">
-              {activeOrders}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
-          <p className="text-overline uppercase text-ink-muted">
-            {t('account.stats.totalSpent')}
-          </p>
-          {ordersQuery.isLoading ? (
-            <Skeleton className="h-7 w-24" />
-          ) : (
-            <p className="font-heading text-price-lg text-ink tabular-nums">
-              <Money amount={totalSpent} />
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1.5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5">
-          <p className="text-overline uppercase text-ink-muted">
-            {t('account.stats.memberSince')}
-          </p>
-          <p className="font-heading text-h4 text-ink tabular-nums">
-            {memberSince}
-          </p>
-        </div>
-      </div>
+      <dl className="grid gap-4 rounded-card bg-surface-muted p-4 text-small sm:grid-cols-3 sm:p-5">
+        <div className="space-y-1"><dt className="text-ink-muted">{t('account.stats.totalOrders')}</dt><dd className="font-semibold tabular-nums text-ink">{ordersQuery.isSuccess ? totalOrders : t('customerSpace.dataUnavailable')}</dd></div>
+        <div className="space-y-1"><dt className="text-ink-muted">{t('account.stats.totalSpent')}</dt><dd className="font-semibold text-ink">{ordersQuery.isSuccess ? <Money amount={totalSpent} /> : t('customerSpace.dataUnavailable')}</dd></div>
+        <div className="space-y-1"><dt className="text-ink-muted">{t('account.stats.memberSince')}</dt><dd className="font-semibold text-ink">{memberSince}</dd></div>
+      </dl>
 
       {/* Danger zone: delete account */}
       <Card className="border-status-danger/30">
@@ -299,9 +313,9 @@ export function ProfilePage() {
       </Card>
 
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="lumex-customer-surface max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-heading text-h4 text-ink">
+            <DialogTitle className="pr-10">
               {t('accountExtra.deleteAccountTitle')}
             </DialogTitle>
             <DialogDescription>
@@ -323,11 +337,11 @@ export function ProfilePage() {
                   : undefined
               }
             >
-              <Input
+              <PasswordInput
                 id="delete-account-password"
-                type="password"
                 autoComplete="current-password"
                 aria-invalid={Boolean(deleteForm.formState.errors.password)}
+                aria-describedby={deleteForm.formState.errors.password ? 'delete-account-password-error' : undefined}
                 {...deleteForm.register('password')}
               />
             </FieldWrapper>

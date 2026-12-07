@@ -83,6 +83,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       render,
       props: mergeProps<'button'>(
         {
+          ...{ 'data-slot': 'button' },
           className: cn(
             buttonVariants({ variant, size: size ?? 'md', className }),
             isDisabled &&

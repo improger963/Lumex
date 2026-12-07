@@ -1,4 +1,5 @@
-import { Bell, CheckCheck, ExternalLink } from 'lucide-react';
+import { Bell, CheckCheck, CreditCard, ExternalLink, MessageSquare, Package, PackageCheck } from 'lucide-react';
+import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -10,12 +11,23 @@ import { cn, formatDateTime } from '../../lib/utils';
 import type { InAppNotification, Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
-import { Button } from '../ui/button';
+import { Skeleton } from '../ui/skeleton';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
+
+export function NotificationIcon({ type }: { type: InAppNotification['type'] }) {
+  const Icon = {
+    back_in_stock: PackageCheck,
+    order_status: Package,
+    payment_status: CreditCard,
+    chat_reply: MessageSquare,
+  }[type];
+  return <Icon className="size-5 shrink-0" aria-hidden="true" strokeWidth={1.75} />;
+}
 
 export function NotificationBell() {
   const { t } = useTranslation();
@@ -23,7 +35,8 @@ export function NotificationBell() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
 
-  const { data: notifications = [] } = useInAppNotifications();
+  const notificationsQuery = useInAppNotifications();
+  const notifications = notificationsQuery.data ?? [];
   const markRead = useMarkInAppNotificationRead();
   const markAllRead = useMarkAllInAppNotificationsRead();
 
@@ -32,10 +45,10 @@ export function NotificationBell() {
 
   const handleNotificationClick = (item: InAppNotification) => {
     if (!item.read) {
-      markRead.mutate(item.id);
+      markRead.mutate(item.id, { onError: () => toast.error(t('common.errorDescription')) });
     }
     if (item.linkUrl === '#open-chat') {
-      window.dispatchEvent(new CustomEvent('lumex:open-chat'));
+      window.requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('lumex:open-chat')));
       return;
     }
     if (item.linkUrl) {
@@ -50,7 +63,7 @@ export function NotificationBell() {
           <button
             type="button"
             data-testid="notification-bell-trigger"
-            aria-label={t('comm.bell.ariaLabel')}
+            aria-label={totalUnread > 0 ? t('customerSpace.unreadCount', { count: totalUnread }) : t('comm.bell.ariaLabel')}
             className="relative inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           />
         }
@@ -68,61 +81,74 @@ export function NotificationBell() {
 
       <DropdownMenuContent
         align="end"
-        className="w-[min(92vw,360px)] overflow-hidden p-0"
+        className="flex w-[min(calc(100vw-24px),380px)] flex-col overflow-hidden p-0 duration-150"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-subtle px-4 py-3">
           <p className="font-heading text-small font-bold text-ink">
             {t('comm.bell.title')}
           </p>
           {unreadNotifs > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
+            <DropdownMenuItem
+              closeOnClick={false}
               data-testid="notification-mark-all-read"
-              onClick={() => markAllRead.mutate()}
+              onClick={() => markAllRead.mutate(undefined, { onError: () => toast.error(t('common.errorDescription')) })}
               disabled={markAllRead.isPending}
-              className="h-7 gap-1 px-2 text-caption text-emerald-800 hover:bg-emerald-50"
+              className="min-h-11 gap-2 px-2 text-caption font-semibold text-emerald-800 hover:bg-emerald-50"
             >
-              <CheckCheck className="size-3.5" aria-hidden="true" />
+              <CheckCheck className="size-4" aria-hidden="true" />
               <span>{t('comm.bell.markAllRead')}</span>
-            </Button>
+            </DropdownMenuItem>
           )}
         </div>
 
-        <div className="max-h-80 divide-y divide-border-subtle overflow-y-auto">
-          {notifications.length === 0 ? (
-            <div className="px-4 py-8 text-center text-small text-ink-muted">
-              {t('comm.bell.empty')}
+        <div className="min-h-0 max-h-[min(400px,60dvh)] divide-y divide-border-subtle overflow-y-auto overscroll-contain">
+          {notificationsQuery.isLoading ? (
+            <div role="status" aria-label={t('common.loading')} className="space-y-3 p-4">
+              <Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" />
+            </div>
+          ) : notificationsQuery.isError ? (
+            <div className="space-y-2 p-4 text-small text-ink-muted">
+              <p role="alert">{t('common.errorDescription')}</p>
+              <DropdownMenuItem closeOnClick={false} onClick={() => void notificationsQuery.refetch()} className="min-h-11 justify-center font-semibold text-emerald-800">
+                {t('common.retry')}
+              </DropdownMenuItem>
+            </div>
+          ) : notifications.length === 0 ? (
+            <div className="space-y-3 px-5 py-8 text-center">
+              <span className="mx-auto flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800"><Bell className="size-6" aria-hidden="true" strokeWidth={1.75} /></span>
+              <p className="text-small font-semibold text-ink">{t('comm.bell.empty')}</p>
+              <p className="text-caption text-ink-muted">{t('customerSpace.notificationsHint')}</p>
             </div>
           ) : (
             notifications.slice(0, 15).map((item) => (
-              <button
+              <DropdownMenuItem
                 key={item.id}
-                type="button"
                 data-testid={`notification-item-${item.id}`}
                 onClick={() => handleNotificationClick(item)}
                 className={cn(
-                  'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-muted',
+                  'flex min-h-11 w-full items-start gap-3 rounded-none px-4 py-4 text-left transition-colors duration-150 hover:bg-surface-muted data-highlighted:bg-emerald-50',
                   !item.read && 'bg-emerald-50/45',
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'mt-2 size-2 shrink-0 rounded-full',
-                    item.read ? 'bg-border-strong' : 'bg-emerald-600',
+                    'flex size-10 shrink-0 items-center justify-center rounded-control',
+                    item.read ? 'bg-surface-muted text-ink-muted' : 'bg-emerald-100 text-emerald-800',
                   )}
-                />
+                >
+                  <NotificationIcon type={item.type} />
+                </span>
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-small font-semibold text-ink">
+                  <p className="break-words text-small font-semibold text-ink">
+                    {!item.read && <span className="sr-only">{t('customerSpace.unread')}: </span>}
                     {item.title[lang] || item.title.hy}
                   </p>
-                  <p className="line-clamp-2 text-caption text-ink-muted">
+                  <p className="line-clamp-2 break-words text-caption text-ink-muted">
                     {item.body[lang] || item.body.hy}
                   </p>
-                  <div className="flex items-center justify-between gap-2 text-micro text-ink-muted tabular-nums">
-                    <span>{formatDateTime(item.createdAt, lang)}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-ink-muted tabular-nums">
+                    <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>
                     {item.linkUrl && (
                       <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
                         <span>{t('comm.bell.openItem')}</span>
@@ -131,19 +157,19 @@ export function NotificationBell() {
                     )}
                   </div>
                 </div>
-              </button>
+              </DropdownMenuItem>
             ))
           )}
         </div>
 
         {user && (
-          <div className="border-t border-border-subtle bg-surface-muted/40 px-4 py-3 text-center">
-            <Link
-              to="/account/notifications"
-              className="inline-flex min-h-9 items-center justify-center text-caption font-semibold text-emerald-800 hover:underline"
+          <div className="shrink-0 border-t border-border-subtle bg-surface-muted/40 p-2">
+            <DropdownMenuItem
+              render={<Link to="/account/notifications" />}
+              className="min-h-11 justify-center text-caption font-semibold text-emerald-800"
             >
               {t('comm.bell.viewAllInAccount')}
-            </Link>
+            </DropdownMenuItem>
           </div>
         )}
       </DropdownMenuContent>

@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Clock, Mail, MapPin, Phone } from 'lucide-react';
-import { toast } from 'sonner';
+import { ArrowRight, CheckCircle2, Clock, HelpCircle, Mail, MapPin, MessagesSquare, Phone } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { PageTransition } from '../../components/common/PageTransition';
@@ -21,6 +21,8 @@ import {
   useSiteInfo,
 } from '../../hooks/useContent';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useFocusHeading } from '../../hooks/useFocusHeading';
+import { formatTelHref } from '../../lib/contact';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../../lib/seo';
 import { formatPhone, getLocalized } from '../../lib/utils';
 import { callbackFormSchema, type CallbackFormValues } from '../../lib/validation';
@@ -40,6 +42,8 @@ export function ContactPage() {
   const mediaMap = useMediaMap();
   const cms = useCmsPageOverride('contact');
   const [submitted, setSubmitted] = useState(false);
+  const submittingRef = useRef(false);
+  const headingRef = useFocusHeading();
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
@@ -64,6 +68,7 @@ export function ContactPage() {
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<CallbackFormValues>({
     resolver: zodResolver(callbackFormSchema),
@@ -76,23 +81,27 @@ export function ContactPage() {
   });
 
   const onSubmit = async (values: CallbackFormValues) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     try {
       await api.createCallbackRequest(values);
       setSubmitted(true);
       reset({ name: user?.name ?? '', phone: user?.phone ?? '', topic: '', message: '' });
-      toast.success(t('trust.callbackSuccess'));
     } catch {
-      toast.error(t('common.errorDescription'));
+      setError('root', { message: 'common.error' });
+    } finally {
+      submittingRef.current = false;
     }
   };
 
-  const phone = formatPhone(settings?.contactPhone || t('footer.phone'));
-  const email = settings?.contactEmail || t('footer.email');
-  const address = settings ? getLocalized(settings.address, lang) : t('footer.address');
-  const hours = settings ? getLocalized(settings.workingHours, lang) : t('footer.hours');
+  const rawPhone = settings?.contactPhone?.trim() || '';
+  const phone = rawPhone ? formatPhone(rawPhone) : t('customerSpace.dataUnavailable');
+  const email = settings?.contactEmail?.trim() || '';
+  const address = settings ? getLocalized(settings.address, lang) : '';
+  const hours = settings ? getLocalized(settings.workingHours, lang) : '';
 
   return (
-    <PageTransition className="space-y-8">
+    <PageTransition className="lumex-customer-surface space-y-6 sm:space-y-8">
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -104,10 +113,10 @@ export function ContactPage() {
         <p className="text-overline uppercase text-emerald-800">
           {brandName}
         </p>
-        <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
+        <h1 ref={headingRef} tabIndex={-1} className="font-heading text-section font-bold text-ink outline-none">
           {pageTitle}
         </h1>
-        <p className="max-w-2xl text-lead text-ink-muted">{pageDescription}</p>
+        <p className="max-w-2xl text-body leading-relaxed text-ink-muted">{pageDescription}</p>
       </div>
 
       {cms && cms.nodes.length > 0 && (
@@ -121,7 +130,9 @@ export function ContactPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+      <div className="grid items-start gap-6 lg:grid-cols-2 xl:gap-8">
+      <div className="min-w-0 space-y-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
           <CardContent className="flex items-start gap-3 p-4 sm:p-6">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800">
@@ -131,9 +142,7 @@ export function ContactPage() {
               <p className="text-overline uppercase text-ink-muted">
                 {t('auth.phoneLabel')}
               </p>
-              <p className="break-words text-small font-semibold text-ink tabular-nums">
-                {phone}
-              </p>
+              {rawPhone ? <a href={formatTelHref(rawPhone)} className="inline-flex min-h-11 items-center break-words text-small font-semibold text-emerald-800 tabular-nums hover:underline">{phone}</a> : <p className="text-small text-ink-muted">{phone}</p>}
             </div>
           </CardContent>
         </Card>
@@ -147,7 +156,7 @@ export function ContactPage() {
               <p className="text-overline uppercase text-ink-muted">
                 {t('auth.emailLabel')}
               </p>
-              <p className="break-all text-small font-semibold text-ink">{email}</p>
+              {email ? <a href={`mailto:${email}`} className="inline-flex min-h-11 items-center break-all text-small font-semibold text-emerald-800 hover:underline">{email}</a> : <p className="text-small text-ink-muted">{t('customerSpace.dataUnavailable')}</p>}
             </div>
           </CardContent>
         </Card>
@@ -161,7 +170,7 @@ export function ContactPage() {
               <p className="text-overline uppercase text-ink-muted">
                 {t('checkout.fields.address')}
               </p>
-              <p className="break-words text-small font-semibold text-ink">{address}</p>
+              <p className="break-words text-small font-semibold text-ink">{address || t('customerSpace.dataUnavailable')}</p>
             </div>
           </CardContent>
         </Card>
@@ -175,39 +184,49 @@ export function ContactPage() {
               <p className="text-overline uppercase text-ink-muted">
                 {t('pages.workingHours')}
               </p>
-              <p className="break-words text-small font-semibold text-ink">{hours}</p>
+              <p className="break-words text-small font-semibold text-ink">{hours || t('customerSpace.dataUnavailable')}</p>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="max-w-2xl">
-        <CardContent className="p-4 sm:p-6">
+      <Card>
+        <CardContent className="space-y-4 p-4 sm:p-6">
           <MessengerLinks
             context={{ type: 'generic' }}
             title={t('comm.messengers.quickConnectTitle')}
             showCallUs={true}
             variant="pills"
           />
+          <div className="flex flex-wrap gap-3 border-t border-border-subtle pt-4">
+            <Button variant="outline" onClick={() => window.dispatchEvent(new CustomEvent('lumex:open-chat'))}>
+              <MessagesSquare aria-hidden="true" /><span>{t('comm.chat.openButton')}</span>
+            </Button>
+            <Button variant="ghost" nativeButton={false} render={<Link to="/faq" />}>
+              <HelpCircle aria-hidden="true" /><span>{t('trust.faqNav')}</span>
+            </Button>
+          </div>
         </CardContent>
       </Card>
+      </div>
 
       {/* Callback Request Form */}
-      <Card className="max-w-2xl">
+      <Card className="min-w-0">
         <CardHeader className="space-y-2 p-4 pb-2 sm:p-6 sm:pb-2">
-          <h2 className="font-heading text-h3 font-bold text-ink">
+          <h2 className="font-heading text-h4 font-bold text-ink">
             {t('trust.callbackTitle')}
           </h2>
           <p className="text-small text-ink-muted">{t('trust.callbackDesc')}</p>
         </CardHeader>
         <CardContent className="p-4 pt-4 sm:p-6 sm:pt-4">
           {submitted ? (
-            <div className="flex items-center gap-3 rounded-control border border-emerald-200 bg-emerald-50 p-4 text-small font-medium text-emerald-800">
-              <CheckCircle2 className="size-5 shrink-0" />
+            <div role="status" className="flex items-start gap-3 rounded-control border border-emerald-200 bg-emerald-50 p-5 text-small font-medium text-emerald-800">
+              <CheckCircle2 className="size-6 shrink-0" aria-hidden="true" />
               <span>{t('trust.callbackSuccess')}</span>
             </div>
           ) : (
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+              {errors.root?.message && <p role="alert" className="rounded-control bg-status-danger-soft p-3 text-small text-status-danger">{t(errors.root.message)}</p>}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FieldWrapper
                   htmlFor="callback-name"
@@ -216,6 +235,8 @@ export function ContactPage() {
                 >
                   <Input
                     id="callback-name"
+                    autoComplete="name"
+                    aria-describedby={errors.name ? 'callback-name-error' : undefined}
                     aria-invalid={Boolean(errors.name)}
                     {...register('name')}
                   />
@@ -228,8 +249,11 @@ export function ContactPage() {
                 >
                   <Input
                     id="callback-phone"
+                    type="tel"
                     inputMode="tel"
-                    placeholder="+374..."
+                    autoComplete="tel"
+                    aria-describedby={errors.phone ? 'callback-phone-error' : undefined}
+                    placeholder={t('purchase.phonePlaceholder')}
                     aria-invalid={Boolean(errors.phone)}
                     {...register('phone')}
                   />
@@ -241,7 +265,7 @@ export function ContactPage() {
                 label={t('trust.callbackTopic')}
                 error={errors.topic?.message ? t(errors.topic.message) : undefined}
               >
-                <Input id="callback-topic" {...register('topic')} />
+                <Input id="callback-topic" aria-invalid={Boolean(errors.topic)} aria-describedby={errors.topic ? 'callback-topic-error' : undefined} {...register('topic')} />
               </FieldWrapper>
 
               <FieldWrapper
@@ -249,18 +273,19 @@ export function ContactPage() {
                 label={t('checkout.fields.note')}
                 error={errors.message?.message ? t(errors.message.message) : undefined}
               >
-                <Textarea id="callback-message" rows={3} {...register('message')} />
+                <Textarea id="callback-message" rows={4} aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? 'callback-message-error' : undefined} {...register('message')} />
               </FieldWrapper>
 
               <div className="flex justify-end">
-                <Button type="submit" loading={isSubmitting}>
-                  {t('trust.callbackSubmit')}
+                <Button type="submit" className="min-h-12 w-full py-3 sm:w-auto [&_svg]:size-6" loading={isSubmitting}>
+                  <span>{t('trust.callbackSubmit')}</span><ArrowRight className="size-6" aria-hidden="true" />
                 </Button>
               </div>
             </form>
           )}
         </CardContent>
       </Card>
+      </div>
     </PageTransition>
   );
 }

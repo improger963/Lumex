@@ -16,7 +16,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         <Input
           ref={ref}
           type={visible ? 'text' : 'password'}
-          className={cn('pr-11', className)}
+          className={cn('min-h-11 pr-12', className)}
           {...props}
         />
         <button
@@ -24,9 +24,11 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           onClick={() => setVisible((prev) => !prev)}
           aria-label={visible ? t('auth.hidePassword') : t('auth.showPassword')}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-control text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          aria-controls={props.id}
+          disabled={props.disabled}
+          className="absolute inset-y-0 right-0 flex min-h-11 w-11 items-center justify-center rounded-r-control text-ink-muted transition-colors duration-150 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:pointer-events-none disabled:opacity-50"
         >
-          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          {visible ? <EyeOff className="size-5" aria-hidden="true" strokeWidth={1.75} /> : <Eye className="size-5" aria-hidden="true" strokeWidth={1.75} />}
         </button>
       </div>
     );

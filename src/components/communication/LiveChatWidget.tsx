@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, CheckCheck, MessagesSquare, RotateCcw, Send, X } from 'lucide-react';
+import { ArrowDown, CheckCheck, MessagesSquare, Minus, RotateCcw, Send, X } from 'lucide-react';
 import {
   useMarkVisitorChatRead,
   useSendVisitorChatMessage,
@@ -30,6 +30,8 @@ import { ApiError, type Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { FieldWrapper } from '../common/FieldWrapper';
+import { EmptyState } from '../common/EmptyState';
+import { Skeleton } from '../ui/skeleton';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { MessengerLinks } from './MessengerLinks';
@@ -58,7 +60,8 @@ export function LiveChatWidget({
   const { data: settings } = useStoreSettings();
 
   const visitorId = useMemo(() => getOrCreateVisitorId(), []);
-  const { data: chatData } = useVisitorChat(visitorId);
+  const chatQuery = useVisitorChat(visitorId);
+  const chatData = chatQuery.data;
   const startChat = useStartVisitorChat();
   const sendMessage = useSendVisitorChatMessage();
   const markRead = useMarkVisitorChatRead();
@@ -72,6 +75,8 @@ export function LiveChatWidget({
   const listRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const lastTypingEmitRef = useRef(0);
+  const startPendingRef = useRef(false);
+  const sendingRef = useRef(false);
   const typingExpireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showScrollBtn, setShowScrollBtn] = useState(false);
   const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null);
@@ -185,30 +190,51 @@ export function LiveChatWidget({
     if (!el) return;
     el.scrollTo({
       top: el.scrollHeight,
-      behavior: smooth ? 'smooth' : 'auto',
+      behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto',
     });
     setShowScrollBtn(false);
   }, []);
 
   useEffect(() => {
     if (open) {
-      scrollToBottom(false);
       if ((conversation?.unreadByVisitor ?? 0) > 0) {
         markRead.mutate(visitorId);
       }
     }
-  }, [open, conversation?.unreadByVisitor, visitorId, scrollToBottom, markRead.mutate]);
+  }, [open, conversation?.unreadByVisitor, visitorId, markRead.mutate]);
 
   useEffect(() => {
-    if (open && (messages.length > 0 || pendingMessages.length > 0)) {
+    if (open && !showScrollBtn && (messages.length > 0 || pendingMessages.length > 0)) {
       scrollToBottom(true);
     }
-  }, [messages.length, pendingMessages.length, open, scrollToBottom]);
+  }, [messages.length, pendingMessages.length, open, showScrollBtn, scrollToBottom]);
 
   useEffect(() => {
     if (!open) return;
     panelRef.current?.querySelector<HTMLButtonElement>('[data-testid="live-chat-close"]')?.focus({ preventScroll: true });
-  }, [open]);
+    scrollToBottom(false);
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const height = viewport?.height ?? window.innerHeight;
+      const top = viewport?.offsetTop ?? 0;
+      panel.style.setProperty('--lumex-chat-viewport-height', `${height}px`);
+      panel.style.setProperty('--lumex-chat-viewport-top', `${top}px`);
+      const keyboardBottom = Math.max(0, window.innerHeight - height - top);
+      panel.style.setProperty('--lumex-chat-keyboard-bottom', `${keyboardBottom}px`);
+      panel.dataset.keyboardOpen = String(keyboardBottom > 100);
+    };
+    updateViewport();
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
+  }, [open, scrollToBottom]);
 
   if (!open) {
     return null;
@@ -222,17 +248,21 @@ export function LiveChatWidget({
   };
 
   const handleStartSubmit = async (values: ChatVisitorStartValues) => {
-    await startChat.mutateAsync({
-      visitorId,
-      name: values.name,
-      contact: values.contact,
-      locale: lang,
-    });
+    if (startPendingRef.current) return;
+    startPendingRef.current = true;
+    try {
+      await startChat.mutateAsync({ visitorId, name: values.name, contact: values.contact, locale: lang });
+    } catch {
+      startForm.setError('root', { message: 'common.errorDescription' });
+    } finally {
+      startPendingRef.current = false;
+    }
   };
 
   const sendPlainText = async (text: string, existingLocalId?: string) => {
     const clean = text.trim();
-    if (!clean) return;
+    if (!clean || sendingRef.current) return;
+    sendingRef.current = true;
     setRateLimitMessage(null);
     emitTyping(false);
 
@@ -276,6 +306,8 @@ export function LiveChatWidget({
         prev.map((m) => (m.localId === localId ? { ...m, status: 'failed' } : m)),
       );
       setRateLimitMessage(t('common.errorDescription'));
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -290,13 +322,12 @@ export function LiveChatWidget({
     t('comm.chat.quickReplies.orderStatus'),
   ];
 
-  const lastVisitorMsgId = [...messages]
-    .reverse()
-    .find((m) => m.senderRole === 'visitor')?.id;
+  const lastVisitorMessage = [...messages].reverse().find((m) => m.senderRole === 'visitor');
+  const lastVisitorMsgId = lastVisitorMessage?.id;
   const isLatestVisitorMsgRead = Boolean(
-    lastVisitorMsgId &&
-      conversation &&
-      (conversation.unreadByAdmin === 0 || Boolean(staffReadAt)),
+    lastVisitorMessage && conversation &&
+      (conversation.unreadByAdmin === 0 ||
+        (staffReadAt && Date.parse(staffReadAt) >= Date.parse(lastVisitorMessage.createdAt))),
   );
 
   const textFieldReg = msgForm.register('text');
@@ -326,51 +357,47 @@ export function LiveChatWidget({
       role="dialog"
       aria-label={t('comm.chat.panelTitle')}
       data-testid="live-chat-panel"
-      style={{ '--lumex-chat-bottom': `max(var(--lumex-floating-bottom, ${bottomOffsetPx}px), env(safe-area-inset-bottom, 0px))` } as React.CSSProperties}
+      style={{ '--lumex-chat-bottom': `max(var(--lumex-floating-bottom, ${bottomOffsetPx}px), env(safe-area-inset-bottom, 0px), calc(var(--lumex-chat-keyboard-bottom, 0px) + 12px))` } as React.CSSProperties}
       className={cn(
-        'no-print fixed inset-0 z-[60] flex h-dvh flex-col bg-surface text-ink safe-top safe-bottom',
-        'md:inset-auto md:right-4 md:bottom-[var(--lumex-chat-bottom)] md:h-[min(560px,calc(100dvh-var(--lumex-chat-bottom)-16px))] md:w-[380px] md:max-w-[calc(100vw-2rem)] md:rounded-hero md:border md:border-border-subtle md:shadow-3 md:pb-0',
+        'lumex-customer-surface lumex-chat-panel no-print fixed inset-0 z-[60] flex min-h-0 flex-col bg-surface text-ink safe-top safe-bottom',
+        'md:inset-auto md:right-4 md:bottom-[var(--lumex-chat-bottom)] md:h-[min(600px,calc(100dvh-var(--lumex-chat-bottom)-var(--lumex-chat-viewport-top,0px)-16px))] md:w-[380px] md:max-w-[calc(100vw-2rem)] md:rounded-hero md:border md:border-border-subtle md:shadow-3 md:pb-0',
       )}
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-surface-muted px-4 py-3 text-ink md:rounded-t-hero">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3 py-3 text-ink md:rounded-t-hero">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
-            <MessagesSquare className="size-4" aria-hidden="true" />
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-800">
+            <MessagesSquare className="size-5" aria-hidden="true" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <p className="truncate font-heading text-small font-bold">
+            <p className="break-words font-heading text-small font-bold">
               {t('comm.chat.panelTitle')}
             </p>
-            <p className="flex items-center gap-2 text-micro text-ink-muted">
-              <span
-                className={cn(
-                  'size-2 rounded-full',
-                  withinHours ? 'bg-emerald-500' : 'bg-status-warning',
-                )}
-              />
-              <span className="truncate">
-                {withinHours
-                  ? t('comm.chat.onlineStatus')
-                  : t('comm.chat.offlineStatus')}
-              </span>
+            <p className="text-caption text-ink-muted">
+              {!settings ? t('comm.chat.operatorLabel') : t(withinHours ? 'customerSpace.workingHours' : 'comm.chat.offlineStatus')}
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onOpenChange(false)}
-          aria-label={t('comm.chat.close')}
-          data-testid="live-chat-close"
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors duration-200 hover:bg-emerald-50 hover:text-ink"
-        >
-          <X className="size-5" aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center">
+          <button type="button" onClick={() => onOpenChange(false)} aria-label={t('customerSpace.minimizeChat')}
+            className="inline-flex size-11 items-center justify-center rounded-control text-ink-muted transition-colors duration-150 hover:bg-surface-muted">
+            <Minus className="size-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            aria-label={t('comm.chat.close')}
+            data-testid="live-chat-close"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors duration-200 hover:bg-emerald-50 hover:text-ink"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {/* Outside working hours messenger fallback bar */}
-      {!withinHours && (
-        <div className="shrink-0 space-y-2 border-b border-border-subtle bg-status-warning-soft/70 px-4 py-3 text-caption text-ink">
+      {settings && !withinHours && (
+        <div data-chat-secondary className="max-h-40 shrink-0 space-y-2 overflow-y-auto overscroll-contain border-b border-border-subtle bg-status-warning-soft/70 px-4 py-3 text-caption text-ink">
           <p className="font-medium">{t('comm.chat.outsideHoursBanner')}</p>
           <MessengerLinks
             context={{ type: 'generic' }}
@@ -380,13 +407,21 @@ export function LiveChatWidget({
         </div>
       )}
 
-      {!conversation ? (
+      {chatQuery.isLoading ? (
+        <div role="status" aria-label={t('common.loading')} className="flex-1 space-y-4 p-5"><Skeleton className="h-20 w-4/5" /><Skeleton className="ml-auto h-16 w-3/4" /></div>
+      ) : chatQuery.isError ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto p-5 text-center">
+          <p role="alert" className="text-small text-ink-muted">{t('common.errorDescription')}</p>
+          <Button variant="outline" onClick={() => void chatQuery.refetch()}>{t('common.retry')}</Button>
+        </div>
+      ) : !conversation ? (
         <form
           onSubmit={startForm.handleSubmit(handleStartSubmit)}
-          className="flex flex-1 flex-col justify-between overflow-y-auto p-4 sm:p-5"
+          className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto overscroll-contain p-4 sm:p-5"
           noValidate
         >
           <div className="space-y-4">
+            {startForm.formState.errors.root?.message && <p role="alert" className="rounded-control bg-status-danger-soft p-3 text-small text-status-danger">{t(startForm.formState.errors.root.message)}</p>}
             <div className="space-y-1">
               <h2 className="font-heading text-h4 font-bold text-ink">
                 {t('comm.chat.introTitle')}
@@ -408,6 +443,8 @@ export function LiveChatWidget({
             >
               <Input
                 id="chat-visitor-name"
+                autoComplete="name"
+                aria-describedby={startForm.formState.errors.name ? 'chat-visitor-name-error' : undefined}
                 placeholder={t('comm.chat.namePlaceholder')}
                 aria-invalid={Boolean(startForm.formState.errors.name)}
                 {...startForm.register('name')}
@@ -426,6 +463,9 @@ export function LiveChatWidget({
             >
               <Input
                 id="chat-visitor-contact"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-describedby={startForm.formState.errors.contact ? 'chat-visitor-contact-error' : undefined}
                 placeholder={t('comm.chat.contactPlaceholder')}
                 aria-invalid={Boolean(startForm.formState.errors.contact)}
                 {...startForm.register('contact')}
@@ -436,7 +476,7 @@ export function LiveChatWidget({
           <div className="pt-4">
             <Button
               type="submit"
-              className="min-h-11 w-full"
+              className="min-h-12 w-full py-3"
               loading={startChat.isPending || startForm.formState.isSubmitting}
               data-testid="live-chat-start-btn"
             >
@@ -447,11 +487,15 @@ export function LiveChatWidget({
       ) : (
         <>
           {/* Message history */}
-          <div className="relative flex-1 overflow-hidden">
+          <div className="relative min-h-0 flex-1 overflow-hidden">
             <div
               ref={listRef}
               onScroll={handleListScroll}
               data-testid="chat-messages-list"
+              role="log"
+              aria-label={t('comm.chat.panelTitle')}
+              aria-live="polite"
+              aria-relevant="additions"
               className="h-full space-y-3 overflow-y-auto overscroll-contain bg-bg-page/60 p-4"
             >
               {conversation.status === 'closed' && (
@@ -480,11 +524,11 @@ export function LiveChatWidget({
                           : 'border border-border-subtle bg-surface text-ink',
                       )}
                     >
-                      <p className="whitespace-pre-wrap break-words">
+                      <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                         {msg.text}
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-2 px-1 text-micro text-ink-muted tabular-nums">
+                    <span className="inline-flex max-w-full flex-wrap items-center gap-x-2 px-1 text-caption text-ink-muted tabular-nums [overflow-wrap:anywhere]">
                       <span>
                         {msg.senderName} · {formatTime(msg.createdAt, lang)}
                       </span>
@@ -512,7 +556,7 @@ export function LiveChatWidget({
                         : 'bg-emerald-700/85 text-white',
                     )}
                   >
-                    <p className="whitespace-pre-wrap break-words">{pm.text}</p>
+                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{pm.text}</p>
                   </div>
                   <div className="flex items-center gap-2 px-1 text-micro text-ink-muted">
                     <span>
@@ -525,7 +569,8 @@ export function LiveChatWidget({
                         type="button"
                         data-testid="chat-retry-btn"
                         onClick={() => void sendPlainText(pm.text, pm.localId)}
-                        className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
+                        className="inline-flex min-h-11 items-center gap-1 font-semibold text-emerald-700 hover:underline"
+                                                disabled={sendMessage.isPending}
                       >
                         <RotateCcw className="size-3" aria-hidden="true" />
                         <span>{t('comm.chat.retrySend')}</span>
@@ -552,9 +597,8 @@ export function LiveChatWidget({
               )}
 
               {messages.length === 0 && pendingMessages.length === 0 && (
-                <p className="py-8 text-center text-caption text-ink-muted">
-                  {t('comm.chat.typingHint')}
-                </p>
+                <EmptyState compact icon={<MessagesSquare className="size-8" aria-hidden="true" strokeWidth={1.75} />}
+                  title={t('comm.chat.introTitle')} description={t('customerSpace.chatEmpty')} />
               )}
             </div>
 
@@ -563,7 +607,7 @@ export function LiveChatWidget({
                 type="button"
                 onClick={() => scrollToBottom(true)}
                 aria-label={t('comm.chat.scrollToLatest')}
-                className="absolute right-3 bottom-3 inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 sm:size-9"
+                className="absolute right-3 bottom-3 inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800"
               >
                 <ArrowDown className="size-4" aria-hidden="true" />
               </button>
@@ -572,14 +616,14 @@ export function LiveChatWidget({
 
           {/* Quick-reply chips + Composer */}
           <div className="shrink-0 space-y-2 border-t border-border-subtle bg-surface p-3 md:rounded-b-hero">
-            <div className="lumex-no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+            <div data-chat-secondary className="grid max-h-28 grid-cols-2 gap-2 overflow-y-auto overscroll-contain">
               {quickReplies.map((chip) => (
                 <button
                   key={chip}
                   type="button"
                   disabled={sendMessage.isPending}
                   onClick={() => void sendPlainText(chip)}
-                  className="shrink-0 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
+                  className="min-h-11 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors duration-150 hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
                 >
                   {chip}
                 </button>
@@ -597,7 +641,7 @@ export function LiveChatWidget({
             )}
 
             {msgForm.formState.errors.text?.message && (
-              <p className="text-caption text-status-danger">
+              <p id="chat-text-error" role="alert" className="text-caption text-status-danger">
                 {t(msgForm.formState.errors.text.message)}
               </p>
             )}
@@ -607,20 +651,22 @@ export function LiveChatWidget({
               className="flex items-end gap-2"
               noValidate
             >
-              <div className="relative flex-1">
+              <div className="relative min-w-0 flex-1">
                 <textarea
                   rows={2}
                   maxLength={2000}
                   placeholder={t('comm.chat.inputPlaceholder')}
                   aria-label={t('comm.chat.inputPlaceholder')}
                   data-testid="live-chat-input"
+                  aria-invalid={Boolean(msgForm.formState.errors.text)}
+                  aria-describedby={msgForm.formState.errors.text ? 'chat-text-error' : undefined}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();
                       void msgForm.handleSubmit(handleSendSubmit)();
                     }
                   }}
-                  className="w-full resize-none rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 md:text-small"
+                  className="w-full resize-none rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                   {...textFieldReg}
                   onChange={(e) => {
                     void textFieldReg.onChange(e);
@@ -645,7 +691,8 @@ export function LiveChatWidget({
                 aria-label={t('comm.chat.send')}
                 loading={sendMessage.isPending}
                 data-testid="live-chat-send-btn"
-                className="mb-4 size-11 shrink-0 rounded-full"
+                className="mb-4 size-11 shrink-0 rounded-full sm:size-11 [&_svg]:size-5"
+                disabled={!currentText.trim()}
               >
                 <Send className="size-4" aria-hidden="true" />
               </Button>

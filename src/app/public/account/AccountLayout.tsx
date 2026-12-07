@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { Bell, KeyRound, LogOut, MapPin, ShoppingBag, User } from 'lucide-react';
+import { Bell, Heart, KeyRound, LogOut, MapPin, ShoppingBag, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '../../../components/common/Breadcrumbs';
 import { PageLoader } from '../../../components/common/PageLoader';
@@ -31,7 +31,7 @@ export function AccountLayout() {
   const navItems = [
     {
       to: '/account',
-      label: t('account.sidebar.profile'),
+      label: t('customerSpace.overviewProfile'),
       icon: User,
       end: true,
     },
@@ -45,6 +45,12 @@ export function AccountLayout() {
       to: '/account/addresses',
       label: t('account.sidebar.addresses'),
       icon: MapPin,
+      end: false,
+    },
+    {
+      to: '/wishlist',
+      label: t('wishlist.title'),
+      icon: Heart,
       end: false,
     },
     {
@@ -65,9 +71,14 @@ export function AccountLayout() {
     end ? location.pathname === to : location.pathname.startsWith(to);
 
   const handleLogout = async () => {
-    await logoutMutation.mutateAsync();
-    toast.success(t('auth.logoutSuccess'));
-    navigate('/', { replace: true });
+    if (logoutMutation.isPending) return;
+    try {
+      await logoutMutation.mutateAsync();
+      toast.success(t('auth.logoutSuccess'));
+      navigate('/', { replace: true });
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
   };
 
   const roleLabel =
@@ -83,7 +94,7 @@ export function AccountLayout() {
     .toUpperCase() || 'L';
 
   return (
-    <div className="space-y-8">
+    <div className="lumex-customer-surface space-y-6">
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -92,20 +103,20 @@ export function AccountLayout() {
       />
 
       {/* Account Header */}
-      <header className="flex flex-col gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface-muted/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="min-w-0 space-y-2">
           <p className="text-overline uppercase text-emerald-800">
             {t('account.eyebrow')}
           </p>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <p className="min-w-0 break-words font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
+            <p className="min-w-0 break-words font-heading text-section font-bold text-ink">
               {t('account.greeting', { name: user.name })}
             </p>
             {role !== 'customer' && (
               <Badge variant="default">{roleLabel}</Badge>
             )}
           </div>
-          <p className="truncate text-lead text-ink-muted">{user.email}</p>
+          <p className="break-all text-small text-ink-muted">{user.email}</p>
         </div>
 
         <Button
@@ -124,7 +135,7 @@ export function AccountLayout() {
       {/* Mobile horizontal navigation tabs */}
       <nav
         aria-label={t('pages.accountTitle')}
-        className="lumex-no-scrollbar -mt-4 flex items-center gap-2 overflow-x-auto pb-1 lg:hidden"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -136,7 +147,7 @@ export function AccountLayout() {
               end={item.end}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small whitespace-nowrap transition-colors',
+                'inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-colors duration-150',
                 active
                   ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -144,21 +155,21 @@ export function AccountLayout() {
             >
               <Icon
                 className={cn(
-                  'size-4 shrink-0',
+                  'size-5 shrink-0',
                   active ? 'text-emerald-800' : 'text-ink-muted',
                 )}
                 aria-hidden="true"
                 strokeWidth={1.75}
               />
-              <span>{item.label}</span>
+              <span className="min-w-0 break-words">{item.label}</span>
             </NavLink>
           );
         })}
       </nav>
 
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start xl:gap-8">
         {/* Desktop sidebar */}
-        <aside className="hidden w-[260px] shrink-0 rounded-card border border-border-subtle bg-surface p-3 shadow-1 lg:sticky lg:top-28 lg:block">
+        <aside className="hidden rounded-card border border-border-subtle bg-surface p-3 shadow-1 lg:sticky lg:top-24 lg:block">
           {/* Who the settings belong to — identity first, then navigation. */}
           <div className="mb-3 flex items-center gap-3 rounded-control bg-surface-muted/70 p-3">
             <span
@@ -188,7 +199,7 @@ export function AccountLayout() {
                   end={item.end}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative flex items-center gap-3 rounded-control px-3 py-3 text-small font-medium whitespace-nowrap transition-colors',
+                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-colors duration-150',
                     active
                       ? 'bg-emerald-50 font-semibold text-emerald-800'
                       : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -209,13 +220,13 @@ export function AccountLayout() {
                   )}
                   <Icon
                     className={cn(
-                      'size-[18px] shrink-0',
+                      'size-5 shrink-0',
                       active ? 'text-emerald-800' : 'text-ink-muted',
                     )}
                     aria-hidden="true"
                     strokeWidth={1.75}
                   />
-                  <span>{item.label}</span>
+                  <span className="min-w-0 break-words">{item.label}</span>
                 </NavLink>
               );
             })}
@@ -228,7 +239,7 @@ export function AccountLayout() {
               disabled={logoutMutation.isPending}
               className="flex w-full items-center gap-3 rounded-control px-3 py-3 text-left text-small font-medium text-ink-muted transition-colors hover:bg-status-danger/10 hover:text-status-danger disabled:opacity-50"
             >
-              <LogOut className="size-[18px] shrink-0" aria-hidden="true" strokeWidth={1.75} />
+              <LogOut className="size-5 shrink-0" aria-hidden="true" strokeWidth={1.75} />
               <span>{t('account.sidebar.logout')}</span>
             </button>
           </nav>

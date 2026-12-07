@@ -20,7 +20,7 @@ type MessengerLinksProps = {
   className?: string;
 };
 
-function ChannelIcon({ id }: { id: MessengerChannelId }) {
+export function ChannelIcon({ id }: { id: MessengerChannelId }) {
   if (id === 'telegram') {
     return <Send className="size-4 shrink-0" aria-hidden="true" />;
   }
@@ -57,28 +57,24 @@ export function MessengerLinks({
   ) => {
     if (id === 'viber' && isLikelyDesktop()) {
       e.preventDefault();
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        void navigator.clipboard.writeText(rawValue).catch(() => {});
+      if (navigator.clipboard) {
+        void navigator.clipboard.writeText(rawValue)
+          .then(() => toast.success(t('comm.messengers.viberDesktopCopied', { number: displayValue || rawValue })))
+          .catch(() => toast.error(t('common.error')));
+      } else {
+        toast.error(t('common.error'));
       }
-      toast.success(
-        t('comm.messengers.viberDesktopCopied', {
-          number: displayValue || rawValue,
-        }),
-      );
     }
   };
 
-  const buttonClass = (id: MessengerChannelId | 'phone') => {
+  const buttonClass = () => {
     if (variant === 'footer') {
-      return 'inline-flex min-h-11 md:min-h-9 items-center gap-2 rounded-control border border-obsidian-700 bg-obsidian-800 px-4 py-2 text-caption font-semibold text-white transition-colors hover:border-emerald-500 hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
+      return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-obsidian-700 bg-obsidian-800 px-4 py-2 text-caption font-semibold text-white transition-colors hover:border-emerald-500 hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
     }
     if (variant === 'compact') {
-      return 'inline-flex min-h-11 sm:min-h-9 items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800';
+      return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors duration-150 hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600';
     }
-    const accent =
-      id === 'whatsapp'
-        ? 'hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800'
-        : 'hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800';
+    const accent = 'hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800';
     return cn(
       'inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
       accent,
@@ -108,7 +104,7 @@ export function MessengerLinks({
             onClick={(e) =>
               handleChannelClick(e, ch.id, ch.rawValue, ch.displayValue)
             }
-            className={buttonClass(ch.id)}
+            className={buttonClass()}
           >
             <ChannelIcon id={ch.id} />
             <span>{t(`comm.messengers.${ch.id}`)}</span>
@@ -118,7 +114,7 @@ export function MessengerLinks({
           <a
             href={formatTelHref(rawPhone)}
             data-testid="messenger-link-phone"
-            className={buttonClass('phone')}
+            className={buttonClass()}
           >
             <Phone className="size-4 shrink-0" aria-hidden="true" />
             <span className="tabular-nums">

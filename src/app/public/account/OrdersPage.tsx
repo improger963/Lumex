@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Package } from 'lucide-react';
+import { ArrowRight, Package, Truck } from 'lucide-react';
 import { StatusBadge } from '../../../components/admin/StatusBadge';
+import { getPaymentStatusTone, StatusPill } from '../../../components/admin/StatusPill';
+import { PromisedDates } from '../../../components/delivery/PromisedDates';
+import { PAYMENT_STATUSES, SHIPPING_METHODS } from '../../../lib/constants';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ErrorState } from '../../../components/common/ErrorState';
 import { LumexImage } from '../../../components/common/LumexImage';
@@ -124,20 +127,20 @@ export function OrdersPage() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="font-heading text-h2 font-extrabold tracking-tight text-ink outline-none"
+          className="font-heading text-section font-bold text-ink outline-none"
         >
           {t('account.orders.title')}
         </h1>
-        <p className="text-lead text-ink-muted">
+        <p className="text-small text-ink-muted">
           {t('account.orders.subtitle')}
         </p>
       </div>
 
       {/* Horizontal filter tabs */}
       <div
-        role="tablist"
+        role="group"
         aria-label={t('account.orders.title')}
-        className="lumex-no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
+        className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-3"
       >
         {FILTER_TABS.map((tab) => {
           const active = filter === tab.key;
@@ -146,11 +149,10 @@ export function OrdersPage() {
             <button
               key={tab.key}
               type="button"
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               onClick={() => handleFilterChange(tab.key)}
               className={cn(
-                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-3 py-2 text-small whitespace-nowrap transition-colors sm:min-h-9',
+                'inline-flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-small transition-colors duration-150',
                 active
                   ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -182,6 +184,8 @@ export function OrdersPage() {
         </div>
       ) : allOrders.length === 0 ? (
         <EmptyState
+          compact
+          icon={<Package className="size-10" aria-hidden="true" strokeWidth={1.75} />}
           title={t('account.orders.empty')}
           description={t('account.orders.emptyDesc')}
           action={
@@ -192,6 +196,8 @@ export function OrdersPage() {
         />
       ) : filteredOrders.length === 0 ? (
         <EmptyState
+          compact
+          icon={<Package className="size-10" aria-hidden="true" strokeWidth={1.75} />}
           title={t('account.orders.emptyFiltered')}
           description={t('account.orders.emptyDesc')}
           action={
@@ -214,13 +220,15 @@ export function OrdersPage() {
                 0,
               );
               const formattedDate = formatShortDate(order.createdAt, lang);
+              const shippingMethod = SHIPPING_METHODS.find((method) => method.id === order.shipping.method);
+              const closedOrder = order.status === 'cancelled' || order.status === 'returned';
 
               return (
                 <article
                   key={order.id}
-                  className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-shadow hover:shadow-2 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                  className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors duration-200 hover:border-emerald-200 sm:p-5"
                 >
-                  <div className="flex min-w-0 items-center gap-4">
+                  <div className="flex min-w-0 items-start gap-4">
                     <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                       {firstProduct?.images[0] ? (
                         <LumexImage
@@ -240,19 +248,31 @@ export function OrdersPage() {
                     </div>
 
                     <div className="min-w-0 space-y-1">
-                      <p className="font-mono text-body font-semibold text-ink tabular-nums">
+                      <p className="break-all font-mono text-small font-semibold text-ink tabular-nums">
                         #{order.id}
                       </p>
                       <p className="text-caption text-ink-muted tabular-nums">
-                        {formattedDate} ·{' '}
+                        <time dateTime={order.createdAt}>{formattedDate}</time> ·{' '}
                         {t('account.orders.itemsCount', { count: itemsCount })}
                       </p>
+                      {firstItem && <p className="line-clamp-2 text-small text-ink-muted">{getLocalized(firstItem.name, lang)}</p>}
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
-                    <div className="flex items-center gap-3">
-                      <StatusBadge status={order.status} dot />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={order.status} dot />
+                    <StatusPill tone={getPaymentStatusTone(order.paymentStatus)} dot>{getLocalized(PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'].label, lang)}</StatusPill>
+                  </div>
+                  <div className="flex items-start gap-2 rounded-control bg-surface-muted px-3 py-3 text-caption text-ink-muted">
+                    <Truck className="size-5 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
+                    <div className="min-w-0 space-y-1">
+                      <p className="break-words font-medium text-ink">{shippingMethod ? getLocalized(shippingMethod.label, lang) : order.shipping.method} · {order.shipping.city}</p>
+                      {!closedOrder && <PromisedDates minDate={order.promisedMinDate} maxDate={order.promisedMaxDate} />}
+                      {!closedOrder && !order.promisedMinDate && order.shipping.eta && <p>{getLocalized(order.shipping.eta, lang)}</p>}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
+                    <div className="min-w-0">
+                      <p className="text-caption text-ink-muted">{t('checkout.summary.total')}</p>
                       <span className="text-price font-bold text-ink tabular-nums whitespace-nowrap">
                         <Money amount={order.total} />
                       </span>
@@ -260,7 +280,7 @@ export function OrdersPage() {
 
                     <Link
                       to={`/account/orders/${order.id}`}
-                      className="inline-flex min-h-11 items-center gap-1 text-small font-semibold text-emerald-800 underline-offset-4 transition-colors hover:underline whitespace-nowrap sm:min-h-0"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-colors duration-150 hover:bg-emerald-100"
                     >
                       <span>{t('account.orders.view')}</span>
                       <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} />

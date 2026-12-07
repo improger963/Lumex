@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  MessageCircle,
   MessagesSquare,
   Phone,
   PhoneCall,
-  Send,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,16 +20,7 @@ import { formatPhone } from '../../lib/utils';
 import type { Locale, MessengerChannelId } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { LiveChatWidget } from './LiveChatWidget';
-
-function ChannelMiniIcon({ id }: { id: MessengerChannelId }) {
-  if (id === 'telegram') {
-    return <Send className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />;
-  }
-  if (id === 'viber') {
-    return <PhoneCall className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />;
-  }
-  return <MessageCircle className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />;
-}
+import { ChannelIcon } from './MessengerLinks';
 
 export function FloatingContactWidget() {
   const { t } = useTranslation();
@@ -51,6 +40,19 @@ export function FloatingContactWidget() {
 
   const channels = getActiveMessengerChannels(settings, contactContext, lang);
   const rawPhone = settings?.contactPhone?.trim() || '';
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !dockRef.current?.contains(event.target)) setMenuOpen(false);
+    };
+    const frame = window.requestAnimationFrame(() => dockRef.current?.querySelector<HTMLAnchorElement>('#floating-contact-menu a')?.focus({ preventScroll: true }));
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener('pointerdown', dismissOutside);
+    };
+  }, [menuOpen]);
 
   // Close contact speed-dial on route change
   useEffect(() => {
@@ -119,14 +121,13 @@ export function FloatingContactWidget() {
   ) => {
     if (id === 'viber' && isLikelyDesktop()) {
       e.preventDefault();
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        void navigator.clipboard.writeText(rawValue).catch(() => {});
+      if (navigator.clipboard) {
+        void navigator.clipboard.writeText(rawValue)
+          .then(() => toast.success(t('comm.messengers.viberDesktopCopied', { number: displayValue || rawValue })))
+          .catch(() => toast.error(t('common.error')));
+      } else {
+        toast.error(t('common.error'));
       }
-      toast.success(
-        t('comm.messengers.viberDesktopCopied', {
-          number: displayValue || rawValue,
-        }),
-      );
     }
     setMenuOpen(false);
   };
@@ -142,8 +143,12 @@ export function FloatingContactWidget() {
             display: keyboardOpen || chatOpen ? 'none' : undefined,
           }}
           className="no-print fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && menuOpen) {
+              event.preventDefault();
               setMenuOpen(false);
               dockRef.current?.querySelector<HTMLButtonElement>('[data-testid="floating-contact-trigger"]')?.focus();
             }
@@ -154,8 +159,10 @@ export function FloatingContactWidget() {
               id="floating-contact-menu"
               data-testid="floating-contact-menu"
               style={{ maxHeight: 'max(44px, calc(100dvh - var(--lumex-floating-bottom, 16px) - 208px))' }}
-              className="flex max-w-full flex-col items-end gap-2 overflow-y-auto overscroll-contain rounded-card p-1"
+              className="flex w-64 max-w-full flex-col gap-1 overflow-y-auto overscroll-contain rounded-card border border-border-subtle bg-surface p-2 shadow-3"
+              aria-label={t('comm.messengers.floatingLabel')}
             >
+              <p className="px-3 py-2 text-small font-semibold text-ink">{t('comm.messengers.floatingLabel')}</p>
               {channels.map((ch) => (
                 <a
                   key={ch.id}
@@ -166,9 +173,9 @@ export function FloatingContactWidget() {
                   onClick={(e) =>
                     handleChannelClick(e, ch.id, ch.rawValue, ch.displayValue)
                   }
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-2 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50"
+                  className="inline-flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-small font-medium text-ink transition-colors duration-150 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
-                  <ChannelMiniIcon id={ch.id} />
+                  <span className="text-emerald-800"><ChannelIcon id={ch.id} /></span>
                   <span>{t(`comm.messengers.${ch.id}`)}</span>
                 </a>
               ))}
@@ -178,7 +185,7 @@ export function FloatingContactWidget() {
                   href={formatTelHref(rawPhone)}
                   data-testid="floating-messenger-phone"
                   onClick={() => setMenuOpen(false)}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-2 transition-colors hover:border-emerald-600/50 hover:bg-emerald-50"
+                  className="inline-flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-small font-medium text-ink transition-colors duration-150 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   <Phone className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
                   <span className="tabular-nums">
@@ -186,11 +193,14 @@ export function FloatingContactWidget() {
                   </span>
                 </a>
               )}
+              <Link to="/contact" onClick={() => setMenuOpen(false)} className="inline-flex min-h-11 items-center gap-3 rounded-control border-t border-border-subtle px-3 py-3 text-small font-semibold text-emerald-800 transition-colors duration-150 hover:bg-emerald-50">
+                <PhoneCall className="size-4 shrink-0" aria-hidden="true" />
+                <span>{t('trust.callbackTitle')}</span>
+              </Link>
             </div>
           )}
 
           <div className="flex items-center gap-2 sm:flex-col">
-            {(channels.length > 0 || Boolean(rawPhone)) && (
               <button
                 type="button"
                 data-testid="floating-contact-trigger"
@@ -217,12 +227,12 @@ export function FloatingContactWidget() {
                   {t('comm.messengers.floatingLabel')}
                 </span>
               </button>
-            )}
 
             <button
               type="button"
               data-testid="floating-chat-trigger"
               aria-expanded={chatOpen}
+              aria-label={t('comm.chat.openButton')}
               title={t('comm.chat.openButton')}
               onClick={() => {
                 setMenuOpen(false);

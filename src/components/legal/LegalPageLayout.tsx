@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { ChevronDown, Mail, MapPin, Phone, Printer } from 'lucide-react';
 import { Breadcrumbs } from '../common/Breadcrumbs';
 import { PageTransition } from '../common/PageTransition';
@@ -7,6 +8,7 @@ import { Button } from '../ui/button';
 import { useFocusHeading } from '../../hooks/useFocusHeading';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { LEGAL_LAST_UPDATED, type LegalSection } from '../../lib/legalContent';
+import { formatTelHref } from '../../lib/contact';
 import { formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import type { Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -31,14 +33,13 @@ export function LegalPageLayout({
   const { data: settings } = useStoreSettings();
 
   const formattedUpdatedDate = formatShortDate(LEGAL_LAST_UPDATED, lang);
-  const storePhone = formatPhone(settings?.contactPhone || t('footer.phone'));
-  const storeEmail = settings?.contactEmail || t('footer.email');
-  const storeAddress = settings
-    ? getLocalized(settings.address, lang)
-    : t('footer.address');
+  const rawPhone = settings?.contactPhone?.trim() || '';
+  const storePhone = rawPhone ? formatPhone(rawPhone) : t('customerSpace.dataUnavailable');
+  const storeEmail = settings?.contactEmail?.trim() || '';
+  const storeAddress = settings ? getLocalized(settings.address, lang) : '';
 
   return (
-    <PageTransition className="space-y-8">
+    <PageTransition className="lumex-customer-surface space-y-6 sm:space-y-8">
       <div className="no-print">
         <Breadcrumbs
           items={[
@@ -48,7 +49,7 @@ export function LegalPageLayout({
         />
       </div>
 
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-12">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         {/* Mobile collapsible TOC accordion */}
         <details className="no-print group rounded-card border border-border-subtle bg-surface shadow-1 lg:hidden">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-small font-semibold text-ink">
@@ -78,10 +79,10 @@ export function LegalPageLayout({
         </details>
 
         {/* Sticky desktop TOC */}
-        <aside className="no-print hidden lg:sticky lg:top-28 lg:block lg:w-64 lg:shrink-0">
+        <aside className="no-print hidden lg:sticky lg:top-24 lg:block lg:w-[248px] lg:shrink-0">
           <nav
             aria-label={t('legal.tocTitle')}
-            className="rounded-card border border-border-subtle bg-surface p-5 shadow-1"
+            className="max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain rounded-card border border-border-subtle bg-surface p-4 shadow-1"
           >
             <p className="mb-3 text-overline uppercase text-ink">
               {t('legal.tocTitle')}
@@ -91,12 +92,12 @@ export function LegalPageLayout({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="block rounded-control px-2 py-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    className="flex min-h-11 items-start rounded-control px-2 py-3 text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
                     <span className="mr-2 text-caption font-bold text-emerald-800 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
-                    {section.title}
+                    <span className="min-w-0 break-words">{section.title}</span>
                   </a>
                 </li>
               ))}
@@ -111,7 +112,7 @@ export function LegalPageLayout({
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-heading text-h2 font-extrabold tracking-tight text-ink outline-none sm:text-h1"
+                className="font-heading text-section font-bold text-ink outline-none"
               >
                 {title}
               </h1>
@@ -136,7 +137,7 @@ export function LegalPageLayout({
               <section
                 key={section.id}
                 id={section.id}
-                className="scroll-mt-28 space-y-3"
+                className="scroll-mt-28 space-y-3 [overflow-wrap:anywhere]"
               >
                 <h2 className="font-heading text-h3 font-bold text-ink">
                   {section.title}
@@ -167,19 +168,23 @@ export function LegalPageLayout({
             <h2 className="font-heading text-h4 text-ink">
               {t('footer.contactGroup')}
             </h2>
-            <div className="grid grid-cols-1 gap-3 text-small text-ink-muted sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 text-small text-ink-muted sm:grid-cols-2">
               <p className="flex min-w-0 items-center gap-2 text-ink">
                 <Phone className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
-                <span className="tabular-nums">{storePhone}</span>
+                {rawPhone ? <a href={formatTelHref(rawPhone)} className="inline-flex min-h-11 items-center break-words font-semibold text-emerald-800 tabular-nums hover:underline">{storePhone}</a> : <span>{storePhone}</span>}
               </p>
               <p className="flex min-w-0 items-center gap-2 text-ink">
                 <Mail className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
-                <span className="min-w-0 break-all">{storeEmail}</span>
+                {storeEmail ? <a href={`mailto:${storeEmail}`} className="inline-flex min-h-11 min-w-0 items-center break-all font-semibold text-emerald-800 hover:underline">{storeEmail}</a> : <span>{t('customerSpace.dataUnavailable')}</span>}
               </p>
-              <p className="flex min-w-0 items-center gap-2 text-ink">
+              <p className="flex min-w-0 items-center gap-2 text-ink sm:col-span-2">
                 <MapPin className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
-                <span className="min-w-0 break-words">{storeAddress}</span>
+                <span className="min-w-0 break-words">{storeAddress || t('customerSpace.dataUnavailable')}</span>
               </p>
+            </div>
+            <div className="no-print flex flex-wrap gap-3 border-t border-border-subtle pt-3">
+              <Button variant="outline" nativeButton={false} render={<Link to="/contact" />}>{t('nav.contact')}</Button>
+              <Button variant="ghost" nativeButton={false} render={<Link to="/faq" />}>{t('trust.faqNav')}</Button>
             </div>
           </section>
 

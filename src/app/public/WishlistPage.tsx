@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Heart } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
@@ -80,6 +80,8 @@ export function WishlistPage() {
         <ErrorState onRetry={() => void productsQuery.refetch()} />
       ) : wishlistIds.length === 0 && hydrated ? (
         <EmptyState
+          compact
+          icon={<Heart className="size-10" aria-hidden="true" strokeWidth={1.75} />}
           title={t('wishlist.emptyTitle')}
           description={t('wishlist.emptyDesc')}
           action={
@@ -95,6 +97,8 @@ export function WishlistPage() {
           brandsById={brandsById}
           emptyState={
             <EmptyState
+              compact
+              icon={<Heart className="size-10" aria-hidden="true" strokeWidth={1.75} />}
               title={t('wishlist.emptyTitle')}
               description={t('wishlist.emptyDesc')}
               action={

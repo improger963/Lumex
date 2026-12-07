@@ -3,7 +3,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { PasswordStrengthHint } from '../../components/auth/PasswordStrengthHint';
@@ -78,6 +78,7 @@ export function RegisterPage() {
   const passwordValue = watch('password') || '';
 
   const onSubmit = async (values: RegisterFormValues) => {
+    if (justRegisteredRef.current) return;
     try {
       justRegisteredRef.current = true;
       await registerMutation.mutateAsync({
@@ -105,7 +106,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100dvh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-3 py-8 sm:px-6 sm:py-12">
+    <div className="lumex-customer-surface flex flex-col items-center py-4 sm:py-10">
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
           <Link
@@ -117,16 +118,16 @@ export function RegisterPage() {
           </Link>
         </div>
 
-        <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
+        <Card className="rounded-hero shadow-2">
           <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-balance text-ink outline-none"
+              className="font-heading text-section font-bold text-balance text-ink outline-none"
             >
               {t('auth.register.title')}
             </h1>
-            <CardDescription className="text-lead text-ink-muted">
+            <CardDescription className="text-small leading-relaxed">
               {t('auth.register.subtitle')}
             </CardDescription>
           </CardHeader>
@@ -153,6 +154,7 @@ export function RegisterPage() {
                   id="reg-name"
                   autoComplete="name"
                   aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? 'reg-name-error' : undefined}
                   {...register('name')}
                 />
               </FieldWrapper>
@@ -167,7 +169,10 @@ export function RegisterPage() {
                   type="email"
                   inputMode="email"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? 'reg-email-error' : undefined}
                   {...register('email')}
                 />
               </FieldWrapper>
@@ -181,8 +186,10 @@ export function RegisterPage() {
                   id="reg-phone"
                   inputMode="tel"
                   autoComplete="tel"
-                  placeholder="+37493123456"
+                  type="tel"
+                  placeholder={t('purchase.phonePlaceholder')}
                   aria-invalid={Boolean(errors.phone)}
+                  aria-describedby={errors.phone ? 'reg-phone-error' : undefined}
                   {...register('phone')}
                 />
               </FieldWrapper>
@@ -198,7 +205,7 @@ export function RegisterPage() {
                   id="reg-password"
                   autoComplete="new-password"
                   aria-invalid={Boolean(errors.password)}
-                  aria-describedby="reg-password-hint"
+                  aria-describedby={errors.password ? 'reg-password-hint reg-password-error' : 'reg-password-hint'}
                   {...register('password')}
                 />
                 <PasswordStrengthHint
@@ -220,6 +227,7 @@ export function RegisterPage() {
                   id="reg-confirm"
                   autoComplete="new-password"
                   aria-invalid={Boolean(errors.confirmPassword)}
+                  aria-describedby={errors.confirmPassword ? 'reg-confirm-error' : undefined}
                   {...register('confirmPassword')}
                 />
               </FieldWrapper>
@@ -245,7 +253,7 @@ export function RegisterPage() {
                   />
                   <Label
                     htmlFor="reg-terms"
-                    className="text-small leading-snug font-normal text-ink-muted"
+                    className="min-h-11 flex-wrap text-small leading-relaxed font-normal text-ink-muted"
                   >
                     <span>{t('auth.register.terms')} — </span>
                     <Link
@@ -270,10 +278,11 @@ export function RegisterPage() {
               <Button
                 type="submit"
                 size="lg"
-                className="w-full"
+                className="min-h-12 w-full py-3 [&_svg]:size-6"
                 loading={registerMutation.isPending}
               >
                 <span>{t('auth.register.submit')}</span>
+                <ArrowRight className="size-6" aria-hidden="true" />
               </Button>
 
               <p className="pt-1 text-center text-small text-ink-muted">
@@ -284,7 +293,7 @@ export function RegisterPage() {
                       ? `/login?next=${encodeURIComponent(nextPath)}`
                       : '/login'
                   }
-                  className="font-semibold text-emerald-800 underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center font-semibold text-emerald-800 underline-offset-4 hover:underline"
                 >
                   {t('nav.login')}
                 </Link>

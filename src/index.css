@@ -458,6 +458,62 @@
   min-height: 44px;
 }
 
+.lumex-customer-surface input:not([type='radio']):not([type='checkbox']):not([type='hidden']),
+.lumex-customer-surface select {
+  min-width: 0;
+  height: 48px;
+  font-size: 16px;
+  scroll-margin-block: 6rem;
+}
+
+.lumex-customer-surface textarea {
+  min-width: 0;
+  font-size: 16px;
+  scroll-margin-block: 6rem;
+}
+
+.lumex-customer-surface [data-slot='button'] {
+  height: auto;
+  white-space: normal;
+}
+
+.lumex-customer-surface [data-slot='button']:not(.min-h-12) {
+  min-height: 44px;
+}
+
+.lumex-customer-surface [data-slot='dialog-close'] {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.lumex-chat-panel[data-keyboard-open='true'] [data-chat-secondary] {
+  display: none;
+}
+
+@media (max-height: 540px) {
+  .lumex-chat-panel [data-chat-secondary] {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .lumex-chat-panel {
+    top: var(--lumex-chat-viewport-top, 0px);
+    bottom: auto;
+    height: var(--lumex-chat-viewport-height, 100dvh);
+  }
+}
+
+body:has([data-slot='sheet-overlay']),
+body:has([data-slot='dialog-overlay']) {
+  & [data-fixed-layer='support'],
+  & [data-fixed-layer='chat'],
+  & .lumex-back-to-top {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
 body:has([data-fixed-layer='chat']) .lumex-back-to-top {
   visibility: hidden;
   pointer-events: none;

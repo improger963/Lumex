@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { Logo } from '../../components/layout/Logo';
 import { Alert, AlertDescription } from '../../components/ui/alert';
@@ -27,6 +27,7 @@ export function ForgotPasswordPage() {
   const { t } = useTranslation();
   const resetMutation = useRequestPasswordReset();
   const [submitted, setSubmitted] = useState(false);
+  const submittingRef = useRef(false);
   const headingRef = useFocusHeading();
 
   usePageSeo({
@@ -39,19 +40,28 @@ export function ForgotPasswordPage() {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    setError,
+    formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: '' },
   });
 
   const onSubmit = async (values: ForgotPasswordFormValues) => {
-    await resetMutation.mutateAsync(values.email);
-    setSubmitted(true);
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    try {
+      await resetMutation.mutateAsync(values.email);
+      setSubmitted(true);
+    } catch {
+      setError('root', { message: 'common.errorDescription' });
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   return (
-    <div className="relative flex min-h-[calc(100dvh-14rem)] flex-col items-center justify-center rounded-hero border border-border-subtle bg-surface-muted/50 bg-lumex-hero-soft px-3 py-8 sm:px-6 sm:py-12">
+    <div className="lumex-customer-surface flex flex-col items-center py-4 sm:justify-center sm:py-10 lg:min-h-[calc(100dvh-16rem)]">
       <div className="relative z-10 w-full max-w-[440px] space-y-6">
         <div className="flex justify-center">
           <Link
@@ -63,36 +73,36 @@ export function ForgotPasswordPage() {
           </Link>
         </div>
 
-        <Card className="rounded-hero border-border-subtle bg-surface shadow-3">
+        <Card className="rounded-hero shadow-2">
           <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-balance text-ink outline-none"
+              className="font-heading text-section font-bold text-balance text-ink outline-none"
             >
               {t('auth.forgot.title')}
             </h1>
-            <CardDescription className="text-lead text-ink-muted">
+            <CardDescription className="text-small leading-relaxed">
               {t('auth.forgot.subtitle')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 p-5 pt-4 sm:p-8 sm:pt-4">
             {submitted ? (
-              <Alert className="border-emerald-200 bg-emerald-50 text-ink">
-                <CheckCircle2
-                  className="size-4 text-emerald-800"
-                  aria-hidden="true"
-                />
-                <AlertDescription className="text-small text-ink">
-                  {t('auth.forgot.success')}
-                </AlertDescription>
-              </Alert>
+              <div role="status" className="space-y-4 rounded-card border border-emerald-200 bg-emerald-50 p-5 text-center">
+                <Mail className="mx-auto size-10 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
+                <p className="text-small leading-relaxed text-emerald-900">{t('auth.forgot.success')}</p>
+              </div>
             ) : (
               <form
                 onSubmit={handleSubmit(onSubmit)}
                 className="space-y-4"
                 noValidate
               >
+                {errors.root?.message && (
+                  <Alert variant="destructive">
+                    <AlertDescription>{t(errors.root.message)}</AlertDescription>
+                  </Alert>
+                )}
                 <FieldWrapper
                   htmlFor="forgot-email"
                   label={t('auth.emailLabel')}
@@ -104,9 +114,11 @@ export function ForgotPasswordPage() {
                     id="forgot-email"
                     type="email"
                     inputMode="email"
-                    autoFocus
                     autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     aria-invalid={Boolean(errors.email)}
+                    aria-describedby={errors.email ? 'forgot-email-error' : undefined}
                     {...register('email')}
                   />
                 </FieldWrapper>
@@ -114,8 +126,8 @@ export function ForgotPasswordPage() {
                 <Button
                   type="submit"
                   size="lg"
-                  className="w-full"
-                  loading={resetMutation.isPending}
+                  className="min-h-12 w-full"
+                  loading={isSubmitting || resetMutation.isPending}
                 >
                   <span>{t('auth.forgot.submit')}</span>
                 </Button>
@@ -125,7 +137,7 @@ export function ForgotPasswordPage() {
             <div className="pt-2 text-center">
               <Link
                 to="/login"
-                className="inline-flex min-h-11 items-center gap-2 text-small font-medium text-emerald-800 underline-offset-4 transition-colors hover:underline sm:min-h-9"
+                className="inline-flex min-h-11 items-center gap-2 text-small font-medium text-emerald-800 underline-offset-4 transition-colors duration-150 hover:underline"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 <span>{t('auth.forgot.backToLogin')}</span>

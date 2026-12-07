@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
-import { EditorialHeader } from '../../components/common/EditorialHeader';
+import { useFocusHeading } from '../../hooks/useFocusHeading';
 import { RichText } from '../../components/common/RichText';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
@@ -23,6 +23,8 @@ type FaqEntry = {
 export function FaqPage() {
   const { t } = useTranslation();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const headingRef = useFocusHeading();
+  const accordionId = useId();
   const { faq } = useFaq();
   const tr = useContentTranslator();
   const lang = useContentLang();
@@ -80,7 +82,7 @@ export function FaqPage() {
   });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
+    <div className="lumex-customer-surface mx-auto max-w-3xl space-y-6 sm:space-y-8">
       <Breadcrumbs
         items={[
           { label: t('common.breadcrumbHome'), to: '/' },
@@ -88,44 +90,45 @@ export function FaqPage() {
         ]}
       />
 
-      <EditorialHeader
-        eyebrow={t('trust.faqNav')}
-        title={t('trust.faqTitle')}
-        subtitle={t('trust.faqSubtitle')}
-      />
+      <header className="space-y-3 border-b border-border-subtle pb-6">
+        <span className="flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800"><HelpCircle className="size-6" aria-hidden="true" strokeWidth={1.75} /></span>
+        <h1 ref={headingRef} tabIndex={-1} className="font-heading text-section font-bold text-ink outline-none">{t('trust.faqTitle')}</h1>
+        <p className="text-body leading-relaxed text-ink-muted">{t('trust.faqSubtitle')}</p>
+      </header>
 
       <div className="space-y-3">
         {items.map((item, idx) => {
           const isOpen = openIndex === idx;
           return (
-            <Card key={item.q} className="overflow-hidden">
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                onClick={() => setOpenIndex(isOpen ? null : idx)}
-                className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
+            <Card key={item.q} className={cn('overflow-hidden', isOpen && 'border-emerald-200')}>
+              <h2>
+                <button
+                  type="button"
+                  id={`${accordionId}-trigger-${idx}`}
+                  aria-controls={`${accordionId}-panel-${idx}`}
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenIndex(isOpen ? null : idx)}
+                  className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
+                >
+                  <span className="flex min-w-0 items-center gap-3 font-heading text-body font-semibold text-ink">
+                    <HelpCircle className="size-5 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+                    <span className="min-w-0 break-words">{item.q}</span>
+                  </span>
+                  <ChevronDown
+                    className={cn('size-5 shrink-0 text-ink-muted transition-transform duration-200 motion-reduce:transition-none', isOpen && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </button>
+              </h2>
+              <div
+                id={`${accordionId}-panel-${idx}`}
+                role="region"
+                aria-labelledby={`${accordionId}-trigger-${idx}`}
+                hidden={!isOpen}
+                className="border-t border-border-subtle bg-surface-muted/45 px-4 py-5 text-body leading-relaxed text-ink-muted [overflow-wrap:anywhere] sm:px-6"
               >
-                <span className="flex min-w-0 items-center gap-3 font-heading text-h4 text-ink">
-                  <HelpCircle className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                  <span className="min-w-0 break-words">{item.q}</span>
-                </span>
-                <ChevronDown
-                  className={cn(
-                    'size-4 shrink-0 text-ink-muted transition-transform duration-200',
-                    isOpen && 'rotate-180',
-                  )}
-                  aria-hidden="true"
-                />
-              </button>
-              {isOpen && (
-                <div className="border-t border-border-subtle bg-surface-muted/45 px-4 py-4 text-body leading-relaxed text-ink-muted sm:px-6">
-                  {item.nodes && item.nodes.length > 0 ? (
-                    <RichText nodes={item.nodes} lang={lang} />
-                  ) : (
-                    item.a
-                  )}
-                </div>
-              )}
+                {item.nodes && item.nodes.length > 0 ? <RichText nodes={item.nodes} lang={lang} /> : item.a}
+              </div>
             </Card>
           );
         })}
@@ -142,7 +145,7 @@ export function FaqPage() {
           variant="secondary"
           nativeButton={false}
           render={<Link to="/contact" />}
-          className="w-full shrink-0 sm:w-auto"
+          className="min-h-12 w-full shrink-0 py-3 sm:w-auto"
         >
           {t('nav.contact')}
         </Button>

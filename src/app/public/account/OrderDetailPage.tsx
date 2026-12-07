@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowLeft,
   FileText,
+  CreditCard,
   Package,
   RotateCcw,
   Search,
@@ -233,6 +234,7 @@ export function OrderDetailPage() {
   const paymentMethodObj = PAYMENT_METHODS.find((p) => p.id === order.payment);
   const paymentStatusCfg = PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'];
   const formattedDate = formatDateTime(order.createdAt, lang);
+  const closedOrder = order.status === 'cancelled' || order.status === 'returned';
   const vatRate = order.vatRate ?? settings?.vatRate ?? 20;
   const vatAmount = order.vatAmount ?? computeIncludedVat(order.total, vatRate);
   const structuredAddress = [
@@ -254,7 +256,7 @@ export function OrderDetailPage() {
         />
         <Link
           to="/account/orders"
-          className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-emerald-800 underline-offset-4 transition-colors hover:underline sm:min-h-9"
+          className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-emerald-800 underline-offset-4 transition-colors duration-150 hover:underline"
         >
           <ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />
           <span>{t('account.order.backToOrders')}</span>
@@ -263,13 +265,14 @@ export function OrderDetailPage() {
 
       {/* Header + Timeline Card */}
       <div className="space-y-6 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-5">
           <div className="min-w-0 space-y-2">
+            <p className="text-overline uppercase text-ink-muted">{t('purchase.orderNumber')}</p>
             <div className="flex flex-wrap items-center gap-3">
               <h1
                 ref={headingRef}
                 tabIndex={-1}
-                className="font-mono text-price-lg font-bold text-ink outline-none tabular-nums"
+                className="break-all font-mono text-price-lg font-bold text-ink outline-none tabular-nums"
               >
                 {order.id}
               </h1>
@@ -279,16 +282,16 @@ export function OrderDetailPage() {
               </StatusPill>
             </div>
             <p className="text-caption text-ink-muted tabular-nums">
-              {formattedDate}
+              <time dateTime={order.createdAt}>{formattedDate}</time>
             </p>
-            {promisedLabel && (
+            {promisedLabel && !closedOrder && (
               <p
                 data-testid="account-order-promised-delivery"
                 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small font-semibold text-ink"
               >
                 <Truck className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
                 <span>
-                  {t('delivery.order.promisedTitle')}: {promisedLabel}
+                  {t(order.promisedAdjustedAt ? 'delivery.order.promisedAdjusted' : 'delivery.order.promisedTitle')}: {promisedLabel}
                 </span>
                 <PromisedDates
                   minDate={order.promisedMinDate}
@@ -299,7 +302,7 @@ export function OrderDetailPage() {
             )}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-4">
             <Button
               type="button"
               variant="default"
@@ -370,16 +373,17 @@ export function OrderDetailPage() {
           {t('account.order.items')}
         </h2>
 
-        <div className="divide-y divide-border-subtle">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 divide-y divide-border-subtle">
           {order.items.map((item) => {
             const product = productsById[item.productId];
             const itemName = getLocalized(item.name, lang);
             return (
               <div
                 key={`${item.productId}::${item.variantId ?? ''}`}
-                className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
+                className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 py-4 first:pt-0 last:pb-0"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
                   <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                     {product?.images[0] ? (
                       <LumexImage
@@ -397,17 +401,17 @@ export function OrderDetailPage() {
                     {product ? (
                       <Link
                         to={`/product/${product.slug}`}
-                        className="line-clamp-1 text-small font-medium text-ink decoration-emerald-600 underline-offset-4 transition-colors hover:text-emerald-800 hover:underline"
+                        className="line-clamp-2 break-words text-small font-semibold text-ink decoration-emerald-600 underline-offset-4 transition-colors duration-150 hover:text-emerald-800 hover:underline"
                       >
                         {itemName}
                       </Link>
                     ) : (
-                      <p className="line-clamp-1 text-small font-medium text-ink">
+                      <p className="line-clamp-2 break-words text-small font-semibold text-ink">
                         {itemName}
                       </p>
                     )}
                     {item.variantLabel && (
-                      <p className="text-caption text-ink-muted">
+                      <p className="break-words text-caption text-ink-muted">
                         {getLocalized(item.variantLabel, lang)}
                       </p>
                     )}
@@ -429,15 +433,15 @@ export function OrderDetailPage() {
           })}
         </div>
 
-        <div className="space-y-2 border-t border-border-subtle pt-4 text-small">
-          <div className="flex justify-between text-ink-muted">
+        <div className="space-y-3 self-start rounded-control bg-surface-muted p-4 text-small">
+          <div className="flex flex-wrap justify-between gap-2 text-ink-muted">
             <span>{t('checkout.summary.subtotal')}</span>
             <span className="font-medium text-ink tabular-nums">
               <Money amount={order.subtotal} />
             </span>
           </div>
           {order.discount > 0 && (
-            <div className="flex justify-between text-emerald-800">
+            <div className="flex flex-wrap justify-between gap-2 break-words text-emerald-800">
               <span>
                 {t('checkout.summary.discount')}
                 {order.couponCode ? ` (${order.couponCode})` : ''}
@@ -447,7 +451,7 @@ export function OrderDetailPage() {
               </span>
             </div>
           )}
-          <div className="flex justify-between text-ink-muted">
+          <div className="flex flex-wrap justify-between gap-2 text-ink-muted">
             <span>{t('checkout.summary.shipping')}</span>
             <span className="font-medium text-ink tabular-nums">
               {order.shipping.cost === 0 ? (
@@ -457,7 +461,7 @@ export function OrderDetailPage() {
               )}
             </span>
           </div>
-          <div className="flex items-baseline justify-between border-t border-border-subtle pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border-subtle pt-4">
             <span className="text-small font-semibold text-ink-muted">{t('checkout.summary.total')}</span>
             <span className="text-price-lg font-bold text-ink tabular-nums">
               <Money amount={order.total} />
@@ -470,15 +474,17 @@ export function OrderDetailPage() {
             })}
           </p>
         </div>
+        </div>
       </div>
 
       {/* Delivery & Payment */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
-          <h2 className="font-heading text-h4 text-ink">
+          <h2 className="flex items-center gap-2 font-heading text-h4 text-ink">
+            <Truck className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
             {t('account.order.delivery')}
           </h2>
-          <div className="space-y-1 text-small text-ink-muted">
+          <div className="space-y-2 break-words text-small text-ink-muted">
             <p className="font-medium text-ink">
               {order.customer.name} ({formatPhone(order.customer.phone)})
             </p>
@@ -497,7 +503,7 @@ export function OrderDetailPage() {
                 ? getLocalized(shippingMethodObj.label, lang)
                 : order.shipping.method}
             </p>
-            {order.shipping.eta && (
+            {order.shipping.eta && !closedOrder && (
               <p className="text-caption">
                 {t('checkoutExtra.etaLabel')}: {getLocalized(order.shipping.eta, lang)}
               </p>
@@ -506,21 +512,23 @@ export function OrderDetailPage() {
         </div>
 
         <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
-          <h2 className="font-heading text-h4 text-ink">
+          <h2 className="flex items-center gap-2 font-heading text-h4 text-ink">
+            <CreditCard className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
             {t('account.order.payment')}
           </h2>
-          <div className="space-y-1 text-small text-ink-muted">
+          <div className="space-y-2 break-words text-small text-ink-muted">
             <p className="font-medium text-ink">
               {paymentMethodObj
                 ? getLocalized(paymentMethodObj.label, lang)
                 : order.payment}
             </p>
-            <div className="flex items-center gap-2 pt-1 text-caption">
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-caption">
               <span>{t('checkoutExtra.paymentStatusLabel')}:</span>
               <StatusPill tone={getPaymentStatusTone(order.paymentStatus)} dot>
                 {getLocalized(paymentStatusCfg.label, lang)}
               </StatusPill>
             </div>
+            {paymentMethodObj?.isOnline && <p className="rounded-control bg-emerald-50 p-3 text-caption text-emerald-900">{t('purchase.demoDescription')}</p>}
             {order.note && <p className="pt-1 text-caption">{order.note}</p>}
           </div>
         </div>
@@ -537,12 +545,13 @@ export function OrderDetailPage() {
 
       {/* Cancel confirmation dialog */}
       <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="lumex-customer-surface">
+          <DialogHeader className="pr-10">
             <DialogTitle>{t('account.orders.cancelConfirm')}</DialogTitle>
             <DialogDescription>
               {t('account.orders.cancelConfirmDesc')}
             </DialogDescription>
+            <p className="break-all font-mono text-small font-semibold text-ink">{order.id}</p>
           </DialogHeader>
           <DialogFooter>
             <Button

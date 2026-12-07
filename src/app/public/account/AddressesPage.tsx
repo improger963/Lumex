@@ -118,12 +118,13 @@ const AddressFormDialog = memo(function AddressFormDialog({
   ];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent fullScreenMobile className="sm:max-w-lg">
-        <DialogHeader>
+    <Dialog open={open} onOpenChange={(next) => { if (!isSaving) onOpenChange(next); }}>
+      <DialogContent fullScreenMobile className="lumex-customer-surface content-start pt-[max(1.25rem,env(safe-area-inset-top))] sm:max-w-lg">
+        <DialogHeader className="pr-10">
           <DialogTitle>
             {editing ? t('account.addresses.edit') : t('account.addresses.add')}
           </DialogTitle>
+          <DialogDescription>{t('customerSpace.addressHint')}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSave)} className="space-y-4" noValidate>
@@ -137,11 +138,12 @@ const AddressFormDialog = memo(function AddressFormDialog({
                 <button
                   key={preset}
                   type="button"
+                  aria-pressed={currentLabel === preset}
                   onClick={() =>
                     setValue('label', preset, { shouldValidate: true })
                   }
                   className={cn(
-                    'min-h-11 rounded-control border px-3 py-1 text-caption font-medium transition-colors sm:min-h-9',
+                    'min-h-11 rounded-control border px-3 py-2 text-small font-medium transition-colors duration-150',
                     currentLabel === preset
                       ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-800'
                       : 'border-border-subtle bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -154,6 +156,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
             <Input
               id="addr-label"
               aria-invalid={Boolean(errors.label)}
+              aria-describedby={errors.label ? 'addr-label-error' : undefined}
               {...register('label')}
             />
           </FieldWrapper>
@@ -170,7 +173,9 @@ const AddressFormDialog = memo(function AddressFormDialog({
             >
               <Input
                 id="addr-recipient"
+                autoComplete="name"
                 aria-invalid={Boolean(errors.recipientName)}
+                aria-describedby={errors.recipientName ? 'addr-recipient-error' : undefined}
                 {...register('recipientName')}
               />
             </FieldWrapper>
@@ -182,8 +187,11 @@ const AddressFormDialog = memo(function AddressFormDialog({
             >
               <Input
                 id="addr-phone"
+                type="tel"
                 inputMode="tel"
+                autoComplete="tel"
                 aria-invalid={Boolean(errors.phone)}
+                aria-describedby={errors.phone ? 'addr-phone-error' : undefined}
                 {...register('phone')}
               />
             </FieldWrapper>
@@ -193,9 +201,13 @@ const AddressFormDialog = memo(function AddressFormDialog({
             <FieldWrapper
               htmlFor="addr-region"
               label={t('account.addresses.region')}
+              error={errors.region?.message ? t(errors.region.message) : undefined}
             >
               <select
                 id="addr-region"
+                autoComplete="address-level1"
+                aria-invalid={Boolean(errors.region)}
+                aria-describedby={errors.region ? 'addr-region-error' : undefined}
                 {...register('region')}
                 className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink outline-none transition-colors focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/30 sm:h-10 sm:text-small"
               >
@@ -214,7 +226,9 @@ const AddressFormDialog = memo(function AddressFormDialog({
             >
               <Input
                 id="addr-city"
+                autoComplete="address-level2"
                 aria-invalid={Boolean(errors.city)}
+                aria-describedby={errors.city ? 'addr-city-error' : undefined}
                 {...register('city')}
               />
             </FieldWrapper>
@@ -227,12 +241,14 @@ const AddressFormDialog = memo(function AddressFormDialog({
           >
             <Input
               id="addr-street"
+              autoComplete="street-address"
               aria-invalid={Boolean(errors.address)}
+              aria-describedby={errors.address ? 'addr-street-error' : undefined}
               {...register('address')}
             />
           </FieldWrapper>
 
-          <div className="flex items-center gap-3 pt-1">
+          <div className="flex min-h-12 items-center gap-3 rounded-control bg-surface-muted px-3 py-2">
             <Controller
               control={control}
               name="isDefault"
@@ -246,7 +262,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
             />
             <Label
               htmlFor="addr-default"
-              className="text-small font-normal text-ink"
+              className="min-h-11 flex-1 text-small font-normal text-ink"
             >
               {t('account.addresses.isDefault')}
             </Label>
@@ -261,7 +277,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
             >
               {t('common.cancel')}
             </Button>
-            <Button type="submit" loading={isSaving}>
+            <Button type="submit" className="min-h-12" loading={isSaving}>
               <span>{t('account.addresses.save')}</span>
             </Button>
           </DialogFooter>
@@ -353,7 +369,7 @@ export function AddressesPage() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="font-heading text-h2 font-extrabold tracking-tight text-ink outline-none"
+          className="font-heading text-section font-bold text-ink outline-none"
         >
           {t('account.addresses.title')}
         </h1>
@@ -364,13 +380,15 @@ export function AddressesPage() {
       </div>
 
       {addressesQuery.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {Array.from({ length: 2 }).map((_, idx) => (
             <Skeleton key={idx} className="h-44 w-full rounded-card" />
           ))}
         </div>
       ) : addresses.length === 0 ? (
         <EmptyState
+          compact
+          icon={<MapPin className="size-10" aria-hidden="true" strokeWidth={1.75} />}
           title={t('account.addresses.empty')}
           description={t('account.addresses.emptyDesc')}
           action={
@@ -381,19 +399,19 @@ export function AddressesPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {addresses.map((addr) => {
             const regionObj = regions.find((r) => r.id === addr.region);
             return (
               <div
                 key={addr.id}
-                className="flex flex-col justify-between space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5"
+                className={cn('flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-surface p-4 shadow-1 sm:p-5', addr.isDefault ? 'border-emerald-200' : 'border-border-subtle')}
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
-                      <span className="font-heading text-h4 text-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50"><MapPin className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} /></span>
+                      <span className="break-words font-heading text-h4 text-ink">
                         {addr.label}
                       </span>
                     </div>
@@ -404,7 +422,7 @@ export function AddressesPage() {
                     )}
                   </div>
 
-                  <div className="space-y-1 text-small text-ink-muted">
+                  <div className="space-y-2 break-words text-small text-ink-muted">
                     <p className="font-medium text-ink">
                       {addr.recipientName}
                     </p>
@@ -426,31 +444,31 @@ export function AddressesPage() {
                     <Button
                       type="button"
                       variant="secondary"
-                      size="xs"
+                      size="sm"
                       onClick={() => void handleSetDefault(addr.id)}
                       disabled={setDefaultMutation.isPending}
                     >
-                      <Star className="size-3" aria-hidden="true" strokeWidth={1.75} />
+                      <Star className="size-4" aria-hidden="true" strokeWidth={1.75} />
                       <span>{t('account.addresses.setDefault')}</span>
                     </Button>
                   )}
                   <Button
                     type="button"
                     variant="secondary"
-                    size="xs"
+                    size="sm"
                     onClick={() => handleOpenEdit(addr)}
                   >
-                    <Pencil className="size-3" aria-hidden="true" strokeWidth={1.75} />
+                    <Pencil className="size-4" aria-hidden="true" strokeWidth={1.75} />
                     <span>{t('account.addresses.edit')}</span>
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="xs"
+                    size="sm"
                     className="text-status-danger no-underline hover:bg-status-danger/10 hover:text-status-danger"
                     onClick={() => setDeleting(addr)}
                   >
-                    <Trash2 className="size-3" aria-hidden="true" strokeWidth={1.75} />
+                    <Trash2 className="size-4" aria-hidden="true" strokeWidth={1.75} />
                     <span>{t('account.addresses.delete')}</span>
                   </Button>
                 </div>
@@ -476,12 +494,13 @@ export function AddressesPage() {
         open={Boolean(deleting)}
         onOpenChange={(open) => !open && setDeleting(null)}
       >
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="lumex-customer-surface">
+          <DialogHeader className="pr-10">
             <DialogTitle>{t('account.addresses.deleteConfirm')}</DialogTitle>
             <DialogDescription>
               {t('account.addresses.deleteConfirmDesc')}
             </DialogDescription>
+            {deleting && <p className="break-words rounded-control bg-surface-muted p-3 text-small text-ink"><strong>{deleting.label}</strong><br />{deleting.city}, {deleting.address}</p>}
           </DialogHeader>
           <DialogFooter>
             <Button

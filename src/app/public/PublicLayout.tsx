@@ -176,6 +176,7 @@ export function PublicLayout() {
     const title = notif.title[lang] || notif.title.hy;
     const description = notif.body[lang] || notif.body.hy;
     toast.info(title, {
+      id: `notification-${notif.id}`,
       description,
       ...(notif.linkUrl
         ? {

@@ -67,6 +67,7 @@
   --color-lumex-warning-text: var(--lumex-warning-text);
   --color-lumex-error: var(--status-danger);
   --color-lumex-error-text: var(--lumex-error-text);
+  --color-lumex-error-on-dark: var(--lumex-error-on-dark);
   --color-lumex-info: var(--status-info);
   --color-lumex-info-text: var(--lumex-info-text);
 
@@ -158,6 +159,8 @@
   --status-danger: #991B1B;
   --status-danger-soft: #FDECEC;
   --lumex-error-text: #A82828;
+  /* Danger copy on obsidian surfaces only; #991B1B/#A82828 fall below AA there. */
+  --lumex-error-on-dark: #F2A6A6;
   --status-info: #3B82F6;
   --status-info-soft: #EFF6FF;
   --lumex-info-text: #1D4ED8;

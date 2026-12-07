@@ -19,7 +19,7 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `border` | `--border` | `#E4E9E5` | Default 1px card/panel/row borders |
 | `border-strong` | `--border-strong` | `#CBD4CE` | Input borders & interactive hover borders |
 | `emerald-600` | `--emerald-600` | `#1F9D6B` | Primary brand fill & accent |
-| `emerald-700` | `--emerald-700` | `#178358` | Primary hover fill & AA-verified green text on white (`4.81:1`) |
+| `emerald-700` | `--emerald-700` | `#126946` | Primary hover fill (intentionally mirrors `emerald-800`; AA-verified green text on white, `6.7:1`) |
 | `emerald-800` | `--emerald-800` | `#126946` | AA-verified text inside `emerald-50` / `emerald-100` pills (`6.1:1`) |
 | `emerald-900` | `--emerald-900` | `#0C4F35` | Deep green text on `emerald-50` / `emerald-100` tints |
 | `emerald-500` | `--emerald-500` | `#2BB87E` | Soft gradient stop, radial glow & focus ring |
@@ -29,17 +29,18 @@ Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy
 | `emerald-100` | `--emerald-100` | `#CFEDDF` | Active pill highlight & soft progress track |
 | `emerald-50` | `--emerald-50` | `#E8F6EF` | Subtle mint wash for icon circles & active sidebar pill |
 | `ink` | `--ink` | `#0E1512` | Primary copy & headings (`18.5:1` on surface) |
-| `ink-muted` | `--ink-muted` | `#5B6762` | Secondary copy, metadata & labels (`5.8:1` on surface) |
-| `ink-subtle` | `--ink-subtle` | `#8B9690` | Decorative icons, placeholders & dark-surface secondary copy (`6.1:1` on `obsidian-900`) |
+| `ink-muted` | `--ink-muted` | `#4A5651` | Secondary copy, metadata & labels (`7.6:1` on surface) |
+| `ink-subtle` | `--ink-subtle` | `#7A8781` | Decorative icons, placeholders & dark-surface secondary copy (`4.9:1` on `obsidian-900`; only `3.7:1` on white — never for light-surface body copy) |
 | `obsidian-900` | `--obsidian-900` | `#0E1512` | Footer & single dark CTA band only |
 | `status-success` | `--status-success` | `#1F9D6B` | Success indicator |
 | `status-success-soft` | `--status-success-soft` | `#E8F6EF` | Soft success banner / badge surface |
 | `status-warning` | `--status-warning` | `#D98A1B` | Warning indicator |
 | `status-warning-soft` | `--status-warning-soft` | `#FEF5E6` | Soft warning banner / badge surface |
 | `lumex-warning-text` | `--lumex-warning-text` | `#8A530B` | AA-verified warning text on `status-warning-soft` |
-| `status-danger` | `--status-danger` | `#C93636` | Danger / error indicator (`4.91:1` with white) |
+| `status-danger` | `--status-danger` | `#991B1B` | Danger / error indicator (`8.3:1` with white; below AA on dark surfaces — use `lumex-error-on-dark` there) |
 | `status-danger-soft` | `--status-danger-soft` | `#FDECEC` | Soft error banner / badge surface |
 | `lumex-error-text` | `--lumex-error-text` | `#A82828` | AA-verified error text on `status-danger-soft` |
+| `lumex-error-on-dark` | `--lumex-error-on-dark` | `#F2A6A6` | AA-verified error text on `obsidian-900` surfaces (`9.5:1`) |
 | `status-info` | `--status-info` | `#3B82F6` | Info indicator |
 | `status-info-soft` | `--status-info-soft` | `#EFF6FF` | Soft info banner / badge surface |
 | `lumex-info-text` | `--lumex-info-text` | `#1D4ED8` | AA-verified info text on `status-info-soft` |

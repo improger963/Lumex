@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CHART_COLORS } from '../../lib/chartTheme';
+import { CHART_COLORS, CHART_TOOLTIP_STYLE } from '../../lib/chartTheme';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Button } from '../../components/ui/button';
@@ -91,14 +91,14 @@ function DailyChart({ points }: { points: FinanceDailyPoint[] }) {
   }
   return (
     <div className="min-w-0 space-y-3">
-      <div className="h-72 w-full" aria-label={t('finance.chart.title')}>
+      <div className="h-72 w-full" role="img" aria-label={t('finance.chart.title')}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={points} accessibilityLayer margin={{ top: 12, right: 12, bottom: 8, left: 0 }}>
             <CartesianGrid vertical={false} stroke={CHART_COLORS.borderSubtle} strokeDasharray="3 3" />
             <XAxis dataKey="date" tickFormatter={(value: string) => formatShortDate(value, lang)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={32} />
             <YAxis width={66} domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]} tickFormatter={(value: number) => new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'hy-AM', { notation: 'compact' }).format(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
             <ReferenceLine y={0} stroke={CHART_COLORS.inkMuted} />
-            <Tooltip labelFormatter={(value) => formatShortDate(String(value), lang)} formatter={(value) => formatAmd(Number(value))} contentStyle={{ background: CHART_COLORS.surface, borderColor: CHART_COLORS.borderSubtle, borderRadius: 12 }} />
+            <Tooltip labelFormatter={(value) => formatShortDate(String(value), lang)} formatter={(value) => formatAmd(Number(value))} contentStyle={CHART_TOOLTIP_STYLE} />
             <Bar dataKey="revenue" name={t('finance.chart.revenue')} fill={CHART_COLORS.emerald100} maxBarSize={28} isAnimationActive={!reducedMotion} animationDuration={200} />
             <Line dataKey="contribution" name={t('finance.chart.contribution')} stroke={CHART_COLORS.emerald700} strokeWidth={2} dot={points.length === 1} isAnimationActive={!reducedMotion} animationDuration={200} />
           </ComposedChart>

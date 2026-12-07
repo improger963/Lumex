@@ -184,7 +184,7 @@ export function ModerationPage() {
                           <span className="font-semibold text-ink">
                             {rev.userName}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-caption text-lumex-warning-text" aria-label={t('adminWorkspace.rating', { count: rev.rating })}>
+                          <span className="inline-flex items-center gap-1 text-caption text-lumex-warning-text" role="img" aria-label={t('adminWorkspace.rating', { count: rev.rating })}>
                             {Array.from({ length: rev.rating }).map((_, idx) => (
                               <Star
                                 key={idx}

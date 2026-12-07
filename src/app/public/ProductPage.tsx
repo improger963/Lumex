@@ -1122,7 +1122,7 @@ export function ProductPage() {
                         {formatShortDate(rev.createdAt, lang)}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1" aria-label={`${rev.rating}/5`}>
+                    <div className="flex items-center gap-1" role="img" aria-label={`${rev.rating}/5`}>
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Star
                           key={star}

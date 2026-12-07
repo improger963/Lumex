@@ -69,6 +69,7 @@ const config: Config = {
           'warning-text': 'var(--lumex-warning-text)',
           error: 'var(--status-danger)',
           'error-text': 'var(--lumex-error-text)',
+          'error-on-dark': 'var(--lumex-error-on-dark)',
           info: 'var(--status-info)',
           'info-text': 'var(--lumex-info-text)',
         },

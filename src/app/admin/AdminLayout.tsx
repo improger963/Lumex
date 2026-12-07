@@ -283,7 +283,8 @@ export function AdminLayout() {
 
             <LanguageSwitch compact />
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" className="min-h-11 gap-2 px-2" />} aria-label={`${user.name} — ${roleLabel}`}>
+              <DropdownMenuTrigger render={<Button variant="ghost" className="min-h-11 gap-2 px-2" />}>
+                <span className="sr-only md:hidden">{user.name} {roleLabel}</span>
                 <span className="flex size-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><UserRound className="size-5" aria-hidden="true" /></span>
                 <span className="hidden max-w-36 text-left md:block">
                   <span className="block truncate text-caption font-semibold">{user.name}</span>

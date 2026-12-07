@@ -236,7 +236,7 @@ export function OrderConfirmationPage() {
             <PromisedDates
               minDate={order.promisedMinDate}
               maxDate={order.promisedMaxDate}
-              className="text-emerald-800/80"
+              className="text-emerald-800"
             />
           </div>
         )}

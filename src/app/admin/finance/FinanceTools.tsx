@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ErrorState } from '../../../components/common/ErrorState';
-import { CHART_COLORS } from '../../../lib/chartTheme';
+import { CHART_COLORS, CHART_TOOLTIP_STYLE } from '../../../lib/chartTheme';
 import { useLumexReducedMotion } from '../../../lib/motion';
 import { useCategories } from '../../../hooks/useCategories';
 import { useFinanceSimulator } from '../../../features/admin';
@@ -211,13 +211,13 @@ function FreeShippingPanel({ report }: { report: FinanceReport }) {
         </div>
 
         {curve.length > 0 ? (
-          <div className="h-64 w-full" aria-label={t('finance.tools.freeShipping.title')}>
+          <div className="h-64 w-full" role="img" aria-label={t('finance.tools.freeShipping.title')}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={curve} accessibilityLayer margin={{ top: 12, right: 12, bottom: 8, left: 0 }}>
                 <CartesianGrid vertical={false} stroke={CHART_COLORS.borderSubtle} strokeDasharray="3 3" />
                 <XAxis dataKey="threshold" tickFormatter={(value: number) => formatAmd(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={36} />
                 <YAxis width={56} domain={[0, 'auto']} tickFormatter={(value: number) => formatPercent(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
-                <Tooltip labelFormatter={(value) => formatAmd(Number(value))} formatter={(value) => formatPercent(Number(value))} contentStyle={{ background: CHART_COLORS.surface, borderColor: CHART_COLORS.borderSubtle, borderRadius: 12 }} />
+                <Tooltip labelFormatter={(value) => formatAmd(Number(value))} formatter={(value) => formatPercent(Number(value))} contentStyle={CHART_TOOLTIP_STYLE} />
                 <Line dataKey="requiredUpliftPercent" name={t('finance.tools.freeShipping.requiredUplift')} stroke={CHART_COLORS.emerald700} strokeWidth={2} dot={false} isAnimationActive={!reducedMotion} animationDuration={200} />
               </LineChart>
             </ResponsiveContainer>

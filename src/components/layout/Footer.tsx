@@ -149,7 +149,7 @@ export function Footer() {
                 </Button>
               </form>
               {errors.email?.message && (
-                <p className="text-caption text-status-danger">
+                <p className="text-caption text-lumex-error-on-dark">
                   {t(errors.email.message)}
                 </p>
               )}
@@ -172,6 +172,7 @@ export function Footer() {
                 {t('footer.catalogGroup')}
               </span>
               <ChevronDown
+                aria-hidden="true"
                 className={cn(
                   'size-4 text-ink-subtle transition-transform',
                   openSection === 'catalog' && 'rotate-180',
@@ -234,6 +235,7 @@ export function Footer() {
                 {t('footer.infoGroup')}
               </span>
               <ChevronDown
+                aria-hidden="true"
                 className={cn(
                   'size-4 text-ink-subtle transition-transform',
                   openSection === 'info' && 'rotate-180',
@@ -301,6 +303,7 @@ export function Footer() {
                 {t('footer.contactGroup')}
               </span>
               <ChevronDown
+                aria-hidden="true"
                 className={cn(
                   'size-4 text-ink-subtle transition-transform',
                   openSection === 'contact' && 'rotate-180',

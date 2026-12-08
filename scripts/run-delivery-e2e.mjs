@@ -5,14 +5,13 @@ import { resolveExecutablePath } from './lib/resolve-browser.mjs';
 
 /**
  * Delivery-time E2E: the single estimate source has to stay consistent across
- * catalog filters, URL state, product page, cart and the admin editor.
+ * catalog cards, URL state, product page, cart and the admin editor.
  *
  * Runs against a production build (npm run build first) because the smoke
  * checks must cover the shipped bundle, not the dev server.
  */
 const PORT = 4180;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const SPEED_OPTIONS = ['today', 'tomorrow', 'upto3', 'upto7'];
 const PAGE_SIZE = 48;
 
 /** Last page touched, so a failure can dump what the browser was showing. */
@@ -90,25 +89,6 @@ async function waitForResultTotal(page, expected) {
     expected,
     { timeout: 25000, polling: 400 },
   );
-}
-
-async function readSpeedBadge(page, option) {
-  // The desktop aside and the mobile sheet both mount a copy of the group, so the
-  // first match can be the hidden one (innerText of hidden nodes is empty).
-  // textContent works either way; the count is the last number in the row.
-  const row = page.locator(`label:has([data-testid="delivery-filter-${option}"])`).first();
-  const text = await row.evaluate((node) => node.textContent || '');
-  const numbers = text.match(/\d+/g);
-  return numbers ? Number(numbers[numbers.length - 1]) : 0;
-}
-
-async function readSpeedBadges(page) {
-  const counts = {};
-  for (const option of SPEED_OPTIONS) {
-    counts[option] = await readSpeedBadge(page, option);
-  }
-  counts.any = await readSpeedBadge(page, 'any');
-  return counts;
 }
 
 /** Reads a seeded product straight from the same IndexedDB the app uses. */
@@ -361,8 +341,9 @@ async function run() {
     track(page, 'storefront');
 
     // ---------------------------------------------------------------
-    // 1. Catalog delivery filter: nested buckets, counts == results,
-    //    URL round-trip and back/forward safety (hy).
+    // 1. Catalog: delivery is not a filter dimension — the sidebar exposes no
+    //    delivery control, bookmarked delivery links no longer narrow the grid
+    //    and every card still carries its promise chip.
     // ---------------------------------------------------------------
     await page.goto(`${BASE_URL}/catalog?pageSize=${PAGE_SIZE}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
@@ -385,78 +366,60 @@ async function run() {
       assert(!text.includes('delivery.'), `Raw delivery key inside chip: ${text}`);
     }
 
-    const baseline = await readSpeedBadges(page);
+    const deliveryControls = await page
+      .locator('[data-testid^="delivery-filter-"], [data-testid="delivery-region-select"]')
+      .count();
     assert(
-      baseline.any > 0,
-      `Delivery group rendered no products at all: ${JSON.stringify(baseline)}`,
+      deliveryControls === 0,
+      `Delivery must not be a catalog filter (found ${deliveryControls} controls)`,
+    );
+
+    // Old delivery links stay valid: the params are ignored, not fatal.
+    const unfilteredFirstHref = await cardsOf(page)
+      .first()
+      .locator('a[href^="/product/"]')
+      .first()
+      .getAttribute('href');
+    await page.goto(
+      `${BASE_URL}/catalog?pageSize=${PAGE_SIZE}&delivery=today&pickupToday=1&onOrder=1`,
+      { waitUntil: 'domcontentloaded' },
+    );
+    await page.waitForFunction(
+      () => document.querySelectorAll('main article a[href^="/product/"]').length > 0,
+      undefined,
+      { timeout: 90000, polling: 400 },
     );
     assert(
-      baseline.today <= baseline.tomorrow &&
-        baseline.tomorrow <= baseline.upto3 &&
-        baseline.upto3 <= baseline.upto7 &&
-        baseline.upto7 <= baseline.any,
-      `Delivery buckets must be nested, got ${JSON.stringify(baseline)}`,
+      (await cardCount(page)) === totalCards,
+      'A bookmarked delivery filter must not narrow the catalog',
     );
-
-    for (const option of SPEED_OPTIONS) {
-      await page.locator(`[data-testid="delivery-filter-${option}"]`).click();
-      await page.waitForURL(new RegExp(`[?&]delivery=${option}(&|$)`));
-      await waitForResultTotal(page, baseline[option]);
-
-      const count = await cardCount(page);
-      const expected = Math.min(baseline[option], PAGE_SIZE);
-      assert(
-        count === expected,
-        `"${option}" filter shows ${count} cards, expected ${expected} (badge=${baseline[option]})`,
-      );
-      if (count > 0) {
-        const labels = await page
-          .locator('main article [data-testid="delivery-chip"]')
-          .evaluateAll((nodes) => nodes.map((node) => (node.textContent || '').trim()));
-        assert(
-          labels.length === count && labels.every((label) => label.length > 0),
-          `"${option}" results must all carry a chip label`,
-        );
-      }
-      await assertNoRawKeys(page, `catalog delivery=${option}`);
-    }
-
-    // Back/forward safety: the browser history keeps the delivery state.
-    await page.locator('[data-testid="delivery-filter-tomorrow"]').click();
-    await page.waitForURL(/[?&]delivery=tomorrow(&|$)/);
-    await waitForResultTotal(page, baseline.tomorrow);
-    await page.locator('[data-testid="delivery-filter-today"]').click();
-    await page.waitForURL(/[?&]delivery=today(&|$)/);
-    await page.goBack();
-    await page.waitForURL(/[?&]delivery=tomorrow(&|$)/);
-    await waitForResultTotal(page, baseline.tomorrow);
-    // Pick a bucket that actually has stock on the shelf today, so the replay
-    // and product-page phases always have a concrete product to look at.
-    const populatedOption = ['upto7', 'upto3', 'tomorrow', 'today'].find(
-      (option) => baseline[option] > 0,
+    const staleFirstHref = await cardsOf(page)
+      .first()
+      .locator('a[href^="/product/"]')
+      .first()
+      .getAttribute('href');
+    assert(
+      staleFirstHref === unfilteredFirstHref,
+      `Stale delivery params changed the result set (${staleFirstHref} vs ${unfilteredFirstHref})`,
     );
-    assert(Boolean(populatedOption), `No product is deliverable at all: ${JSON.stringify(baseline)}`);
-    await page.locator(`[data-testid="delivery-filter-${populatedOption}"]`).click();
-    await page.waitForURL(new RegExp(`[?&]delivery=${populatedOption}(&|$)`));
-    await waitForResultTotal(page, baseline[populatedOption]);
+    await assertNoRawKeys(page, 'catalog (stale delivery link)');
 
-    const chip = page.locator('[data-testid="delivery-chip-speed"]');
-    await chip.first().waitFor({ state: 'visible' });
-
-    // A new tab with the same URL must reproduce the exact same result set.
+    // URL round-trip: a new tab with the same address renders the same grid.
     const filteredUrl = page.url();
-    const filteredTotal = await readResultTotal(page);
-    const filteredFirstHref = await cardsOf(page).first().locator('a[href^="/product/"]').first().getAttribute('href');
+    const filteredFirstHref = staleFirstHref;
 
     const secondTab = await context.newPage();
     track(secondTab, 'second-tab');
     await secondTab.goto(filteredUrl, { waitUntil: 'domcontentloaded' });
     await secondTab.waitForFunction(
-      () => Boolean(document.querySelector('main p[aria-live="polite"]')),
+      () => document.querySelectorAll('main article a[href^="/product/"]').length > 0,
       undefined,
       { timeout: 90000, polling: 400 },
     );
-    await waitForResultTotal(secondTab, filteredTotal);
+    assert(
+      (await cardCount(secondTab)) === totalCards,
+      'URL replay rendered a different number of cards',
+    );
     const secondHref = await cardsOf(secondTab)
       .first()
       .locator('a[href^="/product/"]')
@@ -468,19 +431,20 @@ async function run() {
     );
     await secondTab.close();
 
-    // Russian must expose the same counts and no raw keys. The footer carries its
+    // Russian must render the same grid and no raw keys. The footer carries its
     // own language switch, so the header (banner) scope is required.
     const headerLangSwitch = page.getByRole('banner').getByRole('group', { name: /Լեզու|Язык/ });
     await headerLangSwitch.getByRole('button', { name: 'РУС' }).click();
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
-    await waitForResultTotal(page, filteredTotal);
-    const ruBadges = await readSpeedBadges(page);
-    for (const key of [...SPEED_OPTIONS, 'any']) {
-      assert(
-        ruBadges[key] === baseline[key],
-        `Russian catalog badge drifted for "${key}" (${ruBadges[key]} vs ${baseline[key]})`,
-      );
-    }
+    await page.waitForFunction(
+      () => document.querySelectorAll('main article a[href^="/product/"]').length > 0,
+      undefined,
+      { timeout: 90000, polling: 400 },
+    );
+    assert(
+      (await cardCount(page)) === totalCards,
+      'The Russian catalog must render the same number of cards',
+    );
     await assertNoRawKeys(page, 'catalog (ru)');
 
     // ---------------------------------------------------------------
@@ -717,7 +681,7 @@ async function run() {
     await preorderTab.close();
 
     // ---------------------------------------------------------------
-    // 6. Mobile: bottom sheet filter carries the delivery group.
+    // 6. Mobile: the bottom sheet filter carries no delivery group.
     // ---------------------------------------------------------------
     const mobileContext = await browser.newContext({
       viewport: { width: 375, height: 812 },
@@ -735,15 +699,17 @@ async function run() {
     );
     await assertNoHorizontalOverflow(mobile, '375x812 /catalog?delivery=tomorrow');
     await mobile.locator('button:has(svg.lucide-sliders-horizontal)').first().click();
-    // The desktop sidebar stays mounted behind the sheet, so scope to the last match.
-    const sheetRadio = mobile.locator('[data-testid="delivery-filter-tomorrow"]').last();
-    await sheetRadio.waitFor({ state: 'visible', timeout: 20000 });
+    await mobile
+      .getByRole('button', { name: 'Առկայություն' })
+      .last()
+      .waitFor({ state: 'visible', timeout: 20000 });
+    const sheetDeliveryControls = await mobile
+      .locator('[data-testid^="delivery-filter-"], [data-testid="delivery-region-select"]')
+      .count();
     assert(
-      (await sheetRadio.getAttribute('aria-checked')) === 'true',
-      'Mobile filter sheet must reflect the URL delivery filter',
+      sheetDeliveryControls === 0,
+      `Mobile filter sheet must not expose delivery filters (found ${sheetDeliveryControls})`,
     );
-    const radioBox = await sheetRadio.boundingBox();
-    assert(Boolean(radioBox), 'Delivery radio must be measurable in the mobile sheet');
     await assertNoHorizontalOverflow(mobile, '375x812 filters sheet');
     await mobile.keyboard.press('Escape');
     await mobileContext.close();

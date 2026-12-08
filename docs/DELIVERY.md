@@ -191,9 +191,12 @@ keys, requires a reason, appends a `kind: 'delivery'` timeline entry, writes an 
 `matchesDeliverySpeed()` therefore lets a faster product satisfy a slower bucket
 ("Up to 3 days" includes today and tomorrow). `Fastest delivery` sorts by `maxDate`, then `minDate`.
 
-The catalog, category and search pages pass `deliveryRegion` (default Yerevan — remembered in
-`localStorage` under `lumex_delivery_region`) into `api.getProducts`, which filters, counts and sorts
-with the same estimator, so the badge count always equals the number of visible cards.
+The catalog, category and search pages no longer filter by delivery: the sidebar exposes category, brand,
+price, availability and spec facets only. `estimateDelivery()` still drives the promise chip on every
+card, the product-page block, cart/checkout and the `Fastest delivery` sort, and `api.getProducts`
+keeps accepting `deliverySpeed` / `deliveryRegion` / `pickupToday` / `freeShipping` / `onOrder` for
+API compatibility — the storefront simply stops sending them, so a bookmarked link that still carries
+them renders the unfiltered grid.
 
 ---
 

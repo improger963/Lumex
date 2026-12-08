@@ -682,3 +682,21 @@ change, and no weakened gate. Two content kinds were added additively (`CONTENT_
 Note: `src/lib/i18n.ts` was rolled back once by an external buffer overwrite during this pass; every edit was
 re-applied and re-verified by grep plus the key-parity test afterwards.
 
+## Catalog filters — delivery dimension removed
+
+- The catalog sidebar no longer filters by delivery. Gone: the delivery-speed radios, «pickup today»,
+  «free shipping», «on order» checkboxes, the region selector and the chips they generated. The URL state
+  (`delivery`, `pickupToday`, `freeShipping`, `onOrder`, `region`), the extra 1000-row pool that fed the
+  facet badges and `activeFilterCount` entries went with them; `useProductFilters` now carries only
+  category / brand / spec / price / availability / discounted.
+- «In stock» survives as its own **availability** group (`catalog.filters.availability`, hy + ru) with a
+  count from the same facet pool, instead of living inside the delivery group under a second label.
+- `api.getProducts` keeps accepting the delivery params and `sort: 'delivery_asc'` for backend
+  compatibility — the storefront simply stops sending them, so old bookmarked links render the full grid.
+  Card promise chips, product-page block, cart/checkout and the «fastest delivery» sort are untouched.
+- Docs and harness updated: `docs/DELIVERY.md` §6, `docs/API_CONTRACT.md` §3.A, `docs/SYNC_MATRIX.md` rows
+  4/15/17/18, and `scripts/run-delivery-e2e.mjs` scenario 1 + the mobile sheet check now assert the absence
+  of the facet and that stale `?delivery=` links do not narrow results.
+- Gates: `npx tsc --noEmit` 0, `node scripts/check-guards.mjs` PASS (23 rules), `i18nKeys.test.ts` 3/3.
+
+

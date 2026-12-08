@@ -548,7 +548,7 @@ describe('delivery labels (hy + ru)', () => {
     ).toBe('Պատվերով՝ 5 օրից');
     expect(
       formatDeliveryLabel(fakeEstimate({ minDays: 0, maxDays: 0, mode: 'pickup' }), hyT, 'hy'),
-    ).toBe('Ինքնաառաքում՝ Այսօր');
+    ).toBe('Ինքնաստացում՝ Այսօր');
     expect(
       formatDeliveryLabel(fakeEstimate({ maxDays: 1, available: false }), ruT, 'ru'),
     ).toBe('Недоступно');

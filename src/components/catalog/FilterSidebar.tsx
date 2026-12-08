@@ -1,15 +1,13 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import type { ProductFiltersState } from '../../hooks/useProductFilters';
-import type { RegionOption } from '../../lib/constants';
 import { cn, getLocalized } from '../../lib/utils';
-import type { Brand, Category, DeliverySpeedFilter, Locale } from '../../services/types';
+import type { Brand, Category, Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { PriceRange } from '../common/PriceRange';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
-import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
 import { Separator } from '../ui/separator';
 
 export type SpecFacetOption = {
@@ -24,29 +22,14 @@ export type SpecFacetGroup = {
   options: SpecFacetOption[];
 };
 
-/** Delivery-speed radios: `any` first so the default is always visible. */
-const DELIVERY_SPEED_OPTIONS: DeliverySpeedFilter[] = [
-  'any',
-  'today',
-  'tomorrow',
-  'upto3',
-  'upto7',
-];
-
-export type DeliveryFilterCounts = {
-  speed?: Partial<Record<DeliverySpeedFilter, number>>;
-  inStock?: number;
-  pickupToday?: number;
-  freeShipping?: number;
-  onOrder?: number;
-};
-
-type FilterSidebarProps = {
+/** Delivery is not a catalog filter: availability is the only stock-side facet. */
+export type FilterSidebarProps = {
   filters: ProductFiltersState;
   categories: Category[];
   brands: Brand[];
   categoryCounts?: Record<string, number>;
   brandCounts?: Record<string, number>;
+  inStockCount?: number;
   specGroups?: SpecFacetGroup[];
   lockedCategorySlug?: string;
   lockedBrandSlug?: string;
@@ -60,13 +43,6 @@ type FilterSidebarProps = {
   activeFilterCount: number;
   priceCeiling?: number;
   showHeader?: boolean;
-  deliveryCounts?: DeliveryFilterCounts;
-  regions?: RegionOption[];
-  onDeliverySpeedChange?: (speed: DeliverySpeedFilter) => void;
-  onPickupTodayChange?: (val: boolean) => void;
-  onFreeShippingChange?: (val: boolean) => void;
-  onOnOrderChange?: (val: boolean) => void;
-  onRegionChange?: (region: string) => void;
 };
 
 function CollapsibleFilterGroup({
@@ -110,6 +86,7 @@ export function FilterSidebar({
   brands,
   categoryCounts,
   brandCounts,
+  inStockCount,
   specGroups = [],
   lockedCategorySlug,
   lockedBrandSlug,
@@ -123,36 +100,16 @@ export function FilterSidebar({
   activeFilterCount,
   priceCeiling,
   showHeader = true,
-  deliveryCounts,
-  regions = [],
-  onDeliverySpeedChange,
-  onPickupTodayChange,
-  onFreeShippingChange,
-  onOnOrderChange,
-  onRegionChange,
 }: FilterSidebarProps) {
   const { t } = useTranslation();
   const idPrefix = useId();
   const [showAllBrands, setShowAllBrands] = useState(false);
-  // React Router commits a navigation inside a transition, so while the grid
-  // re-renders the address bar already shows the new filter but this radio group
-  // still renders the previous one. Clicking the option that the stale render
-  // still shows as selected then emits no change and the navigation is dropped.
-  // Showing the value the customer just pressed closes that window; the committed
-  // URL takes over as soon as it lands.
-  const [pendingDeliverySpeed, setPendingDeliverySpeed] = useState<DeliverySpeedFilter | null>(null);
-  const deliverySpeedValue = pendingDeliverySpeed ?? filters.deliverySpeed;
-  useEffect(() => {
-    if (pendingDeliverySpeed !== null && filters.deliverySpeed === pendingDeliverySpeed) {
-      setPendingDeliverySpeed(null);
-    }
-  }, [filters.deliverySpeed, pendingDeliverySpeed]);
   const collapsedBrands = brands.filter((brand, index) => index < 6 || filters.brands.includes(brand.slug) || brand.slug === lockedBrandSlug);
   const visibleBrands = showAllBrands ? brands : collapsedBrands;
   const lang = useUiStore((s) => s.lang) as Locale;
   const countBadgeClass =
     'shrink-0 text-caption font-medium text-ink-muted tabular-nums';
-  const deliveryRowClass =
+  const filterRowClass =
     'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors hover:bg-surface-muted select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50';
 
   const topCategories = categories.filter((c) => !c.parentId);
@@ -304,147 +261,22 @@ export function FilterSidebar({
 
       <Separator />
 
-      <CollapsibleFilterGroup title={t('delivery.filters.group')}>
-        <div className="space-y-3">
-          <RadioGroup
-            value={deliverySpeedValue}
-            onValueChange={(value) => {
-              setPendingDeliverySpeed(value as DeliverySpeedFilter);
-              onDeliverySpeedChange?.(value as DeliverySpeedFilter);
-            }}
-            aria-label={t('delivery.filters.group')}
-            className="gap-1"
-          >
-            {DELIVERY_SPEED_OPTIONS.map((option) => {
-              const count = deliveryCounts?.speed?.[option];
-              return (
-                <label
-                  key={option}
-                  htmlFor={`${idPrefix}-delivery-speed-${option}`}
-                  className={deliveryRowClass}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <RadioGroupItem
-                      id={`${idPrefix}-delivery-speed-${option}`}
-                      value={option}
-                      data-testid={`delivery-filter-${option}`}
-                    />
-                    <span
-                      className={cn(
-                        'break-words leading-snug',
-                        deliverySpeedValue === option &&
-                          'font-semibold text-emerald-800',
-                      )}
-                    >
-                      {t(`delivery.filters.${option}`)}
-                    </span>
-                  </span>
-                  {typeof count === 'number' && (
-                    <span className={countBadgeClass}>{count}</span>
-                  )}
-                </label>
-              );
-            })}
-          </RadioGroup>
-
-          <div className="space-y-1">
-            <label htmlFor={`${idPrefix}-filter-in-stock`} className={deliveryRowClass}>
-              <span className="flex min-w-0 items-center gap-3">
-                <Checkbox
-                  id={`${idPrefix}-filter-in-stock`}
-                  checked={filters.inStock}
-                  onCheckedChange={(val) => onInStockChange(Boolean(val))}
-                />
-                <span className="min-w-0 break-words">
-                  {t('delivery.filters.inStockOnly')}
-                </span>
-              </span>
-              {typeof deliveryCounts?.inStock === 'number' && (
-                <span className={countBadgeClass}>{deliveryCounts.inStock}</span>
-              )}
-            </label>
-
-            <label htmlFor={`${idPrefix}-filter-pickup-today`} className={deliveryRowClass}>
-              <span className="flex min-w-0 items-center gap-3">
-                <Checkbox
-                  id={`${idPrefix}-filter-pickup-today`}
-                  checked={filters.pickupToday}
-                  onCheckedChange={(val) =>
-                    onPickupTodayChange?.(Boolean(val))
-                  }
-                />
-                <span className="min-w-0 break-words">
-                  {t('delivery.filters.pickupToday')}
-                </span>
-              </span>
-              {typeof deliveryCounts?.pickupToday === 'number' && (
-                <span className={countBadgeClass}>
-                  {deliveryCounts.pickupToday}
-                </span>
-              )}
-            </label>
-
-            <label htmlFor={`${idPrefix}-filter-free-shipping`} className={deliveryRowClass}>
-              <span className="flex min-w-0 items-center gap-3">
-                <Checkbox
-                  id={`${idPrefix}-filter-free-shipping`}
-                  checked={filters.freeShipping}
-                  onCheckedChange={(val) =>
-                    onFreeShippingChange?.(Boolean(val))
-                  }
-                />
-                <span className="min-w-0 break-words">
-                  {t('delivery.filters.freeShipping')}
-                </span>
-              </span>
-              {typeof deliveryCounts?.freeShipping === 'number' && (
-                <span className={countBadgeClass}>
-                  {deliveryCounts.freeShipping}
-                </span>
-              )}
-            </label>
-
-            <label htmlFor={`${idPrefix}-filter-on-order`} className={deliveryRowClass}>
-              <span className="flex min-w-0 items-center gap-3">
-                <Checkbox
-                  id={`${idPrefix}-filter-on-order`}
-                  checked={filters.onOrder}
-                  onCheckedChange={(val) => onOnOrderChange?.(Boolean(val))}
-                />
-                <span className="break-words">{t('delivery.filters.onOrder')}</span>
-              </span>
-              {typeof deliveryCounts?.onOrder === 'number' && (
-                <span className={countBadgeClass}>
-                  {deliveryCounts.onOrder}
-                </span>
-              )}
-            </label>
-          </div>
-
-          {regions.length > 0 && onRegionChange && (
-            <div className="flex flex-col gap-2 px-2 pt-2">
-              <label
-                htmlFor={`${idPrefix}-filter-delivery-region`}
-                className="text-caption font-medium text-ink-muted"
-              >
-                {t('delivery.filters.regionLabel')}
-              </label>
-              <select
-                id={`${idPrefix}-filter-delivery-region`}
-                value={filters.region}
-                onChange={(event) => onRegionChange(event.target.value)}
-                data-testid="delivery-region-select"
-                className="h-11 w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-              >
-                {regions.map((region) => (
-                  <option key={region.id} value={region.id}>
-                    {getLocalized(region.name, lang)}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <CollapsibleFilterGroup title={t('catalog.filters.availability')}>
+        <label htmlFor={`${idPrefix}-filter-in-stock`} className={filterRowClass}>
+          <span className="flex min-w-0 items-center gap-3">
+            <Checkbox
+              id={`${idPrefix}-filter-in-stock`}
+              checked={filters.inStock}
+              onCheckedChange={(val) => onInStockChange(Boolean(val))}
+            />
+            <span className="min-w-0 break-words">
+              {t('catalog.filters.inStockOnly')}
+            </span>
+          </span>
+          {typeof inStockCount === 'number' && (
+            <span className={countBadgeClass}>{inStockCount}</span>
           )}
-        </div>
+        </label>
       </CollapsibleFilterGroup>
 
       {specGroups.length > 0 && onToggleSpecKey && (

@@ -118,7 +118,7 @@ export function QuickOrderModal({
         },
         shipping: {
           region: 'yerevan',
-          city: lang === 'ru' ? 'Ереван' : 'Երևան',
+          city: t('purchase.defaultCity'),
           address: t('checkout.delivery.pickupAddress'),
           method: 'pickup',
         },
@@ -270,7 +270,7 @@ export function QuickOrderModal({
                 <Input
                   id="quick-comment"
                   {...register('comment')}
-                  placeholder="..."
+                  placeholder={t('quickOrder.commentPlaceholder')}
                 />
               </div>
 

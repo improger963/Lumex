@@ -78,14 +78,14 @@ export function buildContactContextMessage(
     if (locale === 'ru') {
       return `Здравствуйте, ${storeName}! Вопрос по товару «${context.productName}» (SKU: ${context.sku})${pageUrl ? `\n${pageUrl}` : ''}`;
     }
-    return `Բարև ձեզ, ${storeName}։ Հարց ունեմ «${context.productName}» (SKU: ${context.sku}) ապրանքի վերաբերյալ${pageUrl ? `\n${pageUrl}` : ''}`;
+    return `Բարև Ձեզ, ${storeName}։ Հարց ունեմ «${context.productName}» (SKU: ${context.sku}) ապրանքի վերաբերյալ${pageUrl ? `\n${pageUrl}` : ''}`;
   }
 
   if (context.type === 'order') {
     if (locale === 'ru') {
       return `Здравствуйте, ${storeName}! Вопрос по заказу ${context.orderId}.`;
     }
-    return `Բարև ձեզ, ${storeName}։ Հարց ունեմ ${context.orderId} պատվերի վերաբերյալ։`;
+    return `Բարև Ձեզ, ${storeName}։ Հարց ունեմ ${context.orderId} պատվերի վերաբերյալ։`;
   }
 
   const configuredGreeting = settings?.communication?.defaultGreeting?.[locale]?.trim();
@@ -95,7 +95,7 @@ export function buildContactContextMessage(
 
   return locale === 'ru'
     ? `Здравствуйте, ${storeName}! Хотел(а) бы проконсультироваться.`
-    : `Բարև ձեզ, ${storeName}։ Կցանկանայի խորհրդակցել։`;
+    : `Բարև Ձեզ, ${storeName}։ Կցանկանայի խորհրդակցել։`;
 }
 
 export function buildTelegramUrl(username: string, text: string): string {

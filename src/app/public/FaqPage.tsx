@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { Fragment, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, HelpCircle } from 'lucide-react';
@@ -16,6 +16,8 @@ import type { RichText as RichTextAst } from '../../services/types';
 type FaqEntry = {
   q: string;
   a: string;
+  /** Optional topic heading rendered above the first question of a group. */
+  topic?: string;
   /** CMS answers keep their structured AST so formatting survives. */
   nodes?: RichTextAst;
 };
@@ -100,36 +102,43 @@ export function FaqPage() {
         {items.map((item, idx) => {
           const isOpen = openIndex === idx;
           return (
-            <Card key={item.q} className={cn('overflow-hidden', isOpen && 'border-emerald-200')}>
-              <h2>
-                <button
-                  type="button"
-                  id={`${accordionId}-trigger-${idx}`}
-                  aria-controls={`${accordionId}-panel-${idx}`}
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenIndex(isOpen ? null : idx)}
-                  className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
+            <Fragment key={item.q}>
+              {item.topic ? (
+                <h2 className="pt-2 text-small font-semibold uppercase tracking-wide text-ink-muted">
+                  {item.topic}
+                </h2>
+              ) : null}
+              <Card className={cn('overflow-hidden', isOpen && 'border-emerald-200')}>
+                <h2>
+                  <button
+                    type="button"
+                    id={`${accordionId}-trigger-${idx}`}
+                    aria-controls={`${accordionId}-panel-${idx}`}
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenIndex(isOpen ? null : idx)}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
+                  >
+                    <span className="flex min-w-0 items-center gap-3 font-heading text-body font-semibold text-ink">
+                      <HelpCircle className="size-5 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+                      <span className="min-w-0 break-words">{item.q}</span>
+                    </span>
+                    <ChevronDown
+                      className={cn('size-5 shrink-0 text-ink-muted transition-transform duration-200 motion-reduce:transition-none', isOpen && 'rotate-180')}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </h2>
+                <div
+                  id={`${accordionId}-panel-${idx}`}
+                  role="region"
+                  aria-labelledby={`${accordionId}-trigger-${idx}`}
+                  hidden={!isOpen}
+                  className="border-t border-border-subtle bg-surface-muted/45 px-4 py-5 text-body leading-relaxed text-ink-muted [overflow-wrap:anywhere] sm:px-6"
                 >
-                  <span className="flex min-w-0 items-center gap-3 font-heading text-body font-semibold text-ink">
-                    <HelpCircle className="size-5 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
-                    <span className="min-w-0 break-words">{item.q}</span>
-                  </span>
-                  <ChevronDown
-                    className={cn('size-5 shrink-0 text-ink-muted transition-transform duration-200 motion-reduce:transition-none', isOpen && 'rotate-180')}
-                    aria-hidden="true"
-                  />
-                </button>
-              </h2>
-              <div
-                id={`${accordionId}-panel-${idx}`}
-                role="region"
-                aria-labelledby={`${accordionId}-trigger-${idx}`}
-                hidden={!isOpen}
-                className="border-t border-border-subtle bg-surface-muted/45 px-4 py-5 text-body leading-relaxed text-ink-muted [overflow-wrap:anywhere] sm:px-6"
-              >
-                {item.nodes && item.nodes.length > 0 ? <RichText nodes={item.nodes} lang={lang} /> : item.a}
-              </div>
-            </Card>
+                  {item.nodes && item.nodes.length > 0 ? <RichText nodes={item.nodes} lang={lang} /> : item.a}
+                </div>
+              </Card>
+            </Fragment>
           );
         })}
       </div>

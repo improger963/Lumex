@@ -629,3 +629,56 @@ change, and no weakened gate. Two content kinds were added additively (`CONTENT_
   tiles still share a picture. Each category needs its own `1200×900` (`4:3`) image uploaded through the
   media library to satisfy "category-specific photography".
 
+## Content transformation — source review pass
+
+- Re-audited the customer-facing copy against the Armenian/Russian content brief. The bulk of the
+  workstream is already in place and consistent: retail terminology in `src/lib/i18n.ts` (nav,
+  product-page labels, availability statuses, cart/checkout, account/support, error & success toasts),
+  homepage blocks and the six bilingual campaign defaults in `src/services/contentSeed.ts`, professional
+  product naming and structured descriptions in `src/services/seed.ts`, category names/introductions in
+  `src/services/catalogSeedData.mjs`, the About page, and the §14 delivery/payment/returns/warranty copy
+  in `src/lib/legalContent.ts`. The versioned, idempotent, non-destructive content migration (untouched
+  legacy defaults refreshed, admin-edited content preserved, never resets IndexedDB) is wired into both
+  `seed.ts` and `contentSeed.ts`.
+- Only change made this pass: `nav.searchPlaceholder` broadened from "tool / инструмент" to the generic
+  "product / ապրանք · товар" (hy + ru) so the header search reflects the full assortment, not just tools.
+- FAQ (§15) expanded from 6 to 10 bilingual Q&A in `trust.faqItems` — added availability check, discount-code
+  application, order tracking, and change/cancel — each answer grounded only in existing functionality
+  (StockBadge + back-in-stock email, coupon field in cart/checkout, `/track-order`, pre-processing cancel).
+- Newsletter copy (§16): `trust.newsletterDesc` reworded (hy + ru) to drop the unsupported send-cadence
+  promise ("once a month / не чаще раза в месяц"), which the demo does not enforce (§01: no unsupported claims).
+- Verified already-correct and left untouched: §03 terminology, §04 homepage headings
+  (`Գնումներ ըստ բաժինների / Մեր ընտրանին / Ընտրեք ըստ բրենդի / Ձեզ կարող է հետաքրքրել / Վերջերս դիտած ապրանքներ`),
+  §05 six campaign defaults, §09 availability statuses, §10 empty-search copy, §11 empty-cart, §12 chat copy,
+  §13 About, §14 `legalContent.ts`, §17 error toasts.
+- Left untouched: `nav.deliveryNote` (a Yerevan 1–2 day / free-over-50 000 ֏ claim that matches the default
+  config) was **not** removed despite no literal `t()` reference — i18n keys reach `t()` through
+  runtime-composed and data-driven paths a static scan cannot see. No admin-authored or historical content
+  was overwritten; no keys, routes, prices or specs changed.
+- Gates run this pass: `npx vitest run src/lib/__tests__/i18nKeys.test.ts` → 3 passed (hy↔ru parity holds with
+  the +4 FAQ rows); `node scripts/check-guards.mjs` → PASS, 23 rules clean.
+
+## Content rewrite — second pass (Phases A–D)
+
+- Phase A (storefront identity): homepage hero / banner / categories / featured / "why" blocks, the About
+  article, all 20 category introductions and the four live campaign defaults rewritten in hy + ru. Four
+  additional campaign concepts (renovation, plumbing, kitchen, bathroom) stay unpublished drafts (`enabled: false`, empty artwork) because no
+  matching assortment or photography exists yet.
+- Phase B (catalog): product titles stay derived from brand + model + spec; every generated description now
+  adds a per-category "selection advice" paragraph plus a warranty / country sentence built from the specs
+  already stored on the product — no invented data. 20 `CATEGORY_SELECTION_ADVICE` entries feed 300
+  products across 20 categories.
+- Migration: `CURRENT_SEED_VERSION` 13 → 14. Product copy is rewritten only when the stored description is
+  byte-identical to the frozen legacy builder (`buildLegacySeedProductDescription`), so admin-edited text,
+  prices, stock, images and variant labels survive; the old boilerplate branch is retained.
+- Phase C (support, interface, SEO): FAQ 10 → 27 bilingual items in 5 topic groups, rendered with optional
+  group headings in `FaqPage` (flat CMS articles keep rendering unchanged); hero, search, catalog, category,
+  brand, product, wishlist, compare, newsletter and empty-state copy rewritten; SEO descriptions kept inside
+  the 155-character meta limit enforced by `seo.ts`; hreflang / OG / JSON-LD plumbing untouched.
+- Phase D (parity + coverage): 2 609 leaf keys per locale with identical key sets, 5 arrays / 49 array items
+  per locale, 71 604 hy vs 67 746 ru characters of UI copy. `i18nKeys.test.ts` 3/3, `npx tsc --noEmit` 0,
+  `check-guards` PASS (23 rules).
+
+Note: `src/lib/i18n.ts` was rolled back once by an external buffer overwrite during this pass; every edit was
+re-applied and re-verified by grep plus the key-parity test afterwards.
+

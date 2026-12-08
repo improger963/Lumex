@@ -714,6 +714,94 @@ const CATEGORY_COPY_SPECS: Record<string, CategoryCopySpec> = {
   },
 };
 
+/**
+ * Per-category buying guidance appended to every seeded product description.
+ * It explains which verified characteristics a customer should compare before
+ * purchase, so cards are not filled with repeated generic marketing lines.
+ */
+const CATEGORY_SELECTION_ADVICE: Record<string, LocalizedString> = {
+  'cat-1': {
+    hy: 'Համեմատեք հզորությունը, պատրոնի տեսակը և պտույտների քանակը՝ նյութին համապատասխան։',
+    ru: 'Сравнивайте мощность, тип патрона и число оборотов — в зависимости от материала.',
+  },
+  'cat-2': {
+    hy: 'Ուշադրություն դարձրեք հարվածի էներգիային, պատրոնի տեսակին և աշխատանքային ծանրաբեռնվածությանը։',
+    ru: 'Обращайте внимание на энергию удара, тип патрона и рабочий режим.',
+  },
+  'cat-3': {
+    hy: 'Ընտրեք սկավառակի տրամագիծը և հզորությունը՝ ըստ կտրվող նյութի, և ստուգեք պաշտպանիչ պատյանը։',
+    ru: 'Выбирайте диаметр диска и мощность под материал и проверяйте наличие защитного кожуха.',
+  },
+  'cat-4': {
+    hy: 'Համեմատեք ոլորող մոմենտը, լարումը և մարտկոցի տարողությունը՝ աշխատանքի ծավալին համապատասխան։',
+    ru: 'Сравнивайте крутящий момент, напряжение и ёмкость аккумулятора под объём работ.',
+  },
+  'cat-5': {
+    hy: 'Ստուգեք կտրման խորությունը, սկավառակի տրամագիծը և լրացուցիչ ուղղորդիչի հնարավորությունը։',
+    ru: 'Проверяйте глубину пропила, диаметр диска и возможность подключения направляющей.',
+  },
+  'cat-6': {
+    hy: 'Համեմատեք կտրման խորությունը, ռեժիմները և շեղբի փոխման հարմարավետությունը։',
+    ru: 'Сравнивайте глубину реза, режимы работы и удобство замены пилки.',
+  },
+  'cat-7': {
+    hy: 'Ստուգեք ճշգրտությունը, պրոյեկցիայի ծածկույթը և աշխատանքային հեռավորությունը ձեր օբյեկտի համար։',
+    ru: 'Проверяйте точность, развёртку луча и рабочую дальность для вашего объекта.',
+  },
+  'cat-8': {
+    hy: 'Համադրեք լրակազմը ձեր խնդիրների հետ և ստուգեք բռնակների ու աշխատանքային մասերի որակը։',
+    ru: 'Сопоставьте состав набора с вашими задачами и проверьте качество рукояток и рабочих частей.',
+  },
+  'cat-9': {
+    hy: 'Ստուգեք աշխատանքային մասի չափը և մեկուսացման առկայությունը էլեկտրական աշխատանքների համար։',
+    ru: 'Проверяйте размер рабочей части и наличие изоляции для электрических работ.',
+  },
+  'cat-10': {
+    hy: 'Համեմատեք եռակցման հոսանքը, ծանրաբեռնվածության ռեժիմը և սնուցման պահանջները։',
+    ru: 'Сравнивайте сварочный ток, режим нагрузки и требования к электропитанию.',
+  },
+  'cat-11': {
+    hy: 'Ստուգեք ռեսիվերի տարողությունը, արտադրողականությունը և աղմուկի մակարդակը գործիքների հետ աշխատելու համար։',
+    ru: 'Проверяйте объём ресивера, производительность и уровень шума для работы с инструментом.',
+  },
+  'cat-12': {
+    hy: 'Համեմատեք ճնշումը, ջրի ծախսը և համակարգի լարերի երկարությունը՝ ըստ մաքրման պահանջների։',
+    ru: 'Сравнивайте давление, расход воды и длину подключения под ваши задачи очистки.',
+  },
+  'cat-13': {
+    hy: 'Ստուգեք տատանումների ամպլիտուդը, հղկաթղթի չափը և սարքի քաշը երկար աշխատանքի համար։',
+    ru: 'Проверяйте амплитуду колебаний, размер шлифбумаги и вес устройства для долгой работы.',
+  },
+  'cat-14': {
+    hy: 'Համեմատեք պտույտների քանակը, կտրման խորությունը և ֆրեզների հավաքածուի համապատասխանությունը։',
+    ru: 'Сравнивайте число оборотов, глубину обработки и соответствие набора фрез вашим пазам.',
+  },
+  'cat-15': {
+    hy: 'Նախ հաշվարկեք միացվող սարքերի ընդհանուր հզորությունը, ապա ընտրեք հզորությունը, բաքը և անվտանգային համակարգերը։',
+    ru: 'Сначала рассчитайте суммарную мощность устройств, затем выбирайте мощность, бак и системы безопасности.',
+  },
+  'cat-16': {
+    hy: 'Ստուգեք աշխատանքային բարձրությունը, թույլատրելի ծանրաբեռնվածությունը և հենման կայունությունը։',
+    ru: 'Проверяйте рабочую высоту, допустимую нагрузку и устойчивость опор.',
+  },
+  'cat-17': {
+    hy: 'Համեմատեք պաշտպանության դասը, չափը և հարմարավետությունը ձեր աշխատանքի ռիսկերին համապատասխան։',
+    ru: 'Сравнивайте класс защиты, размер и удобство — в соответствии с рисками вашей работы.',
+  },
+  'cat-18': {
+    hy: 'Ստուգեք չափերը, ներքին բաժանումները և փակման մեխանիզմը՝ ձեր գործիքակազմին համապատասխան։',
+    ru: 'Проверяйте размеры, внутренние отделения и замки — под ваш набор инструмента.',
+  },
+  'cat-19': {
+    hy: 'Համեմատեք սնուցման տեսակը, կտրման լայնությունը և աշխատանքային ժամանակը տարածքի չափին համապատասխան։',
+    ru: 'Сравнивайте тип питания, ширину кошения и время работы под размер участка.',
+  },
+  'cat-20': {
+    hy: 'Ստուգեք նյութը, տրամագիծը և համատեղելիությունը ձեր գործիքի պատրոնի հետ։',
+    ru: 'Проверяйте материал, диаметр и совместимость с патроном вашего инструмента.',
+  },
+};
+
 function buildSeedProductName(
   categoryId: string,
   brandName: string,
@@ -731,14 +819,25 @@ function buildSeedProductName(
   return { hy: nameHy.trim(), ru: nameRu.trim() };
 }
 
-function buildSeedProductDescription(params: {
+type SeedProductDescriptionParams = {
   categoryId: string;
   brandName: string;
   modelCode: string;
   powerW: string;
   weightKg: string;
   hasVariants: boolean;
-}): LocalizedString {
+  warrantyYears?: string;
+  country?: LocalizedString;
+};
+
+/**
+ * Output of the previous product-copy template. Kept byte-for-byte identical so
+ * the non-destructive upgrade can recognise persisted records that still hold
+ * the untouched generated text before replacing it.
+ */
+function buildLegacySeedProductDescription(
+  params: SeedProductDescriptionParams,
+): LocalizedString {
   const tpl = CATEGORY_TOOL_TEMPLATES[params.categoryId];
   const spec = CATEGORY_COPY_SPECS[params.categoryId] ?? CATEGORY_COPY_SPECS['cat-1'];
   const fullHyTitle = `${tpl?.typeHy ?? tpl?.hy ?? ''} ${params.brandName} ${params.modelCode}${tpl?.specHy ? ` (${tpl.specHy})` : ''}`.trim();
@@ -776,6 +875,78 @@ function buildSeedProductDescription(params: {
     hy: hySections.join('\n\n'),
     ru: ruSections.join('\n\n'),
   };
+}
+
+function pluralizeRuYears(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'год';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'года';
+  return 'лет';
+}
+
+/**
+ * Current product-copy template: the previous description plus verified buying
+ * guidance for the category and the warranty facts already stored on the card.
+ */
+function buildSeedProductDescription(
+  params: SeedProductDescriptionParams,
+): LocalizedString {
+  const base = buildLegacySeedProductDescription(params);
+  const hySections = [base.hy];
+  const ruSections = [base.ru];
+
+  const advice = CATEGORY_SELECTION_ADVICE[params.categoryId];
+  if (advice) {
+    hySections.push(`Ընտրության խորհուրդ\n${advice.hy}`);
+    ruSections.push(`Совет по выбору\n${advice.ru}`);
+  }
+
+  const warrantyYears = params.warrantyYears?.trim() ?? '';
+  const countryHy = params.country?.hy?.trim() ?? '';
+  const countryRu = params.country?.ru?.trim() ?? '';
+  if (warrantyYears) {
+    const yearsCount = Number.parseInt(warrantyYears, 10);
+    const yearsRu = Number.isFinite(yearsCount)
+      ? pluralizeRuYears(yearsCount)
+      : 'лет';
+    hySections.push(
+      `Երաշխիք\nԱրտադրողի երաշխիք՝ ${warrantyYears} տարի${
+        countryHy ? `։ Արտադրող երկիր՝ ${countryHy}` : ''
+      }։`,
+    );
+    ruSections.push(
+      `Гарантия\nГарантия производителя: ${warrantyYears} ${yearsRu}${
+        countryRu ? `. Страна бренда: ${countryRu}` : ''
+      }.`,
+    );
+  }
+
+  return {
+    hy: hySections.join('\n\n'),
+    ru: ruSections.join('\n\n'),
+  };
+}
+
+/**
+ * Restores the model code of a seeded product from its generated title, so the
+ * upgrade can rebuild the previous default description for comparison.
+ */
+function extractSeedModelCode(
+  categoryId: string,
+  brandName: string,
+  productNameHy: string,
+): string {
+  const tpl = CATEGORY_TOOL_TEMPLATES[categoryId];
+  const typeHy = tpl?.typeHy ?? tpl?.hy ?? '';
+  const prefix = `${typeHy} ${brandName} `.trim();
+  if (!typeHy || !productNameHy.startsWith(prefix)) return '';
+  let rest = productNameHy.slice(prefix.length).trim();
+  const suffix = tpl?.specHy ? `, ${tpl.specHy}` : '';
+  if (suffix && rest.endsWith(suffix)) {
+    rest = rest.slice(0, rest.length - suffix.length).trim();
+  }
+  return rest;
 }
 
 function buildSeedProducts(nowMs: number): Product[] {
@@ -926,6 +1097,8 @@ function buildSeedProducts(nowMs: number): Product[] {
       powerW: String(powerW),
       weightKg,
       hasVariants: Boolean(variants),
+      warrantyYears: String(warrantyYears),
+      country,
     });
 
     products.push({
@@ -1314,7 +1487,7 @@ function buildSeedReviews(
   return reviews;
 }
 
-const CURRENT_SEED_VERSION = 13;
+const CURRENT_SEED_VERSION = 14;
 
 let seedingPromise: Promise<void> | null = null;
 
@@ -1464,62 +1637,121 @@ export async function ensureSeeded(): Promise<void> {
         const needsDelivery =
           product.availabilityType === undefined || sku !== product.sku;
 
-        // Refresh copy only if product still holds the untouched legacy seed boilerplate
+        // Refresh copy only while the record still holds untouched generated text:
+        // either the legacy boilerplate or an exact match of the previous default.
         let copyPatch:
           | {
-              name: LocalizedString;
+              name?: LocalizedString;
               description: LocalizedString;
               variants?: ProductVariant[];
             }
           | undefined;
-        if (product.description?.hy?.includes(LEGACY_BOILERPLATE_HY)) {
-          const brand = brandById.get(product.brandId);
-          const modelMatch = /\(([A-Z0-9-]+)\)/.exec(product.description.hy);
-          const modelCode = modelMatch?.[1] ?? '';
+        const brand = brandById.get(product.brandId);
+        const template = CATEGORY_TOOL_TEMPLATES[product.categoryId];
+        if (brand && template) {
           const powerSpec = product.specs?.find(
             (s) => s.key?.hy === 'Հզորություն',
           );
           const weightSpec = product.specs?.find((s) => s.key?.hy === 'Քաշ');
+          const warrantySpec = product.specs?.find(
+            (s) => s.key?.hy === 'Երաշխիք',
+          );
+          const countrySpec = product.specs?.find(
+            (s) => s.key?.hy === 'Արտադրող երկիր',
+          );
           const powerW = powerSpec?.value?.hy?.replace(/[^\d]/g, '') || '850';
           const weightKg =
             weightSpec?.value?.hy?.replace(/[^\d.]/g, '') || '2.4';
-
-          if (brand && modelCode && CATEGORY_TOOL_TEMPLATES[product.categoryId]) {
-            const refreshedName = buildSeedProductName(
-              product.categoryId,
-              brand.name,
-              modelCode,
-            );
-            const refreshedDesc = buildSeedProductDescription({
-              categoryId: product.categoryId,
-              brandName: brand.name,
-              modelCode,
-              powerW,
-              weightKg,
-              hasVariants: Boolean(product.variants && product.variants.length > 0),
-            });
-            const refreshedVariants = product.variants?.map((v) =>
-              v.id === 'std' && v.label?.hy === 'Ստանդարտ կոմպլեկտ'
+          const warrantyYears =
+            warrantySpec?.value?.hy?.replace(/[^\d]/g, '') ?? '';
+          const country = countrySpec?.value;
+          const hasVariants = Boolean(
+            product.variants && product.variants.length > 0,
+          );
+          const descriptionHy = product.description?.hy ?? '';
+          const refreshedVariants = product.variants?.map((v) =>
+            v.id === 'std' && v.label?.hy === 'Ստանդարտ կոմպլեկտ'
+              ? {
+                  ...v,
+                  label: { hy: 'Ստանդարտ լրակազմ', ru: 'Базовая комплектация' },
+                }
+              : v.id === 'pro' &&
+                  v.label?.hy === 'Պրոֆեսիոնալ կոմպլեկտ + պատյան'
                 ? {
                     ...v,
-                    label: { hy: 'Ստանդարտ լրակազմ', ru: 'Базовая комплектация' },
+                    label: {
+                      hy: 'Ընդլայնված լրակազմ + պատյան',
+                      ru: 'Расширенная комплектация + кейс',
+                    },
                   }
-                : v.id === 'pro' &&
-                    v.label?.hy === 'Պրոֆեսիոնալ կոմպլեկտ + պատյան'
-                  ? {
-                      ...v,
-                      label: {
-                        hy: 'Ընդլայնված լրակազմ + պատյան',
-                        ru: 'Расширенная комплектация + кейс',
-                      },
-                    }
-                  : v,
+                : v,
+          );
+
+          if (descriptionHy.includes(LEGACY_BOILERPLATE_HY)) {
+            const modelMatch = /\(([A-Z0-9-]+)\)/.exec(descriptionHy);
+            const modelCode = modelMatch?.[1] ?? '';
+            if (modelCode) {
+              copyPatch = {
+                name: buildSeedProductName(
+                  product.categoryId,
+                  brand.name,
+                  modelCode,
+                ),
+                description: buildSeedProductDescription({
+                  categoryId: product.categoryId,
+                  brandName: brand.name,
+                  modelCode,
+                  powerW,
+                  weightKg,
+                  hasVariants,
+                  warrantyYears,
+                  country,
+                }),
+                ...(refreshedVariants ? { variants: refreshedVariants } : {}),
+              };
+            }
+          } else if (descriptionHy) {
+            const modelCode = extractSeedModelCode(
+              product.categoryId,
+              brand.name,
+              product.name?.hy ?? '',
             );
-            copyPatch = {
-              name: refreshedName,
-              description: refreshedDesc,
-              ...(refreshedVariants ? { variants: refreshedVariants } : {}),
-            };
+            if (modelCode) {
+              const previousDefault = buildLegacySeedProductDescription({
+                categoryId: product.categoryId,
+                brandName: brand.name,
+                modelCode,
+                powerW,
+                weightKg,
+                hasVariants,
+              });
+              const isUntouchedDefault =
+                product.description?.hy === previousDefault.hy &&
+                product.description?.ru === previousDefault.ru;
+              if (isUntouchedDefault) {
+                const upgraded = buildSeedProductDescription({
+                  categoryId: product.categoryId,
+                  brandName: brand.name,
+                  modelCode,
+                  powerW,
+                  weightKg,
+                  hasVariants,
+                  warrantyYears,
+                  country,
+                });
+                if (
+                  upgraded.hy !== product.description?.hy ||
+                  upgraded.ru !== product.description?.ru
+                ) {
+                  copyPatch = {
+                    description: upgraded,
+                    ...(refreshedVariants
+                      ? { variants: refreshedVariants }
+                      : {}),
+                  };
+                }
+              }
+            }
           }
         }
 

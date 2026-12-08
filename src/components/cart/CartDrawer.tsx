@@ -6,12 +6,15 @@ import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useCartStore, type CartItem } from '../../store/cartStore';
 import { useUiStore } from '../../store/uiStore';
 import {
   computeFreeShippingProgress,
   computeIncludedVat,
+  resolveProductPricing,
 } from '../../lib/pricing';
+import type { WholesaleTierInput } from '../../lib/pricing';
 import { formatAmd, getLocalized } from '../../lib/utils';
 import type {
   CartValidationLineIssue,
@@ -36,6 +39,7 @@ type CartRowProps = {
   item: CartItem;
   product?: PublicProduct;
   issues: CartValidationLineIssue[];
+  tier?: WholesaleTierInput;
   lang: Locale;
   onSetQty: (productId: string, qty: number, variantId?: string) => void;
   onRemove: (productId: string, variantId?: string) => void;
@@ -50,6 +54,7 @@ const CartRow = memo(function CartRow({
   item,
   product,
   issues,
+  tier,
   lang,
   onSetQty,
   onRemove,
@@ -84,7 +89,10 @@ const CartRow = memo(function CartRow({
   const variant = item.variantId
     ? product.variants?.find((v) => v.id === item.variantId)
     : undefined;
-  const unitPrice = Math.max(10, product.price + (variant?.priceDelta ?? 0));
+  const unitPrice = Math.max(
+    10,
+    resolveProductPricing(product, Date.now(), [], tier ? { ...tier, qty: item.qty } : undefined).price + (variant?.priceDelta ?? 0),
+  );
   const availableStock = variant?.stock ?? product.stock;
   const maxStock = Math.max(1, availableStock);
   const lineTotal = unitPrice * item.qty;
@@ -256,6 +264,7 @@ export function CartDrawer() {
   const productsQuery = useProductsByIds(cartProductIds);
   const validationQuery = useCartValidation(items, cartOpen);
   const { data: settings } = useStoreSettings();
+  const wholesaleTier = useWholesaleTier();
 
   const allProducts = productsQuery.data ?? [];
   const productsById: Record<string, PublicProduct> = {};
@@ -287,9 +296,19 @@ export function CartDrawer() {
     const variant = item.variantId
       ? p.variants?.find((v) => v.id === item.variantId)
       : undefined;
-    const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
+    const unitPrice = Math.max(
+      10,
+      resolveProductPricing(p, Date.now(), [], wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price + (variant?.priceDelta ?? 0),
+    );
     return sum + unitPrice * item.qty;
   }, 0);
+  const anyWholesaleLine = validItems.some((item) => {
+    const p = productsById[item.productId];
+    return (
+      p &&
+      resolveProductPricing(p, Date.now(), [], wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).wholesaleApplied != null
+    );
+  });
 
   const { coupon, discount } = useCartCouponSync({
     subtotal,
@@ -302,6 +321,13 @@ export function CartDrawer() {
     subtotal,
     settings?.freeShippingThreshold ?? 50000,
   );
+  // Run D: wholesale minimum-order notice for tagged customers.
+  const wholesaleMinOrder = settings?.wholesaleMinOrderValue;
+  const belowWholesaleMin =
+    Boolean(wholesaleTier?.group) &&
+    typeof wholesaleMinOrder === 'number' &&
+    wholesaleMinOrder > 0 &&
+    subtotal < wholesaleMinOrder;
 
   const handleCheckout = () => {
     setCartOpen(false);
@@ -404,6 +430,7 @@ export function CartDrawer() {
                     item={item}
                     product={productsById[item.productId]}
                     issues={rowIssues}
+                    tier={wholesaleTier}
                     lang={lang}
                     onSetQty={setQty}
                     onRemove={remove}
@@ -429,6 +456,21 @@ export function CartDrawer() {
                   <Money amount={subtotal} />
                 </span>
               </div>
+              {anyWholesaleLine && (
+                <p className="text-caption text-emerald-800">
+                  {t('cart.wholesaleNote')}
+                </p>
+              )}
+              {belowWholesaleMin && (
+                <p
+                  data-testid="cart-wholesale-min-order"
+                  className="text-caption font-semibold text-amber-800"
+                >
+                  {t('cart.wholesaleMinOrder', {
+                    remaining: formatAmd(wholesaleMinOrder! - subtotal),
+                  })}
+                </p>
+              )}
               {coupon && discount > 0 && (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-small text-emerald-800">
                     <span>
@@ -465,7 +507,7 @@ export function CartDrawer() {
               <Button
                 type="button"
                 size="lg"
-                disabled={productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues}
+                disabled={productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues || belowWholesaleMin}
                 onClick={handleCheckout}
                 className="h-auto min-h-12 w-full whitespace-normal py-3 [&_svg]:size-6"
               >

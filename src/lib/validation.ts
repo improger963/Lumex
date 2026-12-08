@@ -61,6 +61,7 @@ export const productFormSchema = z
       .regex(/^[a-z0-9-]+$/, { message: 'validation.slugFormat' }),
     name: localizedStringSchema,
     description: localizedStringSchema,
+    barcode: z.string().trim().max(64).optional(),
     cost: z
       .number({ message: 'admin.products.pricing.costRequired' })
       .positive({ message: 'admin.products.pricing.costRequired' }),
@@ -68,6 +69,16 @@ export const productFormSchema = z
       .number({ message: 'admin.products.pricing.invalidMarkup' })
       .min(0, { message: 'admin.products.pricing.invalidMarkup' })
       .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
+    wholesalePrice: z
+      .number({ message: 'admin.products.pricing.invalidWholesalePrice' })
+      .int({ message: 'admin.products.pricing.invalidWholesalePrice' })
+      .min(0, { message: 'admin.products.pricing.invalidWholesalePrice' })
+      .optional(),
+    vipPrice: z
+      .number({ message: 'admin.products.pricing.invalidWholesalePrice' })
+      .int({ message: 'admin.products.pricing.invalidWholesalePrice' })
+      .min(0, { message: 'admin.products.pricing.invalidWholesalePrice' })
+      .optional(),
     originalPrice: z
       .number({ message: 'validation.pricePositive' })
       .positive({ message: 'validation.pricePositive' }),
@@ -109,6 +120,8 @@ export const productFormSchema = z
       )
       .optional(),
     sku: z.string().trim().min(2, { message: 'validation.required' }),
+    supplierId: z.string().max(150).optional(),
+    supplierProductCode: z.string().trim().max(100).optional(),
     active: z.boolean(),
     availabilityType: z
       .enum(['in_stock', 'on_order', 'out_of_stock', 'discontinued'])
@@ -311,6 +324,40 @@ export const settingsFormSchema = z.object({
     .number({ message: 'admin.products.pricing.invalidMarkup' })
     .min(0, { message: 'admin.products.pricing.invalidMarkup' })
     .max(500, { message: 'admin.products.pricing.invalidMarkup' }),
+  wholesaleDiscountPercent: z
+    .number({ message: 'admin.settings.pricing.invalidTier' })
+    .int({ message: 'admin.settings.pricing.invalidTier' })
+    .min(0, { message: 'admin.settings.pricing.invalidTier' })
+    .max(100, { message: 'admin.settings.pricing.invalidTier' })
+    .optional(),
+  vipDiscountPercent: z
+    .number({ message: 'admin.settings.pricing.invalidTier' })
+    .int({ message: 'admin.settings.pricing.invalidTier' })
+    .min(0, { message: 'admin.settings.pricing.invalidTier' })
+    .max(100, { message: 'admin.settings.pricing.invalidTier' })
+    .optional(),
+  wholesaleMinOrderValue: z
+    .number({ message: 'admin.settings.pricing.invalidMinOrder' })
+    .int({ message: 'admin.settings.pricing.invalidMinOrder' })
+    .min(0, { message: 'admin.settings.pricing.invalidMinOrder' })
+    .optional(),
+  volumeTiers: z
+    .array(
+      z.object({
+        minQty: z
+          .number({ message: 'admin.settings.pricing.invalidVolumeTier' })
+          .int({ message: 'admin.settings.pricing.invalidVolumeTier' })
+          .min(2, { message: 'admin.settings.pricing.invalidVolumeTier' })
+          .max(1000000, { message: 'admin.settings.pricing.invalidVolumeTier' }),
+        percent: z
+          .number({ message: 'admin.settings.pricing.invalidVolumeTier' })
+          .int({ message: 'admin.settings.pricing.invalidVolumeTier' })
+          .min(1, { message: 'admin.settings.pricing.invalidVolumeTier' })
+          .max(100, { message: 'admin.settings.pricing.invalidVolumeTier' }),
+      }),
+    )
+    .max(5, { message: 'admin.settings.pricing.invalidVolumeTier' })
+    .optional(),
   delivery: z
     .object({
       cutoffTime: z
@@ -576,10 +623,12 @@ export const deleteAccountSchema = z.object({
 });
 
 export const stockAdjustmentSchema = z.object({
-  delta: z.number().int().refine((v) => v !== 0, { message: 'validation.required' }),
-  reason: z.enum(['restock', 'damage', 'correction']),
-  note: z.string().trim().max(300).optional(),
-});
+  delta: z.number().int().min(-1_000_000).max(1_000_000).refine((v) => v !== 0, { message: 'validation.required' }),
+  reason: z.enum(['restock', 'deduction', 'damage', 'correction']),
+  note: z.string().trim().min(3, { message: 'retail.fieldError' }).max(300),
+  variantId: z.string().optional(),
+}).refine((value) => value.reason === 'correction' || (value.reason === 'restock' ? value.delta > 0 : value.delta < 0),
+  { message: 'retail.errors.INVALID_STOCK', path: ['delta'] });
 
 export const chatVisitorStartSchema = z.object({
   name: z.string().trim().min(2, { message: 'validation.required' }),

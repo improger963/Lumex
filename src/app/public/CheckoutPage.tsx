@@ -20,6 +20,7 @@ import {
   useDeliveryTranslate,
 } from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { api } from '../../services/apiClient';
 import {
   DEFAULT_SHIPPING_METHODS,
@@ -31,6 +32,7 @@ import {
 import {
   calculateShippingCost,
   computeIncludedVat,
+  resolveProductPricing,
 } from '../../lib/pricing';
 import {
   cartHasSplitShipments,
@@ -126,6 +128,7 @@ export function CheckoutPage() {
   const addressesQuery = useMyAddresses();
   const savedAddresses = addressesQuery.data ?? [];
   const { data: settings } = useStoreSettings();
+  const wholesaleTier = useWholesaleTier();
   const regions =
     settings?.regions && settings.regions.length > 0 ? settings.regions : REGIONS;
 
@@ -275,15 +278,37 @@ export function CheckoutPage() {
     }
   }, [watchedValues]);
 
-  const subtotal = validItems.reduce((sum, item) => {
-    const p = productsById[item.productId];
-    if (!p) return sum;
-    const variant = item.variantId
-      ? p.variants?.find((v) => v.id === item.variantId)
-      : undefined;
-    const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
-    return sum + unitPrice * item.qty;
-  }, 0);
+  const { subtotal, wholesaleSavings } = validItems.reduce(
+    (acc, item) => {
+      const p = productsById[item.productId];
+      if (!p) return acc;
+      const variant = item.variantId
+        ? p.variants?.find((v) => v.id === item.variantId)
+        : undefined;
+      const delta = variant?.priceDelta ?? 0;
+      // p.price is already base-resolved server-side; re-running with the tier
+      // applies the wholesale multiplier once (idempotent on the base) before the
+      // variant delta — matching the authoritative createOrder path.
+      const baseUnit = Math.max(10, p.price + delta);
+      const tieredUnit = Math.max(
+        10,
+        resolveProductPricing(p, Date.now(), [], wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price + delta,
+      );
+      return {
+        subtotal: acc.subtotal + tieredUnit * item.qty,
+        wholesaleSavings: acc.wholesaleSavings + (baseUnit - tieredUnit) * item.qty,
+      };
+    },
+    { subtotal: 0, wholesaleSavings: 0 },
+  );
+
+  // Run D: wholesale minimum-order gate for tagged customers.
+  const wholesaleMinOrder = settings?.wholesaleMinOrderValue;
+  const belowWholesaleMin =
+    Boolean(wholesaleTier?.group) &&
+    typeof wholesaleMinOrder === 'number' &&
+    wholesaleMinOrder > 0 &&
+    subtotal < wholesaleMinOrder;
 
   const selectedRegionId = watchedValues.shipping?.region || 'yerevan';
   const selectedMethod = watchedValues.shipping?.method || defaultShippingMethod;
@@ -599,6 +624,10 @@ export function CheckoutPage() {
         if (err.code === 'OUT_OF_STOCK') {
           setServerError(t('checkout.errors.outOfStock'));
           toast.error(t('checkout.errors.outOfStock'));
+        } else if (err.code === 'WHOLESALE_MIN_ORDER') {
+          const msg = t('checkout.errors.wholesaleMinOrder');
+          setServerError(msg);
+          toast.error(msg);
         } else if (err.code === 'EMAIL_EXISTS') {
           const msg = t('auth.register.errors.emailTaken');
           setServerError(msg);
@@ -660,7 +689,11 @@ export function CheckoutPage() {
           const variant = item.variantId
             ? p.variants?.find((v) => v.id === item.variantId)
             : undefined;
-          const unitPrice = Math.max(10, p.price + (variant?.priceDelta ?? 0));
+          const unitPrice = Math.max(
+            10,
+            resolveProductPricing(p, Date.now(), [], wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price +
+              (variant?.priceDelta ?? 0),
+          );
           return (
             <div
               key={`${item.productId}::${item.variantId ?? ''}`}
@@ -723,6 +756,29 @@ export function CheckoutPage() {
               - <Money amount={discount} />
             </span>
           </div>
+        )}
+
+        {wholesaleTier?.group && wholesaleSavings > 0 && (
+          <div
+            data-testid="checkout-wholesale-discount"
+            className="flex items-center justify-between text-ink-muted"
+          >
+            <span>{t('checkout.summary.wholesale', { percent: wholesaleTier.group === 'vip' ? (settings?.vipDiscountPercent ?? 0) : (settings?.wholesaleDiscountPercent ?? 0) })}</span>
+            <span className="font-semibold text-emerald-800">
+              - <Money amount={wholesaleSavings} />
+            </span>
+          </div>
+        )}
+
+        {belowWholesaleMin && (
+          <p
+            data-testid="checkout-wholesale-min-order"
+            className="text-caption font-semibold text-amber-800"
+          >
+            {t('checkout.summary.wholesaleMinOrder', {
+              remaining: formatAmd((wholesaleMinOrder ?? 0) - subtotal),
+            })}
+          </p>
         )}
 
         <div className="flex items-center justify-between text-ink-muted">
@@ -1528,7 +1584,8 @@ export function CheckoutPage() {
                   completedSteps.length < 3 ||
                   productsQuery.isFetching || productsQuery.isError ||
                   validItems.length === 0 ||
-                  hasBlockingIssues
+                  hasBlockingIssues ||
+                  belowWholesaleMin
                 }
                 className="h-auto min-h-12 w-full whitespace-normal py-3 text-small font-semibold [&_svg]:size-6"
               >
@@ -1577,7 +1634,8 @@ export function CheckoutPage() {
               disabled={
                 productsQuery.isFetching || productsQuery.isError ||
                 validItems.length === 0 ||
-                hasBlockingIssues
+                hasBlockingIssues ||
+                belowWholesaleMin
               }
               onClick={() => void handleSubmit(onSubmit, onInvalid)()}
               className="h-auto min-h-12 min-w-0 whitespace-normal py-3"

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Transition, Variants } from 'motion/react';
+import type { Variants } from 'motion/react';
 
 export function useLumexReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -34,45 +34,6 @@ export const MOTION_DURATION = {
 
 export const LUMEX_EASE = [0.22, 1, 0.36, 1] as const;
 
-export function getTransition(
-  duration: number,
-  prefersReduced = false,
-): Transition {
-  if (prefersReduced) {
-    return { duration: 0 };
-  }
-  return {
-    duration,
-    ease: LUMEX_EASE,
-  };
-}
-
-export const fadeIn: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
-  },
-};
-
-export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
-  },
-};
-
-export const fadeUpSmall: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: MOTION_DURATION.hover, ease: LUMEX_EASE },
-  },
-};
-
 export const staggerContainer: Variants = {
   hidden: {},
   visible: {
@@ -101,57 +62,11 @@ export const scaleIn: Variants = {
   },
 };
 
-export const imageReveal: Variants = {
-  hidden: { opacity: 0, scale: 1.02 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: { duration: MOTION_DURATION.image, ease: LUMEX_EASE },
-  },
-};
-
-export const slideInRight: Variants = {
-  hidden: { opacity: 0, x: 24 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
-  },
-};
-
-export const slideInBottom: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
-  },
-};
-
 export const pageTransition: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
     transition: { duration: MOTION_DURATION.page, ease: LUMEX_EASE },
-  },
-};
-
-export const hoverLift = {
-  y: -2,
-  transition: { duration: MOTION_DURATION.hover, ease: LUMEX_EASE },
-};
-
-export const pressEffect = {
-  scale: 0.98,
-  transition: { duration: MOTION_DURATION.instant },
-};
-
-export const accordionVariant: Variants = {
-  hidden: { height: 0, opacity: 0 },
-  visible: {
-    height: 'auto',
-    opacity: 1,
-    transition: { duration: MOTION_DURATION.hover, ease: LUMEX_EASE },
   },
 };
 

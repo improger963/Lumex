@@ -10,7 +10,10 @@ import {
   roundTo10,
 } from '../lib/pricing';
 import type { PageContent } from './types';
+import { assertProductPublishable } from './productOperations';
+import { resolveStudioImageSrc } from '../lib/studioImages';
 import { sanitizePlainText } from '../lib/notifications';
+import { identifier, text, validate } from './operationCore';
 import {
   dateKeyToUtcMs,
   estimateCartDelivery,
@@ -28,7 +31,9 @@ import {
 import { scoreProductRelevance } from '../lib/search';
 import {
   computeOrderFinanceSnapshot,
+  evaluatePriceWarning,
   normalizeFinanceSettings,
+  resolveFinancePeriod,
   resolveFinanceSettings,
 } from '../lib/finance';
 import { isRecordEffective } from '../lib/contentRules';
@@ -37,12 +42,19 @@ import { passwordSchema } from '../lib/validation';
 import { useAuthStore } from '../store/authStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
 import { ensureContentSeeded } from './contentSeed';
+import { pricingGroupFromRecord } from './mockApiCustomers';
 import { getDb } from './db';
 import {
   emitOrderOutboxAndNotification,
   enqueueOutboxNotifications,
   processBackInStockRestock,
 } from './mockApiCommunication';
+import {
+  applyOutstandingRestock,
+  cancelOrderInTx,
+  readOutstandingRestock,
+  stockLineKey,
+} from './orderTransactions';
 import {
   assertExpectedVersion,
   buildStockMovementEntry,
@@ -82,6 +94,7 @@ import {
   type Coupon,
   type CouponPayload,
   type CreateOrderPayload,
+  type CustomerRecord,
   type DiscountStatus,
   type DeliveryEstimate,
   type GetProductsParams,
@@ -106,32 +119,23 @@ import {
   type UserRole,
 } from './types';
 
-function stockLineKey(productId: string, variantId?: string): string {
-  return `${productId}::${variantId ?? ''}`;
+function stockLineKeyLocal(productId: string, variantId?: string): string {
+  return stockLineKey(productId, variantId);
 }
+void stockLineKeyLocal;
 
 /**
- * Units that actually left stock when the order was placed. A backordered line
- * never deducted its full quantity, so cancelling a return/refund path that
- * credited the ordered quantity back invented stock out of nothing. The ledger
- * is the source of truth, clamped to the ordered quantity.
+ * Preserved for existing call sites; the shared helper now subtracts prior
+ * cancel/restore entries and reserved return units so no path double-credits.
  */
 async function readOrderStockDeductions(order: Order): Promise<Map<string, number>> {
   const db = await getDb();
-  const movements = await db.getAll('stockMovements');
-  const deducted = new Map<string, number>();
-  for (const movement of movements) {
-    if (movement.refOrderId !== order.id || movement.reason !== 'order') continue;
-    const key = stockLineKey(movement.productId, movement.variantId);
-    deducted.set(key, (deducted.get(key) ?? 0) + Math.abs(movement.delta));
-  }
-  const clamped = new Map<string, number>();
-  for (const item of order.items) {
-    const key = stockLineKey(item.productId, item.variantId);
-    clamped.set(key, Math.min(deducted.get(key) ?? 0, item.qty));
-  }
-  return clamped;
+  const tx = db.transaction(['orders', 'products', 'stockMovements', 'returns'], 'readonly');
+  const outstanding = await readOutstandingRestock(tx as never, order);
+  await tx.done;
+  return outstanding;
 }
+void readOrderStockDeductions;
 
 function filterAndSortProducts(
   all: Product[],
@@ -196,7 +200,8 @@ function filterAndSortProducts(
   const relevanceById = new Map<string, number>();
 
   const filtered = resolvedAll.filter((p) => {
-    if (activeOnly && !p.active) return false;
+    if (activeOnly && (!p.active || p.archivedAt)) return false;
+    if (params.archived !== undefined && Boolean(p.archivedAt) !== params.archived) return false;
     if (status === 'active' && !p.active) return false;
     if (status === 'inactive' && p.active) return false;
     if (categoryId && p.categoryId !== categoryId) return false;
@@ -264,8 +269,9 @@ function filterAndSortProducts(
         brandName: brandsById?.get(p.brandId)?.name,
         categoryName: categoriesById?.get(p.categoryId)?.name,
       });
-      if (!matchesInternalCode && score <= 0) return false;
-      relevanceById.set(p.id, matchesInternalCode ? 150 : score);
+      const matchesBarcode = Boolean(p.barcode?.toLowerCase().includes(query));
+      if (!matchesInternalCode && !matchesBarcode && score <= 0) return false;
+      relevanceById.set(p.id, matchesInternalCode || matchesBarcode ? 150 : score);
     }
     return true;
   });
@@ -636,13 +642,34 @@ export async function createOrder(
     db.getAll('promoRules'),
   ]);
   const tx = db.transaction(
-    ['orders', 'products', 'coupons', 'meta', 'stockMovements'],
+    ['orders', 'products', 'coupons', 'meta', 'stockMovements', 'customers'],
     'readwrite',
   );
   const productsStore = tx.objectStore('products');
   const metaStore = tx.objectStore('meta');
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
+
+  // Run C: resolve the purchasing customer's wholesale tier up front so every
+  // line is priced with it and the finance snapshot records what was applied.
+  // A guest (no userId) or an untagged account yields `tier` undefined.
+  const pricingUserId = payload.userId || useAuthStore.getState().user?.id;
+  let wholesaleGroup: 'wholesale' | 'vip' | undefined;
+  if (pricingUserId) {
+    const customerRecord = (await tx
+      .objectStore('customers')
+      .index('by-user')
+      .get(pricingUserId)) as CustomerRecord | undefined;
+    wholesaleGroup = pricingGroupFromRecord(customerRecord);
+  }
+  const wholesaleTier = wholesaleGroup
+    ? {
+        group: wholesaleGroup,
+        wholesalePercent: settings.wholesaleDiscountPercent,
+        vipPercent: settings.vipDiscountPercent,
+        volumeTiers: settings.volumeTiers,
+      }
+    : undefined;
 
   if (cleanIdempotencyKey) {
     try {
@@ -669,6 +696,8 @@ export async function createOrder(
     variantId?: string;
   }[] = [];
   const resolvedItems: OrderItem[] = [];
+  // Run D: which pricing path(s) actually fired across the lines, for the snapshot hint.
+  const wholesaleModes = new Set<'percent' | 'volume' | 'override'>();
 
   for (const line of aggregatedByKey.values()) {
     let working = workingProducts.get(line.productId);
@@ -760,7 +789,11 @@ export async function createOrder(
       originalProducts.get(line.productId)!,
       nowMs,
       promoRules,
+      wholesaleTier ? { ...wholesaleTier, qty: line.qty } : undefined,
     );
+    if (resolvedProduct.wholesaleApplied?.mode) {
+      wholesaleModes.add(resolvedProduct.wholesaleApplied.mode);
+    }
     const unitPrice = Math.max(
       10,
       resolvedProduct.price + (variant?.priceDelta ?? 0),
@@ -789,6 +822,24 @@ export async function createOrder(
     (sum, item) => sum + item.price * item.qty,
     0,
   );
+
+  // Run D: wholesale minimum-order value gate for tagged customers only.
+  if (wholesaleGroup) {
+    const minOrder = settings.wholesaleMinOrderValue;
+    if (
+      typeof minOrder === 'number' &&
+      Number.isInteger(minOrder) &&
+      minOrder > 0 &&
+      subtotal < minOrder
+    ) {
+      throw new ApiError(
+        400,
+        'WHOLESALE_MIN_ORDER',
+        `Wholesale orders require a minimum subtotal of ${minOrder}`,
+        { min: minOrder, subtotal },
+      );
+    }
+  }
 
   const { cost: shippingCost } = calculateShippingCost({
     method: payload.shipping.method,
@@ -841,6 +892,32 @@ export async function createOrder(
   const vatRate = settings.vatRate ?? 20;
   const vatAmount = computeIncludedVat(total, vatRate);
   const financeSettings = resolveFinanceSettings(settings);
+  const appliedWholesalePercent =
+    wholesaleGroup === 'wholesale'
+      ? settings.wholesaleDiscountPercent
+      : wholesaleGroup === 'vip'
+        ? settings.vipDiscountPercent
+        : undefined;
+  const wholesaleMode: 'percent' | 'volume' | 'override' | 'mixed' | undefined =
+    wholesaleModes.size === 0
+      ? undefined
+      : wholesaleModes.size === 1
+        ? Array.from(wholesaleModes)[0]
+        : 'mixed';
+  const wholesaleApplied =
+    wholesaleGroup && wholesaleMode
+      ? {
+          group: wholesaleGroup,
+          percent:
+            typeof appliedWholesalePercent === 'number' &&
+            Number.isInteger(appliedWholesalePercent) &&
+            appliedWholesalePercent >= 1 &&
+            appliedWholesalePercent <= 100
+              ? appliedWholesalePercent
+              : 0,
+          mode: wholesaleMode,
+        }
+      : undefined;
   const financeSnapshot = computeOrderFinanceSnapshot({
     items: resolvedItems,
     total,
@@ -849,6 +926,7 @@ export async function createOrder(
     vatAmount,
     finance: financeSettings,
     nowMs,
+    wholesale: wholesaleApplied,
   });
 
   const [existingOrderKeys, nextOrderMeta] = await Promise.all([
@@ -1362,86 +1440,19 @@ export async function cancelMyOrder(id: string): Promise<Order> {
   }
 
   const nowIso = new Date().toISOString();
-  const updatedOrder: Order = {
-    ...order,
-    status: 'cancelled',
-    paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
-    statusHistory: [
-      ...(order.statusHistory ?? []),
-      {
-        status: 'cancelled',
-        changedAt: nowIso,
-        changedBy: user.name,
-        changedByRole: 'customer',
-      },
-    ],
-    version: nextVersion(order.version),
-  };
-
-  const deductedByLine = await readOrderStockDeductions(order);
-  const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
-  await tx.objectStore('orders').put(updatedOrder);
-  const productCache = new Map<string, { prev: Product; current: Product }>();
-  for (const item of order.items) {
-    const restoreQty = deductedByLine.get(stockLineKey(item.productId, item.variantId)) ?? 0;
-    // Backordered units never left stock, so they are never credited back.
-    if (restoreQty <= 0) continue;
-    let entry = productCache.get(item.productId);
-    if (!entry) {
-      const fetched = await tx.objectStore('products').get(item.productId);
-      if (fetched) {
-        entry = {
-          prev: fetched,
-          current: {
-            ...fetched,
-            variants: fetched.variants?.map((v) => ({ ...v })),
-            version: nextVersion(fetched.version),
-          },
-        };
-        productCache.set(item.productId, entry);
-      }
-    }
-    if (entry) {
-      const prod = entry.current;
-      const variant = item.variantId
-        ? prod.variants?.find((v) => v.id === item.variantId)
-        : undefined;
-      let prevStock = prod.stock;
-      let nextStock = prod.stock + restoreQty;
-      prod.stock = nextStock;
-      if (variant && typeof variant.stock === 'number') {
-        prevStock = variant.stock;
-        variant.stock += restoreQty;
-        nextStock = variant.stock;
-      }
-      await tx.objectStore('stockMovements').put(
-        buildStockMovementEntry({
-          product: entry.prev,
-          delta: restoreQty,
-          previousStock: prevStock,
-          nextStock,
-          reason: 'cancel_restore',
-          refOrderId: order.id,
-          actorId: user.id,
-          actorName: user.name,
-          variantId: item.variantId,
-          createdAt: nowIso,
-        }),
-      );
-    }
-  }
-  const restoredProducts: { prev: Product; next: Product }[] = [];
-  for (const { prev, current } of productCache.values()) {
-    await tx.objectStore('products').put(current);
-    restoredProducts.push({ prev, next: current });
-  }
+  const tx = db.transaction(['orders', 'products', 'stockMovements', 'returns'], 'readwrite');
+  const { updated: updatedOrder, products: restored } = await cancelOrderInTx({
+    tx: tx as never,
+    order,
+    actor: user,
+    actorRole: 'customer',
+    reason: 'Customer self-cancellation',
+    nowIso,
+  });
   await tx.done;
 
   await emitOrderOutboxAndNotification(db, updatedOrder, 'order_cancelled');
-  if (updatedOrder.paymentStatus === 'refunded' && order.paymentStatus === 'paid') {
-    await emitOrderOutboxAndNotification(db, updatedOrder, 'payment_refunded');
-  }
-  for (const { prev, next } of restoredProducts) {
+  for (const { prev, next } of restored.values()) {
     await processBackInStockRestock(db, next, prev.stock, next.stock);
   }
 
@@ -1703,8 +1714,19 @@ export async function adminGetProducts(
   ]);
   const nowMs = Date.now();
   const canSeeCost = canViewCostPrice(user.role);
+  if (params.health === 'profitWarnings' && !canSeeCost) throw new ApiError(403, 'FORBIDDEN', 'Cost access required');
+  const incoming = params.incomingOnly ? new Set((await db.getAll('purchases'))
+    .filter((purchase) => ['ordered', 'partially_received'].includes(purchase.status))
+    .flatMap((purchase) => purchase.lines.filter((line) => line.received < line.quantity).map((line) => line.productId))) : null;
+  const healthyFilter = all.filter((p) => {
+    if (incoming && !incoming.has(p.id)) return false;
+    if (params.health === 'missingPhotos') return !p.images.some((src) => resolveStudioImageSrc(src.trim()));
+    if (params.health === 'missingPrices') return !Number.isFinite(p.price) || p.price <= 0;
+    if (params.health === 'profitWarnings') return evaluatePriceWarning({ price: resolveProductPricing(p, nowMs, promoRules).price, cost: p.cost, finance: resolveFinanceSettings(settings) }).level !== 'ok';
+    return true;
+  });
   const filtered = filterAndSortProducts(
-    all,
+    healthyFilter,
     {
       ...params,
       activeOnly: params.activeOnly ?? false,
@@ -1935,13 +1957,18 @@ export async function adminCreateProduct(
   delete restPayload.marginPercent;
   delete restPayload.discountStatus;
   delete restPayload.discountPercent;
+  if ('supplierId' in restPayload) restPayload.supplierId = validate(identifier.optional(), restPayload.supplierId);
+  if ('supplierProductCode' in restPayload) restPayload.supplierProductCode = validate(text(100).optional(), restPayload.supplierProductCode);
 
-  const tx = db.transaction(['products', 'meta'], 'readwrite');
+  const tx = db.transaction(['products', 'meta', 'suppliers'], 'readwrite');
   const productStore = tx.objectStore('products');
   const metaStore = tx.objectStore('meta');
 
   let product: Product;
   try {
+    if (restPayload.supplierId && !(await tx.objectStore('suppliers').get(restPayload.supplierId))?.active) {
+      throw new ApiError(400, 'INVALID_SUPPLIER', 'Select an active supplier');
+    }
     const existingSlug = await productStore.index('by-slug').get(cleanSlug);
     if (existingSlug) {
       throw new ApiError(409, 'SLUG_TAKEN', 'Product slug already exists');
@@ -1986,6 +2013,7 @@ export async function adminCreateProduct(
       createdAt: new Date().toISOString(),
     };
 
+    assertProductPublishable(product);
     await productStore.put(product);
     await metaStore.put({
       key: 'nextInternalCode',
@@ -1997,6 +2025,7 @@ export async function adminCreateProduct(
     } catch {
       // ignore if already aborted
     }
+    await tx.done.catch(() => undefined);
     throw err;
   }
 
@@ -2023,9 +2052,8 @@ export async function adminUpdateProduct(
   if (!existing) {
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
-  assertExpectedVersion(existing, payload.expectedVersion);
-
   const canSeeCost = canViewCostPrice(user.role);
+  assertExpectedVersion(toAdminProduct(existing, Date.now(), [], canSeeCost), payload.expectedVersion);
   const nextCost =
     canSeeCost && payload.cost !== undefined ? payload.cost : existing.cost;
   const nextMarkupPercent =
@@ -2141,6 +2169,8 @@ export async function adminUpdateProduct(
   delete restPayload.marginPercent;
   delete restPayload.discountStatus;
   delete restPayload.discountPercent;
+  if ('supplierId' in restPayload) restPayload.supplierId = validate(identifier.optional(), restPayload.supplierId);
+  if ('supplierProductCode' in restPayload) restPayload.supplierProductCode = validate(text(100).optional(), restPayload.supplierProductCode);
 
   const updated: Product = {
     ...existing,
@@ -2166,11 +2196,33 @@ export async function adminUpdateProduct(
     delete updated.discount;
   }
 
-  if (updated.stock !== existing.stock) {
-    const tx = db.transaction(['products', 'stockMovements'], 'readwrite');
-    await tx.objectStore('products').put(updated);
-    await tx.objectStore('stockMovements').put(
-      buildStockMovementEntry({
+  if (existing.archivedAt) updated.active = false;
+  assertProductPublishable(updated);
+  const tx = db.transaction(['products', 'stockMovements', 'auditLogs', 'suppliers', 'purchases'], 'readwrite');
+  try {
+    if (updated.supplierId && updated.supplierId !== existing.supplierId && !(await tx.objectStore('suppliers').get(updated.supplierId))?.active) {
+      throw new ApiError(400, 'INVALID_SUPPLIER', 'Select an active supplier');
+    }
+    const purchases = await tx.objectStore('purchases').getAll();
+    if (purchases.some((purchase) => purchase.lines.some((line) => line.productId === id && line.variantId &&
+      !updated.variants?.some((variant) => variant.id === line.variantId && typeof variant.stock === 'number')))) {
+      throw new ApiError(409, 'PRODUCT_RETAIL_HISTORY', 'Keep variants referenced by purchase history');
+    }
+    const products = tx.objectStore('products');
+    const current = await products.get(id);
+    if (!current) throw new ApiError(404, 'NOT_FOUND', 'Product not found');
+    // Recheck within the write lock, including explicit overwrite attempts.
+    assertExpectedVersion(toAdminProduct(current, Date.now(), [], canViewCostPrice(user.role)), existing.version ?? 1);
+    const allProducts = await products.getAll();
+    if (allProducts.some((product) => product.id !== id && product.slug === nextSlug)) {
+      throw new ApiError(409, 'SLUG_TAKEN', 'Product slug already exists');
+    }
+    if (allProducts.some((product) => product.id !== id && product.sku.trim().toLowerCase() === nextSku.toLowerCase())) {
+      throw new ApiError(409, 'SKU_TAKEN', 'Product SKU already exists');
+    }
+    await products.put(updated);
+    if (updated.stock !== existing.stock) {
+      await tx.objectStore('stockMovements').put(buildStockMovementEntry({
         product: existing,
         delta: updated.stock - existing.stock,
         previousStock: existing.stock,
@@ -2179,22 +2231,23 @@ export async function adminUpdateProduct(
         actorId: user.id,
         actorName: user.name,
         note: 'Product form update',
-      }),
-    );
+      }));
+    }
+    await tx.objectStore('auditLogs').put({
+      id: `audit-${crypto.randomUUID()}`, actorId: user.id, actorName: user.name, actorRole: user.role,
+      action: 'update_product', entityType: 'product', entityId: id,
+      summary: `Updated product ${updated.sku}`,
+      before: { price: existing.price, stock: existing.stock, active: existing.active },
+      after: { price: updated.price, stock: updated.stock, active: updated.active },
+      createdAt: new Date().toISOString(),
+    });
     await tx.done;
-  } else {
-    await db.put('products', updated);
+  } catch (error) {
+    try { tx.abort(); } catch { /* The transaction may already be aborted. */ }
+    await tx.done.catch(() => undefined);
+    throw error;
   }
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'update_product',
-    entityType: 'product',
-    entityId: id,
-    summary: `Updated product ${updated.sku}`,
-    before: { price: existing.price, stock: existing.stock, active: existing.active },
-    after: { price: updated.price, stock: updated.stock, active: updated.active },
-  });
-  await processBackInStockRestock(db, updated, existing.stock, updated.stock, user);
+  await processBackInStockRestock(db, updated, existing.stock, updated.stock, user).catch(() => undefined);
   const promoRules = await db.getAll('promoRules');
   return toAdminProduct(updated, Date.now(), promoRules, canSeeCost);
 }
@@ -2202,19 +2255,33 @@ export async function adminUpdateProduct(
 export async function adminDeleteProduct(id: string): Promise<void> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
-  const existing = await db.get('products', id);
-  if (!existing) {
-    throw new ApiError(404, 'NOT_FOUND', 'Product not found');
+  const tx = db.transaction(['products', 'orders', 'meta', 'auditLogs', 'purchases'], 'readwrite');
+  try {
+    const existing = await tx.objectStore('products').get(id);
+    const orders = await tx.objectStore('orders').getAll();
+    if ((await tx.objectStore('purchases').getAll()).some((purchase) => purchase.lines.some((line) => line.productId === id))) {
+      throw new ApiError(409, 'PRODUCT_RETAIL_HISTORY', 'Archive products with purchasing history');
+    }
+    if (!existing || orders.some((order) => order.items.some((item) => item.productId === id))) {
+      throw new ApiError(existing ? 409 : 404, existing ? 'PRODUCT_HAS_ORDERS' : 'NOT_FOUND', 'Archive products with order history');
+    }
+    await tx.objectStore('meta').put({
+      key: `deleted-product:${id}`,
+      value: JSON.stringify({ product: existing, actorId: user.id }),
+    });
+    await tx.objectStore('products').delete(id);
+    await tx.objectStore('auditLogs').put({
+      id: `audit-${crypto.randomUUID()}`, actorId: user.id, actorName: user.name, actorRole: user.role,
+      action: 'delete_product', entityType: 'product', entityId: id,
+      summary: `Deleted product ${existing.sku}`,
+      before: { sku: existing.sku, name: existing.name.hy }, createdAt: new Date().toISOString(),
+    });
+    await tx.done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* The transaction may already be aborted. */ }
+    await tx.done.catch(() => undefined);
+    throw error;
   }
-  await db.delete('products', id);
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'delete_product',
-    entityType: 'product',
-    entityId: id,
-    summary: `Deleted product ${existing.sku}`,
-    before: { sku: existing.sku, name: existing.name.hy },
-  });
 }
 
 export async function adminToggleProduct(id: string): Promise<AdminProduct> {
@@ -2229,16 +2296,26 @@ export async function adminToggleProduct(id: string): Promise<AdminProduct> {
     active: !existing.active,
     version: nextVersion(existing.version),
   };
-  await db.put('products', updated);
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'toggle_product',
-    entityType: 'product',
-    entityId: id,
-    summary: `Toggled ${existing.sku} active -> ${updated.active}`,
-    before: { active: existing.active },
-    after: { active: updated.active },
-  });
+  assertProductPublishable(updated);
+  const tx = db.transaction(['products', 'auditLogs'], 'readwrite');
+  try {
+    const current = await tx.objectStore('products').get(id);
+    if (!current) throw new ApiError(404, 'NOT_FOUND', 'Product not found');
+    assertExpectedVersion(toAdminProduct(current, Date.now(), [], canViewCostPrice(user.role)), existing.version ?? 1);
+    await tx.objectStore('products').put(updated);
+    await tx.objectStore('auditLogs').put({
+      id: `audit-${crypto.randomUUID()}`, actorId: user.id, actorName: user.name, actorRole: user.role,
+      action: 'toggle_product', entityType: 'product', entityId: id,
+      summary: `Toggled ${existing.sku} active -> ${updated.active}`,
+      before: { active: existing.active }, after: { active: updated.active },
+      createdAt: new Date().toISOString(),
+    });
+    await tx.done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* The transaction may already be aborted. */ }
+    await tx.done.catch(() => undefined);
+    throw error;
+  }
   const promoRules = await db.getAll('promoRules');
   return toAdminProduct(updated, Date.now(), promoRules, canViewCostPrice(user.role));
 }
@@ -2258,6 +2335,7 @@ export async function adminBulkToggleProducts(
     const prod = await tx.store.get(id);
     if (prod) {
       const next = { ...prod, active, version: nextVersion(prod.version) };
+      try { assertProductPublishable(next); } catch (error) { tx.abort(); await tx.done.catch(() => undefined); throw error; }
       await tx.store.put(next);
       updated.push(toAdminProduct(next, nowMs, promoRules, canSeeCost));
     }
@@ -2350,18 +2428,36 @@ export async function adminBulkUpdateMarkup(
 export async function adminBulkDeleteProducts(ids: string[]): Promise<void> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
-  const tx = db.transaction('products', 'readwrite');
-  for (const id of ids) {
-    await tx.store.delete(id);
+  const tx = db.transaction(['products', 'orders', 'meta', 'auditLogs', 'purchases'], 'readwrite');
+  try {
+    const orders = await tx.objectStore('orders').getAll();
+    if (orders.some((order) => order.items.some((item) => ids.includes(item.productId)))) {
+      throw new ApiError(409, 'PRODUCT_HAS_ORDERS', 'Archive products with order history');
+    }
+    if ((await tx.objectStore('purchases').getAll()).some((purchase) => purchase.lines.some((line) => ids.includes(line.productId)))) {
+      throw new ApiError(409, 'PRODUCT_RETAIL_HISTORY', 'Archive products with purchasing history');
+    }
+    const deletedIds: string[] = [];
+    for (const id of new Set(ids)) {
+      const product = await tx.objectStore('products').get(id);
+      if (!product) continue;
+      await tx.objectStore('meta').put({ key: `deleted-product:${id}`, value: JSON.stringify({ product, actorId: user.id }) });
+      await tx.objectStore('products').delete(id);
+      deletedIds.push(id);
+    }
+    if (deletedIds.length) {
+      await tx.objectStore('auditLogs').put({
+        id: `audit-${crypto.randomUUID()}`, actorId: user.id, actorName: user.name, actorRole: user.role,
+        action: 'bulk_delete_products', entityType: 'product', entityId: deletedIds.join(','),
+        summary: `Bulk deleted ${deletedIds.length} products`, createdAt: new Date().toISOString(),
+      });
+    }
+    await tx.done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* The transaction may already be aborted. */ }
+    await tx.done.catch(() => undefined);
+    throw error;
   }
-  await tx.done;
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'bulk_delete_products',
-    entityType: 'product',
-    entityId: ids.join(','),
-    summary: `Bulk deleted ${ids.length} products`,
-  });
 }
 
 // ---------------- ADMIN DISCOUNTS ----------------
@@ -2542,6 +2638,9 @@ export async function adminGetOrderProductIds(): Promise<string[]> {
     for (const item of order.items) {
       set.add(item.productId);
     }
+  }
+  for (const purchase of await db.getAll('purchases')) {
+    for (const line of purchase.lines) set.add(line.productId);
   }
   return Array.from(set);
 }
@@ -2915,7 +3014,7 @@ export async function adminUpdateOrderStatus(
   id: string,
   status: OrderStatus,
   note?: string,
-  options?: { expectedVersion?: number },
+  options?: { expectedVersion?: number; reason?: string },
 ): Promise<Order> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
@@ -2936,9 +3035,56 @@ export async function adminUpdateOrderStatus(
     }
   }
 
+  // Cancellation goes through the shared transactional helper so a stale
+  // browser tab cannot silently cancel a fresh order and no path silently
+  // flips a paid order to refunded.
+  if (status === 'cancelled' && order.status !== 'cancelled') {
+    const nowIso = new Date().toISOString();
+    const tx = db.transaction(['orders', 'products', 'stockMovements', 'returns'], 'readwrite');
+    const { updated: updatedOrder, products: restored } = await cancelOrderInTx({
+      tx: tx as never,
+      order,
+      actor: user,
+      reason: options?.reason ?? note ?? '',
+      expectedVersion: options?.expectedVersion,
+      nowIso,
+    });
+    await tx.done;
+    await recordAuditLog(db, {
+      actor: user,
+      action: 'cancel_order',
+      entityType: 'order',
+      entityId: id,
+      summary: `Cancelled order ${id} via status transition (stock restored)`,
+      before: { status: order.status },
+      after: { status: 'cancelled' },
+    });
+    await emitOrderOutboxAndNotification(db, updatedOrder, 'order_cancelled');
+    for (const { prev, next } of restored.values()) {
+      await processBackInStockRestock(db, next, prev.stock, next.stock, user);
+    }
+    return redactOrderForRole(updatedOrder, user.role);
+  }
+
+  // `returned` must go through the returns workspace so we never restock or
+  // refund blindly from a bulk/status change alone.
+  if (status === 'returned' && order.status !== 'returned') {
+    const openReturn = (await db.getAllFromIndex('returns', 'by-order', id)).find(
+      (record) => record.status === 'approved' || record.status === 'received',
+    );
+    if (!openReturn) {
+      throw new ApiError(
+        409,
+        'RETURN_REVIEW_REQUIRED',
+        'Return must be reviewed and received before the order can be marked returned',
+        { orderId: id },
+      );
+    }
+  }
+
   const nowIso = new Date().toISOString();
   const shouldRestoreStock =
-    (status === 'cancelled' || status === 'returned') &&
+    status === 'returned' &&
     order.status !== 'cancelled' &&
     order.status !== 'returned';
 
@@ -2956,8 +3102,7 @@ export async function adminUpdateOrderStatus(
       : [];
 
   if (shouldRestoreStock) {
-    const actionLabel = status === 'returned' ? 'Returned' : 'Cancelled';
-    const statusLine = `${actionLabel} by ${user.name} at ${nowIso}`;
+    const statusLine = `Returned by ${user.name} at ${nowIso}`;
     const mergedNote =
       note !== undefined
         ? note
@@ -2967,75 +3112,22 @@ export async function adminUpdateOrderStatus(
     const updatedOrder: Order = {
       ...order,
       status,
-      paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
       statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
       note: mergedNote,
       version: nextVersion(order.version),
     };
-    const deductedByLine = await readOrderStockDeductions(order);
-    const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
+    const tx = db.transaction(['orders', 'products', 'stockMovements', 'returns'], 'readwrite');
     await tx.objectStore('orders').put(updatedOrder);
-    const productCache = new Map<string, { prev: Product; current: Product }>();
-    for (const item of order.items) {
-      const restoreQty = deductedByLine.get(stockLineKey(item.productId, item.variantId)) ?? 0;
-      // Backordered units never left stock, so they are never credited back.
-      if (restoreQty <= 0) continue;
-      let entry = productCache.get(item.productId);
-      if (!entry) {
-        const fetched = await tx.objectStore('products').get(item.productId);
-        if (fetched) {
-          entry = {
-            prev: fetched,
-            current: {
-              ...fetched,
-              variants: fetched.variants?.map((v) => ({ ...v })),
-              version: nextVersion(fetched.version),
-            },
-          };
-          productCache.set(item.productId, entry);
-        }
-      }
-      if (entry) {
-        const prod = entry.current;
-        const variant = item.variantId
-          ? prod.variants?.find((v) => v.id === item.variantId)
-          : undefined;
-        let prevStock = prod.stock;
-        let nextStock = prod.stock + restoreQty;
-        prod.stock = nextStock;
-        if (variant && typeof variant.stock === 'number') {
-          prevStock = variant.stock;
-          variant.stock += restoreQty;
-          nextStock = variant.stock;
-        }
-        await tx.objectStore('stockMovements').put(
-          buildStockMovementEntry({
-            product: entry.prev,
-            delta: restoreQty,
-            previousStock: prevStock,
-            nextStock,
-            reason: status === 'returned' ? 'return_restore' : 'cancel_restore',
-            refOrderId: order.id,
-            actorId: user.id,
-            actorName: user.name,
-            variantId: item.variantId,
-            createdAt: nowIso,
-          }),
-        );
-      }
-    }
-    const restoredProducts: { prev: Product; next: Product }[] = [];
-    for (const { prev, current } of productCache.values()) {
-      await tx.objectStore('products').put(current);
-      restoredProducts.push({ prev, next: current });
-    }
+    const { products: restored } = await applyOutstandingRestock(
+      tx as never, order, user, 'return_restore', nowIso,
+    );
     await tx.done;
     await recordAuditLog(db, {
       actor: user,
       action: 'update_order_status',
       entityType: 'order',
       entityId: id,
-      summary: `Order ${id}: ${order.status} -> ${status} (stock restored)`,
+      summary: `Order ${id}: ${order.status} -> ${status} (journal-derived restock applied)`,
       before: { status: order.status },
       after: { status },
     });
@@ -3046,10 +3138,7 @@ export async function adminUpdateOrderStatus(
         `order_${status}` as NotificationTemplateKey,
       );
     }
-    if (updatedOrder.paymentStatus === 'refunded' && order.paymentStatus === 'paid') {
-      await emitOrderOutboxAndNotification(db, updatedOrder, 'payment_refunded');
-    }
-    for (const { prev, next } of restoredProducts) {
+    for (const { prev, next } of restored.values()) {
       await processBackInStockRestock(db, next, prev.stock, next.stock, user);
     }
     return redactOrderForRole(updatedOrder, user.role);
@@ -3183,7 +3272,10 @@ export async function adminAdjustOrderPromise(
   return redactOrderForRole(updated, user.role);
 }
 
-export async function adminCancelOrder(id: string): Promise<Order> {
+export async function adminCancelOrder(
+  id: string,
+  options: { reason: string; expectedVersion?: number },
+): Promise<Order> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const order = await db.get('orders', id);
@@ -3203,81 +3295,15 @@ export async function adminCancelOrder(id: string): Promise<Order> {
   }
 
   const nowIso = new Date().toISOString();
-  const cancelLine = `Cancelled by ${user.name} at ${nowIso}`;
-  const updatedOrder: Order = {
-    ...order,
-    status: 'cancelled',
-    paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
-    statusHistory: [
-      ...(order.statusHistory ?? []),
-      {
-        status: 'cancelled',
-        changedAt: nowIso,
-        changedBy: user.name,
-        changedByRole: user.role,
-      },
-    ],
-    note: order.note ? `${order.note}\n${cancelLine}` : cancelLine,
-    version: nextVersion(order.version),
-  };
-
-  const deductedByLine = await readOrderStockDeductions(order);
-  const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
-  await tx.objectStore('orders').put(updatedOrder);
-  const productCache = new Map<string, { prev: Product; current: Product }>();
-  for (const item of order.items) {
-    const restoreQty = deductedByLine.get(stockLineKey(item.productId, item.variantId)) ?? 0;
-    // Backordered units never left stock, so they are never credited back.
-    if (restoreQty <= 0) continue;
-    let entry = productCache.get(item.productId);
-    if (!entry) {
-      const fetched = await tx.objectStore('products').get(item.productId);
-      if (fetched) {
-        entry = {
-          prev: fetched,
-          current: {
-            ...fetched,
-            variants: fetched.variants?.map((v) => ({ ...v })),
-            version: nextVersion(fetched.version),
-          },
-        };
-        productCache.set(item.productId, entry);
-      }
-    }
-    if (entry) {
-      const prod = entry.current;
-      const variant = item.variantId
-        ? prod.variants?.find((v) => v.id === item.variantId)
-        : undefined;
-      let prevStock = prod.stock;
-      let nextStock = prod.stock + restoreQty;
-      prod.stock = nextStock;
-      if (variant && typeof variant.stock === 'number') {
-        prevStock = variant.stock;
-        variant.stock += restoreQty;
-        nextStock = variant.stock;
-      }
-      await tx.objectStore('stockMovements').put(
-        buildStockMovementEntry({
-          product: entry.prev,
-          delta: restoreQty,
-          previousStock: prevStock,
-          nextStock,
-          reason: 'cancel_restore',
-          refOrderId: order.id,
-          actorId: user.id,
-          actorName: user.name,
-          variantId: item.variantId,
-          createdAt: nowIso,
-        }),
-      );
-    }
-  }
-  const restoredProducts: { prev: Product; next: Product }[] = [];
-  for (const { prev, current } of productCache.values()) {
-    await tx.objectStore('products').put(current);
-    restoredProducts.push({ prev, next: current });
-  }
+  const tx = db.transaction(['orders', 'products', 'stockMovements', 'returns'], 'readwrite');
+  const { updated: updatedOrder, products: restored } = await cancelOrderInTx({
+    tx: tx as never,
+    order,
+    actor: user,
+    reason: options?.reason ?? '',
+    expectedVersion: options?.expectedVersion,
+    nowIso,
+  });
   await tx.done;
 
   await recordAuditLog(db, {
@@ -3291,10 +3317,7 @@ export async function adminCancelOrder(id: string): Promise<Order> {
   });
 
   await emitOrderOutboxAndNotification(db, updatedOrder, 'order_cancelled');
-  if (updatedOrder.paymentStatus === 'refunded' && order.paymentStatus === 'paid') {
-    await emitOrderOutboxAndNotification(db, updatedOrder, 'payment_refunded');
-  }
-  for (const { prev, next } of restoredProducts) {
+  for (const { prev, next } of restored.values()) {
     await processBackInStockRestock(db, next, prev.stock, next.stock, user);
   }
 
@@ -3304,16 +3327,32 @@ export async function adminCancelOrder(id: string): Promise<Order> {
 export async function adminBulkUpdateOrderStatus(
   ids: string[],
   status: OrderStatus,
+  options?: { reason?: string },
 ): Promise<Order[]> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+
+  // Returned must go through the returns workspace (per-order receipt), so a
+  // bulk action never blindly restocks every line. Cancel is allowed but still
+  // requires a reason and goes through the same journal-based helper.
+  if (status === 'returned') {
+    throw new ApiError(
+      409,
+      'RETURN_REVIEW_REQUIRED',
+      'Bulk actions cannot mark orders returned; open each return for review',
+      { orderIds: ids },
+    );
+  }
+  if (status === 'cancelled' && !(options?.reason ?? '').trim()) {
+    throw new ApiError(400, 'REASON_REQUIRED', 'A cancellation reason is required');
+  }
 
   const orders: Order[] = [];
   for (const id of ids) {
     const order = await db.get('orders', id);
     if (!order) continue;
     if (order.status !== status) {
-      const allowed = ALLOWED_ORDER_TRANSITIONS[order.status] ?? [];
+      const allowed: OrderStatus[] = ALLOWED_ORDER_TRANSITIONS[order.status] ?? [];
       if (!allowed.includes(status)) {
         throw new ApiError(
           400,
@@ -3326,18 +3365,32 @@ export async function adminBulkUpdateOrderStatus(
   }
 
   const nowIso = new Date().toISOString();
-  const tx = db.transaction(['orders', 'products', 'stockMovements'], 'readwrite');
+  const tx = db.transaction(['orders', 'products', 'stockMovements', 'returns'], 'readwrite');
   const updated: Order[] = [];
   const changedOrders: Order[] = [];
-  const refundedOrders: Order[] = [];
-  const productCache = new Map<string, { prev: Product; current: Product }>();
+  const allRestored = new Map<string, { prev: Product; next: Product }>();
 
   for (const order of orders) {
-    const shouldRestore =
-      (status === 'cancelled' || status === 'returned') &&
-      order.status !== 'cancelled' &&
-      order.status !== 'returned';
-
+    if (status === 'cancelled' && order.status !== 'cancelled' && order.status !== 'returned' && order.status !== 'delivered') {
+      const { updated: next, products } = await cancelOrderInTx({
+        tx: tx as never,
+        order,
+        actor: user,
+        reason: options?.reason ?? 'Bulk cancellation',
+        nowIso,
+      });
+      for (const [id, entry] of products) {
+        // Keep the earliest `prev` and latest `next` across the batch so the
+        // back-in-stock notification compares against the original snapshot.
+        const existing = allRestored.get(id);
+        allRestored.set(id, existing ? { prev: existing.prev, next: entry.next } : entry);
+      }
+      updated.push(next);
+      // order.status is guaranteed to differ from the target 'cancelled'
+      // because the branch above skips already-cancelled/returned/delivered.
+      changedOrders.push(next);
+      continue;
+    }
     const statusChanged = order.status !== status;
     const historyEntry = statusChanged
       ? [
@@ -3349,85 +3402,15 @@ export async function adminBulkUpdateOrderStatus(
           },
         ]
       : [];
-
-    if (shouldRestore) {
-      const actionLabel = status === 'returned' ? 'Returned' : 'Cancelled';
-      const statusLine = `${actionLabel} by ${user.name} at ${nowIso}`;
-      const next: Order = {
-        ...order,
-        status,
-        paymentStatus: order.paymentStatus === 'paid' ? 'refunded' : order.paymentStatus,
-        statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
-        note: order.note ? `${order.note}\n${statusLine}` : statusLine,
-        version: nextVersion(order.version),
-      };
-      await tx.objectStore('orders').put(next);
-      for (const item of order.items) {
-        let entry = productCache.get(item.productId);
-        if (!entry) {
-          const fetched = await tx.objectStore('products').get(item.productId);
-          if (fetched) {
-            entry = {
-              prev: fetched,
-              current: {
-                ...fetched,
-                variants: fetched.variants?.map((v) => ({ ...v })),
-                version: nextVersion(fetched.version),
-              },
-            };
-            productCache.set(item.productId, entry);
-          }
-        }
-        if (entry) {
-          const prod = entry.current;
-          const variant = item.variantId
-            ? prod.variants?.find((v) => v.id === item.variantId)
-            : undefined;
-          let prevStock = prod.stock;
-          let nextStock = prod.stock + item.qty;
-          prod.stock = nextStock;
-          if (variant && typeof variant.stock === 'number') {
-            prevStock = variant.stock;
-            variant.stock += item.qty;
-            nextStock = variant.stock;
-          }
-          await tx.objectStore('stockMovements').put(
-            buildStockMovementEntry({
-              product: entry.prev,
-              delta: item.qty,
-              previousStock: prevStock,
-              nextStock,
-              reason: status === 'returned' ? 'return_restore' : 'cancel_restore',
-              refOrderId: order.id,
-              actorId: user.id,
-              actorName: user.name,
-              variantId: item.variantId,
-              createdAt: nowIso,
-            }),
-          );
-        }
-      }
-      updated.push(next);
-      if (statusChanged) changedOrders.push(next);
-      if (next.paymentStatus === 'refunded' && order.paymentStatus === 'paid') {
-        refundedOrders.push(next);
-      }
-    } else {
-      const next: Order = {
-        ...order,
-        status,
-        statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
-        version: nextVersion(order.version),
-      };
-      await tx.objectStore('orders').put(next);
-      updated.push(next);
-      if (statusChanged) changedOrders.push(next);
-    }
-  }
-  const restoredProducts: { prev: Product; next: Product }[] = [];
-  for (const { prev, current } of productCache.values()) {
-    await tx.objectStore('products').put(current);
-    restoredProducts.push({ prev, next: current });
+    const next: Order = {
+      ...order,
+      status,
+      statusHistory: [...(order.statusHistory ?? []), ...historyEntry],
+      version: nextVersion(order.version),
+    };
+    await tx.objectStore('orders').put(next);
+    updated.push(next);
+    if (statusChanged) changedOrders.push(next);
   }
   await tx.done;
 
@@ -3446,10 +3429,7 @@ export async function adminBulkUpdateOrderStatus(
       `order_${status}` as NotificationTemplateKey,
     );
   }
-  for (const ord of refundedOrders) {
-    await emitOrderOutboxAndNotification(db, ord, 'payment_refunded');
-  }
-  for (const { prev, next } of restoredProducts) {
+  for (const { prev, next } of allRestored.values()) {
     await processBackInStockRestock(db, next, prev.stock, next.stock, user);
   }
 
@@ -3835,37 +3815,19 @@ export async function adminGetStats(
   const now = Date.now();
   const dayMs = 24 * 60 * 60 * 1000;
 
-  let rangeStartMs: number;
-  let rangeEndMs: number;
-  let spanMs: number;
-  let bucketCount: number;
-
-  if (period === 'today') {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    rangeStartMs = startOfToday.getTime();
-    rangeEndMs = now;
-    spanMs = dayMs;
-    bucketCount = 1;
-  } else if (typeof period === 'object') {
-    const parsedFrom = Date.parse(`${period.from.slice(0, 10)}T00:00:00.000Z`);
-    const parsedTo = Date.parse(`${period.to.slice(0, 10)}T23:59:59.999Z`);
-    rangeStartMs = Number.isFinite(parsedFrom) ? parsedFrom : now - 30 * dayMs;
-    rangeEndMs = Number.isFinite(parsedTo) ? Math.max(rangeStartMs + dayMs - 1, parsedTo) : now;
-    spanMs = Math.max(dayMs, rangeEndMs - rangeStartMs);
-    bucketCount = Math.max(1, Math.min(90, Math.ceil(spanMs / dayMs)));
-  } else {
-    rangeEndMs = now;
-    rangeStartMs = now - period * dayMs;
-    spanMs = period * dayMs;
-    bucketCount = period;
-  }
-
-  const prevStartMs = rangeStartMs - spanMs;
+  // Compare store-calendar keys, not browser-local midnights or UTC order dates.
+  const range = resolveFinancePeriod(period, now, settings);
+  const rangeStartMs = range.fromMs;
+  const rangeEndMs = range.toMs;
+  const prevStartMs = range.prevFromMs;
+  const bucketCount = range.days;
+  if (bucketCount > 3660) throw new ApiError(400, 'INVALID_RANGE', 'Date range is too large');
 
   const isInRange = (iso: string, start: number, end: number) => {
-    const ms = new Date(iso).getTime();
-    return Number.isFinite(ms) && ms >= start && ms <= end;
+    const date = new Date(iso);
+    if (!Number.isFinite(date.getTime())) return false;
+    const keyMs = dateKeyToUtcMs(getStoreDateKey(date, settings));
+    return keyMs >= start && keyMs <= end;
   };
 
   const currentAllOrders = orders.filter((o) =>
@@ -3926,7 +3888,7 @@ export async function adminGetStats(
   }
 
   for (const order of currentOrders) {
-    const dayKey = order.createdAt.slice(0, 10);
+    const dayKey = getStoreDateKey(new Date(order.createdAt), settings);
     const bucket = dailyBuckets.get(dayKey);
     if (bucket) {
       bucket.revenue += order.total;
@@ -3941,11 +3903,11 @@ export async function adminGetStats(
   }));
 
   const defaultThreshold = settings.defaultLowStockThreshold ?? 3;
-  const activeProductList = products.filter((p) => p.active);
+  const activeProductList = products.filter((p) => p.active && !p.archivedAt);
   const activeProducts = activeProductList.length;
   const inactiveProducts = products.length - activeProducts;
   const lowStockList = products
-    .filter((p) => p.stock <= (p.lowStockThreshold ?? defaultThreshold))
+    .filter((p) => !p.archivedAt && p.stock <= (p.lowStockThreshold ?? defaultThreshold))
     .sort((a, b) => a.stock - b.stock);
 
   const avgMarginPercent =
@@ -4039,7 +4001,7 @@ export async function adminGetStats(
     )
     .slice(0, 5);
 
-  const recentAuditLogs = [...auditLogs]
+  const recentAuditLogs = (user.role === 'admin' ? [...auditLogs] : [])
     .sort(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -4095,7 +4057,7 @@ export async function adminGetStats(
     chart,
     topProducts,
     topCategories,
-    recentPendingOrders,
+    recentPendingOrders: recentPendingOrders.map((order) => redactOrderForRole(order, user.role)),
     recentAuditLogs,
     lowStockProducts: lowStockList
       .slice(0, 8)
@@ -4103,6 +4065,7 @@ export async function adminGetStats(
   };
 }
 
+export { adminRunProductOperation, adminSuggestProductSku } from './productOperations';
 export * from './mockApiExtensions';
 export * from './mockApiCommunication';
 export * from './mockApiContent';

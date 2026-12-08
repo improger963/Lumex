@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SAVED_VIEWS_MAX,
   isActiveSavedView,
@@ -46,6 +46,69 @@ describe('saved views persistence', () => {
       JSON.stringify([view(), { id: 1, name: null }, null, 'x']),
     );
     expect(readSavedViews('orders')).toEqual([view()]);
+  });
+
+  it('migrates legacy product filters once without losing current views or the recovery copy', () => {
+    const current = Array.from({ length: SAVED_VIEWS_MAX }, (_, i) =>
+      view({ id: `current-${i}`, query: `q=${i}` }),
+    );
+    const legacyKey = 'lumex_admin_product_filter_presets_v1';
+    const legacy = JSON.stringify([
+      { id: 'old-1', name: 'Workshop', search: 'drill', categoryId: 'tools', brandId: 'brand-1', status: 'inactive', stock: 'low' },
+      { id: 'old-2', name: 'All stock', search: '', categoryId: 'all', brandId: 'all', status: 'all', stock: 'all' },
+      { id: null, name: 'Invalid' },
+    ]);
+    writeSavedViews('products', current);
+    window.localStorage.setItem(legacyKey, legacy);
+
+    const migrated = readSavedViews('products');
+    expect(migrated).toHaveLength(SAVED_VIEWS_MAX + 2);
+    expect(migrated.slice(0, SAVED_VIEWS_MAX)).toEqual(current);
+    expect(migrated[SAVED_VIEWS_MAX]).toEqual({
+      id: 'legacy-old-1', name: 'Workshop',
+      query: 'q=drill&categoryId=tools&brandId=brand-1&status=inactive&stock=low',
+    });
+    expect(migrated[SAVED_VIEWS_MAX + 1].query).toBe('');
+    expect(window.localStorage.getItem(legacyKey)).toBe(legacy);
+    expect(readSavedViews('products')).toEqual(migrated);
+    writeSavedViews('products', migrated);
+    expect(readSavedViews('products')).toEqual(migrated);
+  });
+
+  it('keeps valid current product views when legacy JSON is malformed', () => {
+    writeSavedViews('products', [view()]);
+    window.localStorage.setItem('lumex_admin_product_filter_presets_v1', 'not-json');
+    expect(readSavedViews('products')).toEqual([view()]);
+    expect(window.localStorage.getItem('lumex_admin_product_presets_migrated_v7')).toBeNull();
+  });
+
+  it('recovers legacy product views when current JSON is malformed', () => {
+    window.localStorage.setItem(savedViewsStorageKey('products'), 'not-json');
+    window.localStorage.setItem('lumex_admin_product_filter_presets_v1', JSON.stringify([
+      { id: 'old', name: 'Drafts', status: 'inactive' },
+    ]));
+    expect(readSavedViews('products')).toEqual([
+      { id: 'legacy-old', name: 'Drafts', query: 'status=inactive' },
+    ]);
+  });
+
+  it('keeps current and migrated product views usable when storage writes fail', () => {
+    writeSavedViews('products', [view()]);
+    window.localStorage.setItem('lumex_admin_product_filter_presets_v1', JSON.stringify([
+      { id: 'old', name: 'Low stock', stock: 'low' },
+    ]));
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage is full', 'QuotaExceededError');
+    });
+    try {
+      expect(readSavedViews('products')).toEqual([
+        view(), { id: 'legacy-old', name: 'Low stock', query: 'stock=low' },
+      ]);
+      expect(window.localStorage.getItem('lumex_admin_product_presets_migrated_v7')).toBeNull();
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(readSavedViews('products')).toHaveLength(2);
   });
 
   it('caps the persisted list at SAVED_VIEWS_MAX', () => {

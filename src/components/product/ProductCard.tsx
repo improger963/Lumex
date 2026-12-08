@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, GitCompareArrows, Heart, LoaderCircle, ShoppingCart, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWishlist } from '../../hooks/useCommerce';
+import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
 import { queryKeys } from '../../lib/queryKeys';
 import { resolveProductPricing } from '../../lib/pricing';
@@ -42,6 +43,7 @@ function ProductCardInner({
   const compareIds = useCompareStore((s) => s.ids);
   const toggleCompare = useCompareStore((s) => s.toggle);
   const queryClient = useQueryClient();
+  const wholesaleTier = useWholesaleTier();
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [wishlistPending, setWishlistPending] = useState(false);
 
@@ -64,12 +66,19 @@ function ProductCardInner({
   const isOutOfStock = deliveryEstimate
     ? !deliveryEstimate.available
     : product.stock <= 0;
-  const resolved = resolveProductPricing(product);
+  const resolved = resolveProductPricing(product, Date.now(), [], wholesaleTier);
   const hasActiveDiscount =
     resolved.discountStatus === 'active' &&
     typeof product.originalPrice === 'number' &&
     product.originalPrice > resolved.price;
   const discountPercent = hasActiveDiscount ? resolved.discountPercent : 0;
+  const wholesaleApplied = resolved.wholesaleApplied;
+  const wholesaleLabel =
+    wholesaleApplied?.group === 'vip'
+      ? t('product.vipPriceLabel')
+      : wholesaleApplied
+        ? t('product.wholesalePriceLabel')
+        : '';
 
   const wishlisted = isWishlisted(product.id);
   const compared = compareIds.includes(product.id);
@@ -237,13 +246,20 @@ function ProductCardInner({
         </div>
 
         <div className="col-span-2 flex min-w-0 flex-wrap items-end justify-between gap-3 xl:col-span-1 xl:flex-col xl:items-stretch">
-          <PriceBlock
-            price={resolved.price}
-            originalPrice={hasActiveDiscount ? product.originalPrice : undefined}
-            layout="column"
-            size="card"
-            className="xl:items-end"
-          />
+          <div className="flex flex-col gap-1">
+            <PriceBlock
+              price={resolved.price}
+              originalPrice={hasActiveDiscount ? product.originalPrice : undefined}
+              layout="column"
+              size="card"
+              className="xl:items-end"
+            />
+            {wholesaleApplied && (
+              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-micro font-semibold text-emerald-800">
+                {wholesaleLabel}
+              </span>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
             {actionIconButtons}
             <Button
@@ -358,6 +374,13 @@ function ProductCardInner({
             layout="column"
             className="min-h-14"
           />
+          {wholesaleApplied && (
+            <div className="-mt-1">
+              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-micro font-semibold text-emerald-800">
+                {wholesaleLabel}
+              </span>
+            </div>
+          )}
           <Button
             type="button"
             disabled={isOutOfStock}

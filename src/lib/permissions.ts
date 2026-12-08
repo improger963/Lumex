@@ -25,6 +25,11 @@ export type Capability =
   | 'orders.fulfill'
   | 'orders.documents'
   | 'inventory'
+  | 'suppliers'
+  | 'purchases'
+  | 'purchases.manage'
+  | 'returns'
+  | 'returns.refund'
   | 'products'
   | 'products.costPrice'
   | 'products.margin'
@@ -71,6 +76,9 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
   'orders.fulfill',
   'orders.documents',
   'inventory',
+  'suppliers',
+  'purchases',
+  'returns',
   'products',
   'categories',
   'brands',
@@ -96,6 +104,8 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
 /** Every capability — admin implicitly holds all of them. */
 export const ALL_CAPABILITIES: readonly Capability[] = [
   ...MANAGER_CAPABILITIES,
+  'purchases.manage',
+  'returns.refund',
   'products.costPrice',
   'products.margin',
   'content.siteInfo',
@@ -155,9 +165,6 @@ export function canViewMargin(role: UserRole | null | undefined): boolean {
   return can(role, 'products.margin');
 }
 
-/** Roles allowed to reach the admin area at all. */
-export const STAFF_ROLES: readonly UserRole[] = ['admin', 'manager'];
-
 export function isStaff(role: UserRole | null | undefined): boolean {
   return role === 'admin' || role === 'manager';
 }
@@ -174,6 +181,9 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   brands: 'brands',
   orders: 'orders',
   inventory: 'inventory',
+  suppliers: 'suppliers',
+  purchases: 'purchases',
+  returns: 'returns',
   discounts: 'discounts',
   coupons: 'coupons',
   'promo-rules': 'promoRules',

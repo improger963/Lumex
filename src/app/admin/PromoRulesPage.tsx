@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { isPromoRuleExpiringSoon } from '../../lib/pricing';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
@@ -36,6 +38,8 @@ import { useUiStore } from '../../store/uiStore';
 export function PromoRulesPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const expiringOnly = searchParams.get('expiring') === '1';
 
   const rulesQuery = usePromoRules();
   const categoriesQuery = useCategories();
@@ -52,6 +56,13 @@ export function PromoRulesPage() {
   const [endsAt, setEndsAt] = useState('');
   const [active, setActive] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<PromoRule | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get('new') !== '1' || !categoriesQuery.data) return;
+    setTargetId(categoriesQuery.data[0]?.id ?? '');
+    setModalOpen(true);
+    setSearchParams((previous) => { const next = new URLSearchParams(previous); next.delete('new'); return next; }, { replace: true });
+  }, [searchParams, setSearchParams, categoriesQuery.data]);
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -239,8 +250,16 @@ export function PromoRulesPage() {
       }
     >
 
+      <label className="flex min-h-11 items-center gap-2 text-small">
+        <input type="checkbox" checked={expiringOnly} onChange={(event) => setSearchParams((previous) => {
+          const next = new URLSearchParams(previous);
+          if (event.target.checked) next.set('expiring', '1'); else next.delete('expiring');
+          return next;
+        })} />
+        {t('adminV7.expiringCampaigns')}
+      </label>
       <DataTable
-        data={rulesQuery.data ?? []}
+        data={(rulesQuery.data ?? []).filter((rule) => !expiringOnly || isPromoRuleExpiringSoon(rule))}
         columns={columns}
         getRowId={(r) => r.id}
         isLoading={rulesQuery.isLoading}

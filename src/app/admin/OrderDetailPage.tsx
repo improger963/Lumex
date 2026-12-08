@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, Phone, Printer, RotateCcw, Users, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
+import { OperationRecovery, retailSelectClass } from '../../components/admin/RetailFormGuard';
 import { ConflictDialog, isVersionConflictError } from '../../components/admin/ConflictDialog';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { getPaymentStatusTone, StatusPill } from '../../components/admin/StatusPill';
+import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
@@ -16,18 +18,22 @@ import { OrderTimeline } from '../../components/order/OrderTimeline';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Textarea } from '../../components/ui/textarea';
 import {
   useAdminCancelOrder,
+  useAdminCreateReturn,
   useAdminOrder,
   useAdminProducts,
+  useAdminReturns,
   useAdminUpdateOrderNote,
   useAdminUpdateOrderPaymentStatus,
   useAdminUpdateOrderStatus,
   useStoreSettings,
 } from '../../features/admin';
 import { useAdminPresence } from '../../hooks/admin/useAdminPresence';
+import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import {
   ORDER_STATUSES,
   ORDER_TRANSITIONS,
@@ -38,7 +44,7 @@ import {
 } from '../../lib/constants';
 import { computeOrderProfit, resolveFinanceSettings } from '../../lib/finance';
 import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
-import { ApiError, type Locale, type OrderStatus, type PaymentStatus, type Product } from '../../services/types';
+import { ApiError, type Locale, type Order, type OrderStatus, type PaymentStatus, type Product, type ReturnCondition, type ReturnRecord } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { ProfitPill } from './finance/shared';
 import { canViewCostPrice } from '../../lib/permissions';
@@ -63,6 +69,7 @@ export function OrderDetailPage() {
   const [noteSavedAt, setNoteSavedAt] = useState<string | null>(null);
   const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
   const [conflictOpen, setConflictOpen] = useState(false);
 
   const isLocalEditing = Boolean(
@@ -196,11 +203,25 @@ export function OrderDetailPage() {
   };
 
   const handleCancelOrder = async () => {
+    const reason = cancelReason.trim();
+    if (reason.length < 3) {
+      toast.error(t('admin.orders.detail.cancelReasonRequired'));
+      return;
+    }
     try {
-      await cancelOrderMutation.mutateAsync(order.id);
+      await cancelOrderMutation.mutateAsync({
+        id: order.id,
+        reason,
+        expectedVersion: order.version,
+      });
       toast.success(t('admin.orders.detail.cancelledToast'));
       setCancelConfirmOpen(false);
+      setCancelReason('');
     } catch (err) {
+      if (isVersionConflictError(err)) {
+        setConflictOpen(true);
+        return;
+      }
       toast.error(
         err instanceof ApiError && err.code === 'INVALID_STATUS_TRANSITION'
           ? t('admin.orders.invalidTransition')
@@ -397,6 +418,42 @@ export function OrderDetailPage() {
                       </span>
                     </div>
                   )}
+                  {order.finance?.wholesaleGroup &&
+                    (() => {
+                      // Run D: the snapshot records which pricing path fired; surface a
+                      // chip for volume/override/mixed so a percent-only order (and
+                      // legacy Run C orders with no mode) render exactly as before.
+                      const mode = order.finance?.wholesalePricingMode;
+                      const modeLabel =
+                        mode === 'volume'
+                          ? t('adminExtra.orderWholesaleModeVolume')
+                          : mode === 'override'
+                            ? t('adminExtra.orderWholesaleModeOverride')
+                            : mode === 'mixed'
+                              ? t('adminExtra.orderWholesaleModeMixed')
+                              : undefined;
+                      return (
+                        <div
+                          data-testid="order-wholesale-tier"
+                          className="flex items-center justify-between text-caption text-emerald-800"
+                        >
+                          <span>
+                            {t('adminExtra.orderWholesaleTierLine', {
+                              group:
+                                order.finance?.wholesaleGroup === 'vip'
+                                  ? t('crm.groupMap.vip')
+                                  : t('crm.groupMap.wholesale'),
+                              percent: order.finance?.wholesaleDiscountPercent ?? 0,
+                            })}
+                          </span>
+                          {modeLabel && (
+                            <span className="ml-2 shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-micro font-medium text-emerald-800">
+                              {modeLabel}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{t('checkout.summary.shipping')}</span>
                     <span className="font-sans tabular-nums">
@@ -445,6 +502,15 @@ export function OrderDetailPage() {
                   </a>
                   {order.customer.email && (
                     <a href={`mailto:${order.customer.email}`} className="flex min-h-11 items-center break-all text-emerald-700 hover:underline">{order.customer.email}</a>
+                  )}
+                  {order.customerId && (
+                    <Link
+                      to={`/admin/customers/${order.customerId}`}
+                      className="inline-flex min-h-11 items-center gap-1 text-small text-emerald-700 hover:underline"
+                    >
+                      <Users className="size-4" aria-hidden="true" />
+                      <span>{t('crm.viewProfile')}</span>
+                    </Link>
                   )}
                 </CardContent>
               </Card>
@@ -703,6 +769,8 @@ export function OrderDetailPage() {
                   </Button>
                 </div>
 
+                <ReturnsSection order={order} lang={lang} />
+
                 {order.status !== 'cancelled' && order.status !== 'delivered' && (
                   <div className="space-y-3 rounded-control border border-status-danger/20 bg-status-danger-soft p-3">
                     <p className="text-overline uppercase text-lumex-error-text">
@@ -744,9 +812,24 @@ export function OrderDetailPage() {
 
         <ConfirmDialog
           open={cancelConfirmOpen}
-          onOpenChange={setCancelConfirmOpen}
+          onOpenChange={(next) => { setCancelConfirmOpen(next); if (!next) setCancelReason(''); }}
           title={t('admin.orders.detail.cancelConfirmTitle')}
-          description={t('admin.orders.detail.cancelConfirmDesc')}
+          description={
+            <div className="space-y-2">
+              <p>{t('admin.orders.detail.cancelConfirmDesc')}</p>
+              <label className="block text-xs font-medium text-ink-mute">
+                {t('admin.orders.detail.cancelReasonLabel')}
+                <Textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder={t('admin.orders.detail.cancelReasonPlaceholder')}
+                  rows={3}
+                  className="mt-1"
+                  disabled={cancelOrderMutation.isPending}
+                />
+              </label>
+            </div>
+          }
           variant="destructive"
           confirmLabel={t('admin.orders.detail.cancelOrder')}
           loading={cancelOrderMutation.isPending}
@@ -765,5 +848,260 @@ export function OrderDetailPage() {
         />
       </div>
     </AdminPage>
+  );
+}
+
+/* ─── Returns entry point ──────────────────────────────────────────────── */
+
+function ReturnsSection({ order, lang }: { order: Order; lang: Locale }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  // Mirrors mockApiReturns.adminCreateReturn: only delivered (or already
+  // returned, for split/multi-claim cases) orders can open a new claim.
+  const isEligible = order.status === 'delivered' || order.status === 'returned';
+  const linked = useAdminReturns({ orderId: order.id });
+  const createReturnMutation = useAdminCreateReturn();
+  const operation = useRetailOperation(`create-return:${order.id}`, ['returnChanged']);
+  const [open, setOpen] = useState(false);
+
+  const returnsList = linked.data ?? [];
+
+  const claimedByLine = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const ret of returnsList) {
+      if (ret.status === 'rejected') continue;
+      for (const line of ret.lines) {
+        map.set(line.lineIndex, (map.get(line.lineIndex) ?? 0) + line.quantity);
+      }
+    }
+    return map;
+  }, [returnsList]);
+
+  if (!isEligible && returnsList.length === 0) return null;
+
+  const handleSubmit = async (payload: {
+    orderId: string;
+    reason: string;
+    notes?: string;
+    lines: { lineIndex: number; quantity: number; condition: ReturnCondition; restock: boolean }[];
+  }) => {
+    const created = await operation.execute<ReturnRecord>('return_create', payload, (operationId) =>
+      createReturnMutation.mutateAsync({ ...payload, operationId }),
+    );
+    if (created) {
+      toast.success(t('retail.returnCreatedToast', { id: created.id }));
+      setOpen(false);
+      navigate(`/admin/returns/${created.id}`);
+    }
+  };
+
+  return (
+    <div className="space-y-3 border-t border-border-subtle pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-caption font-semibold text-ink-muted">{t('retail.linkedReturns')}</p>
+        <Button variant="ghost" size="sm" asChild className="h-7 px-2 text-micro">
+          <Link to={`/admin/returns?orderId=${order.id}`}>{t('retail.viewReturns')}</Link>
+        </Button>
+      </div>
+
+      {linked.isLoading ? (
+        <p className="text-micro text-ink-muted">{t('common.loading')}</p>
+      ) : returnsList.length === 0 ? (
+        <p className="text-micro text-ink-muted">{t('retail.noReturnsYet')}</p>
+      ) : (
+        <ul className="space-y-1">
+          {returnsList.map((r) => (
+            <li key={r.id}>
+              <Link
+                to={`/admin/returns/${r.id}`}
+                className="flex items-center justify-between gap-2 rounded-control border border-border-subtle px-2 py-1.5 text-small hover:bg-surface-muted"
+              >
+                <span className="font-medium">{r.id}</span>
+                <span className="text-micro text-ink-muted">
+                  {formatShortDate(r.createdAt, lang)} · {t(`retail.returnStatusMap.${r.status}`)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isEligible && !open && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="w-full"
+          onClick={() => setOpen(true)}
+          disabled={operation.busy}
+        >
+          <RotateCcw className="size-4" />
+          <span>{t('retail.createReturn')}</span>
+        </Button>
+      )}
+
+      <OperationRecovery pending={!!operation.pending} busy={operation.busy} onRecover={() => void operation.recover()} />
+
+      {open && (
+        <CreateReturnForm
+          order={order}
+          lang={lang}
+          claimedByLine={claimedByLine}
+          busy={operation.busy || createReturnMutation.isPending}
+          onClose={() => setOpen(false)}
+          onSubmit={(payload) => void handleSubmit(payload)}
+        />
+      )}
+    </div>
+  );
+}
+
+type CreateReturnLineState = {
+  selected: boolean;
+  quantity: number;
+  condition: ReturnCondition;
+  restock: boolean;
+  /** Quantity still claimable on this line (order qty minus already-claimed). */
+  max: number;
+};
+
+function CreateReturnForm({
+  order,
+  lang,
+  claimedByLine,
+  busy,
+  onClose,
+  onSubmit,
+}: {
+  order: Order;
+  lang: Locale;
+  claimedByLine: Map<number, number>;
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: (payload: {
+    orderId: string;
+    reason: string;
+    notes?: string;
+    lines: { lineIndex: number; quantity: number; condition: ReturnCondition; restock: boolean }[];
+  }) => void;
+}) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const [notes, setNotes] = useState('');
+  const [lines, setLines] = useState<CreateReturnLineState[]>(() =>
+    order.items.map((item, i) => ({
+      selected: false,
+      quantity: 1,
+      condition: 'sellable' as ReturnCondition,
+      restock: true,
+      max: Math.max(0, item.qty - (claimedByLine.get(i) ?? 0)),
+    })),
+  );
+
+  const update = (i: number, patch: Partial<CreateReturnLineState>) => {
+    setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+  };
+
+  const selectedLines = lines
+    .map((l, i) => ({ ...l, lineIndex: i }))
+    .filter((l) => l.selected && l.max > 0);
+
+  const canSubmit =
+    reason.trim().length >= 3 &&
+    selectedLines.length > 0 &&
+    selectedLines.every((l) => l.quantity >= 1 && l.quantity <= l.max) &&
+    !busy;
+
+  const confirm = () => {
+    if (!canSubmit) return;
+    onSubmit({
+      orderId: order.id,
+      reason: reason.trim(),
+      notes: notes.trim() || undefined,
+      lines: selectedLines.map((l) => ({
+        lineIndex: l.lineIndex,
+        quantity: l.quantity,
+        condition: l.condition,
+        restock: l.restock,
+      })),
+    });
+  };
+
+  return (
+    <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-3">
+      <p className="text-caption font-semibold text-ink">{t('retail.createReturnTitle')}</p>
+      <p className="text-micro text-ink-muted">{t('retail.createReturnDesc')}</p>
+
+      <div className="space-y-2">
+        {lines.map((line, i) => {
+          const item = order.items[i];
+          const available = line.max;
+          return (
+            <div key={i} className="space-y-1 rounded-control border border-border-subtle bg-surface p-2">
+              <label className="flex items-center gap-2 text-small">
+                <input
+                  type="checkbox"
+                  checked={line.selected && available > 0}
+                  disabled={available <= 0}
+                  onChange={(e) => update(i, { selected: e.target.checked })}
+                />
+                <span className="min-w-0 flex-1 truncate">{getLocalized(item.name, lang)}</span>
+                <span className="text-micro text-ink-muted">
+                  {available}/{item.qty}
+                </span>
+              </label>
+              {line.selected && available > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pl-6">
+                  <label className="flex items-center gap-1 text-micro">
+                    {t('retail.quantity')}
+                    <Input
+                      type="number"
+                      min={1}
+                      max={available}
+                      className="h-8 w-16"
+                      value={line.quantity}
+                      onChange={(e) => update(i, { quantity: Math.min(available, Math.max(1, Number(e.target.value) || 1)) })}
+                    />
+                  </label>
+                  <label className="flex items-center gap-1 text-micro">
+                    {t('retail.condition')}
+                    <select
+                      className={`${retailSelectClass} h-8`}
+                      value={line.condition}
+                      onChange={(e) => update(i, { condition: e.target.value as ReturnCondition })}
+                    >
+                      <option value="sellable">{t('retail.conditionMap.sellable')}</option>
+                      <option value="damaged">{t('retail.conditionMap.damaged')}</option>
+                      <option value="unknown">{t('retail.conditionMap.unknown')}</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1 text-micro">
+                    <input type="checkbox" checked={line.restock} onChange={(e) => update(i, { restock: e.target.checked })} />
+                    {t('retail.restock')}
+                  </label>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <FieldWrapper htmlFor="create-return-reason" label={t('retail.returnReason')} required>
+        <Textarea
+          id="create-return-reason"
+          rows={2}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </FieldWrapper>
+      <FieldWrapper htmlFor="create-return-notes" label={t('retail.internalNote')}>
+        <Textarea id="create-return-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </FieldWrapper>
+
+      <div className="flex gap-2">
+        <Button size="sm" onClick={confirm} disabled={!canSubmit}>{t('retail.confirmCreateReturn')}</Button>
+        <Button size="sm" variant="ghost" onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
+      </div>
+    </div>
   );
 }

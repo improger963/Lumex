@@ -21,6 +21,12 @@ import type {
   ProductReview,
   PromoRule,
   Session,
+  Supplier,
+  Purchase,
+  PurchaseReceipt,
+  ReturnRecord,
+  CustomerRecord,
+  FinancialAdjustment,
   StockMovement,
   StoreSettings,
   StoredUser,
@@ -37,6 +43,27 @@ export type StoredSettingsEntry = StoreSettings & {
 };
 
 export interface LumexDB extends DBSchema {
+  suppliers: { key: string; value: Supplier };
+  purchases: {
+    key: string; value: Purchase;
+    indexes: { 'by-supplier': string; 'by-status': string; 'by-created': string };
+  };
+  purchaseReceipts: {
+    key: string; value: PurchaseReceipt;
+    indexes: { 'by-purchase': string; 'by-created': string };
+  };
+  returns: {
+    key: string; value: ReturnRecord;
+    indexes: { 'by-order': string; 'by-status': string; 'by-created': string };
+  };
+  customers: {
+    key: string; value: CustomerRecord;
+    indexes: { 'by-user': string; 'by-phone': string };
+  };
+  financialAdjustments: {
+    key: string; value: FinancialAdjustment;
+    indexes: { 'by-order': string; 'by-return': string; 'by-created': string };
+  };
   products: {
     key: string;
     value: Product;
@@ -238,14 +265,50 @@ export interface LumexDB extends DBSchema {
 }
 
 export const DB_NAME = 'lumex_db';
-export const DB_VERSION = 8;
+export const DB_VERSION = 9;
 
 let dbPromise: Promise<IDBPDatabase<LumexDB>> | null = null;
 
 export function getDb(): Promise<IDBPDatabase<LumexDB>> {
   if (!dbPromise) {
     dbPromise = openDB<LumexDB>(DB_NAME, DB_VERSION, {
+      blocked() {
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('lumex:database-blocked'));
+      },
+      blocking() {
+        void dbPromise?.then((connection) => connection.close());
+        dbPromise = null;
+      },
       upgrade(db, _oldVersion, _newVersion, transaction) {
+        if (!db.objectStoreNames.contains('suppliers')) db.createObjectStore('suppliers', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('purchases')) {
+          const store = db.createObjectStore('purchases', { keyPath: 'id' });
+          store.createIndex('by-supplier', 'supplierId');
+          store.createIndex('by-status', 'status');
+          store.createIndex('by-created', 'createdAt');
+        }
+        if (!db.objectStoreNames.contains('purchaseReceipts')) {
+          const store = db.createObjectStore('purchaseReceipts', { keyPath: 'id' });
+          store.createIndex('by-purchase', 'purchaseId');
+          store.createIndex('by-created', 'createdAt');
+        }
+        if (!db.objectStoreNames.contains('returns')) {
+          const store = db.createObjectStore('returns', { keyPath: 'id' });
+          store.createIndex('by-order', 'orderId');
+          store.createIndex('by-status', 'status');
+          store.createIndex('by-created', 'createdAt');
+        }
+        if (!db.objectStoreNames.contains('customers')) {
+          const store = db.createObjectStore('customers', { keyPath: 'id' });
+          store.createIndex('by-user', 'userId', { unique: true });
+          store.createIndex('by-phone', 'phone');
+        }
+        if (!db.objectStoreNames.contains('financialAdjustments')) {
+          const store = db.createObjectStore('financialAdjustments', { keyPath: 'id' });
+          store.createIndex('by-order', 'orderId');
+          store.createIndex('by-return', 'returnId');
+          store.createIndex('by-created', 'createdAt');
+        }
         if (!db.objectStoreNames.contains('products')) {
           const productStore = db.createObjectStore('products', {
             keyPath: 'id',

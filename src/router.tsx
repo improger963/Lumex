@@ -296,12 +296,54 @@ export const router = createBrowserRouter([
             },
           },
           {
+            path: 'orders/new',
+            lazy: async () => {
+              const { ManualOrderPage } = await import('./app/admin/ManualOrderPage');
+              return { Component: ManualOrderPage };
+            },
+          },
+          {
             path: 'orders/:id',
             lazy: async () => {
               const { OrderDetailPage } = await import(
                 './app/admin/OrderDetailPage'
               );
               return { Component: OrderDetailPage };
+            },
+          },
+          {
+            path: 'returns',
+            lazy: async () => {
+              const { ReturnsPage } = await import('./app/admin/ReturnsPage');
+              return { Component: ReturnsPage };
+            },
+          },
+          {
+            path: 'returns/:id',
+            lazy: async () => {
+              const { ReturnDetailPage } = await import('./app/admin/ReturnDetailPage');
+              return { Component: ReturnDetailPage };
+            },
+          },
+          {
+            path: 'customers',
+            lazy: async () => {
+              const { CustomersPage } = await import('./app/admin/CustomersPage');
+              return { Component: CustomersPage };
+            },
+          },
+          {
+            path: 'customers/new',
+            lazy: async () => {
+              const { CustomerDetailPage } = await import('./app/admin/CustomerDetailPage');
+              return { Component: CustomerDetailPage };
+            },
+          },
+          {
+            path: 'customers/:id',
+            lazy: async () => {
+              const { CustomerDetailPage } = await import('./app/admin/CustomerDetailPage');
+              return { Component: CustomerDetailPage };
             },
           },
           {
@@ -317,6 +359,18 @@ export const router = createBrowserRouter([
               const { CouponsPage } = await import('./app/admin/CouponsPage');
               return { Component: CouponsPage };
             },
+          },
+          {
+            path: 'suppliers',
+            lazy: async () => ({ Component: (await import('./app/admin/SuppliersPage')).SuppliersPage }),
+          },
+          {
+            path: 'purchases',
+            lazy: async () => ({ Component: (await import('./app/admin/PurchasesPage')).PurchasesPage }),
+          },
+          {
+            path: 'purchases/:id',
+            lazy: async () => ({ Component: (await import('./app/admin/PurchaseDetailPage')).PurchaseDetailPage }),
           },
           {
             path: 'inventory',

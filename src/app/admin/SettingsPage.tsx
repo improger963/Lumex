@@ -225,6 +225,10 @@ export function SettingsPage() {
         telegram: '',
       },
       defaultMarkupPercent: 50,
+      wholesaleDiscountPercent: 0,
+      vipDiscountPercent: 0,
+      wholesaleMinOrderValue: 0,
+      volumeTiers: [],
       delivery: {
         cutoffTime: '17:00',
         workingDays: [1, 2, 3, 4, 5, 6],
@@ -281,6 +285,15 @@ export function SettingsPage() {
   const { fields: regionTransitFields } = useFieldArray({
     control,
     name: 'delivery.regionTransit',
+  });
+
+  const {
+    fields: volumeTierFields,
+    append: appendVolumeTier,
+    remove: removeVolumeTier,
+  } = useFieldArray({
+    control,
+    name: 'volumeTiers',
   });
 
   const [holidayInput, setHolidayInput] = useState('');
@@ -420,6 +433,10 @@ export function SettingsPage() {
           telegram: s.socialLinks.telegram ?? '',
         },
         defaultMarkupPercent: s.defaultMarkupPercent ?? 50,
+        wholesaleDiscountPercent: s.wholesaleDiscountPercent ?? 0,
+        vipDiscountPercent: s.vipDiscountPercent ?? 0,
+        wholesaleMinOrderValue: s.wholesaleMinOrderValue ?? 0,
+        volumeTiers: s.volumeTiers ?? [],
         delivery: (() => {
           const deliveryDefaults = s.delivery ?? getDefaultDeliverySettings();
           const methods = s.shippingMethods ?? DEFAULT_SHIPPING_METHODS;
@@ -1531,7 +1548,196 @@ export function SettingsPage() {
               className="font-sans tabular-nums"
             />
           </FieldWrapper>
+
+          <FieldWrapper
+            htmlFor="settings-wholesale-discount"
+            label={t('admin.settings.pricing.wholesaleDiscount')}
+            hint={t('admin.settings.pricing.wholesaleDiscountHint')}
+            error={
+              errors.wholesaleDiscountPercent?.message
+                ? t(errors.wholesaleDiscountPercent.message)
+                : undefined
+            }
+          >
+            <div className="relative">
+              <Input
+                id="settings-wholesale-discount"
+                type="number"
+                min={0}
+                max={100}
+                step="1"
+                {...register('wholesaleDiscountPercent', {
+                  setValueAs: (v) =>
+                    v === '' || v === null || Number.isNaN(Number(v))
+                      ? undefined
+                      : Number(v),
+                })}
+                className="pr-8 font-sans tabular-nums"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans tabular-nums text-small text-ink-muted">
+                %
+              </span>
+            </div>
+          </FieldWrapper>
+
+          <FieldWrapper
+            htmlFor="settings-vip-discount"
+            label={t('admin.settings.pricing.vipDiscount')}
+            hint={t('admin.settings.pricing.vipDiscountHint')}
+            error={
+              errors.vipDiscountPercent?.message
+                ? t(errors.vipDiscountPercent.message)
+                : undefined
+            }
+          >
+            <div className="relative">
+              <Input
+                id="settings-vip-discount"
+                type="number"
+                min={0}
+                max={100}
+                step="1"
+                {...register('vipDiscountPercent', {
+                  setValueAs: (v) =>
+                    v === '' || v === null || Number.isNaN(Number(v))
+                      ? undefined
+                      : Number(v),
+                })}
+                className="pr-8 font-sans tabular-nums"
+              />
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans tabular-nums text-small text-ink-muted">
+                %
+              </span>
+            </div>
+          </FieldWrapper>
+
+          <FieldWrapper
+            htmlFor="settings-wholesale-min-order"
+            label={t('admin.settings.pricing.wholesaleMinOrder')}
+            hint={t('admin.settings.pricing.wholesaleMinOrderHint')}
+            error={
+              errors.wholesaleMinOrderValue?.message
+                ? t(errors.wholesaleMinOrderValue.message)
+                : undefined
+            }
+          >
+            <Input
+              id="settings-wholesale-min-order"
+              type="number"
+              min={0}
+              step="1"
+              {...register('wholesaleMinOrderValue', {
+                setValueAs: (v) =>
+                  v === '' || v === null || Number.isNaN(Number(v))
+                    ? undefined
+                    : Number(v),
+              })}
+              className="font-sans tabular-nums"
+            />
+          </FieldWrapper>
         </div>
+
+        <div
+          data-testid="settings-volume-tiers"
+          className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <Label className="font-semibold text-ink">
+                {t('admin.settings.pricing.volumeTiers')}
+              </Label>
+              <p className="text-caption text-ink-muted">
+                {t('admin.settings.pricing.volumeTiersHint')}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={saving || volumeTierFields.length >= 5}
+              onClick={() => appendVolumeTier({ minQty: 10, percent: 5 })}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t('admin.settings.pricing.addVolumeTier')}
+            </Button>
+          </div>
+          {volumeTierFields.length === 0 ? (
+            <p className="text-caption text-ink-muted">
+              {t('admin.settings.pricing.volumeTiersEmpty')}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {volumeTierFields.map((field, index) => (
+                <div key={field.id} className="flex flex-wrap items-end gap-2">
+                  <FieldWrapper
+                    htmlFor={`volume-minqty-${index}`}
+                    label={t('admin.settings.pricing.volumeTierMinQty')}
+                    className="min-w-0 flex-1"
+                    error={
+                      errors.volumeTiers?.[index]?.minQty?.message
+                        ? t(errors.volumeTiers[index]?.minQty?.message as string)
+                        : undefined
+                    }
+                  >
+                    <Input
+                      id={`volume-minqty-${index}`}
+                      type="number"
+                      min={2}
+                      step="1"
+                      {...register(`volumeTiers.${index}.minQty`, {
+                        setValueAs: (v) =>
+                          v === '' || v === null || Number.isNaN(Number(v))
+                            ? undefined
+                            : Number(v),
+                      })}
+                      className="font-sans tabular-nums"
+                    />
+                  </FieldWrapper>
+                  <FieldWrapper
+                    htmlFor={`volume-percent-${index}`}
+                    label={t('admin.settings.pricing.volumeTierPercent')}
+                    className="min-w-0 flex-1"
+                    error={
+                      errors.volumeTiers?.[index]?.percent?.message
+                        ? t(errors.volumeTiers[index]?.percent?.message as string)
+                        : undefined
+                    }
+                  >
+                    <div className="relative">
+                      <Input
+                        id={`volume-percent-${index}`}
+                        type="number"
+                        min={1}
+                        max={100}
+                        step="1"
+                        {...register(`volumeTiers.${index}.percent`, {
+                          setValueAs: (v) =>
+                            v === '' || v === null || Number.isNaN(Number(v))
+                              ? undefined
+                              : Number(v),
+                        })}
+                        className="pr-8 font-sans tabular-nums"
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans tabular-nums text-small text-ink-muted">
+                        %
+                      </span>
+                    </div>
+                  </FieldWrapper>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => removeVolumeTier(index)}
+                    aria-label={t('admin.settings.pricing.removeVolumeTier')}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <p className="text-caption text-ink-muted">
           {t('admin.settings.pricing.financeHint')}{' '}
           <Link

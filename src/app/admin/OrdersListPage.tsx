@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
+import { Textarea } from '../../components/ui/textarea';
 import {
   Sheet,
   SheetContent,
@@ -150,6 +151,7 @@ export function OrdersListPage() {
   } | null>(null);
   const [bulkStatus, setBulkStatus] = useState<OrderStatus>('confirmed');
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkCancelReason, setBulkCancelReason] = useState('');
   const [quickViewOrder, setQuickViewOrder] = useState<Order | null>(null);
 
   useEffect(() => {
@@ -290,19 +292,27 @@ export function OrdersListPage() {
 
   const handleConfirmBulkStatus = async () => {
     if (selectedIds.length === 0) return;
+    if (bulkStatus === 'cancelled' && bulkCancelReason.trim().length < 3) {
+      toast.error(t('admin.orders.detail.cancelReasonRequired'));
+      return;
+    }
     try {
       await bulkUpdateMutation.mutateAsync({
         ids: selectedIds,
         status: bulkStatus,
+        reason: bulkStatus === 'cancelled' ? bulkCancelReason.trim() : undefined,
       });
       toast.success(t('admin.orders.bulkUpdatedToast'));
       setBulkConfirmOpen(false);
+      setBulkCancelReason('');
       setRowSelection({});
     } catch (err) {
       toast.error(
         err instanceof ApiError && err.code === 'INVALID_STATUS_TRANSITION'
           ? t('admin.orders.invalidTransition')
-          : t('common.error'),
+          : err instanceof ApiError && err.code === 'RETURN_REVIEW_REQUIRED'
+            ? t('admin.orders.returnReviewRequired')
+            : t('common.error'),
       );
     }
   };
@@ -952,7 +962,7 @@ export function OrdersListPage() {
                 aria-label={t('admin.orders.bulkStatus')}
                 className="h-11 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-9 sm:text-small"
               >
-                {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as OrderStatus[]).map(
+                {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'] as OrderStatus[]).map(
                   (st) => (
                     <option key={st} value={st}>
                       {getLocalized(ORDER_STATUSES[st].label, lang)}
@@ -1006,12 +1016,29 @@ export function OrdersListPage() {
 
         <ConfirmDialog
           open={bulkConfirmOpen}
-          onOpenChange={setBulkConfirmOpen}
+          onOpenChange={(next) => { setBulkConfirmOpen(next); if (!next) setBulkCancelReason(''); }}
           title={t('admin.orders.bulkConfirmTitle')}
-          description={t('admin.orders.bulkConfirmDesc', {
-            count: selectedIds.length,
-            status: getLocalized(ORDER_STATUSES[bulkStatus].label, lang),
-          })}
+          description={
+            <div className="space-y-2">
+              <p>{t('admin.orders.bulkConfirmDesc', {
+                count: selectedIds.length,
+                status: getLocalized(ORDER_STATUSES[bulkStatus].label, lang),
+              })}</p>
+              {bulkStatus === 'cancelled' && (
+                <label className="block text-xs font-medium text-ink-mute">
+                  {t('admin.orders.detail.cancelReasonLabel')}
+                  <Textarea
+                    value={bulkCancelReason}
+                    onChange={(e) => setBulkCancelReason(e.target.value)}
+                    placeholder={t('admin.orders.detail.cancelReasonPlaceholder')}
+                    rows={3}
+                    className="mt-1"
+                    disabled={bulkUpdateMutation.isPending}
+                  />
+                </label>
+              )}
+            </div>
+          }
           variant={bulkStatus === 'cancelled' ? 'destructive' : 'default'}
           loading={bulkUpdateMutation.isPending}
           onConfirm={() => void handleConfirmBulkStatus()}

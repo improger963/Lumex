@@ -288,6 +288,7 @@ function SeedGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [ready, setReady] = useState(false);
   const [seedError, setSeedError] = useState(false);
+  const [databaseBlocked, setDatabaseBlocked] = useState(false);
   // CMS copy (announcement strip, hero headline, footer details) arrives ~300 ms
   // after the first paint. Painting the shell before it lands made the whole page
   // jump (CLS 0.13 on / at 768). Both reads share the cache the pages use.
@@ -300,6 +301,7 @@ function SeedGate({ children }: { children: ReactNode }) {
     void import('./services/seed')
       .then(({ ensureSeeded }) => ensureSeeded())
       .then(() => {
+        setDatabaseBlocked(false);
         setReady(true);
       })
       .catch(() => {
@@ -309,7 +311,10 @@ function SeedGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = i18n.language || 'hy';
+    const blocked = () => setDatabaseBlocked(true);
+    window.addEventListener('lumex:database-blocked', blocked);
     runSeed();
+    return () => window.removeEventListener('lumex:database-blocked', blocked);
   }, []);
 
   useEffect(() => {
@@ -329,7 +334,7 @@ function SeedGate({ children }: { children: ReactNode }) {
       <PageLoader
         fullScreen
         title={t('common.seedingTitle')}
-        subtitle={t('common.seedingSubtitle')}
+        subtitle={t(databaseBlocked ? 'retail.databaseBlocked' : 'common.seedingSubtitle')}
       />
     );
   }

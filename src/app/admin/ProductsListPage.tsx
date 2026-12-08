@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   CellContext,
@@ -31,6 +31,8 @@ import {
 import { toast } from 'sonner';
 import { AdminFilters } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
+import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
+import { useAdminProductOperation } from '../../hooks/admin/useAdminProducts';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -64,18 +66,11 @@ import { Label } from '../../components/ui/label';
 import { Switch } from '../../components/ui/switch';
 import { Textarea } from '../../components/ui/textarea';
 import {
-  useAdminAdjustStock,
-  useAdminBulkDeleteProducts,
-  useAdminBulkToggleProducts,
-  useAdminBulkUpdateMarkup,
-  useAdminBulkUpdateProducts,
   useAdminDeleteProduct,
-  useAdminDuplicateProduct,
   useAdminImportProductsCsv,
   useAdminOrderProductIds,
   useAdminProducts,
   useAdminRestoreProducts,
-  useAdminToggleProduct,
   useAdminValidateProductsCsv,
   useStoreSettings,
 } from '../../features/admin';
@@ -92,21 +87,12 @@ import type {
   CsvImportValidationResult,
   Locale,
   ProductAvailabilityType,
+  ProductOperation,
+  ProductOperationRequest,
+  GetProductsParams,
 } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
-
-const PRESETS_STORAGE_KEY = 'lumex_admin_product_filter_presets_v1';
-
-type FilterPreset = {
-  id: string;
-  name: string;
-  search: string;
-  categoryId: string;
-  brandId: string;
-  status: string;
-  stock: string;
-};
 
 function parseSortState(sortParam: string | null): DataTableSortState | null {
   switch (sortParam) {
@@ -154,6 +140,9 @@ export function ProductsListPage() {
   const canSeeCost = canViewCostPrice(role);
 
   const qParam = searchParams.get('q') ?? '';
+  const archived = searchParams.get('archived') === 'true';
+  const rawHealth = searchParams.get('health');
+  const health: GetProductsParams['health'] = rawHealth === 'missingPhotos' || rawHealth === 'missingPrices' || (rawHealth === 'profitWarnings' && canSeeCost) ? rawHealth : undefined;
   const categoryId = searchParams.get('categoryId') ?? '';
   const brandId = searchParams.get('brandId') ?? '';
   const statusParam = (searchParams.get('status') ?? 'all') as
@@ -197,7 +186,9 @@ export function ProductsListPage() {
     });
   };
   const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
-  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [operationRequest, setOperationRequest] = useState<ProductOperationRequest | null>(null);
+  const [bulkValueKind, setBulkValueKind] = useState<'price' | 'stock' | null>(null);
+  const [bulkValue, setBulkValue] = useState('');
   const [bulkMarkupOpen, setBulkMarkupOpen] = useState(false);
   const [bulkMarkupInput, setBulkMarkupInput] = useState('50');
   const [bulkMarkupError, setBulkMarkupError] = useState<string | null>(null);
@@ -205,6 +196,7 @@ export function ProductsListPage() {
     id: string;
     field: 'price' | 'stock';
     value: string;
+    version: number;
   } | null>(null);
   const [bulkCategoryOpen, setBulkCategoryOpen] = useState(false);
   const [bulkCategoryId, setBulkCategoryId] = useState('');
@@ -217,28 +209,20 @@ export function ProductsListPage() {
   const [bulkAvailability, setBulkAvailability] = useState<ProductAvailabilityType | ''>('');
   const [bulkLeadMin, setBulkLeadMin] = useState('');
   const [bulkLeadMax, setBulkLeadMax] = useState('');
-  const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(searchParams.get('import') === '1');
+  useEffect(() => {
+    if (searchParams.get('import') !== '1') return;
+    setCsvImportOpen(true);
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('import');
+      return next;
+    }, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [csvText, setCsvText] = useState('');
   const [csvValidationResult, setCsvValidationResult] =
     useState<CsvImportValidationResult | null>(null);
   const [validatingCsv, setValidatingCsv] = useState(false);
-  const [presetNameInput, setPresetNameInput] = useState('');
-  const [savePresetOpen, setSavePresetOpen] = useState(false);
-  const [presets, setPresets] = useState<FilterPreset[]>(() => {
-    try {
-      const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as FilterPreset[]) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(presets));
-    } catch {}
-  }, [presets]);
-
   useEffect(() => {
     if (prevQRef.current !== qParam) {
       prevQRef.current = qParam;
@@ -301,21 +285,20 @@ export function ProductsListPage() {
     categoryId: categoryId || undefined,
     brandId: brandId || undefined,
     status: statusParam,
+    health,
+    archived,
     stock: stockParam === 'all' ? undefined : stockParam,
     sort: sortParam,
     page,
     pageSize,
   });
 
-  const toggleMutation = useAdminToggleProduct();
   const deleteMutation = useAdminDeleteProduct();
   const restoreMutation = useAdminRestoreProducts();
-  const duplicateMutation = useAdminDuplicateProduct();
-  const bulkToggleMutation = useAdminBulkToggleProducts();
-  const bulkDeleteMutation = useAdminBulkDeleteProducts();
-  const bulkMarkupMutation = useAdminBulkUpdateMarkup();
-  const bulkUpdateMutation = useAdminBulkUpdateProducts();
-  const adjustStockMutation = useAdminAdjustStock();
+  const operationMutation = useAdminProductOperation();
+  const { mutateAsync: commitOperation } = operationMutation;
+  const quickOperationLock = useRef(false);
+  const quickRequest = useRef<{ key: string; request: ProductOperationRequest } | null>(null);
   const validateCsvMutation = useAdminValidateProductsCsv();
   const importCsvMutation = useAdminImportProductsCsv();
   const settingsQuery = useStoreSettings();
@@ -372,17 +355,47 @@ export function ProductsListPage() {
 
   const products = productsQuery.data?.items ?? [];
 
-  const handleToggle = async (product: AdminProduct) => {
-    try {
-      await toggleMutation.mutateAsync(product.id);
-      toast.success(t('admin.products.toggleToast'));
-    } catch {
-      toast.error(t('common.error'));
+  const runQuickOperation = useCallback(async (id: string, version: number, operation: ProductOperation) => {
+    if (quickOperationLock.current) return false;
+    quickOperationLock.current = true;
+    const key = JSON.stringify({ id, version, operation });
+    if (quickRequest.current?.key !== key) {
+      quickRequest.current = { key, request: {
+        operationId: crypto.randomUUID(), ids: [id],
+        expectedVersions: { [id]: version }, operation,
+      } };
     }
-  };
+    try {
+      const [result] = await commitOperation(quickRequest.current.request);
+      if (!result || result.errorCode) {
+        toast.error(result?.errorCode ? t(`adminV7.errors.${result.errorCode}`, { defaultValue: t('common.error') }) : t('common.error'));
+        return false;
+      }
+      quickRequest.current = null;
+      return true;
+    } catch {
+      // Keep the request ID so a lost response can be retried without reapplying.
+      toast.error(t('adminV7.operationError'));
+      return false;
+    } finally {
+      quickOperationLock.current = false;
+    }
+  }, [commitOperation, t]);
+
+  const handleToggle = useCallback(async (product: AdminProduct) => {
+    if (product.archivedAt) return;
+    if (await runQuickOperation(product.id, product.version ?? 1, { kind: 'update', patch: { active: !product.active } })) {
+      toast.success(t('admin.products.toggleToast'));
+    }
+  }, [runQuickOperation, t]);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
+    if (orderProductIds.has(deleteTarget.id)) {
+      setDeleteTarget(null);
+      stageOperation({ kind: 'update', patch: { archived: true } }, [deleteTarget.id]);
+      return;
+    }
     const snapshot = [deleteTarget];
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
@@ -393,7 +406,7 @@ export function ProductsListPage() {
           onClick: () => {
             void restoreMutation.mutateAsync(snapshot).then(() => {
               toast.success(t('admin.perfection.restoredToast'));
-            });
+            }).catch(() => toast.error(t('common.error')));
           },
         },
       });
@@ -407,7 +420,7 @@ export function ProductsListPage() {
     if (!deleteTarget) return;
     try {
       if (deleteTarget.active) {
-        await toggleMutation.mutateAsync(deleteTarget.id);
+        if (!await runQuickOperation(deleteTarget.id, deleteTarget.version ?? 1, { kind: 'update', patch: { active: false } })) return;
       }
       toast.success(t('admin.products.delete.deactivatedToast'));
       setDeleteTarget(null);
@@ -416,153 +429,55 @@ export function ProductsListPage() {
     }
   };
 
-  const handleBulkToggle = async (active: boolean) => {
-    if (selectedIds.length === 0) return;
-    try {
-      await bulkToggleMutation.mutateAsync({ ids: selectedIds, active });
-      toast.success(
-        active
-          ? t('admin.products.bulk.activateToast')
-          : t('admin.products.bulk.deactivateToast'),
-      );
-      setRowSelection({});
-    } catch {
-      toast.error(t('common.error'));
-    }
-  };
+  const stageOperation = useCallback((operation: ProductOperation, ids = selectedIds) => {
+    if (!ids.length) return;
+    setOperationRequest({ operationId: crypto.randomUUID(), ids: [...ids], operation });
+  }, [selectedIds]);
 
-  const handleBulkDelete = async () => {
-    if (selectedIds.length === 0) return;
-    const itemsSnapshot = products.filter((p) => rowSelection[p.id]);
-    try {
-      await bulkDeleteMutation.mutateAsync(selectedIds);
-      toast.success(t('admin.products.bulk.deleteToast'), {
-        duration: 5000,
-        action: {
-          label: t('admin.perfection.undo'),
-          onClick: () => {
-            void restoreMutation.mutateAsync(itemsSnapshot).then(() => {
-              toast.success(t('admin.perfection.restoredToast'));
-            });
-          },
-        },
-      });
-      setBulkDeleteOpen(false);
-      setRowSelection({});
-    } catch {
-      toast.error(t('common.error'));
-    }
-  };
+  const handleBulkToggle = (active: boolean) => stageOperation({ kind: 'update', patch: { active } });
 
   const handleBulkMarkupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedIds.length === 0) return;
     const numeric = Number(bulkMarkupInput);
-    if (!Number.isFinite(numeric) || numeric < 0 || numeric > 500) {
+    if (!bulkMarkupInput.trim() || !Number.isFinite(numeric) || numeric < 0 || numeric > 500) {
       setBulkMarkupError(t('admin.products.pricing.invalidMarkup'));
       return;
     }
     setBulkMarkupError(null);
-    try {
-      const updated = await bulkMarkupMutation.mutateAsync({
-        ids: selectedIds,
-        markupPercent: numeric,
-      });
-      toast.success(
-        t('admin.products.bulk.markupUpdated', { count: updated.length }),
-      );
-      setBulkMarkupOpen(false);
-      setRowSelection({});
-    } catch {
-      toast.error(t('common.error'));
-    }
+    setBulkMarkupOpen(false);
+    stageOperation({ kind: 'update', patch: { markupPercent: numeric } });
   };
 
-  const handleDuplicate = async (productId: string) => {
-    try {
-      await duplicateMutation.mutateAsync(productId);
-      toast.success(t('adminExtra.duplicateSuccess'));
-    } catch {
-      toast.error(t('common.error'));
-    }
-  };
+  const handleDuplicate = useCallback((productId: string) => stageOperation({ kind: 'duplicate' }, [productId]), [stageOperation]);
+  const handleBulkDuplicate = () => stageOperation({ kind: 'duplicate' });
 
-  const handleBulkDuplicate = async () => {
-    if (selectedIds.length === 0) return;
-    try {
-      for (const pid of selectedIds) {
-        await duplicateMutation.mutateAsync(pid);
-      }
-      toast.success(t('adminExtra.duplicateSuccess'));
-      setRowSelection({});
-    } catch {
-      toast.error(t('common.error'));
-    }
-  };
-
-  const handleSaveInlineEdit = async (product: AdminProduct) => {
+  const handleSaveInlineEdit = useCallback(async (product: AdminProduct) => {
     if (!editingCell || editingCell.id !== product.id) return;
     const num = Number(editingCell.value);
-    if (!Number.isFinite(num)) {
-      setEditingCell(null);
+    if (!editingCell.value.trim() || !Number.isFinite(num) || (editingCell.field === 'stock' ? !Number.isSafeInteger(num) || num < 0 : num < 10)) {
+      toast.error(t('adminV7.invalidValue'));
       return;
     }
-    try {
-      if (editingCell.field === 'price') {
-        if (num <= 0) return;
-        await bulkUpdateMutation.mutateAsync({
-          ids: [product.id],
-          patch: { price: num },
-        });
-      } else {
-        const nextStock = Math.max(0, Math.floor(num));
-        const delta = nextStock - product.stock;
-        if (delta !== 0) {
-          await adjustStockMutation.mutateAsync({
-            productId: product.id,
-            delta,
-            reason: 'correction',
-            note: 'Inline edit',
-          });
-        }
-      }
+    const edited = editingCell;
+    if (await runQuickOperation(product.id, edited.version, { kind: 'update', patch: { [edited.field]: num } })) {
       toast.success(t('adminExtra.inlineSaved'));
-      setEditingCell(null);
-    } catch {
-      toast.error(t('common.error'));
+      setEditingCell((current) => current === edited ? null : current);
     }
-  };
+  }, [editingCell, runQuickOperation, t]);
 
   const handleBulkCategorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedIds.length === 0 || !bulkCategoryId) return;
-    try {
-      const updated = await bulkUpdateMutation.mutateAsync({
-        ids: selectedIds,
-        patch: { categoryId: bulkCategoryId },
-      });
-      toast.success(t('adminExtra.bulkUpdateSuccess', { count: updated.length }));
-      setBulkCategoryOpen(false);
-      setRowSelection({});
-    } catch {
-      toast.error(t('common.error'));
-    }
+    setBulkCategoryOpen(false);
+    stageOperation({ kind: 'update', patch: { categoryId: bulkCategoryId } });
   };
 
   const handleBulkBrandSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedIds.length === 0 || !bulkBrandId) return;
-    try {
-      const updated = await bulkUpdateMutation.mutateAsync({
-        ids: selectedIds,
-        patch: { brandId: bulkBrandId },
-      });
-      toast.success(t('adminExtra.bulkUpdateSuccess', { count: updated.length }));
-      setBulkBrandOpen(false);
-      setRowSelection({});
-    } catch {
-      toast.error(t('common.error'));
-    }
+    setBulkBrandOpen(false);
+    stageOperation({ kind: 'update', patch: { brandId: bulkBrandId } });
   };
 
   const handleBulkDiscountSubmit = async (e: React.FormEvent) => {
@@ -578,22 +493,8 @@ export function ProductsListPage() {
       toast.error(t('admin.products.pricing.invalidDiscountValue'));
       return;
     }
-    try {
-      const updated = await bulkUpdateMutation.mutateAsync({
-        ids: selectedIds,
-        patch: {
-          discount:
-            bulkDiscountType === 'none'
-              ? null
-              : { type: bulkDiscountType, value: numeric, active: true },
-        },
-      });
-      toast.success(t('adminExtra.bulkUpdateSuccess', { count: updated.length }));
-      setBulkDiscountOpen(false);
-      setRowSelection({});
-    } catch {
-      toast.error(t('common.error'));
-    }
+    setBulkDiscountOpen(false);
+    stageOperation({ kind: 'update', patch: { discount: bulkDiscountType === 'none' ? null : { type: bulkDiscountType, value: numeric, active: true } } });
   };
 
   const handleBulkDeliverySubmit = async (e: React.FormEvent) => {
@@ -619,17 +520,8 @@ export function ProductsListPage() {
       patch.leadTimeDays = { min, max };
     }
     if (Object.keys(patch).length === 0) return;
-    try {
-      const updated = await bulkUpdateMutation.mutateAsync({
-        ids: selectedIds,
-        patch,
-      });
-      toast.success(t('adminExtra.bulkUpdateSuccess', { count: updated.length }));
-      setBulkDeliveryOpen(false);
-      setRowSelection({});
-    } catch {
-      toast.error(t('common.error'));
-    }
+    setBulkDeliveryOpen(false);
+    stageOperation({ kind: 'update', patch });
   };
 
   const handleExportCsv = async () => {
@@ -639,6 +531,8 @@ export function ProductsListPage() {
         categoryId: categoryId || undefined,
         brandId: brandId || undefined,
         status: statusParam,
+        health,
+        archived,
         stock: stockParam === 'all' ? undefined : stockParam,
         sort: sortParam,
         page: 1,
@@ -651,6 +545,8 @@ export function ProductsListPage() {
           categoryId: categoryId || undefined,
           brandId: brandId || undefined,
           status: statusParam,
+          health,
+          archived,
           stock: stockParam === 'all' ? undefined : stockParam,
           sort: sortParam,
           page: p,
@@ -919,6 +815,7 @@ export function ProductsListPage() {
                   min={10}
                   step="10"
                   aria-label={t('adminExtra.inlinePriceLabel')}
+                  disabled={operationMutation.isPending}
                   value={editingCell?.value ?? ''}
                   onChange={(e) =>
                     editingCell && setEditingCell({ ...editingCell, value: e.target.value })
@@ -939,6 +836,7 @@ export function ProductsListPage() {
                   size="icon-sm"
                   className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('adminExtra.inlineSave')}
+                  disabled={operationMutation.isPending}
                   onClick={() => void handleSaveInlineEdit(p)}
                 >
                   <Check className="size-4 text-status-success" />
@@ -949,6 +847,7 @@ export function ProductsListPage() {
                   size="icon-sm"
                   className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('admin.common.cancel')}
+                  disabled={operationMutation.isPending}
                   onClick={() => setEditingCell(null)}
                 >
                   <X className="size-4 text-ink-muted" />
@@ -982,6 +881,7 @@ export function ProductsListPage() {
                     id: p.id,
                     field: 'price',
                     value: String(p.price),
+                    version: p.version ?? 1,
                   });
                 }}
               >
@@ -1028,6 +928,7 @@ export function ProductsListPage() {
                   type="number"
                   min={0}
                   aria-label={t('adminExtra.inlineStockLabel')}
+                  disabled={operationMutation.isPending}
                   value={editingCell?.value ?? ''}
                   onChange={(e) =>
                     editingCell && setEditingCell({ ...editingCell, value: e.target.value })
@@ -1048,6 +949,7 @@ export function ProductsListPage() {
                   size="icon-sm"
                   className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('adminExtra.inlineSave')}
+                  disabled={operationMutation.isPending}
                   onClick={() => void handleSaveInlineEdit(p)}
                 >
                   <Check className="size-4 text-status-success" />
@@ -1058,6 +960,7 @@ export function ProductsListPage() {
                   size="icon-sm"
                   className="[@media(pointer:coarse)]:size-11"
                   aria-label={t('admin.common.cancel')}
+                  disabled={operationMutation.isPending}
                   onClick={() => setEditingCell(null)}
                 >
                   <X className="size-4 text-ink-muted" />
@@ -1083,6 +986,7 @@ export function ProductsListPage() {
                       id: p.id,
                       field: 'stock',
                       value: String(p.stock),
+                      version: p.version ?? 1,
                     });
                   }}
                 >
@@ -1142,14 +1046,12 @@ export function ProductsListPage() {
             <div className="flex items-center justify-center gap-2">
               <Switch
                 checked={p.active}
-                disabled={
-                  toggleMutation.isPending && toggleMutation.variables === p.id
-                }
+                disabled={Boolean(p.archivedAt) || operationMutation.isPending}
                 onCheckedChange={() => void handleToggle(p)}
                 aria-label={t('admin.products.columns.status')}
               />
               <StatusPill tone={p.active ? 'success' : 'neutral'} dot>
-                {p.active ? t('admin.common.active') : t('admin.common.inactive')}
+                {p.archivedAt ? t('adminV7.archived') : p.active ? t('admin.common.active') : t('admin.common.inactive')}
               </StatusPill>
             </div>
           );
@@ -1196,13 +1098,16 @@ export function ProductsListPage() {
                     <Copy className="mr-2 size-4" />
                     <span>{t('adminExtra.bulkDuplicate')}</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void handleToggle(p)}>
+                  <DropdownMenuItem disabled={Boolean(p.archivedAt) || operationMutation.isPending} onClick={() => void handleToggle(p)}>
                     <Power className="mr-2 size-4" />
                     <span>
                       {p.active
                         ? t('admin.products.bulk.deactivate')
                         : t('admin.products.bulk.activate')}
                     </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => stageOperation({ kind: 'update', patch: { archived: !p.archivedAt } }, [p.id])}>
+                    {t(p.archivedAt ? 'adminV7.restore' : 'adminV7.archive')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setDeleteTarget(p)}
@@ -1218,7 +1123,7 @@ export function ProductsListPage() {
         },
       },
     ].filter((col) => canSeeCost || (col.id !== 'cost' && col.id !== 'margin')),
-    [lang, t, categoryMap, brandMap, navigate, toggleMutation.isPending, toggleMutation.variables, editingCell, canSeeCost],
+    [lang, t, categoryMap, brandMap, navigate, operationMutation.isPending, editingCell, canSeeCost, handleToggle, handleSaveInlineEdit, handleDuplicate, stageOperation],
   );
 
   const activeFiltersCount = [
@@ -1227,6 +1132,8 @@ export function ProductsListPage() {
     brandId,
     statusParam !== 'all' ? statusParam : '',
     stockParam !== 'all' ? stockParam : '',
+    health,
+    archived ? 'archived' : '',
   ].filter(Boolean).length;
 
   if (productsQuery.isError) {
@@ -1349,8 +1256,8 @@ export function ProductsListPage() {
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder={t('admin.products.searchPlaceholder')}
-                aria-label={t('admin.products.searchPlaceholder')}
+                placeholder={t('adminV7.searchProducts')}
+                aria-label={t('adminV7.searchProducts')}
                 data-testid="admin-products-search"
                 className="h-11 sm:h-10 pl-9"
               />
@@ -1358,6 +1265,16 @@ export function ProductsListPage() {
           }
           filters={
             <>
+              <select value={health ?? ''} onChange={(e) => updateParam('health', e.target.value)} aria-label={t('adminV7.health')} className="h-11 rounded-control border border-border-subtle bg-surface px-3 text-small">
+                <option value="">{t('adminV7.health')}</option>
+                <option value="missingPhotos">{t('adminV7.missingPhotos')}</option>
+                <option value="missingPrices">{t('adminV7.missingPrices')}</option>
+                {canSeeCost && <option value="profitWarnings">{t('adminV7.profitWarnings')}</option>}
+              </select>
+              <select value={String(archived)} onChange={(e) => updateParam('archived', e.target.value)} aria-label={t('adminV7.archived')} className="h-11 rounded-control border border-border-subtle bg-surface px-3 text-small">
+                <option value="false">{t('adminV7.currentProducts')}</option>
+                <option value="true">{t('adminV7.archived')}</option>
+              </select>
               <select
                 value={categoryId}
                 onChange={(e) => updateParam('categoryId', e.target.value)}
@@ -1411,61 +1328,7 @@ export function ProductsListPage() {
               </select>
             </>
           }
-          actions={
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setSavePresetOpen(true)}
-            >
-              <span>{t('admin.perfection.savePreset')}</span>
-            </Button>
-          }
         />
-
-        {presets.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-caption font-semibold text-ink-muted">
-              {t('admin.perfection.savedPresets')}:
-            </span>
-            {presets.map((preset) => (
-              <div
-                key={preset.id}
-                className="inline-flex min-h-8 [@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded-full border border-border-subtle bg-surface px-3 py-1 text-caption text-ink shadow-1"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchInput(preset.search);
-                    const next = new URLSearchParams();
-                    if (preset.search) next.set('q', preset.search);
-                    if (preset.categoryId) next.set('categoryId', preset.categoryId);
-                    if (preset.brandId) next.set('brandId', preset.brandId);
-                    if (preset.status && preset.status !== 'all')
-                      next.set('status', preset.status);
-                    if (preset.stock && preset.stock !== 'all')
-                      next.set('stock', preset.stock);
-                    setSearchParams(next);
-                  }}
-                  className="inline-flex min-h-11 items-center break-words font-medium hover:text-emerald-800"
-                >
-                  {preset.name}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPresets((prev) => prev.filter((p) => p.id !== preset.id))
-                  }
-                  className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-full text-ink-muted hover:text-status-danger"
-                  aria-label={t('admin.common.deletePreset')}
-                  title={t('admin.common.deletePreset')}
-                >
-                  <X className="size-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
 
         <AdminTable
           data={products}
@@ -1614,12 +1477,15 @@ export function ProductsListPage() {
               {t('admin.common.selected', { count: selectedIds.length })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="secondary" onClick={() => { setBulkValue(''); setBulkValueKind('price'); }}>{t('adminV7.bulkPrice')}</Button>
+              <Button size="sm" variant="secondary" onClick={() => { setBulkValue(''); setBulkValueKind('stock'); }}>{t('adminV7.bulkStock')}</Button>
+              <Button size="sm" variant="secondary" onClick={() => stageOperation({ kind: 'update', patch: { archived: !archived } })}>{t(archived ? 'adminV7.restore' : 'adminV7.archive')}</Button>
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
                 onClick={() => void handleBulkDuplicate()}
-                disabled={duplicateMutation.isPending}
+                disabled={operationMutation.isPending}
               >
                 <Copy className="size-3.5" aria-hidden="true" />
                 <span>{t('adminExtra.bulkDuplicate')}</span>
@@ -1666,7 +1532,7 @@ export function ProductsListPage() {
                     setBulkMarkupError(null);
                     setBulkMarkupOpen(true);
                   }}
-                  disabled={bulkMarkupMutation.isPending}
+                  disabled={operationMutation.isPending}
                 >
                   <Percent className="size-3.5" aria-hidden="true" />
                   <span>{t('admin.products.bulk.changeMarkup')}</span>
@@ -1682,7 +1548,7 @@ export function ProductsListPage() {
                   setBulkLeadMax('');
                   setBulkDeliveryOpen(true);
                 }}
-                disabled={bulkUpdateMutation.isPending}
+                disabled={operationMutation.isPending}
                 data-testid="admin-bulk-delivery"
               >
                 <Truck className="size-3.5" aria-hidden="true" />
@@ -1693,7 +1559,7 @@ export function ProductsListPage() {
                 size="sm"
                 variant="default"
                 onClick={() => void handleBulkToggle(true)}
-                disabled={bulkToggleMutation.isPending}
+                disabled={operationMutation.isPending}
               >
                 {t('admin.products.bulk.activate')}
               </Button>
@@ -1702,7 +1568,7 @@ export function ProductsListPage() {
                 size="sm"
                 variant="ghost"
                 onClick={() => void handleBulkToggle(false)}
-                disabled={bulkToggleMutation.isPending}
+                disabled={operationMutation.isPending}
               >
                 {t('admin.products.bulk.deactivate')}
               </Button>
@@ -1710,7 +1576,7 @@ export function ProductsListPage() {
                 type="button"
                 size="sm"
                 variant="destructive"
-                onClick={() => setBulkDeleteOpen(true)}
+                onClick={() => stageOperation({ kind: 'delete' })}
               >
                 {t('admin.products.bulk.delete')}
               </Button>
@@ -1749,8 +1615,8 @@ export function ProductsListPage() {
             ) : null
           }
           variant="destructive"
-          confirmLabel={t('admin.common.delete')}
-          loading={deleteMutation.isPending || toggleMutation.isPending}
+          confirmLabel={t(deleteTargetUsedInOrders ? 'adminV7.archive' : 'admin.common.delete')}
+          loading={deleteMutation.isPending || operationMutation.isPending}
           onConfirm={() => void handleConfirmDelete()}
           secondaryAction={
             deleteTargetUsedInOrders && deleteTarget?.active
@@ -1762,16 +1628,20 @@ export function ProductsListPage() {
           }
         />
 
-        <ConfirmDialog
-          open={bulkDeleteOpen}
-          onOpenChange={setBulkDeleteOpen}
-          title={t('admin.products.bulk.confirmDeleteTitle')}
-          description={t('admin.products.bulk.confirmDeleteDesc')}
-          variant="destructive"
-          confirmLabel={t('admin.common.delete')}
-          loading={bulkDeleteMutation.isPending}
-          onConfirm={() => void handleBulkDelete()}
-        />
+        {operationRequest && <ProductOperationDialog key={operationRequest.operationId} request={operationRequest} onClose={() => { setOperationRequest(null); setRowSelection({}); }} />}
+        <Dialog open={bulkValueKind !== null} onOpenChange={(open) => { if (!open) setBulkValueKind(null); }}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>{t(bulkValueKind === 'price' ? 'adminV7.bulkPrice' : 'adminV7.bulkStock')}</DialogTitle></DialogHeader>
+            <Label htmlFor="bulk-value">{t('adminV7.newValue')}</Label>
+            <Input id="bulk-value" type="number" min={bulkValueKind === 'price' ? 10 : 0} step={bulkValueKind === 'price' ? 10 : 1} value={bulkValue} onChange={(e) => setBulkValue(e.target.value)} />
+            <DialogFooter><Button onClick={() => {
+              const value = Number(bulkValue);
+              if (!bulkValue.trim() || !Number.isFinite(value) || (bulkValueKind === 'stock' ? value < 0 || !Number.isSafeInteger(value) : value < 10)) { toast.error(t('adminV7.invalidValue')); return; }
+              stageOperation({ kind: 'update', patch: bulkValueKind === 'price' ? { price: value } : { stock: value } });
+              setBulkValueKind(null);
+            }}>{t('adminV7.previewChanges')}</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <Dialog open={bulkMarkupOpen} onOpenChange={setBulkMarkupOpen}>
           <DialogContent className="max-h-[90dvh] overflow-y-auto">
@@ -1815,12 +1685,12 @@ export function ProductsListPage() {
                   type="button"
                   variant="secondary"
                   onClick={() => setBulkMarkupOpen(false)}
-                  disabled={bulkMarkupMutation.isPending}
+                  disabled={operationMutation.isPending}
                 >
                   {t('admin.common.cancel')}
                 </Button>
-                <Button type="submit" disabled={bulkMarkupMutation.isPending}>
-                  {bulkMarkupMutation.isPending && <SparkSpinner size={16} />}
+                <Button type="submit" disabled={operationMutation.isPending}>
+                  {operationMutation.isPending && <SparkSpinner size={16} />}
                   <span>{t('admin.common.apply')}</span>
                 </Button>
               </DialogFooter>
@@ -1861,8 +1731,8 @@ export function ProductsListPage() {
                 >
                   {t('admin.common.cancel')}
                 </Button>
-                <Button type="submit" disabled={bulkUpdateMutation.isPending}>
-                  {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                <Button type="submit" disabled={operationMutation.isPending}>
+                  {operationMutation.isPending && <SparkSpinner size={16} />}
                   <span>{t('admin.common.apply')}</span>
                 </Button>
               </DialogFooter>
@@ -1901,8 +1771,8 @@ export function ProductsListPage() {
                 >
                   {t('admin.common.cancel')}
                 </Button>
-                <Button type="submit" disabled={bulkUpdateMutation.isPending}>
-                  {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                <Button type="submit" disabled={operationMutation.isPending}>
+                  {operationMutation.isPending && <SparkSpinner size={16} />}
                   <span>{t('admin.common.apply')}</span>
                 </Button>
               </DialogFooter>
@@ -1978,16 +1848,16 @@ export function ProductsListPage() {
                   type="button"
                   variant="secondary"
                   onClick={() => setBulkDeliveryOpen(false)}
-                  disabled={bulkUpdateMutation.isPending}
+                  disabled={operationMutation.isPending}
                 >
                   {t('admin.common.cancel')}
                 </Button>
                 <Button
                   type="submit"
-                  disabled={bulkUpdateMutation.isPending}
+                  disabled={operationMutation.isPending}
                   data-testid="admin-bulk-delivery-apply"
                 >
-                  {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                  {operationMutation.isPending && <SparkSpinner size={16} />}
                   <span>{t('admin.common.apply')}</span>
                 </Button>
               </DialogFooter>
@@ -2046,8 +1916,8 @@ export function ProductsListPage() {
                 >
                   {t('admin.common.cancel')}
                 </Button>
-                <Button type="submit" disabled={bulkUpdateMutation.isPending}>
-                  {bulkUpdateMutation.isPending && <SparkSpinner size={16} />}
+                <Button type="submit" disabled={operationMutation.isPending}>
+                  {operationMutation.isPending && <SparkSpinner size={16} />}
                   <span>{t('admin.common.apply')}</span>
                 </Button>
               </DialogFooter>
@@ -2180,52 +2050,6 @@ export function ProductsListPage() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={savePresetOpen} onOpenChange={setSavePresetOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>{t('admin.perfection.savePresetTitle')}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3 py-2">
-              <Label htmlFor="preset-name">{t('admin.perfection.presetNameLabel')}</Label>
-              <Input
-                id="preset-name"
-                value={presetNameInput}
-                onChange={(e) => setPresetNameInput(e.target.value)}
-                placeholder="e.g. Active Low Stock"
-              />
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setSavePresetOpen(false)}
-              >
-                {t('admin.common.cancel')}
-              </Button>
-              <Button
-                type="button"
-                disabled={!presetNameInput.trim()}
-                onClick={() => {
-                  const newPreset: FilterPreset = {
-                    id: `preset-${Date.now()}`,
-                    name: presetNameInput.trim(),
-                    search: qParam,
-                    categoryId,
-                    brandId,
-                    status: statusParam,
-                    stock: stockParam,
-                  };
-                  setPresets((prev) => [...prev, newPreset]);
-                  setPresetNameInput('');
-                  setSavePresetOpen(false);
-                  toast.success(t('admin.perfection.presetSaved'));
-                }}
-              >
-                {t('admin.common.save')}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </div>
     </AdminPage>
   );

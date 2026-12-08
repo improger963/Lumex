@@ -70,15 +70,6 @@ export type DeliverySpeedFilter =
   | 'upto7'
   | 'any';
 
-export type DeliveryFilters = {
-  speed?: DeliverySpeedFilter;
-  inStockOnly?: boolean;
-  pickupToday?: boolean;
-  freeShipping?: boolean;
-  onOrder?: boolean;
-  region?: string;
-};
-
 /**
  * Global delivery configuration. All day ranges are working-day counts inside
  * the store timezone; holidays are `YYYY-MM-DD` keys in that same timezone.
@@ -137,6 +128,12 @@ export type Product = {
   markupPercent: number; // e.g. 80 means +80% over cost
   originalPrice?: number; // price before discount
   discount?: ProductDiscount;
+  /** Run D: absolute wholesale unit price (AMD) for a `wholesale`-tagged customer.
+   *  When set and valid, it beats both the group percent and the volume ladder.
+   *  Flows to PublicProduct (derivable from the already-public percent anyway). */
+  wholesalePrice?: number;
+  /** Run D: absolute VIP unit price (AMD) for a `vip`-tagged customer. */
+  vipPrice?: number;
   categoryId: string;
   brandId: string;
   images: string[]; // URLs or base64 data URLs
@@ -145,6 +142,10 @@ export type Product = {
   stock: number;
   lowStockThreshold?: number;
   sku: string;
+  barcode?: string;
+  supplierId?: string;
+  supplierProductCode?: string;
+  archivedAt?: string;
   internalCode: number; // unique auto-increment code starting at 1000 — admin only, NEVER exposed publicly
   active: boolean;
   seo?: ProductSeo;
@@ -162,7 +163,7 @@ export type Product = {
 
 export type PublicProduct = Omit<
   Product,
-  'cost' | 'markupPercent' | 'internalCode'
+  'cost' | 'markupPercent' | 'internalCode' | 'supplierId' | 'supplierProductCode'
 > & {
   activePromoSource?: 'product' | 'category' | 'brand';
 };
@@ -247,6 +248,13 @@ export type OrderStatusHistoryEntry = {
 export type Order = {
   id: string; // ORD-XXXXX
   userId?: string;
+  customerId?: string;
+  source?: OrderSource;
+  createdByStaffId?: string;
+  internalNote?: string;
+  preparing?: boolean;
+  deliveryAssignment?: { carrier: string; tracking: string };
+  adjustmentLedger?: boolean;
   visitorId?: string;
   items: OrderItem[];
   customer: {
@@ -425,6 +433,14 @@ export type CommunicationChannelSettings = {
   businessHours?: BusinessHoursConfig;
 };
 
+/** Run D: one step of the global quantity-based volume-tier ladder. A line whose
+ *  aggregate quantity reaches `minQty` gets `percent` off, combined as
+ *  max(groupPercent, percent) and only for wholesale/vip-tagged customers. */
+export type VolumeTier = {
+  minQty: number;
+  percent: number;
+};
+
 export type StoreSettings = {
   storeName: LocalizedString;
   tagline: LocalizedString;
@@ -445,6 +461,18 @@ export type StoreSettings = {
   };
   communication?: CommunicationChannelSettings;
   defaultMarkupPercent?: number;
+  /** Run C: percentage discount applied to logged-in customers whose linked
+   *  CustomerRecord has group='wholesale'. Undefined or 0 disables the tier. */
+  wholesaleDiscountPercent?: number;
+  /** Run C: percentage discount applied to logged-in customers whose linked
+   *  CustomerRecord has group='vip'. Undefined or 0 disables the tier. */
+  vipDiscountPercent?: number;
+  /** Run D: global quantity-based volume-tier ladder applied to wholesale/vip
+   *  lines (highest qualifying minQty wins, combined as max(groupPercent, tier)). */
+  volumeTiers?: VolumeTier[];
+  /** Run D: minimum order subtotal (AMD) enforced on customer checkout for
+   *  wholesale/vip customers. Undefined or 0 disables. Manual staff orders warn only. */
+  wholesaleMinOrderValue?: number;
   delivery?: DeliverySettings;
   /** Cost & profitability inputs entered by the owner (admin-only). */
   finance?: FinanceSettings;
@@ -487,6 +515,7 @@ export type StockMovementReason =
   | 'cancel_restore'
   | 'return_restore'
   | 'restock'
+  | 'deduction'
   | 'damage'
   | 'correction';
 
@@ -500,12 +529,126 @@ export type StockMovement = {
   nextStock: number;
   reason: StockMovementReason;
   refOrderId?: string;
+  refPurchaseId?: string;
+  refReturnId?: string;
+  operationId?: string;
   actorId?: string;
   actorName?: string;
   note?: string;
   variantId?: string;
   createdAt: string;
 };
+
+export type OperationInput = { operationId: string; expectedVersion?: number };
+export type OperationResult<T> = { value: T; replayed: boolean; productIds: string[] };
+
+export type Supplier = {
+  id: string;
+  name: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  address: string;
+  notes: string;
+  active: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+export type SupplierPayload = Omit<Supplier, 'id' | 'version' | 'createdAt' | 'updatedAt'>;
+export type PurchaseStatus = 'draft' | 'ordered' | 'partially_received' | 'received' | 'cancelled';
+export type PurchaseLine = {
+  id: string;
+  productId: string;
+  variantId?: string;
+  sku: string;
+  name: LocalizedString;
+  quantity: number;
+  received: number;
+  unitCost: number;
+};
+export type Purchase = {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  status: PurchaseStatus;
+  lines: PurchaseLine[];
+  notes: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  actorId: string;
+};
+export type PurchaseView = Omit<Purchase, 'lines'> & {
+  lines: (Omit<PurchaseLine, 'unitCost'> & { unitCost?: number })[];
+};
+export type PurchaseReceipt = {
+  id: string;
+  purchaseId: string;
+  supplierId: string;
+  lines: { lineId: string; productId: string; variantId?: string; quantity: number; unitCost: number }[];
+  operationId: string;
+  actorId: string;
+  actorName: string;
+  createdAt: string;
+};
+export type PurchaseReceiptView = Omit<PurchaseReceipt, 'lines'> & {
+  lines: (Omit<PurchaseReceipt['lines'][number], 'unitCost'> & { unitCost?: number })[];
+};
+export type PurchasePayload = {
+  supplierId: string;
+  lines: { productId: string; variantId?: string; quantity: number; unitCost: number }[];
+  notes?: string;
+};
+export type CustomerGroup = 'new' | 'returning' | 'wholesale' | 'vip';
+export type CustomerRecord = {
+  id: string;
+  userId?: string;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+  group?: CustomerGroup;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+export type ReturnCondition = 'sellable' | 'damaged' | 'unknown';
+export type ReturnRecord = {
+  id: string;
+  orderId: string;
+  status: 'requested' | 'approved' | 'rejected' | 'received';
+  lines: { lineIndex: number; quantity: number; condition: ReturnCondition; restock: boolean }[];
+  reason: string;
+  notes: string;
+  replacementOrderId?: string;
+  refundStatus: 'pending' | 'recorded' | 'not_required';
+  refundAmount?: number;
+  shippingRefund?: number;
+  refundReference?: string;
+  actorId: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  history: { action: string; actorId: string; createdAt: string; note?: string }[];
+};
+export type FinancialAdjustment = {
+  id: string;
+  orderId: string;
+  returnId?: string;
+  kind: 'refund_approved' | 'refund_recorded' | 'stock_recovery' | 'reversal';
+  amount: number;
+  lineIndex?: number;
+  quantity?: number;
+  costEstimated?: boolean;
+  reversesId?: string;
+  reason: string;
+  reference?: string;
+  actorId: string;
+  operationId: string;
+  createdAt: string;
+};
+export type OrderSource = 'website' | 'telephone' | 'whatsapp' | 'viber' | 'telegram' | 'instagram' | 'facebook' | 'in_store' | 'other';
 
 export type BackInStockSubscription = {
   id: string;
@@ -595,7 +738,10 @@ export type GetProductsParams = {
   inStock?: boolean;
   discounted?: boolean;
   stock?: 'low' | 'out';
+  incomingOnly?: boolean;
   status?: 'all' | 'active' | 'inactive';
+  archived?: boolean;
+  health?: 'missingPhotos' | 'missingPrices' | 'profitWarnings';
   sort?: AdminProductSort;
   activeOnly?: boolean;
   /** Delivery-speed filter (inclusive: `tomorrow` also matches same-day). */
@@ -661,6 +807,41 @@ export type ProductPayload = Omit<
   variants?: ProductVariant[];
   lowStockThreshold?: number;
   expectedVersion?: number;
+};
+
+export type ProductBulkPatch = {
+  categoryId?: string;
+  brandId?: string;
+  active?: boolean;
+  archived?: boolean;
+  discount?: ProductDiscount | null;
+  stock?: number;
+  price?: number;
+  markupPercent?: number;
+  availabilityType?: ProductAvailabilityType;
+  leadTimeDays?: DayRange | null;
+  handlingDays?: number | null;
+  pickupReady?: boolean;
+};
+
+export type ProductOperation =
+  | { kind: 'update'; patch: ProductBulkPatch }
+  | { kind: 'duplicate' }
+  | { kind: 'delete' };
+
+export type ProductOperationRequest = {
+  operationId: string;
+  ids: string[];
+  operation: ProductOperation;
+  expectedVersions?: Record<string, number>;
+};
+
+export type ProductOperationResult = {
+  id: string;
+  before?: AdminProduct;
+  after?: AdminProduct;
+  errorCode?: string;
+  replayed?: boolean;
 };
 
 export type CategoryPayload = Omit<Category, 'id' | 'version'> & {
@@ -813,6 +994,13 @@ export type OrderFinanceSnapshot = {
   contribution: number;
   /** True when at least one line had no cost snapshot and cost was estimated. */
   costEstimated?: boolean;
+  /** Run C: customer group whose tier was applied at commit time. Omitted when no tier. */
+  wholesaleGroup?: 'wholesale' | 'vip';
+  /** Run C: integer percentage that produced the tier-adjusted prices. */
+  wholesaleDiscountPercent?: number;
+  /** Run D: how the tier prices were derived at commit time. A hint only - the
+   *  frozen per-line Order.items[i].price remains the authoritative record. */
+  wholesalePricingMode?: 'percent' | 'volume' | 'override' | 'mixed';
   capturedAt: string;
 };
 

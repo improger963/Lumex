@@ -28,24 +28,3 @@ export function markStage(stage: StartupStage): void {
     // A duplicate mark name or a detached document is not worth a crash.
   }
 }
-
-/**
- * Reads the recorded stage offsets (ms since navigation start). Harness-only.
- *
- * `ensureSeeded()` is re-entered by every query that follows the first one, so
- * the same mark can be recorded several times; only the FIRST occurrence of a
- * stage describes the startup path and is what this returns.
- */
-export function readStartupStages(): Record<string, number> {
-  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') {
-    return {};
-  }
-  const stages: Record<string, number> = {};
-  for (const entry of performance.getEntriesByType('mark')) {
-    if (!entry.name.startsWith(PREFIX)) continue;
-    const stage = entry.name.slice(PREFIX.length);
-    if (stages[stage] !== undefined) continue;
-    stages[stage] = Math.round(entry.startTime);
-  }
-  return stages;
-}

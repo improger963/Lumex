@@ -1,0 +1,41 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
+import { api } from '../../services/apiClient';
+import type { CustomerGroup } from '../../services/types';
+
+/* ─── Queries ──────────────────────────────────────────────────────────── */
+
+export function useAdminCustomers(params?: { q?: string; group?: CustomerGroup }) {
+  return useQuery({
+    queryKey: [...queryKeys.admin.customers, params ?? {}] as const,
+    queryFn: () => api.adminListCustomers(params),
+    staleTime: 15_000,
+  });
+}
+
+export function useAdminCustomer(id: string) {
+  return useQuery({
+    queryKey: queryKeys.admin.customer(id),
+    queryFn: () => api.adminGetCustomer(id),
+    enabled: !!id,
+    staleTime: 10_000,
+  });
+}
+
+/* ─── Mutations ────────────────────────────────────────────────────────── */
+
+export function useAdminSaveCustomer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof api.adminSaveCustomer>[0]) => api.adminSaveCustomer(input),
+    onSuccess: () => invalidateDomain(qc, 'customerChanged'),
+  });
+}
+
+export function useAdminAssignCustomerGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: unknown) => api.adminAssignCustomerGroup(input),
+    onSuccess: () => invalidateDomain(qc, 'customerChanged'),
+  });
+}

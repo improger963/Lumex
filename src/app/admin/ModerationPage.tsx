@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Bell,
@@ -38,7 +39,15 @@ type TabKey = 'reviews' | 'callbacks' | 'backInStock' | 'newsletter';
 export function ModerationPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
-  const [tab, setTab] = useState<TabKey>('reviews');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const tab: TabKey = requestedTab === 'callbacks' || requestedTab === 'backInStock' || requestedTab === 'newsletter' ? requestedTab : 'reviews';
+  const pendingOnly = searchParams.get('pending') === '1';
+  const setTab = (value: TabKey) => setSearchParams((previous) => {
+    const next = new URLSearchParams(previous);
+    next.set('tab', value);
+    return next;
+  });
 
   const reviewsQuery = useAdminReviews();
   const callbacksQuery = useAdminCallbacks();
@@ -49,6 +58,8 @@ export function ModerationPage() {
   const moderateReviewMutation = useAdminModerateReview();
   const handleCallbackMutation = useAdminHandleCallback();
   const markNotifiedMutation = useAdminMarkBackInStockNotified();
+  const visibleReviews = (reviewsQuery.data ?? []).filter((row) => !pendingOnly || row.status === 'pending');
+  const visibleCallbacks = (callbacksQuery.data ?? []).filter((row) => !pendingOnly || row.status === 'pending');
 
   const productMap = useMemo(() => {
     const map = new Map<string, AdminProduct>();
@@ -164,14 +175,22 @@ export function ModerationPage() {
           })}
         </div>
 
+        {(tab === 'reviews' || tab === 'callbacks') && <label className="flex min-h-11 items-center gap-2 text-small">
+          <input type="checkbox" checked={pendingOnly} onChange={(event) => setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            if (event.target.checked) next.set('pending', '1'); else next.delete('pending');
+            return next;
+          })} />
+          {t('adminV7.pendingOnly')}
+        </label>}
         {tab === 'reviews' && (
           <div className="space-y-3">
             {reviewsQuery.isLoading ? (
               <Skeleton className="h-40 w-full" />
-            ) : (reviewsQuery.data ?? []).length === 0 ? (
+            ) : visibleReviews.length === 0 ? (
               <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
             ) : (
-              (reviewsQuery.data ?? []).map((rev) => {
+              visibleReviews.map((rev) => {
                 const prod = productMap.get(rev.productId);
                 return (
                   <Card
@@ -267,10 +286,10 @@ export function ModerationPage() {
         <div className="space-y-3">
           {callbacksQuery.isLoading ? (
             <Skeleton className="h-40 w-full" />
-          ) : (callbacksQuery.data ?? []).length === 0 ? (
+          ) : visibleCallbacks.length === 0 ? (
             <EmptyStateAdmin title={t('adminExtra.moderationEmpty')} />
           ) : (
-            (callbacksQuery.data ?? []).map((cb) => (
+            visibleCallbacks.map((cb) => (
               <Card
                 key={cb.id}
                 className="rounded-card border-border-subtle bg-surface shadow-1"

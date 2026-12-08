@@ -48,6 +48,7 @@ import {
   useWishlist,
 } from '../../hooks/useCommerce';
 import { useProduct, useRelatedProducts } from '../../hooks/useProduct';
+import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import {
   useDeliveryRangeLabel,
   useProductDeliveryEstimate,
@@ -137,6 +138,7 @@ export function ProductPage() {
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
   const { data: settings } = useStoreSettings();
+  const wholesaleTier = useWholesaleTier();
 
   const product = productQuery.data;
   const deliveryEstimate = useProductDeliveryEstimate(product, Math.max(1, qty));
@@ -445,9 +447,28 @@ export function ProductPage() {
         : availableStock > 0;
   const isOutOfStock = !purchasable;
   const needsBackInStock = availableStock <= 0;
-  const resolvedPricing = resolveProductPricing(product);
+  const resolvedPricing = resolveProductPricing(product, Date.now(), [], wholesaleTier);
+  const wholesaleApplied = resolvedPricing.wholesaleApplied;
+  const wholesaleLabel =
+    wholesaleApplied?.group === 'vip'
+      ? t('product.vipPriceLabel')
+      : wholesaleApplied
+        ? t('product.wholesalePriceLabel')
+        : '';
   const delta = selectedVariant?.priceDelta ?? 0;
   const unitPrice = Math.max(10, resolvedPricing.price + delta);
+  // Run D: quantity-ladder hint shown only to wholesale/vip-tagged viewers.
+  const volumeLadder = (settings?.volumeTiers ?? [])
+    .filter(
+      (v) =>
+        v &&
+        Number.isInteger(v.minQty) &&
+        v.minQty >= 2 &&
+        Number.isInteger(v.percent) &&
+        v.percent >= 1 &&
+        v.percent <= 100,
+    )
+    .sort((a, b) => a.minQty - b.minQty);
   const originalUnitPrice =
     typeof product.originalPrice === 'number'
       ? Math.max(10, product.originalPrice + delta)
@@ -671,6 +692,11 @@ export function ProductPage() {
                     discountPercent={discountPercent}
                     size="detail"
                   />
+                  {wholesaleApplied && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-micro font-semibold text-emerald-800">
+                      {wholesaleLabel}
+                    </span>
+                  )}
                   {liveUpdated && (
                     <StatusPill
                       tone="emerald"
@@ -682,6 +708,31 @@ export function ProductPage() {
                     </StatusPill>
                   )}
                 </div>
+                {wholesaleApplied && (
+                  <p className="text-caption text-emerald-800">
+                    {t('product.wholesalePriceNote')}
+                  </p>
+                )}
+                {wholesaleTier?.group && volumeLadder.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <p className="text-caption font-semibold text-ink-muted">
+                      {t('product.volumeTierHint')}
+                    </p>
+                    <ul
+                      data-testid="product-volume-tiers"
+                      className="space-y-0.5 text-caption text-ink-muted"
+                    >
+                      {volumeLadder.map((v) => (
+                        <li key={`${v.minQty}-${v.percent}`}>
+                          {t('product.volumeTierRow', {
+                            qty: v.minQty,
+                            percent: v.percent,
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {hasActiveDiscount && product.discount?.endsAt && (
                   <p className="text-caption text-ink-muted">
                     {t('product.discountUntil', {

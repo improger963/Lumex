@@ -3,6 +3,7 @@ import { useAuthStore } from '../../store/authStore';
 import { getDb, resetDbInstance } from '../db';
 import * as mockApi from '../mockApi';
 import { ensureSeeded } from '../seed';
+import type { ProductOperationRequest } from '../types';
 
 async function loginAsAdmin() {
   const res = await mockApi.login('admin@lumex.am', 'admin123');
@@ -183,7 +184,7 @@ describe('mockApi functional hardening', () => {
     const afterOrder = await db.get('products', target.id);
     expect(afterOrder?.stock).toBe(initialStock - 2);
 
-    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled');
+    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled', undefined, { reason: 'Test cancellation' });
     const afterCancel = await db.get('products', target.id);
     expect(afterCancel?.stock).toBe(initialStock);
 
@@ -332,7 +333,7 @@ describe('mockApi functional hardening', () => {
     expect(afterOrder?.stock).toBe(3);
     expect(afterOrder?.variants?.[0].stock).toBe(2);
 
-    await mockApi.adminUpdateOrderStatus(first.id, 'cancelled');
+    await mockApi.adminUpdateOrderStatus(first.id, 'cancelled', undefined, { reason: 'Test cancellation' });
     const afterCancel = await db.get('products', withVariant.id);
     expect(afterCancel?.stock).toBe(5);
     expect(afterCancel?.variants?.[0].stock).toBe(4);
@@ -375,7 +376,7 @@ describe('mockApi functional hardening', () => {
     expect(afterOrder?.variants?.[0].stock).toBe(0);
     expect(afterOrder?.stock).toBe(2);
 
-    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled');
+    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled', undefined, { reason: 'Test cancellation' });
     const afterCancel = await db.get('products', backordered.id);
     expect(afterCancel?.variants?.[0].stock).toBe(0);
     expect(afterCancel?.stock).toBe(2);
@@ -407,7 +408,7 @@ describe('mockApi functional hardening', () => {
     const afterOrder = await db.get('products', zeroStockProd.id);
     expect(afterOrder?.stock).toBe(0);
 
-    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled');
+    await mockApi.adminUpdateOrderStatus(order.id, 'cancelled', undefined, { reason: 'Test cancellation' });
     const afterCancel = await db.get('products', zeroStockProd.id);
     // Backordered units never left stock, so the cancel credits nothing back.
     expect(afterCancel?.stock).toBe(0);
@@ -437,6 +438,210 @@ describe('mockApi functional hardening', () => {
 
     const after = await db.get('products', target.id);
     expect(after?.stock).toBe(target.stock);
+  });
+
+  it('Run A: previews without writes and replays stock commits without duplicate ledger entries', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const product = (await db.getAll('products'))[0];
+    const request: ProductOperationRequest = {
+      operationId: 'run-a-stock-replay', ids: [product.id],
+      operation: { kind: 'update', patch: { stock: product.stock + 3 } },
+      expectedVersions: { [product.id]: product.version ?? 1 },
+    };
+    const movementCount = await db.count('stockMovements');
+    const auditCount = await db.count('auditLogs');
+    const preview = await mockApi.adminRunProductOperation(request);
+    expect(preview[0].after?.stock).toBe(product.stock + 3);
+    expect(await db.get('products', product.id)).toEqual(product);
+    expect(await db.count('stockMovements')).toBe(movementCount);
+    expect(await db.count('auditLogs')).toBe(auditCount);
+
+    const [first, second] = await Promise.all([
+      mockApi.adminRunProductOperation(request, false),
+      mockApi.adminRunProductOperation(request, false),
+    ]);
+    expect([first[0], second[0]].filter((row) => row.replayed)).toHaveLength(1);
+    expect((await db.get('products', product.id))?.stock).toBe(product.stock + 3);
+    expect(await db.count('stockMovements')).toBe(movementCount + 1);
+    expect(await db.count('auditLogs')).toBe(auditCount + 1);
+    expect((await mockApi.adminRunProductOperation({ ...request, operation: { kind: 'update', patch: { stock: 0 } } }, false))[0].errorCode).toBe('OPERATION_REUSED');
+  });
+
+  it('Run A: rejects stale rows while committing valid rows and requires versions', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const [first, second] = await db.getAll('products');
+    const request: ProductOperationRequest = {
+      operationId: 'run-a-stale-rows', ids: [first.id, second.id],
+      operation: { kind: 'update', patch: { stock: 7 } },
+      expectedVersions: { [first.id]: first.version ?? 1, [second.id]: second.version ?? 1 },
+    };
+    const concurrent = { ...first, stock: 99, version: (first.version ?? 1) + 1 };
+    await db.put('products', concurrent);
+    const result = await mockApi.adminRunProductOperation(request, false);
+    expect(result[0].errorCode).toBe('VERSION_CONFLICT');
+    expect(result[1].errorCode).toBeUndefined();
+    expect(await db.get('products', first.id)).toEqual(concurrent);
+    expect((await db.get('products', second.id))?.stock).toBe(7);
+    const missingVersion = await mockApi.adminRunProductOperation({ ...request, operationId: 'run-a-no-version', expectedVersions: undefined }, false);
+    expect(missingVersion.every((row) => row.errorCode === 'VERSION_CONFLICT')).toBe(true);
+  });
+
+  it('Run A: duplicates to unique draft identities with zero product and variant stock', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const product = (await db.getAll('products'))[0];
+    await db.put('products', { ...product, variants: [{ id: 'original-variant', label: { hy: 'Սև', ru: 'Чёрный' }, stock: 4 }] });
+    const request: ProductOperationRequest = {
+      operationId: 'run_a_duplicate', ids: [product.id], operation: { kind: 'duplicate' },
+      expectedVersions: { [product.id]: product.version ?? 1 },
+    };
+    const count = await db.count('products');
+    const preview = await mockApi.adminRunProductOperation(request);
+    expect(await db.count('products')).toBe(count);
+    const [row] = await mockApi.adminRunProductOperation(request, false);
+    expect(row.errorCode).toBeUndefined();
+    expect(row.after).toMatchObject({ active: false, stock: 0, version: 1 });
+    expect(row.after?.id).not.toBe(product.id);
+    expect(row.after?.sku).not.toBe(product.sku);
+    expect(row.after?.slug).toMatch(/^[a-z0-9-]+$/);
+    expect(row.after?.internalCode).toBe(preview[0].after?.internalCode);
+    expect(row.after?.variants?.[0].stock).toBe(0);
+    expect(row.after?.variants?.[0].id).not.toBe('original-variant');
+    expect((await mockApi.adminRunProductOperation(request, false))[0].after?.id).toBe(row.after?.id);
+    expect(await db.count('products')).toBe(count + 1);
+  });
+
+  it('Run A: archives and restores historical products without altering orders or stock', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const orders = await db.getAll('orders');
+    const product = (await db.get('products', orders[0].items[0].productId))!;
+    const request: ProductOperationRequest = {
+      operationId: 'run-a-history-delete', ids: [product.id], operation: { kind: 'delete' },
+      expectedVersions: { [product.id]: product.version ?? 1 },
+    };
+    expect((await mockApi.adminRunProductOperation(request, false))[0].errorCode).toBe('PRODUCT_HAS_ORDERS');
+    await expect(mockApi.adminDeleteProduct(product.id)).rejects.toMatchObject({ code: 'PRODUCT_HAS_ORDERS' });
+    const [archived] = await mockApi.adminRunProductOperation({ ...request, operationId: 'run-a-archive', operation: { kind: 'update', patch: { archived: true } } }, false);
+    expect(archived.after?.archivedAt).toBeTruthy();
+    expect(archived.after?.active).toBe(false);
+    const [restored] = await mockApi.adminRunProductOperation({ ...request, operationId: 'run-a-restore', expectedVersions: { [product.id]: archived.after!.version! }, operation: { kind: 'update', patch: { archived: false } } }, false);
+    expect(restored.after?.archivedAt).toBeUndefined();
+    expect(restored.after?.active).toBe(false);
+    expect(restored.after?.stock).toBe(product.stock);
+    expect(await db.getAll('orders')).toEqual(orders);
+  });
+
+  it('Run A: refuses incomplete publication and out-of-range handling overrides', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const product = (await db.getAll('products'))[0];
+    await db.put('products', { ...product, active: false, images: [] });
+    const request: ProductOperationRequest = {
+      operationId: 'run-a-publication', ids: [product.id],
+      operation: { kind: 'update', patch: { active: true } },
+      expectedVersions: { [product.id]: product.version ?? 1 },
+    };
+    expect((await mockApi.adminRunProductOperation(request, false))[0].errorCode).toBe('PRODUCT_INCOMPLETE');
+    expect((await db.get('products', product.id))?.active).toBe(false);
+    expect((await mockApi.adminRunProductOperation({ ...request, operation: { kind: 'update', patch: { handlingDays: 61 } } }))[0].errorCode).toBe('INVALID_DELIVERY');
+  });
+
+  it('Run A: concurrent form saves conflict instead of overwriting stock', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const product = (await db.getAll('products'))[0];
+    const outcomes = await Promise.allSettled([
+      mockApi.adminUpdateProduct(product.id, { active: false, stock: 6, expectedVersion: product.version ?? 1 }),
+      mockApi.adminUpdateProduct(product.id, { active: false, stock: 9, expectedVersion: product.version ?? 1 }),
+    ]);
+    expect(outcomes.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const rejected = outcomes.find((result) => result.status === 'rejected');
+    expect(rejected?.status === 'rejected' && rejected.reason).toMatchObject({ code: 'VERSION_CONFLICT' });
+    expect((await db.get('products', product.id))?.version).toBe((product.version ?? 1) + 1);
+  });
+
+  it('Run A: manager previews and conflict responses do not expose costs or audit snapshots', async () => {
+    await ensureSeeded();
+    const db = await getDb();
+    const product = (await db.getAll('products'))[0];
+    const manager = await mockApi.login('manager@lumex.am', 'manager123');
+    useAuthStore.getState().setAuth(manager.user, manager.token);
+    const request: ProductOperationRequest = {
+      operationId: 'run-a-manager', ids: [product.id], operation: { kind: 'update', patch: { stock: 3 } },
+    };
+    const [preview] = await mockApi.adminRunProductOperation(request);
+    expect(preview.before?.cost).toBe(0);
+    expect(preview.after?.cost).toBe(0);
+    await expect(mockApi.adminRunProductOperation({ ...request, operation: { kind: 'update', patch: { markupPercent: 20 } } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(mockApi.adminUpdateProduct(product.id, { expectedVersion: (product.version ?? 1) + 1 })).rejects.toMatchObject({ code: 'VERSION_CONFLICT', details: { latest: { cost: 0 } } });
+    expect((await mockApi.adminGetStats('today')).recentAuditLogs).toEqual([]);
+  });
+
+  it('Run A: manager deletion undo restores private stored fields and replay cannot overwrite later edits', async () => {
+    await ensureSeeded();
+    const db = await getDb();
+    const used = new Set((await db.getAll('orders')).flatMap((order) => order.items.map((item) => item.productId)));
+    const original = (await db.getAll('products')).find((product) => !used.has(product.id))!;
+    const manager = await mockApi.login('manager@lumex.am', 'manager123');
+    useAuthStore.getState().setAuth(manager.user, manager.token);
+    const snapshot = await mockApi.adminGetProduct(original.id);
+    expect(snapshot.cost).toBe(0);
+    await mockApi.adminDeleteProduct(original.id);
+    const auditCount = await db.count('auditLogs');
+    const [restored] = await mockApi.adminRestoreProducts([{ ...snapshot, stock: 999, price: 10, cost: 0 }]);
+    expect(restored.cost).toBe(0);
+    expect(await db.get('products', original.id)).toEqual({ ...original, version: (original.version ?? 1) + 1 });
+    expect(await db.count('auditLogs')).toBe(auditCount + 1);
+    const later = { ...original, stock: 98, version: (original.version ?? 1) + 2 };
+    await db.put('products', later);
+    expect(await mockApi.adminRestoreProducts([snapshot])).toEqual([]);
+    expect(await db.get('products', original.id)).toEqual(later);
+    expect(await db.count('auditLogs')).toBe(auditCount + 1);
+  });
+
+  it('Run A: deletion undo rejects identity collisions and rolls back other rows', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const used = new Set((await db.getAll('orders')).flatMap((order) => order.items.map((item) => item.productId)));
+    const originals = (await db.getAll('products')).filter((product) => !used.has(product.id)).slice(0, 2);
+    await mockApi.adminBulkDeleteProducts(originals.map((product) => product.id));
+    const collision = { ...originals[1], id: 'run-a-collision', slug: 'run-a-collision', internalCode: 99999 };
+    await db.put('products', collision);
+    const auditCount = await db.count('auditLogs');
+    await expect(mockApi.adminRestoreProducts(originals)).rejects.toMatchObject({ code: 'SKU_TAKEN' });
+    expect(await db.get('products', originals[0].id)).toBeUndefined();
+    expect(await db.get('products', originals[1].id)).toBeUndefined();
+    expect(await db.get('products', collision.id)).toEqual(collision);
+    expect(await db.count('auditLogs')).toBe(auditCount);
+    await db.delete('products', collision.id);
+    expect(await mockApi.adminRestoreProducts(originals)).toHaveLength(2);
+  });
+
+  it('Run A: deletion undo cannot insert arbitrary snapshots or replay an older deletion', async () => {
+    await ensureSeeded();
+    await loginAsAdmin();
+    const db = await getDb();
+    const used = new Set((await db.getAll('orders')).flatMap((order) => order.items.map((item) => item.productId)));
+    const original = (await db.getAll('products')).find((product) => !used.has(product.id))!;
+    await expect(mockApi.adminRestoreProducts([{ ...original, id: 'run-a-forged' }])).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await db.get('products', 'run-a-forged')).toBeUndefined();
+    await mockApi.adminDeleteProduct(original.id);
+    const [firstRestore] = await mockApi.adminRestoreProducts([original]);
+    await mockApi.adminDeleteProduct(original.id);
+    await expect(mockApi.adminRestoreProducts([original])).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    expect(await db.get('products', original.id)).toBeUndefined();
+    expect(await mockApi.adminRestoreProducts([firstRestore])).toHaveLength(1);
+    expect((await db.get('products', original.id))?.cost).toBe(original.cost);
   });
 
   it('throttles repeated failed login attempts and blocks unauthorized user wishlist access', async () => {

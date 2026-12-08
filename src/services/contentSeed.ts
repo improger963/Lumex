@@ -33,18 +33,6 @@ import { STUDIO_HERO_IMAGE, getCategoryStudioImage } from '../lib/studioImages';
  */
 export const CONTENT_SEED_VERSION = 2;
 
-/** Lucide icon names permitted for Benefit items (validated in the editor). */
-export const ALLOWED_BENEFIT_ICONS = [
-  'ShieldCheck',
-  'Truck',
-  'Headset',
-  'BadgeCheck',
-  'Sparkles',
-  'PackageCheck',
-  'Clock',
-  'Award',
-] as const;
-
 const L = (hy: string, ru: string): LocalizedString => ({ hy, ru });
 
 /** Registered legal entity printed on invoices until an editor changes it. */

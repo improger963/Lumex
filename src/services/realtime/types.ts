@@ -195,7 +195,13 @@ export interface PresenceUpdateEvent extends RealtimeEventBase<'presence.update'
   payload: PresenceUpdatePayload;
 }
 
+export type RetailEventType = 'supplier.changed' | 'purchase.changed' | 'return.changed' | 'customer.changed';
+export type RetailChangedEvent = {
+  [K in RetailEventType]: RealtimeEventBase<K, 'admin'> & { entityIds: string[] };
+}[RetailEventType];
+
 export type RealtimeEvent =
+  | RetailChangedEvent
   | ProductChangedEvent
   | PriceChangedEvent
   | StockChangedEvent

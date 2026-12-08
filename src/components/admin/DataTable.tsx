@@ -294,8 +294,14 @@ export function DataTable<TData>({
         aria-label={t('adminWorkspace.tableRegion')}
         tabIndex={0}
         className={cn(
+          // Always bound the desktop scroll region, not only when virtualizing.
+          // Otherwise a normal paginated list (e.g. 20 rows/page) grows to the
+          // full content height, so the table never scrolls on its own: the
+          // whole page scrolls, taking the sticky header, filters and pagination
+          // out of view. With a max-height the region owns the vertical scroll
+          // and the sticky <thead> works; short tables show no scrollbar.
           'hidden w-full overflow-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 sm:block',
-          shouldVirtualize && maxHeightClassName,
+          maxHeightClassName,
         )}
       >
         <table className="w-full border-collapse text-left text-small tabular-nums">

@@ -13,6 +13,7 @@ import type {
   Paginated,
   PaymentStatus,
 } from '../../services/types';
+import type { AdminQuoteInput, AdminQuote } from '../../services/mockApiOrders';
 
 export function useAdminOrders(params: AdminOrdersParams = {}) {
   return useQuery({
@@ -139,10 +140,18 @@ export function useAdminAdjustOrderPromise() {
 export function useAdminCancelOrder() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.adminCancelOrder(id),
-    onSuccess: (updated, id) => {
-      queryClient.setQueryData(queryKeys.admin.order(id), updated);
-      invalidateDomain(queryClient, 'orderChanged', { entityId: id });
+    mutationFn: ({
+      id,
+      reason,
+      expectedVersion,
+    }: {
+      id: string;
+      reason: string;
+      expectedVersion?: number;
+    }) => api.adminCancelOrder(id, { reason, expectedVersion }),
+    onSuccess: (updated, vars) => {
+      queryClient.setQueryData(queryKeys.admin.order(vars.id), updated);
+      invalidateDomain(queryClient, 'orderChanged', { entityId: vars.id });
     },
   });
 }
@@ -150,8 +159,15 @@ export function useAdminCancelOrder() {
 export function useAdminBulkUpdateOrderStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ ids, status }: { ids: string[]; status: OrderStatus }) =>
-      api.adminBulkUpdateOrderStatus(ids, status),
+    mutationFn: ({
+      ids,
+      status,
+      reason,
+    }: {
+      ids: string[];
+      status: OrderStatus;
+      reason?: string;
+    }) => api.adminBulkUpdateOrderStatus(ids, status, { reason }),
     onSuccess: () => {
       invalidateDomain(queryClient, 'orderChanged');
     },
@@ -176,3 +192,26 @@ export function useAdminUpdateOrderPaymentStatus() {
     },
   });
 }
+
+/** Read-only staff quote using the same pipeline as public checkout. */
+export function useAdminQuoteOrder() {
+  return useMutation({ mutationFn: (input: AdminQuoteInput) => api.adminQuoteOrder(input) });
+}
+
+/**
+ * Manual-order commit. The caller supplies the previously-quoted fingerprint
+ * so the write fails closed when prices, stock, settings or the coupon drift
+ * between quote and confirm.
+ */
+export function useAdminCreateManualOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof api.adminCreateOrder>[0]) => api.adminCreateOrder(input),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'orderChanged');
+      invalidateDomain(queryClient, 'stockChanged');
+    },
+  });
+}
+
+export type { AdminQuote, AdminQuoteInput };

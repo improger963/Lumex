@@ -527,6 +527,19 @@ export class RealtimeClient {
     }
 
     switch (event.type) {
+      case 'supplier.changed':
+        this.queuedDomains.add('supplierChanged');
+        break;
+      case 'purchase.changed':
+        this.queuedDomains.add('purchaseChanged');
+        break;
+      case 'return.changed':
+        this.queuedDomains.add('returnChanged');
+        this.queuedDomains.add('orderChanged');
+        break;
+      case 'customer.changed':
+        this.queuedDomains.add('customerChanged');
+        break;
       case 'product.changed':
         this.queuedDomains.add('productChanged');
         if (

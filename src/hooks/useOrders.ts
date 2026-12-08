@@ -1,18 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
-import type { CreateOrderPayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
-
-export function useCreateOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: CreateOrderPayload) => api.createOrder(payload),
-    onSuccess: () => {
-      invalidateDomain(queryClient, 'orderChanged');
-    },
-  });
-}
 
 export function useTrackOrder(orderId: string, phone: string) {
   return useQuery({

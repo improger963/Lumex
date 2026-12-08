@@ -82,11 +82,3 @@ export function useSearchSuggestions(query: string) {
     staleTime: 15_000,
   });
 }
-
-export function useSitemapEntries() {
-  return useQuery({
-    queryKey: queryKeys.sitemap,
-    queryFn: () => api.getSitemapEntries(),
-    staleTime: 60_000,
-  });
-}

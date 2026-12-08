@@ -88,6 +88,9 @@ on direct navigation. `null` means "any staff member".
 | `outbox` | `outbox` |
 | `inbox` | `inbox` |
 | `customers` | `customers` |
+| `returns` | `returns` |
+| `suppliers` | `suppliers` |
+| `purchases` | `purchases` |
 | `users` | `users` |
 | `settings` | `settings` |
 | `audit` | `audit` |
@@ -117,6 +120,39 @@ on direct navigation. `null` means "any staff member".
    call cannot bypass the UI guard.
 3. **Field level** — cost price / margin columns and inputs render only when
    `canViewCostPrice` / `canViewMargin` is true, so a manager never sees them.
+
+## Store settings
+
+The `/admin/settings` **Pricing** section carries a "Wholesale pricing" pair of
+integer inputs — `wholesaleDiscountPercent` and `vipDiscountPercent` (0–100, `0`
+disables the tier). Editing them is admin-only (the existing `settings`
+capability) and routes through the `useAdminUpdateSettings` mutation with its
+`expectedVersion` guard; no new capability or route was introduced. The tier is
+driven per-shopper by `CustomerGroup` (edited only in `CustomerDetailPage`, which
+shows a banner when a profile is `wholesale`/`vip`) and affects future pricing —
+historical orders keep their frozen `OrderFinanceSnapshot.wholesaleGroup` /
+`wholesaleDiscountPercent`.
+
+### Run D — pricing depth (same `settings` / cost capabilities)
+
+The **Pricing** section additionally carries a `wholesaleMinOrderValue` integer
+input (AMD; `0`/empty disables) and a **volume-tier** repeater driven by
+`useFieldArray({ name: 'volumeTiers' })` — rows of `minQty` (≥ 2) + `percent`
+(1–100), add/remove, capped at 5, sorted ascending by `minQty`. Both are saved
+through the existing `useAdminUpdateSettings` + `expectedVersion` path; no new
+capability, route or event was introduced. The ladder and the minimum are **global**
+(one ladder for every SKU) and apply only to `wholesale`/`vip`-tagged shoppers.
+
+Per-SKU absolute overrides live on the product edit form: optional `wholesalePrice`
+and `vipPrice` integer inputs in the **cost-gated pricing area** (the same
+`canViewCostPrice` / `products.costPrice` section as cost and markup, so admin-only
+in the UI). An empty field submits `undefined` and clears the override; an override
+must be a whole number below the resolved base price to take effect (at/above base
+falls through to the percentage path rather than raising the price). The precedence
+per line is **override → max(group percent, matching volume-tier percent) → group
+percent**. `OrderDetailPage` surfaces the recorded path via a mode chip (volume /
+override / mixed) next to the existing tier line; the frozen per-line `Order.items[i].price`
+remains the authoritative record.
 
 ## Audit
 

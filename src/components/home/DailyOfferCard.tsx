@@ -7,6 +7,7 @@ import { LumexImage } from '../common/LumexImage';
 import { PriceBlock } from '../common/PriceBlock';
 import { Button } from '../ui/button';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
+import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { resolveProductPricing } from '../../lib/pricing';
 import { resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn, getLocalized } from '../../lib/utils';
@@ -85,8 +86,9 @@ export function DailyOfferCard({
   );
   const promoImageUrl = useMediaUrl(offer.imageMediaId);
   const deliveryEstimate = useProductDeliveryEstimate(product);
+  const wholesaleTier = useWholesaleTier();
 
-  const resolved = product ? resolveProductPricing(product) : null;
+  const resolved = product ? resolveProductPricing(product, Date.now(), [], wholesaleTier) : null;
   const hasDiscount = Boolean(
     resolved &&
       resolved.discountStatus === 'active' &&

@@ -5,6 +5,7 @@ import type {
   PromoRule,
   ShippingMethod,
   StoreSettings,
+  VolumeTier,
 } from '../services/types';
 import { DEFAULT_SHIPPING_METHODS, REGIONS } from './constants';
 
@@ -77,6 +78,11 @@ export function isDiscountActiveNow(
   return getDiscountStatus(discount, nowMs) === 'active';
 }
 
+export function isPromoRuleExpiringSoon(rule: PromoRule, nowMs = Date.now()): boolean {
+  const end = rule.discount.endsAt ? Date.parse(rule.discount.endsAt) : NaN;
+  return isDiscountActiveNow(rule.discount, nowMs) && end >= nowMs && end <= nowMs + 7 * 86_400_000;
+}
+
 export function computeRawDiscountedPrice(
   originalPrice: number,
   discount: Pick<ProductDiscount, 'type' | 'value'>,
@@ -141,8 +147,33 @@ export function computeDiscountedPrice(
   };
 }
 
+export type WholesaleTierGroup = 'wholesale' | 'vip';
+
+export type WholesaleTierInput = {
+  group?: WholesaleTierGroup;
+  wholesalePercent?: number;
+  vipPercent?: number;
+  /** Run D: global quantity-based ladder; the highest qualifying minQty wins. */
+  volumeTiers?: VolumeTier[];
+  /** Run D: aggregate line quantity used to match volume tiers (defaults to 1). */
+  qty?: number;
+};
+
+export type WholesaleApplied = {
+  group: WholesaleTierGroup;
+  percent: number;
+  baseBeforeTier: number;
+  /** Run D: which path produced this price. */
+  mode?: 'percent' | 'volume' | 'override';
+  /** Run D: the volume-tier minQty that matched (volume mode only). */
+  minQty?: number;
+};
+
 export function resolveProductPricing<
-  T extends Pick<Product, 'price' | 'originalPrice' | 'discount'> & {
+  T extends Pick<
+    Product,
+    'price' | 'originalPrice' | 'discount' | 'wholesalePrice' | 'vipPrice'
+  > & {
     categoryId?: string;
     brandId?: string;
   },
@@ -150,10 +181,12 @@ export function resolveProductPricing<
   product: T,
   nowMs = Date.now(),
   promoRules: PromoRule[] = [],
+  tier?: WholesaleTierInput,
 ): T & {
   discountStatus: DiscountStatus | null;
   discountPercent: number;
   activePromoSource?: 'product' | 'category' | 'brand';
+  wholesaleApplied?: WholesaleApplied;
 } {
   const baseOriginal =
     product.originalPrice && product.originalPrice > 0
@@ -196,22 +229,144 @@ export function resolveProductPricing<
     }
   }
 
+  let finalPrice = bestSource
+    ? bestPrice
+    : product.discount && product.originalPrice
+      ? baseOriginal
+      : product.price;
+  let finalPercent = bestSource ? bestPercent : 0;
+  let wholesaleApplied: WholesaleApplied | undefined;
+
+  const tierGroup = tier?.group;
+  if (tierGroup && finalPrice > 0) {
+    const groupPercentRaw =
+      tierGroup === 'wholesale' ? tier?.wholesalePercent : tier?.vipPercent;
+    const groupPercent =
+      typeof groupPercentRaw === 'number' &&
+      Number.isFinite(groupPercentRaw) &&
+      Number.isInteger(groupPercentRaw) &&
+      groupPercentRaw >= 1 &&
+      groupPercentRaw <= 100
+        ? groupPercentRaw
+        : undefined;
+
+    let mode: 'percent' | 'volume' | 'override' | undefined;
+    let effectivePercent = groupPercent;
+    let matchedMinQty: number | undefined;
+    let tiered: number | undefined;
+
+    // 1. Per-SKU absolute override wins over every percentage path.
+    const override =
+      tierGroup === 'wholesale' ? product.wholesalePrice : product.vipPrice;
+    if (
+      typeof override === 'number' &&
+      Number.isFinite(override) &&
+      Number.isInteger(override) &&
+      override > 0 &&
+      override < finalPrice
+    ) {
+      const overrideRounded = roundToNearest10(override);
+      if (Number.isFinite(overrideRounded) && overrideRounded > 0 && overrideRounded < finalPrice) {
+        mode = 'override';
+        tiered = overrideRounded;
+        effectivePercent = Math.max(
+          1,
+          Math.round(((finalPrice - overrideRounded) / finalPrice) * 100),
+        );
+      }
+    }
+
+    // 2/3. No override: pick the best volume step and combine as max(group, volume).
+    if (mode !== 'override') {
+      const qty =
+        typeof tier?.qty === 'number' && Number.isFinite(tier.qty)
+          ? Math.floor(tier.qty)
+          : 1;
+      let bestVolume: number | undefined;
+      let bestVolumeMinQty: number | undefined;
+      for (const step of tier?.volumeTiers ?? []) {
+        if (
+          step &&
+          Number.isInteger(step.minQty) &&
+          step.minQty >= 2 &&
+          Number.isInteger(step.percent) &&
+          step.percent >= 1 &&
+          step.percent <= 100 &&
+          qty >= step.minQty &&
+          (bestVolumeMinQty === undefined || step.minQty > bestVolumeMinQty)
+        ) {
+          bestVolume = step.percent;
+          bestVolumeMinQty = step.minQty;
+        }
+      }
+      if (bestVolume !== undefined) {
+        effectivePercent = Math.max(groupPercent ?? 0, bestVolume);
+        if (groupPercent === undefined || bestVolume > groupPercent) {
+          mode = 'volume';
+          matchedMinQty = bestVolumeMinQty;
+        } else {
+          mode = 'percent';
+        }
+      } else if (groupPercent !== undefined) {
+        mode = 'percent';
+      }
+
+      if (
+        mode &&
+        typeof effectivePercent === 'number' &&
+        Number.isInteger(effectivePercent) &&
+        effectivePercent >= 1 &&
+        effectivePercent <= 100
+      ) {
+        const percentTiered = roundToNearest10(
+          finalPrice * (1 - effectivePercent / 100),
+        );
+        if (Number.isFinite(percentTiered) && percentTiered > 0 && percentTiered < finalPrice) {
+          tiered = percentTiered;
+        } else {
+          mode = undefined;
+        }
+      } else {
+        mode = undefined;
+      }
+    }
+
+    if (mode && tiered !== undefined && typeof effectivePercent === 'number') {
+      wholesaleApplied = {
+        group: tierGroup,
+        percent: effectivePercent,
+        baseBeforeTier: finalPrice,
+        mode,
+        ...(matchedMinQty !== undefined ? { minQty: matchedMinQty } : {}),
+      };
+      finalPrice = tiered;
+      if (Number.isFinite(baseOriginal) && baseOriginal > 0) {
+        finalPercent = Math.max(
+          1,
+          Math.round(((baseOriginal - tiered) / baseOriginal) * 100),
+        );
+      }
+    }
+  }
+
   if (bestSource) {
     return {
       ...product,
       originalPrice: baseOriginal,
-      price: bestPrice,
+      price: finalPrice,
       discountStatus: resolvedStatus,
-      discountPercent: bestPercent,
+      discountPercent: finalPercent,
       activePromoSource: bestSource,
+      ...(wholesaleApplied ? { wholesaleApplied } : {}),
     };
   }
 
   return {
     ...product,
-    price: product.discount && product.originalPrice ? baseOriginal : product.price,
+    price: finalPrice,
     discountStatus: resolvedStatus,
-    discountPercent: 0,
+    discountPercent: finalPercent,
+    ...(wholesaleApplied ? { wholesaleApplied } : {}),
   };
 }
 

@@ -15,16 +15,6 @@ import handTools400 from '../assets/images/cat_handtools_studio_400.webp';
 
 export const STUDIO_HERO_IMAGE = heroTools1200;
 
-export const STUDIO_IMAGES_POOL = [
-  drills800,
-  hammer800,
-  grinder800,
-  saw800,
-  laser800,
-  handTools800,
-  heroTools1200,
-] as const;
-
 const STUDIO_SRCSET_MAP: Record<string, string> = {
   [heroTools1200]: `${heroTools640} 640w, ${heroTools1200} 1200w`,
   [drills800]: `${drills400} 400w, ${drills800} 800w`,

@@ -1,5 +1,176 @@
 # LUMEX — Implementation progress
 
+## Professional E-Commerce v7.0 — Run A (PARTIAL)
+
+Scope: sections 01–05 only. Navigation/dashboard and core product operations are implemented in source; product simple-mode follow-through and runtime acceptance remain open. Runs B–D have not started. The v6 entry and older workstream results below are historical evidence, not verification of these changes.
+
+### Functional inventory and disposition
+
+Source inspection covered existing routes, roles, API boundaries, product/order data, inventory, finance, CMS/promotions, communication, settings, storefront and customer-account entry points. This is a source-level inventory, not an exhaustive rendered-control audit.
+
+| Area / finding | Classification | Run A disposition |
+| --- | --- | --- |
+| Storefront search/catalog/PDP, cart/checkout, tracking, account and saved items | KEEP | Preserve existing capabilities, routes and pricing contracts; broader storefront changes belong to Run D. |
+| Order management, payment/status history, delivery promises and financial snapshots | KEEP | Reuse filtered order views; no order/history rewrite. Supplier/manual-order/return workflow additions belong to Run B. |
+| Inventory journal, discounts/coupons/promo rules, CMS editors, chat/moderation/outbox | KEEP | Preserve each distinct business capability; reorganize entry points rather than remove services. |
+| Finance, settings, user permissions, audit and backup | KEEP | Preserve admin-only restrictions and existing advanced destinations. No finance-policy or backup-schema rewrite. |
+| Sidebar organization and order-status navigation | SIMPLIFY | Eight business groups; query-aware order links reuse the existing page and RBAC. CMS child editors retain a selected hub entry. |
+| Repeated dashboard quick-action presentation and product filter presets | MERGE | One quick-action area; one shared saved-view interface with non-destructive legacy preset migration. |
+| Superseded product preset controls/state and duplicate quick-action presentation | REMOVE | Removed redundant presentation only. No route, unique business capability, test, service endpoint or business record removed. |
+| Dashboard queues, period labels, direct management destinations | IMPROVE | Real counts and filtered links, store-calendar presets, equal-length comparisons, explicit sales/catalog-margin semantics; expanded reports retained. |
+| Product editor density and save actions | SIMPLIFY | Advanced/specification/discount/delivery disclosures, draft/publish/add-another, SKU suggestion and inline category creation. Required validation remains; simple-mode work is not fully complete. |
+| Inline price/stock/publication changes and single-form concurrency | IMPROVE | Edit-start versions, desired-state publication operations, pending/duplicate-submit guards, transactional version/collision checks and role-safe conflict responses. |
+| Bulk changes, copies, archives, catalog health and barcode search | IMPLEMENT | Shared preview/commit operation, per-row results, durable backend receipts, stock/audit writes, archive/restore and health filters. Runtime behavior remains unverified. |
+| Supplier/purchase, manual orders, richer customer management, bundles and other missing destinations | IMPLEMENT (later runs) | No placeholder navigation/screens added. Run B owns suppliers/manual orders/customer work; Run C owns wholesale/marketing/CMS/import expansion. |
+
+### Implemented source
+
+- Navigation: Overview, Orders, Products, Customers, Marketing, Website, Finance, Settings. Finance/Settings remain admin-only; merchandising shortcuts retain existing capabilities. Existing route definitions remain intact; no redirects were needed.
+- Dashboard: today/yesterday/7 days/30 days/current month/previous month/custom presets; custom Apply validates an inclusive range of at most 366 days. Tasks link to new/confirmed/packed orders, overdue orders, pending reviews/callbacks, unread chats, low stock, missing prices/photos, expiring promo rules, and admin-only profitability warnings. Charts, top products/categories, recent orders, inactive-product/user totals and authorized audit detail remain in expandable reports.
+- Product creation/editing: new records default unpublished; explicit draft/publish/add-another and saved preview; API SKU suggestion; bilingual inline category dialog outside the form; slug/SKU collision errors reveal advanced controls. Brand, SKU, specifications, barcode, variants and SEO use advanced disclosure; discounts and delivery overrides have disclosures. Final selling price/profit warnings remain visible. Existing image upload/reordering, bilingual validation, unsaved-change and conflict flows are retained. Dirty-editor copy/destructive actions are disabled; archived publication is disabled.
+- Daily operations: inline price/stock edits capture the version when editing starts. Quick publication sends the intended active state, not a blind toggle. Product-form deactivation uses the same versioned preview/confirmation flow. Bulk category/brand/price/markup/discount/publication/stock/delivery/archive/restore/copy/delete changes use one dialog with selected count, before/after values, explicit confirmation, per-item results/errors and failed-row retry. Product/variant copies have new identities and zero stock, and remain unpublished.
+- Data safety: new operations validate expected versions under the write lock, atomically write products/stock movements/audit/receipts, and replay identical confirmed requests without repeating mutations. Historical order references block operation/single deletion; archive preserves stock/history, and restore leaves publication off. Update/toggle also recheck their initial versions and commit audit atomically. Role projection covers operation results and touched conflict responses. Deletion undo now restores an authoritative stored snapshot rather than redacted UI cost/price data, rejects stale/identity collisions, and cannot overwrite later edits on replay; deletion/restore audit writes are atomic. Existing API facade, centralized invalidation and typed post-commit events remain in use.
+- Discovery: barcode search; missing-photo, missing-price, low-stock, unpublished, archive and authorized profitability filters. Legacy product presets migrate to shared saved views without deleting the recovery copy or truncating imported entries. Malformed storage/write failures preserve usable in-memory views. Import shortcuts consume their one-shot query flag.
+- Localization: matching hy/ru system strings in `src/lib/i18n.ts`; no new dependencies, store schema/version changes, seed changes or business data.
+
+### Navigation paths
+
+| Group | Existing destinations / added query shortcuts |
+| --- | --- |
+| Overview | `/admin`; add product → `/admin/products/new`; import → `/admin/products?import=1` |
+| Orders | `/admin/orders`; `?status=new`, `confirmed`, `packed`, `shipped`, `delivered`, `cancelled`, `returned`; dashboard `?late=1` / `?atRisk=1` |
+| Products | `/admin/products`, `/admin/categories`, `/admin/brands`, `/admin/inventory`; product `?health=missingPhotos`, `missingPrices`, `profitWarnings`, `?stock=low` |
+| Customers | `/admin/moderation` with `?tab=reviews&pending=1` or `?tab=callbacks&pending=1`; `/admin/chats?unread=1`; `/admin/outbox` |
+| Marketing | `/admin/discounts`, `/admin/promo-rules` (`?new=1`, `?expiring=1`), `/admin/coupons`, `/admin/content/daily-offer` |
+| Website | `/admin/content`, `/admin/content/slider`, `/admin/content/media`; existing child editors remain reachable from the hub |
+| Finance | `/admin/finance` (admin only) |
+| Settings | `/admin/users`, `/admin/settings`, `/admin/audit`, `/admin/backup` (admin only) |
+
+### Modified components and contracts
+
+Paths are relative to `client/`:
+
+- UI: `src/components/layout/AdminSidebar.tsx`; `src/app/admin/{DashboardPage,ProductFormPage,ProductsListPage,ChatsPage,ModerationPage,PromoRulesPage}.tsx`.
+- New shared components: `src/components/admin/{ProductOperationDialog,QuickCategoryDialog}.tsx`.
+- Services: new `src/services/productOperations.ts`; `src/services/{types,apiClient,mockApi,mockApiExtensions}.ts`; `src/hooks/admin/useAdminProducts.ts`.
+- Shared logic/localization: `src/lib/{savedViews,pricing,queryKeys,validation,i18n}.ts`.
+- Additive regression cases: `src/services/__tests__/mockApi.test.ts` (ten Run A cases); `src/lib/__tests__/savedViews.test.ts` (four migration/storage cases). Existing assertions/setup/configuration preserved.
+- Existing documentation: this entry and `docs/API_CONTRACT.md` §E1, including operation semantics, role projection, archive/barcode filters and dashboard calendar definitions.
+
+### Verification — distinguish from implementation
+
+- Final `npm --prefix d:\Develop\Lumex\client run lint` (`tsc --noEmit`): PASS after all source/test edits, including deactivation and deletion-undo hardening. An earlier obsolete list `toggleMutation` reference was fixed.
+- Direct dictionary key-set comparison using the installed TypeScript runtime: PASS, **2,416 hy / 2,416 ru keys**, identical sets. This does not prove translation quality, literal/dynamic usage coverage or rendered layout.
+- Focused `npm test -- src/lib/__tests__/i18nKeys.test.ts src/lib/__tests__/savedViews.test.ts`: BLOCKED before collection in shared setup (`src/test/setup.ts:18`, `afterEach`), “Vitest failed to find the current suite.” Four saved-view migration cases were added afterward and have not executed.
+- Focused `npm test -- src/services/__tests__/mockApi.test.ts -t "Run A:"`: same setup failure, **zero tests collected**. None of the seven cases present at that attempt passed or ran. They cover readonly preview, receipt replay/concurrency, stale mixed rows, duplication, archive/history, publication/delivery validation, concurrent form updates and manager privacy. Three additional deletion-undo cases were then added (private-field preservation/replay, collision rollback, forged/stale snapshots); those also remain unexecuted. All ten are type-checked only.
+- `git diff --check`: PASS for tracked changes. Separate `git diff --no-index --check -- NUL <file>` checks for the three new source files emitted no whitespace diagnostics (exit 1 denotes added-file differences). No full guard/audit suite, production build, browser matrix, deployment, commit or push. No server/browser session or real business-data mutation performed in Run A.
+
+### Open implementation, business decisions and deferred acceptance
+
+1. **Run A is not complete:** additional translations and additional photos still use the existing always-visible shared controls; purchase-cost/markup tools remain visible only to authorized admins. Supplier, weight, dimensions, warranty and explicit related-product metadata controls are not implemented. Supplier selection depends on Run B; agree on remaining metadata semantics/units before adding unused fields. Do not describe this as the finished default simple mode.
+2. Dashboard's primary action-order metric counts **new** orders; confirmed/packed counts are separate task links, not an aggregate metric. Expiring campaigns currently means active category/brand promo rules ending within seven days, not every coupon/CMS/direct-product campaign. Manual-order creation is deferred to the usable Run B workflow; no dead button was added.
+3. Existing backend inferred-cost behavior for staff without cost access is unchanged. Decide how unknown purchase costs should be represented before claiming accounting accuracy; catalog margin is not realized business profit. The confirmed manager-undo cost-loss issue is fixed in source using stored deletion snapshots; runtime verification remains open. Deletions performed before this change lack that snapshot and cannot be safely undone through client-provided records.
+4. Operation UI recovery is in-memory only; backend receipts survive retries with the same request, but reload/unmount does not recover that request. New-product creation and legacy CSV flows do not gain durable request idempotency here. Legacy writer/request-validation coverage is not exhaustive.
+5. Resolve the shared test-runner failure without weakening assertions, then execute the focused API/migration/i18n cases. Add store-timezone boundary and mixed-result/retry event coverage. No broad test run is implied by this follow-up.
+6. Runtime acceptance remains deferred: desktop/mobile/keyboard and long hy/ru copy; category creation retaining the draft; save/add-another and conflict reload/overwrite; archived restore/publication; bulk mixed failures/ambiguous response retry; role-restricted costs; cross-tab typed events/cart/catalog refresh. The historical v6 browser viewport blocker was not rechecked. No cross-device synchronization claim.
+7. Next implementation checkpoint: close the remaining Run A simple-mode/safety items and record focused acceptance. **Next planned run: Run B, sections 06–11 — suppliers/purchases, inventory, orders/manual orders, returns and customer management.** Runs C and D remain unstarted.
+
+---
+
+## Professional E-Commerce v7.0 — Run B (PARTIAL — source implemented, runtime acceptance pending)
+
+Run B extends the retail operations surface. All new endpoints are source-verified against the existing `runOperation` contract and route through the API facade; nothing was executed against a real store in this session and no commits were pushed.
+
+### Implemented source
+
+- **Purchasing & inventory**: `src/services/mockApiPurchases.ts` (suppliers, purchase documents, receipt posting with weighted-cost update, inventory journal). Existing `/admin/suppliers`, `/admin/suppliers/:id`, `/admin/purchases`, `/admin/purchases/:id`, `/admin/inventory` routes retain their `suppliers`/`purchases`/`inventory` capabilities.
+- **Manual orders**: `src/services/mockApiOrders.ts` adds `adminCreateManualOrder` (`source: 'manual'`, `createdByStaffId`, optional `internalNote`, validated `customerId` link). `/admin/orders/new` UI uses the shared retail-operation guard, and OrderDetailPage exposes returns and customer profile entry points. `RETURN_REVIEW_REQUIRED` gate blocks direct status transitions to `returned` without an approved return record.
+- **Returns & refunds**: `src/services/mockApiReturns.ts` implements list/detail/create/approve/reject/receive/refund; `financialAdjustments` store persists refund rows and OrderDetailPage aggregates them into the finance view. `/admin/returns` accepts `?orderId=` and `?status=` URL params; `/admin/returns/:id` shows the operation timeline and refund form with `RETURN_REFUND_*` guards.
+- **Customers**: `src/services/mockApiCustomers.ts` adds `adminListCustomers`/`adminGetCustomer`/`adminSaveCustomer`/`adminAssignCustomerGroup` merging `crm`+`account`+`guest` sources, computing refund-aware net totals and explicit AOV denominator. New `/admin/customers` list and `/admin/customers/:id` (and `/new`) detail pages, `Users` nav item in the existing customers group, i18n `crm.*` block (hy + ru) and OrderDetailPage customer profile link. Chat conversations link only through `userId` — never by name.
+- **Operation foundation**: `src/services/operationCore.ts` `retailActionSchema` extended with `return_*` and `customer_*` actions; `src/services/apiClient.ts` wires `retailMutation(..., 'return.changed' | 'customer.changed' | ...)` for post-commit realtime publishing. `src/lib/queryKeys.ts` `customerChanged`/`returnChanged` domains already mapped; hooks invalidate through `invalidateDomain`.
+- **Database & backup**: IDB v9 (`customers`, `returns`, `financialAdjustments` stores with `by-user`/`by-phone`/`by-order`/`by-status` indexes) — additive; `retailBackup.ts` validates the cross-reference graph. No destructive migrations executed.
+- **Localization**: All new UI strings have hy/ru entries in `src/lib/i18n.ts`; retail error codes (`RETURN_EXCEEDS_AVAILABLE`, `RETURN_REFUND_*`, `CUSTOMER_ALREADY_LINKED`, …) are localized alongside their service counterparts.
+
+### Verification
+
+- `npx tsc --noEmit` (via `npm --prefix client run lint`): PASS with the new services, hooks, routes, OrderDetailPage/ReturnsPage/CustomersPage/CustomerDetailPage integrations, sidebar item and i18n sections in place.
+- Vitest suites (`src/services/__tests__/mockApi.test.ts`, i18n key tests) were **not re-executed** this session; the known shared-setup failure (`src/test/setup.ts:18` “Vitest failed to find the current suite.”) from Run A remains open. No new regression tests were added for customer operations.
+- Playwright flows (`run-e2e`, `run-realtime-e2e`, `run-sync-e2e`, `qa-flows`, `qa-matrix`) not executed; no `npm run build`, no production deployment, no commit, no push.
+
+### Open work / deferred acceptance
+
+1. Focused Vitest cases for `mockApiCustomers`, `mockApiReturns`, `mockApiOrders` and `retailBackup` graph validation are not written; add once the shared setup issue is resolved without weakening assertions.
+2. Runtime cross-tab `customer.changed` / `return.changed` delivery via `dev-relay.mjs` unverified; realtime docs list them as source contracts only.
+3. Guest → CRM promotion currently creates a new `CustomerRecord`; merging an existing duplicate into an account-linked record is not implemented.
+4. Return entry point uses inline form in OrderDetailPage; a dedicated “New return from order” wizard is not built.
+5. Manager-role cost projection and per-store timezone boundaries for `netCompletedTotal` aggregation were not exercised in this session.
+
+---
+
+## Professional E-Commerce v7.0 — Run C (PARTIAL — source implemented, runtime acceptance pending)
+
+Run C adds percentage-based wholesale / B2B pricing keyed on `CustomerGroup = 'wholesale' | 'vip'`, with the tier percentages held on `StoreSettings`. All work is source-level; no Vitest, Playwright, `verify-ux`, `test-responsive`, `vite build`, deployment, commit or push was performed in this session. Per-SKU wholesale prices, volume tiers, minimum-order rules, approval workflows and wholesale-only visibility remain deferred (likely Run D).
+
+### Implemented source
+
+- **Data model (additive, no version bump)**: `src/services/types.ts` — `StoreSettings.wholesaleDiscountPercent?` / `vipDiscountPercent?` (integer 0–100, 0/undefined disables) and `OrderFinanceSnapshot.wholesaleGroup?` / `wholesaleDiscountPercent?`. `db.ts` stays at v9; seed untouched; existing records remain valid with the fields undefined.
+- **Pricing engine**: `src/lib/pricing.ts` — `resolveProductPricing(product, nowMs, promoRules, tier?: WholesaleTierInput)` applies the tier multiplier after product discount + best category/brand promo rule and before variant `priceDelta`, re-rounded to the nearest 10, guarded to an integer `[1, 100]` producing a strictly lower positive price; output gains `wholesaleApplied`. Stays pure; callers without customer context omit `tier`. Test cases added to `src/lib/__tests__/pricing.test.ts` (existing assertions preserved) — written but not executed (shared-setup blocker).
+- **Resolution + hooks**: `src/services/mockApiCustomers.ts` — `getPricingGroupForUser`, `getWholesaleTierForUser`, `getCustomerPricingGroup` (reads `CustomerRecord` via the unique `by-user` index; no name/phone match; guests/staff/unlinked return `undefined`). `src/hooks/useCustomerPricingGroup.ts` — `useCustomerPricingGroup()` + `useWholesaleTier()`. Facade `api.getCustomerPricingGroup` exposed in `src/services/apiClient.ts`.
+- **Money-authoritative server application**: `createOrder` (`mockApi.ts`) and the manual-order quote/commit pipeline (`mockApiOrders.ts`: `buildCustomerTier`, `computeQuote`, `adminQuoteOrder`, `adminCreateOrder`) re-resolve under the tier from the **raw** stored product inside the transaction and write the frozen `OrderFinanceSnapshot` fields; `validateCartLines` (`mockApiExtensions.ts`) uses the tier only for `currentPrice`. Manual orders derive the tier from `customerId`, never the acting staff user.
+- **Client recomputation & storefront**: `ProductCard`, `ProductPage`, `ComparePage`, `DailyOfferCard`, `CartDrawer` and `CheckoutPage` re-run `resolveProductPricing(product, now, [], tier)` on base public products so the tier applies exactly once (server reads intentionally do not bake it in). Wholesale/VIP price chips, a cart footnote, a ProductPage caption and a checkout summary tier line were added; guests fall back silently.
+- **Admin surfaces**: `SettingsPage` pricing section gains two integer inputs wired through `useAdminUpdateSettings` + `expectedVersion`; `CustomerDetailPage` shows a tier banner; `OrderDetailPage` shows the applied tier line from `order.finance`. Manual-order quote re-renders through the shared tiered pipeline. No new capability/route.
+- **Invalidation & i18n**: `queryKeys.customerPricingGroup(userId)` added; `customerChanged` and `settingsChanged` domains invalidate it (and `storeSettings`); `settings.changed` publishes the two new `changedFields`. `src/lib/i18n.ts` gained hy + ru keys for the settings labels/hints/error, storefront chips, cart footnote, checkout row, customer banner and order tier line.
+- **Documentation**: `docs/API_CONTRACT.md` §A bullets + new §E3 block; `docs/ADMIN.md` store-settings note; `docs/FINANCE.md` revenue-side discount note; this entry.
+
+### Verification (only tsc + guards + key parity were run)
+
+- `npx tsc --noEmit`: PASS.
+- `npx tsc --noEmit --noUnusedLocals`: PASS. This required removing 7 unused imports/bindings that were pre-existing leftovers of the uncommitted Run A/B tree (`roundTo10` in ProductFormPage, `computeDiscountedPrice` in mockApiExtensions, `moneyAmount` in mockApiOrders, `ReturnCondition`/`OperationInput` in mockApiReturns, an unused `finance` destructure in the finance simulator, and a `void readOrderStockDeductions;` self-reference matching the file's existing convention). All removals are behavior-preserving.
+- `node scripts/check-guards.mjs`: reports **77 violations, none introduced by Run C** — a grep of the output for every Run C file returns zero hits. The 77 are all pre-existing artifacts of the uncommitted Run A/B surface (`adminV7.*` i18n keys in the dashboard/product pages, direct `mockApi*` imports in the Run B customer/return pages, a `bg-gray-100` palette class and two inline query keys). They were left untouched to honour the "preserve uncommitted Run A/B work" constraint; remediating them belongs to a Run A/B completion pass, not Run C.
+- Direct dictionary key-set comparison (installed TypeScript runtime): **2,506 hy / 2,506 ru keys, identical sets**, and every literal `t('...')` key added by Run C resolves in both dictionaries. The only unresolved literals in the whole tree are the pre-existing `adminV7.*` keys, unrelated to Run C. Parity does not prove translation quality or rendered layout.
+- No Vitest, Playwright, `verify-ux`, `test-responsive`, `vite build`, deployment, commit or push performed.
+
+### Open items / deferred acceptance
+
+1. The pricing test cases and the money-path tier behavior are type-checked only; execute them once the shared Vitest setup failure is resolved.
+2. No seeded product or customer is tagged wholesale by default, so tiered pricing is not exercised on live data until an admin sets a percentage and tags a group.
+3. Runtime cross-tab refresh of a shopper's tier after a manager edits their group (same app instance) is not browser-verified; no cross-device consistency claim.
+4. Per-SKU wholesale overrides, volume tiers, minimum-order rules, approval workflows, wholesale-only gating and segment analytics remain out of scope for Run C.
+
+---
+
+## Professional E-Commerce v7.0 — Run D (PARTIAL — source implemented, runtime acceptance pending)
+
+Run D is a pricing-only deepening of Run C's wholesale / B2B tier: per-SKU absolute `wholesalePrice` / `vipPrice` overrides, a global quantity-based `volumeTiers` ladder on `StoreSettings`, and a `wholesaleMinOrderValue` minimum-order rule. Request/approval workflow, wholesale-only visibility gating, segment analytics and per-SKU/per-category ladders stay deferred. All work is source-level; no Vitest, Playwright, `verify-ux`, `test-responsive`, `vite build`, deployment, commit or push was performed. Uncommitted Run A/B/C work is preserved.
+
+### Implemented source
+
+- **Data model (additive, no version bump)**: `src/services/types.ts` — `Product.wholesalePrice?` / `vipPrice?` (integer AMD unit-price overrides), new exported `VolumeTier = { minQty; percent }`, `StoreSettings.volumeTiers?: VolumeTier[]` + `wholesaleMinOrderValue?: number`, and `OrderFinanceSnapshot.wholesalePricingMode?: 'percent' | 'volume' | 'override' | 'mixed'`. `db.ts` stays at v9; no store/index/migration; seed untouched; existing records valid with the fields undefined.
+- **Pricing engine**: `src/lib/pricing.ts` — `WholesaleTierInput` gained `volumeTiers?` and `qty?`; `WholesaleApplied` gained `mode?` and `minQty?`; generic bound widened to include the override fields. Inside the `tier.group`-qualified branch the precedence is override (integer, `0 < x < finalPrice`) → `max(groupPercent, best volume-tier percent)` → group percent, with the existing nearest-10 rounding and `tiered > 0 && tiered < finalPrice` guard. Stays pure; callers without a group are unaffected. Run D precedence cases added to `src/lib/__tests__/pricing.test.ts` (existing assertions preserved; the one `toEqual` on a plain percent tier updated to include `mode: 'percent'`) — written but not executed (shared-setup blocker).
+- **Resolution threading**: `useWholesaleTier()` (`src/hooks/useCustomerPricingGroup.ts`), `getWholesaleTierForUser()` (`src/services/mockApiCustomers.ts`) and `buildCustomerTier()` (`src/services/mockApiOrders.ts`) now carry `settings.volumeTiers`.
+- **Money paths**: `createOrder` (`mockApi.ts`) builds the tier with `volumeTiers`, threads `qty` per line, throws `400 WHOLESALE_MIN_ORDER` (`{ min, subtotal }`) for an under-minimum wholesale/VIP order, and records `wholesalePricingMode`; `computeQuote` / `adminCreateOrder` (`mockApiOrders.ts`) thread `qty` and record the same mode hint but are **not** min-order-blocked; `validateCartLines` (`mockApiExtensions.ts`) threads line `qty` for `currentPrice`; `computeOrderFinanceSnapshot` (`src/lib/finance.ts`) writes `wholesalePricingMode` from an added `wholesale.mode`.
+- **Client recomputation & storefront**: `CartDrawer` and `CheckoutPage` re-run `resolveProductPricing(..., { ...tier, qty })` per line, show a remaining-to-qualify min-order notice and block the place-order action while unmet (server `WHOLESALE_MIN_ORDER` maps to the same notice); `ProductPage` renders a volume-ladder hint for tier-qualified viewers; guests and untagged shoppers fall back silently.
+- **Admin surfaces**: `SettingsPage` pricing section gained a `wholesaleMinOrderValue` integer input and a `useFieldArray` volume-tier repeater (minQty + percent rows, add/remove, up to 5) through the existing `useAdminUpdateSettings` + `expectedVersion` save; `ProductFormPage` gained optional `wholesalePrice` / `vipPrice` inputs in the cost-gated pricing area; `validation.ts` extended both schemas; `OrderDetailPage` renders a mode-aware tier line (volume / override / mixed chip).
+- **Realtime & i18n**: `settings.changed` `changedFields` gained `volumeTiers` and `wholesaleMinOrderValue` (reusing the existing `settingsChanged` domain that already invalidates `storeSettings` + `customerPricingGroup`); no new event, capability or route. `src/lib/i18n.ts` gained 24 hy + 24 ru keys for the product overrides, settings ladder/min-order, storefront volume hint, cart/checkout min-order notices and the order-detail mode chips.
+- **Documentation**: `docs/API_CONTRACT.md` new §A bullet + §E4 block; `docs/ADMIN.md` Run D pricing-depth note; `docs/FINANCE.md` revenue-side override/volume/mode-hint note; this entry.
+
+### Verification (only tsc + guards + key parity were run)
+
+- `npx tsc --noEmit`: PASS (exit 0). Required annotating `wholesaleMode` with the explicit `'percent' | 'volume' | 'override' | 'mixed' | undefined` union in `mockApi.ts` and `mockApiOrders.ts`, because the ternary otherwise widened `mode` to `string` against the `computeOrderFinanceSnapshot` parameter.
+- `npx tsc --noEmit --noUnusedLocals`: PASS (exit 0). No unused symbols were introduced by Run D.
+- `node scripts/check-guards.mjs`: **77 violations, none introduced by Run D** — identical to the Run C baseline and all in the pre-existing uncommitted Run A/B surface (DashboardPage 24, ProductsListPage 18, ProductFormPage 16, ProductOperationDialog 8, etc.). The 16 ProductFormPage findings are all pre-existing `adminV7.*` unresolved keys plus one raw query key; a grep of the output for every new Run D key returns zero hits. They were left untouched per the "preserve uncommitted Run A/B work" constraint.
+- Direct hy/ru key-set comparison of `src/lib/i18n.ts` (esbuild + vm, then the throwaway script was deleted): **2,530 hy / 2,530 ru keys, identical sets** (2,506 from Run C plus 24 new per locale), and every literal `t('...')` key added by Run D resolves in both dictionaries. Parity does not prove translation quality or rendered layout.
+- No Vitest, Playwright, `verify-ux`, `test-responsive`, `vite build`, deployment, commit or push performed.
+
+### Open items / deferred acceptance
+
+1. The Run D pricing cases and the money-path override/volume/min-order behavior are type-checked only; execute them once the shared Vitest setup failure is resolved.
+2. Nothing is seeded with an override or a volume ladder by default, and no customer is tagged wholesale, so tiered pricing is not exercised on live data until an admin sets a percentage/override/ladder and tags a group.
+3. Runtime cross-tab refresh of storefront pricing after a settings or override edit (same app instance) is not browser-verified; no cross-device consistency claim.
+4. Request/approval workflow, wholesale-only visibility gating, segment analytics, per-SKU/per-category ladders and minimum-qty-per-line remain out of scope for Run D.
+
+---
+
 ## Design System v6.0 — Premium Industrial Luxury (PARTIAL)
 
 This section is the current visual-delivery status. The workstream entries below are historical snapshots; their v5 constraints, dimensions, screenshots and passing gates do not validate v6. `DESIGN_SYSTEM.md` now documents the implemented v6 contracts.
@@ -334,7 +505,7 @@ Touched files: `src/index.css`, `src/components/common/Section.tsx`,
 - Final gates on the final source: `tsc` 0, guards clean, build ok, `vitest` 239 passed, E2E PASS, `verify-ux --mode=after` PASS (176 states, 0 serious/critical axe), CLS and INP inside budget on all 28 measured states, LCP 23/28 (home 2088/1336 desktop and 1404/984 mobile).
 - Recorded instead of papered over: first-load LCP is structurally gated by `SeedGate` (LX-1010 — the only LCP rows over budget are the two data-gated routes, catalog 2524–2568ms and product 3052–3076ms) and `/catalog` mounts three queries at once (LX-1011); shared studio photography remains (LX-1015). Blocked in this environment: host-side SPA verification (LX-1016, deployment is forbidden) and any field Core Web Vitals claim (LX-1017, the IndexedDB backend has no field data).
 - Preservation: Sage Emerald v5.0 tokens, 1360px container, WS01–06 layout work, React + Zustand, IndexedDB schema, API contracts/routes/zod schemas, pricing/inventory/RBAC and audit rules, i18n-only strings with hy/ru parity, the `apiClient` boundary, `LumexImage` + `studioImages.ts`, Lucide icons and `RouteScrollManager` are unchanged. No `any`, `ts-ignore`, `eslint-disable`, skipped test, weakened assertion or bypassed guard was introduced.
-- Deliverable: `FINAL_QA_LEDGER.md` — gates, every defect with repro/root cause/fix/revalidation, open and blocked items, performance before/after, section coverage §02–§22, security review, preservation audit and files touched. Evidence: `reval-*.log` in the project root, 176 screenshots in `docs/ux/after/`, matrix/flows/backorder JSON in `lumex-qa-ws7/`.
+- Deliverable: `FINAL_QA_LEDGER.md` — gates, every defect with repro/root cause/fix/revalidation, open and blocked items, performance before/after, section coverage §02–§22, security review, preservation audit and files touched. Evidence: `reval-*.log` in the project root, 176 screenshots in `docs/ux/after/`, matrix/flows/backorder JSON in `lumex-qa-ws7/`. (Those evidence captures were git-ignored local artifacts and were purged in the 2026-12-08 repository cleanup; all results remain transcribed in the ledger, and the captures are regenerable via `scripts/verify-ux.mjs` and `scripts/qa-*.mjs`.)
 
 ---
 

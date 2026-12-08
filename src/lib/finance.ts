@@ -242,6 +242,9 @@ export function computeOrderFinanceSnapshot(params: {
   vatAmount?: number;
   finance: FinanceSettings;
   nowMs: number;
+  /** Run C: the wholesale tier applied to this order's line prices, if any.
+   *  Run D: `mode` records how the tier prices were derived (percent/volume/override/mixed). */
+  wholesale?: { group: 'wholesale' | 'vip'; percent: number; mode?: 'percent' | 'volume' | 'override' | 'mixed' };
 }): OrderFinanceSnapshot {
   const { items, total, shippingMethod, payment, finance, nowMs } = params;
   let goodsCost = 0;
@@ -284,6 +287,15 @@ export function computeOrderFinanceSnapshot(params: {
     returnsProvision,
     contribution,
     ...(costEstimated ? { costEstimated: true } : {}),
+    ...(params.wholesale
+      ? {
+          wholesaleGroup: params.wholesale.group,
+          wholesaleDiscountPercent: params.wholesale.percent,
+          ...(params.wholesale.mode
+            ? { wholesalePricingMode: params.wholesale.mode }
+            : {}),
+        }
+      : {}),
     capturedAt: new Date(nowMs).toISOString(),
   };
 }
@@ -1321,7 +1333,7 @@ export function simulateMarkupChange(params: {
   current: FinanceKpis;
   input: FinanceSimulatorInput;
 }): FinanceSimulatorResult {
-  const { orders, productsById, finance, current, input } = params;
+  const { orders, productsById, current, input } = params;
   const delta = Number.isFinite(input.markupDeltaPercent) ? input.markupDeltaPercent : 0;
   let deltaGross = 0;
   let affectedLines = 0;

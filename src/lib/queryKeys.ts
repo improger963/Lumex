@@ -47,6 +47,13 @@ export const queryKeys = {
   promoRules: ['promo-rules'] as const,
   sitemap: ['sitemap-entries'] as const,
 
+  // Run C: the current session's wholesale tier. Keyed by userId so a login or
+  // a manager editing this shopper's group refreshes storefront pricing.
+  customerPricingGroup: (userId?: string | null) =>
+    userId !== undefined
+      ? (['customer-pricing-group', userId] as const)
+      : (['customer-pricing-group'] as const),
+
   content: {
     all: ['content'] as const,
     list: (kind?: string) =>
@@ -130,6 +137,21 @@ export const queryKeys = {
 
   admin: {
     all: ['admin'] as const,
+    suppliers: ['admin', 'suppliers'] as const,
+    purchases: ['admin', 'purchases'] as const,
+    purchase: (id: string) => ['admin', 'purchases', id] as const,
+    productReceipts: (id?: string) =>
+      ['admin', 'purchases', 'product-receipts', id] as const,
+    returns: ['admin', 'returns'] as const,
+    return: (id: string) => ['admin', 'returns', id] as const,
+    customers: ['admin', 'customers'] as const,
+    customer: (id: string) => ['admin', 'customers', id] as const,
+    inventoryPlanning: ['admin', 'inventory-planning'] as const,
+    inventoryPlanningFor: (assumptions: {
+      lookbackDays: number;
+      coverDays: number;
+      safetyUnits: number;
+    }) => ['admin', 'inventory-planning', assumptions] as const,
     products: ['admin', 'products'] as const,
     productsList: (params: GetProductsParams = {}) =>
       ['admin', 'products', params] as const,
@@ -200,6 +222,10 @@ export const queryKeys = {
 } as const;
 
 export type DomainEvent =
+  | 'supplierChanged'
+  | 'purchaseChanged'
+  | 'returnChanged'
+  | 'customerChanged'
   | 'productChanged'
   | 'stockChanged'
   | 'priceChanged'
@@ -223,7 +249,14 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   DomainEvent,
   readonly (readonly unknown[])[]
 > = {
+  supplierChanged: [queryKeys.admin.suppliers, queryKeys.admin.purchases, queryKeys.admin.auditLogs],
+  purchaseChanged: [queryKeys.admin.purchases, queryKeys.admin.orderProductIds, queryKeys.admin.inventoryPlanning, queryKeys.admin.stockMovements(), queryKeys.admin.products, queryKeys.admin.product(), queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.auditLogs],
+  returnChanged: [queryKeys.admin.returns, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.customers, queryKeys.admin.inventoryPlanning, queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.auditLogs],
+  customerChanged: [queryKeys.admin.customers, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.auditLogs, queryKeys.customerPricingGroup(), queryKeys.products.all, queryKeys.product()],
   productChanged: [
+    queryKeys.admin.inventoryPlanning,
+    queryKeys.admin.stockMovements(),
+    queryKeys.admin.finance(),
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),
@@ -241,6 +274,8 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.auditLogs,
   ],
   stockChanged: [
+    queryKeys.admin.inventoryPlanning,
+    queryKeys.admin.finance(),
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),
@@ -327,6 +362,9 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.auditLogs,
   ],
   orderChanged: [
+    queryKeys.admin.customers,
+    queryKeys.admin.returns,
+    queryKeys.admin.inventoryPlanning,
     queryKeys.admin.orders,
     queryKeys.admin.order(),
     queryKeys.admin.stats(),
@@ -352,7 +390,9 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.auditLogs,
   ],
   settingsChanged: [
+    queryKeys.admin.inventoryPlanning,
     queryKeys.storeSettings,
+    queryKeys.customerPricingGroup(),
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.cartValidation(),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,6 +21,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Percent,
+  RotateCcw,
   Settings,
   ShoppingBag,
   Store,
@@ -65,7 +66,7 @@ type NavGroup = {
 const NAV_GROUPS: NavGroup[] = [
   {
     id: 'dashboard',
-    labelKey: 'admin.sidebar.groups.dashboard',
+    labelKey: 'adminV7.overview',
     items: [
       {
         to: '/admin',
@@ -76,15 +77,24 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: 'catalog',
-    labelKey: 'adminWorkspace.commerce',
+    id: 'orders',
+    labelKey: 'admin.sidebar.orders',
     items: [
-      {
-        to: '/admin/orders',
-        labelKey: 'admin.sidebar.orders',
+      { to: '/admin/orders', labelKey: 'admin.common.all', icon: ShoppingBag, end: false, capability: 'orders' },
+      { to: '/admin/returns', labelKey: 'retail.returns', icon: RotateCcw, end: false, capability: 'returns' },
+      ...(['new', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as const).map((status) => ({
+        to: `/admin/orders?status=${status}`,
+        labelKey: `order.status.${status}`,
         icon: ShoppingBag,
-        end: false,
-      },
+        end: true,
+        capability: 'orders' as const,
+      })),
+    ],
+  },
+  {
+    id: 'catalog',
+    labelKey: 'admin.sidebar.products',
+    items: [
       {
         to: '/admin/products',
         labelKey: 'admin.sidebar.products',
@@ -109,12 +119,15 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Boxes,
         end: false,
       },
+      { to: '/admin/suppliers', labelKey: 'retail.suppliers', icon: Store, end: false, capability: 'suppliers' },
+      { to: '/admin/purchases', labelKey: 'retail.purchases', icon: ShoppingBag, end: false, capability: 'purchases' },
     ],
   },
   {
-    id: 'communication',
-    labelKey: 'adminWorkspace.communication',
+    id: 'customers',
+    labelKey: 'adminV7.customers',
     items: [
+      { to: '/admin/customers', labelKey: 'crm.title', icon: Users, end: false, capability: 'customers' },
       {
         to: '/admin/moderation',
         labelKey: 'adminExtra.navModeration',
@@ -140,7 +153,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'marketing',
-    labelKey: 'admin.sidebar.groups.marketing',
+    labelKey: 'adminV7.marketing',
     items: [
       {
         to: '/admin/discounts',
@@ -160,18 +173,20 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Ticket,
         end: false,
       },
+      { to: '/admin/content/daily-offer', labelKey: 'adminV7.dailyOffer', icon: Tags, end: true, capability: 'content.merchandising' },
     ],
   },
   {
     id: 'content',
-    labelKey: 'admin.sidebar.groups.content',
+    labelKey: 'adminV7.website',
     items: [
       {
         to: '/admin/content',
         labelKey: 'admin.sidebar.cms',
         icon: LayoutTemplate,
-        end: false,
+        end: true,
       },
+      { to: '/admin/content/slider', labelKey: 'adminV7.banners', icon: Images, end: true, capability: 'content.merchandising' },
       {
         to: '/admin/content/media',
         labelKey: 'admin.sidebar.cmsMedia',
@@ -198,7 +213,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'system',
-    labelKey: 'admin.sidebar.groups.system',
+    labelKey: 'admin.sidebar.settings',
     adminOnly: true,
     items: [
       {
@@ -299,8 +314,20 @@ export function AdminSidebar({
   );
 
   const isItemActive = (to: string, end: boolean) => {
-    if (to === '/admin/content' && location.pathname === '/admin/content/media') return false;
-    return end ? location.pathname === to : location.pathname.startsWith(to);
+    const [pathname, query] = to.split('?');
+    if (pathname === '/admin/content') {
+      return location.pathname === pathname || (
+        location.pathname.startsWith(`${pathname}/`) &&
+        !['daily-offer', 'slider', 'media'].some((section) => location.pathname === `${pathname}/${section}`)
+      );
+    }
+    const matchesPath = end ? location.pathname === pathname :
+      location.pathname === pathname || location.pathname.startsWith(`${pathname}/`);
+    if (!matchesPath) return false;
+    const current = new URLSearchParams(location.search);
+    if (query) return [...new URLSearchParams(query)].every(([key, value]) => current.get(key) === value);
+    if (pathname === '/admin/orders' && location.pathname === pathname) return !current.has('status');
+    return true;
   };
 
   const roleLabel =
@@ -404,10 +431,9 @@ export function AdminSidebar({
                     const label = t(item.labelKey);
 
                     return (
-                      <NavLink
+                      <Link
                         key={item.to}
                         to={item.to}
-                        end={item.end}
                         title={label}
                         aria-label={isCompact ? label : undefined}
                         aria-current={active ? 'page' : false}
@@ -462,7 +488,7 @@ export function AdminSidebar({
                             aria-hidden="true"
                           />
                         )}
-                      </NavLink>
+                      </Link>
                     );
                   })}
                 </div>

@@ -275,26 +275,3 @@ export function isCourierMethod(method: ShippingMethod): boolean {
     method === 'courier'
   );
 }
-
-export const CATEGORY_SEED_SLUGS = [
-  'drills-drivers',
-  'hammer-drills',
-  'angle-grinders',
-  'cordless-screwdrivers',
-  'circular-saws',
-  'jigsaws',
-  'measuring-laser',
-  'hand-tools',
-  'wrenches-pliers',
-  'welding-equipment',
-  'air-compressors',
-  'pressure-washers',
-  'sanders-polishers',
-  'routers-planers',
-  'generators',
-  'ladders-scaffolding',
-  'safety-gear',
-  'tool-storage',
-  'garden-power-tools',
-  'consumables-bits',
-] as const;

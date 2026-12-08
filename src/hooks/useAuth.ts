@@ -1,19 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
 import type { RegisterPayload, UpdateProfilePayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
 import { useWishlistStore } from '../store/wishlistStore';
-
-export function useMe() {
-  const token = useAuthStore((s) => s.token);
-  return useQuery({
-    queryKey: queryKeys.me(token),
-    queryFn: () => api.me(),
-    enabled: Boolean(token),
-  });
-}
 
 export function useLogin() {
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -30,6 +21,7 @@ export function useLogin() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myOrders() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myAddresses() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.inAppNotifications() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.customerPricingGroup() });
     },
   });
 }

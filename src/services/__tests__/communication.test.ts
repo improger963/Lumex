@@ -93,13 +93,16 @@ describe('communication pack mockApi', () => {
 
     const db = await getDb();
     const products = await db.getAll('products');
-    const target = products.find((p) => p.active && p.stock > 2)!;
+    const target = products.find((p) => p.active && p.stock > 2 && !p.variants?.some((variant) => typeof variant.stock === 'number'))!;
 
     // Force stock to 0
     await mockApi.adminAdjustStock({
       productId: target.id,
       delta: -target.stock,
       reason: 'correction',
+      note: 'Set test stock to zero',
+      operationId: 'communication-zero-stock',
+      expectedVersion: target.version ?? 1,
     });
 
     useAuthStore.getState().logout();
@@ -116,6 +119,9 @@ describe('communication pack mockApi', () => {
       productId: target.id,
       delta: 5,
       reason: 'restock',
+      note: 'Receive test stock',
+      operationId: 'communication-restock',
+      expectedVersion: (await db.get('products', target.id))?.version,
     });
 
     const subs = await mockApi.adminGetBackInStock();

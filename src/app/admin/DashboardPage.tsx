@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Banknote,
   Clock,
-  MessageSquareWarning,
   Package,
   Percent,
   Plus,
@@ -14,7 +13,6 @@ import {
   ShoppingBag,
   Sparkles,
   Ticket,
-  Users,
   X,
 } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
@@ -24,16 +22,20 @@ import { ErrorState } from '../../components/common/ErrorState';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
+import { Input } from '../../components/ui/input';
+import { addDaysToKey, diffDaysKeys, getStoreDateKey, isValidDateKey } from '../../lib/delivery';
+import { isPromoRuleExpiringSoon } from '../../lib/pricing';
 import {
   useAdminOrders,
   useAdminProducts,
   useAdminStats,
   useStoreSettings,
+  usePromoRules,
 } from '../../features/admin';
 import { useLumexReducedMotion } from '../../lib/motion';
 import { canViewCostPrice } from '../../lib/permissions';
-import { cn, formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
-import type { AdminStatsPeriod, Locale, OrderStatus } from '../../services/types';
+import { formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
+import type { AdminStatsPeriod, GetProductsParams, Locale, OrderStatus } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
@@ -48,12 +50,17 @@ function computePercentDelta(current: number, previous: number): number | null {
   return ((current - previous) / previous) * 100;
 }
 
-const PERIOD_OPTIONS: { value: AdminStatsPeriod; labelKey: string }[] = [
-  { value: 'today', labelKey: 'adminExtra.periodToday' },
-  { value: 7, labelKey: 'adminExtra.period7' },
-  { value: 30, labelKey: 'adminExtra.period30' },
-  { value: 90, labelKey: 'adminExtra.period90' },
-];
+const PERIOD_OPTIONS = ['today', 'yesterday', 'week', 'month', 'currentMonth', 'previousMonth', 'custom'] as const;
+type PeriodPreset = typeof PERIOD_OPTIONS[number];
+
+function ProductHealthTask({ health }: { health: NonNullable<GetProductsParams['health']> }) {
+  const { t } = useTranslation();
+  const query = useAdminProducts({ health, archived: false, page: 1, pageSize: 1 });
+  return <Link to={`/admin/products?health=${health}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 hover:bg-surface-muted">
+    <span>{t(`adminV7.${health}`)}</span>
+    <span className="font-semibold tabular-nums">{query.isLoading ? '…' : query.isError ? t('customerSpace.dataUnavailable') : formatNumber(query.data?.total ?? 0)}</span>
+  </Link>;
+}
 
 function OrderStatusSummary({ status }: { status: OrderStatus }) {
   const { t } = useTranslation();
@@ -77,7 +84,20 @@ export function DashboardPage() {
   const settingsQuery = useStoreSettings();
   const defaultThreshold = settingsQuery.data?.defaultLowStockThreshold ?? 3;
   const prefersReduced = useLumexReducedMotion();
-  const [period, setPeriod] = useState<AdminStatsPeriod>('today');
+  const [preset, setPreset] = useState<PeriodPreset>('today');
+  const today = getStoreDateKey(new Date(), settingsQuery.data);
+  const [customFrom, setCustomFrom] = useState(today);
+  const [customTo, setCustomTo] = useState(today);
+  const [customRange, setCustomRange] = useState({ from: today, to: today });
+  const [rangeError, setRangeError] = useState(false);
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const previousMonthEnd = addDaysToKey(monthStart, -1);
+  const period: AdminStatsPeriod = preset === 'week' ? 7 : preset === 'month' ? 30 :
+    preset === 'yesterday' ? { from: addDaysToKey(today, -1), to: addDaysToKey(today, -1) } :
+    preset === 'currentMonth' ? { from: monthStart, to: today } :
+    preset === 'previousMonth' ? { from: `${previousMonthEnd.slice(0, 7)}-01`, to: previousMonthEnd } :
+    preset === 'custom' ? customRange : 'today';
+  const periodLabel = typeof period === 'object' ? `${period.from} – ${period.to}` : t(`adminV7.periods.${preset}`);
   const [onboardingDismissed, setOnboardingDismissed] = useState(() => {
     try {
       return localStorage.getItem('lumex_admin_onboarding_v1') === 'dismissed';
@@ -103,11 +123,15 @@ export function DashboardPage() {
     page: 1,
     pageSize: 5,
     stock: 'low',
+    archived: false,
     sort: 'stock_asc',
   });
   // Orders whose promised window ends within 2 days or has already passed while
   // still open — `isPromiseAtRisk` treats an overdue promise as at risk too.
   const atRiskOrdersQuery = useAdminOrders({ page: 1, pageSize: 1, atRiskOnly: true });
+  const lateOrdersQuery = useAdminOrders({ page: 1, pageSize: 1, lateOnly: true });
+  const newOrdersQuery = useAdminOrders({ status: 'new', page: 1, pageSize: 1 });
+  const rulesQuery = usePromoRules();
 
   if (statsQuery.isError) {
     return (
@@ -130,32 +154,26 @@ export function DashboardPage() {
   const aovDelta = stats
     ? computePercentDelta(stats.aov, stats.aovPrev)
     : null;
-  const totalModerationPending = stats
-    ? stats.pendingReviews + stats.pendingCallbacks
-    : 0;
   const totalChatsQueued = stats?.unreadChats ?? 0;
   const totalOutboxQueued = (stats?.queuedOutbox ?? 0) + (stats?.failedOutbox ?? 0);
   const atRiskOrdersCount = atRiskOrdersQuery.data?.total ?? 0;
 
   const quickActionCards = [
-    {
-      to: '/admin/products/new',
-      icon: Plus,
-      title: t('admin.dashboard.quickActions.addProduct'),
-      desc: t('admin.products.subtitle'),
-    },
-    {
-      to: '/admin/orders',
-      icon: ShoppingBag,
-      title: t('admin.dashboard.quickActions.viewOrders'),
-      desc: t('admin.orders.subtitle'),
-    },
-    {
-      to: '/admin/coupons?new=1',
-      icon: Ticket,
-      title: t('admin.dashboard.quickActions.createCoupon'),
-      desc: t('admin.coupons.subtitle'),
-    },
+    { to: '/admin/products/new', icon: Plus, title: t('admin.dashboard.quickActions.addProduct') },
+    { to: '/admin/inventory', icon: Package, title: t('adminV7.updateInventory') },
+    { to: '/admin/promo-rules?new=1', icon: Percent, title: t('adminV7.createDiscount') },
+    { to: '/admin/content/slider', icon: Sparkles, title: t('adminV7.changeBanner') },
+    { to: '/admin/content/daily-offer', icon: Ticket, title: t('adminV7.changeDailyOffer') },
+    { to: '/admin/products?import=1', icon: Plus, title: t('adminV7.importProducts') },
+    { to: '/admin/coupons?new=1', icon: Ticket, title: t('admin.dashboard.quickActions.createCoupon') },
+  ];
+  const taskLinks = [
+    { to: '/admin/orders?late=1', label: t('delivery.order.lateFilter'), count: lateOrdersQuery.isError ? undefined : lateOrdersQuery.data?.total },
+    { to: '/admin/moderation?tab=reviews&pending=1', label: t('adminExtra.tabReviews'), count: stats?.pendingReviews },
+    { to: '/admin/moderation?tab=callbacks&pending=1', label: t('adminExtra.tabCallbacks'), count: stats?.pendingCallbacks },
+    { to: '/admin/chats?unread=1', label: t('adminV7.unreadOnly'), count: stats ? totalChatsQueued : undefined },
+    { to: '/admin/products?stock=low', label: t('admin.dashboard.lowStockTitleDynamic', { threshold: defaultThreshold }), count: lowStockQuery.isError ? undefined : lowStockQuery.data?.total },
+    { to: '/admin/promo-rules?expiring=1', label: t('adminV7.expiringCampaigns'), count: rulesQuery.data?.filter((rule) => isPromoRuleExpiringSoon(rule)).length },
   ];
 
   return (
@@ -164,46 +182,23 @@ export function DashboardPage() {
       subtitle={t('admin.dashboard.subtitle')}
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label={t('admin.dashboard.chartTitle')}
-            className="inline-flex max-w-full flex-wrap gap-1 rounded-control border border-border-subtle bg-surface p-1 shadow-1"
-          >
-            {PERIOD_OPTIONS.map((opt) => (
-              <button
-                key={String(opt.value)}
-                type="button"
-                onClick={() => setPeriod(opt.value)}
-                aria-pressed={period === opt.value}
-                className={cn(
-                  'min-h-9 rounded-control px-3 py-1 text-caption font-semibold transition-colors whitespace-nowrap [@media(pointer:coarse)]:min-h-11',
-                  period === opt.value
-                    ? 'bg-emerald-700 text-white shadow-1'
-                    : 'text-ink-muted hover:text-ink',
-                )}
-              >
-                {t(opt.labelKey)}
-              </button>
-            ))}
-          </div>
-          <Button
-            size="sm"
-            variant="default"
-            nativeButton={false}
-            render={<Link to="/admin/products/new" />}
-          >
-            <Plus className="size-4" />
-            <span>{t('admin.dashboard.quickActions.addProduct')}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/admin/orders" />}
-          >
-            <ShoppingBag className="size-4" />
-            <span>{t('admin.dashboard.quickActions.viewOrders')}</span>
-          </Button>
+          <label className="flex flex-wrap items-center gap-2 text-small">
+            <span>{t('adminV7.range')}</span>
+            <select value={preset} onChange={(event) => { setPreset(event.target.value as PeriodPreset); setRangeError(false); }} className="h-11 rounded-control border border-border-subtle bg-surface px-3">
+              {PERIOD_OPTIONS.map((value) => <option key={value} value={value}>{t(`adminV7.periods.${value}`)}</option>)}
+            </select>
+          </label>
+          {preset === 'custom' && <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+            event.preventDefault();
+            const valid = isValidDateKey(customFrom) && isValidDateKey(customTo) && customFrom <= customTo && diffDaysKeys(customFrom, customTo) < 366;
+            setRangeError(!valid);
+            if (valid) setCustomRange({ from: customFrom, to: customTo });
+          }}>
+            <label className="text-caption">{t('adminV7.from')}<Input type="date" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} /></label>
+            <label className="text-caption">{t('adminV7.to')}<Input type="date" value={customTo} min={customFrom} onChange={(event) => setCustomTo(event.target.value)} /></label>
+            <Button type="submit" variant="secondary">{t('adminV7.applyRange')}</Button>
+            {rangeError && <p role="alert" className="w-full text-lumex-error-text">{t('adminV7.invalidRange')}</p>}
+          </form>}
         </div>
       }
     >
@@ -238,9 +233,23 @@ export function DashboardPage() {
         </div>
       )}
 
-      {(atRiskOrdersCount > 0 || (stats && totalModerationPending > 0) || totalChatsQueued > 0 || totalOutboxQueued > 0) && (
+      <section aria-label={t('adminV7.quickActions')} className="flex flex-wrap gap-2">
+        {quickActionCards.map((action) => <Button key={action.to} variant="secondary" nativeButton={false} render={<Link to={action.to} />}><action.icon className="size-4" /><span>{action.title}</span></Button>)}
+      </section>
+
+      <Card data-testid="admin-needs-attention">
+        <CardHeader><CardTitle>{t('adminV7.tasks')}</CardTitle><p className="text-caption text-ink-muted">{t('adminV7.tasksHint')}</p></CardHeader>
+        <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {(['new', 'confirmed', 'packed'] as const).map((status) => <OrderStatusSummary key={status} status={status} />)}
+          {taskLinks.map((task) => <Link key={task.to} to={task.to} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 hover:bg-surface-muted"><span>{task.label}</span><span className="font-semibold tabular-nums">{task.count === undefined ? t('customerSpace.dataUnavailable') : formatNumber(task.count)}</span></Link>)}
+          <ProductHealthTask health="missingPrices" />
+          <ProductHealthTask health="missingPhotos" />
+          {canSeeCost && <ProductHealthTask health="profitWarnings" />}
+        </CardContent>
+      </Card>
+
+      {(atRiskOrdersCount > 0 || totalOutboxQueued > 0) && (
         <div
-          data-testid="admin-needs-attention"
           className="flex flex-wrap items-center gap-3 rounded-card border border-border-subtle bg-surface p-3 shadow-1"
         >
           {atRiskOrdersCount > 0 && (
@@ -251,32 +260,6 @@ export function DashboardPage() {
             >
               <AlertTriangle className="size-4 shrink-0" />
               <span>{t('delivery.admin.ordersAtRiskCount', { count: atRiskOrdersCount })}</span>
-            </Link>
-          )}
-
-          {stats && totalModerationPending > 0 && (
-            <Link
-              to="/admin/moderation"
-              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-4 py-2 text-small font-medium text-emerald-900 transition-colors hover:bg-emerald-100 sm:min-h-9"
-            >
-              <MessageSquareWarning className="size-4 shrink-0 text-emerald-800" />
-              <span>
-                {t('adminExtra.moderationPendingNotice', {
-                  reviews: stats.pendingReviews,
-                  callbacks: stats.pendingCallbacks,
-                })}
-              </span>
-              <ArrowRight className="size-4 shrink-0 text-emerald-800" />
-            </Link>
-          )}
-
-          {totalChatsQueued > 0 && (
-            <Link
-              to="/admin/chats"
-              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600 sm:min-h-9"
-            >
-              <MessageSquareWarning className="size-4 shrink-0 text-emerald-600" />
-              <span>{t('adminExtra.chatsUnreadCount', { count: totalChatsQueued })}</span>
             </Link>
           )}
 
@@ -309,52 +292,51 @@ export function DashboardPage() {
               icon={Banknote}
               label={t('adminWorkspace.revenue')}
               value={formatAmd(stats.revenue30d)}
+              sublabel={t('adminV7.salesHint')}
               delta={revenueDelta}
-              deltaLabel={t('admin.dashboard.stats.vsPrev')}
+              deltaLabel={t('adminV7.vsPreviousPeriod')}
             />
             <StatsCard
               icon={ShoppingBag}
               label={t('adminWorkspace.orders')}
               value={formatNumber(stats.orders30d)}
               delta={ordersDelta}
-              deltaLabel={t('admin.dashboard.stats.vsPrev')}
+              deltaLabel={t('adminV7.vsPreviousPeriod')}
             />
             <StatsCard
               icon={Receipt}
               label={t('adminExtra.aovLabel')}
               value={formatAmd(stats.aov)}
               delta={aovDelta}
-              deltaLabel={t('admin.dashboard.stats.vsPrev')}
+              deltaLabel={t('adminV7.vsPreviousPeriod')}
             />
             <StatsCard
               icon={Package}
-              to="/admin/products"
-              label={t('admin.dashboard.stats.products')}
-              value={formatNumber(stats.products.total)}
-              sublabel={t('admin.dashboard.stats.inactiveCount', {
-                count: stats.products.inactive,
-              })}
+              to="/admin/products?stock=low"
+              label={t('admin.dashboard.lowStockTitleDynamic', { threshold: defaultThreshold })}
+              value={lowStockQuery.isError ? t('customerSpace.dataUnavailable') : lowStockQuery.data ? formatNumber(lowStockQuery.data.total) : '…'}
             />
             {canSeeCost && (
               <StatsCard
                 icon={Percent}
-                label={t('admin.dashboard.avgMargin')}
+                label={t('adminV7.catalogMargin')}
                 value={`${stats.avgMarginPercent.toFixed(1).replace(/\.0$/, '')}%`}
-                sublabel={t('admin.dashboard.stats.products')}
+                sublabel={t('adminV7.marginHint')}
               />
             )}
             <StatsCard
-              icon={Users}
-              label={t('admin.dashboard.stats.users')}
-              value={formatNumber(stats.users.total)}
-              sublabel={t('admin.dashboard.stats.newThisMonth', {
-                count: stats.users.newThisMonth,
-              })}
+              icon={ShoppingBag}
+              to="/admin/orders?status=new"
+              label={t('order.status.new')}
+              value={newOrdersQuery.isError ? t('customerSpace.dataUnavailable') : newOrdersQuery.data ? formatNumber(newOrdersQuery.data.total) : '…'}
+              sublabel={t('adminV7.actionOrders')}
             />
           </div>
         )
       )}
 
+      <details className="space-y-5 rounded-card border border-border-subtle bg-surface p-4">
+        <summary className="min-h-11 cursor-pointer content-center font-semibold">{t('adminV7.reports')}</summary>
       {stats && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
@@ -433,7 +415,7 @@ export function DashboardPage() {
             <CardTitle>
               {t('admin.dashboard.chartTitle')}
             </CardTitle>
-            <p className="text-caption text-ink-muted">{t('adminWorkspace.selectedPeriod', { period: t(PERIOD_OPTIONS.find((option) => option.value === period)?.labelKey ?? 'adminExtra.periodToday') })}</p>
+            <p className="text-caption text-ink-muted">{t('adminWorkspace.selectedPeriod', { period: periodLabel })}</p>
           </CardHeader>
           <CardContent className="p-4 pt-2 sm:p-6 sm:pt-2">
             {statsQuery.isLoading || !stats ? (
@@ -745,36 +727,11 @@ export function DashboardPage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {quickActionCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <Link
-              key={card.to}
-              to={card.to}
-              className="group flex items-center justify-between gap-4 rounded-card border border-border-subtle bg-surface p-5 shadow-1 transition-colors duration-150 hover:border-emerald-200 hover:bg-emerald-50/40"
-            >
-              <div className="flex min-w-0 items-center gap-4">
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-800 transition-colors group-hover:bg-emerald-700 group-hover:text-white">
-                  <Icon className="size-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <p className="font-heading text-small font-bold text-ink">
-                    {card.title}
-                  </p>
-                  <p className="line-clamp-2 text-caption text-ink-muted">
-                    {card.desc}
-                  </p>
-                </div>
-              </div>
-              <ArrowRight
-                className="size-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-1 group-hover:text-emerald-800"
-                aria-hidden="true"
-              />
-            </Link>
-          );
-        })}
-      </div>
+      {stats && <div className="space-y-1 text-caption text-ink-muted">
+        <p>{t('admin.dashboard.stats.products')}: {formatNumber(stats.products.total)} · {t('admin.dashboard.stats.inactiveCount', { count: stats.products.inactive })}</p>
+        <p>{t('admin.dashboard.stats.users')}: {formatNumber(stats.users.total)} · {t('adminV7.newUsersPeriod', { count: stats.users.newThisMonth })}</p>
+      </div>}
+      </details>
     </AdminPage>
   );
 }

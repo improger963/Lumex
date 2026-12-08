@@ -93,6 +93,32 @@ excluded from revenue/COGS/contribution and reported separately (`refunds`, `ref
 `cancelledOrders`, `cancellationRate`). Stock and revenue reversal on cancel/return is handled by
 the order service, not by the report.
 
+**Wholesale tier discount (Run C).** When a committed order carries
+`OrderFinanceSnapshot.wholesaleGroup` / `wholesaleDiscountPercent`, the discount is a
+**revenue-side** effect only: the tier multiplier already lowered `order.items[i].price` and
+therefore `T` (order total) at placement time, so `netRevenue`, `grossMargin`, VAT and the
+payment fee all reflect the discounted amount. It is **never** a change to `OrderItem.cost` or to
+any cost input, and applying or editing the tier in **Store settings** never rewrites a historical
+`Order.finance` snapshot — those orders keep the group and percentage frozen at their commit time.
+Dashboard revenue and AOV therefore stay correct without any new finance metric.
+
+**Wholesale pricing depth (Run D).** The per-SKU absolute overrides
+(`Product.wholesalePrice` / `vipPrice`) and the global quantity-based `volumeTiers`
+ladder are the **same revenue-side effect** as the Run C percentage: whichever path
+fires (override, volume step, or group percent) simply lowers `order.items[i].price`
+for that line at placement time, so `T`, `netRevenue`, `grossMargin`, VAT, payment
+fee and contribution all follow the discounted amount. They never touch
+`OrderItem.cost` or any cost input, and editing an override, a ladder row or the
+minimum in Store settings never rewrites a historical `Order.finance` snapshot.
+`OrderFinanceSnapshot.wholesalePricingMode` (`percent | volume | override | mixed`)
+is recorded as an **explanatory hint only** — it is derived from the per-line
+`wholesaleApplied.mode` values at commit and is **never** recomputed on read; the
+authoritative record stays the frozen per-line `Order.items[i].price`. The
+`wholesaleMinOrderValue` gate is a **customer-checkout** rule only: manual staff
+orders (`adminCreateManualOrder`) are **not** min-order-blocked (staff discretion) but
+still freeze the discounted line prices and the mode hint exactly like a customer
+order. No new finance metric, formula or cost field was introduced.
+
 **Row sums are exact.** Fixed costs and the monthly ad pool are split with the largest-remainder
 integer allocation, so `Σ row.netProfit = netProfit`, `Σ row.contribution = contribution` and every
 table footer equals its KPI (asserted in `financeApi.test.ts` and `finance.test.ts`).

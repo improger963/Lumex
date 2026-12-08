@@ -68,6 +68,14 @@ export function canSubscribeTopic(
   return false;
 }
 
+const retailTypes = new Set(['supplier.changed', 'purchase.changed', 'return.changed', 'customer.changed']);
+function validRetailEvent(event: RealtimeEvent): boolean {
+  return event.topic === 'admin' && ['admin', 'manager'].includes(event.actor.role) &&
+    'entityIds' in event && Array.isArray(event.entityIds) && event.entityIds.length <= 1000 &&
+    event.entityIds.every((id) => typeof id === 'string' && id.length <= 150) &&
+    Object.keys(event).every((key) => ['id', 'type', 'topic', 'ts', 'actor', 'seq', 'serverSeq', 'version', 'entityIds'].includes(key));
+}
+
 export function canReceiveEvent(
   event: RealtimeEvent,
   ctx: RealtimeSessionContext,
@@ -78,6 +86,7 @@ export function canReceiveEvent(
   }
 
   const role = ctx.role ?? 'visitor';
+  if (retailTypes.has(event.type)) return validRetailEvent(event) && (role === 'admin' || role === 'manager');
 
   // Presence is strictly staff-only
   if (event.type === 'presence.update') {
@@ -130,6 +139,7 @@ export function canPublishEvent(
   ctx: RealtimeSessionContext,
 ): boolean {
   const role = ctx.role ?? 'visitor';
+  if (retailTypes.has(event.type)) return validRetailEvent(event) && (role === 'admin' || role === 'manager');
 
   if (event.type === 'presence.update') {
     return role === 'admin' || role === 'manager';

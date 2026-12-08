@@ -1,10 +1,10 @@
 import {
-  computeDiscountedPrice,
   computeSellingPrice,
   resolveProductPricing,
   roundTo10,
 } from '../lib/pricing';
 import { resolveDeliverySettings } from '../lib/delivery';
+import { adminRunProductOperation, applyProductBulkPatch } from './productOperations';
 import { getOrCreateVisitorId, sanitizePlainText } from '../lib/notifications';
 import { canViewCostPrice } from '../lib/permissions';
 import { buildSearchSuggestions } from '../lib/search';
@@ -13,6 +13,10 @@ import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { generateSalt, hashPassword, timingSafeEqual } from './crypto';
 import { DB_VERSION, getDb } from './db';
+import { RETAIL_STORES, validateRetailBackup } from './retailBackup';
+import { adminCommitInventory } from './mockApiInventory';
+import { getWholesaleTierForUser } from './mockApiCustomers';
+import type { OperationInput } from './types';
 import {
   emitOrderOutboxAndNotification,
   enqueueOutboxNotifications,
@@ -88,6 +92,14 @@ export async function validateCartLines(
   // then blocked at checkout.
   const { allowOnOrderPurchases } = resolveDeliverySettings(settings);
   const nowMs = Date.now();
+  // Run C: compare against the same tiered unit price the storefront shows, so
+  // a wholesale shopper's expectedPrice (already tier-adjusted on the client)
+  // is not flagged as changed. The returned public products stay at base price;
+  // the client re-applies the tier when rendering, so nothing is doubled.
+  const cartTier = await getWholesaleTierForUser(
+    useAuthStore.getState().user?.id,
+    settings ?? {},
+  );
   const issues: CartValidationLineIssue[] = [];
   const loadedProducts: PublicProduct[] = [];
   const seenIds = new Set<string>();
@@ -109,9 +121,12 @@ export async function validateCartLines(
     const variant = line.variantId
       ? prod.variants?.find((v) => v.id === line.variantId)
       : undefined;
+    const pricedForCart = cartTier
+      ? resolveProductPricing(prod, nowMs, promoRules, { ...cartTier, qty: line.qty })
+      : resolved;
     const currentPrice = Math.max(
       10,
-      resolved.price + (variant?.priceDelta ?? 0),
+      pricedForCart.price + (variant?.priceDelta ?? 0),
     );
     const availableStock = variant?.stock ?? prod.stock;
     const purchasable =
@@ -705,57 +720,16 @@ export async function adminGetNewsletterSubscribers(): Promise<
 export async function adminAdjustStock(params: {
   productId: string;
   delta: number;
-  reason: Extract<StockMovementReason, 'restock' | 'damage' | 'correction'>;
+  reason: Extract<StockMovementReason, 'restock' | 'deduction' | 'damage' | 'correction'>;
   note?: string;
+  variantId?: string;
+  operationId?: string;
+  expectedVersion?: number;
 }): Promise<AdminProduct> {
-  await simulateNetwork(false);
-  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
-  const product = await db.get('products', params.productId);
-  if (!product) {
-    throw new ApiError(404, 'NOT_FOUND', 'Product not found');
-  }
-  const nextStock = product.stock + params.delta;
-  if (nextStock < 0) {
-    throw new ApiError(
-      400,
-      'INVALID_STOCK',
-      'Resulting stock cannot be negative',
-    );
-  }
-  const updated: Product = {
-    ...product,
-    stock: nextStock,
-    version: nextVersion(product.version),
-  };
-  const movement = buildStockMovementEntry({
-    product,
-    delta: params.delta,
-    previousStock: product.stock,
-    nextStock,
-    reason: params.reason,
-    actorId: user.id,
-    actorName: user.name,
-    note: params.note ? sanitizePlainText(params.note, 500) || undefined : undefined,
-  });
-
-  const tx = db.transaction(['products', 'stockMovements'], 'readwrite');
-  await tx.objectStore('products').put(updated);
-  await tx.objectStore('stockMovements').put(movement);
-  await tx.done;
-
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'adjust_stock',
-    entityType: 'product',
-    entityId: product.id,
-    summary: `${product.sku}: stock ${product.stock} -> ${nextStock} (${params.reason})`,
-    before: { stock: product.stock },
-    after: { stock: nextStock, reason: params.reason },
-  });
-
-  await processBackInStockRestock(db, updated, product.stock, nextStock, user);
-  const promoRules = await db.getAll('promoRules');
-  return toAdminProduct(updated, Date.now(), promoRules, canViewCostPrice(user.role));
+  return (await adminCommitInventory({ productId: params.productId,
+    operationId: params.operationId ?? '', expectedVersion: params.expectedVersion,
+    change: { kind: 'adjust', delta: params.delta, reason: params.reason, note: params.note ?? '', variantId: params.variantId },
+  })).value;
 }
 
 export async function adminGetStockMovements(
@@ -775,28 +749,11 @@ export async function adminGetStockMovements(
 export async function adminUpdateLowStockThreshold(
   productId: string,
   threshold: number,
+  operation?: OperationInput,
 ): Promise<AdminProduct> {
-  await simulateNetwork(false);
-  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
-  const product = await db.get('products', productId);
-  if (!product) {
-    throw new ApiError(404, 'NOT_FOUND', 'Product not found');
-  }
-  const updated: Product = {
-    ...product,
-    lowStockThreshold: Math.max(0, Math.floor(threshold)),
-    version: nextVersion(product.version),
-  };
-  await db.put('products', updated);
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'update_low_stock_threshold',
-    entityType: 'product',
-    entityId: productId,
-    summary: `${product.sku} lowStockThreshold -> ${updated.lowStockThreshold}`,
-  });
-  const promoRules = await db.getAll('promoRules');
-  return toAdminProduct(updated, Date.now(), promoRules, canViewCostPrice(user.role));
+  return (await adminCommitInventory({ productId, operationId: operation?.operationId ?? '',
+    expectedVersion: operation?.expectedVersion, change: { kind: 'threshold', threshold },
+  })).value;
 }
 
 // ---------------- PROMO RULES (CATEGORY & BRAND DISCOUNTS) ----------------
@@ -878,50 +835,12 @@ export async function adminDeletePromoRule(id: string): Promise<void> {
 // ---------------- ADMIN PRODUCTS EXTRAS (BULK, DUPLICATE, CSV IMPORT) ----------------
 
 export async function adminDuplicateProduct(id: string): Promise<AdminProduct> {
-  await simulateNetwork(false);
-  const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
-  const source = await db.get('products', id);
-  if (!source) throw new ApiError(404, 'NOT_FOUND', 'Product not found');
-  const suffix = generateSalt().slice(0, 4);
-  const allProducts = await db.getAll('products');
-  const nextMeta = await db.get('meta', 'nextInternalCode');
-  const maxCode = allProducts.reduce(
-    (m, p) => (p.internalCode > m ? p.internalCode : m),
-    999,
-  );
-  const nextCode = Math.max(
-    typeof nextMeta?.value === 'number' ? nextMeta.value : 1000,
-    maxCode + 1,
-  );
-  const copy: Product = {
-    ...source,
-    id: `prod-${Date.now()}-${suffix}`,
-    slug: `${source.slug}-copy-${suffix}`,
-    sku: `${source.sku}-${suffix.toUpperCase()}`,
-    internalCode: nextCode,
-    active: false,
-    reviewCount: 0,
-    ratingAvg: 0,
-    version: 1,
-    createdAt: new Date().toISOString(),
-  };
-  const tx = db.transaction(['products', 'meta'], 'readwrite');
-  await tx.objectStore('products').put(copy);
-  await tx.objectStore('meta').put({
-    key: 'nextInternalCode',
-    value: nextCode + 1,
-  });
-  await tx.done;
-
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'duplicate_product',
-    entityType: 'product',
-    entityId: copy.id,
-    summary: `Duplicated ${source.sku} -> ${copy.sku}`,
-  });
-  const promoRules = await db.getAll('promoRules');
-  return toAdminProduct(copy, Date.now(), promoRules, canViewCostPrice(user.role));
+  const request = { operationId: generateSalt(), ids: [id], operation: { kind: 'duplicate' as const } };
+  const [preview] = await adminRunProductOperation(request);
+  if (!preview.before || preview.errorCode) throw new ApiError(409, preview.errorCode ?? 'NOT_FOUND', 'Cannot duplicate product');
+  const [result] = await adminRunProductOperation({ ...request, expectedVersions: { [id]: preview.before.version ?? 1 } }, false);
+  if (!result.after || result.errorCode) throw new ApiError(409, result.errorCode ?? 'NOT_FOUND', 'Cannot duplicate product');
+  return result.after;
 }
 
 export async function adminBulkUpdateProducts(
@@ -950,77 +869,35 @@ export async function adminBulkUpdateProducts(
   const restockTransitions: { prev: Product; next: Product }[] = [];
   const nowMs = Date.now();
 
-  for (const id of ids) {
-    const prod = await prodStore.get(id);
-    if (!prod) continue;
-    let next: Product = {
-      ...prod,
-      ...(patch.categoryId ? { categoryId: patch.categoryId } : {}),
-      ...(patch.brandId ? { brandId: patch.brandId } : {}),
-      ...(typeof patch.active === 'boolean' ? { active: patch.active } : {}),
-      ...(typeof patch.stock === 'number'
-        ? { stock: Math.max(0, Math.floor(patch.stock)) }
-        : {}),
-      ...(patch.availabilityType ? { availabilityType: patch.availabilityType } : {}),
-      ...(typeof patch.pickupReady === 'boolean'
-        ? { pickupReady: patch.pickupReady }
-        : {}),
-      version: nextVersion(prod.version),
-    };
-    if (patch.leadTimeDays === null) {
-      delete next.leadTimeDays;
-    } else if (patch.leadTimeDays) {
-      const min = Math.max(0, Math.floor(patch.leadTimeDays.min));
-      const max = Math.max(min, Math.floor(patch.leadTimeDays.max));
-      next.leadTimeDays = { min, max };
+  try {
+    for (const id of ids) {
+      const prod = await prodStore.get(id);
+      if (!prod) continue;
+      const next = applyProductBulkPatch(prod, patch, nowMs);
+      await prodStore.put(next);
+      if (next.stock !== prod.stock) {
+        await movStore.put(
+          buildStockMovementEntry({
+            product: next,
+            delta: next.stock - prod.stock,
+            previousStock: prod.stock,
+            nextStock: next.stock,
+            reason: 'correction',
+            actorId: user.id,
+            actorName: user.name,
+            note: 'Bulk stock update',
+          }),
+        );
+      }
+      restockTransitions.push({ prev: prod, next });
+      updated.push(toAdminProduct(next, nowMs, promoRules, canSeeCost));
     }
-    if (patch.handlingDays === null) {
-      delete next.handlingDays;
-    } else if (typeof patch.handlingDays === 'number') {
-      next.handlingDays = Math.max(0, Math.floor(patch.handlingDays));
-    }
-    if (typeof patch.price === 'number' && patch.price > 0) {
-      const rounded = roundTo10(patch.price);
-      next.price = rounded;
-      next.originalPrice = undefined;
-      next.discount = undefined;
-    } else if (patch.discount === null) {
-      const base =
-        prod.originalPrice && prod.originalPrice > 0
-          ? prod.originalPrice
-          : prod.price;
-      next = { ...next, price: base };
-      delete next.discount;
-      delete next.originalPrice;
-    } else if (patch.discount) {
-      const baseOrig =
-        prod.originalPrice && prod.originalPrice > 0
-          ? prod.originalPrice
-          : computeSellingPrice(prod.cost, prod.markupPercent) || prod.price;
-      const calc = computeDiscountedPrice(baseOrig, patch.discount, nowMs);
-      next.originalPrice = baseOrig;
-      next.discount = patch.discount;
-      next.price = calc.price;
-    }
-    await prodStore.put(next);
-    if (next.stock !== prod.stock) {
-      await movStore.put(
-        buildStockMovementEntry({
-          product: next,
-          delta: next.stock - prod.stock,
-          previousStock: prod.stock,
-          nextStock: next.stock,
-          reason: 'correction',
-          actorId: user.id,
-          actorName: user.name,
-          note: 'Bulk stock update',
-        }),
-      );
-    }
-    restockTransitions.push({ prev: prod, next });
-    updated.push(toAdminProduct(next, nowMs, promoRules, canSeeCost));
+    await tx.done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* The transaction may already be aborted. */ }
+    await tx.done.catch(() => undefined);
+    throw error;
   }
-  await tx.done;
 
   await recordAuditLog(db, {
     actor: user,
@@ -1400,22 +1277,47 @@ export async function adminRestoreProducts(
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
   const promoRules = await db.getAll('promoRules');
   const canSeeCost = canViewCostPrice(user.role);
-  const tx = db.transaction('products', 'readwrite');
+  const tx = db.transaction(['products', 'meta', 'auditLogs'], 'readwrite');
   const restored: AdminProduct[] = [];
   const nowMs = Date.now();
-  for (const prod of products) {
-    if (!prod || !prod.id) continue;
-    await tx.store.put(prod);
-    restored.push(toAdminProduct(prod, nowMs, promoRules, canSeeCost));
+  try {
+    const store = tx.objectStore('products');
+    for (const snapshot of new Map(products.filter((p) => p?.id).map((p) => [p.id, p])).values()) {
+      const key = `deleted-product:${snapshot.id}`;
+      const receipt = await tx.objectStore('meta').get(key);
+      if (typeof receipt?.value !== 'string') throw new ApiError(404, 'NOT_FOUND', 'No stored deletion to undo');
+      const saved = JSON.parse(receipt.value) as { product: Product; actorId: string; restored?: boolean };
+      if (saved.actorId !== user.id && user.role !== 'admin') throw new ApiError(403, 'FORBIDDEN', 'Only the deleting staff member or an administrator can undo');
+      if ((snapshot.version ?? 1) !== (saved.product.version ?? 1)) throw new ApiError(409, 'VERSION_CONFLICT', 'The deletion has changed');
+      const current = await store.get(snapshot.id);
+      if (saved.restored) {
+        if (current) continue;
+        throw new ApiError(409, 'VERSION_CONFLICT', 'The product changed after restoration');
+      }
+      if (current) throw new ApiError(409, 'VERSION_CONFLICT', 'An existing product cannot be overwritten by undo');
+      const all = await store.getAll();
+      if (all.some((p) => p.sku.trim().toLowerCase() === saved.product.sku.trim().toLowerCase())) throw new ApiError(409, 'SKU_TAKEN', 'Product SKU already exists');
+      if (all.some((p) => p.slug === saved.product.slug)) throw new ApiError(409, 'SLUG_TAKEN', 'Product slug already exists');
+      if (all.some((p) => p.internalCode === saved.product.internalCode)) throw new ApiError(409, 'VERSION_CONFLICT', 'Product internal code already exists');
+      // Restore authoritative private/pricing fields, never the role-projected UI snapshot.
+      const product: Product = { ...saved.product, version: nextVersion(saved.product.version) };
+      await store.put(product);
+      await tx.objectStore('meta').put({ key, value: JSON.stringify({ ...saved, restored: true }) });
+      restored.push(toAdminProduct(product, nowMs, promoRules, canSeeCost));
+    }
+    if (restored.length) {
+      await tx.objectStore('auditLogs').put({
+        id: `audit-${crypto.randomUUID()}`, actorId: user.id, actorName: user.name, actorRole: user.role,
+        action: 'restore_products', entityType: 'product', entityId: restored.map((p) => p.id).join(','),
+        summary: `Undo delete restored ${restored.length} product(s)`, createdAt: new Date(nowMs).toISOString(),
+      });
+    }
+    await tx.done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* The transaction may already be aborted. */ }
+    await tx.done.catch(() => undefined);
+    throw error;
   }
-  await tx.done;
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'restore_products',
-    entityType: 'product',
-    entityId: products.map((p) => p.id).join(','),
-    summary: `Undo delete restored ${restored.length} product(s)`,
-  });
   return restored;
 }
 
@@ -1538,6 +1440,7 @@ export async function adminGetAuditLogs(params?: {
 }
 
 const BACKUP_STORE_NAMES = [
+  ...RETAIL_STORES,
   'products',
   'categories',
   'brands',
@@ -1570,9 +1473,11 @@ export async function adminExportDatabase(): Promise<DatabaseBackupPayload> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin']);
   const stores: Record<string, unknown[]> = {};
+  const snapshot = db.transaction([...BACKUP_STORE_NAMES], 'readonly');
   for (const storeName of BACKUP_STORE_NAMES) {
-    stores[storeName] = await db.getAll(storeName);
+    stores[storeName] = await snapshot.objectStore(storeName).getAll();
   }
+  await snapshot.done;
   await recordAuditLog(db, {
     actor: user,
     action: 'export_database',
@@ -1597,7 +1502,7 @@ export async function adminImportDatabase(
     !payload ||
     typeof payload !== 'object' ||
     typeof payload.version !== 'number' ||
-    payload.version < 4 ||
+    payload.version < 4 || payload.version > DB_VERSION ||
     !payload.stores ||
     typeof payload.stores !== 'object' ||
     !Array.isArray(payload.stores.products) ||
@@ -1630,6 +1535,11 @@ export async function adminImportDatabase(
   const tx = db.transaction([...BACKUP_STORE_NAMES], 'readwrite');
   const restoredCounts: Record<string, number> = {};
 
+  try {
+  const current: Record<string, unknown[]> = {};
+  for (const storeName of BACKUP_STORE_NAMES) current[storeName] = await tx.objectStore(storeName).getAll();
+  validateRetailBackup(payload.stores, current);
+
   for (const storeName of BACKUP_STORE_NAMES) {
     const store = tx.objectStore(storeName);
     const rows = payload.stores[storeName];
@@ -1649,16 +1559,18 @@ export async function adminImportDatabase(
     }
     restoredCounts[storeName] = count;
   }
-  await tx.done;
-
-  await recordAuditLog(db, {
-    actor: user,
-    action: 'import_database',
-    entityType: 'system',
-    entityId: 'restore',
-    summary: `Restored JSON backup from ${payload.exportedAt}`,
-    after: restoredCounts,
+  await tx.objectStore('auditLogs').put({
+    id: `audit-${crypto.randomUUID()}`, actorId: user.id, actorName: user.name, actorRole: user.role,
+    action: 'import_database', entityType: 'system', entityId: 'restore',
+    summary: `Restored JSON backup from ${payload.exportedAt}`, after: restoredCounts,
+    createdAt: new Date().toISOString(),
   });
+  await tx.done;
+  } catch (error) {
+    try { tx.abort(); } catch { /* The transaction may already be complete. */ }
+    await tx.done.catch(() => undefined);
+    throw error;
+  }
 
   return { ok: true, restoredCounts };
 }

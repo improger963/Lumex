@@ -50,13 +50,6 @@ export function fromYerevanInputValue(local: string): string | undefined {
   return new Date(utcMs).toISOString();
 }
 
-/** One-line Yerevan rendering for lists and previews. */
-export function formatYerevan(iso: string | undefined): string {
-  const local = toYerevanInputValue(iso);
-  if (!local) return '';
-  return `${local.slice(0, 10)} ${local.slice(11, 16)}`;
-}
-
 /**
  * Validation for an optional campaign window. Returns an i18n-free error code
  * so callers can translate it.

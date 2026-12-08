@@ -7,6 +7,9 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../../lib/queryKeys';
+import { retailSelectClass } from '../../components/admin/RetailFormGuard';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,6 +37,8 @@ import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ImageUploader } from '../../components/admin/ImageUploader';
 import { SpecEditor } from '../../components/admin/SpecEditor';
 import { StickySaveBar } from '../../components/admin/StickySaveBar';
+import { QuickCategoryDialog } from '../../components/admin/QuickCategoryDialog';
+import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
@@ -54,7 +59,6 @@ import {
   useAdminDeleteProduct,
   useAdminOrderProductIds,
   useAdminProduct,
-  useAdminToggleProduct,
   useAdminUpdateProduct,
   useStoreSettings,
 } from '../../features/admin';
@@ -67,11 +71,10 @@ import {
   computeMarkupFromPrice,
   computeRawDiscountedPrice,
   computeSellingPrice,
-  roundTo10,
 } from '../../lib/pricing';
 import { evaluatePriceWarning, resolveFinanceSettings } from '../../lib/finance';
 import { canViewCostPrice } from '../../lib/permissions';
-import { cn, formatAmd, getLocalized, slugify } from '../../lib/utils';
+import { cn, formatAmd, formatDateTime, getLocalized, slugify } from '../../lib/utils';
 import {
   productFormSchema,
   type ProductFormValues,
@@ -82,6 +85,7 @@ import {
   type Locale,
   type ProductDiscount,
   type ProductPayload,
+  type ProductOperationRequest,
 } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
@@ -104,8 +108,10 @@ function localInputToIso(val?: string): string | undefined {
 function optionalIntInput(value: unknown): number | undefined {
   if (value === '' || value === null || value === undefined) return undefined;
   const num = Number(value);
-  return Number.isFinite(num) ? Math.round(num) : undefined;
+  return num;
 }
+
+type SaveIntent = 'save' | 'draft' | 'publish' | 'another' | 'preview';
 
 const EMPTY_DEFAULTS: ProductFormValues = {
   slug: '',
@@ -113,6 +119,8 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   description: { hy: '', ru: '' },
   cost: 0,
   markupPercent: 50,
+  wholesalePrice: undefined,
+  vipPrice: undefined,
   originalPrice: 0,
   discountType: 'none',
   discountValue: undefined,
@@ -127,7 +135,10 @@ const EMPTY_DEFAULTS: ProductFormValues = {
   lowStockThreshold: undefined,
   variants: [],
   sku: '',
-  active: true,
+  barcode: '',
+  supplierId: '',
+  supplierProductCode: '',
+  active: false,
   availabilityType: 'in_stock',
   leadTimeDays: { min: undefined, max: undefined },
   handlingDays: undefined,
@@ -156,14 +167,25 @@ export function ProductFormPage() {
   const brandsQuery = useBrands();
   const orderProductIdsQuery = useAdminOrderProductIds();
   const settingsQuery = useStoreSettings();
+  const suppliersQuery = useQuery({ queryKey: queryKeys.admin.suppliers, queryFn: api.adminGetSuppliers });
+  const receiptsQuery = useQuery({ queryKey: queryKeys.admin.productReceipts(id),
+    queryFn: () => api.adminGetProductReceipts(id!), enabled: Boolean(id) });
 
   const createMutation = useAdminCreateProduct();
   const updateMutation = useAdminUpdateProduct();
   const deleteMutation = useAdminDeleteProduct();
-  const toggleMutation = useAdminToggleProduct();
 
   const [slugManual, setSlugManual] = useState(isEdit);
   const [seoOpen, setSeoOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [discountOpen, setDiscountOpen] = useState(focusDiscount);
+  const [deliveryOpen, setDeliveryOpen] = useState(false);
+  const [forceReload, setForceReload] = useState(false);
+  const submitLock = useRef(false);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [operationRequest, setOperationRequest] = useState<ProductOperationRequest | null>(null);
+  const pendingIntent = useRef<SaveIntent>('save');
+  const editingVersion = useRef<number | undefined>(undefined);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [savedBypass, setSavedBypass] = useState(false);
   const [reverseOpen, setReverseOpen] = useState(false);
@@ -223,16 +245,22 @@ export function ProductFormPage() {
   ]);
 
   useEffect(() => {
-    if (isEdit && productQuery.data) {
+    if (isEdit && productQuery.data && (!form.formState.isDirty || forceReload)) {
       const p = productQuery.data;
+      editingVersion.current = p.version;
       const baseOriginal =
         p.originalPrice && p.originalPrice > 0 ? p.originalPrice : p.price;
       reset({
         slug: p.slug,
+        barcode: p.barcode ?? '',
+        supplierId: p.supplierId ?? '',
+        supplierProductCode: p.supplierProductCode ?? '',
         name: p.name,
         description: p.description,
         cost: canSeeCost ? p.cost : 1,
         markupPercent: canSeeCost ? p.markupPercent : 0,
+        wholesalePrice: p.wholesalePrice,
+        vipPrice: p.vipPrice,
         originalPrice: baseOriginal,
         discountType: p.discount ? p.discount.type : 'none',
         discountValue: p.discount?.value,
@@ -265,8 +293,9 @@ export function ProductFormPage() {
         },
       });
       setSlugManual(true);
+      setForceReload(false);
     }
-  }, [isEdit, productQuery.data, reset]);
+  }, [isEdit, productQuery.data, reset, forceReload, canSeeCost]);
 
   useEffect(() => {
     if (!copiedCode) return;
@@ -489,6 +518,20 @@ export function ProductFormPage() {
         ? t('validation.required')
         : undefined;
 
+  const suggestSku = async () => {
+    try { setValue('sku', await api.adminSuggestProductSku(), { shouldDirty: true, shouldValidate: true }); }
+    catch { toast.error(t('common.error')); }
+  };
+
+  useEffect(() => {
+    if (isEdit) return;
+    let cancelled = false;
+    void api.adminSuggestProductSku().then((sku) => {
+      if (!cancelled && !form.getValues('sku')) setValue('sku', sku, { shouldDirty: false });
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isEdit, form, setValue]);
+
   const handleAutoSlug = () => {
     const source = nameHy.trim() || watch('name.ru').trim();
     if (!source) return;
@@ -496,7 +539,10 @@ export function ProductFormPage() {
     setValue('slug', slugify(source), { shouldDirty: true, shouldValidate: true });
   };
 
-  const executeSubmit = async (values: ProductFormValues, bypassVersion = false) => {
+  const executeSubmit = async (values: ProductFormValues, bypassVersion = false, intent: SaveIntent = 'save') => {
+    if (submitLock.current) return;
+    submitLock.current = true;
+    pendingIntent.current = intent;
     const cleanSeo =
       values.seo?.title?.hy ||
       values.seo?.title?.ru ||
@@ -543,6 +589,14 @@ export function ProductFormPage() {
       name: values.name,
       description: values.description,
       ...(canSeeCost ? { cost: values.cost, markupPercent: values.markupPercent } : {}),
+      wholesalePrice:
+        typeof values.wholesalePrice === 'number' && Number.isFinite(values.wholesalePrice)
+          ? Math.round(values.wholesalePrice)
+          : undefined,
+      vipPrice:
+        typeof values.vipPrice === 'number' && Number.isFinite(values.vipPrice)
+          ? Math.round(values.vipPrice)
+          : undefined,
       originalPrice: values.originalPrice,
       discount: discountPayload,
       categoryId: values.categoryId,
@@ -572,7 +626,10 @@ export function ProductFormPage() {
             }))
           : undefined,
       sku: values.sku,
-      active: values.active,
+      barcode: values.barcode?.trim() || undefined,
+      supplierId: values.supplierId || undefined,
+      supplierProductCode: values.supplierProductCode?.trim() || '',
+      active: intent === 'draft' || intent === 'preview' ? false : intent === 'publish' ? true : values.active,
       availabilityType:
         values.availabilityType ?? (values.stock > 0 ? 'in_stock' : 'on_order'),
       leadTimeDays: leadTimePayload,
@@ -580,25 +637,35 @@ export function ProductFormPage() {
       pickupReady: values.pickupReady ?? true,
       seo: cleanSeo,
       expectedVersion:
-        isEdit && !bypassVersion && productQuery.data?.version !== undefined
-          ? productQuery.data.version
+        isEdit && !bypassVersion && editingVersion.current !== undefined
+          ? editingVersion.current
           : undefined,
     };
 
     try {
       setSavedBypass(true);
+      let saved;
       if (isEdit && id) {
-        await updateMutation.mutateAsync({ id, payload });
+        saved = await updateMutation.mutateAsync({ id, payload });
         toast.success(
           discountPayload
             ? t('toast.discountSaved')
             : t('admin.products.form.updatedToast'),
         );
       } else {
-        await createMutation.mutateAsync(payload);
+        saved = await createMutation.mutateAsync(payload);
         toast.success(t('admin.products.form.createdToast'));
       }
-      navigate('/admin/products');
+      if (intent === 'another') {
+        reset(canSeeCost ? EMPTY_DEFAULTS : { ...EMPTY_DEFAULTS, cost: 1, markupPercent: 0 });
+        setSlugManual(false);
+        setAdvancedOpen(false);
+        setSavedBypass(false);
+        navigate('/admin/products/new');
+        void suggestSku();
+      } else if (intent === 'preview') {
+        navigate(`/product/${saved.slug}?preview=1`);
+      } else navigate('/admin/products');
     } catch (err) {
       setSavedBypass(false);
       if (isVersionConflictError(err)) {
@@ -607,11 +674,14 @@ export function ProductFormPage() {
         return;
       }
       if (err instanceof ApiError) {
+        if (err.code === 'PRODUCT_INCOMPLETE') { toast.error(t('adminV7.errors.PRODUCT_INCOMPLETE')); return; }
         if (err.code === 'SLUG_TAKEN') {
+          setAdvancedOpen(true);
           setError('slug', { message: 'admin.products.errors.slugTaken' });
           return;
         }
         if (err.code === 'SKU_TAKEN') {
+          setAdvancedOpen(true);
           setError('sku', { message: 'admin.products.errors.skuTaken' });
           return;
         }
@@ -643,11 +713,17 @@ export function ProductFormPage() {
         }
       }
       toast.error(t('common.error'));
+    } finally {
+      submitLock.current = false;
     }
   };
 
   const onSubmit = async (values: ProductFormValues) => {
     await executeSubmit(values, false);
+  };
+  const revealErrors = () => { setAdvancedOpen(true); setSeoOpen(true); setDiscountOpen(true); setDeliveryOpen(true); toast.error(t('adminV7.requiredHint')); };
+  const saveWithIntent = (intent: SaveIntent) => {
+    if (!saving) void handleSubmit((values) => executeSubmit(values, false, intent), revealErrors)();
   };
 
   const usedInOrders = Boolean(
@@ -656,6 +732,11 @@ export function ProductFormPage() {
 
   const handleDelete = async () => {
     if (!id) return;
+    if (usedInOrders) {
+      setDeleteOpen(false);
+      setOperationRequest({ operationId: crypto.randomUUID(), ids: [id], operation: { kind: 'update', patch: { archived: true } } });
+      return;
+    }
     try {
       setSavedBypass(true);
       await deleteMutation.mutateAsync(id);
@@ -667,19 +748,14 @@ export function ProductFormPage() {
     }
   };
 
-  const handleDeactivateInstead = async () => {
+  const handleDeactivateInstead = () => {
     if (!id || !productQuery.data) return;
-    try {
-      setSavedBypass(true);
-      if (productQuery.data.active) {
-        await toggleMutation.mutateAsync(id);
-      }
-      toast.success(t('admin.products.delete.deactivatedToast'));
-      navigate('/admin/products');
-    } catch {
-      setSavedBypass(false);
-      toast.error(t('common.error'));
-    }
+    setDeleteOpen(false);
+    setOperationRequest({
+      operationId: crypto.randomUUID(),
+      ids: [id],
+      operation: { kind: 'update', patch: { active: false } },
+    });
   };
 
   if (isEdit && productQuery.isLoading) {
@@ -717,8 +793,10 @@ export function ProductFormPage() {
             <ArrowLeft className="size-4" />
             <span>{t('admin.common.cancel')}</span>
           </Button>
+          {!isEdit && <Button type="button" variant="secondary" disabled={saving} onClick={() => saveWithIntent('preview')}>{t('adminV7.savePreview')}</Button>}
           {isEdit && productQuery.data && (
             <>
+              <Button type="button" variant="secondary" disabled={saving || isDirty} onClick={() => setOperationRequest({ operationId: crypto.randomUUID(), ids: [productQuery.data!.id], operation: { kind: 'duplicate' } })}>{t('adminExtra.bulkDuplicate')}</Button>
               <Button
                 type="button"
                 variant="secondary"
@@ -739,6 +817,7 @@ export function ProductFormPage() {
                 type="button"
                 variant="destructive"
                 size="sm"
+                disabled={saving || isDirty}
                 onClick={() => setDeleteOpen(true)}
               >
                 <Trash2 className="size-4" />
@@ -749,7 +828,8 @@ export function ProductFormPage() {
         </div>
       }
     >
-      <form noValidate id="product-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5 pb-6">
+      <form noValidate id="product-form" onSubmit={handleSubmit(onSubmit, revealErrors)} className="space-y-5 pb-6">
+        <p className="text-small text-ink-muted">{t('adminV7.requiredHint')}</p>
         {isEdit && viewers.length > 0 && (
           <div className="space-y-2">
             <div
@@ -791,10 +871,10 @@ export function ProductFormPage() {
           <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.imagesTitle')}
           </a>
-          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-specs" onClick={() => setAdvancedOpen(true)} className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.specsTitle')}
           </a>
-          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-variants" onClick={() => setAdvancedOpen(true)} className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('adminExtra.variantsTitle')}
           </a>
           <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
@@ -826,6 +906,8 @@ export function ProductFormPage() {
                   required
                 />
 
+                <details open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)} className="space-y-3">
+                  <summary className="min-h-11 cursor-pointer font-semibold">{t('admin.products.form.slug')}</summary>
                 <FieldWrapper
                   htmlFor="product-slug"
                   label={t('admin.products.form.slug')}
@@ -873,6 +955,7 @@ export function ProductFormPage() {
                     </Button>
                   </div>
                 </FieldWrapper>
+                </details>
 
                 <BilingualInput
                   idPrefix="product-desc"
@@ -919,6 +1002,18 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
+            <details open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)} className="space-y-4 rounded-card border border-border-subtle p-4">
+              <summary className="min-h-11 cursor-pointer font-semibold">{t('adminV7.advanced')}</summary>
+              <FieldWrapper htmlFor="product-brand" label={t('admin.products.form.brand')} error={errors.brandId?.message ? t(errors.brandId.message) : undefined} required>
+                <select id="product-brand" {...register('brandId')} className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink">
+                  <option value="">{t('admin.products.filters.brand')}</option>
+                  {(brandsQuery.data ?? []).map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+                </select>
+              </FieldWrapper>
+              <FieldWrapper htmlFor="product-sku" label={t('admin.products.form.sku')} error={errors.sku?.message ? t(errors.sku.message) : undefined} required>
+                <Input id="product-sku" {...register('sku')} className="font-mono" />
+                <Button type="button" variant="ghost" size="sm" onClick={() => void suggestSku()}>{t('adminV7.suggestSku')}</Button>
+              </FieldWrapper>
             <Card id="sec-specs" className="min-w-0 scroll-mt-24">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -936,6 +1031,9 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
+              <FieldWrapper htmlFor="product-barcode" label={t('adminV7.barcode')} error={errors.barcode?.message ? t('adminV7.invalidValue') : undefined}>
+                <Input id="product-barcode" maxLength={64} {...register('barcode')} />
+              </FieldWrapper>
             <Card id="sec-variants" className="min-w-0 scroll-mt-24">
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -967,11 +1065,13 @@ export function ProductFormPage() {
                   >
                     <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-hy`} className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
-                      <Input id={`var-${idx}-hy`} {...register(`variants.${idx}.label.hy`)} />
+                      <Input id={`var-${idx}-hy`} {...register(`variants.${idx}.label.hy`)} aria-invalid={Boolean(errors.variants?.[idx]?.label?.hy)} />
+                      {errors.variants?.[idx]?.label?.hy && <p role="alert" className="text-caption text-status-danger">{t('validation.required')}</p>}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-ru`} className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
-                      <Input id={`var-${idx}-ru`} {...register(`variants.${idx}.label.ru`)} />
+                      <Input id={`var-${idx}-ru`} {...register(`variants.${idx}.label.ru`)} aria-invalid={Boolean(errors.variants?.[idx]?.label?.ru)} />
+                      {errors.variants?.[idx]?.label?.ru && <p role="alert" className="text-caption text-status-danger">{t('validation.required')}</p>}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-delta`} className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
@@ -986,7 +1086,9 @@ export function ProductFormPage() {
                               : Number(v),
                         })}
                         className="font-mono"
+                        aria-invalid={Boolean(errors.variants?.[idx]?.priceDelta)}
                       />
+                      {errors.variants?.[idx]?.priceDelta && <p role="alert" className="text-caption text-lumex-error-text">{t('adminV7.invalidValue')}</p>}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-stock`} className="text-caption">{t('adminExtra.variantStock')}</Label>
@@ -1001,7 +1103,9 @@ export function ProductFormPage() {
                               : Number(v),
                         })}
                         className="font-mono"
+                        aria-invalid={Boolean(errors.variants?.[idx]?.stock)}
                       />
+                      {errors.variants?.[idx]?.stock && <p role="alert" className="text-caption text-lumex-error-text">{t('adminV7.errors.INVALID_STOCK')}</p>}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <Label htmlFor={`var-${idx}-suffix`} className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
@@ -1064,6 +1168,7 @@ export function ProductFormPage() {
                 </CardContent>
               )}
             </Card>
+            </details>
           </div>
 
           <div className="min-w-0 space-y-5">
@@ -1137,25 +1242,7 @@ export function ProductFormPage() {
                   </select>
                 </FieldWrapper>
 
-                <FieldWrapper
-                  htmlFor="product-brand"
-                  label={t('admin.products.form.brand')}
-                  error={errors.brandId?.message ? t(errors.brandId.message) : undefined}
-                  required
-                >
-                  <select
-                    id="product-brand"
-                    {...register('brandId')}
-                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
-                  >
-                    <option value="">{t('admin.products.filters.brand')}</option>
-                    {(brandsQuery.data ?? []).map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </FieldWrapper>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setCategoryOpen(true)}>{t('adminV7.addCategory')}</Button>
 
                 <div className="space-y-4 rounded-control border border-border-subtle bg-surface-muted/60 p-4">
                   <p className="text-small font-semibold text-ink">
@@ -1281,6 +1368,60 @@ export function ProductFormPage() {
                           </span>
                         </div>
                       </FieldWrapper>
+
+                      <FieldWrapper
+                        htmlFor="product-wholesale-price"
+                        label={t('admin.products.pricing.wholesalePrice')}
+                        hint={t('admin.products.pricing.wholesalePriceHint')}
+                        error={
+                          errors.wholesalePrice?.message
+                            ? t(errors.wholesalePrice.message)
+                            : undefined
+                        }
+                      >
+                        <Input
+                          id="product-wholesale-price"
+                          type="number"
+                          min={0}
+                          step="1"
+                          placeholder="—"
+                          {...register('wholesalePrice', {
+                            setValueAs: (v) =>
+                              v === '' || v === null || v === undefined
+                                ? undefined
+                                : Number(v),
+                          })}
+                          className="font-mono"
+                          aria-invalid={Boolean(errors.wholesalePrice)}
+                        />
+                      </FieldWrapper>
+
+                      <FieldWrapper
+                        htmlFor="product-vip-price"
+                        label={t('admin.products.pricing.vipPrice')}
+                        hint={t('admin.products.pricing.vipPriceHint')}
+                        error={
+                          errors.vipPrice?.message
+                            ? t(errors.vipPrice.message)
+                            : undefined
+                        }
+                      >
+                        <Input
+                          id="product-vip-price"
+                          type="number"
+                          min={0}
+                          step="1"
+                          placeholder="—"
+                          {...register('vipPrice', {
+                            setValueAs: (v) =>
+                              v === '' || v === null || v === undefined
+                                ? undefined
+                                : Number(v),
+                          })}
+                          className="font-mono"
+                          aria-invalid={Boolean(errors.vipPrice)}
+                        />
+                      </FieldWrapper>
                     </>
                   )}
 
@@ -1316,18 +1457,6 @@ export function ProductFormPage() {
                               );
                               setValue('markupPercent', computedMarkup, {
                                 shouldDirty: true,
-                                shouldValidate: true,
-                              });
-                            } else if (!isEdit && !dirtyFields.cost) {
-                              const activeMarkup = hasValidMarkup
-                                ? watchedMarkup
-                                : 50;
-                              const autoCost = Math.max(
-                                10,
-                                roundTo10(nextOrig / (1 + activeMarkup / 100)),
-                              );
-                              setValue('cost', autoCost, {
-                                shouldDirty: false,
                                 shouldValidate: true,
                               });
                             }
@@ -1398,6 +1527,8 @@ export function ProductFormPage() {
                     </div>
                   )}
 
+                  <details open={discountOpen} onToggle={(event) => setDiscountOpen(event.currentTarget.open)} className="space-y-3">
+                    <summary className="min-h-11 cursor-pointer font-semibold">{t('admin.sidebar.discounts')}</summary>
                   <div
                     ref={discountSectionRef}
                     id="discount-section"
@@ -1523,6 +1654,7 @@ export function ProductFormPage() {
                       </div>
                     )}
                   </div>
+                  </details>
 
                   <div className="space-y-2 rounded-control border border-border-subtle bg-surface p-4">
                     <div className="flex items-center justify-between gap-2">
@@ -1651,18 +1783,6 @@ export function ProductFormPage() {
                     />
                   </FieldWrapper>
 
-                  <FieldWrapper
-                    htmlFor="product-sku"
-                    label={t('admin.products.form.sku')}
-                    error={errors.sku?.message ? t(errors.sku.message) : undefined}
-                    required
-                  >
-                    <Input
-                      id="product-sku"
-                      {...register('sku')}
-                      className="font-mono"
-                    />
-                  </FieldWrapper>
                 </div>
 
                 <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
@@ -1671,6 +1791,7 @@ export function ProductFormPage() {
                   </Label>
                   <Switch
                     id="product-active"
+                    disabled={Boolean(productQuery.data?.archivedAt)}
                     checked={active}
                     onCheckedChange={(val) =>
                       setValue('active', Boolean(val), { shouldDirty: true })
@@ -1731,6 +1852,27 @@ export function ProductFormPage() {
                   </FieldWrapper>
                 </div>
 
+                <FieldWrapper htmlFor="product-supplier" label={t('retail.supplier')} error={errors.supplierId?.message ? t(errors.supplierId.message) : undefined}>
+                  <select id="product-supplier" className={retailSelectClass} {...register('supplierId')} disabled={suppliersQuery.isLoading || suppliersQuery.isError}>
+                    <option value="">{t('retail.noSupplier')}</option>
+                    {(suppliersQuery.data ?? []).filter((supplier) => supplier.active || supplier.id === watch('supplierId')).map((supplier) => <option key={supplier.id} value={supplier.id} disabled={!supplier.active}>{supplier.name}</option>)}
+                  </select>
+                  {suppliersQuery.isError && <Button type="button" variant="secondary" onClick={() => void suppliersQuery.refetch()}>{t('common.retry')}</Button>}
+                </FieldWrapper>
+                <FieldWrapper htmlFor="supplier-product-code" label={t('retail.supplierProductCode')} error={errors.supplierProductCode?.message ? t(errors.supplierProductCode.message) : undefined}>
+                  <Input id="supplier-product-code" maxLength={100} {...register('supplierProductCode')} />
+                </FieldWrapper>
+                {isEdit && <details className="space-y-2">
+                  <summary className="min-h-11 cursor-pointer font-semibold">{t('retail.receiptHistory')}</summary>
+                  {receiptsQuery.isError && <Button type="button" variant="secondary" onClick={() => void receiptsQuery.refetch()}>{t('common.retry')}</Button>}
+                  {receiptsQuery.data?.[0] && <p className="text-small">{t('retail.lastReceipt')}: {formatDateTime(receiptsQuery.data[0].createdAt, lang)}</p>}
+                  {receiptsQuery.data?.map((receipt) => <div key={receipt.id} className="text-small">
+                    <Link to={`/admin/purchases/${receipt.purchaseId}`} className="inline-flex min-h-11 items-center text-emerald-700">{formatDateTime(receipt.createdAt, lang)}</Link>
+                    {receipt.lines.map((line) => <p key={line.lineId}>{line.variantId} · {line.quantity}{canSeeCost && line.unitCost !== undefined ? ` × ${formatAmd(line.unitCost)}` : ''}</p>)}
+                  </div>)}
+                </details>}
+                <details open={deliveryOpen} onToggle={(event) => setDeliveryOpen(event.currentTarget.open)} className="space-y-3">
+                  <summary className="min-h-11 cursor-pointer font-semibold">{t('adminV7.advanced')}</summary>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <FieldWrapper
                     htmlFor="product-lead-min"
@@ -1790,15 +1932,21 @@ export function ProductFormPage() {
                     />
                   </FieldWrapper>
                 </div>
+                </details>
               </CardContent>
             </Card>
           </div>
         </div>
 
         <StickySaveBar
-          dirty={isDirty}
+          dirty={isDirty || !isEdit}
           saving={saving}
           formId="product-form"
+          extraActions={<>
+            <Button type="button" variant="secondary" disabled={saving} onClick={() => saveWithIntent('draft')}>{t('adminV7.saveDraft')}</Button>
+            <Button type="button" disabled={saving || Boolean(productQuery.data?.archivedAt)} onClick={() => saveWithIntent('publish')}>{t('adminV7.savePublish')}</Button>
+            <Button type="button" variant="secondary" disabled={saving} onClick={() => saveWithIntent('another')}>{t('adminV7.saveAnother')}</Button>
+          </>}
           onCancel={() => navigate('/admin/products')}
         />
 
@@ -1838,14 +1986,14 @@ export function ProductFormPage() {
             ) : null
           }
           variant="destructive"
-          confirmLabel={t('admin.common.delete')}
-          loading={deleteMutation.isPending || toggleMutation.isPending}
+          confirmLabel={t(usedInOrders ? 'adminV7.archive' : 'admin.common.delete')}
+          loading={deleteMutation.isPending}
           onConfirm={() => void handleDelete()}
           secondaryAction={
             usedInOrders && productQuery.data?.active
               ? {
                   label: t('admin.products.delete.deactivateInstead'),
-                  onClick: () => void handleDeactivateInstead(),
+                  onClick: handleDeactivateInstead,
                 }
               : undefined
           }
@@ -1855,15 +2003,20 @@ export function ProductFormPage() {
           open={conflictOpen}
           onOpenChange={setConflictOpen}
           onReloadLatest={() => {
-            void productQuery.refetch();
+            void productQuery.refetch().then((result) => {
+              if (result.isError) toast.error(t('common.error'));
+              else { setForceReload(true); setPendingValues(null); }
+            });
           }}
           onOverwrite={() => {
             if (pendingValues) {
-              void executeSubmit(pendingValues, true);
+              void executeSubmit(pendingValues, true, pendingIntent.current);
             }
           }}
         />
       </form>
+      {categoryOpen && <QuickCategoryDialog onClose={() => setCategoryOpen(false)} onCreated={(categoryId) => setValue('categoryId', categoryId, { shouldDirty: true, shouldValidate: true })} />}
+      {operationRequest && <ProductOperationDialog key={operationRequest.operationId} request={operationRequest} onClose={() => setOperationRequest(null)} />}
     </AdminPage>
   );
 }

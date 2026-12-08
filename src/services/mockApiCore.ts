@@ -58,7 +58,8 @@ export function stripPassword(user: StoredUser): User {
  * snapshot, even though both are stored for accounting.
  */
 export function toPublicOrder(order: Order): Order {
-  const { finance: _financeIgnored, ...rest } = order;
+  const { finance: _financeIgnored, internalNote: _internalNote, createdByStaffId: _staffId,
+    customerId: _customerId, adjustmentLedger: _ledger, ...rest } = order;
   return {
     ...rest,
     items: order.items.map(({ cost: _costIgnored, ...item }) => item),
@@ -71,7 +72,8 @@ export function toPublicOrder(order: Order): Order {
  */
 export function redactOrderForRole(order: Order, role: UserRole): Order {
   if (role === 'admin') return order;
-  return toPublicOrder(order);
+  return { ...toPublicOrder(order), internalNote: order.internalNote,
+    createdByStaffId: order.createdByStaffId, customerId: order.customerId };
 }
 
 export function toPublicProduct(
@@ -84,6 +86,8 @@ export function toPublicProduct(
     cost: _costIgnored,
     markupPercent: _markupIgnored,
     internalCode: _internalCodeIgnored,
+    supplierId: _supplierId,
+    supplierProductCode: _supplierCode,
     discountStatus: _statusIgnored,
     discountPercent: _percentIgnored,
     ...rest

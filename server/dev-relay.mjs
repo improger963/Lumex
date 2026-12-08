@@ -115,9 +115,20 @@ function canSubscribeTopic(topic, session) {
   return false;
 }
 
+const retailTypes = new Set(['supplier.changed', 'purchase.changed', 'return.changed', 'customer.changed']);
+function validRetailEvent(event) {
+  return event.topic === 'admin' && ['admin', 'manager'].includes(event.actor?.role) &&
+    Array.isArray(event.entityIds) && event.entityIds.length <= 1000 &&
+    event.entityIds.every((id) => typeof id === 'string' && id.length <= 150) &&
+    Object.keys(event).every((key) => ['id', 'type', 'topic', 'ts', 'actor', 'seq', 'serverSeq', 'version', 'entityIds'].includes(key));
+}
+
 function canPublishEvent(event, session) {
   if (!event || typeof event !== 'object' || typeof event.topic !== 'string') {
     return false;
+  }
+  if (retailTypes.has(event.type)) {
+    return validRetailEvent(event) && (session.role === 'admin' || session.role === 'manager');
   }
   if (event.type === 'presence.update') {
     return session.role === 'admin' || session.role === 'manager';
@@ -162,6 +173,9 @@ function canPublishEvent(event, session) {
 
 function canDeliverEvent(event, session) {
   if (!canSubscribeTopic(event.topic, session)) return false;
+  if (retailTypes.has(event.type)) {
+    return validRetailEvent(event) && (session.role === 'admin' || session.role === 'manager');
+  }
   if (event.type === 'presence.update') {
     return session.role === 'admin' || session.role === 'manager';
   }

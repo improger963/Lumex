@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import defaultOgHeroImg from '../assets/images/hero_lumex_tools_1200.webp';
 
-import type { Locale, StoreSettings } from '../services/types';
 import { resolveBrandTitle } from './brand';
 import { useBrand } from './brandContext';
 
@@ -29,18 +28,6 @@ export type PageSeoOptions = {
 
 const MAX_TITLE_LEN = 60;
 const MAX_DESCRIPTION_LEN = 155;
-
-export function resolvePickupAddress(
-  settings: StoreSettings | undefined | null,
-  lang: Locale,
-  fallback: string,
-): string {
-  if (!settings?.address) return fallback;
-  const primary = settings.address[lang]?.trim();
-  if (primary) return primary;
-  const other = settings.address[lang === 'ru' ? 'hy' : 'ru']?.trim();
-  return other || fallback;
-}
 
 export function truncateSeoText(text: string, maxLength: number): string {
   const clean = text.replace(/\s+/g, ' ').trim();

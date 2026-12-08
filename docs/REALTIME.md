@@ -54,6 +54,11 @@ Every event includes `{ id, type, topic, ts, actor: { id, role, name?, tabId? },
 | `chat.typing` | `admin`, `chat:<conversationId>` | `payload.conversationId`, `senderRole`, `isTyping` | Throttled typing status (auto-expires 4s) |
 | `chat.read` | `admin`, `chat:<conversationId>` | `payload.conversationId`, `readerRole`, `readAt` | Visitor opens chat / staff views thread |
 | `presence.update` | `admin` | `payload: { resourceType, resourceId, userId, userName, role, editing, lastSeenAt, left? }` | Staff editing/viewing `ProductFormPage` / `OrderDetailPage` |
+| `supplier.changed` | `admin` | `entityIds` | Supplier create/update/toggle (Run B) |
+| `purchase.changed` | `admin` | `entityIds`, `hint.status` | Purchase draft save, status transitions, receipt posting (Run B) |
+| `inventory.changed` | `admin` | `entityIds`, `changedFields`, `hint.variantId` | Manual stock adjustment via inventory journal (Run B) |
+| `return.changed` | `admin` | `entityIds`, `hint.status`, `hint.orderId` | Return create/approve/reject/receive/refund (Run B) |
+| `customer.changed` | `admin` | `entityIds` | Customer profile save or group assignment (Run B) |
 
 ---
 

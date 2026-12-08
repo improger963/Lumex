@@ -5,8 +5,6 @@ export type LegalSection = {
   bullets?: string[];
 };
 
-export type LegalDocKey = 'delivery' | 'returns' | 'privacy' | 'terms';
-
 export const LEGAL_LAST_UPDATED = '2026-01-01';
 
 export const legalHy = {

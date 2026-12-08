@@ -13,6 +13,7 @@ import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useBrands } from '../../hooks/useBrands';
+import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { resolveProductPricing } from '../../lib/pricing';
 import { usePageSeo } from '../../lib/seo';
@@ -32,6 +33,7 @@ export function ComparePage() {
   const cartItems = useCartStore((s) => s.items);
 
   const [onlyDifferences, setOnlyDifferences] = useState(false);
+  const wholesaleTier = useWholesaleTier();
 
   const brandsQuery = useBrands();
   const productsQuery = useProductsByIds(compareIds, true);
@@ -236,7 +238,7 @@ export function ComparePage() {
                   {t('compare.priceRow')}
                 </th>
                 {orderedProducts.map((p) => {
-                  const resolved = resolveProductPricing(p);
+                  const resolved = resolveProductPricing(p, Date.now(), [], wholesaleTier);
                   return (
                     <td key={p.id} className="border-l border-border-subtle px-4 py-4 align-top">
                       <PriceBlock

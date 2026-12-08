@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCheck,
@@ -51,6 +52,8 @@ export function ChatsPage() {
 
   useCommunicationSync();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const unreadOnly = searchParams.get('unread') === '1';
   const [statusFilter, setStatusFilter] = useState<ChatConversationStatus | 'all'>('all');
   const [searchQ, setSearchQ] = useState('');
   const [selectedId, setSelectedId] = useState<string>('');
@@ -74,9 +77,9 @@ export function ChatsPage() {
   const replyMutation = useAdminReplyChatMessage();
   const updateConvMutation = useAdminUpdateChatConversation();
 
-  const conversations = convsQuery.data ?? [];
+  const conversations = (convsQuery.data ?? []).filter((conversation) => !unreadOnly || conversation.unreadByAdmin > 0);
   const selectedConversation =
-    conversations.find((c) => c.id === selectedId) ?? null;
+    convsQuery.data?.find((c) => c.id === selectedId) ?? null;
 
   useEffect(() => {
     if (selectedConversation) {
@@ -253,6 +256,14 @@ export function ChatsPage() {
           )}
         >
           <div className="space-y-3 border-b border-border-subtle p-4">
+            <label className="flex min-h-11 items-center gap-2 text-small">
+              <input type="checkbox" checked={unreadOnly} onChange={(event) => setSearchParams((previous) => {
+                const next = new URLSearchParams(previous);
+                if (event.target.checked) next.set('unread', '1'); else next.delete('unread');
+                return next;
+              })} />
+              {t('adminV7.unreadOnly')}
+            </label>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
               <Input

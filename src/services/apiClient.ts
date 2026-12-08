@@ -1,13 +1,24 @@
 import { getOrCreateVisitorId } from '../lib/notifications';
 import { broadcastDomainEvent } from '../lib/queryKeys';
 import * as mock from './mockApi';
+import * as purchases from './mockApiPurchases';
+import * as inventory from './mockApiInventory';
+import * as orders from './mockApiOrders';
+import * as returns from './mockApiReturns';
+import * as customers from './mockApiCustomers';
+import { adminGetOperationReceipt } from './operationCore';
 import { registerInAppNotificationListener } from './mockApiCommunication';
 import {
   getRealtimeClient,
   type RealtimeEvent,
   type RealtimeTopic,
 } from './realtime';
-import type { Order } from './types';
+import type { OperationResult, Order } from './types';
+import type { RetailEventType } from './realtime/types';
+
+// Re-export the customer read-model types so admin UI depends on the facade
+// (never services/mockApiCustomers directly) per the native-mockapi-ui guard.
+export type { CustomerProfile, CustomerListItem } from './mockApiCustomers';
 
 function makeEventId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -19,6 +30,7 @@ function makeEventId(): string {
 function publishRealtime(
   partial: Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>,
 ): void {
+  try {
   const client = getRealtimeClient();
   const fullEvent = {
     ...partial,
@@ -27,7 +39,8 @@ function publishRealtime(
     actor: client.buildActor(),
     seq: client.nextSeq(partial.topic),
   } as RealtimeEvent;
-  void client.publish(fullEvent);
+  void client.publish(fullEvent).catch(() => undefined);
+  } catch { /* Realtime failures must not turn a committed write into a failed request. */ }
 }
 
 /**
@@ -76,8 +89,86 @@ registerInAppNotificationListener((notification) => {
  * Unified API facade over IndexedDB mockApi with post-commit realtime event publishing.
  * Swappable to a REST/HTTP implementation without changing hooks or UI components.
  */
+async function retailMutation<T extends { id: string }>(
+  resultPromise: Promise<OperationResult<T>>, type: RetailEventType, stock = false,
+): Promise<OperationResult<T>> {
+  const result = await resultPromise;
+  if (!result.replayed) {
+    publishRealtime({ type, topic: 'admin', entityIds: [result.value.id] } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    if (stock && result.productIds.length) publishRealtime({
+      type: 'stock.changed', topic: 'public', entityIds: result.productIds, changedFields: ['stock'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  }
+  return result;
+}
+
+async function inventoryMutation(input: Parameters<typeof inventory.adminCommitInventory>[0]) {
+  const result = await inventory.adminCommitInventory(input);
+  if (!result.replayed) publishRealtime({
+    type: input.change.kind === 'adjust' ? 'stock.changed' : 'product.changed',
+    topic: input.change.kind === 'adjust' ? 'public' : 'admin',
+    entityIds: result.productIds,
+    changedFields: [input.change.kind === 'adjust' ? 'stock' : input.change.kind === 'threshold' ? 'lowStockThreshold' : 'supplierId'],
+  } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  return result;
+}
+
 export const api = {
   ...mock,
+  adminGetOperationReceipt,
+  adminGetInventoryPlanning: inventory.adminGetInventoryPlanning,
+  adminCommitInventory: inventoryMutation,
+  adminQuoteOrder: orders.adminQuoteOrder,
+  adminListReturns: returns.adminListReturns,
+  adminGetReturn: returns.adminGetReturn,
+  adminGetReturnEligibility: returns.adminGetReturnEligibility,
+  adminCreateReturn: (input: unknown) => retailMutation(returns.adminCreateReturn(input), 'return.changed' as RetailEventType),
+  adminApproveReturn: (input: unknown) => retailMutation(returns.adminApproveReturn(input), 'return.changed' as RetailEventType),
+  adminRejectReturn: (input: unknown) => retailMutation(returns.adminRejectReturn(input), 'return.changed' as RetailEventType),
+  adminReceiveReturn: (input: unknown) => retailMutation(returns.adminReceiveReturn(input), 'return.changed' as RetailEventType, true),
+  adminRecordRefund: (input: unknown) => retailMutation(returns.adminRecordRefund(input), 'return.changed' as RetailEventType),
+  computeSuggestedRefund: returns.computeSuggestedRefund,
+  adminListCustomers: customers.adminListCustomers,
+  adminGetCustomer: customers.adminGetCustomer,
+  getCustomerPricingGroup: customers.getCustomerPricingGroup,
+  adminSaveCustomer: (input: Parameters<typeof customers.adminSaveCustomer>[0]) =>
+    retailMutation(customers.adminSaveCustomer(input), 'customer.changed' as RetailEventType),
+  adminAssignCustomerGroup: (input: unknown) =>
+    retailMutation(customers.adminAssignCustomerGroup(input), 'customer.changed' as RetailEventType),
+  async adminCreateOrder(input: Parameters<typeof orders.adminCreateOrder>[0]) {
+    const result = await orders.adminCreateOrder(input);
+    if (!result.replayed) {
+      const order = result.value;
+      publishRealtime({
+        type: 'order.created', topic: 'admin', entityIds: [order.id],
+        hint: { userId: order.userId, status: order.status, total: order.total, source: order.source },
+        version: order.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+      if (result.productIds.length) publishRealtime({
+        type: 'stock.changed', topic: 'public', entityIds: result.productIds, changedFields: ['stock'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return result;
+  },
+  adminGetSuppliers: purchases.adminGetSuppliers,
+  adminGetPurchases: purchases.adminGetPurchases,
+  adminGetPurchase: purchases.adminGetPurchase,
+  adminGetProductReceipts: purchases.adminGetProductReceipts,
+  adminSaveSupplier: (input: Parameters<typeof purchases.adminSaveSupplier>[0]) =>
+    retailMutation(purchases.adminSaveSupplier(input), 'supplier.changed'),
+  adminSavePurchase: (input: Parameters<typeof purchases.adminSavePurchase>[0]) =>
+    retailMutation(purchases.adminSavePurchase(input), 'purchase.changed'),
+  adminSetPurchaseStatus: (input: Parameters<typeof purchases.adminSetPurchaseStatus>[0]) =>
+    retailMutation(purchases.adminSetPurchaseStatus(input), 'purchase.changed'),
+  adminReceivePurchase: (input: Parameters<typeof purchases.adminReceivePurchase>[0]) =>
+    retailMutation(purchases.adminReceivePurchase(input), 'purchase.changed', true),
+  async adminApplyPurchaseCost(input: Parameters<typeof purchases.adminApplyPurchaseCost>[0]) {
+    const result = await purchases.adminApplyPurchaseCost(input);
+    if (!result.replayed) publishRealtime({ type: 'product.changed', topic: 'admin', entityIds: result.productIds,
+      changedFields: ['cost'], hint: { adminOnly: true },
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    return result;
+  },
 
   // ---------------- ORDERS & CHECKOUT ----------------
 
@@ -471,6 +562,20 @@ export const api = {
     } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
   },
 
+  async adminRunProductOperation(...args: Parameters<typeof mock.adminRunProductOperation>) {
+    const results = await mock.adminRunProductOperation(...args);
+    const changed = results.filter((row) => !row.errorCode && !row.replayed);
+    if (args[1] === false && changed.length > 0) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: changed.map((row) => row.after?.id ?? row.id),
+        changedFields: args[0].operation.kind === 'delete' ? ['deleted'] : ['price', 'stock', 'active'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return results;
+  },
+
   async adminDuplicateProduct(
     ...args: Parameters<typeof mock.adminDuplicateProduct>
   ) {
@@ -515,6 +620,7 @@ export const api = {
     ...args: Parameters<typeof mock.adminRestoreProducts>
   ) {
     const restored = await mock.adminRestoreProducts(...args);
+    if (restored.length === 0) return restored;
     publishRealtime({
       type: 'product.changed',
       topic: 'public',
@@ -524,31 +630,17 @@ export const api = {
     return restored;
   },
 
-  async adminAdjustStock(...args: Parameters<typeof mock.adminAdjustStock>) {
-    const updated = await mock.adminAdjustStock(...args);
-    publishRealtime({
-      type: 'stock.changed',
-      topic: 'public',
-      entityIds: [updated.id],
-      changedFields: ['stock'],
-      hint: { slug: updated.slug, stock: updated.stock },
-      version: updated.version,
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
-    return updated;
+  async adminAdjustStock(params: Parameters<typeof mock.adminAdjustStock>[0]) {
+    return (await inventoryMutation({ productId: params.productId, operationId: params.operationId ?? '',
+      expectedVersion: params.expectedVersion, change: { kind: 'adjust', delta: params.delta,
+        reason: params.reason, note: params.note ?? '', variantId: params.variantId },
+    })).value;
   },
 
-  async adminUpdateLowStockThreshold(
-    ...args: Parameters<typeof mock.adminUpdateLowStockThreshold>
-  ) {
-    const updated = await mock.adminUpdateLowStockThreshold(...args);
-    publishRealtime({
-      type: 'stock.changed',
-      topic: 'admin',
-      entityIds: [updated.id],
-      changedFields: ['lowStockThreshold'],
-      version: updated.version,
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
-    return updated;
+  async adminUpdateLowStockThreshold(...[productId, threshold, operation]: Parameters<typeof mock.adminUpdateLowStockThreshold>) {
+    return (await inventoryMutation({ productId, operationId: operation?.operationId ?? '',
+      expectedVersion: operation?.expectedVersion, change: { kind: 'threshold', threshold },
+    })).value;
   },
 
   // ---------------- DISCOUNTS, PROMO RULES, COUPONS ----------------
@@ -754,6 +846,12 @@ export const api = {
         'paymentMethods',
         'communication',
         'vatRate',
+        'wholesaleDiscountPercent',
+        'vipDiscountPercent',
+        // Run D: global volume ladder + wholesale minimum-order value flow through
+        // the same settingsChanged domain (invalidates storeSettings + customerPricingGroup).
+        'volumeTiers',
+        'wholesaleMinOrderValue',
         // Marked so the realtime client also refreshes delivery-derived views
         // (chips, filter counts, cart and an open checkout).
         'delivery',

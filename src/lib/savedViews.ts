@@ -29,14 +29,37 @@ function isSavedView(value: unknown): value is SavedView {
  */
 export function readSavedViews(scope: string): SavedView[] {
   if (typeof window === 'undefined') return [];
+  let views: SavedView[] = [];
   try {
     const raw = window.localStorage.getItem(savedViewsStorageKey(scope));
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isSavedView).slice(0, SAVED_VIEWS_MAX);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    views = Array.isArray(parsed) ? parsed.filter(isSavedView) : [];
+  } catch { /* Malformed current views must not prevent legacy recovery. */ }
+  if (scope !== 'products') return views.slice(0, SAVED_VIEWS_MAX);
+  try {
+    const marker = 'lumex_admin_product_presets_migrated_v7';
+    if (window.localStorage.getItem(marker)) return views;
+    const legacy: unknown = JSON.parse(window.localStorage.getItem('lumex_admin_product_filter_presets_v1') ?? '[]');
+    if (Array.isArray(legacy)) {
+      for (const value of legacy) {
+        if (!value || typeof value !== 'object') continue;
+        const preset = value as Record<string, unknown>;
+        if (typeof preset.id !== 'string' || typeof preset.name !== 'string') continue;
+        const query = new URLSearchParams();
+        for (const [from, to] of [['search', 'q'], ['categoryId', 'categoryId'], ['brandId', 'brandId'], ['status', 'status'], ['stock', 'stock']]) {
+          const field = preset[from];
+          if (typeof field === 'string' && field && field !== 'all') query.set(to, field);
+        }
+        const id = `legacy-${preset.id}`;
+        if (!views.some((view) => view.id === id)) views.push({ id, name: preset.name, query: query.toString() });
+      }
+    }
+    // Preserve every existing view and the old storage as a recovery copy.
+    window.localStorage.setItem(savedViewsStorageKey(scope), JSON.stringify(views));
+    window.localStorage.setItem(marker, '1');
+    return views;
   } catch {
-    return [];
+    return views;
   }
 }
 
@@ -45,7 +68,7 @@ export function writeSavedViews(scope: string, views: SavedView[]): void {
   try {
     window.localStorage.setItem(
       savedViewsStorageKey(scope),
-      JSON.stringify(views.slice(0, SAVED_VIEWS_MAX)),
+      JSON.stringify(scope === 'products' ? views : views.slice(0, SAVED_VIEWS_MAX)),
     );
   } catch {
     // Storage full or blocked — the in-memory list stays usable.
@@ -62,7 +85,7 @@ export function upsertSavedView(
   view: SavedView,
 ): SavedView[] {
   const withoutMatch = views.filter((item) => item.query !== view.query);
-  return [view, ...withoutMatch].slice(0, SAVED_VIEWS_MAX);
+  return [view, ...withoutMatch].slice(0, Math.max(SAVED_VIEWS_MAX, views.length));
 }
 
 /** Stable comparison used to highlight the active chip. */

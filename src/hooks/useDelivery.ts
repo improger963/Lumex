@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_SHIPPING_METHODS } from '../lib/constants';
 import {
-  estimateCartDelivery,
   estimateDelivery,
   formatDeliveryLabel,
   formatDeliveryRangeLabel,
@@ -139,16 +138,6 @@ export function useDeliveryContext(): DeliveryContext {
   );
 }
 
-export function useDeliveryMethodConfig(
-  methodId: ShippingMethod,
-  settings?: Partial<StoreSettings> | null,
-): ShippingMethodConfig {
-  return useMemo(
-    () => resolveShippingMethodConfig(methodId, settings),
-    [methodId, settings],
-  );
-}
-
 /**
  * The single estimate for a product in the current region/method.
  * Recomputes on quantity, region, method or cutoff change.
@@ -178,28 +167,6 @@ export type CartDeliveryLine = {
   product: DeliveryProductInput;
   quantity: number;
 };
-
-/**
- * Cart/checkout level promise = the slowest line, matching what createOrder
- * stores on the order record.
- */
-export function useCartDeliveryEstimate(
-  lines: CartDeliveryLine[],
-  methodId?: ShippingMethod | null,
-): DeliveryEstimate | null {
-  const { settings, region, now } = useDeliveryContext();
-  const resolvedMethod: ShippingMethod = methodId ?? resolveMethodForRegion(region);
-
-  return useMemo(() => {
-    return estimateCartDelivery(
-      lines,
-      resolveShippingMethodConfig(resolvedMethod, settings),
-      region,
-      now,
-      settings,
-    );
-  }, [lines, resolvedMethod, region, now, settings]);
-}
 
 export function useDeliveryLanguage(): Locale {
   return useUiStore((s) => s.lang) as Locale;

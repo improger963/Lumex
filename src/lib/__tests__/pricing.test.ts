@@ -100,6 +100,218 @@ describe('pricing utilities', () => {
     expect(bestPromo.activePromoSource).toBe('category');
   });
 
+  it('applies wholesale and vip tiers on top of product and promo pricing', () => {
+    const now = Date.parse('2026-06-01T12:00:00.000Z');
+    const plain = { price: 20000, originalPrice: 20000 };
+
+    // Disabled tiers (percent 0 or undefined) leave the price unchanged.
+    expect(
+      resolveProductPricing(plain, now, [], { group: 'wholesale', wholesalePercent: 0, vipPercent: 10 }),
+    ).toMatchObject({ price: 20000, discountPercent: 0 });
+    expect(
+      resolveProductPricing(plain, now, [], { group: 'wholesale' }),
+    ).not.toHaveProperty('wholesaleApplied');
+
+    // Wholesale 15% off base price: 20000 -> 17000, discountPercent 15.
+    const wholesale = resolveProductPricing(plain, now, [], { group: 'wholesale', wholesalePercent: 15 });
+    expect(wholesale.price).toBe(17000);
+    expect(wholesale.discountPercent).toBe(15);
+    expect(wholesale.wholesaleApplied).toEqual({ group: 'wholesale', percent: 15, baseBeforeTier: 20000, mode: 'percent' });
+
+    // VIP 10% off: 20000 -> 18000.
+    const vip = resolveProductPricing(plain, now, [], { group: 'vip', vipPercent: 10 });
+    expect(vip.price).toBe(18000);
+    expect(vip.wholesaleApplied?.group).toBe('vip');
+
+    // Tier stacks on top of a product discount: originalPrice 20000 -> 10% off -> 18000 -> 15% tier -> 15300 (rounded to 10).
+    const stacked = resolveProductPricing(
+      { price: 18000, originalPrice: 20000, discount: { type: 'percent', value: 10, active: true } },
+      now,
+      [],
+      { group: 'wholesale', wholesalePercent: 15 },
+    );
+    expect(stacked.price).toBe(15300);
+    expect(stacked.wholesaleApplied?.baseBeforeTier).toBe(18000);
+    expect(stacked.discountPercent).toBe(24);
+
+    // Tier stacks on top of a category promo rule (25% off best).
+    const promoTier = resolveProductPricing(
+      {
+        price: 20000,
+        originalPrice: 20000,
+        categoryId: 'cat-drills',
+        discount: { type: 'percent', value: 10, active: true },
+      },
+      now,
+      [
+        {
+          id: 'r1',
+          targetType: 'category',
+          targetId: 'cat-drills',
+          discount: { type: 'percent', value: 25, active: true },
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      { group: 'wholesale', wholesalePercent: 20 },
+    );
+    expect(promoTier.price).toBe(12000);
+    expect(promoTier.activePromoSource).toBe('category');
+    expect(promoTier.wholesaleApplied?.baseBeforeTier).toBe(15000);
+
+    // Out-of-range / non-integer percent is ignored.
+    expect(
+      resolveProductPricing(plain, now, [], { group: 'wholesale', wholesalePercent: 101 }).price,
+    ).toBe(20000);
+    expect(
+      resolveProductPricing(plain, now, [], { group: 'wholesale', wholesalePercent: -5 }).price,
+    ).toBe(20000);
+    expect(
+      resolveProductPricing(plain, now, [], { group: 'wholesale', wholesalePercent: 12.5 }).price,
+    ).toBe(20000);
+  });
+
+  it('applies Run D override / volume / min-qty precedence for wholesale and vip groups', () => {
+    const now = Date.parse('2026-06-01T12:00:00.000Z');
+    const plain = { price: 20000, originalPrice: 20000 };
+
+    // 1. Per-SKU absolute override beats the group percent.
+    const overridden = resolveProductPricing(
+      { ...plain, wholesalePrice: 15000 },
+      now,
+      [],
+      { group: 'wholesale', wholesalePercent: 10 },
+    );
+    expect(overridden.price).toBe(15000);
+    expect(overridden.wholesaleApplied).toEqual({
+      group: 'wholesale',
+      percent: 25,
+      baseBeforeTier: 20000,
+      mode: 'override',
+    });
+
+    // 2. An override at/above base, or non-integer, is ignored -> percent path.
+    expect(
+      resolveProductPricing({ ...plain, wholesalePrice: 20000 }, now, [], {
+        group: 'wholesale',
+        wholesalePercent: 10,
+      }).price,
+    ).toBe(18000);
+    expect(
+      resolveProductPricing({ ...plain, wholesalePrice: 15000.5 }, now, [], {
+        group: 'wholesale',
+        wholesalePercent: 10,
+      }).price,
+    ).toBe(18000);
+
+    // 3. Volume tier beating the group percent (mode 'volume').
+    const volume = resolveProductPricing(plain, now, [], {
+      group: 'wholesale',
+      wholesalePercent: 5,
+      volumeTiers: [{ minQty: 5, percent: 12 }],
+      qty: 6,
+    });
+    expect(volume.price).toBe(17600);
+    expect(volume.wholesaleApplied).toEqual({
+      group: 'wholesale',
+      percent: 12,
+      baseBeforeTier: 20000,
+      mode: 'volume',
+      minQty: 5,
+    });
+
+    // 4. Volume tier NOT applied at qty 1 -> group percent path, no minQty.
+    const qtyOne = resolveProductPricing(plain, now, [], {
+      group: 'wholesale',
+      wholesalePercent: 5,
+      volumeTiers: [{ minQty: 5, percent: 12 }],
+      qty: 1,
+    });
+    expect(qtyOne.price).toBe(19000);
+    expect(qtyOne.wholesaleApplied?.mode).toBe('percent');
+    expect(qtyOne.wholesaleApplied).not.toHaveProperty('minQty');
+
+    // 5. max(group, volume): the larger group percent wins -> mode 'percent'.
+    const groupWins = resolveProductPricing(plain, now, [], {
+      group: 'wholesale',
+      wholesalePercent: 20,
+      volumeTiers: [{ minQty: 5, percent: 10 }],
+      qty: 10,
+    });
+    expect(groupWins.price).toBe(16000);
+    expect(groupWins.wholesaleApplied?.mode).toBe('percent');
+    expect(groupWins.wholesaleApplied?.percent).toBe(20);
+
+    // 6. Override + volume: override still beats a generous volume step.
+    const overrideVsVolume = resolveProductPricing(
+      { ...plain, wholesalePrice: 14000 },
+      now,
+      [],
+      {
+        group: 'wholesale',
+        wholesalePercent: 5,
+        volumeTiers: [{ minQty: 5, percent: 20 }],
+        qty: 10,
+      },
+    );
+    expect(overrideVsVolume.price).toBe(14000);
+    expect(overrideVsVolume.wholesaleApplied?.mode).toBe('override');
+
+    // 7. Highest qualifying volume step wins across the ladder.
+    const ladder = resolveProductPricing(plain, now, [], {
+      group: 'wholesale',
+      volumeTiers: [
+        { minQty: 3, percent: 8 },
+        { minQty: 10, percent: 15 },
+        { minQty: 25, percent: 25 },
+      ],
+      qty: 12,
+    });
+    expect(ladder.price).toBe(17000);
+    expect(ladder.wholesaleApplied).toMatchObject({
+      mode: 'volume',
+      percent: 15,
+      minQty: 10,
+    });
+
+    // 8. A volume tier can apply with no group percent configured at all.
+    const volumeOnly = resolveProductPricing(plain, now, [], {
+      group: 'wholesale',
+      volumeTiers: [{ minQty: 5, percent: 12 }],
+      qty: 5,
+    });
+    expect(volumeOnly.price).toBe(17600);
+    expect(volumeOnly.wholesaleApplied?.mode).toBe('volume');
+
+    // 9. VIP group reads vipPrice (not wholesalePrice) for the override.
+    const vipOverride = resolveProductPricing(
+      { ...plain, wholesalePrice: 15000, vipPrice: 16000 },
+      now,
+      [],
+      { group: 'vip', vipPercent: 5 },
+    );
+    expect(vipOverride.price).toBe(16000);
+    expect(vipOverride.wholesaleApplied).toMatchObject({
+      group: 'vip',
+      mode: 'override',
+      percent: 20,
+    });
+
+    // Guests / untagged (no group) never get override or volume pricing.
+    expect(
+      resolveProductPricing(
+        { ...plain, wholesalePrice: 15000 },
+        now,
+        [],
+        { volumeTiers: [{ minQty: 5, percent: 12 }], qty: 10 },
+      ).price,
+    ).toBe(20000);
+
+    // NOTE: order-level 'mixed' mode is assembled in createOrder/computeQuote
+    // by collecting the per-line modes; it is not a single resolveProductPricing
+    // outcome and is covered by the manual order/checkout flows, not this unit.
+  });
+
   it('evaluates coupon discounts and enforces minSubtotal, expiry, usageLimit, and perUserLimit', () => {
     const now = Date.parse('2026-06-01T12:00:00.000Z');
 

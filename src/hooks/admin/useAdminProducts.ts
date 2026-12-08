@@ -193,6 +193,14 @@ export function useAdminBulkDeleteDiscount() {
   });
 }
 
+export function useAdminProductOperation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: Parameters<typeof api.adminRunProductOperation>[0]) => api.adminRunProductOperation(request, false),
+    onSuccess: () => invalidateDomain(queryClient, 'productChanged'),
+  });
+}
+
 export function useAdminDuplicateProduct() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -261,10 +269,14 @@ export function useAdminUpdateLowStockThreshold() {
     mutationFn: ({
       productId,
       threshold,
+      operationId,
+      expectedVersion,
     }: {
       productId: string;
       threshold: number;
-    }) => api.adminUpdateLowStockThreshold(productId, threshold),
+      operationId: string;
+      expectedVersion: number;
+    }) => api.adminUpdateLowStockThreshold(productId, threshold, { operationId, expectedVersion }),
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKeys.admin.product(updated.id), updated);
       invalidateDomain(queryClient, 'stockChanged', { entityId: updated.id });

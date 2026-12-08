@@ -48,7 +48,26 @@ export {
   useAdminCancelOrder,
   useAdminBulkUpdateOrderStatus,
   useAdminUpdateOrderPaymentStatus,
+  useAdminQuoteOrder,
+  useAdminCreateManualOrder,
 } from '../../hooks/admin/useAdminOrders';
+export type { AdminQuote, AdminQuoteInput } from '../../hooks/admin/useAdminOrders';
+export {
+  useAdminReturns,
+  useAdminReturn,
+  useReturnEligibility,
+  useAdminCreateReturn,
+  useAdminApproveReturn,
+  useAdminRejectReturn,
+  useAdminReceiveReturn,
+  useAdminRecordRefund,
+} from '../../hooks/admin/useAdminReturns';
+export {
+  useAdminCustomers,
+  useAdminCustomer,
+  useAdminSaveCustomer,
+  useAdminAssignCustomerGroup,
+} from '../../hooks/admin/useAdminCustomers';
 export {
   useAdminUsers,
   useAdminUserOrderCounts,

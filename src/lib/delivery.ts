@@ -311,15 +311,6 @@ export function getStoreDateKey(
   return getStoreClock(now, resolveDeliverySettings(settings).timezone).dateKey;
 }
 
-/** Number of calendar days between today and a stored `YYYY-MM-DD` promise key. */
-export function daysUntilDateKey(
-  key: string,
-  now: Date = new Date(),
-  settings?: Partial<StoreSettings> | null,
-): number {
-  return diffDaysKeys(getStoreDateKey(now, settings), key);
-}
-
 /** Open order whose promised window has already passed (admin "late" filter). */
 export function isPromiseOverdue(
   order: { promisedMaxDate?: string; status: string },
@@ -899,13 +890,4 @@ export function estimateForRegion(
 ): DeliveryEstimate {
   const methodId = resolveMethodForRegion(region);
   return estimateDelivery(product, quantity, methodId, region, now, settings);
-}
-
-export function isKnownMethodId(id: string): id is ShippingMethod {
-  return (
-    id === 'yerevan_courier' ||
-    id === 'regions_courier' ||
-    id === 'pickup' ||
-    id === 'courier'
-  );
 }

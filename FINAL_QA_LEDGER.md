@@ -42,6 +42,13 @@ inconsistency or missing guard, **P3** polish.
 Artifacts: `lumex-qa-ws7/` (matrix, flows, backorder JSON), `docs/ux/after/` (176 PNGs),
 `reval-*.log` in the project root. Ports are isolated per harness (4179–4201).
 
+> **Note (2026-12-08 cleanup):** the artifacts named above were local, git-ignored run
+> captures and have since been purged from the working tree. They are reproducible:
+> `node scripts/verify-ux.mjs --mode=after` regenerates `docs/ux/after/`, and
+> `node scripts/qa-matrix.mjs` / `qa-flows.mjs` / `qa-backorder.mjs` regenerate
+> `lumex-qa-ws7/`. Every figure cited in this ledger is transcribed into the tables
+> below, so no result is lost — only the raw log files are absent.
+
 ---
 
 ## 2. Defects fixed
@@ -91,7 +98,7 @@ can stall for seconds and would otherwise decide the gate. Thresholds: LCP ≤ 2
 (homepage ≤ 0.05), INP proxy ≤ 200ms (worst event duration from real keystrokes in the header search).
 
 Results — final run `reval-perf6.log` (one line per measurement, all three LCP samples printed; the admin
-skeleton fix from LX-1009 was in this build). The previous run `reval-perf5.log` is kept as well: the two
+skeleton fix from LX-1009 was in this build). The previous run `reval-perf5.log` was captured as well: the two
 runs differ by up to 1.5s on identical rows (this machine also runs a 21-process desktop browser), which
 is why every row is a median and why a row that oscillates around a budget is reported instead of
 retried until it passes.
@@ -343,3 +350,8 @@ geometry snapshot, LX-1018), new diagnostics `scripts/ws8-dock-race.mjs`, `scrip
 `ws8-sync-e2e2.log`, `ws8-delivery-e2e*.log`, `ws8-realtime-e2e.log`, `ws8-final-startup.log`,
 `ws8-baseline-idb.log`, `ws8-after-idb.log`, `ws8-dock-race.log`, `ws8-filter-lag.log`,
 `ws8-baseline-*.log`, `ws8-after-perf*.log`.
+
+> These `.log` filenames identify the harness runs that produced the recorded numbers.
+> They were never committed (git-ignored) and have been deleted from the working tree;
+> re-running the corresponding script recreates an equivalent capture. Note that
+> `ws8-filter-lag.log` was already absent before this cleanup.

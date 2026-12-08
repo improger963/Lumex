@@ -31,6 +31,12 @@ const ALL_EVENTS: DomainEvent[] = [
   'chatChanged',
   'outboxChanged',
   'deliveryChanged',
+  // Run B retail domains: each is published post-commit through apiClient and
+  // mapped in DOMAIN_INVALIDATION_MAP + the RealtimeClient incoming switch.
+  'supplierChanged',
+  'purchaseChanged',
+  'returnChanged',
+  'customerChanged',
   'backupRestored',
 ];
 

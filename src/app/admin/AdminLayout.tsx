@@ -204,7 +204,7 @@ export function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-admin-chrome
-          className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/95 px-3 py-2 backdrop-blur-md sm:gap-3 sm:px-6"
+          className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 py-2 sm:gap-3 sm:px-6"
         >
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Button
@@ -218,7 +218,7 @@ export function AdminLayout() {
               <Menu className="size-5" />
             </Button>
             <div className="min-w-0">
-              <p className="truncate font-heading text-body font-bold tracking-[-0.02em] text-ink sm:text-h4">
+              <p className="truncate font-heading text-body font-bold text-ink sm:text-h4">
                 {getPageTitle(location.pathname)}
               </p>
               {breadcrumbs.length > 0 && (
@@ -287,7 +287,7 @@ export function AdminLayout() {
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="ghost" className="min-h-11 gap-2 px-2" />}>
                 <span className="sr-only md:hidden">{user.name} {roleLabel}</span>
-                <span className="flex size-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><UserRound className="size-5" aria-hidden="true" /></span>
+                <span className="flex size-8 items-center justify-center rounded-small bg-surface-soft text-brand-800"><UserRound className="size-5" aria-hidden="true" /></span>
                 <span className="hidden max-w-36 text-left md:block">
                   <span className="block truncate text-caption font-semibold">{user.name}</span>
                   <span className="block text-micro text-ink-muted">{roleLabel}</span>
@@ -311,7 +311,7 @@ export function AdminLayout() {
           tabIndex={-1}
           className="min-w-0 flex-1 outline-none"
         >
-          <div className="mx-auto w-full max-w-[1440px] px-3 py-5 sm:px-5 sm:py-6 lg:px-6 xl:px-8">
+          <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-5 sm:py-6 lg:px-6 xl:px-8">
             <AdminErrorBoundary resetKey={location.pathname}>
               <PageTransition key={location.pathname}>
                 <RequireCapability>

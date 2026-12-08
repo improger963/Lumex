@@ -27,9 +27,9 @@ export function PriceBlock({
   const showOriginal = originalPrice !== undefined && originalPrice > price;
   const priceSizeClass =
     size === 'detail'
-      ? 'text-price-lg md:text-section font-extrabold text-ink whitespace-nowrap'
+      ? 'text-price-detail text-ink whitespace-nowrap'
       : size === 'card'
-        ? 'text-h3 font-extrabold text-ink whitespace-nowrap'
+        ? 'text-price text-ink whitespace-nowrap'
         : size === 'lg'
           ? 'text-price-lg text-ink whitespace-nowrap'
           : size === 'sm'
@@ -43,7 +43,7 @@ export function PriceBlock({
   return (
     <div
       className={cn(
-        'flex flex-wrap',
+        'flex min-w-0 flex-wrap tabular-nums',
         layout === 'column' ? 'flex-col gap-1' : 'items-baseline gap-2',
         align === 'end' && (layout === 'column' ? 'items-end' : 'justify-end'),
         className,
@@ -66,8 +66,8 @@ export function PriceBlock({
           className={cn(
             'inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0 font-sans text-caption font-bold tabular-nums',
             badgeTone === 'danger'
-              ? 'border-status-danger bg-status-danger text-white shadow-1'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-800',
+              ? 'border-status-danger/20 bg-status-danger-soft text-status-danger'
+              : 'border-champagne-300 bg-champagne-100 text-ink',
           )}
         >
           -{discountPercent}%

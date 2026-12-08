@@ -396,7 +396,7 @@ export function Header() {
   return (
     <header
       className={cn(
-        'no-print sticky top-0 z-40 transition-shadow duration-200',
+        'no-print sticky top-0 z-40 transition-shadow duration-(--motion-hover)',
         scrolled && 'shadow-1',
       )}
     >
@@ -404,14 +404,14 @@ export function Header() {
       <div
         ref={headerBarRef}
         className={cn(
-          'relative border-b border-border-subtle bg-surface/90 backdrop-blur-xl transition-colors duration-200',
-          scrolled && 'bg-surface/95',
+          'relative border-b border-border-default bg-surface transition-colors duration-(--motion-hover)',
+          scrolled && 'border-border-subtle',
         )}
       >
         <div
           className={cn(
-            'lumex-container lumex-header-bar flex items-center justify-between gap-2 lg:gap-4 transition-[height] duration-200 motion-reduce:transition-none',
-            scrolled ? 'h-14 md:h-[68px]' : 'h-[60px] md:h-[72px]',
+            'lumex-container lumex-header-bar flex items-center justify-between gap-2 lg:gap-5 transition-[height] duration-(--motion-hover) motion-reduce:transition-none',
+            scrolled ? 'h-14 md:h-[68px]' : 'h-[60px] md:h-20',
           )}
         >
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
@@ -476,7 +476,7 @@ export function Header() {
                 aria-controls={showSearchDropdown ? 'header-search-listbox' : undefined}
                 aria-activedescendant={showQueryDropdown && hasSuggestions && activeSuggestionIdx >= 0 ? `header-search-option-${activeSuggestionIdx}` : undefined}
                 placeholder={t('nav.searchPlaceholder')}
-                className={cn('h-11 rounded-control border-border-subtle bg-surface-muted pl-10 text-base md:text-base transition-colors duration-200 hover:bg-surface hover:border-border-strong/60 focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-emerald-600/20', searchTerm ? 'pr-24' : 'pr-12 xl:pr-28')}
+                className={cn('h-12 rounded-control border-border-default bg-surface-soft pl-11 text-base transition-colors duration-(--motion-button) hover:border-border-strong focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-brand-600/20', searchTerm ? 'pr-24' : 'pr-12 xl:pr-28')}
                 aria-label={t('nav.searchButton')}
               />
               <div className="absolute inset-y-0 right-0 flex items-center">
@@ -924,11 +924,11 @@ export function Header() {
             <Link
               to="/cart"
               className={cn(
-                'relative inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-control text-small font-semibold text-ink transition-colors duration-200 hover:bg-emerald-50 whitespace-nowrap sm:w-auto sm:px-2 xl:px-3',
-                cartBump && 'border-emerald-600 bg-emerald-50',
+                'relative inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-brand-800 bg-brand-800 text-small font-semibold text-white transition-colors duration-(--motion-button) hover:bg-brand-900 sm:w-auto sm:px-3',
+                cartBump && 'ring-2 ring-brand-400 ring-offset-2',
               )}
             >
-              <ShoppingCart className="size-5 text-ink" strokeWidth={1.75} />
+              <ShoppingCart className="size-5" strokeWidth={1.75} />
               <span className="sr-only xl:not-sr-only">{t('nav.cart')}</span>
               <motion.span
                 key={bumpSeq}
@@ -944,7 +944,7 @@ export function Header() {
                     ? { duration: 0 }
                     : { duration: 0.3, ease: LUMEX_EASE }
                 }
-                className="absolute top-0 right-0 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums sm:static"
+                className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-champagne-100 px-1 font-sans text-micro font-bold text-ink tabular-nums sm:static"
               >
                 {cartCount}
               </motion.span>

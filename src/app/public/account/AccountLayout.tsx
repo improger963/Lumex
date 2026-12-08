@@ -103,9 +103,9 @@ export function AccountLayout() {
       />
 
       {/* Account Header */}
-      <header className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface-muted/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <header className="flex flex-col gap-4 border-b border-border-default pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-2">
-          <p className="text-overline uppercase text-emerald-800">
+          <p className="text-caption font-semibold text-brand-800">
             {t('account.eyebrow')}
           </p>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -147,9 +147,9 @@ export function AccountLayout() {
               end={item.end}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-colors duration-150',
+                'inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-colors duration-(--motion-button)',
                 active
-                  ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200'
+                  ? 'border-brand-800 bg-surface-sage font-semibold text-brand-800'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
               )}
             >
@@ -169,12 +169,12 @@ export function AccountLayout() {
 
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start xl:gap-8">
         {/* Desktop sidebar */}
-        <aside className="hidden rounded-card border border-border-subtle bg-surface p-3 shadow-1 lg:sticky lg:top-24 lg:block">
+        <aside className="hidden border-r border-border-default pr-4 lg:sticky lg:top-24 lg:block">
           {/* Who the settings belong to — identity first, then navigation. */}
-          <div className="mb-3 flex items-center gap-3 rounded-control bg-surface-muted/70 p-3">
+          <div className="mb-3 flex items-center gap-3 py-3">
             <span
               aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-small font-bold text-white tabular-nums"
+              className="flex size-10 shrink-0 items-center justify-center rounded-small bg-brand-800 text-small font-bold text-white tabular-nums"
             >
               {initials}
             </span>
@@ -199,9 +199,9 @@ export function AccountLayout() {
                   end={item.end}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-colors duration-150',
+                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-colors duration-(--motion-button)',
                     active
-                      ? 'bg-emerald-50 font-semibold text-emerald-800'
+                      ? 'bg-surface-sage font-semibold text-brand-800'
                       : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                   )}
                 >

@@ -1,4 +1,80 @@
-# LUMEX — Workstream 1 (storefront) progress
+# LUMEX — Implementation progress
+
+## Design System v6.0 — Premium Industrial Luxury (PARTIAL)
+
+This section is the current visual-delivery status. The workstream entries below are historical snapshots; their v5 constraints, dimensions, screenshots and passing gates do not validate v6. `DESIGN_SYSTEM.md` now documents the implemented v6 contracts.
+
+### Source delivered
+
+- Foundation: exact deep-emerald/champagne/warm-neutral semantic palette; compatible old aliases; synchronized Tailwind v4, merge registry and guard allowlists; matching pre-hydration page colors. Fluid hy/ru/Latin typography, 6/8/10/16/20/24px geometry, flat plus five-level depth and centralized motion tokens.
+- Shared UI: button/input/textarea/select/checkbox/radio/switch, badge/status, card/tabs/table, dialog/sheet/menu/tooltip, skeleton/empty/breadcrumb/pagination/stepper/quantity/price primitives consume v6. Armenian typography overrides now match each element's language and survive utility-layer typography.
+- Storefront: solid 80/68px desktop header, stronger wordmark and cart; full-bleed carousel with adaptive content, alignment-aware neutral scrims, 700ms transitions and deferred slide images; 75/25 desktop hero/offer composition; warm Daily Offer; photo-first product cards, varied categories, flatter brand/benefit sections, warm PDP gallery/open purchase column and graphite footer.
+- Customer journey: auth/account/notifications, wishlist/comparison, cart drawer/page, checkout, payment simulator, confirmation, tracking, invoice and support now have stronger hierarchy, warm summaries, flat item rows and solid sticky actions. Price/stock/finance calculations and payment/validation handlers were not rewritten.
+- Administration: light sidebar with sage selection and brand rule, 1600px maximum, restrained table states and flat metrics. Metric cards retain a 152px floor matching dashboard skeletons; long-copy growth and actual CLS remain unmeasured.
+- CMS/campaigns: preserved content ordering, visibility, localized fallback, dates, artwork, focal/alignment, links, publication/history and editor-shell permissions. Added optional `fallbackProductId` and shared storefront/editor offer selection. Scheduled explicit product selection enters manual mode without overriding hidden mode. The carousel editor now uses adaptive component sizing instead of the old fixed preview heights.
+- Media: product editor retains upload/URL addition, six images, primary selection and drag/arrow reordering; adds position-preserving URL replacement with preview and SKU-accuracy guidance. Removed unrelated studio-photo selection. Category artwork preview/guidance and media filename/alt search with hy/ru alt warnings added. Existing media-library validation remains.
+- Styleguide: `/dev/styleguide` has paired Armenian/Russian examples, palette/depth, button/badge variants, disabled/error form examples, default/line tabs, DataTable, four sheet directions, dialogs/menus/tooltips/toasts and commerce primitives.
+
+### Old → new visual changes
+
+| Area | Previous contract | v6 source |
+| --- | --- | --- |
+| Brand/canvas | SaaS sage with repeated green/glass surfaces | Deep emerald, warm neutrals, restrained champagne |
+| Geometry/depth | 12/20/28px and three shadows | 10px controls, 16px cards, 20px categories, 24px campaigns/dialogs, five depth levels plus flat |
+| Homepage | Repeated card compositions and fixed campaign previews | Full-bleed/adaptive campaigns, varied category scale, flat supporting sections |
+| Products | Shared category stand-ins and generic image chooser | Truthful missing states, real-photo selection, warm contain-fit images and clear prices |
+| Transactions/admin | Nested panels and decorative icon boxes | Separators, warm summaries, restrained metrics and operational density |
+
+### Modified files by feature
+
+Paths below are relative to `client/`.
+
+- Foundation/docs: `DESIGN_SYSTEM.md`, `PROGRESS.md`, `index.html`, `tailwind.config.ts`, `scripts/check-guards.mjs`, `src/index.css`, `src/main.tsx`, `src/lib/{utils,motion,i18n,studioImages}.ts`.
+- UI primitives: `src/components/ui/{badge,button,card,checkbox,dialog,dropdown-menu,input,radio-group,select,sheet,skeleton,switch,table,tabs,textarea,tooltip}.tsx`.
+- Shared presentation: `src/components/common/{Breadcrumbs,EmptyState,LumexImage,Pagination,PriceBlock,QuantityStepper,SkeletonCard,Stepper}.tsx`.
+- Storefront/merchandising: `src/app/public/{HomePage,ProductPage}.tsx`, `src/components/home/{HeroCarousel,DailyOfferCard,HomeBelowFold}.tsx`, `src/components/layout/{Header,Logo,Footer}.tsx`, `src/components/catalog/CatalogToolbar.tsx`, `src/components/product/{ProductCard,ProductGallery}.tsx`.
+- Customer/transactions: `src/app/public/{CartPage,CheckoutPage,ComparePage,ContactPage,InvoicePage,LoginPage,OrderConfirmationPage,PaymentSimulatorPage,RegisterPage,TrackOrderPage,WishlistPage}.tsx`, `src/app/public/account/{AccountLayout,ProfilePage}.tsx`, `src/components/cart/CartDrawer.tsx`, `src/components/communication/NotificationBell.tsx`.
+- Administration/media: `src/app/admin/{AdminLayout,CategoriesPage,MediaLibraryPage}.tsx`, `src/components/layout/AdminSidebar.tsx`, `src/components/admin/{DataTable,ImageUploader,StatsCard,StatusPill}.tsx`.
+- CMS/styleguide: `src/components/admin/content/{DailyOfferEditor,HeroSlidesEditor}.tsx`, `src/app/public/StyleguidePage.tsx`, `src/hooks/useProducts.ts`, `src/services/{types,mockApiContent}.ts`. `src/services/seed.ts` has comment-only clarification; seed values/logic are unchanged.
+
+### Photography blockers and exact management paths
+
+- The seed baseline contains 300 placeholder-only products, **LX-1001–LX-1300**. `DESIGN_SYSTEM.md` §7 maps every SKU to its category using explicit +20 sequences. The live IndexedDB catalog has not been inventoried; administrator replacements must not be counted as missing without checking them.
+- Six unique category photos and one hero photo are bundled. Thirteen category slugs lack bundled artwork; hand-tools and wrenches-pliers share one related photo. Distinct campaign/mobile and SKU-accurate photography still require owner assets. No images were fabricated, downloaded or reassigned.
+- `LumexImage` now exposes missing photos instead of borrowing unrelated pictures. Product cards, galleries and the offer skip placeholder markers; other thumbnails honor the first stored primary image. Administrators should choose the intended real photo as primary.
+- Banners: `/admin/content/banners`; carousel: `/admin/content/slider`; Daily Offer: `/admin/content/daily-offer`.
+- Product images: `/admin/products` → product → Edit → Images, `/admin/products/:id/edit#sec-images`.
+- Category artwork: `/admin/categories` → edit category. Homepage sections: `/admin/content/home`. Shared media/alt: `/admin/content/media`.
+
+### Verification performed and limits
+
+- `npm run lint` (`tsc --noEmit`): PASS after the v6 source edits. No production build was run.
+- Direct dictionary check through the existing TypeScript runtime: PASS, **2,325 hy keys / 2,325 ru keys**, identical sets. No duplicate-key TypeScript errors.
+- Focused `npm test -- src/lib/__tests__/i18nKeys.test.ts`: BLOCKED/FAILED in shared setup before collecting tests. Vitest reports “failed to find the current suite” at `src/test/setup.ts:18` (`afterEach`). Test files, setup, runner configuration and dependencies were left unchanged; literal-key coverage is not claimed.
+- Eleven opaque text/background pairs were calculated at 4.79:1–16.16:1 (full table in `DESIGN_SYSTEM.md`). This is not rendered accessibility approval, especially for photography, opacity modifiers or CMS-authored overlays.
+- Final `git diff --check`: PASS. Three added trailing-space lines in `HomeBelowFold.tsx` and Markdown hard-break spaces in this status section were corrected before the passing check.
+- Native browser capture remains blocked by `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE` (hidden/unattached viewport, 788×421; preview URL `http://127.0.0.1:3001/`). No completed v6 desktop/mobile screenshot inspection. The user was asked to reopen/focus the Browser view; no repeated workaround or screenshot matrix was used.
+- Per fast mode: no comprehensive suite, full guard/audit script, production build, deployment, commit or push. Existing tests remain intact; guard allowlists were extended only for registered v6 tokens.
+
+### Remaining work / resume point
+
+1. Supply accurate SKU and missing category/campaign artwork; inspect existing live replacements before making an asset inventory claim.
+2. Once Browser capture is available, inspect representative homepage, listing/PDP, styleguide and authorized CMS previews. Confirm actual hero/offer height, long hy/ru copy and image crops. The desktop target is 420–480px, not a verified measurement; adaptive content may exceed it.
+3. Check 320px, phone, 788px tablet and desktop layout/fixed-layer clearance, populated saved-item/cart/checkout/order states, gallery/media replacement, keyboard/focus/reduced motion and invoice printing when expanded runtime verification is authorized. Device-width CMS frames are artwork/layout previews, not full media-query emulation.
+4. Resolve the test-runner setup failure before relying on the existing i18n suite. Do not weaken assertions or treat direct key-set comparison as full usage coverage.
+5. Keep QA issue **LX-1010 OPEN** (structural startup gate) separate from **LX-1011 historically FIXED in WS08** (query pooling). Neither was performance-revalidated here. LX-1015 photography, LX-1016 deployment-host verification and LX-1017 field CWV remain distinct.
+
+Preserved: existing user changes/data, React/TypeScript, API/store/query/Zod contracts, pricing/finance/inventory, auth/RBAC, audit/invalidation/realtime and CMS fallback. No content was published, no database was reset or migrated, and no customer/admin business action was executed during this transformation. The only data-shape extension is the optional Daily Offer fallback product ID.
+
+- **STOREFRONT:** source implemented; photography/rendered acceptance pending.
+- **ADMIN:** source adapted; runtime acceptance pending.
+- **CMS:** controls implemented/preserved; save/schedule/publish/history flows unverified.
+- **CAMPAIGNS:** source implemented; final artwork, crop/contrast and panel sizing unverified.
+- **FINAL STATUS: LUMEX DESIGN SYSTEM V6.0 — PARTIAL.**
+
+---
+
+# Historical record — Workstream 1 (storefront) progress
 
 Scope: storefront + shared presentation components only. Backend swap boundary
 (`src/services/apiClient.ts`), websocket URL, routes, store schemas, query keys,

@@ -155,7 +155,7 @@ export function TrackOrderPage() {
       />
 
       <div className="space-y-2 border-b border-border-subtle pb-5">
-        <h1 className="font-heading text-section font-bold tracking-tight text-ink">
+        <h1 className="font-heading text-h1 font-bold text-ink">
           {t('order.track.title')}
         </h1>
         <p className="text-body text-ink-muted">
@@ -163,7 +163,7 @@ export function TrackOrderPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FieldWrapper label={t('order.track.idLabel')} htmlFor="track-id">
             <Input
@@ -216,7 +216,7 @@ export function TrackOrderPage() {
       {order && (
         <div
           className={cn(
-            'min-w-0 space-y-6 rounded-card border bg-surface p-4 shadow-1 transition-colors duration-200 motion-reduce:transition-none sm:p-6',
+            'min-w-0 space-y-6 rounded-card border bg-surface p-4 transition-colors duration-(--motion-hover) motion-reduce:transition-none sm:p-6',
             liveUpdated ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-border-subtle',
           )}
         >
@@ -250,7 +250,7 @@ export function TrackOrderPage() {
                 'inline-flex max-w-full flex-col items-center gap-1 rounded-control border px-4 py-2 text-center text-small font-semibold',
                 order.promisedAdjustedAt
                   ? 'border-status-warning/40 bg-status-warning/10 text-lumex-warning-text'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                  : 'border-border-default bg-surface-warm text-brand-800',
               )}
             >
               <span className="inline-flex items-center gap-2">

@@ -114,7 +114,7 @@ export function OrderConfirmationPage() {
   if ((!verifiedPhone && !user) || error || (!loading && !order)) {
     return (
       <div className="mx-auto max-w-md space-y-6 py-12 text-center">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
+        <div className="mx-auto flex size-16 items-center justify-center text-status-danger">
           <AlertCircle className="size-10" strokeWidth={1.75} aria-hidden="true" />
         </div>
         <div className="space-y-2">
@@ -190,18 +190,18 @@ export function OrderConfirmationPage() {
         />
       </div>
 
-      <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 text-center shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
+      <div className="space-y-6 rounded-dialog border border-border-default border-t-2 border-t-brand-800 bg-surface p-5 text-center shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <motion.div
           variants={checkVariants}
           initial="hidden"
           animate="visible"
-          className={cn('mx-auto flex size-16 items-center justify-center rounded-full border', closedOrder ? 'border-border-strong bg-surface-muted text-ink-muted' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}
+          className={cn('mx-auto flex size-14 items-center justify-center', closedOrder ? 'text-ink-muted' : 'text-status-success')}
         >
           <ConfirmationIcon className="size-10" strokeWidth={1.75} aria-hidden="true" />
         </motion.div>
 
         <div className="space-y-2">
-          <h1 className="font-heading text-section font-bold tracking-tight text-ink">
+          <h1 className="font-heading text-h1 font-bold text-ink">
             {t(closedOrder ? `order.status.${order.status}` : 'order.confirmation.title')}
           </h1>
           <p className="text-small text-ink-muted">{t('purchase.orderNumber')}</p>
@@ -225,7 +225,7 @@ export function OrderConfirmationPage() {
         {promisedLabel && !closedOrder && (
           <div
             data-testid="order-promised-delivery"
-            className="mx-auto inline-flex max-w-full flex-col items-center gap-1 rounded-control border border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-small font-semibold text-emerald-800"
+            className="mx-auto inline-flex max-w-full flex-col items-center gap-1 border-y border-border-default px-4 py-4 text-center text-small font-semibold text-brand-800"
           >
             <span data-testid="order-promised-inline" className="inline-flex items-center gap-2">
               <Truck className="size-5 shrink-0" aria-hidden="true" />
@@ -242,7 +242,7 @@ export function OrderConfirmationPage() {
         )}
 
         {user && (
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-left text-small">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-y border-border-default py-3 text-left text-small">
             <span className="font-medium text-ink">
               {t('orderConfirmation.inAccount')}
             </span>
@@ -371,7 +371,7 @@ export function OrderConfirmationPage() {
           </div>
         </div>
 
-        <div className="no-print rounded-card border border-border-subtle bg-surface-muted/60 p-4 text-left">
+        <div className="no-print border-t border-border-default pt-5 text-left">
           <MessengerLinks
             context={{ type: 'order', orderId: order.id }}
             title={t('comm.messengers.askOrderTitle')}

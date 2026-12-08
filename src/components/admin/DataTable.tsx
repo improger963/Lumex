@@ -194,9 +194,9 @@ export function DataTable<TData>({
                   onRowClick(row.original);
                 }}
                 className={cn(
-                  'p-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
-                  isSelected && 'bg-emerald-50/80',
-                  onRowClick && 'cursor-pointer active:bg-emerald-50/50',
+                  'p-4 transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
+                  isSelected && 'bg-surface-sage',
+                  onRowClick && 'cursor-pointer active:bg-surface-soft',
                 )}
               >
                 {renderMobileCard(row.original, { isSelected, onToggleSelect })}
@@ -234,9 +234,9 @@ export function DataTable<TData>({
                 onRowClick(row.original);
               }}
               className={cn(
-                'space-y-3 p-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
-                isSelected && 'bg-emerald-50/80',
-                onRowClick && 'cursor-pointer active:bg-emerald-50/50',
+                'space-y-3 p-4 transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
+                isSelected && 'bg-surface-sage',
+                onRowClick && 'cursor-pointer active:bg-surface-soft',
               )}
             >
               {(selectCell || actionCell) && (
@@ -298,8 +298,8 @@ export function DataTable<TData>({
           shouldVirtualize && maxHeightClassName,
         )}
       >
-        <table className="w-full border-collapse text-left text-small">
-          <thead className="sticky top-0 z-10 border-b border-border-subtle bg-surface-muted text-caption font-semibold text-ink-muted">
+        <table className="w-full border-collapse text-left text-small tabular-nums">
+          <thead className="sticky top-0 z-10 border-b border-border-subtle bg-surface-soft text-caption font-semibold text-ink-secondary">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -330,7 +330,7 @@ export function DataTable<TData>({
                         density === 'compact' ? 'px-3 py-2' : 'px-4 py-3',
                         'whitespace-nowrap select-none',
                         meta?.sticky &&
-                          'sticky left-0 z-20 bg-surface-muted/95 shadow-edge',
+                          'sticky left-0 z-20 bg-surface-soft shadow-edge',
                         meta?.align === 'right' && 'text-right tabular-nums',
                         meta?.align === 'center' && 'text-center',
                       )}
@@ -397,8 +397,8 @@ export function DataTable<TData>({
                   }
                 }}
                 className={cn(
-                  'group transition-colors duration-150 hover:bg-emerald-50/45',
-                  row.getIsSelected() && 'bg-emerald-50/80',
+                  'group transition-colors duration-(--motion-button) hover:bg-surface-soft',
+                  row.getIsSelected() && 'bg-surface-sage',
                   onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                 )}
               >
@@ -416,8 +416,8 @@ export function DataTable<TData>({
                           cn(
                             'sticky left-0 z-10 shadow-edge transition-colors',
                             row.getIsSelected()
-                              ? 'bg-emerald-50'
-                              : 'bg-surface group-hover:bg-emerald-50/90',
+                              ? 'bg-surface-sage'
+                              : 'bg-surface group-hover:bg-surface-soft',
                           ),
                         meta?.align === 'right' && 'text-right tabular-nums',
                         meta?.align === 'center' && 'text-center',

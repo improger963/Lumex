@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, ShoppingCart, Timer } from 'lucide-react';
+import { ArrowRight, Check, ShoppingCart, Timer } from 'lucide-react';
 import { toast } from 'sonner';
 import { LumexImage } from '../common/LumexImage';
 import { PriceBlock } from '../common/PriceBlock';
+import { Button } from '../ui/button';
+import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
 import { resolveProductPricing } from '../../lib/pricing';
+import { resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn, getLocalized } from '../../lib/utils';
 import type { DailyOfferContent, Locale, PublicProduct } from '../../services/types';
 import { useCartStore } from '../../store/cartStore';
@@ -81,6 +84,7 @@ export function DailyOfferCard({
     product ? s.items.some((item) => item.productId === product.id) : false,
   );
   const promoImageUrl = useMediaUrl(offer.imageMediaId);
+  const deliveryEstimate = useProductDeliveryEstimate(product);
 
   const resolved = product ? resolveProductPricing(product) : null;
   const hasDiscount = Boolean(
@@ -98,7 +102,7 @@ export function DailyOfferCard({
     : undefined;
   const countdown = useCountdown(countdownTarget);
   const showCountdown = Boolean(
-    countdown && hasDiscount && countdown.remainingMs > 0 && countdownTarget,
+    countdown && countdown.remainingMs > 0 && countdownTarget,
   );
 
   const name = product ? getLocalized(product.name, lang) : '';
@@ -110,14 +114,14 @@ export function DailyOfferCard({
   const imageSrc = useMemo(() => {
     if (promoImageUrl) return promoImageUrl;
     if (offer.imageUrl) return offer.imageUrl;
-    return product?.images.find((image) => image.trim()) ?? '';
+    return product?.images.map(resolveStudioImageSrc).find((image) => image.trim()) ?? '';
   }, [promoImageUrl, offer.imageUrl, product]);
 
   if (loading) {
     return (
       <div
         className={cn(
-          'flex h-48 min-h-0 flex-col gap-3 rounded-hero border border-border-subtle bg-surface p-4 shadow-1 lg:h-full',
+          'flex min-h-[460px] flex-col gap-4 rounded-hero border border-champagne-300 bg-champagne-50 p-5 lg:h-full',
           className,
         )}
       >
@@ -153,14 +157,11 @@ export function DailyOfferCard({
   const productUrl = `/product/${product.slug}`;
   // Discontinued items are never sellable; on-order items stay buyable through the
   // backorder path, everything else needs live stock.
-  const available =
-    product.availabilityType === 'discontinued'
-      ? false
-      : product.availabilityType === 'on_order'
-        ? true
-        : resolved.stock > 0;
+  const available = product.availabilityType !== 'discontinued' &&
+    (deliveryEstimate?.available ?? resolved.stock > 0);
 
   const handleAdd = () => {
+    if (!available) return;
     addToCart(product.id, 1, { expectedPrice: resolved.price });
     toast.success(t('toast.addedToCart'));
   };
@@ -168,49 +169,49 @@ export function DailyOfferCard({
   return (
     <article
       className={cn(
-        'group flex min-h-0 flex-col overflow-hidden rounded-hero bg-surface shadow-1 ring-1 ring-border-subtle transition-shadow duration-300 ease-out hover:shadow-3 lg:h-full',
+        'group flex h-full min-h-[460px] flex-col overflow-hidden rounded-hero border border-champagne-300 bg-champagne-50 shadow-1 transition-shadow duration-(--motion-hover) hover:shadow-2',
         className,
       )}
     >
+      <div className="space-y-1 px-5 pt-5">
+        <p className="flex items-center gap-2 text-caption font-semibold text-ink-secondary">
+          <span aria-hidden="true" className="h-px w-6 bg-champagne-500" />{label}
+        </p>
+        <h2 className="font-heading text-body font-semibold text-ink">{heading}</h2>
+      </div>
       <Link
         to={productUrl}
-        className="relative block h-40 w-full shrink-0 overflow-hidden bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 sm:h-44 lg:h-auto lg:min-h-0 lg:flex-1"
+        className="relative block min-h-44 w-full flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600"
         aria-label={name}
       >
         <LumexImage
           src={imageSrc}
           alt={name}
-          fit="cover"
+          fit="contain"
           sizes="(max-width: 480px) 100vw, (max-width: 1024px) 45vw, 320px"
           width={720}
           height={720}
-          className="h-full w-full"
-          imgClassName="transition-transform duration-300 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          className="absolute inset-0 h-full w-full bg-transparent"
+          imgClassName="p-3 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
         {discountPercent > 0 && (
-          <span className="pointer-events-none absolute top-3 left-3 inline-flex items-baseline gap-0.5 rounded-full bg-obsidian-900/85 px-2.5 py-1 font-sans text-micro font-bold leading-none text-white tabular-nums backdrop-blur-sm">
+          <span className="pointer-events-none absolute top-3 left-3 inline-flex items-baseline gap-0.5 rounded-small bg-champagne-100 px-2.5 py-1 font-sans text-caption font-bold leading-none text-ink tabular-nums">
             -{discountPercent}%
           </span>
         )}
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-obsidian-900/60 to-transparent p-3">
-          <span className="text-overline uppercase text-white">{label}</span>
-        </span>
       </Link>
 
-      <div className="flex min-h-0 flex-col gap-2 p-3.5 sm:p-4">
-        <h2 className="line-clamp-2 font-heading text-small leading-snug font-semibold text-ink sm:text-body">
-          {heading}
-        </h2>
+      <div className="flex flex-col gap-3 px-5 pb-5">
         <Link
           to={productUrl}
-          className="line-clamp-1 text-caption text-ink-muted transition-colors hover:text-emerald-800"
+          className="line-clamp-2 min-h-[2.9em] font-heading text-product text-ink transition-colors hover:text-brand-800"
         >
           {name}
         </Link>
 
         <div className="mt-auto space-y-2">
           {showCountdown && countdown && (
-            <div className="flex items-center gap-2 text-caption text-ink-muted">
+            <div className="flex flex-wrap items-center gap-x-2 text-caption text-ink-secondary">
               <Timer className="size-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
               <span className="shrink-0">{t('home.offer.endsIn')}</span>
               <span className="font-mono text-small font-semibold text-ink tabular-nums">
@@ -230,22 +231,22 @@ export function DailyOfferCard({
           {note && <p className="text-caption text-ink-muted">{note}</p>}
 
           <div className="flex items-center gap-2 pt-1">
-            <button
+            <Button
               type="button"
               onClick={handleAdd}
               disabled={!available}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-emerald-800 px-3 text-caption font-bold text-white shadow-1 transition-[background-color,transform] duration-150 hover:bg-emerald-900 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 motion-reduce:transform-none"
+              className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-3 py-2 text-caption"
             >
-              <ShoppingCart className="size-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">
+              {inCart ? <Check className="size-4 shrink-0" aria-hidden="true" /> : <ShoppingCart className="size-4 shrink-0" aria-hidden="true" />}
+              <span>
                 {available ? t('product.addToCartShort') : t('product.outOfStock')}
               </span>
-            </button>
+            </Button>
             <Link
               to={productUrl}
               aria-label={`${ctaLabel}: ${name}`}
               title={ctaLabel}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-strong text-ink transition-colors duration-150 hover:border-emerald-600 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-strong text-ink transition-colors duration-(--motion-button) hover:border-emerald-600 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>

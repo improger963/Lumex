@@ -55,7 +55,7 @@ export function WishlistPage() {
 
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="font-heading text-section font-bold text-ink">{t('wishlist.title')}</h1>
+          <h1 className="font-heading text-h1 font-bold text-ink">{t('wishlist.title')}</h1>
           {hydrated && (
             <p className="text-small text-ink-muted" aria-live="polite">
               {t('wishlist.savedCount', { count: wishlistIds.length })}

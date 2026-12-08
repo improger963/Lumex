@@ -814,7 +814,7 @@ export function CheckoutPage() {
 
       <div className="flex flex-col gap-4 border-b border-border-subtle pb-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="font-heading text-section font-bold tracking-tight text-ink">
+          <h1 className="font-heading text-h1 font-bold text-ink">
             {t('checkout.title')}
           </h1>
           <span className="shrink-0 whitespace-nowrap text-caption font-semibold text-emerald-800 tabular-nums sm:hidden">
@@ -835,7 +835,7 @@ export function CheckoutPage() {
       </div>
 
       {/* Mobile / Tablet Collapsible Order Summary Accordion */}
-      <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 lg:hidden">
+      <div className="overflow-hidden rounded-card border border-border-default bg-surface-warm lg:hidden">
         <button
           type="button"
           onClick={() => setMobileSummaryOpen((prev) => !prev)}
@@ -853,7 +853,7 @@ export function CheckoutPage() {
             <Money amount={total} className="text-price font-extrabold text-ink" />
             <ChevronDown
               className={cn(
-                'size-5 text-ink-muted transition-transform duration-200 motion-reduce:transition-none',
+                'size-5 text-ink-muted transition-transform duration-(--motion-hover) motion-reduce:transition-none',
                 mobileSummaryOpen && 'rotate-180',
               )}
               aria-hidden="true"
@@ -928,7 +928,7 @@ export function CheckoutPage() {
             className="space-y-4"
           >
             {/* Step 1: Contact */}
-            <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+            <div className="overflow-hidden rounded-card border border-border-default bg-surface">
               <button
                 type="button"
                 onClick={() => setActiveStep(1)}
@@ -938,11 +938,11 @@ export function CheckoutPage() {
                 <div className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-full text-caption font-bold tabular-nums transition-colors',
+                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button)',
                       completedSteps.includes(1)
-                        ? 'bg-emerald-100 text-emerald-800'
+                        ? 'bg-surface-sage text-brand-800'
                         : activeStep === 1
-                          ? 'bg-emerald-700 text-white ring-4 ring-emerald-500/15'
+                          ? 'bg-brand-800 text-white'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -1098,7 +1098,7 @@ export function CheckoutPage() {
             </div>
 
             {/* Step 2: Shipping */}
-            <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+            <div className="overflow-hidden rounded-card border border-border-default bg-surface">
               <button
                 type="button"
                 onClick={() => setActiveStep(2)}
@@ -1108,11 +1108,11 @@ export function CheckoutPage() {
                 <div className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-full text-caption font-bold tabular-nums transition-colors',
+                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button)',
                       completedSteps.includes(2)
-                        ? 'bg-emerald-100 text-emerald-800'
+                        ? 'bg-surface-sage text-brand-800'
                         : activeStep === 2
-                          ? 'bg-emerald-700 text-white ring-4 ring-emerald-500/15'
+                          ? 'bg-brand-800 text-white'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -1162,10 +1162,10 @@ export function CheckoutPage() {
                           <label
                             key={m.id}
                             className={cn(
-                              'flex items-start gap-3 rounded-control border p-4 transition-colors duration-200 motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                              'flex items-start gap-3 rounded-control border p-4 transition-colors duration-(--motion-hover) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
                               unavailable ? 'cursor-not-allowed border-border-subtle bg-surface-muted text-ink-muted' : 'cursor-pointer',
                               selectedMethod === m.id
-                                ? 'border-emerald-600 bg-emerald-50/70'
+                                ? 'border-brand-800 bg-surface-sage'
                                 : 'border-border-subtle bg-surface hover:border-border-strong',
                             )}
                           >
@@ -1404,7 +1404,7 @@ export function CheckoutPage() {
             </div>
 
             {/* Step 3: Payment */}
-            <div className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+            <div className="overflow-hidden rounded-card border border-border-default bg-surface">
               <button
                 type="button"
                 onClick={() => setActiveStep(3)}
@@ -1414,11 +1414,11 @@ export function CheckoutPage() {
                 <div className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-full text-caption font-bold tabular-nums transition-colors',
+                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button)',
                       completedSteps.includes(3)
-                        ? 'bg-emerald-100 text-emerald-800'
+                        ? 'bg-surface-sage text-brand-800'
                         : activeStep === 3
-                          ? 'bg-emerald-700 text-white ring-4 ring-emerald-500/15'
+                          ? 'bg-brand-800 text-white'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -1468,10 +1468,10 @@ export function CheckoutPage() {
                       <label
                         key={p.id}
                         className={cn(
-                          'flex items-start gap-3 rounded-control border p-4 transition-colors duration-200 motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                          'flex items-start gap-3 rounded-control border p-4 transition-colors duration-(--motion-hover) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
                           unavailable ? 'cursor-not-allowed bg-surface-muted text-ink-muted' : 'cursor-pointer',
                           watchedValues.payment === p.id
-                            ? 'border-emerald-600 bg-emerald-50/70'
+                            ? 'border-brand-800 bg-surface-sage'
                             : 'border-border-subtle bg-surface hover:border-border-strong',
                         )}
                       >
@@ -1517,7 +1517,7 @@ export function CheckoutPage() {
               )}
             </div>
 
-            <div className="space-y-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
+            <div className="space-y-3 border-t border-border-default py-6">
               <h2 className="font-heading text-h4 text-ink">{t('purchase.reviewTitle')}</h2>
               <p className="text-small text-ink-muted">{t('purchase.reviewHint')}</p>
               <Button
@@ -1542,7 +1542,7 @@ export function CheckoutPage() {
         </div>
 
         {/* Right Summary Column (Desktop) */}
-        <div className="hidden min-w-0 space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5 lg:sticky lg:top-24 lg:block">
+        <div className="hidden min-w-0 space-y-4 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-24 lg:block">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-heading text-h4 font-bold text-ink">{t('purchase.summaryTitle')}</h2>
             <span className="text-caption text-ink-muted">{t('cart.itemsCount', { count: validItems.reduce((count, item) => count + item.qty, 0) })}</span>
@@ -1553,7 +1553,7 @@ export function CheckoutPage() {
 
       {/* Sticky mobile bottom Checkout CTA */}
       {!keyboardOpen && (
-        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="safe-bottom-bar fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 pt-3 shadow-2 backdrop-blur-md lg:hidden [@media(max-height:460px)]:hidden">
+        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="safe-bottom-bar fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 pt-3 shadow-2 lg:hidden [@media(max-height:460px)]:hidden">
           <div className="shrink-0" aria-live="polite">
             <p className="text-caption text-ink-muted">
               {t('checkout.summary.total')}

@@ -99,10 +99,10 @@ export function PaymentSimulatorPage() {
   if (error || !order) {
     return (
       <div className="mx-auto max-w-md space-y-5 py-12 text-center">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-full border border-status-danger/25 bg-status-danger/10 text-status-danger">
+        <div className="mx-auto flex size-14 items-center justify-center text-status-danger">
           <AlertCircle className="size-10" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <h1 className="font-heading text-h2 font-extrabold tracking-[-0.025em] text-ink">
+        <h1 className="font-heading text-h2 font-bold text-ink">
           {t('order.notFound')}
         </h1>
         <Button nativeButton={false} render={<Link to="/catalog" />}>
@@ -127,13 +127,13 @@ export function PaymentSimulatorPage() {
         ]}
       />
 
-      <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-6">
+      <div className="space-y-6 rounded-dialog border border-border-default border-t-2 border-t-brand-800 bg-surface p-5 shadow-1 sm:p-8">
         <div className="flex items-start gap-4 border-b border-border-subtle pb-5">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+          <div className="shrink-0 pt-1 text-brand-800">
             <CreditCard className="size-6" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div className="min-w-0 space-y-1">
-            <h1 className="font-heading text-section font-bold tracking-tight text-ink">
+            <h1 className="font-heading text-section font-bold text-ink">
               {t('checkoutExtra.paymentSimTitle')}
             </h1>
             <p className="text-small text-ink-muted">
@@ -153,13 +153,13 @@ export function PaymentSimulatorPage() {
           <p>{t('purchase.demoDescription')}</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-y border-border-default py-5">
           <span className="text-small font-medium text-ink-muted">
             {t('checkout.summary.total')}
           </span>
           <Money
             amount={order.total}
-            className="text-price-lg text-ink"
+            className="text-price-detail text-ink"
           />
         </div>
 

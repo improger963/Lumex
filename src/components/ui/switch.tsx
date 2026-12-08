@@ -45,10 +45,10 @@ function Switch({ className, id, ref, ...props }: SwitchPrimitive.Root.Props) {
       )}
       {...props}
     >
-      <span className="inline-flex h-6 w-10 items-center rounded-full border border-border-strong bg-border-subtle p-1 transition-colors group-hover/switch:border-ink-muted group-focus-visible/switch:ring-2 group-focus-visible/switch:ring-emerald-600 group-focus-visible/switch:ring-offset-2 group-data-checked/switch:border-emerald-700 group-data-checked/switch:bg-emerald-700">
+      <span className="inline-flex h-6 w-10 items-center rounded-full border border-border-strong bg-border-strong p-1 transition-colors duration-(--motion-button) group-hover/switch:border-ink-muted group-focus-visible/switch:ring-2 group-focus-visible/switch:ring-emerald-600 group-focus-visible/switch:ring-offset-2 group-data-checked/switch:border-brand-800 group-data-checked/switch:bg-brand-800">
         <SwitchPrimitive.Thumb
           data-slot="switch-thumb"
-          className="pointer-events-none block size-4 rounded-full bg-surface shadow-1 transition-transform group-data-checked/switch:translate-x-4"
+          className="pointer-events-none block size-4 rounded-full bg-surface shadow-1 transition-transform duration-(--motion-button) group-data-checked/switch:translate-x-4"
         />
       </span>
     </SwitchPrimitive.Root>

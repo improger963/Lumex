@@ -240,7 +240,7 @@ export function ProfilePage() {
       </div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {overviewItems.map(({ to, label, icon: Icon, value, ready }) => (
-          <Link key={to} to={to} className="group min-w-0 space-y-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors duration-200 hover:border-emerald-200 hover:bg-emerald-50/40">
+          <Link key={to} to={to} className="group min-w-0 space-y-3 border-b border-border-default p-4 transition-colors duration-(--motion-hover) hover:border-brand-800 hover:bg-surface-warm">
             <div className="flex items-center justify-between gap-2">
               <Icon className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
               <ArrowRight className="size-4 text-ink-muted" aria-hidden="true" />
@@ -250,7 +250,7 @@ export function ProfilePage() {
           </Link>
         ))}
       </div>
-      <section aria-labelledby="recent-orders-title" className="overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1">
+      <section aria-labelledby="recent-orders-title" className="overflow-hidden rounded-card border border-border-default bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3 sm:px-6">
           <h2 id="recent-orders-title" className="font-heading text-h4 font-bold text-ink">{t('customerSpace.recentOrders')}</h2>
           <Link to="/account/orders" className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-emerald-800 hover:underline">{t('account.orders.title')}<ArrowRight className="size-4" aria-hidden="true" /></Link>

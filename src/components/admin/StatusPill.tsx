@@ -20,7 +20,7 @@ type StatusPillProps = Omit<ComponentProps<typeof Badge>, 'variant' | 'children'
 
 const TONE_CLASSES: Record<StatusPillTone, string> = {
   emerald: 'border-emerald-100 bg-emerald-50 text-emerald-800',
-  success: 'border-emerald-100 bg-emerald-100 text-emerald-800',
+  success: 'border-status-success/20 bg-status-success-soft text-status-success',
   warning: 'border-status-warning/25 bg-status-warning-soft text-lumex-warning-text',
   danger: 'border-status-danger/25 bg-status-danger-soft text-lumex-error-text',
   info: 'border-status-info/25 bg-status-info-soft text-lumex-info-text',
@@ -29,7 +29,7 @@ const TONE_CLASSES: Record<StatusPillTone, string> = {
 
 const DOT_CLASSES: Record<StatusPillTone, string> = {
   emerald: 'bg-emerald-600',
-  success: 'bg-emerald-700',
+  success: 'bg-status-success',
   warning: 'bg-status-warning',
   danger: 'bg-status-danger',
   info: 'bg-status-info',
@@ -93,7 +93,7 @@ export function StatusPill({
     <Badge
       variant="outline"
       className={cn(
-        'gap-2 rounded-full border text-caption font-semibold whitespace-nowrap',
+        'h-auto min-h-6 gap-1.5 rounded-small border px-2 py-0.5 text-caption font-medium whitespace-nowrap',
         TONE_CLASSES[tone],
         className,
       )}

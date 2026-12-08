@@ -20,9 +20,16 @@ export function useLumexReducedMotion(): boolean {
 }
 
 export const MOTION_DURATION = {
-  micro: 0.18,
-  standard: 0.3,
-  page: 0.3,
+  instant: 0.12,
+  micro: 0.16,
+  button: 0.16,
+  hover: 0.24,
+  image: 0.36,
+  dialog: 0.26,
+  drawer: 0.3,
+  hero: 0.7,
+  standard: 0.26,
+  page: 0.26,
 } as const;
 
 export const LUMEX_EASE = [0.22, 1, 0.36, 1] as const;
@@ -53,7 +60,7 @@ export const fadeUp: Variants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.3, ease: LUMEX_EASE },
+    transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
   },
 };
 
@@ -62,7 +69,7 @@ export const fadeUpSmall: Variants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.25, ease: LUMEX_EASE },
+    transition: { duration: MOTION_DURATION.hover, ease: LUMEX_EASE },
   },
 };
 
@@ -81,7 +88,7 @@ export const staggerItem: Variants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.22, ease: LUMEX_EASE },
+    transition: { duration: MOTION_DURATION.page, ease: LUMEX_EASE },
   },
 };
 
@@ -90,7 +97,7 @@ export const scaleIn: Variants = {
   visible: {
     opacity: 1,
     scale: 1,
-    transition: { duration: 0.24, ease: LUMEX_EASE },
+    transition: { duration: MOTION_DURATION.dialog, ease: LUMEX_EASE },
   },
 };
 
@@ -99,7 +106,7 @@ export const imageReveal: Variants = {
   visible: {
     opacity: 1,
     scale: 1,
-    transition: { duration: 0.3, ease: LUMEX_EASE },
+    transition: { duration: MOTION_DURATION.image, ease: LUMEX_EASE },
   },
 };
 
@@ -125,18 +132,18 @@ export const pageTransition: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { duration: 0.22, ease: LUMEX_EASE },
+    transition: { duration: MOTION_DURATION.page, ease: LUMEX_EASE },
   },
 };
 
 export const hoverLift = {
   y: -2,
-  transition: { duration: 0.25, ease: LUMEX_EASE },
+  transition: { duration: MOTION_DURATION.hover, ease: LUMEX_EASE },
 };
 
 export const pressEffect = {
   scale: 0.98,
-  transition: { duration: 0.1 },
+  transition: { duration: MOTION_DURATION.instant },
 };
 
 export const accordionVariant: Variants = {
@@ -144,7 +151,7 @@ export const accordionVariant: Variants = {
   visible: {
     height: 'auto',
     opacity: 1,
-    transition: { duration: 0.25, ease: LUMEX_EASE },
+    transition: { duration: MOTION_DURATION.hover, ease: LUMEX_EASE },
   },
 };
 

@@ -45,7 +45,7 @@ export function QuantityStepper({
       role="group"
       aria-label={groupLabel}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border border-border-strong bg-surface-muted p-1 [@media(pointer:coarse)]:h-12',
+        'inline-flex items-center gap-1 rounded-control border border-border-default bg-surface p-1 [@media(pointer:coarse)]:h-12',
         containerHeight,
         className,
       )}
@@ -56,7 +56,7 @@ export function QuantityStepper({
         onClick={() => onChange(Math.max(min, value - 1))}
         aria-label={decreaseLabel}
         className={cn(
-          'inline-flex items-center justify-center rounded-full text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          'inline-flex items-center justify-center rounded-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
           btnSize,
         )}
       >
@@ -80,7 +80,7 @@ export function QuantityStepper({
         }}
         aria-label={increaseLabel}
         className={cn(
-          'inline-flex items-center justify-center rounded-full text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          'inline-flex items-center justify-center rounded-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
           btnSize,
         )}
       >

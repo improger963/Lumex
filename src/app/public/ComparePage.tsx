@@ -101,7 +101,7 @@ export function ComparePage() {
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-4">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h1 className="break-words font-heading text-section font-bold text-ink">{t('compare.title')}</h1>
+            <h1 className="font-heading text-h1 font-bold text-ink">{t('compare.title')}</h1>
             <p className="text-small text-ink-muted" aria-live="polite">
               {t('compare.selectedCount', { count: compareIds.length })}
             </p>
@@ -172,7 +172,7 @@ export function ComparePage() {
           aria-label={t('compare.title')}
           aria-describedby={orderedProducts.length > 1 ? 'compare-scroll-hint' : undefined}
           tabIndex={0}
-          className="max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-border-subtle bg-surface shadow-1 [--compare-label:6rem] [--compare-product:12.5rem] sm:[--compare-label:10rem] sm:[--compare-product:15rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-border-subtle bg-surface [--compare-label:6rem] [--compare-product:12.5rem] sm:[--compare-label:10rem] sm:[--compare-product:15rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
         >
           <table
             className="w-full table-fixed border-collapse text-small [&_td]:break-words [&_th]:break-words"
@@ -195,14 +195,14 @@ export function ComparePage() {
                         <div className="relative">
                           <Link
                             to={`/product/${product.slug}`}
-                            className="mx-auto block aspect-square w-full max-w-60 overflow-hidden rounded-control bg-surface"
+                            className="mx-auto block aspect-square w-full max-w-60 overflow-hidden rounded-control bg-surface-warm"
                           >
                             <LumexImage
                               src={product.images[0] ?? ''}
                               alt={name}
                               fit="contain"
                               sizes="240px"
-                              className="size-full bg-surface"
+                              className="size-full bg-surface-warm"
                               imgClassName="p-3 sm:p-4"
                             />
                           </Link>
@@ -219,7 +219,7 @@ export function ComparePage() {
                         <Link
                           to={`/product/${product.slug}`}
                           title={name}
-                          className="line-clamp-2 block min-h-11 rounded-control font-heading text-body leading-snug font-semibold text-ink hover:text-emerald-700"
+                          className="line-clamp-2 block min-h-[2.9em] font-heading text-product text-ink hover:text-brand-800"
                         >
                           {name}
                         </Link>
@@ -253,12 +253,12 @@ export function ComparePage() {
                           addToCart(p.id, 1, { expectedPrice: resolved.price });
                           toast.success(t('toast.addedToCart'));
                         }}
-                        className="mt-3 h-11 w-full min-w-0 gap-2 px-2 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
+                        className="mt-3 h-auto min-h-11 w-full min-w-0 gap-2 whitespace-normal px-2 py-2 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
                         aria-label={`${t('product.addToCart')}: ${getLocalized(p.name, lang)}`}
                         title={t('product.addToCart')}
                       >
                         {cartItems.some((item) => item.productId === p.id) ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
-                        <span className="truncate">{p.stock <= 0 ? t('product.outOfStock') : t('product.addToCartShort')}</span>
+                        <span>{p.stock <= 0 ? t('product.outOfStock') : t('product.addToCartShort')}</span>
                       </Button>
                     </td>
                   );
@@ -329,7 +329,7 @@ export function ComparePage() {
                       key={`${row.hyKey}-${idx}`}
                       className={cn(
                         'border-l border-border-subtle px-4 py-4 align-top leading-relaxed text-ink tabular-nums',
-                        row.differs && orderedProducts.length > 1 && 'bg-emerald-50/50 font-semibold',
+                        row.differs && orderedProducts.length > 1 && 'bg-surface-sage font-semibold',
                       )}
                     >
                       {val}

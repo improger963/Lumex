@@ -54,7 +54,7 @@ export function CatalogToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-default pb-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         {showFilterButton && onOpenMobileFilters && (
           <Button
@@ -67,7 +67,7 @@ export function CatalogToolbar({
             <SlidersHorizontal className="size-4" />
             <span>{t('catalog.filters.mobileButton')}</span>
             {activeFilterCount > 0 && (
-              <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 text-caption font-bold text-white tabular-nums">
+              <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-small bg-brand-800 px-2 text-caption font-bold text-white tabular-nums">
                 {activeFilterCount}
               </span>
             )}
@@ -145,7 +145,7 @@ export function CatalogToolbar({
         </div>
 
         <div
-          className="inline-flex shrink-0 items-center gap-1 rounded-control bg-surface-muted p-0.5"
+          className="inline-flex shrink-0 items-center gap-1 rounded-control border border-border-default bg-surface p-0.5"
           role="group"
           aria-label={t('common.gridView')}
         >
@@ -155,9 +155,9 @@ export function CatalogToolbar({
             aria-label={t('common.gridView')}
             aria-pressed={viewMode === 'grid'}
             className={cn(
-              'inline-flex size-11 items-center justify-center rounded-control transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+              'inline-flex size-11 items-center justify-center rounded-control transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
               viewMode === 'grid'
-                ? 'bg-surface text-emerald-800 shadow-1'
+                ? 'bg-brand-800 text-white'
                 : 'text-ink-muted hover:text-ink',
             )}
           >
@@ -169,9 +169,9 @@ export function CatalogToolbar({
             aria-label={t('common.listView')}
             aria-pressed={viewMode === 'list'}
             className={cn(
-              'inline-flex size-11 items-center justify-center rounded-control transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+              'inline-flex size-11 items-center justify-center rounded-control transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
               viewMode === 'list'
-                ? 'bg-surface text-emerald-800 shadow-1'
+                ? 'bg-brand-800 text-white'
                 : 'text-ink-muted hover:text-ink',
             )}
           >

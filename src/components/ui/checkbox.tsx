@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox"
-import { cn } from "cn"
+import { cn } from "../../lib/utils"
 import { CheckIcon } from "lucide-react"
 
 function mergeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
@@ -47,7 +47,7 @@ function Checkbox({ className, id, ref, ...props }: CheckboxPrimitive.Root.Props
       {...props}
     >
       <span
-        className="flex size-5 items-center justify-center rounded-checkbox border border-border-strong bg-surface transition-colors group-hover/checkbox:border-ink-muted group-focus-visible/checkbox:border-emerald-600 group-focus-visible/checkbox:ring-2 group-focus-visible/checkbox:ring-emerald-600/25 group-aria-invalid/checkbox:border-status-danger group-aria-invalid/checkbox:ring-2 group-aria-invalid/checkbox:ring-status-danger/25 group-data-checked/checkbox:border-emerald-700 group-data-checked/checkbox:bg-emerald-700 group-data-checked/checkbox:text-white"
+        className="flex size-5 items-center justify-center rounded-checkbox border border-border-strong bg-surface transition-colors duration-(--motion-instant) group-hover/checkbox:border-ink-muted group-focus-visible/checkbox:border-emerald-600 group-focus-visible/checkbox:ring-2 group-focus-visible/checkbox:ring-emerald-600/25 group-aria-invalid/checkbox:border-status-danger group-aria-invalid/checkbox:ring-2 group-aria-invalid/checkbox:ring-status-danger/25 group-data-checked/checkbox:border-brand-800 group-data-checked/checkbox:bg-brand-800 group-data-checked/checkbox:text-white"
       >
         <CheckboxPrimitive.Indicator
           data-slot="checkbox-indicator"

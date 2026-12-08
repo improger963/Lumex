@@ -398,6 +398,7 @@ function resolveDailyOffer(
   const merged: DailyOfferContent = winner
     ? {
         ...record,
+        mode: record.mode === 'hidden' ? 'hidden' : winner.entry.productId ? 'manual' : record.mode,
         productId: winner.entry.productId ?? record.productId,
         imageMediaId: winner.entry.imageMediaId ?? record.imageMediaId,
         imageUrl: winner.entry.imageUrl ?? record.imageUrl,

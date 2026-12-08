@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ImagePlus, Star, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ImagePlus, Replace, Star, Trash2, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { cn } from '../../lib/utils';
-import { STUDIO_IMAGES_POOL } from '../../lib/studioImages';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { LumexImage } from '../common/LumexImage';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -36,6 +36,8 @@ export function ImageUploader({
   const [draggingOver, setDraggingOver] = useState(false);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [urlInput, setUrlInput] = useState('');
+  const [replaceIndex, setReplaceIndex] = useState<number | null>(null);
+  const [replacementUrl, setReplacementUrl] = useState('');
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -138,7 +140,7 @@ export function ImageUploader({
           }
         }}
         className={cn(
-          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
           draggingOver
             ? 'border-emerald-600 bg-emerald-50/70'
             : 'border-border-strong bg-surface-muted/60 hover:border-emerald-600',
@@ -156,7 +158,7 @@ export function ImageUploader({
             e.target.value = '';
           }}
         />
-        <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+        <div className="mb-3 text-brand-800">
           <Upload className="size-5" />
         </div>
         <p className="text-small font-semibold text-ink">
@@ -199,41 +201,9 @@ export function ImageUploader({
         </Button>
       </div>
 
-      <div className="space-y-2">
-        <p className="text-caption font-medium text-ink-muted">
-          {t('adminExtra.studioImagePicker')}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {STUDIO_IMAGES_POOL.map((studioSrc, idx) => {
-            const alreadyAdded = images.includes(studioSrc);
-            return (
-              <button
-                key={idx}
-                type="button"
-                disabled={alreadyAdded || images.length >= maxImages}
-                onClick={() => onChange([...images, studioSrc])}
-                className={cn(
-                  'size-12 overflow-hidden rounded-control border bg-surface p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-45',
-                  alreadyAdded
-                    ? 'border-emerald-600 ring-2 ring-emerald-600/30'
-                    : 'border-border-subtle hover:border-emerald-600',
-                )}
-                aria-label={`${t('adminExtra.studioImagePicker')} #${idx + 1}`}
-              >
-                <LumexImage
-                  src={studioSrc}
-                  alt=""
-                  width={96}
-                  height={96}
-                  fit="contain"
-                  sizes="48px"
-                  className="size-full"
-                />
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <p className="border-l-2 border-champagne-500 pl-3 text-caption text-ink-secondary">
+        {t('admin.products.form.photoGuidance')}
+      </p>
 
       {images.length > 0 && (
         <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 2xl:grid-cols-3">
@@ -250,7 +220,7 @@ export function ImageUploader({
                 idx === 0 ? 'border-emerald-600 ring-2 ring-emerald-600/20' : 'border-border-subtle',
               )}
             >
-              <div className="aspect-square w-full bg-surface p-2">
+              <div className="aspect-square w-full bg-surface-warm">
                 <LumexImage
                   src={src}
                   alt={`#${idx + 1}`}
@@ -270,6 +240,17 @@ export function ImageUploader({
 
               <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border-subtle bg-surface p-2">
                 <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="[@media(pointer:coarse)]:size-11"
+                    onClick={() => { setReplaceIndex(idx); setReplacementUrl(src); }}
+                    aria-label={t('admin.cms.mediaPicker.replace')}
+                    title={t('admin.cms.mediaPicker.replace')}
+                  >
+                    <Replace className="size-4" aria-hidden="true" />
+                  </Button>
                   <Button
                     type="button"
                     variant="ghost"
@@ -325,6 +306,25 @@ export function ImageUploader({
       )}
 
       {error && <p className="text-caption text-lumex-error-text">{error}</p>}
+      <Dialog open={replaceIndex !== null} onOpenChange={(open) => { if (!open) setReplaceIndex(null); }}>
+        <DialogContent className="lumex-admin-surface sm:max-w-lg">
+          <DialogHeader><DialogTitle>{t('admin.cms.mediaPicker.replace')}</DialogTitle></DialogHeader>
+          <LumexImage src={replacementUrl} alt={t('admin.cms.mediaPicker.replace')} fit="contain" className="aspect-square max-h-64 w-full bg-surface-warm" />
+          <Input type="url" value={replacementUrl} onChange={(event) => setReplacementUrl(event.target.value)} aria-label={t('admin.products.form.imageUrlPlaceholder')} />
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setReplaceIndex(null)}>{t('common.cancel')}</Button>
+            <Button type="button" onClick={() => {
+              const clean = replacementUrl.trim();
+              if (!clean || (!clean.startsWith('data:image/') && !clean.startsWith('/') && !/^https?:\/\/.+/.test(clean))) {
+                toast.error(t('validation.urlInvalid'));
+                return;
+              }
+              if (replaceIndex !== null) onChange(images.map((image, index) => index === replaceIndex ? clean : image));
+              setReplaceIndex(null);
+            }}>{t('common.save')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

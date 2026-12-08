@@ -118,8 +118,8 @@ export function RegisterPage() {
           </Link>
         </div>
 
-        <Card className="rounded-hero shadow-2">
-          <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
+        <Card className="rounded-dialog border-t-2 border-t-brand-800 shadow-1">
+          <CardHeader className="space-y-3 p-5 pb-2 text-left sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
               tabIndex={-1}

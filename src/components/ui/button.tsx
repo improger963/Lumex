@@ -6,18 +6,18 @@ import { cn } from '../../lib/utils';
 import { SparkSpinner } from '../common/SparkSpinner';
 
 const buttonVariants = cva(
-  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control text-small font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control text-small font-semibold transition-[background-color,color,border-color,box-shadow,transform] duration-(--motion-button) motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         default:
-          'bg-emerald-700 text-white shadow-1 hover:bg-emerald-800 hover:shadow-2 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:hover:bg-emerald-700 disabled:hover:shadow-1 aria-disabled:hover:bg-emerald-700',
+          'bg-brand-800 text-white shadow-1 hover:bg-brand-900 hover:shadow-2 active:scale-[0.98] disabled:hover:bg-brand-800 disabled:hover:shadow-1 aria-disabled:hover:bg-brand-800',
         obsidian:
-          'bg-obsidian-900 text-white shadow-1 hover:bg-obsidian-800 hover:shadow-2 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]',
+          'bg-obsidian-900 text-white shadow-1 hover:bg-obsidian-800 hover:shadow-2 active:translate-y-0 active:scale-[0.98]',
         secondary:
           'border border-border-strong bg-surface text-ink shadow-1 hover:border-ink hover:bg-surface-muted active:scale-[0.98] disabled:hover:border-border-strong disabled:hover:bg-surface',
         outline:
-          'border border-border-subtle bg-surface text-ink shadow-1 hover:border-border-strong hover:bg-surface-muted active:scale-[0.98]',
+          'border border-border-default bg-transparent text-ink hover:border-border-strong hover:bg-surface-soft active:scale-[0.98]',
         ghost:
           'bg-transparent text-ink-muted hover:bg-surface-muted hover:text-ink active:scale-[0.98] disabled:hover:bg-transparent',
         destructive:

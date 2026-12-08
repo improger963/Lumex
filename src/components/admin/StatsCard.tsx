@@ -28,18 +28,18 @@ export function StatsCard({
   const isPositive = (delta ?? 0) >= 0;
 
   return (
-    <Card className={cn('relative min-w-0 h-full', to && 'transition-colors duration-150 hover:border-emerald-200')}>
+    <Card className={cn('relative h-full min-h-[9.5rem] min-w-0 shadow-0', to && 'transition-colors duration-(--motion-hover) hover:border-brand-300')}>
       <CardContent className="min-w-0 p-4 2xl:p-5">
         <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 flex-1 break-words text-small font-medium text-ink-muted">
+          <p className="min-w-0 flex-1 break-words text-small font-medium text-ink-secondary">
             {label}
           </p>
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-control border border-emerald-100 bg-emerald-50 text-emerald-700">
+          <div className="shrink-0 pt-0.5 text-brand-800">
             <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
           </div>
         </div>
 
-        <p className="mt-3 break-words font-heading text-metric text-ink tabular-nums">
+        <p className="mt-4 break-words font-heading text-metric text-ink tabular-nums">
           {value}
         </p>
         {to && <Link to={to} className="absolute inset-0 rounded-card" aria-label={`${label}: ${value}`} />}

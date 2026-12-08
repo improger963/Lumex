@@ -11,6 +11,7 @@ import { LocalizedField } from '../../components/admin/content/contentFields';
 import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -51,7 +52,10 @@ export function MediaLibraryPage() {
   const [altDraft, setAltDraft] = useState<LocalizedString>({ hy: '', ru: '' });
   const [deleteTarget, setDeleteTarget] = useState<MediaAsset | null>(null);
 
-  const assets = assetsQuery.data ?? [];
+  const [search, setSearch] = useState('');
+  const assets = (assetsQuery.data ?? []).filter((asset) =>
+    `${asset.filename} ${asset.alt.hy} ${asset.alt.ru}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  );
 
   const handleFiles = async (files: FileList | null) => {
     const file = files?.[0];
@@ -151,7 +155,11 @@ export function MediaLibraryPage() {
         aria-label={t('admin.cms.media.upload')}
         onChange={(e) => void handleFiles(e.target.files)}
       />
-      <p className="text-caption text-ink-muted">{t('admin.cms.media.sizeHint')}</p>
+      <div className="space-y-3 border-l-2 border-champagne-500 pl-4">
+        <p className="text-small text-ink-secondary">{t('admin.cms.media.dimensionGuide')}</p>
+        <p className="text-caption text-ink-muted">{t('admin.cms.media.sizeHint')}</p>
+      </div>
+      <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('admin.cms.mediaPicker.search')} aria-label={t('admin.cms.mediaPicker.search')} className="max-w-lg" />
 
       {assetsQuery.isLoading ? (
         <div className="flex justify-center py-12">
@@ -181,12 +189,15 @@ export function MediaLibraryPage() {
                 className="aspect-[4/3] w-full"
                 sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
               />
-              <div className="flex flex-1 flex-col gap-2 p-3">
+              <div className="flex flex-1 flex-col gap-2 p-4">
                 <p className="break-all text-small font-semibold text-ink">{asset.filename}</p>
                 <p className="truncate font-mono text-micro text-ink-muted">{asset.id}</p>
                 <p className="line-clamp-2 text-caption text-ink-muted">
                   {getLocalized(asset.alt, lang) || t('admin.cms.media.altMissing')}
                 </p>
+                {(!asset.alt.hy.trim() || !asset.alt.ru.trim()) && (
+                  <p className="text-caption text-status-warning">{t('admin.cms.media.altLocaleMissing')}</p>
+                )}
                 <div className="mt-auto flex flex-wrap items-center gap-1">
                   <Button
                     type="button"

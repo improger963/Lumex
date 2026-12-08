@@ -179,7 +179,6 @@ export function HeroSlidesEditor({
               config={{ ...value, autoplayMs: 0 }}
               slides={slides}
               forceMobile={previewMobile}
-              className={previewMobile ? 'h-[520px]' : 'h-[360px] sm:h-[380px] lg:h-[400px]'}
             />
           </div>
         )}

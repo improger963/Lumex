@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
-import type { GetProductsParams } from '../services/types';
+import type { DailyOfferContent, GetProductsParams } from '../services/types';
+import { AUTO_OFFER_PARAMS } from '../lib/offerSource';
 
 export function useProducts(params: GetProductsParams = {}, enabled = true) {
   return useQuery({
@@ -27,6 +28,35 @@ export function useProductsByIds(ids: string[], activeOnly = false) {
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
+}
+
+/** Shared storefront/editor selection; unpublished products never enter the offer. */
+export function useDailyOfferProduct(offer: DailyOfferContent | null) {
+  const enabled = Boolean(offer?.enabled && offer.mode !== 'hidden');
+  const ids = useMemo(() => enabled
+    ? [offer?.mode === 'manual' ? offer.productId : undefined, offer?.fallbackProductId]
+      .filter((id): id is string => Boolean(id))
+    : [], [enabled, offer?.mode, offer?.productId, offer?.fallbackProductId]);
+  const selected = useProductsByIds(ids, true);
+  const selectedProducts = selected.isPlaceholderData ? [] : selected.data ?? [];
+  const manual = offer?.mode === 'manual'
+    ? selectedProducts.find((product) => product.id === offer.productId)
+    : undefined;
+  const fallback = selectedProducts.find((product) => product.id === offer?.fallbackProductId);
+  const waitingForSelection = ids.length > 0 && (selected.isLoading || selected.isPlaceholderData);
+  const automaticEnabled = enabled && (offer?.mode === 'auto' || (!waitingForSelection && !manual && !fallback));
+  const automatic = useProducts(AUTO_OFFER_PARAMS, automaticEnabled);
+  const automaticProduct = automaticEnabled ? automatic.data?.items[0] : undefined;
+  const product = enabled
+    ? (offer?.mode === 'manual' ? manual ?? fallback ?? automaticProduct : automaticProduct ?? fallback) ?? null
+    : null;
+  const usingFallback = Boolean(product && (offer?.mode === 'manual' ? product.id !== offer.productId : !automaticProduct));
+  return {
+    product,
+    loading: enabled && (waitingForSelection || (automaticEnabled && automatic.isLoading)),
+    // Dedicated artwork belongs to its selected product, never to its replacement.
+    displayOffer: offer && usingFallback ? { ...offer, imageMediaId: undefined, imageUrl: undefined } : offer,
+  };
 }
 
 export function useRelatedProducts(productId: string, limit = 4) {

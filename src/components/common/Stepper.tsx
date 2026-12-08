@@ -26,7 +26,7 @@ export function Stepper({
     <nav
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full border border-border-subtle bg-surface p-2 shadow-1',
+        'inline-flex w-fit max-w-full flex-wrap items-center gap-2 border-b border-border-default pb-3',
         className,
       )}
     >
@@ -41,9 +41,9 @@ export function Stepper({
               disabled={!onStepClick}
               aria-current={active ? 'step' : undefined}
               className={cn(
-                'inline-flex min-h-9 items-center gap-2 rounded-full px-3 py-2 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                'inline-flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
                 active
-                  ? 'bg-emerald-700 text-white shadow-1'
+                  ? 'bg-brand-800 text-white'
                   : done
                     ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                     : 'text-ink-muted hover:text-ink',

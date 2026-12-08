@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { cn } from "cn"
+import { cn } from "../../lib/utils"
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
@@ -12,7 +12,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-small", className)}
+        className={cn("w-full caption-bottom text-small tabular-nums", className)}
         {...props}
       />
     </div>
@@ -23,7 +23,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("sticky top-0 z-10 bg-surface-muted text-overline uppercase text-ink-muted [&_tr]:border-b [&_tr]:border-border-subtle", className)}
+      className={cn("sticky top-0 z-10 bg-surface-soft text-caption font-semibold text-ink-secondary [&_tr]:border-b [&_tr]:border-border-subtle", className)}
       {...props}
     />
   )
@@ -57,7 +57,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border-subtle transition-colors hover:bg-surface-muted/60 has-aria-expanded:bg-surface-muted/60 data-[state=selected]:bg-emerald-50",
+        "border-b border-border-subtle transition-colors duration-(--motion-instant) hover:bg-surface-soft has-aria-expanded:bg-surface-soft data-[state=selected]:bg-surface-sage",
         className
       )}
       {...props}

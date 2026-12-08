@@ -2,7 +2,7 @@
 
 import { Radio as RadioPrimitive } from "@base-ui/react/radio"
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group"
-import { cn } from "cn"
+import { cn } from "../../lib/utils"
 
 function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
   return (
@@ -24,7 +24,7 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
       )}
       {...props}
     >
-      <span className="flex size-5 items-center justify-center rounded-full border border-border-strong bg-surface transition-colors group-hover/radio-group-item:border-ink-muted group-focus-visible/radio-group-item:border-emerald-600 group-focus-visible/radio-group-item:ring-2 group-focus-visible/radio-group-item:ring-emerald-600/25 group-aria-invalid/radio-group-item:border-status-danger group-aria-invalid/radio-group-item:ring-2 group-aria-invalid/radio-group-item:ring-status-danger/25 group-data-checked/radio-group-item:border-emerald-600 group-data-checked/radio-group-item:bg-emerald-600 group-data-checked/radio-group-item:text-white">
+      <span className="flex size-5 items-center justify-center rounded-full border border-border-strong bg-surface transition-colors duration-(--motion-instant) group-hover/radio-group-item:border-ink-muted group-focus-visible/radio-group-item:border-emerald-600 group-focus-visible/radio-group-item:ring-2 group-focus-visible/radio-group-item:ring-emerald-600/25 group-aria-invalid/radio-group-item:border-status-danger group-aria-invalid/radio-group-item:ring-2 group-aria-invalid/radio-group-item:ring-status-danger/25 group-data-checked/radio-group-item:border-brand-800 group-data-checked/radio-group-item:bg-brand-800 group-data-checked/radio-group-item:text-white">
         <RadioPrimitive.Indicator
           data-slot="radio-group-indicator"
           className="flex size-5 items-center justify-center"

@@ -5,7 +5,8 @@ function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="skeleton"
-      className={cn('lumex-shimmer rounded-control bg-surface-muted', className)}
+      aria-hidden="true"
+      className={cn('lumex-shimmer rounded-small bg-surface-soft motion-reduce:animate-none', className)}
       {...props}
     />
   );

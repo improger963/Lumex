@@ -615,14 +615,14 @@ export function ProductPage() {
           </div>
 
           <div className="min-w-0">
-            {/* SaaS Buy Box */}
-            <div className="space-y-5 rounded-card border border-border-subtle bg-surface p-4 sm:p-6">
+            {/* Product information and purchase actions share one editorial column. */}
+            <div className="space-y-5 py-2 lg:pl-3 xl:pl-5">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {brand ? (
                     <Link
                       to={`/brand/${brand.slug}`}
-                      className="text-caption font-semibold uppercase text-emerald-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                      className="text-caption font-semibold text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                     >
                       {brand.name}
                     </Link>
@@ -635,7 +635,7 @@ export function ProductPage() {
                   </p>
                 </div>
 
-                <h1 className="break-words font-heading text-price-lg font-bold leading-snug text-ink md:text-section">
+                <h1 className="break-words font-heading text-h1 font-bold text-ink">
                   {productName}
                 </h1>
 
@@ -660,7 +660,7 @@ export function ProductPage() {
 
               <div
                 className={cn(
-                  'space-y-2 border-t border-border-subtle pt-4 transition-colors duration-200 motion-reduce:transition-none',
+                  'space-y-2 border-t border-border-subtle pt-4 transition-colors duration-(--motion-hover) motion-reduce:transition-none',
                   liveUpdated && 'rounded-control bg-emerald-50/60 px-3 -mx-3 ring-1 ring-emerald-500/40',
                 )}
               >
@@ -710,7 +710,7 @@ export function ProductPage() {
                           className={cn(
                             'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                             active
-                              ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
+                              ? 'border-brand-800 bg-brand-800 text-white'
                               : 'border-border-strong bg-surface text-ink hover:border-emerald-400',
                             variantOut && 'opacity-55',
                           )}
@@ -723,8 +723,8 @@ export function ProductPage() {
                 </div>
               )}
 
-              <details className="rounded-control bg-surface-muted/60">
-                <summary className="cursor-pointer px-4 py-3 text-small font-medium text-ink">
+              <details className="border-y border-border-default">
+                <summary className="cursor-pointer py-4 text-small font-medium text-ink">
                   {t('delivery.product.title')}{deliveryRangeLabel ? ` · ${deliveryRangeLabel}` : ''}
                 </summary>
                 <ProductDeliveryBlock product={product} quantity={qty} className="rounded-none border-0 bg-transparent" />
@@ -732,7 +732,7 @@ export function ProductPage() {
 
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
               {needsBackInStock ? (
-                <div className="space-y-3 rounded-card border border-border-subtle bg-surface-muted p-4">
+                <div className="space-y-3 rounded-card bg-surface-warm p-4">
                   <div className="flex items-start gap-3">
                     <Bell className="mt-1 size-4 shrink-0 text-emerald-800" />
                     <div className="space-y-1">
@@ -885,7 +885,7 @@ export function ProductPage() {
                   <Heart
                     className={cn(
                       'size-4',
-                      wishlisted && 'fill-status-danger text-status-danger',
+                      wishlisted && 'fill-brand-800 text-brand-800'
                     )}
                     aria-hidden="true"
                   />

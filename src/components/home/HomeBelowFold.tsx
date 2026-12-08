@@ -21,6 +21,14 @@ import {
   Sparkles,
   Truck,
   Wrench,
+  Drill,
+  Hammer,
+  Ruler,
+  Zap,
+  Wind,
+  Droplets,
+  Disc,
+  Scissors,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -51,8 +59,8 @@ import {
 import { useProducts, useProductsByIds } from '../../hooks/useProducts';
 import { invalidateDomain } from '../../lib/queryKeys';
 import { isExternalUrl, resolveLocalizedRichText, safeUrl } from '../../lib/richText';
-import { getCategoryStudioImage } from '../../lib/studioImages';
-import { getLocalized } from '../../lib/utils';
+import { getCategoryStudioImage, resolveStudioImageSrc } from '../../lib/studioImages';
+import { cn, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import type {
   Banner,
@@ -75,6 +83,14 @@ const BENEFIT_ICONS: Record<string, LucideIcon> = {
   PackageCheck,
   Clock,
   Award,
+};
+
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  'drills-drivers': Drill, 'hammer-drills': Hammer, 'cordless-screwdrivers': Drill,
+  'angle-grinders': Disc, 'circular-saws': Disc, jigsaws: Scissors,
+  'measuring-laser': Ruler, 'welding-equipment': Zap, generators: Zap,
+  'air-compressors': Wind, 'pressure-washers': Droplets,
+  'sanders-polishers': Disc, 'routers-planers': Wrench,
 };
 
 type RenderUnit =
@@ -146,8 +162,10 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
     : selectedRail.source === 'popular' ? '/catalog?sort=featured'
       : selectedRail.source === 'new' ? '/catalog?sort=new' : '/catalog';
 
+  if (rails.length === 1 && query.isSuccess && products.length === 0) return null;
+
   return (
-    <Section className="border-t border-border-subtle bg-surface">
+    <Section className="bg-bg-page">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
         <EditorialHeader size="compact" title={tr(selectedRail.title, t('home.featured.title'))} />
         <Link to={viewAllUrl} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50">
@@ -157,7 +175,7 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
       </div>
       {rails.length > 1 && (
         <Tabs value={selectedRail.id} onValueChange={setActiveRailId} className="mb-5 min-w-0">
-          <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1">
+          <TabsList variant="line" className="h-auto max-w-full flex-wrap justify-start gap-3">
             {rails.map((rail) => {
               const defaultLabel = rail.source === 'new' ? t('home.featured.tabNew')
                 : rail.source === 'popular' ? t('home.featured.tabPopular')
@@ -305,7 +323,7 @@ export function HomeBelowFold() {
     if (bannerList.length === 0) return null;
     return (
       <Section key={keyPrefix} className="bg-bg-page">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className={cn('grid grid-cols-1 gap-5', bannerList.length > 1 && 'md:grid-cols-2')}>
           {bannerList.map((banner) => {
             const mediaUrl = banner.imageMediaId
               ? mediaMap[banner.imageMediaId]?.url
@@ -316,34 +334,28 @@ export function HomeBelowFold() {
               <BannerLink
                 key={banner.id}
                 href={banner.link}
-                className="group relative flex min-h-40 items-center justify-between gap-4 overflow-hidden rounded-hero border border-border-subtle bg-surface p-5 shadow-1 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-600/40 hover:shadow-2 motion-reduce:transform-none motion-reduce:transition-none"
+                className="group relative isolate flex min-h-64 items-end overflow-hidden rounded-hero bg-surface-dark p-6 text-white sm:min-h-80 sm:p-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
               >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <p className="font-heading text-h4 font-bold text-ink group-hover:text-emerald-800">
+                {mediaUrl && <div aria-hidden="true" className="absolute inset-0 -z-10">
+                  <LumexImage src={mediaUrl} alt="" width={2400} height={800} sizes="(max-width: 767px) 100vw, 1280px" className="h-full w-full" imgClassName="transition-transform duration-(--motion-image) group-hover:scale-[1.03] motion-reduce:transform-none" />
+                  {(title || subtitle) && <div className="absolute inset-0 bg-gradient-to-r from-surface-dark/90 via-surface-dark/50 to-transparent" />}
+                </div>}
+                <div className="max-w-lg space-y-3">
+                  <p className="text-balance font-heading text-section font-bold text-white">
                     {title}
                   </p>
                   {subtitle && (
-                    <p className="line-clamp-2 text-small text-ink-muted">
+                    <p className="text-pretty text-body text-ink-inverse-secondary">
                       {subtitle}
                     </p>
                   )}
                   {banner.link && (
-                    <span className="inline-flex items-center gap-1.5 pt-1 text-caption font-semibold text-emerald-700">
+                    <span className="inline-flex min-h-11 items-center gap-2 border-b border-champagne-500 pt-1 text-small font-semibold text-white">
                       <span>{t('common.viewAll')}</span>
                       <ArrowRight className="size-3.5" aria-hidden="true" />
                     </span>
                   )}
                 </div>
-                {mediaUrl && (
-                  <div className="size-24 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface-muted">
-                    <LumexImage
-                      src={mediaUrl}
-                      alt={title}
-                      fit="cover"
-                      className="size-full"
-                    />
-                  </div>
-                )}
               </BannerLink>
             );
           })}
@@ -399,50 +411,52 @@ export function HomeBelowFold() {
                 ))}
               </div>
             ) : (
-              <StaggerList className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4">
+              <StaggerList className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
                 {categories.map((cat, idx) => {
                   const catName = getLocalized(cat.name, lang);
-                  const studioSrc = cat.image || getCategoryStudioImage(cat.slug);
+                  const studioSrc = resolveStudioImageSrc(cat.image ?? '') || getCategoryStudioImage(cat.slug);
+                  const CategoryIcon = CATEGORY_ICONS[cat.slug] ?? Wrench;
+                  const featured = categories.length >= 6 && idx < 2;
                   const count = categoryCounts[cat.id];
                   return (
-                    <StaggerItem key={cat.id}>
+                    <StaggerItem key={cat.id} className={cn(featured && 'lg:col-span-2')}>
                       <Link
                         to={`/catalog?category=${cat.slug}`}
-                        className="group/cat relative flex h-full flex-col overflow-hidden rounded-card bg-surface-muted shadow-1 ring-1 ring-border-subtle transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                        className="group/cat relative flex h-full flex-col overflow-hidden rounded-category bg-surface-warm shadow-1 transition-[transform,box-shadow] duration-(--motion-hover) hover:-translate-y-0.5 hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 motion-reduce:transform-none"
                       >
-                        <div className="relative aspect-[4/3] w-full overflow-hidden">
+                        <div className={cn('relative aspect-[4/3] w-full overflow-hidden', featured && 'lg:aspect-[2/1]')}>
                           {studioSrc ? (
                             <LumexImage
                               src={studioSrc}
                               alt={catName}
-                              priority={idx < 4}
-                              sizes="(max-width: 640px) 50vw, 320px"
+                              sizes={featured ? '(max-width: 767px) 50vw, 640px' : '(max-width: 767px) 50vw, 320px'}
                               width={600}
                               height={450}
                               className="h-full w-full"
-                              imgClassName="transition-transform duration-300 ease-out group-hover/cat:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover/cat:scale-100"
+                              fallbackIcon={CategoryIcon}
+                              imgClassName="transition-transform duration-(--motion-image) ease-out group-hover/cat:scale-[1.04] motion-reduce:transform-none"
                             />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center bg-surface-muted text-ink-subtle">
-                              <Wrench className="size-8" aria-hidden="true" />
+                            <div className="flex h-full w-full items-start justify-center bg-surface-warm pt-6 text-ink-muted sm:pt-10">
+                              <CategoryIcon className="size-12 sm:size-16" strokeWidth={1.25} aria-hidden="true" />
                             </div>
                           )}
-                          <div
+                          {studioSrc && <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-obsidian-900/85 via-obsidian-900/25 to-obsidian-900/0"
-                          />
-                          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 sm:p-4">
+                            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface-dark/90 via-surface-dark/15 to-transparent"
+                          />}
+                          <div className={cn('absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 sm:p-5', studioSrc ? 'text-white' : 'text-ink')}>
                             <div className="min-w-0">
-                              <h3 className="line-clamp-2 font-heading text-body leading-snug font-semibold tracking-tight break-words text-white md:text-h4 md:leading-tight">
+                              <h3 className="font-heading text-small font-semibold leading-snug sm:text-body md:text-h4">
                                 {catName}
                               </h3>
                               {typeof count === 'number' && count > 0 && (
-                                <p className="mt-1 text-micro font-medium text-white/80 tabular-nums">
+                                <p className="mt-1 text-caption font-medium opacity-85 tabular-nums">
                                   {t('home.categories.productsCount', { count })}
                                 </p>
                               )}
                             </div>
-                            <span className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/25 backdrop-blur-sm transition-[background-color,color,transform] duration-300 group-hover/cat:translate-x-0.5 group-hover/cat:bg-white group-hover/cat:text-obsidian-900 sm:inline-flex">
+                            <span className="hidden size-9 shrink-0 items-center justify-center rounded-full border border-current/30 transition-transform duration-(--motion-hover) group-hover/cat:translate-x-0.5 motion-reduce:transform-none sm:inline-flex">
                               <ArrowRight className="size-4" aria-hidden="true" />
                             </span>
                           </div>
@@ -505,9 +519,9 @@ export function HomeBelowFold() {
                       }
                     }}
                     draggable={false}
-                    className="group/brand flex min-h-16 min-w-40 shrink-0 snap-start items-center justify-center rounded-control border border-border-subtle bg-surface px-6 py-4 transition-colors duration-200 hover:border-emerald-600/40 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="group/brand flex min-h-20 min-w-40 shrink-0 snap-start items-center justify-center border-r border-border-default px-8 py-4 transition-colors duration-(--motion-hover) hover:bg-surface-warm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                   >
-                    <span className="font-heading text-body font-bold text-ink transition-colors group-hover/brand:text-emerald-800 whitespace-nowrap">
+                    <span className="whitespace-nowrap font-heading text-h3 font-bold text-ink-secondary transition-colors group-hover/brand:text-brand-800">
                       {brand.name}
                     </span>
                   </Link>
@@ -550,9 +564,9 @@ export function HomeBelowFold() {
                 const Icon = item.icon;
                 return (
                   <StaggerItem key={item.key}>
-                    <div className="flex h-full flex-col gap-4 rounded-card bg-surface-muted/60 p-5">
-                      <div className="flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800">
-                        <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                    <div className="flex h-full flex-col gap-4 border-t border-border-default py-5">
+                      <div className="text-brand-800">
+                        <Icon className="size-7" strokeWidth={1.75} aria-hidden="true" />
                       </div>
                       <div className="space-y-2">
                         <h3 className="font-heading text-h4 font-bold text-ink">
@@ -602,7 +616,7 @@ export function HomeBelowFold() {
               {preview.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-card border border-border-subtle bg-bg-page p-5 shadow-1"
+                  className="border-t border-border-default py-5"
                 >
                   <p className="flex items-start gap-2.5 font-heading text-h4 font-bold text-ink">
                     <HelpCircle className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden="true" />
@@ -640,7 +654,7 @@ export function HomeBelowFold() {
       case 'newsletter':
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-bg-page">
-            <div className="flex flex-col justify-between gap-5 rounded-hero border border-border-subtle bg-surface p-5 sm:p-8 lg:flex-row lg:items-center">
+            <div className="flex flex-col justify-between gap-5 rounded-hero bg-surface-warm p-5 sm:p-8 lg:flex-row lg:items-center">
               <div className="max-w-xl space-y-1.5">
                 <h2 className="font-heading text-h3 font-bold text-ink">
                   {tr(block.title, t('trust.newsletterTitle'))}

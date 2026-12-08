@@ -39,33 +39,14 @@ const CATEGORY_IMAGE_MAP: Record<string, string> = {
   'drills-drivers': drills800,
   'hammer-drills': hammer800,
   'angle-grinders': grinder800,
-  'cordless-screwdrivers': drills800,
   'circular-saws': saw800,
-  jigsaws: saw800,
   'measuring-laser': laser800,
   'hand-tools': handTools800,
   'wrenches-pliers': handTools800,
-  'welding-equipment': grinder800,
-  'air-compressors': hammer800,
-  'pressure-washers': grinder800,
-  'sanders-polishers': grinder800,
-  'routers-planers': saw800,
-  generators: hammer800,
 };
 
-function hashSeed(input: string): number {
-  let hash = 0;
-  for (let i = 0; i < input.length; i += 1) {
-    hash = (hash * 31 + input.charCodeAt(i)) >>> 0;
-  }
-  return hash;
-}
-
 export function getCategoryStudioImage(slug: string): string {
-  if (CATEGORY_IMAGE_MAP[slug]) {
-    return CATEGORY_IMAGE_MAP[slug];
-  }
-  return STUDIO_IMAGES_POOL[hashSeed(slug) % STUDIO_IMAGES_POOL.length];
+  return CATEGORY_IMAGE_MAP[slug] ?? '';
 }
 
 export function getStudioImageSrcSet(resolvedSrc: string): string | undefined {
@@ -73,31 +54,12 @@ export function getStudioImageSrcSet(resolvedSrc: string): string | undefined {
 }
 
 /**
- * Resolves seeded placeholder URLs (picsum.photos) to bundled studio photography
- * matching tool domain aesthetics while preserving any real uploaded/custom URLs verbatim.
+ * Rejects seeded placeholder URLs (picsum.photos) so callers show a truthful
+ * missing-image state, while preserving real uploaded/custom URLs verbatim.
  */
 export function resolveStudioImageSrc(src: string): string {
   if (!src) return '';
-  if (!src.includes('picsum.photos/seed/')) {
-    return src;
-  }
-
-  const afterSeed = src.split('picsum.photos/seed/')[1] ?? '';
-  const seedKey = afterSeed.split('/')[0] ?? afterSeed;
-
-  for (const [slug, img] of Object.entries(CATEGORY_IMAGE_MAP)) {
-    if (seedKey.includes(slug)) {
-      const indexMatch = seedKey.match(/-(\d+)$/);
-      if (indexMatch) {
-        const baseIdx = STUDIO_IMAGES_POOL.indexOf(img as (typeof STUDIO_IMAGES_POOL)[number]);
-        const offset = Number.parseInt(indexMatch[1], 10);
-        if (baseIdx >= 0 && Number.isFinite(offset) && offset > 1) {
-          return STUDIO_IMAGES_POOL[(baseIdx + offset - 1) % STUDIO_IMAGES_POOL.length];
-        }
-      }
-      return img;
-    }
-  }
-
-  return STUDIO_IMAGES_POOL[hashSeed(seedKey) % STUDIO_IMAGES_POOL.length];
+  // Seed placeholders are not SKU photography. Leave their stored values intact
+  // while showing the explicit missing-image state until real media is supplied.
+  return /(?:^|\/\/)picsum\.photos(?:\/|$)/i.test(src) ? '' : src;
 }

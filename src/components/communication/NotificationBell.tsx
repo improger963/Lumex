@@ -72,7 +72,7 @@ export function NotificationBell() {
         {totalUnread > 0 && (
           <span
             data-testid="notification-bell-badge"
-            className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums"
+            className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-brand-800 px-1 font-sans text-micro font-bold text-white tabular-nums"
           >
             {totalUnread > 99 ? '99+' : totalUnread}
           </span>
@@ -81,9 +81,9 @@ export function NotificationBell() {
 
       <DropdownMenuContent
         align="end"
-        className="flex w-[min(calc(100vw-24px),380px)] flex-col overflow-hidden p-0 duration-150"
+        className="flex w-[min(calc(100vw-24px),380px)] flex-col overflow-hidden p-0 duration-(--motion-button)"
       >
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-subtle px-4 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border-default bg-surface-soft px-4 py-4">
           <p className="font-heading text-small font-bold text-ink">
             {t('comm.bell.title')}
           </p>
@@ -115,7 +115,7 @@ export function NotificationBell() {
             </div>
           ) : notifications.length === 0 ? (
             <div className="space-y-3 px-5 py-8 text-center">
-              <span className="mx-auto flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800"><Bell className="size-6" aria-hidden="true" strokeWidth={1.75} /></span>
+              <span className="mx-auto flex size-12 items-center justify-center text-brand-800"><Bell className="size-6" aria-hidden="true" strokeWidth={1.75} /></span>
               <p className="text-small font-semibold text-ink">{t('comm.bell.empty')}</p>
               <p className="text-caption text-ink-muted">{t('customerSpace.notificationsHint')}</p>
             </div>
@@ -126,15 +126,15 @@ export function NotificationBell() {
                 data-testid={`notification-item-${item.id}`}
                 onClick={() => handleNotificationClick(item)}
                 className={cn(
-                  'flex min-h-11 w-full items-start gap-3 rounded-none px-4 py-4 text-left transition-colors duration-150 hover:bg-surface-muted data-highlighted:bg-emerald-50',
-                  !item.read && 'bg-emerald-50/45',
+                  'flex min-h-11 w-full items-start gap-3 rounded-none px-4 py-4 text-left transition-colors duration-(--motion-button) hover:bg-surface-muted data-highlighted:bg-emerald-50',
+                  !item.read && 'border-l-2 border-brand-800 bg-surface-sage'
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
                     'flex size-10 shrink-0 items-center justify-center rounded-control',
-                    item.read ? 'bg-surface-muted text-ink-muted' : 'bg-emerald-100 text-emerald-800',
+                    item.read ? 'text-ink-muted' : 'text-brand-800'
                   )}
                 >
                   <NotificationIcon type={item.type} />

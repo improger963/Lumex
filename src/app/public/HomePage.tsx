@@ -17,7 +17,7 @@ import {
   useSiteBrand,
   useSiteInfo,
 } from '../../hooks/useContent';
-import { useProducts, useProductsByIds } from '../../hooks/useProducts';
+import { useDailyOfferProduct } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import {
   buildOrganizationJsonLd,
@@ -25,7 +25,6 @@ import {
   usePageSeo,
 } from '../../lib/seo';
 import { STUDIO_HERO_IMAGE } from '../../lib/studioImages';
-import { AUTO_OFFER_PARAMS } from '../../lib/offerSource';
 import { cn } from '../../lib/utils';
 
 const HomeBelowFold = lazy(() =>
@@ -51,30 +50,11 @@ export function HomePage() {
   const { brandName } = useSiteBrand();
   const tr = useContentTranslator();
 
-  // Daily offer resolution. A manually selected product wins; when it was
-  // deleted/unpublished the card falls back to the strongest automatic
-  // discount, and when nothing qualifies the section hides entirely so the
-  // carousel can take the full width.
-  const manualIds = useMemo(
-    () => (offer?.mode === 'manual' && offer.productId ? [offer.productId] : []),
-    [offer?.mode, offer?.productId],
-  );
-  const manualQuery = useProductsByIds(manualIds, true);
-  const manualProduct = manualQuery.data?.[0] ?? null;
-  const autoQuery = useProducts(
-    AUTO_OFFER_PARAMS,
-    Boolean(offer) &&
-      (offer?.mode === 'auto' ||
-        (offer?.mode === 'manual' &&
-          manualQuery.isSuccess &&
-          !manualProduct)),
-  );
-  const autoProduct = autoQuery.data?.items[0] ?? null;
-  const offerProduct =
-    offer?.mode === 'manual' ? manualProduct ?? autoProduct : autoProduct;
-  const offerLoading =
-    Boolean(offer) &&
-    (offer?.mode === 'manual' ? manualQuery.isLoading : autoQuery.isLoading);
+  // Manual selection falls back to the administrator's replacement, then an
+  // automatic discount. Auto mode prefers a live discount before the replacement.
+  // With no eligible product, the carousel takes the full width.
+  const { product: offerProduct, loading: offerLoading, displayOffer } = useDailyOfferProduct(offer);
+  const fallbackImage = useMediaUrl(hero?.imageMediaId) || STUDIO_HERO_IMAGE;
   const showOffer = Boolean(offer) && (offerLoading || Boolean(offerProduct));
   const showCarousel = carouselConfig.enabled && slides.length > 0;
 
@@ -136,8 +116,8 @@ export function HomePage() {
   return (
     <div className="w-full bg-bg-page">
       {/* 1. Campaign carousel + daily offer */}
-      <section className="lumex-container pt-3 sm:pt-4">
-        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-5">
+      <section className="lumex-container pt-4 sm:pt-6">
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12 lg:gap-6">
           <div
             className={cn(
               'min-w-0',
@@ -148,15 +128,15 @@ export function HomePage() {
               <HeroCarousel
                 config={carouselConfig}
                 slides={slides}
-                className="h-[420px] sm:h-[430px] lg:h-[440px]"
               />
             ) : slidesLoading ? (
               <div
                 aria-hidden="true"
-                className="lumex-shimmer h-[420px] w-full rounded-hero bg-surface-muted sm:h-[430px] lg:h-[440px]"
+                className="lumex-shimmer h-[380px] w-full rounded-hero bg-surface-soft lg:h-[460px]"
               />
             ) : (
               <HeroCarouselFallback
+                imageSrc={fallbackImage}
                 eyebrow={fallbackEyebrow}
                 heading={fallbackHeadline}
                 subtext={fallbackSubtext}
@@ -168,10 +148,10 @@ export function HomePage() {
             )}
           </div>
 
-          {showOffer && offer && (
-            <div className="min-w-0 lg:col-span-3 lg:h-[440px]">
+          {showOffer && displayOffer && (
+            <div className="min-w-0 lg:col-span-3">
               <DailyOfferCard
-                offer={offer}
+                offer={displayOffer}
                 product={offerProduct}
                 loading={offerLoading}
               />

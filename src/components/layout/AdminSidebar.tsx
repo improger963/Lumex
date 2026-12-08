@@ -391,10 +391,10 @@ export function AdminSidebar({
                     aria-expanded={groupOpen}
                     aria-controls={groupId}
                     onClick={() => setClosedGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
-                    className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-overline text-ink-muted transition-colors duration-150 hover:bg-surface-muted [@media(pointer:coarse)]:min-h-11"
+                    className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-semibold text-ink-secondary transition-colors duration-(--motion-button) hover:bg-surface-muted [@media(pointer:coarse)]:min-h-11"
                   >
                     <span>{t(group.labelKey)}</span>
-                    <ChevronDown className={cn('size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none', !groupOpen && '-rotate-90')} aria-hidden="true" />
+                    <ChevronDown className={cn('size-4 shrink-0 transition-transform duration-(--motion-button) motion-reduce:transition-none', !groupOpen && '-rotate-90')} aria-hidden="true" />
                   </button>
                 )}
                 <div id={groupId} hidden={!groupOpen} className="space-y-1">
@@ -415,7 +415,7 @@ export function AdminSidebar({
                           if (isMobile) onMobileOpenChange(false);
                         }}
                         className={cn(
-                          'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                          'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                           isMobile && 'min-h-11 py-3',
                           isCompact ? 'justify-center px-2' : 'gap-3 px-3',
                           active
@@ -431,13 +431,13 @@ export function AdminSidebar({
                                 ? { duration: 0 }
                                 : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
                             }
-                            className="absolute inset-0 rounded-control bg-emerald-50 border border-emerald-100"
+                            className="absolute inset-0 rounded-control border-l-2 border-brand-800 bg-surface-sage"
                             aria-hidden="true"
                           />
                         )}
                         {active && isMobile && (
                           <span
-                            className="absolute inset-0 rounded-control bg-emerald-50 border border-emerald-100"
+                            className="absolute inset-0 rounded-control border-l-2 border-brand-800 bg-surface-sage"
                             aria-hidden="true"
                           />
                         )}
@@ -480,12 +480,12 @@ export function AdminSidebar({
           <Link
             to="/"
             title={t('admin.backToStore')}
-                        aria-label={isCompact ? t('admin.backToStore') : undefined}
+            aria-label={isCompact ? t('admin.backToStore') : undefined}
             onClick={() => {
               if (isMobile) onMobileOpenChange(false);
             }}
             className={cn(
-              'flex min-h-11 items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink',
+              'flex min-h-11 items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink',
               isMobile && 'min-h-11',
               isCompact ? 'justify-center px-2' : 'gap-3 px-3',
             )}
@@ -495,9 +495,9 @@ export function AdminSidebar({
           </Link>
 
           {user && !isCompact && (
-            <div className="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted p-3">
+            <div className="flex items-center justify-between gap-2 border-t border-border-subtle px-3 pt-3">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-heading text-caption font-bold text-emerald-800">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-small bg-brand-800 font-heading text-caption font-bold text-white">
                   {getInitials(user.name)}
                 </div>
                 <div className="min-w-0">
@@ -548,7 +548,7 @@ export function AdminSidebar({
       <aside
         data-admin-chrome
         className={cn(
-          'hidden shrink-0 flex-col border-r border-border-subtle bg-surface transition-[width] duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-dvh',
+          'hidden shrink-0 flex-col border-r border-border-subtle bg-surface transition-[width] duration-(--motion-hover) motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-dvh',
           collapsed ? 'w-[72px]' : 'w-64',
         )}
       >

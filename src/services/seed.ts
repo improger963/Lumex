@@ -339,13 +339,10 @@ function pseudoRandom(seed: number): number {
 const SEEDED_PLACEHOLDER_PREFIX = 'https://picsum.photos/seed/';
 
 /**
- * Placeholder imagery for seeded products. The render layer swaps these URLs for
- * bundled studio photography matched by category (see lib/studioImages.ts), so
- * the seed key has to be the category slug - a product slug matches nothing and
- * falls back to a random photo from the pool.
- *
- * One image per product on purpose: the studio set has a single photo per
- * category, so extra gallery slots would just repeat the same picture.
+ * Stable placeholder URLs for seeded products. The render layer recognizes
+ * these markers and shows a missing-image state until an administrator supplies
+ * SKU-specific photography. Category studio artwork is not product photography.
+ * Keep the stored marker format unchanged for existing seed compatibility.
  */
 function buildSeedProductImages(categorySlug: string): string[] {
   return [`${SEEDED_PLACEHOLDER_PREFIX}${categorySlug}/800/800`];

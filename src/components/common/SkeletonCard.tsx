@@ -45,14 +45,14 @@ export const SkeletonCard: React.FC<SkeletonCardProps> = ({
       )}
     >
       <Skeleton className="aspect-square w-full rounded-none lumex-shimmer" />
-      <div className="flex flex-1 flex-col gap-3 p-3 sm:p-4">
+      <div className="flex flex-1 flex-col gap-3 p-3 sm:p-5">
         <div className="space-y-2">
           <Skeleton className="h-4 w-1/3 lumex-shimmer" />
-          <div className="min-h-11 space-y-2">
+          <div className="min-h-[2.9em] space-y-2">
             <Skeleton className="h-4 w-full lumex-shimmer" />
             <Skeleton className="h-4 w-4/5 lumex-shimmer" />
           </div>
-          <div className="min-h-10 pt-1">
+          <div className="min-h-9 pt-0.5">
             <Skeleton className="h-4 w-3/4 lumex-shimmer" />
           </div>
         </div>

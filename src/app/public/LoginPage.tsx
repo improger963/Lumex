@@ -109,8 +109,8 @@ export function LoginPage() {
           </Link>
         </div>
 
-        <Card className="rounded-hero shadow-2">
-          <CardHeader className="space-y-2 p-5 pb-2 text-center sm:p-8 sm:pb-2">
+        <Card className="rounded-dialog border-t-2 border-t-brand-800 shadow-1">
+          <CardHeader className="space-y-3 p-5 pb-2 text-left sm:p-8 sm:pb-2">
             <h1 ref={headingRef} tabIndex={-1} className="font-heading text-section font-bold text-balance text-ink outline-none">
               {t('auth.login.title')}
             </h1>
@@ -162,7 +162,7 @@ export function LoginPage() {
                   </Label>
                   <Link
                     to="/forgot-password"
-                    className="inline-flex min-h-11 items-center text-caption font-medium text-emerald-800 underline-offset-4 transition-colors duration-150 hover:underline"
+                    className="inline-flex min-h-11 items-center text-caption font-medium text-emerald-800 underline-offset-4 transition-colors duration-(--motion-button) hover:underline"
                   >
                     {t('auth.login.forgot')}
                   </Link>
@@ -216,7 +216,7 @@ export function LoginPage() {
         </Card>
 
         {import.meta.env.DEV && (
-          <div className="rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-center">
+          <div className="border-t border-border-default px-4 py-3 text-center">
             <p className="font-mono text-caption text-emerald-800">
               {t('auth.login.demoHint')}
             </p>

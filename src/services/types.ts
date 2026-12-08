@@ -1678,6 +1678,8 @@ export type DailyOfferContent = {
   enabled: boolean;
   mode: DailyOfferMode;
   productId?: string;
+  /** Administrator-selected replacement when the primary selection is unavailable. */
+  fallbackProductId?: string;
   /** Optional dedicated promotional artwork (else the product photo). */
   imageMediaId?: string;
   imageUrl?: string;

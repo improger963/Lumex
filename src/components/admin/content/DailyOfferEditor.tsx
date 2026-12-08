@@ -15,10 +15,7 @@ import { MediaPickerField } from './MediaPickerField';
 import { ProductPickerField } from './ProductPickerField';
 import { DailyOfferCard } from '../../home/DailyOfferCard';
 import { Button } from '../../ui/button';
-import { useAdminProduct } from '../../../hooks/admin/useAdminProducts';
-import { useProduct } from '../../../hooks/useProduct';
-import { useProducts } from '../../../hooks/useProducts';
-import { AUTO_OFFER_PARAMS } from '../../../lib/offerSource';
+import { useDailyOfferProduct } from '../../../hooks/useProducts';
 import { validateWindow } from '../../../lib/armeniaTime';
 import { cn } from '../../../lib/utils';
 import type {
@@ -70,6 +67,7 @@ export function DailyOfferEditor({
 }) {
   const { t } = useTranslation();
   const [previewId, setPreviewId] = useState('base');
+  const [previewMobile, setPreviewMobile] = useState(false);
 
   const set = (patch: Partial<DailyOfferContent>) => onChange({ ...value, ...patch });
   const scheduled = value.scheduled ?? [];
@@ -89,7 +87,7 @@ export function DailyOfferEditor({
   const previewOffer: DailyOfferContent = previewEntry
     ? {
         ...value,
-        mode: previewEntry.productId ? 'manual' : value.mode,
+        mode: value.mode === 'hidden' ? 'hidden' : previewEntry.productId ? 'manual' : value.mode,
         productId: previewEntry.productId ?? value.productId,
         imageMediaId: previewEntry.imageMediaId ?? value.imageMediaId,
         imageUrl: previewEntry.imageUrl ?? value.imageUrl,
@@ -103,19 +101,7 @@ export function DailyOfferEditor({
       }
     : value;
 
-  const manualProductId =
-    previewOffer.mode === 'manual' || previewEntry
-      ? previewOffer.productId
-      : undefined;
-  const adminProduct = useAdminProduct(manualProductId ?? '');
-  const publicProduct = useProduct(adminProduct.data?.slug ?? '', true);
-  const autoQuery = useProducts(AUTO_OFFER_PARAMS, !manualProductId);
-  const previewProduct = manualProductId
-    ? publicProduct.data ?? null
-    : autoQuery.data?.items[0] ?? null;
-  const previewLoading = manualProductId
-    ? publicProduct.isLoading
-    : autoQuery.isLoading;
+  const { product: previewProduct, loading: previewLoading, displayOffer } = useDailyOfferProduct(previewOffer);
   const baseWindowError = validateWindow(value.startsAt, value.endsAt);
 
   return (
@@ -147,6 +133,13 @@ export function DailyOfferEditor({
             hint={t('admin.cms.offer.productHint')}
           />
         )}
+        {value.mode !== 'hidden' && <ProductPickerField
+          id="offer-fallback-product"
+          label={t('admin.cms.offer.fallbackProduct')}
+          value={value.fallbackProductId}
+          onChange={(fallbackProductId) => set({ fallbackProductId })}
+          hint={t('admin.cms.offer.fallbackHint')}
+        />}
       </Section>
 
       <Section title={t('admin.cms.offer.copy')} description={t('admin.cms.offer.copyHint')}>
@@ -361,7 +354,11 @@ export function DailyOfferEditor({
       </Section>
 
       <Section title={t('admin.cms.offer.preview')} description={t('admin.cms.offer.previewHint')}>
-        <div className="max-w-md space-y-2">
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant={previewMobile ? 'outline' : 'default'} aria-pressed={!previewMobile} onClick={() => setPreviewMobile(false)}>{t('admin.cms.hero.previewDesktop')}</Button>
+            <Button type="button" variant={previewMobile ? 'default' : 'outline'} aria-pressed={previewMobile} onClick={() => setPreviewMobile(true)}>{t('admin.cms.hero.previewMobile')}</Button>
+          </div>
           <SelectField
             id="offer-preview-target"
             label={t('admin.cms.offer.previewTarget')}
@@ -375,15 +372,15 @@ export function DailyOfferEditor({
             ]}
             onChange={setPreviewId}
           />
-          {previewOffer.mode === 'hidden' ? (
+          {!previewOffer.enabled || previewOffer.mode === 'hidden' ? (
             <p className="flex items-center gap-2 rounded-control border border-dashed border-border-strong p-4 text-small text-ink-muted">
               <Eye className="size-4 shrink-0" aria-hidden="true" />
               {t('admin.cms.offer.previewHidden')}
             </p>
           ) : (
-            <div className={cn('w-full')}>
+            <div className={cn('w-full rounded-hero bg-surface-warm p-3', previewMobile ? 'max-w-[390px]' : 'max-w-[344px]')}>
               <DailyOfferCard
-                offer={previewOffer}
+                offer={displayOffer ?? previewOffer}
                 product={previewProduct}
                 loading={previewLoading}
               />

@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ImageOff, type LucideIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { getStudioImageSrcSet, resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
 
@@ -12,6 +14,7 @@ type LumexImageProps = {
   sizes?: string;
   width?: number;
   height?: number;
+  fallbackIcon?: LucideIcon;
 };
 
 export function LumexImage({
@@ -24,7 +27,9 @@ export function LumexImage({
   sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px',
   width = 800,
   height = 800,
+  fallbackIcon: FallbackIcon = ImageOff,
 }: LumexImageProps) {
+  const { t } = useTranslation();
   const resolvedSrc = resolveStudioImageSrc(src);
   const srcSet = getStudioImageSrcSet(resolvedSrc);
   const [loaded, setLoaded] = useState(false);
@@ -60,25 +65,9 @@ export function LumexImage({
           aria-label={alt}
           className="lumex-fallback-surface relative flex h-full w-full flex-col items-center justify-center gap-3 overflow-hidden p-5 text-center"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-3 rounded-card border border-border-subtle"
-          />
-          <svg
-            viewBox="0 0 48 48"
-            fill="none"
-            aria-hidden="true"
-            className="relative z-10 size-9 text-ink-muted"
-          >
-            <circle cx="24" cy="24" r="18" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
-            <path
-              d="M24 10L26.7 21.3L38 24L26.7 26.7L24 38L21.3 26.7L10 24L21.3 21.3L24 10Z"
-              className="text-emerald-600"
-              fill="currentColor"
-            />
-          </svg>
-          <span className="relative z-10 line-clamp-2 max-w-[18ch] font-heading text-small font-semibold tracking-tight text-ink">
-            {alt}
+          <FallbackIcon aria-hidden="true" className="size-9 shrink-0 text-ink-muted" strokeWidth={1.25} />
+          <span className="line-clamp-2 max-w-[20ch] text-caption text-ink-muted">
+            {t('common.imageMissing')}
           </span>
         </div>
       ) : (
@@ -97,7 +86,7 @@ export function LumexImage({
           onLoad={() => setLoaded(true)}
           onError={() => setErrored(true)}
           className={cn(
-            'h-full w-full transition-opacity duration-300 motion-reduce:transition-none',
+            'h-full w-full transition-opacity duration-(--motion-image) motion-reduce:transition-none',
             fit === 'contain' ? 'object-contain p-3 sm:p-4' : 'object-cover',
             // Above-the-fold/LCP images paint the moment the decoder hands them
             // over instead of waiting for a state change; the shimmer behind them

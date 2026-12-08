@@ -11,9 +11,10 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <textarea
         ref={ref}
+        data-slot="textarea"
         aria-invalid={error || undefined}
         className={cn(
-          'flex min-h-[104px] w-full rounded-control border border-border-strong bg-surface px-4 py-3 text-base text-ink shadow-1 transition-colors placeholder:text-ink-subtle hover:border-ink-muted focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25 disabled:cursor-not-allowed disabled:opacity-50 md:text-small',
+          'flex min-h-[104px] w-full rounded-control border border-border-default bg-surface px-4 py-3 text-base text-ink transition-[border-color,box-shadow] duration-(--motion-button) placeholder:text-ink-muted hover:border-ink-muted focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25 disabled:cursor-not-allowed disabled:bg-surface-soft disabled:opacity-50',
           error && 'border-status-danger focus-visible:border-status-danger focus-visible:ring-status-danger/25',
           className,
         )}

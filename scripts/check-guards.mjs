@@ -24,6 +24,9 @@ const BRANDING_ALLOWLIST = [path.join('services', 'seed.ts')];
 
 const ALLOWED_ROUNDED = new Set([
   'rounded-checkbox',
+  'rounded-small',
+  'rounded-category',
+  'rounded-dialog',
   'rounded-control',
   'rounded-card',
   'rounded-hero',
@@ -45,9 +48,12 @@ const ALLOWED_ROUNDED = new Set([
 ]);
 
 const ALLOWED_SHADOW = new Set([
+  'shadow-0',
   'shadow-1',
   'shadow-2',
   'shadow-3',
+  'shadow-4',
+  'shadow-5',
   'shadow-none',
   'shadow-edge',
   'shadow-soft',
@@ -292,7 +298,7 @@ function scan() {
               if (!ALLOWED_ROUNDED.has(tok)) {
                 violations.push({
                   rule: 'stray-rounded',
-                  message: `Stray radius "${tok}" — use rounded-control/card/hero/full/none.`,
+                  message: `Stray radius "${tok}" — use registered v6 checkbox/small/control/card/category/dialog/hero/full/none tokens.`,
                   file: rel,
                   line: i + 1,
                   text: trimmed.slice(0, 120),
@@ -306,7 +312,7 @@ function scan() {
               ) {
                 violations.push({
                   rule: 'stray-shadow',
-                  message: `Stray shadow "${tok}" — use shadow-1, shadow-2, shadow-3, or shadow-none.`,
+                  message: `Stray shadow "${tok}" — use the registered shadow-0 through shadow-5 depth scale or shadow-none.`,
                   file: rel,
                   line: i + 1,
                   text: trimmed.slice(0, 120),

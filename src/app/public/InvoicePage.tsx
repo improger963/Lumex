@@ -148,10 +148,10 @@ export function InvoicePage() {
         </Button>
       </div>
 
-      <article className="min-w-0 space-y-6 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
+      <article className="min-w-0 space-y-6 rounded-small border border-border-default border-t-2 border-t-brand-800 bg-surface p-4 shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <header className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-start print:break-inside-avoid print:flex-row">
           <div className="space-y-1">
-            <p className="font-heading text-price-lg font-extrabold tracking-tight text-ink">
+            <p className="font-heading text-h2 font-extrabold text-brand-900 print:text-ink">
               {brandName}
             </p>
             <p className="text-small text-ink-muted">
@@ -177,7 +177,7 @@ export function InvoicePage() {
             )}
           </div>
           <div className="min-w-0 space-y-1 sm:text-right print:text-right">
-            <h1 className="text-overline font-bold text-ink uppercase">
+            <h1 className="font-heading text-h4 font-bold text-ink">
               {t('checkoutExtra.invoiceTitle')}
             </h1>
             <p className="break-all font-mono text-h4 font-semibold text-ink tabular-nums">
@@ -191,7 +191,7 @@ export function InvoicePage() {
 
         <div className="grid grid-cols-1 gap-6 border-b border-border-subtle pb-6 sm:grid-cols-2 print:break-inside-avoid print:grid-cols-2">
           <div className="space-y-1 text-small">
-            <p className="font-heading text-overline text-ink-muted uppercase">
+            <p className="font-heading text-caption font-semibold text-ink-secondary">
               {t('checkout.shipping')}
             </p>
             <p className="font-semibold text-ink">{order.customer.name}</p>
@@ -228,7 +228,7 @@ export function InvoicePage() {
           </div>
 
           <div className="space-y-2 text-small sm:text-right print:text-right">
-            <p className="font-heading text-overline text-ink-muted uppercase">
+            <p className="font-heading text-caption font-semibold text-ink-secondary">
               {t('checkout.paymentMethodLabel')}
             </p>
             <p className="font-semibold text-ink">
@@ -253,10 +253,10 @@ export function InvoicePage() {
         </div>
 
         <div tabIndex={0} role="region" aria-label={t('purchase.summaryTitle')} className="max-w-full overflow-x-auto overscroll-x-contain print:overflow-visible">
-          <table className="w-full min-w-[460px] border-collapse text-left text-small print:min-w-0">
+          <table className="w-full min-w-[460px] border-collapse text-left text-small tabular-nums print:min-w-0">
             <caption className="sr-only">{t('purchase.summaryTitle')} · {order.id}</caption>
             <thead className="bg-surface-muted print:table-header-group">
-              <tr className="border-b border-border-subtle text-caption font-semibold text-ink-muted uppercase">
+              <tr className="border-b border-border-default text-caption font-semibold text-ink-secondary">
                 <th scope="col" className="py-3 pr-4 pl-2">{t('admin.orders.columns.items')}</th>
                 <th scope="col" className="px-3 py-3 text-right">{t('product.qty')}</th>
                 <th scope="col" className="px-3 py-3 text-right">

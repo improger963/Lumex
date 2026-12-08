@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { LumexImage } from '../common/LumexImage';
 import { useContentTranslator, useMediaMap } from '../../hooks/useContent';
-import { useLumexReducedMotion } from '../../lib/motion';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import type {
   HeroSlide,
@@ -22,7 +22,7 @@ import type {
  * competing with photographs the visitor may never see.
  */
 
-const FADE_DURATION_MS = 600; // art direction: 500–700ms crossfade
+const FADE_DURATION_MS = MOTION_DURATION.hero * 1000;
 
 const FOCAL_CLASS: Record<HeroSlideFocal, string> = {
   center: 'object-center',
@@ -127,6 +127,7 @@ export function HeroCarousel({
   const isDesktop = desktopViewport && !forceMobile;
 
   const [index, setIndex] = useState(0);
+  const [visited, setVisited] = useState<Set<string>>(() => new Set());
   const [userPaused, setUserPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -177,9 +178,12 @@ export function HeroCarousel({
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
         goTo(index - 1);
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        goTo(event.key === 'Home' ? 0 : count - 1);
       }
     },
-    [goTo, hasMultiple, index],
+    [goTo, hasMultiple, index, count],
   );
 
   const onTouchStart = (event: React.TouchEvent<HTMLElement>) => {
@@ -197,7 +201,14 @@ export function HeroCarousel({
     goTo(delta < 0 ? index + 1 : index - 1);
   };
 
-  const activeSlide = slides[index];
+  const activeSlide = slides[index] ?? slides[0];
+  useEffect(() => {
+    if (!activeSlide) return;
+    setVisited((previous) => {
+      if (previous.has(activeSlide.id)) return previous;
+      return new Set([...previous, activeSlide.id]);
+    });
+  }, [activeSlide?.id]);
   const activeTheme = activeSlide?.textTheme === 'dark' ? 'dark' : 'light';
   const slideMode = config.transition === 'slide';
 
@@ -219,13 +230,13 @@ export function HeroCarousel({
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       className={cn(
-        'relative isolate h-[420px] w-full min-w-0 overflow-hidden rounded-hero bg-obsidian-900 shadow-2 sm:h-[430px] lg:h-[440px]',
+        'relative isolate grid h-full w-full min-w-0 overflow-hidden rounded-hero bg-surface-dark shadow-2',
         className,
       )}
     >
-      <div className="relative h-full w-full">
+      <div className="relative grid min-w-0">
         {slides.map((slide, slideIndex) => {
-          const active = slideIndex === index;
+          const active = slide.id === activeSlide?.id;
           const heading = tr(slide.heading);
           const description = tr(slide.description);
           const label = tr(slide.label);
@@ -233,7 +244,8 @@ export function HeroCarousel({
           const secondaryLabel = tr(slide.secondaryCta?.label);
           const imageSrc = slideImage(slide, !isDesktop, mediaMap);
           const theme = slide.textTheme === 'dark' ? 'dark' : 'light';
-          const scrimAlpha = Math.min(0.92, Math.max(0, slide.overlayIntensity) / 100);
+          const hasCopy = Boolean(heading || description || label || primaryLabel || secondaryLabel);
+          const scrimAlpha = Math.min(1, Math.max(0, slide.overlayIntensity) / 100);
           const scrimTone =
             theme === 'dark'
               ? 'from-white via-white/70 to-transparent'
@@ -254,7 +266,7 @@ export function HeroCarousel({
               })}
               aria-hidden={!active}
               className={cn(
-                'absolute inset-0',
+                'relative col-start-1 row-start-1 min-w-0',
                 active ? 'z-10' : 'z-0',
                 active ? 'pointer-events-auto' : 'pointer-events-none',
                 reducedMotion
@@ -262,13 +274,14 @@ export function HeroCarousel({
                   : slideMode
                     ? 'transition-transform ease-out will-change-transform'
                     : 'transition-opacity ease-out',
-                !slideMode && (active ? 'opacity-100' : 'opacity-0'),
+                (!slideMode || reducedMotion) && (active ? 'opacity-100' : 'opacity-0'),
               )}
               style={
                 reducedMotion
                   ? undefined
                   : {
                       transitionDuration: `${FADE_DURATION_MS}ms`,
+                      transitionTimingFunction: `cubic-bezier(${LUMEX_EASE.join(',')})`,
                       ...(slideMode
                         ? { transform: `translateX(${(slideIndex - index) * 100}%)` }
                         : {}),
@@ -276,57 +289,54 @@ export function HeroCarousel({
               }
             >
               <div aria-hidden="true" className="absolute inset-0">
-                <LumexImage
+                {(active || visited.has(slide.id)) && <LumexImage
                   src={imageSrc}
                   alt=""
                   width={2400}
                   height={1100}
                   priority={slideIndex === 0}
-                  sizes="(max-width: 767px) 100vw, (max-width: 1360px) 75vw, 1020px"
+                  sizes="(max-width: 1023px) 100vw, 1080px"
                   className="h-full w-full"
                   imgClassName={cn(
                     'h-full w-full object-cover',
                     FOCAL_CLASS[slide.focal] ?? FOCAL_CLASS.center,
                     !reducedMotion &&
                       active &&
-                      'scale-[1.01] transition-transform duration-[1200ms] ease-out',
+                      'scale-[1.01] transition-transform duration-(--motion-hero) ease-out',
                   )}
-                />
-                <div
+                />}
+                {hasCopy && <div
                   aria-hidden="true"
                   className={cn(
-                    'pointer-events-none absolute inset-0 bg-gradient-to-t',
-                    scrimTone,
+                    'pointer-events-none absolute inset-0',
+                    !isDesktop ? 'bg-gradient-to-t' : slide.align === 'right' ? 'bg-gradient-to-l' : 'bg-gradient-to-r',
+                    isDesktop ? sideScrimTone : scrimTone,
+                    slide.align === 'center' && isDesktop && 'bg-gradient-to-t',
                   )}
                   style={{ opacity: scrimAlpha }}
-                />
-                <div
-                  aria-hidden="true"
-                  className={cn(
-                    'pointer-events-none absolute inset-0 hidden bg-gradient-to-r sm:block',
-                    sideScrimTone,
-                  )}
-                  style={{ opacity: Math.min(0.94, scrimAlpha + 0.16) }}
-                />
+                />}
               </div>
 
               <div
                 className={cn(
-                  'relative z-10 flex h-full flex-col justify-end gap-4 p-5 sm:justify-center sm:p-8 lg:p-10',
+                  'relative z-10 flex h-full flex-col gap-4',
+                  isDesktop ? 'min-h-[460px] justify-center p-8 lg:p-10' : 'min-h-[380px] justify-end p-5',
+                  hasMultiple && (isDesktop ? 'pb-24 lg:pb-24' : 'pb-24'),
                   ALIGN_CLASS[slide.align] ?? ALIGN_CLASS.left,
                 )}
               >
                 <div
                   className={cn(
-                    'flex w-full max-w-xl flex-col gap-3 sm:max-w-[34rem]',
+                    'flex w-full flex-col gap-4',
+                    isDesktop ? 'max-w-[54%] min-w-[min(22rem,100%)]' : 'max-w-lg',
                     ALIGN_CLASS[slide.align] ?? ALIGN_CLASS.left,
                   )}
                 >
                   {label && (
                     <p
                       className={cn(
-                        'text-overline uppercase',
-                        theme === 'dark' ? 'text-emerald-800' : 'text-emerald-200',
+                        'text-caption font-semibold',
+                        theme === 'dark' ? 'text-brand-800' : 'text-champagne-300',
                       )}
                     >
                       {label}
@@ -335,7 +345,7 @@ export function HeroCarousel({
                   {heading && (
                     <h2
                       className={cn(
-                        'text-balance font-heading text-h2 sm:text-hero',
+                        'text-balance font-heading text-hero',
                         theme === 'dark' ? 'text-ink' : 'text-white',
                       )}
                     >
@@ -353,12 +363,12 @@ export function HeroCarousel({
                     </p>
                   )}
                   {(slide.primaryCta?.url || slide.secondaryCta?.url) && (
-                    <div className="mt-1 flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div className={cn('mt-2 flex w-full flex-wrap gap-3', isDesktop ? 'items-center' : 'flex-col')}>
                       {slide.primaryCta?.url && (
                         <SlideCta
                           to={slide.primaryCta.url}
                           tabIndex={active ? undefined : -1}
-                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-emerald-700 px-5 py-2.5 text-center text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-150 hover:bg-emerald-800 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900 motion-reduce:transform-none"
+                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-800 px-5 py-2.5 text-center text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-brand-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900 motion-reduce:transform-none"
                         >
                           <span className="min-w-0 break-words">{primaryLabel}</span>
                           <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -369,10 +379,10 @@ export function HeroCarousel({
                           to={slide.secondaryCta.url}
                           tabIndex={active ? undefined : -1}
                           className={cn(
-                            'inline-flex min-h-11 items-center justify-center rounded-control px-5 py-2.5 text-center text-small font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                            'inline-flex min-h-11 items-center justify-center rounded-control px-5 py-2.5 text-center text-small font-semibold transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
                             theme === 'dark'
                               ? 'border border-ink/25 text-ink hover:border-ink/45 hover:bg-white/40'
-                              : 'border border-white/45 bg-white/5 text-white backdrop-blur-sm hover:border-white/80 hover:bg-white/15',
+                              : 'border border-white/45 bg-white/5 text-white hover:border-white/80 hover:bg-white/15',
                           )}
                         >
                           <span className="min-w-0 break-words">{secondaryLabel}</span>
@@ -390,7 +400,7 @@ export function HeroCarousel({
       {hasMultiple && (
         <>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 p-4 sm:p-5">
-            <div className="pointer-events-auto flex items-center gap-1.5">
+            <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
               {slides.map((slide, slideIndex) => {
                 const active = slideIndex === index;
                 return (
@@ -401,14 +411,17 @@ export function HeroCarousel({
                     aria-label={t('home.carousel.goToSlide', { index: slideIndex + 1 })}
                     aria-current={active ? 'true' : undefined}
                     className={cn(
-                      'h-1.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900 motion-reduce:transition-none',
-                      active
-                        ? 'w-8 bg-white'
-                        : activeTheme === 'dark'
-                          ? 'w-3 bg-ink/30 hover:bg-ink/50'
-                          : 'w-3 bg-white/45 hover:bg-white/70',
+                      'relative h-11 w-11 shrink-0 rounded-small px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                      activeTheme === 'dark' ? 'text-ink' : 'text-white',
                     )}
                   >
+                    <span aria-hidden="true" className="relative block h-0.5 overflow-hidden rounded-full bg-current/30">
+                      {active && <span
+                        key={`${slide.id}-${running}`}
+                        className={cn('absolute inset-0 origin-left bg-current', running && 'animate-[lumex-campaign-progress_linear_forwards]')}
+                        style={{ animationDuration: `${autoplayMs}ms` }}
+                      />}
+                    </span>
                     <span className="sr-only">{tr(slide.heading)}</span>
                   </button>
                 );
@@ -424,7 +437,7 @@ export function HeroCarousel({
                     userPaused ? t('home.carousel.resume') : t('home.carousel.pause')
                   }
                   title={userPaused ? t('home.carousel.resume') : t('home.carousel.pause')}
-                  className="inline-flex size-9 items-center justify-center rounded-full border border-white/35 bg-obsidian-900/35 text-white backdrop-blur-sm transition-colors duration-150 hover:bg-obsidian-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-colors duration-(--motion-button) hover:bg-surface-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {userPaused ? (
                     <Play className="size-4" aria-hidden="true" />
@@ -438,7 +451,7 @@ export function HeroCarousel({
                 onClick={() => goTo(index - 1)}
                 aria-label={t('home.carousel.previous')}
                 title={t('home.carousel.previous')}
-                className="inline-flex size-9 items-center justify-center rounded-full border border-white/35 bg-obsidian-900/35 text-white backdrop-blur-sm transition-colors duration-150 hover:bg-obsidian-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-colors duration-(--motion-button) hover:bg-surface-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </button>
@@ -447,7 +460,7 @@ export function HeroCarousel({
                 onClick={() => goTo(index + 1)}
                 aria-label={t('home.carousel.next')}
                 title={t('home.carousel.next')}
-                className="inline-flex size-9 items-center justify-center rounded-full border border-white/35 bg-obsidian-900/35 text-white backdrop-blur-sm transition-colors duration-150 hover:bg-obsidian-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-colors duration-(--motion-button) hover:bg-surface-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </button>
@@ -468,7 +481,9 @@ export function HeroCarouselFallback({
   primaryUrl,
   secondaryLabel,
   secondaryUrl,
+  imageSrc,
 }: {
+  imageSrc: string;
   eyebrow?: string;
   heading: string;
   subtext?: string;
@@ -478,17 +493,17 @@ export function HeroCarouselFallback({
   secondaryUrl?: string;
 }) {
   return (
-    <section className="relative isolate flex h-[420px] w-full min-w-0 overflow-hidden rounded-hero bg-obsidian-900 text-white shadow-2 sm:h-[430px] lg:h-[440px]">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-lumex-dark-cta"
-      />
-      <div className="relative z-10 flex h-full flex-col justify-end gap-4 p-5 sm:justify-center sm:p-8 lg:p-10">
-        <div className="flex max-w-[34rem] flex-col gap-3">
+    <section className="relative isolate flex h-full min-h-[380px] w-full min-w-0 overflow-hidden rounded-hero bg-surface-dark text-white shadow-2 lg:min-h-[460px]">
+      <div aria-hidden="true" className="absolute inset-0">
+        <LumexImage src={imageSrc} alt="" priority width={2400} height={1100} sizes="(max-width: 1023px) 100vw, 1080px" className="h-full w-full" imgClassName="object-right" />
+        <div className="absolute inset-0 bg-gradient-to-r from-surface-dark/95 via-surface-dark/60 to-transparent" />
+      </div>
+      <div className="relative z-10 flex w-full flex-col justify-center gap-4 p-5 sm:p-8 lg:p-10">
+        <div className="flex max-w-xl flex-col gap-4 lg:max-w-[54%]">
           {eyebrow && (
-            <p className="text-overline uppercase text-emerald-200">{eyebrow}</p>
+            <p className="text-caption font-semibold text-champagne-300">{eyebrow}</p>
           )}
-          <h2 className="text-balance font-heading text-h2 sm:text-hero">{heading}</h2>
+          <h2 className="text-balance font-heading text-hero">{heading}</h2>
           {subtext && (
             <p className="max-w-[46ch] text-pretty text-small leading-relaxed text-white/85 sm:text-body">
               {subtext}
@@ -497,7 +512,7 @@ export function HeroCarouselFallback({
           <div className="mt-1 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             <SlideCta
               to={primaryUrl}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-emerald-700 px-5 py-2.5 text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-150 hover:bg-emerald-800 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-800 px-5 py-2.5 text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-brand-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900"
             >
               <span className="min-w-0 break-words">{primaryLabel}</span>
               <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -505,7 +520,7 @@ export function HeroCarouselFallback({
             {secondaryUrl && secondaryLabel && (
               <SlideCta
                 to={secondaryUrl}
-                className="inline-flex min-h-11 items-center justify-center rounded-control border border-white/45 bg-white/5 px-5 py-2.5 text-small font-semibold text-white backdrop-blur-sm transition-colors duration-150 hover:border-white/80 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-11 items-center justify-center rounded-control border border-white/45 bg-white/5 px-5 py-2.5 text-small font-semibold text-white transition-colors duration-(--motion-button) hover:border-white/80 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <span className="min-w-0 break-words">{secondaryLabel}</span>
               </SlideCta>

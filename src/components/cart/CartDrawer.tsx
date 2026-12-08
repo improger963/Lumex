@@ -92,13 +92,13 @@ const CartRow = memo(function CartRow({
   return (
     <div className="space-y-3 border-b border-border-subtle pb-4 last:border-0">
       <div className="flex items-start gap-3">
-        <div className="size-16 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
+        <div className="size-20 shrink-0 overflow-hidden rounded-control bg-surface-warm p-1">
           <LumexImage
             src={product.images[0] || ''}
             alt={name}
             fit="contain"
-            sizes="64px"
-            className="size-full"
+            sizes="80px"
+            className="size-full bg-surface-warm"
           />
         </div>
 
@@ -107,7 +107,7 @@ const CartRow = memo(function CartRow({
             to={`/product/${product.slug}`}
             onClick={() => setCartOpen(false)}
             title={name}
-            className="line-clamp-2 break-words text-small font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
+            className="line-clamp-2 font-heading text-product text-ink underline-offset-4 hover:underline hover:decoration-brand-800"
           >
             {name}
           </Link>
@@ -132,7 +132,7 @@ const CartRow = memo(function CartRow({
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="text-small font-bold text-ink">
+            <span className="text-price font-bold text-ink">
               <Money amount={lineTotal} />
             </span>
 
@@ -315,12 +315,12 @@ export function CartDrawer() {
 
   return (
     <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-      <SheetContent side="right" showCloseButton={false} className="flex flex-col gap-0 overflow-hidden p-0 duration-200 motion-reduce:transition-none data-[side=right]:w-full data-[side=right]:rounded-none data-[side=right]:sm:max-w-[440px] data-[side=right]:sm:rounded-l-hero [&_button]:min-h-11">
+      <SheetContent side="right" showCloseButton={false} className="flex flex-col gap-0 overflow-hidden p-0 duration-(--motion-drawer) motion-reduce:transition-none data-[side=right]:w-full data-[side=right]:rounded-none data-[side=right]:sm:max-w-[440px] data-[side=right]:sm:rounded-l-hero [&_button]:min-h-11">
         <SheetHeader className="flex shrink-0 flex-row items-center justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-5">
           <SheetTitle className="flex items-center gap-2 font-heading text-h4 text-ink">
             <ShoppingCart className="size-5 shrink-0 text-emerald-800" aria-hidden="true" />
             <span>{t('cart.title')}</span>
-            <span aria-live="polite" className="rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold text-white tabular-nums">
+            <span aria-live="polite" className="rounded-small bg-brand-800 px-2 py-1 text-micro font-bold text-white tabular-nums">
               {items.reduce((count, item) => count + item.qty, 0)}
             </span>
           </SheetTitle>
@@ -337,7 +337,7 @@ export function CartDrawer() {
         </SheetHeader>
 
         {items.length > 0 && freeShipping.threshold > 0 && (
-          <div className="shrink-0 space-y-2 border-b border-border-subtle bg-surface-muted/70 px-4 py-3 sm:px-5">
+          <div className="shrink-0 space-y-2 border-b border-border-subtle bg-surface-warm px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2 text-caption font-medium text-ink">
               <Truck className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
               <span>
@@ -350,7 +350,7 @@ export function CartDrawer() {
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-border-subtle">
               <div
-                className="h-full rounded-full bg-emerald-600 transition-[width] duration-200 motion-reduce:transition-none"
+                className="h-full rounded-full bg-emerald-600 transition-[width] duration-(--motion-hover) motion-reduce:transition-none"
                 style={{ width: `${freeShipping.percent}%` }}
               />
             </div>

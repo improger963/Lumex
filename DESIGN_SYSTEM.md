@@ -1,157 +1,245 @@
-# LUMEX Design System v5.0 (Modern SaaS Sage Emerald)
+# LUMEX Design System v6.0 — Premium Industrial Luxury
 
-## 1. Design Philosophy
-Modern SaaS clarity (Linear / Stripe / Vercel / Notion) applied to a clean, airy e-commerce storefront and operations console:
-- **Light, Airy Canvas**: Soft stone canvas (`#F7F8F6`), crisp pure-white elevated surfaces (`#FFFFFF`), muted sage-stone fills (`#F1F4F1`), and hairline borders (`#E4E9E5` / `#CBD4CE`).
-- **Dark Accent Restraint**: `obsidian-900` (`#0E1512`) is reserved for the Footer, ONE dark CTA band on Home, and the photographic campaign surfaces added in §7 (hero slide scrims, discount pills). Navigation, product cards, category tile copy and the admin sidebar stay clean and light.
-- **Sage Emerald Identity**: `emerald-600` (`#1F9D6B`) primary brand fill, `emerald-700`/`emerald-800` (`#126946`, intentionally identical) hover, CTA and high-contrast text links, `emerald-50` (`#E8F6EF`) and `emerald-100` (`#CFEDDF`) soft tints.
-- **Unified Rounding**: `6px` (`rounded-checkbox` — compact checkboxes), `12px` (`rounded-control` — inputs, buttons, switches), `20px` (`rounded-card` — product/KPI/section cards), `28px` (`rounded-hero` — hero band, CTA band, modals/drawers, footer top), `9999px` (`rounded-full` — pills, chips, badges, avatars).
-- **3-Level Diffused Shadows**: `shadow-1` (`0 1px 2px rgba(14,21,18,.05)`), `shadow-2` (`0 6px 20px -6px rgba(14,21,18,.10)`), `shadow-3` (`0 24px 48px -16px rgba(14,21,18,.18)`).
+## Status and scope
+This document supersedes the v5 visual contracts. Source implementation covers the shared foundation, storefront, customer purchase surfaces, administration and CMS editors. Overall delivery remains **PARTIAL**: SKU-specific photography and representative rendered verification are outstanding. Historical workstream passes in `PROGRESS.md` and `FINAL_QA_LEDGER.md` are not evidence for this new visual tree.
 
----
+## 1. Art direction
+- Deep emerald identity, warm neutral backgrounds, restrained champagne details and graphite campaign/footer surfaces.
+- Product-first photography, editorial hierarchy, architectural geometry and controlled negative space.
+- Flat content sections and separators replace unnecessary nested cards and decorative icon containers. Operational tables remain light and efficient.
+- Champagne is an accent for premium labels and thin rules, not body text on white or the primary purchase button.
+- Never fabricate product photography, pricing, discounts, inventory, delivery promises or campaign content.
 
-## 2. Color Tokens (WCAG AA Verified)
-| Token Name | CSS Variable | Hex Value | Role / Contrast |
-| :--- | :--- | :--- | :--- |
-| `bg-page` | `--bg-page` | `#F7F8F6` | Page background canvas |
-| `surface` | `--surface` | `#FFFFFF` | Cards, panels, sticky header, admin sidebar |
-| `surface-muted` | `--surface-muted` | `#F1F4F1` | Subtle wells, image mats, table headers, announcement strip |
-| `border` | `--border` | `#E4E9E5` | Default 1px card/panel/row borders |
-| `border-strong` | `--border-strong` | `#CBD4CE` | Input borders & interactive hover borders |
-| `emerald-600` | `--emerald-600` | `#1F9D6B` | Primary brand fill & accent |
-| `emerald-700` | `--emerald-700` | `#126946` | Primary hover fill (intentionally mirrors `emerald-800`; AA-verified green text on white, `6.7:1`) |
-| `emerald-800` | `--emerald-800` | `#126946` | AA-verified text inside `emerald-50` / `emerald-100` pills (`6.1:1`) |
-| `emerald-900` | `--emerald-900` | `#0C4F35` | Deep green text on `emerald-50` / `emerald-100` tints |
-| `emerald-500` | `--emerald-500` | `#2BB87E` | Soft gradient stop, radial glow & focus ring |
-| `emerald-400` | `--emerald-400` | `#4DBF8C` | Gradient mid-stop (dark bands only) |
-| `emerald-300` | `--emerald-300` | `#7ED0A7` | Decorative stroke on dark surfaces only |
-| `emerald-200` | `--emerald-200` | `#A9DFC4` | Tinted borders around `emerald-50` surfaces |
-| `emerald-100` | `--emerald-100` | `#CFEDDF` | Active pill highlight & soft progress track |
-| `emerald-50` | `--emerald-50` | `#E8F6EF` | Subtle mint wash for icon circles & active sidebar pill |
-| `ink` | `--ink` | `#0E1512` | Primary copy & headings (`18.5:1` on surface) |
-| `ink-muted` | `--ink-muted` | `#4A5651` | Secondary copy, metadata & labels (`7.6:1` on surface) |
-| `ink-subtle` | `--ink-subtle` | `#7A8781` | Decorative icons, placeholders & dark-surface secondary copy (`4.9:1` on `obsidian-900`; only `3.7:1` on white — never for light-surface body copy) |
-| `obsidian-900` | `--obsidian-900` | `#0E1512` | Footer & single dark CTA band only |
-| `status-success` | `--status-success` | `#1F9D6B` | Success indicator |
-| `status-success-soft` | `--status-success-soft` | `#E8F6EF` | Soft success banner / badge surface |
-| `status-warning` | `--status-warning` | `#D98A1B` | Warning indicator |
-| `status-warning-soft` | `--status-warning-soft` | `#FEF5E6` | Soft warning banner / badge surface |
-| `lumex-warning-text` | `--lumex-warning-text` | `#8A530B` | AA-verified warning text on `status-warning-soft` |
-| `status-danger` | `--status-danger` | `#991B1B` | Danger / error indicator (`8.3:1` with white; below AA on dark surfaces — use `lumex-error-on-dark` there) |
-| `status-danger-soft` | `--status-danger-soft` | `#FDECEC` | Soft error banner / badge surface |
-| `lumex-error-text` | `--lumex-error-text` | `#A82828` | AA-verified error text on `status-danger-soft` |
-| `lumex-error-on-dark` | `--lumex-error-on-dark` | `#F2A6A6` | AA-verified error text on `obsidian-900` surfaces (`9.5:1`) |
-| `status-info` | `--status-info` | `#3B82F6` | Info indicator |
-| `status-info-soft` | `--status-info-soft` | `#EFF6FF` | Soft info banner / badge surface |
-| `lumex-info-text` | `--lumex-info-text` | `#1D4ED8` | AA-verified info text on `status-info-soft` |
+## 2. Semantic palette
+Raw colors live in `src/index.css`. Its Tailwind v4 `@theme inline` registration and `tailwind.config.ts` expose the same tokens. `index.html` mirrors the page background and foreground before hydration and uses brand-900 for the theme color.
 
----
+| Brand token | Hex | Typical use |
+| --- | --- | --- |
+| brand-950 | #032C23 | Deep campaign accent |
+| brand-900 | #043D30 | Primary hover, brand identity |
+| brand-800 | #05503D | Primary purchase actions, selected controls |
+| brand-700 | #075C46 | Compatible emphasis |
+| brand-600 | #087557 | Focus and semantic success |
+| brand-500 | #15916C | Decorative emphasis |
+| brand-400 | #40AA86 | Charts and decorative accents |
+| brand-300 | #7AC7AB | Interactive borders |
+| brand-200 | #AFE0CE | Tinted borders |
+| brand-100 | #D4EDE3 | Selection tint |
+| brand-50 | #EAF5EF | Subtle brand surface |
 
-## 3. Typography Scale
-| Scale Token | Font Family | Desktop / Mobile Size | Line-Height / Tracking | Weight | Usage |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `text-h1` | Manrope | `48–52px` / `32–36px` (`clamp(2rem,3.2vw,3.25rem)`) | `1.08` / `-0.02em` | `800` | Hero & Page H1 |
-| `text-h2` | Manrope | `32–36px` / `28px` (`clamp(1.75rem,2.4vw,2.25rem)`) | `1.14` / `-0.02em` | `700` | Section headers |
-| `text-h3` | Manrope | `22–24px` (`clamp(1.25rem,1.6vw,1.5rem)`) | `1.25` / `-0.02em` | `700` | Subsections & card titles |
-| `text-h4` | Manrope | `18px` | `1.35` / `-0.01em` | `700` | Panel & drawer headers |
-| `text-lead` | Manrope | `17–18px` | `1.6` / `normal` | `400` | Subtitle & hero copy |
-| `text-body` | Manrope | `15–16px` | `1.6` / `normal` | `400/500` | Body copy |
-| `text-small` | Manrope | `14px` | `1.5` / `normal` | `500` | Controls, inputs, table rows |
-| `text-caption` | Manrope | `13px` | `1.45` / `normal` | `500` | Metadata, badges, helper text |
-| `text-micro` | Manrope | `11px` | `1.35` / `0.01em` | `500` | Count badges, chips, table-head uppercase labels, timestamps |
-| `text-price` | Manrope (`tabular-nums`) | `18px` / `24px` (`text-price-lg`) | `1.2` / `-0.01em` | `700` | All product & cart prices |
-| `text-metric` | Manrope (`tabular-nums`) | `18–26px` (`clamp(1.125rem,2.2vw,1.625rem)`) | `1.12` / `-0.02em` | `800` | KPI/stat figures only (admin dashboard, account stats) |
-| `text-display` | Manrope | `34–56px` (`clamp(2.125rem,3.5vw,3.5rem)`) | `1.08` / `-0.02em` | `800` | Storefront hero headline only — never inside admin |
-| `text-hero` | Manrope | `40–48px` | `1.12` / `-0.02em` | `800` | Compact homepage hero at md+; mobile uses `text-h2` |
-| `text-section` | Manrope | `24–32px` | `1.2` / `-0.02em` | `700` | Compact homepage section headings |
-| `text-overline` | Manrope | `12px` | `1.4` / `0.08em` | `600` | Uppercase eyebrow & table-column labels (never combined with `tracking-wider` twice) |
-| `font-mono` | JetBrains Mono | `12–13px` (`tabular-nums`) | `1.4` / `normal` | `500` | Strictly SKU, `internalCode`, order IDs |
+| Champagne token | Hex |
+| --- | --- |
+| champagne-700 | #806038 |
+| champagne-600 | #9C7948 |
+| champagne-500 | #C6A875 |
+| champagne-400 | #D7BE92 |
+| champagne-300 | #E5D3B4 |
+| champagne-100 | #F5EDDF |
+| champagne-50 | #FBF7F0 |
 
----
+| Semantic token | Hex / alias | Use |
+| --- | --- | --- |
+| page / bg-page | #F8F8F5 | Page canvas |
+| surface | #FFFFFF | Main surfaces |
+| surface-soft / surface-muted | #F3F5F2 | Table headers and quiet surfaces |
+| surface-sage | #EAF2EE | Selected operational states |
+| surface-warm | #F5F2EC | Photo regions and order summaries |
+| surface-dark | #101614 | Graphite footer and campaign base |
+| surface-dark-elevated | #19221E | Elevated dark surface |
+| ink / ink-primary | #151D19 | Body and headings |
+| ink-secondary | #46544C | Supporting copy |
+| ink-muted / ink-subtle | #606D65 | Metadata |
+| ink-inverse | #FFFFFF | Dark-surface foreground |
+| ink-inverse-secondary | #D8E1DC | Dark-surface supporting copy |
+| border-subtle | #E7EBE6 | Quiet separation |
+| border-default | #DDE4DE | Surface separation |
+| border-strong | #BDC9C0 | Control boundaries |
+| border-focus | brand-600 | Focus indication |
+| status-success / success-soft | #087557 / #E8F5EE | Success |
+| status-warning / warning-soft | #986111 / #FFF5E2 | Warning |
+| status-danger / danger-soft | #B42332 / #FDEDEF | Error and destructive state |
+| status-info / info-soft | #245CA6 / #EDF4FF | Information |
+| lumex-error-on-dark | #F2A6A6 | Error copy on dark surfaces |
 
-## 4. Radii, Shadows & Motion
-- **Container**: `.lumex-container` (`width:100%`, `max-width:1360px`, centered) with fluid side padding `clamp(16px, 2.5vw, 32px)` (`16px` xs, `20px` sm, `24px` md/lg, `32px` xl+). Never re-declare a bespoke `max-w-*` container.
-- **Focus**: every interactive element shows a `2px` `emerald-600` outline with `2px` offset (`:focus-visible`) unless it opts into a component-level `focus-visible:ring-*`; focus is never suppressed without a replacement indicator.
-- **Radii**: `rounded-checkbox` (`6px`), `rounded-control` (`12px`), `rounded-card` (`20px`), `rounded-hero` (`28px`), `rounded-full` (`9999px`).
-- **Shadows**: `shadow-1`, `shadow-2`, `shadow-3`, plus `shadow-edge` (`2px 0 6px -2px`) reserved for sticky `DataTable` columns. Never ship `shadow-[…]` arbitrary values in components.
-- **Motion (`src/lib/motion.ts`)**: Section fade + `translateY(10px)` (`300ms`, `50ms` stagger), hover lift `2px`, press `scale(0.98)`. Fully disabled under `prefers-reduced-motion: reduce`.
-- **Imagery & Scroll**: Images via `<LumexImage />` + `src/lib/studioImages.ts`; scroll via `RouteScrollManager`.
+Compatibility: `emerald-*` aliases the corresponding brand step; `obsidian-900/800` alias the dark surfaces; existing `lumex-*`, Base UI and chart slots remain registered. Aliases preserve callers, not old v5 colors. Do not introduce raw color literals in components.
 
----
+### Contrast evidence and limits
+The following opaque pairs were calculated using WCAG relative luminance during this implementation:
 
-## 5. Breakpoint System (Mobile-First)
-| Token | Range | Target Devices | Key Behavior |
-| :--- | :--- | :--- | :--- |
-| `xs` (base) | `0–479px` | Small/standard phones (`320`–`430px`) | 1-col forms, 2-col product/category grids, bottom mobile nav, bottom-sheet filters, sticky mobile CTAs with `safe-bottom-bar`, 16px min input font |
-| `sm` | `480–767px` | Large phones, landscape phones (`667x375`), foldables (`600px`) | Phone landscape collapses announcement bar + shrinks sticky bar to `48px`; horizontal snap carousels & collapsible drawers |
-| `md` | `768–1023px` | Tablets portrait (`768`, `820`) & compact foldables | 3-col product/category grids, full-width slide-out admin drawer, compact header bar |
-| `lg` | `1024–1279px` | Tablets landscape (`1024+`) & small laptops | 4-col storefront grids, sticky catalog sidebar, collapsible admin icon-rail sidebar |
-| `xl` | `1280–1535px` | Standard desktops & laptops (`1280`, `1366`, `1440`) | Persistent full admin sidebar (`256px`), desktop mega-menu, two-col checkout |
-| `2xl` | `1536px+` | Large desktops & ultrawide (`1920`, `2560`, `3440`) | Centered `1360px` storefront (`1440px` admin) container with generous outer whitespace; no stretched rows; up to 5–6 cols in catalog/category strips |
+| Foreground / background | Ratio |
+| --- | --- |
+| white / brand-800 | 9.45:1 |
+| white / brand-900 | 12.24:1 |
+| ink-primary / page | 16.16:1 |
+| ink-secondary / white | 7.98:1 |
+| ink-muted / surface-warm | 4.85:1 |
+| success / success-soft | 5.07:1 |
+| warning / warning-soft | 4.79:1 |
+| danger / danger-soft | 5.74:1 |
+| info / info-soft | 6.01:1 |
+| inverse-secondary / surface-dark | 13.71:1 |
+| champagne-300 / surface-dark | 12.48:1 |
 
----
+These calculations are not a rendered WCAG audit. Opacity, photography, CMS overlay strength, focus boundaries and inactive/conditional states require separate inspection. Do not assume an `/opacity` text modifier preserves these ratios.
 
-## 6. Component Contracts & Live Styleguide (`/dev/styleguide`)
-- **Consolidated Primitives**: `Button`, `Input`, `Textarea`, `Select`, `Checkbox`, `RadioGroup`, `Switch`, `Badge`, `StatusPill` (single source of status/stock/payment tone mapping), `Card`, `Tabs`, `Table`/`DataTable` (supports `comfortable` and `compact` densities), `Dialog`/`Sheet`, `Skeleton` (`lumex-shimmer`), `EmptyState`, `Breadcrumbs`, `Pagination`, `Stepper`, `QuantityStepper` (`44px` coarse-pointer buttons + `tabular-nums`), and `PriceBlock`.
-- **No Primitive Re-Declaration**: primitives already own their tokens (`Card` = `rounded-card border-border-subtle bg-surface shadow-1`; `CardTitle` = `font-heading text-h4 font-bold tracking-[-0.01em] text-ink`). Call sites must not repeat those utilities or override the type scale with `text-lg`/`text-base`/`text-xs`/`text-2xl` — if a smaller or larger step is needed, use the nearest scale token (`text-h4`, `text-small`, `text-caption`, `text-micro`, `text-metric`, `text-price-lg`).
-- **Page Headers**: `AdminPageHeader` renders the H1 at `text-section` (`24–32px`, balance + `break-words`) with a `max-w-[76ch]` subtitle. The title and action cluster stack by default and only share a row at `2xl` (`2xl:flex-row` + `2xl:ml-auto`), so long Armenian titles never collapse into one-character-per-line columns; there is no enforced `min-w-[16rem]`.
-- **Floating Actions**: the contact and chat launchers are `44px` icon-only circles (`title` + `aria-label` for naming) so they never cover a primary CTA such as “Add to cart”. The dock is suppressed on `/cart`, `/checkout`, `/payment-simulator` and `/invoice`, where a sticky primary CTA owns the bottom-right corner; support stays reachable from the header contact link and the footer.
-- **Live Verification Route**: Visit `/dev/styleguide` to inspect all component variants, states (default, hover, focus, active, disabled, loading, error), and Armenian/Russian typography side by side.
+## 3. Typography
+Manrope is the primary UI face, Noto Sans Armenian supplies Armenian glyphs, and JetBrains Mono is reserved for technical identifiers. Existing font loading and metric-adjusted fallbacks are retained; this pass adds no font dependency or request.
 
----
+| Utility | Fluid range / size | Line height | Weight |
+| --- | --- | --- | --- |
+| text-display / text-display-xl | 34–64px | 1.12 | 800 |
+| text-hero | 30–54px | 1.18 | 800 |
+| text-h1 | 26–40px | 1.22 | 700 |
+| text-section | 22–34px | 1.25 | 700 |
+| text-h2 | 24–34px | 1.25 | 700 |
+| text-h3 | 20–24px | 1.3 | 600 |
+| text-h4 | 18px | 1.35 | 700 |
+| text-product | 15–17px | 1.45 | 600 |
+| text-lead | 17px | 1.6 | 400 |
+| text-body | 15px | 1.6 | 400 |
+| text-small | 14px | 1.5 | 500 |
+| text-caption | 13px | 1.45 | 500 |
+| text-micro | 11px | 1.35 | inherited / caller |
+| text-overline / text-eyebrow | 12px | 1.4 | 600 |
+| text-price | 18–24px | 1.25 | 800 |
+| text-price-lg | 22–26px | 1.25 | 800 |
+| text-price-detail | 26–38px | 1.25 | 800 |
+| text-metric | 24–34px | 1.2 | 800 |
 
-## 7. Campaign Surface Contracts (Workstream 08A)
+Use tabular numerals for prices and financial data. Editable inputs retain a 16px floor through shared fields and customer/admin/coarse-pointer rules. Armenian heading tracking is normal; major headings have a 1.22 line height. Language overrides match the element's effective `:lang(hy)`, so a Russian example inside an Armenian page does not inherit the Armenian-specific override. Do not truncate essential purchase labels; let localized CTAs wrap.
 
-### 7.1 Home hero composition
-| Slot | Contract |
-| :--- | :--- |
-| Grid | `grid-cols-1 lg:grid-cols-12`, `gap-4 lg:gap-5` (`16px` / `20px`) |
-| Carousel | `lg:col-span-9` (`75%`) when a daily offer is present, `lg:col-span-12` when the offer is hidden (4/12 columns stay reserved for the offer by the same `gap-5`, so the offer occupies `25%` minus one gap) |
-| Daily offer | `lg:col-span-3`, `lg:h-[440px]` so both columns share one height |
-| Height | `h-[420px] sm:h-[430px] lg:h-[440px]` — inside the allowed 400–460px band |
-| Geometry | `rounded-hero` (`28px`) on both surfaces, `shadow-2`, `overflow-hidden`; no inner frames or nested cards |
+## 4. Geometry, layout and depth
+- `.lumex-container`: centered, 1440px maximum, `clamp(16px, 3vw, 48px)` side padding; 12px below 360px. Administration allows 1600px. Existing support-dock gutter calculation uses the same storefront maximum.
+- Existing section rhythm remains approximately 32px mobile, 40px tablet and 56px desktop. Avoid compounded parent/child padding.
+- Breakpoints: base 0–479px, sm 480px, md 768px, lg 1024px, xl 1280px, 2xl 1536px. Target support is 320–2560px; that range has not been revalidated for v6.
+- Controls: at least 44px on coarse pointers; safe-area padding, `100dvh` sheets, keyboard suppression, fixed-layer coordination and intentional table scrolling remain in place.
 
-### 7.2 Hero scrim recipe
-Overlay intensity is an admin value (`overlayIntensity`, `0–92` → alpha `0–0.92`). The scrim is built from **token gradients plus a single inline `opacity`**, never from interpolated colour strings:
+| Radius | Value |
+| --- | --- |
+| rounded-checkbox | 6px |
+| rounded-small | 8px |
+| rounded-control | 10px |
+| rounded-card | 16px |
+| rounded-category | 20px |
+| rounded-dialog / rounded-hero | 24px |
+| rounded-full | Semantic pills / circular actions only |
 
-| Text theme | Bottom scrim | Side scrim |
-| :--- | :--- | :--- |
-| `light` (white copy) | `bg-gradient-to-t from-obsidian-900 via-obsidian-900/70 to-transparent` | `bg-gradient-to-r from-obsidian-900 via-obsidian-900/60 to-transparent` |
-| `dark` (ink copy) | `bg-gradient-to-t from-white via-white/70 to-transparent` | `bg-gradient-to-r from-white via-white/60 to-transparent` |
+| Depth | CSS shadow / purpose |
+| --- | --- |
+| shadow-0 | none; flat sections and metrics |
+| shadow-1 | `0 2px 4px -2px rgba(21,29,25,.06)`; resting separation |
+| shadow-2 | `0 6px 18px -8px rgba(21,29,25,.12)`; interactive/featured surfaces |
+| shadow-3 | `0 14px 32px -12px rgba(21,29,25,.16)`; hovered cards |
+| shadow-4 | `0 20px 48px -12px rgba(21,29,25,.18)`; menus/popovers |
+| shadow-5 | `0 32px 80px -16px rgba(21,29,25,.22)`; dialogs/drawers |
 
-Side scrim opacity is `min(0.94, intensity + 0.16)`; bottom scrim opacity is the intensity itself. Any new overlay must reuse a registered token gradient — `rgba()`/`hsl()` literals are rejected by `check:guards`.
+`shadow-edge` remains available for sticky table columns. Compatible shadow/radius aliases remain registered. `src/lib/utils.ts` registers custom font sizes, `radius` names and shadows with tailwind-merge; register additions there as well as in the theme. The design guard allowlists include approved v6 geometry and depth, not unrestricted arbitrary styling.
 
-### 7.3 Photographic product card
-| Property | Contract |
-| :--- | :--- |
-| Surface | `rounded-card bg-surface shadow-1 ring-1 ring-border-subtle`; hover `-translate-y-1 shadow-3` over `300ms ease-out`. No full border and no nested frame around the photo |
-| Image well | `aspect-square bg-surface-muted`, photo `fit="contain"` with `p-2.5 sm:p-3` (product fills ~85–90% of the mat), hover `scale-[1.04]` over `300ms` |
-| Alternate photo | Cross-fades only when a genuine second image exists; suppressed under reduced motion |
-| Brand | `text-micro font-semibold uppercase tracking-wide text-ink-muted` (single restrained label) |
-| Title | 2 lines, `min-h-[2.75rem]`, `text-body` heading, `hover:text-emerald-800` |
-| Badge | One discount pill max: `rounded-full bg-obsidian-900/90 text-white` + `backdrop-blur-sm` |
-| Actions | Wishlist / compare are `36px` circles (`44px` on coarse pointers) on `bg-surface/85` with `shadow-1`; compare-selected uses `bg-emerald-800 text-white` |
-| Price + ATC | Price block `min-h-14` above a `44px` full-width emerald button, both pinned to the card bottom (`mt-auto`) so every card in a row aligns |
-| Grid | 4 per row at `lg`+, 2 per row below `md` (`grid-cols-2 md:grid-cols-3 lg:grid-cols-4`) |
+## 5. Shared components and administration
+- Buttons: default deep emerald, obsidian, secondary, outline, ghost and destructive; xs/sm/md/lg and icon sizes; loading, disabled, keyboard focus and reduced-motion states.
+- Inputs, textarea and select use architectural control geometry, neutral surfaces and semantic validation. Checkbox, radio and switch use deep-brand selection.
+- Cards, badges, status pills, tabs, tables, dialogs, sheets, tooltips, dropdowns, skeletons, empty states, breadcrumbs, pagination, steppers and prices consume the same tokens. Shared primitives own their defaults; avoid copying their implementation into pages.
+- The administration shell is light, with a sage active navigation row and a left brand rule. Metrics are flat, use unboxed Lucide icons, tabular values and a 152px minimum matching the dashboard loading floor. Long content can still grow; CLS is unmeasured.
+- DataTable retains compact/comfortable density, mobile cards, sorting, selection, virtualization and sticky-column edge shadows. Operational tables do not receive decorative photography.
+- Customer pages use clearer headings, warm transaction summaries, flatter item rows and solid sticky action bars. Existing financial logic, validation and demo-payment messaging remain.
+- `/dev/styleguide` contains hy/ru typography, palette/depth, all button and badge visual variants, form validation/disabled examples, default/line tabs, DataTable, all four sheet directions, dialog, tooltip, dropdown, toast and commerce examples. It is a manual inspection surface, not a claim that every state has been runtime tested.
 
-### 7.4 Category tile
-`aspect-[4/3]` photography inside `rounded-card` + `ring-1 ring-border-subtle`, hover lift `4px` and image `scale-[1.05]` over `300ms`. Legibility comes from a fixed token scrim `from-obsidian-900/85 via-obsidian-900/25`; the title is `text-body md:text-h4` in white and the trailing arrow is a `36px` white-translucent circle that inverts to white-on-obsidian on hover. Categories without artwork fall back to `bg-surface-muted` + a Lucide `Wrench` glyph — never to another category's photograph.
+## 6. Storefront and campaigns
+### Header and footer
+The solid desktop header is 80px, compacting to 68px; mobile retains 60/56px and landscape suppression. Branding, flexible search, catalog, notifications, language, account and cart remain. The footer uses graphite, inverse supporting copy and a thin champagne rule without a rounded outer top. CMS contact/legal/navigation data and current-year substitution are preserved.
 
-### 7.5 Motion additions (WS08A)
-| Element | Duration | Easing | Reduced motion |
-| :--- | :--- | :--- | :--- |
-| Hero crossfade / slide | `600ms` | `ease-out` | Crossfade removed, slide jump cut |
-| Card + category hover lift | `300ms` | `ease-out` | Lift disabled, shadow stays |
-| Product image zoom | `300ms` | `ease-out` | Zoom disabled |
-| Icon button / link colour | `150ms` | default | unchanged |
-| Autoplay interval | `6000ms` default (admin `0` disables) | — | Autoplay always off |
+### Homepage and hero
+- Desktop composition: 9/12 campaign and 3/12 offer, with a 24px gap (20px below lg). No eligible offer means a full-width campaign.
+- Full-bleed photography, 24px geometry, shared 700ms transitions and horizontal progress indicators.
+- Adaptive content has a 380px mobile / 460px desktop minimum. Grid-stacked slide content reserves the tallest copy, avoiding per-slide height jumps. Long translations, CMS copy or offer content can exceed the 420–480px desktop target; actual panel heights remain unmeasured.
+- CMS artwork, mobile images, localized text, image-only mode, alignment, focal position, intensity, URLs, ordering, enable flags and schedules remain authoritative.
+- A directional neutral/white scrim follows text alignment and uses configured intensity without an added opacity boost. Image-only slides have no copy scrim. Administrators must inspect legibility against actual artwork.
+- Only the active/visited slides mount images. The first slide is priority-loaded; responsive bundled variants and reserved dimensions remain. Default autoplay is 6000ms, with pause on hover/focus/hidden document/manual pause and disabled autoplay under reduced motion. Keyboard and swipe controls remain.
+- The editor reuses the adaptive carousel without old fixed-height overrides. Its narrow preview selects mobile artwork; it is not a substitute for a real device viewport test.
+- Homepage categories combine featured and compact photography, regular 4:3 and featured 2:1 desktop regions. CMS ordering/visibility and product-rail selection remain; empty successful product rails are omitted. Benefits, brands and supporting sections use flatter compositions.
 
-### 7.6 Campaign photography spec
-| Slot | Desktop | Mobile | Notes |
-| :--- | :--- | :--- | :--- |
-| Hero slide | `2400×1100` (≥`1800×825` minimum) | `1080×1350` | Separate mobile artwork; uploads go through the media library (≤ 2 MB per file) and are re-encoded by `LumexImage` |
-| Daily offer | `1200×900` | same | Product-led studio shot, no baked-in text |
-| Category tile | `1200×900` (`4:3`) | same | One distinct photograph per category |
-| Product card | `1200×1200` | same | Neutral background, product centred with 5–8% breathing room |
+### Daily Offer
+Warm champagne-50 merchandising surface, thin champagne border, large contain-fit photo, localized heading, real discount, price, optional genuine countdown and emerald purchase action. No CMS price is invented: `resolveProductPricing` remains the source.
 
+`DailyOfferContent.fallbackProductId` is an optional compatible extension. Shared selection is:
+- Manual: active selected product → active administrator fallback → automatic live-discount product.
+- Auto: automatic live-discount product → active administrator fallback.
+- Disabled/hidden: no offer. With no qualifying product, the storefront offer hides.
+- Replacement products do not inherit the primary product's dedicated artwork.
+- A scheduled explicit product selects manual mode, but cannot override hidden mode. Existing deterministic schedule conflict resolution remains.
 
+Editor controls retain search/manual selection, artwork, dates/countdown, scheduled entries, order/duplicate/remove, publishing/history through the existing editor shell, and desktop/mobile width previews. Schedule/publication and cross-tab flows were not executed during v6.
+
+### Product cards, listings and details
+Product cards use white 16px surfaces, warm square contain-fit photography, 2px hover lift, up to 1.04 image zoom and crossfade only for a real alternate photo. Neutral photo actions become deep emerald when selected. Genuine discounts use restrained champagne labels. Two-line titles and aligned price/purchase areas replace nested merchandising boxes.
+
+Catalog URL-backed filters, sorting, counts, mobile sheet and pagination remain. The PDP uses a large warm gallery, thumbnails/fullscreen/zoom and an open editorial purchase column. Cart, checkout, saved items, account, support, payment, order documents and tracking consume the v6 foundation without a change to transaction calculations.
+
+## 7. Photography and management
+All rendering continues through `LumexImage` / `studioImages.ts`. Seed `picsum.photos` markers resolve to an explicit missing-image state; they are not replaced with unrelated category photos. Stored URLs are unchanged. Product cards, galleries and the offer skip placeholder markers when a later real photo exists. Other thumbnail consumers retain the first stored primary image; use the editor's primary selection to make the intended real photograph first.
+
+`LumexImage` handles fit, source variants, priority/lazy loading, decoding and missing/error display. It does **not** re-encode uploaded files. Existing media-library MIME, 2MB and reference-delete protections remain. The product editor retains its separate data-URL/upload and URL workflow, up to six photographs, primary selection and drag/arrow ordering; it now adds position-preserving URL replacement with preview. Generic studio photos are no longer offered as SKU photography.
+
+| Asset | Recommended dimensions |
+| --- | --- |
+| Hero desktop | 2400×1100 |
+| Hero mobile | 1080×1350 |
+| Daily Offer / category | 1200×900 |
+| Product | 1200×1200 |
+| Promotional banner | 2400×800 |
+
+Shared media search includes filename and localized alt text; missing hy or ru alt copy is flagged. Category editing includes guidance and preview. Product alt text still derives from localized product names; the product-image schema is unchanged.
+
+### Missing asset inventory — seed baseline, not live IndexedDB
+`seed.ts` creates LX-1001–LX-1300 with placeholder URLs, 15 products per category. In each row below, the SKU sequence increases by **20**, inclusive. This identifies every baseline SKU without claiming administrator replacements in the live database are missing.
+
+| Category | Baseline SKU sequence (+20) | Bundled category artwork |
+| --- | --- | --- |
+| drills-drivers | LX-1001 … LX-1281 | Drills |
+| hammer-drills | LX-1002 … LX-1282 | Hammer drill |
+| angle-grinders | LX-1003 … LX-1283 | Grinder |
+| cordless-screwdrivers | LX-1004 … LX-1284 | Missing |
+| circular-saws | LX-1005 … LX-1285 | Saw |
+| jigsaws | LX-1006 … LX-1286 | Missing |
+| measuring-laser | LX-1007 … LX-1287 | Laser |
+| hand-tools | LX-1008 … LX-1288 | Hand tools, shared |
+| wrenches-pliers | LX-1009 … LX-1289 | Hand tools, shared |
+| welding-equipment | LX-1010 … LX-1290 | Missing |
+| air-compressors | LX-1011 … LX-1291 | Missing |
+| pressure-washers | LX-1012 … LX-1292 | Missing |
+| sanders-polishers | LX-1013 … LX-1293 | Missing |
+| routers-planers | LX-1014 … LX-1294 | Missing |
+| generators | LX-1015 … LX-1295 | Missing |
+| ladders-scaffolding | LX-1016 … LX-1296 | Missing |
+| safety-gear | LX-1017 … LX-1297 | Missing |
+| tool-storage | LX-1018 … LX-1298 | Missing |
+| garden-power-tools | LX-1019 … LX-1299 | Missing |
+| consumables-bits | LX-1020 … LX-1300 | Missing |
+
+There are six unique bundled category photographs and one hero photograph. Thirteen category slugs have no bundled match, and two share the related hand-tools image. Distinct campaign desktop/mobile artwork and accurate SKU photos must be supplied by the owner. No photographs were generated, downloaded or reassigned. Issue IDs such as LX-1010 in the QA ledger are separate from identically numbered product SKUs.
+
+### Exact administration routes
+| Action | Navigation / route |
+| --- | --- |
+| Banners | Admin → Content → Banners: `/admin/content/banners` |
+| Carousel | Admin → Content → Slider: `/admin/content/slider` |
+| Daily Offer | Admin → Content → Daily Offer: `/admin/content/daily-offer` |
+| Product photographs | Admin → Products → select product → Edit → Images: `/admin/products/:id/edit#sec-images` |
+| Category artwork | Admin → Categories → edit category: `/admin/categories` |
+| Homepage order/visibility | Admin → Content → Home: `/admin/content/home` |
+| Shared media and localized alt | Admin → Content → Media library: `/admin/content/media` |
+
+## 8. Motion and preservation
+`src/lib/motion.ts` owns duration values: instant 120ms; micro/button 160ms; hover 240ms; image 360ms; dialog/page/standard 260ms; drawer 300ms; hero 700ms. Easing is `[0.22, 1, 0.36, 1]`. `src/main.tsx` exports the values as CSS custom properties. Reduced-motion CSS and component behavior remain; avoid continuous decorative animation and heavy parallax.
+
+Preserved boundaries: React/TypeScript, API access through `apiClient.ts`, routes, stores, IndexedDB data, pricing/finance/inventory, auth/RBAC, Zod rules, query keys, audit/invalidation/realtime and CMS localized fallback. System strings stay in `src/lib/i18n.ts` with hy/ru parity. Lucide supplies interface SVG; `RouteScrollManager` owns scrolling. No seed reset, publication, product save, account write, payment or deployment was executed for this transformation.
+
+## 9. Verification and remaining work
+- TypeScript (`npm run lint`, `tsc --noEmit`) passed after the v6 source edits.
+- Direct dictionary comparison passed: 2,325 keys in each locale, identical sets. TypeScript found no duplicate object-key errors.
+- The focused existing `i18nKeys.test.ts` run failed before collecting tests: Vitest could not find the current suite at `src/test/setup.ts:18` (`afterEach`). Tests/setup/configuration were not weakened or changed. Literal-key coverage from that suite remains unverified.
+- Eleven opaque contrast pairs are calculated above. Photographic overlays and complete accessibility are unverified.
+- Browser capture is blocked by `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`: the native preview was hidden/unattached at 788×421 on `http://127.0.0.1:3001/`. No completed v6 desktop/mobile screenshot inspection is claimed.
+- Deferred: long hy/ru wrapping, hero/offer height and fold, 320–2560px geometry, 788px dock clearance, populated transaction/saved-item states, gallery/media/dialog interactions, print, keyboard/virtual keyboard, reduced motion, CMS scheduling/publication/history and realtime persistence.
+- No production build, comprehensive suite, full guard/audit run, screenshot matrix, deployment, commit or push. Existing tests remain unchanged; guard allowlists changed only for the registered v6 tokens.
+- Performance is unmeasured for this visual tree. QA issue LX-1010 remains OPEN (structural startup gate); LX-1011 remains separately recorded as historically FIXED in WS08, not revalidated here. Accurate photography (LX-1015), host verification (LX-1016) and field CWV (LX-1017) remain separate limitations.

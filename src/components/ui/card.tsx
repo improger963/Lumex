@@ -10,11 +10,12 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className, interactive = false, ...props }, ref) => (
     <div
       ref={ref}
+      data-slot="card"
       data-interactive={interactive || undefined}
       className={cn(
         'rounded-card border border-border-subtle bg-surface shadow-1',
         interactive &&
-          'transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2',
+          'transition-[transform,box-shadow,border-color] duration-(--motion-hover) hover:-translate-y-0.5 hover:border-border-strong hover:shadow-3 motion-reduce:transform-none',
         className,
       )}
       {...props}

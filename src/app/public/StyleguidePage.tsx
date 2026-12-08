@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Info, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
+import { DataTable } from '../../components/admin/DataTable';
 import { StatusBadge } from '../../components/admin/StatusBadge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
+import { cn } from '../../lib/utils';
 import { StatusPill } from '../../components/admin/StatusPill';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -109,17 +112,51 @@ export function StyleguidePage() {
           <LanguageSwitch />
         </div>
 
+        <section className="space-y-5" aria-labelledby="sg-palette">
+          <h2 id="sg-palette" className="font-heading text-section">{t('styleguide.paletteTitle')}</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {[
+              ['brand', 'bg-brand-800 text-white'],
+              ['champagne', 'bg-champagne-100 text-ink'],
+              ['warm', 'bg-surface-warm text-ink'],
+              ['graphite', 'bg-surface-dark text-ink-inverse'],
+            ].map(([name, colors]) => (
+              <div key={name} className={cn('flex min-h-28 items-end rounded-card p-5 font-semibold', colors)}>{t(`styleguide.${name}`)}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            {['shadow-0', 'shadow-1', 'shadow-2', 'shadow-3', 'shadow-4', 'shadow-5'].map((depth, level) => (
+              <div key={depth} className={cn('rounded-card border border-border-subtle bg-surface px-4 py-6 text-caption', depth)}>{t('styleguide.depth', { level })}</div>
+            ))}
+          </div>
+        </section>
+        <section className="space-y-5 border-y border-border-default py-8" aria-labelledby="sg-type">
+          <h2 id="sg-type" className="font-heading text-section">{t('styleguide.typographyTitle')}</h2>
+          <div className="grid gap-6 lg:grid-cols-2">
+            {(['hy', 'ru'] as const).map((language) => (
+              <div key={language} lang={language} className="min-w-0 space-y-4">
+                <p className="font-mono text-caption text-ink-muted">{language.toUpperCase()}</p>
+                <h3 className="font-heading text-hero text-brand-900">{t('styleguide.sampleHeading', { lng: language })}</h3>
+                <p className="text-body text-ink-secondary">{t('styleguide.sampleBody', { lng: language })}</p>
+                <PriceBlock price={98000} originalPrice={115000} discountPercent={15} size="detail" />
+                <Button>{t('product.addToCart', { lng: language })}</Button>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* 1. Buttons & Status Pills */}
         <Card>
           <CardHeader>
             <CardTitle>{t('styleguide.actionsTitle')}</CardTitle>
             <CardDescription>
-              Button variants, sizes, disabled/loading states & StatusPill tones
+              {t('styleguide.actionsDescription')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="default">{t('common.save')}</Button>
+              <Button variant="obsidian">{t('styleguide.graphite')}</Button>
               <Button variant="secondary">{t('common.cancel')}</Button>
               <Button variant="outline">{t('common.viewAll')}</Button>
               <Button variant="ghost">{t('common.backHome')}</Button>
@@ -137,6 +174,11 @@ export function StyleguidePage() {
               <Button size="sm">SM</Button>
               <Button size="md">MD</Button>
               <Button size="lg">LG</Button>
+              {(['icon-sm', 'icon-xs'] as const).map((size) => (
+                <Button key={size} variant="outline" size={size} aria-label={`${t('common.save')} (${size})`}>
+                  <Check aria-hidden="true" />
+                </Button>
+              ))}
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -153,12 +195,15 @@ export function StyleguidePage() {
               <Badge>{t('admin.common.active')}</Badge>
               <Badge variant="secondary">{t('admin.common.filters')}</Badge>
               <Badge variant="outline">LX-1001</Badge>
-              <StatusPill tone="emerald" dot>Emerald</StatusPill>
-              <StatusPill tone="success" dot>Success</StatusPill>
-              <StatusPill tone="warning" dot>Warning</StatusPill>
-              <StatusPill tone="danger" dot>Danger</StatusPill>
-              <StatusPill tone="info" dot>Info</StatusPill>
-              <StatusPill tone="neutral" dot>Neutral</StatusPill>
+              <Badge variant="premium">{t('styleguide.premium')}</Badge>
+              <Badge variant="discount">{t('styleguide.discount')} −15%</Badge>
+              <Badge variant="status">{t('admin.common.active')}</Badge>
+              {(['success', 'warning', 'destructive', 'info'] as const).map((variant) => (
+                <Badge key={variant} variant={variant}>{t(`styleguide.${variant === 'destructive' ? 'danger' : variant}`)}</Badge>
+              ))}
+              {(['emerald', 'success', 'warning', 'danger', 'info', 'neutral'] as const).map((tone) => (
+                <StatusPill key={tone} tone={tone} dot>{t(`styleguide.${tone}`)}</StatusPill>
+              ))}
               <StockBadge stock={10} />
               <StockBadge stock={2} />
               <StockBadge stock={0} />
@@ -190,6 +235,12 @@ export function StyleguidePage() {
               <FieldWrapper htmlFor="sg-textarea" label={t('styleguide.sampleTextarea')}>
                 <Textarea id="sg-textarea" rows={3} placeholder={t('styleguide.sampleTextareaPlaceholder')} />
               </FieldWrapper>
+              <FieldWrapper htmlFor="sg-textarea-error" label={t('styleguide.sampleError')} error={t('validation.required')}>
+                <Textarea id="sg-textarea-error" aria-invalid="true" rows={2} />
+              </FieldWrapper>
+              <FieldWrapper htmlFor="sg-textarea-disabled" label={t('styleguide.sampleDisabled')}>
+                <Textarea id="sg-textarea-disabled" disabled rows={2} value={t('styleguide.sampleBody')} />
+              </FieldWrapper>
             </div>
 
             <div className="space-y-5">
@@ -203,6 +254,7 @@ export function StyleguidePage() {
                     <SelectItem value="cordless">{t('nav.catalog')}</SelectItem>
                     <SelectItem value="drills">GSR / GSB</SelectItem>
                     <SelectItem value="grinders">GWS</SelectItem>
+                    <SelectItem value="disabled" disabled>{t('styleguide.sampleDisabled')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -229,6 +281,21 @@ export function StyleguidePage() {
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="sg-select-disabled">{t('styleguide.sampleDisabled')}</Label>
+                <Select disabled value="disabled">
+                  <SelectTrigger id="sg-select-disabled" className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="disabled">{t('styleguide.sampleDisabled')}</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div className="flex min-h-11 flex-wrap items-center gap-4">
+                <Label htmlFor="sg-checkbox-disabled">{t('styleguide.sampleDisabled')}</Label>
+                <Checkbox id="sg-checkbox-disabled" checked disabled />
+                <Switch disabled checked aria-label={t('styleguide.sampleDisabled')} />
+              </div>
+              <FieldWrapper htmlFor="sg-checkbox-error" label={t('styleguide.sampleError')} error={t('validation.required')}>
+                <Checkbox id="sg-checkbox-error" aria-invalid="true" />
+              </FieldWrapper>
               <RadioGroup value={radioVal} onValueChange={setRadioVal} className="space-y-2">
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-border-subtle p-3 text-small">
                   <RadioGroupItem value="opt-1" />
@@ -237,6 +304,10 @@ export function StyleguidePage() {
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-border-subtle p-3 text-small">
                   <RadioGroupItem value="opt-2" />
                   <span>{t('checkout.payment.transfer')}</span>
+                </label>
+                <label className="flex min-h-11 items-center gap-3 p-3 text-small text-ink-muted">
+                  <RadioGroupItem value="opt-disabled" disabled />
+                  <span>{t('styleguide.sampleDisabled')}</span>
                 </label>
               </RadioGroup>
             </div>
@@ -250,11 +321,11 @@ export function StyleguidePage() {
           </CardHeader>
           <CardContent className="space-y-6">
             <Tabs defaultValue="table">
-              <TabsList>
-                <TabsTrigger value="table">Table</TabsTrigger>
-                <TabsTrigger value="skeleton">Skeleton</TabsTrigger>
-                <TabsTrigger value="empty">EmptyState</TabsTrigger>
-                <TabsTrigger value="error">ErrorState</TabsTrigger>
+              <TabsList className="h-auto w-full flex-wrap justify-start">
+                <TabsTrigger value="table">{t('styleguide.table')}</TabsTrigger>
+                <TabsTrigger value="skeleton">{t('styleguide.skeleton')}</TabsTrigger>
+                <TabsTrigger value="empty">{t('styleguide.empty')}</TabsTrigger>
+                <TabsTrigger value="error">{t('styleguide.error')}</TabsTrigger>
               </TabsList>
 
               <TabsContent value="table" className="pt-4">
@@ -308,7 +379,33 @@ export function StyleguidePage() {
               </TabsContent>
             </Tabs>
 
+            <Tabs defaultValue="selected">
+              <TabsList variant="line" className="h-auto w-full flex-wrap justify-start">
+                <TabsTrigger value="selected">{t('styleguide.emerald')}</TabsTrigger>
+                <TabsTrigger value="available">{t('styleguide.neutral')}</TabsTrigger>
+                <TabsTrigger value="disabled" disabled>{t('styleguide.sampleDisabled')}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="selected">{t('styleguide.sampleHeading')}</TabsContent>
+              <TabsContent value="available">{t('styleguide.sampleBody')}</TabsContent>
+            </Tabs>
+            <h3 className="font-heading text-h3">{t('styleguide.dataTable')}</h3>
+            <DataTable
+              density="compact"
+              data={[{ sku: 'LX-1001', name: t('styleguide.sampleHeading'), total: '115 000 ֏' }]}
+              columns={[
+                { accessorKey: 'sku', header: t('product.sku') },
+                { accessorKey: 'name', header: t('admin.products.columns.product') },
+                { accessorKey: 'total', header: t('admin.orders.columns.total'), meta: { align: 'right' } },
+              ]}
+            />
             <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle pt-4">
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="outline" />}>{t('styleguide.menu')}</DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onClick={() => toast.success(t('styleguide.toastSample'))}>{t('common.save')}</DropdownMenuItem>
+                  <DropdownMenuItem disabled>{t('styleguide.sampleDisabled')}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Dialog>
                 <DialogTrigger render={<Button variant="secondary" />}>
                   {t('styleguide.openDialog')}
@@ -324,19 +421,21 @@ export function StyleguidePage() {
                 </DialogContent>
               </Dialog>
 
-              <Sheet>
-                <SheetTrigger render={<Button variant="outline" />}>
-                  {t('styleguide.openDrawer')}
-                </SheetTrigger>
-                <SheetContent>
-                  <SheetHeader>
-                    <SheetTitle>{t('styleguide.drawerTitle')}</SheetTitle>
-                  </SheetHeader>
-                  <div className="p-4 text-small text-ink-muted">
-                    {t('styleguide.dialogDesc')}
-                  </div>
-                </SheetContent>
-              </Sheet>
+              {(['right', 'left', 'top', 'bottom'] as const).map((side) => (
+                <Sheet key={side}>
+                  <SheetTrigger render={<Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal py-2" />}>
+                    {t('styleguide.openDrawer')} · {t(`admin.cms.option.${side}`)}
+                  </SheetTrigger>
+                  <SheetContent side={side}>
+                    <SheetHeader>
+                      <SheetTitle>{t('styleguide.drawerTitle')}</SheetTitle>
+                    </SheetHeader>
+                    <div className="p-4 text-small text-ink-muted">
+                      {t('styleguide.dialogDesc')}
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              ))}
 
               <Button
                 type="button"

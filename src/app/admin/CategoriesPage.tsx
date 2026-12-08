@@ -88,6 +88,7 @@ export function CategoriesPage() {
   } = form;
 
   const nameHy = watch('name.hy');
+  const artworkUrl = watch('image') ?? '';
   useEffect(() => {
     if (!slugManual && !editing) {
       setValue('slug', nameHy.trim() ? slugify(nameHy) : '', {
@@ -584,6 +585,8 @@ export function CategoriesPage() {
                 placeholder="https://..."
                 {...register('image')}
               />
+              <p className="text-caption text-ink-muted">{t('admin.categories.artworkHint')}</p>
+              <LumexImage src={artworkUrl} alt={nameHy || t('admin.categories.image')} fallbackIcon={FolderTree} fit="cover" width={1200} height={900} className="aspect-[4/3] w-full max-w-sm rounded-category bg-surface-warm" />
             </FieldWrapper>
 
             <DialogFooter>

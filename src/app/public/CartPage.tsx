@@ -311,7 +311,7 @@ export function CartPage() {
       />
 
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-border-subtle pb-4">
-        <h1 className="font-heading text-section font-bold text-ink">
+        <h1 className="font-heading text-h1 font-bold text-ink">
           {t('cart.title')}
         </h1>
         <p className="text-small text-ink-muted" aria-live="polite">
@@ -341,7 +341,7 @@ export function CartPage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8">
           <div className="min-w-0 space-y-4">
             {freeShipping.threshold > 0 && (
-              <div className="space-y-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1">
+              <div className="space-y-3 border-b border-border-default py-5">
                 <div className="flex items-center gap-2 text-small font-medium text-ink">
                   <Truck className="size-5 shrink-0 text-emerald-800" aria-hidden="true" />
                   <span>
@@ -368,7 +368,7 @@ export function CartPage() {
                   }
                 >
                   <div
-                    className="h-full rounded-full bg-emerald-600 transition-[width] duration-200 motion-reduce:transition-none"
+                    className="h-full rounded-full bg-emerald-600 transition-[width] duration-(--motion-hover) motion-reduce:transition-none"
                     style={{ width: `${freeShipping.percent}%` }}
                   />
                 </div>
@@ -442,17 +442,17 @@ export function CartPage() {
                   return (
                     <div
                       key={lineKey}
-                      className="space-y-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1"
+                      className="space-y-3 border-b border-border-default py-5"
                     >
                       <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
                         <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-                          <div className="size-20 shrink-0 overflow-hidden rounded-control bg-surface p-1 sm:size-24">
+                          <div className="size-20 shrink-0 overflow-hidden rounded-control bg-surface-warm p-1 sm:size-24">
                             <LumexImage
                               src={product.images[0] || ''}
                               alt={name}
                               fit="contain"
                               sizes="(min-width: 640px) 96px, 80px"
-                              className="size-full"
+                              className="size-full bg-surface-warm"
                             />
                           </div>
                           <div className="min-w-0 space-y-1">
@@ -464,7 +464,7 @@ export function CartPage() {
                             <Link
                               to={`/product/${product.slug}`}
                               title={name}
-                              className="line-clamp-2 break-words font-heading text-body font-semibold text-ink underline-offset-4 hover:underline hover:decoration-emerald-600"
+                              className="line-clamp-2 font-heading text-product text-ink underline-offset-4 hover:underline hover:decoration-brand-800"
                             >
                               {name}
                             </Link>
@@ -610,7 +610,7 @@ export function CartPage() {
                 })}
           </div>
 
-          <div className="min-w-0 space-y-5 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:p-5 lg:sticky lg:top-24">
+          <div className="min-w-0 space-y-5 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-24">
             <h2 className="font-heading text-h4 font-bold text-ink">
               {t('purchase.summaryTitle')}
             </h2>
@@ -620,7 +620,7 @@ export function CartPage() {
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-small font-semibold text-ink">
                 <TicketPercent className="size-5 text-emerald-700" aria-hidden="true" />
                 {t('cart.coupon.inputAriaLabel')}
-                <ChevronDown className="ml-auto size-5 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+                <ChevronDown className="ml-auto size-5 shrink-0 transition-transform duration-(--motion-hover) group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <label htmlFor="cart-coupon" className="mb-2 mt-3 block text-caption font-medium text-ink-muted">{t('cart.coupon.placeholder')}</label>
               <form onSubmit={handleApplyCoupon} className="flex flex-wrap gap-2">
@@ -706,7 +706,7 @@ export function CartPage() {
               {cartPromiseLabel && (
                 <div
                   data-testid="cart-delivery-estimate"
-                  className="space-y-1.5 rounded-control border border-border-subtle bg-surface-muted px-4 py-3"
+                  className="space-y-1.5 border-y border-border-default py-3"
                 >
                   <span className="flex items-center gap-2 text-caption font-medium text-ink-muted">
                     <Truck className="size-4 shrink-0" aria-hidden="true" />
@@ -762,7 +762,7 @@ export function CartPage() {
       <RecentlyViewedStrip embedded />
 
       {items.length > 0 && !keyboardOpen && (
-        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-2 backdrop-blur-md md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
+        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 py-3 shadow-2 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
           <div className="min-w-0 shrink-0">
             <p className="text-caption text-ink-muted">
               {t('checkout.summary.total')}

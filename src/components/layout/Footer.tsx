@@ -88,10 +88,10 @@ export function Footer() {
     .filter((column) => column.links.length > 0);
 
   const linkClass =
-    'inline-flex min-h-11 md:min-h-0 items-center text-ink-subtle transition-colors hover:text-white';
+    'inline-flex min-h-11 md:min-h-0 items-center text-ink-inverse-secondary transition-colors hover:text-white';
 
   return (
-    <footer className="no-print relative mt-8 overflow-hidden rounded-t-hero bg-obsidian-900 text-white">
+    <footer className="no-print relative mt-8 overflow-hidden border-t border-champagne-500/40 bg-surface-dark text-white">
       <div
         style={{ paddingBottom: 'max(6rem, calc(var(--lumex-floating-bottom, 0px) + var(--lumex-support-height, 0px) + 68px))' }}
         className={cn(
@@ -102,15 +102,15 @@ export function Footer() {
       >
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12 lg:gap-10">
           <div className="space-y-4 md:col-span-2 lg:col-span-4 lg:pr-6">
-            <Logo size="md" variant="light" />
+            <Logo size="lg" variant="light" />
             <p className="font-heading text-h4 leading-snug text-white">
               «{tagline}»
             </p>
-            <p className="text-small leading-relaxed text-ink-subtle">
+            <p className="text-small leading-relaxed text-ink-inverse-secondary">
               {tr(siteInfo?.description, t('brand.about'))}
             </p>
             {(legalName && legalName !== brandName) || taxId ? (
-              <p className="text-caption text-ink-subtle">
+              <p className="text-caption text-ink-inverse-secondary">
                 {[legalName !== brandName ? legalName : '', taxId ? `${t('admin.cms.field.taxId')}: ${taxId}` : '']
                   .filter(Boolean)
                   .join(' · ')}
@@ -118,11 +118,11 @@ export function Footer() {
             ) : null}
 
             {/* Newsletter signup */}
-            <div className="space-y-3 border-t border-obsidian-800 pt-5">
-              <p className="text-caption font-semibold uppercase tracking-wider text-emerald-300">
+            <div className="space-y-3 border-t border-white/10 pt-5">
+              <p className="text-caption font-semibold text-champagne-300">
                 {t('trust.newsletterTitle')}
               </p>
-              <p className="text-caption text-ink-subtle">
+              <p className="text-caption text-ink-inverse-secondary">
                 {t('trust.newsletterDesc')}
               </p>
               <form
@@ -137,7 +137,7 @@ export function Footer() {
                   aria-label={t('trust.newsletterPlaceholder')}
                   aria-invalid={Boolean(errors.email)}
                   {...register('email')}
-                  className="h-11 rounded-control border-obsidian-700 bg-obsidian-800 text-white placeholder:text-ink-subtle hover:border-obsidian-700 focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30"
+                  className="h-11 rounded-control border-obsidian-700 bg-obsidian-800 text-white placeholder:text-ink-inverse-secondary hover:border-obsidian-700 focus-visible:border-emerald-500 focus-visible:ring-emerald-500/30"
                 />
                 <Button
                   type="submit"
@@ -161,25 +161,25 @@ export function Footer() {
             </div>
           </div>
 
-          <div className="border-t border-obsidian-800 pt-4 md:border-t-0 md:pt-0 lg:col-span-2 lg:col-start-6">
+          <div className="border-t border-white/10 pt-4 md:border-t-0 md:pt-0 lg:col-span-2 lg:col-start-6">
             <button
               type="button"
               onClick={() => setOpenSection(openSection === 'catalog' ? null : 'catalog')}
               aria-expanded={openSection === 'catalog'}
               className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
             >
-              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-300">
+              <span className="text-caption font-semibold text-champagne-300">
                 {t('footer.catalogGroup')}
               </span>
               <ChevronDown
                 aria-hidden="true"
                 className={cn(
-                  'size-4 text-ink-subtle transition-transform',
+                  'size-4 text-ink-inverse-secondary transition-transform',
                   openSection === 'catalog' && 'rotate-180',
                 )}
               />
             </button>
-            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-300 md:mb-4 md:block">
+            <p className="hidden text-caption font-semibold text-champagne-300 md:mb-4 md:block">
               {t('footer.catalogGroup')}
             </p>
             <ul
@@ -206,7 +206,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/brands"
-                  className="inline-flex min-h-11 items-center font-semibold text-white transition-colors hover:text-emerald-500 md:min-h-0"
+                  className="inline-flex min-h-11 items-center font-semibold text-white transition-colors hover:text-champagne-300 md:min-h-0"
                 >
                   {t('nav.brands')}
                 </Link>
@@ -224,25 +224,25 @@ export function Footer() {
             </ul>
           </div>
 
-          <div className="border-t border-obsidian-800 pt-4 md:border-t-0 md:pt-0 lg:col-span-2">
+          <div className="border-t border-white/10 pt-4 md:border-t-0 md:pt-0 lg:col-span-2">
             <button
               type="button"
               onClick={() => setOpenSection(openSection === 'info' ? null : 'info')}
               aria-expanded={openSection === 'info'}
               className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
             >
-              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-300">
+              <span className="text-caption font-semibold text-champagne-300">
                 {t('footer.infoGroup')}
               </span>
               <ChevronDown
                 aria-hidden="true"
                 className={cn(
-                  'size-4 text-ink-subtle transition-transform',
+                  'size-4 text-ink-inverse-secondary transition-transform',
                   openSection === 'info' && 'rotate-180',
                 )}
               />
             </button>
-            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-300 md:mb-4 md:block">
+            <p className="hidden text-caption font-semibold text-champagne-300 md:mb-4 md:block">
               {t('footer.infoGroup')}
             </p>
             <ul
@@ -254,7 +254,7 @@ export function Footer() {
               <li>
                 <Link
                   to="/track-order"
-                  className="inline-flex min-h-11 items-center font-semibold text-white transition-colors hover:text-emerald-500 md:min-h-0"
+                  className="inline-flex min-h-11 items-center font-semibold text-white transition-colors hover:text-champagne-300 md:min-h-0"
                 >
                   {t('nav.trackOrder')}
                 </Link>
@@ -292,37 +292,37 @@ export function Footer() {
             </ul>
           </div>
 
-          <div className="border-t border-obsidian-800 pt-4 md:border-t-0 md:pt-0 lg:col-span-3">
+          <div className="border-t border-white/10 pt-4 md:border-t-0 md:pt-0 lg:col-span-3">
             <button
               type="button"
               onClick={() => setOpenSection(openSection === 'contact' ? null : 'contact')}
               aria-expanded={openSection === 'contact'}
               className="flex min-h-11 w-full items-center justify-between text-left md:hidden"
             >
-              <span className="text-caption font-semibold uppercase tracking-wider text-emerald-300">
+              <span className="text-caption font-semibold text-champagne-300">
                 {t('footer.contactGroup')}
               </span>
               <ChevronDown
                 aria-hidden="true"
                 className={cn(
-                  'size-4 text-ink-subtle transition-transform',
+                  'size-4 text-ink-inverse-secondary transition-transform',
                   openSection === 'contact' && 'rotate-180',
                 )}
               />
             </button>
-            <p className="hidden text-caption font-semibold uppercase tracking-wider text-emerald-300 md:mb-4 md:block">
+            <p className="hidden text-caption font-semibold text-champagne-300 md:mb-4 md:block">
               {t('footer.contactGroup')}
             </p>
             <ul
               className={cn(
-                'mt-2 space-y-2 text-small text-ink-subtle md:mt-0 md:block md:space-y-3',
+                'mt-2 space-y-2 text-small text-ink-inverse-secondary md:mt-0 md:block md:space-y-3',
                 openSection === 'contact' ? 'block' : 'hidden',
               )}
             >
               <li>
                 <Link
                   to="/contact"
-                  className="inline-flex min-h-11 items-center gap-2 font-semibold text-white transition-colors hover:text-emerald-500 md:min-h-0"
+                  className="inline-flex min-h-11 items-center gap-2 font-semibold text-white transition-colors hover:text-champagne-300 md:min-h-0"
                 >
                   <span>{t('nav.contact')}</span>
                   <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -332,7 +332,7 @@ export function Footer() {
               <li>
                 <a
                   href={telHref}
-                  className="inline-flex min-h-11 items-center font-semibold text-white tabular-nums transition-colors hover:text-emerald-500 md:min-h-0"
+                  className="inline-flex min-h-11 items-center font-semibold text-white tabular-nums transition-colors hover:text-champagne-300 md:min-h-0"
                 >
                   {phone}
                 </a>
@@ -360,10 +360,10 @@ export function Footer() {
         </div>
 
         {cmsColumns.length > 0 && (
-          <div className="mt-10 grid grid-cols-1 gap-8 border-t border-obsidian-800 pt-8 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid grid-cols-1 gap-8 border-t border-white/10 pt-8 sm:grid-cols-2 lg:grid-cols-4">
             {cmsColumns.map((column) => (
               <div key={column.id}>
-                <p className="mb-4 text-caption font-semibold uppercase tracking-wider text-emerald-300">
+                <p className="mb-4 text-caption font-semibold text-champagne-300">
                   {tr(column.title)}
                 </p>
                 <ul className="space-y-2 text-small">
@@ -398,8 +398,8 @@ export function Footer() {
           </div>
         )}
 
-        <div className="mt-10 flex flex-col gap-4 border-t border-obsidian-800 pt-8 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-caption text-ink-subtle">
+        <div className="mt-10 flex flex-col gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-caption text-ink-inverse-secondary">
             {copyrightText}
           </p>
           <div className="flex flex-wrap items-center gap-4">

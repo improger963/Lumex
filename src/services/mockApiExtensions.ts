@@ -764,11 +764,53 @@ export async function getPromoRules(): Promise<PromoRule[]> {
   return db.getAll('promoRules');
 }
 
+function validateRuleDiscount(discount: ProductDiscount): void {
+  if (discount.type !== 'percent' && discount.type !== 'fixed') {
+    throw new ApiError(400, 'INVALID_DISCOUNT', 'Invalid discount type');
+  }
+  if (
+    typeof discount.value !== 'number' ||
+    !Number.isFinite(discount.value) ||
+    discount.value <= 0
+  ) {
+    throw new ApiError(400, 'INVALID_DISCOUNT', 'Discount value must be positive');
+  }
+  if (
+    discount.type === 'percent' &&
+    (!Number.isInteger(discount.value) || discount.value > 100)
+  ) {
+    throw new ApiError(
+      400,
+      'INVALID_DISCOUNT',
+      'Percent discount must be a whole number between 1 and 100',
+    );
+  }
+  const startMs = discount.startsAt ? Date.parse(discount.startsAt) : NaN;
+  const endMs = discount.endsAt ? Date.parse(discount.endsAt) : NaN;
+  if (discount.startsAt && !Number.isFinite(startMs)) {
+    throw new ApiError(400, 'INVALID_DISCOUNT_DATES', 'Invalid start date');
+  }
+  if (discount.endsAt && !Number.isFinite(endMs)) {
+    throw new ApiError(400, 'INVALID_DISCOUNT_DATES', 'Invalid end date');
+  }
+  if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs <= startMs) {
+    throw new ApiError(
+      400,
+      'INVALID_DISCOUNT_DATES',
+      'End date must be after start date',
+    );
+  }
+}
+
 export async function adminCreatePromoRule(
   payload: PromoRulePayload,
 ): Promise<PromoRule> {
   await simulateNetwork(false);
   const { db, user } = await requireAuthorizedSession(['admin', 'manager']);
+  if (!payload.targetId?.trim()) {
+    throw new ApiError(400, 'INVALID_TARGET', 'Select a category or brand');
+  }
+  validateRuleDiscount(payload.discount);
   const nowIso = new Date().toISOString();
   const { expectedVersion: _ev, ...cleanPayload } = payload;
   const rule: PromoRule = {
@@ -799,6 +841,7 @@ export async function adminUpdatePromoRule(
   if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Promo rule not found');
   assertExpectedVersion(existing, payload.expectedVersion);
   const { expectedVersion: _ev, ...cleanPayload } = payload;
+  validateRuleDiscount(cleanPayload.discount ?? existing.discount);
   const updated: PromoRule = {
     ...existing,
     ...cleanPayload,

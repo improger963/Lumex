@@ -1,5 +1,33 @@
 # LUMEX — Implementation progress
 
+## Promotion System — central «Ակցիաներ և զեղչեր» (COMPLETE — source + unit gates)
+
+All discount surfaces now read and are managed from one destination. The pricing engine stays the only price authority; no historical order was touched.
+
+### Implemented source
+
+- Central page `/admin/promotions`: tabs All/Active/Scheduled/Finished/Drafts, kind filter, search, product deep link, quick actions (pause/resume/finish/archive/restore/duplicate/delete), conflict indicators; one editor with live preview, margin/below-cost warnings (admin-only), draft/schedule, multi-product selection and single-product “special final price”. Coupons stay a separate subsection.
+- Read model `src/lib/promotions.ts`: folds product campaigns and category/brand promo rules into typed `PromotionRecord`s (lifecycle, preview rows, conflict analysis — lowest price wins, product-level beats a rule on an exact tie).
+- Product editor: the discount form was removed; it shows a read-only promotion summary from the server-resolved `pricing` and links to the same central editor with `?product=<id>` / `?product=<id>&new=1`. The save payload no longer sends `discount`, so saving a product cannot wipe campaign metadata (`name`, `campaignId`, `draft`, `archived`).
+- Pricing: typed `PricingSummary` on product responses; `resolveCatalogPricing` trusts the API-resolved price, re-evaluates the time window and applies only the wholesale/VIP tier — this fixes double-applied category/brand rules on storefront surfaces.
+- Daily offer (presentation only): shows the linked promotion status, opens/creates the same promotion, warns when a countdown has no real deadline; the storefront card re-renders at expiry even when the countdown is hidden.
+- Banners: optional `promotionProductId` drives a live `-N%` badge from resolved pricing (auto-hides on expiry); manually typed percentages in banner copy are flagged in the CMS editor.
+- Legacy `/admin/discounts` → `/admin/promotions?tab=active`, `/admin/promo-rules` → `/admin/promotions?kind=category`; sidebar/dashboard/titles consolidated; hy/ru strings added with full key parity.
+
+### Verification
+
+- `npx tsc --noEmit`: PASS. `node scripts/check-guards.mjs`: PASS (23 rules).
+- `npx vitest run src/lib/__tests__/pricing.test.ts src/lib/__tests__/promotions.test.ts`: 27/27 PASS (12 pricing incl. the `resolveCatalogPricing` double-resolve regression and `getDiscountStatus` draft/archived handling; 15 promotion lifecycle/preview/validation/conflict cases).
+- Full `npx vitest run`: 281/283 PASS. The two failures are pre-existing and unrelated (their files are untouched): `mockApi.test.ts:121` expects `seedVersion` 12 while `seed.ts` is at 14 at HEAD; `syncDerived.test.ts:64` compares a rolling 30×24h window against store-calendar period KPIs.
+
+### Known limits
+
+- One product-level discount slot per product (campaigns group several products under shared terms); “special final price” applies to single-product creation only.
+- Coupons and wholesale/VIP tiers remain separate concepts by design; the central page links to coupons.
+- Legacy `DiscountsPage.tsx` / `PromoRulesPage.tsx` still exist in source but are redirected and unreachable from navigation.
+
+---
+
 ## Professional E-Commerce v7.0 — Run A (PARTIAL)
 
 Scope: sections 01–05 only. Navigation/dashboard and core product operations are implemented in source; product simple-mode follow-through and runtime acceptance remain open. Runs B–D have not started. The v6 entry and older workstream results below are historical evidence, not verification of these changes.

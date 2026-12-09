@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Eye } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Eye, Plus } from 'lucide-react';
 import {
   AddRowButton,
   DateTimeField,
@@ -14,16 +15,19 @@ import {
 import { MediaPickerField } from './MediaPickerField';
 import { ProductPickerField } from './ProductPickerField';
 import { DailyOfferCard } from '../../home/DailyOfferCard';
+import { StatusPill } from '../StatusPill';
 import { Button } from '../../ui/button';
 import { useDailyOfferProduct } from '../../../hooks/useProducts';
 import { validateWindow } from '../../../lib/armeniaTime';
-import { cn } from '../../../lib/utils';
+import { cn, getLocalized } from '../../../lib/utils';
 import type {
   DailyOfferContent,
   DailyOfferEntry,
   DailyOfferMode,
+  Locale,
   LocalizedString,
 } from '../../../services/types';
+import { useUiStore } from '../../../store/uiStore';
 
 /**
  * Daily offer editor (Workstream 08A).
@@ -66,6 +70,7 @@ export function DailyOfferEditor({
   onChange: (next: DailyOfferContent) => void;
 }) {
   const { t } = useTranslation();
+  const lang = useUiStore((s) => s.lang) as Locale;
   const [previewId, setPreviewId] = useState('base');
   const [previewMobile, setPreviewMobile] = useState(false);
 
@@ -104,6 +109,18 @@ export function DailyOfferEditor({
   const { product: previewProduct, loading: previewLoading, displayOffer } = useDailyOfferProduct(previewOffer);
   const baseWindowError = validateWindow(value.startsAt, value.endsAt);
 
+  // The card price is resolved by the pricing engine; the editor only links to
+  // the central promotion screens instead of setting a price of its own.
+  const promotionPricing = previewProduct?.pricing;
+  const promotionActive = promotionPricing?.status === 'active';
+  const promotionPercent = promotionActive && promotionPricing
+    ? Math.round(promotionPricing.discountPercent)
+    : 0;
+  const countdownHasDeadline = Boolean(
+    (promotionActive && promotionPricing?.endsAt) || previewOffer.endsAt,
+  );
+  const countdownWarning = previewOffer.showCountdown && !countdownHasDeadline;
+
   return (
     <div className="space-y-5">
       <Section
@@ -140,6 +157,63 @@ export function DailyOfferEditor({
           onChange={(fallbackProductId) => set({ fallbackProductId })}
           hint={t('admin.cms.offer.fallbackHint')}
         />}
+      </Section>
+
+      <Section
+        title={t('admin.cms.offer.promotionTitle')}
+        description={t('admin.cms.offer.promotionHint')}
+      >
+        {previewProduct ? (
+          <div className="space-y-3 rounded-control border border-border-subtle bg-surface p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 truncate text-small font-medium text-ink">
+                {getLocalized(previewProduct.name, lang)}
+              </p>
+              <StatusPill tone={promotionActive ? 'emerald' : 'neutral'}>
+                {promotionActive
+                  ? t('admin.cms.offer.promotionActive', { percent: promotionPercent })
+                  : t('admin.cms.offer.promotionNone')}
+              </StatusPill>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                nativeButton={false}
+                render={
+                  <Link to={`/admin/promotions?product=${encodeURIComponent(previewProduct.id)}`} />
+                }
+              >
+                <ExternalLink aria-hidden="true" />
+                {t('admin.cms.offer.promotionOpen')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                nativeButton={false}
+                render={
+                  <Link
+                    to={`/admin/promotions?product=${encodeURIComponent(previewProduct.id)}&new=1`}
+                  />
+                }
+              >
+                <Plus aria-hidden="true" />
+                {t('admin.cms.offer.promotionCreate')}
+              </Button>
+            </div>
+            {countdownWarning && (
+              <p className="flex items-start gap-2 text-caption text-lumex-warning-text">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('admin.cms.offer.countdownNoDate')}</span>
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="text-caption text-ink-muted">
+            {t('admin.cms.offer.promotionPick')}
+          </p>
+        )}
       </Section>
 
       <Section title={t('admin.cms.offer.copy')} description={t('admin.cms.offer.copyHint')}>

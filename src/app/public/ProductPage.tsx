@@ -62,7 +62,7 @@ import {
   getWebPushPermission,
   requestWebPushPermission,
 } from '../../lib/notifications';
-import { resolveProductPricing } from '../../lib/pricing';
+import { resolveCatalogPricing } from '../../lib/pricing';
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
@@ -447,7 +447,7 @@ export function ProductPage() {
         : availableStock > 0;
   const isOutOfStock = !purchasable;
   const needsBackInStock = availableStock <= 0;
-  const resolvedPricing = resolveProductPricing(product, Date.now(), [], wholesaleTier);
+  const resolvedPricing = resolveCatalogPricing(product, Date.now(), wholesaleTier);
   const wholesaleApplied = resolvedPricing.wholesaleApplied;
   const wholesaleLabel =
     wholesaleApplied?.group === 'vip'
@@ -470,13 +470,11 @@ export function ProductPage() {
     )
     .sort((a, b) => a.minQty - b.minQty);
   const originalUnitPrice =
-    typeof product.originalPrice === 'number'
-      ? Math.max(10, product.originalPrice + delta)
+    resolvedPricing.discountStatus === 'active'
+      ? Math.max(10, resolvedPricing.pricing.basePrice + delta)
       : undefined;
   const hasActiveDiscount =
-    resolvedPricing.discountStatus === 'active' &&
-    originalUnitPrice !== undefined &&
-    originalUnitPrice > unitPrice;
+    originalUnitPrice !== undefined && originalUnitPrice > unitPrice;
   const discountPercent = hasActiveDiscount ? resolvedPricing.discountPercent : 0;
   const displaySku = `${product.sku}${selectedVariant?.skuSuffix ?? ''}`;
 
@@ -551,7 +549,7 @@ export function ProductPage() {
     }
     for (const rel of relatedBundleProducts) {
       if (bundleCheckedIds.includes(rel.id)) {
-        const relResolved = resolveProductPricing(rel);
+        const relResolved = resolveCatalogPricing(rel);
         addToCart(rel.id, 1, { expectedPrice: relResolved.price });
         added += 1;
       }
@@ -623,7 +621,7 @@ export function ProductPage() {
     (isOutOfStock ? 0 : unitPrice) +
     relatedBundleProducts
       .filter((p) => bundleCheckedIds.includes(p.id))
-      .reduce((sum, p) => sum + resolveProductPricing(p).price, 0);
+      .reduce((sum, p) => sum + resolveCatalogPricing(p).price, 0);
 
   return (
     <div className={cn('space-y-8 md:space-y-10 lg:space-y-12', !isOutOfStock && 'pb-20 lg:pb-0')}>
@@ -733,10 +731,10 @@ export function ProductPage() {
                     </ul>
                   </div>
                 )}
-                {hasActiveDiscount && product.discount?.endsAt && (
+                {hasActiveDiscount && resolvedPricing.pricing.endsAt && (
                   <p className="text-caption text-ink-muted">
                     {t('product.discountUntil', {
-                      date: formatShortDate(product.discount.endsAt, lang),
+                      date: formatShortDate(resolvedPricing.pricing.endsAt, lang),
                     })}
                   </p>
                 )}
@@ -1030,7 +1028,7 @@ export function ProductPage() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {relatedBundleProducts.map((rel) => {
               const checked = bundleCheckedIds.includes(rel.id);
-              const relPrice = resolveProductPricing(rel).price;
+              const relPrice = resolveCatalogPricing(rel).price;
               const relName = getLocalized(rel.name, lang);
               return (
                 <label

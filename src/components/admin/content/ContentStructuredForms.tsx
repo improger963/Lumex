@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
+import { AlertTriangle } from 'lucide-react';
 import { AddRowButton, ItemShell, LocalizedField, NumberField, Section, TextField, ToggleField } from './contentFields';
 import { DailyOfferEditor } from './DailyOfferEditor';
 import { HeroSlidesEditor } from './HeroSlidesEditor';
+import { ProductPickerField } from './ProductPickerField';
 import { Label } from '../../ui/label';
 import { Textarea } from '../../ui/textarea';
 import { plainTextToRichText, richTextToPlainText } from '../../../lib/richText';
@@ -289,7 +291,17 @@ function BannersEditor({ value, onChange }: { value: BannersContent; onChange: (
       {items.length === 0 ? (
         <p className="text-caption text-ink-muted">{t('admin.cms.empty')}</p>
       ) : (
-        items.map((banner, index) => (
+        items.map((banner, index) => {
+          const copy = [
+            banner.title.hy,
+            banner.title.ru,
+            banner.text?.hy ?? '',
+            banner.text?.ru ?? '',
+          ].join(' ');
+          // Discount percentages must come from the pricing engine; manual copy
+          // is surfaced as a warning instead of silently drifting out of date.
+          const manualPercent = /\d\s*%/.test(copy);
+          return (
           <ItemShell
             key={banner.id}
             index={index}
@@ -322,9 +334,32 @@ function BannersEditor({ value, onChange }: { value: BannersContent; onChange: (
               <TextField id={`bn-link-${index}`} label={t('admin.cms.field.link')} value={banner.link ?? ''} onChange={(link) => update(index, { link })} mono />
             </div>
             <TextField id={`bn-img-${index}`} label={t('admin.cms.field.image')} value={banner.imageMediaId ?? ''} onChange={(imageMediaId) => update(index, { imageMediaId })} mono hint={t('admin.cms.field.mediaIdHint')} />
+            <ProductPickerField
+              id={`bn-promo-${index}`}
+              label={t('admin.cms.banner.promotionLink')}
+              value={banner.promotionProductId}
+              onChange={(promotionProductId) =>
+                update(index, { promotionProductId: promotionProductId || undefined })
+              }
+              hint={t('admin.cms.banner.promotionHint')}
+            />
+            {manualPercent && (
+              <p
+                role="status"
+                className="flex items-start gap-2 rounded-control bg-status-warning-soft p-2.5 text-caption text-lumex-warning-text"
+              >
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {banner.promotionProductId
+                    ? t('admin.cms.banner.promoCopyConflict')
+                    : t('admin.cms.banner.promoCopyHint')}
+                </span>
+              </p>
+            )}
             <ToggleField id={`bn-en-${index}`} label={t('admin.cms.field.enabled')} checked={banner.enabled} onChange={(enabled) => update(index, { enabled })} />
           </ItemShell>
-        ))
+          );
+        })
       )}
     </Section>
   );

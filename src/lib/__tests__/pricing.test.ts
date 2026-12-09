@@ -7,6 +7,8 @@ import {
   computeIncludedVat,
   computeMargin,
   computeSellingPrice,
+  getDiscountStatus,
+  resolveCatalogPricing,
   resolveProductPricing,
 } from '../pricing';
 
@@ -410,5 +412,124 @@ describe('pricing utilities', () => {
     });
 
     expect(computeIncludedVat(120000, 20)).toBe(20000);
+  });
+});
+
+describe('resolveCatalogPricing (API-resolved display pricing)', () => {
+  const now = Date.parse('2026-06-01T12:00:00.000Z');
+  const promoSummary = {
+    basePrice: 20000,
+    effectivePrice: 15000,
+    discountAmount: 5000,
+    discountPercent: 25,
+    source: 'category' as const,
+    promotionId: 'rule-25',
+    status: 'active' as const,
+  };
+
+  it('trusts the API-resolved promo price instead of re-applying the discount', () => {
+    // Regression: the storefront used to re-run the engine over an already
+    // discounted API price, which double-applied category/brand rules.
+    const resolved = resolveCatalogPricing(
+      { price: 15000, originalPrice: 20000, pricing: promoSummary },
+      now,
+    );
+    expect(resolved.price).toBe(15000);
+    expect(resolved.discountStatus).toBe('active');
+    expect(resolved.discountPercent).toBe(25);
+    expect(resolved.activePromoSource).toBe('category');
+    expect(resolved.pricing.effectivePrice).toBe(15000);
+    expect(resolved.pricing.discountAmount).toBe(5000);
+  });
+
+  it('re-evaluates the time window on the client (expiry and scheduling)', () => {
+    const expired = resolveCatalogPricing(
+      {
+        price: 15000,
+        originalPrice: 20000,
+        pricing: { ...promoSummary, endsAt: '2026-05-01T00:00:00.000Z' },
+      },
+      now,
+    );
+    expect(expired.price).toBe(20000);
+    expect(expired.discountStatus).toBe('expired');
+    expect(expired.discountPercent).toBe(0);
+
+    const scheduled = resolveCatalogPricing(
+      {
+        price: 15000,
+        originalPrice: 20000,
+        pricing: { ...promoSummary, startsAt: '2026-06-10T00:00:00.000Z' },
+      },
+      now,
+    );
+    expect(scheduled.price).toBe(20000);
+    expect(scheduled.discountStatus).toBe('scheduled');
+    expect(scheduled.activePromoSource).toBeUndefined();
+  });
+
+  it('ignores draft and archived promotions (inactive summary)', () => {
+    const inactive = resolveCatalogPricing(
+      {
+        price: 20000,
+        originalPrice: 20000,
+        pricing: {
+          ...promoSummary,
+          effectivePrice: 20000,
+          discountAmount: 0,
+          discountPercent: 0,
+          source: 'none',
+          status: 'inactive',
+        },
+      },
+      now,
+    );
+    expect(inactive.price).toBe(20000);
+    expect(inactive.discountStatus).toBe('inactive');
+    expect(inactive.activePromoSource).toBeUndefined();
+  });
+
+  it('applies only the wholesale tier on top of the resolved promo price', () => {
+    const tiered = resolveCatalogPricing(
+      { price: 15000, originalPrice: 20000, pricing: promoSummary },
+      now,
+      { group: 'wholesale', wholesalePercent: 20 },
+    );
+    expect(tiered.price).toBe(12000);
+    expect(tiered.wholesaleApplied).toMatchObject({
+      mode: 'percent',
+      percent: 20,
+      baseBeforeTier: 15000,
+    });
+    expect(tiered.activePromoSource).toBe('category');
+    expect(tiered.discountPercent).toBe(40);
+  });
+
+  it('falls back to the API price for legacy responses without a summary', () => {
+    const legacy = resolveCatalogPricing({ price: 18000, originalPrice: 20000 }, now);
+    expect(legacy.price).toBe(18000);
+    expect(legacy.discountStatus).toBe('active');
+    expect(legacy.discountPercent).toBe(10);
+    expect(legacy.pricing.basePrice).toBe(20000);
+    expect(legacy.pricing.effectivePrice).toBe(18000);
+
+    const plain = resolveCatalogPricing({ price: 20000, originalPrice: 20000 }, now);
+    expect(plain.price).toBe(20000);
+    expect(plain.discountStatus).toBeNull();
+    expect(plain.pricing.source).toBe('none');
+  });
+});
+
+describe('getDiscountStatus lifecycle flags', () => {
+  const now = Date.parse('2026-06-01T12:00:00.000Z');
+
+  it('treats draft and archived discounts as inactive regardless of the window', () => {
+    expect(
+      getDiscountStatus({ type: 'percent', value: 10, active: true, draft: true }, now),
+    ).toBe('inactive');
+    expect(
+      getDiscountStatus({ type: 'percent', value: 10, active: true, archived: true }, now),
+    ).toBe('inactive');
+    expect(getDiscountStatus({ type: 'percent', value: 10, active: true }, now)).toBe('active');
   });
 });

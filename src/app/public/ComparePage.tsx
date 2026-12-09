@@ -15,7 +15,7 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { useBrands } from '../../hooks/useBrands';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useProductsByIds } from '../../hooks/useProducts';
-import { resolveProductPricing } from '../../lib/pricing';
+import { resolveCatalogPricing } from '../../lib/pricing';
 import { usePageSeo } from '../../lib/seo';
 import { cn, getLocalized } from '../../lib/utils';
 import type { Brand, Locale } from '../../services/types';
@@ -238,12 +238,12 @@ export function ComparePage() {
                   {t('compare.priceRow')}
                 </th>
                 {orderedProducts.map((p) => {
-                  const resolved = resolveProductPricing(p, Date.now(), [], wholesaleTier);
+                  const resolved = resolveCatalogPricing(p, Date.now(), wholesaleTier);
                   return (
                     <td key={p.id} className="border-l border-border-subtle px-4 py-4 align-top">
                       <PriceBlock
                         price={resolved.price}
-                        originalPrice={resolved.discountStatus === 'active' ? p.originalPrice : undefined}
+                        originalPrice={resolved.discountStatus === 'active' ? resolved.pricing.basePrice : undefined}
                         size="card"
                         layout="column"
                         className="min-h-14"

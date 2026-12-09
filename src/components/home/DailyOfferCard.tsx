@@ -8,7 +8,7 @@ import { PriceBlock } from '../common/PriceBlock';
 import { Button } from '../ui/button';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
-import { resolveProductPricing } from '../../lib/pricing';
+import { resolveCatalogPricing } from '../../lib/pricing';
 import { resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn, getLocalized } from '../../lib/utils';
 import type { DailyOfferContent, Locale, PublicProduct } from '../../services/types';
@@ -19,7 +19,7 @@ import { useContentTranslator, useMediaUrl } from '../../hooks/useContent';
 /**
  * Premium daily-offer card (Workstream 08A).
  *
- * Prices ALWAYS come from `resolveProductPricing` — the same engine the PDP,
+ * Prices ALWAYS come from `resolveCatalogPricing` — the same engine the PDP,
  * cart and checkout use — so the card can never advertise a discount the cart
  * does not honour. The countdown only renders when a genuine expiration exists
  * (an active product discount end date or the administered offer end date).
@@ -88,17 +88,30 @@ export function DailyOfferCard({
   const deliveryEstimate = useProductDeliveryEstimate(product);
   const wholesaleTier = useWholesaleTier();
 
-  const resolved = product ? resolveProductPricing(product, Date.now(), [], wholesaleTier) : null;
+  const resolved = product ? resolveCatalogPricing(product, Date.now(), wholesaleTier) : null;
   const hasDiscount = Boolean(
     resolved &&
       resolved.discountStatus === 'active' &&
-      typeof product?.originalPrice === 'number' &&
-      product.originalPrice > resolved.price,
+      resolved.pricing.basePrice > resolved.price,
   );
   const discountPercent = hasDiscount && resolved ? resolved.discountPercent : 0;
 
-  const discountEndsAt =
-    hasDiscount && product?.discount?.endsAt ? product.discount.endsAt : undefined;
+  const discountEndsAt = hasDiscount && resolved?.pricing.endsAt
+    ? resolved.pricing.endsAt
+    : undefined;
+  // Re-render once the promotion window closes so an expired discount (badge
+  // and countdown) disappears even when the countdown itself is hidden.
+  const [, setExpiryTick] = useState(0);
+  useEffect(() => {
+    if (!discountEndsAt) return;
+    const remaining = Date.parse(discountEndsAt) - Date.now();
+    if (!Number.isFinite(remaining) || remaining <= 0) return;
+    const timer = window.setTimeout(
+      () => setExpiryTick((tick) => tick + 1),
+      Math.min(remaining + 1_000, 2_147_000_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [discountEndsAt]);
   const countdownTarget = offer.showCountdown
     ? discountEndsAt ?? offer.endsAt
     : undefined;
@@ -224,7 +237,7 @@ export function DailyOfferCard({
 
           <PriceBlock
             price={resolved.price}
-            originalPrice={hasDiscount ? product.originalPrice : undefined}
+            originalPrice={hasDiscount && resolved ? resolved.pricing.basePrice : undefined}
             discountPercent={0}
             size="card"
             layout="row"

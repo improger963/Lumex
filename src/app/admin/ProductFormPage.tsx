@@ -69,7 +69,6 @@ import {
   computeDiscountedPrice,
   computeMargin,
   computeMarkupFromPrice,
-  computeRawDiscountedPrice,
   computeSellingPrice,
 } from '../../lib/pricing';
 import { evaluatePriceWarning, resolveFinanceSettings } from '../../lib/finance';
@@ -83,7 +82,6 @@ import { api } from '../../services/apiClient';
 import {
   ApiError,
   type Locale,
-  type ProductDiscount,
   type ProductPayload,
   type ProductOperationRequest,
 } from '../../services/types';
@@ -96,13 +94,6 @@ function isoToLocalInput(iso?: string): string {
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function localInputToIso(val?: string): string | undefined {
-  if (!val?.trim()) return undefined;
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return undefined;
-  return d.toISOString();
 }
 
 function optionalIntInput(value: unknown): number | undefined {
@@ -345,9 +336,7 @@ export function ProductFormPage() {
       if (!el) return;
       discountScrolledRef.current = true;
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const targetInput = el.querySelector<HTMLElement>(
-        'input:not([type="hidden"]), button',
-      );
+      const targetInput = el.querySelector<HTMLElement>('a, button');
       targetInput?.focus({ preventScroll: true });
     }, 150);
     return () => window.clearTimeout(timer);
@@ -394,11 +383,6 @@ export function ProductFormPage() {
   const watchedCost = watch('cost');
   const watchedMarkup = watch('markupPercent');
   const watchedOriginalPrice = watch('originalPrice');
-  const watchedDiscountType = watch('discountType');
-  const watchedDiscountValue = watch('discountValue');
-  const watchedDiscountStartsAt = watch('discountStartsAt');
-  const watchedDiscountEndsAt = watch('discountEndsAt');
-  const watchedDiscountActive = watch('discountActive');
   const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   const hasValidCost = Number.isFinite(watchedCost) && watchedCost > 0;
@@ -407,65 +391,31 @@ export function ProductFormPage() {
   const hasValidOriginalPrice =
     Number.isFinite(watchedOriginalPrice) && watchedOriginalPrice > 0;
 
-  const previewDiscountObj: ProductDiscount | undefined =
-    watchedDiscountType !== 'none' &&
-    typeof watchedDiscountValue === 'number' &&
-    Number.isFinite(watchedDiscountValue) &&
-    watchedDiscountValue > 0
-      ? {
-          type: watchedDiscountType,
-          value: watchedDiscountValue,
-          startsAt: localInputToIso(watchedDiscountStartsAt),
-          endsAt: localInputToIso(watchedDiscountEndsAt),
-          active: watchedDiscountActive,
-        }
-      : undefined;
+  // Storefront prices come from the pricing engine and are already resolved on
+  // the product payload; the form only previews them and never re-applies
+  // promotions of its own.
+  const pricingSummary = productQuery.data?.pricing;
+  const summaryActive = pricingSummary?.status === 'active';
+  const summaryDiscountPercent =
+    summaryActive && pricingSummary ? Math.round(pricingSummary.discountPercent) : 0;
+  const summaryBaseChanged = Boolean(
+    pricingSummary &&
+      hasValidOriginalPrice &&
+      pricingSummary.basePrice !== watchedOriginalPrice,
+  );
+  const summaryFinalPrice = !hasValidOriginalPrice
+    ? 0
+    : summaryActive && pricingSummary
+      ? summaryBaseChanged
+        ? computeDiscountedPrice(watchedOriginalPrice, {
+            type: 'percent',
+            value: summaryDiscountPercent,
+            active: true,
+          }).price
+        : pricingSummary.effectivePrice
+      : watchedOriginalPrice;
 
-  const discountedPreview = useMemo(() => {
-    if (!hasValidOriginalPrice) {
-      return { price: 0, discountPercent: 0, isDiscountActive: false, status: null };
-    }
-    if (!previewDiscountObj) {
-      return {
-        price: watchedOriginalPrice,
-        discountPercent: 0,
-        isDiscountActive: false,
-        status: null,
-      };
-    }
-    return computeDiscountedPrice(watchedOriginalPrice, previewDiscountObj);
-  }, [hasValidOriginalPrice, watchedOriginalPrice, previewDiscountObj]);
-
-  const previewTargetPrice = useMemo(() => {
-    if (!hasValidOriginalPrice) return 0;
-    if (!previewDiscountObj) return watchedOriginalPrice;
-    const raw = computeRawDiscountedPrice(watchedOriginalPrice, previewDiscountObj);
-    return raw > 0 ? raw : 0;
-  }, [hasValidOriginalPrice, watchedOriginalPrice, previewDiscountObj]);
-
-  const previewSavingPercent = useMemo(() => {
-    if (
-      !hasValidOriginalPrice ||
-      !previewDiscountObj ||
-      previewTargetPrice <= 0 ||
-      previewTargetPrice >= watchedOriginalPrice
-    ) {
-      return 0;
-    }
-    return Math.max(
-      1,
-      Math.round(
-        ((watchedOriginalPrice - previewTargetPrice) / watchedOriginalPrice) * 100,
-      ),
-    );
-  }, [hasValidOriginalPrice, previewDiscountObj, previewTargetPrice, watchedOriginalPrice]);
-
-  const liveFinalPrice =
-    discountedPreview.isDiscountActive
-      ? discountedPreview.price
-      : hasValidOriginalPrice
-        ? watchedOriginalPrice
-        : 0;
+  const liveFinalPrice = summaryFinalPrice;
 
   const liveMargin =
     liveFinalPrice > 0 && hasValidCost
@@ -560,19 +510,6 @@ export function ProductFormPage() {
           }
         : undefined;
 
-    const discountPayload: ProductDiscount | undefined =
-      values.discountType !== 'none' &&
-      typeof values.discountValue === 'number' &&
-      Number.isFinite(values.discountValue)
-        ? {
-            type: values.discountType,
-            value: values.discountValue,
-            startsAt: localInputToIso(values.discountStartsAt),
-            endsAt: localInputToIso(values.discountEndsAt),
-            active: values.discountActive,
-          }
-        : undefined;
-
     const leadMin = values.leadTimeDays?.min;
     const leadMax = values.leadTimeDays?.max;
     const leadTimePayload =
@@ -597,8 +534,9 @@ export function ProductFormPage() {
         typeof values.vipPrice === 'number' && Number.isFinite(values.vipPrice)
           ? Math.round(values.vipPrice)
           : undefined,
+      // Promotions live in /admin/promotions; omitting `discount` keeps the
+      // stored campaign (name, campaignId, draft, archived) untouched.
       originalPrice: values.originalPrice,
-      discount: discountPayload,
       categoryId: values.categoryId,
       brandId: values.brandId,
       images: values.images,
@@ -647,11 +585,7 @@ export function ProductFormPage() {
       let saved;
       if (isEdit && id) {
         saved = await updateMutation.mutateAsync({ id, payload });
-        toast.success(
-          discountPayload
-            ? t('toast.discountSaved')
-            : t('admin.products.form.updatedToast'),
-        );
+        toast.success(t('admin.products.form.updatedToast'));
       } else {
         saved = await createMutation.mutateAsync(payload);
         toast.success(t('admin.products.form.createdToast'));
@@ -697,18 +631,6 @@ export function ProductFormPage() {
         }
         if (err.code === 'INVALID_ORIGINAL_PRICE') {
           setError('originalPrice', { message: 'validation.pricePositive' });
-          return;
-        }
-        if (err.code === 'INVALID_DISCOUNT') {
-          setError('discountValue', {
-            message: 'admin.products.pricing.invalidDiscountedPrice',
-          });
-          return;
-        }
-        if (err.code === 'INVALID_DISCOUNT_DATES') {
-          setError('discountEndsAt', {
-            message: 'admin.products.pricing.discountEndBeforeStart',
-          });
           return;
         }
       }
@@ -1528,132 +1450,113 @@ export function ProductFormPage() {
                   )}
 
                   <details open={discountOpen} onToggle={(event) => setDiscountOpen(event.currentTarget.open)} className="space-y-3">
-                    <summary className="min-h-11 cursor-pointer font-semibold">{t('admin.sidebar.discounts')}</summary>
-                  <div
-                    ref={discountSectionRef}
-                    id="discount-section"
-                    className="space-y-3 border-t border-border-subtle pt-4"
-                  >
-                    <FieldWrapper label={t('admin.products.fields.discountType')}>
-                      <div className="grid grid-cols-3 gap-2">
-                        {(['none', 'percent', 'fixed'] as const).map((optionType) => {
-                          const selected = watchedDiscountType === optionType;
-                          return (
-                            <label
-                              key={optionType}
-                              className={cn(
-                                'flex min-h-11 cursor-pointer items-center justify-center rounded-control border px-2 py-2 text-center text-caption font-medium transition-colors sm:min-h-9',
-                                selected
-                                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                                  : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
-                              )}
-                            >
-                              <input
-                                type="radio"
-                                value={optionType}
-                                {...register('discountType')}
-                                className="sr-only"
-                              />
-                              <span className="truncate">{t(`discount.${optionType}`)}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </FieldWrapper>
-
-                    {watchedDiscountType !== 'none' && (
-                      <div className="space-y-3 rounded-control border border-border-subtle bg-surface p-3">
-                        <FieldWrapper
-                          htmlFor="product-discount-value"
-                          label={t('admin.products.fields.discountValue')}
-                          error={
-                            errors.discountValue?.message
-                              ? t(errors.discountValue.message)
-                              : undefined
-                          }
-                          required
-                        >
-                          <div className="relative">
-                            <Input
-                              id="product-discount-value"
-                              type="number"
-                              min={1}
-                              max={
-                                watchedDiscountType === 'percent' ? 100 : undefined
-                              }
-                              step={watchedDiscountType === 'percent' ? '1' : '10'}
-                              {...register('discountValue', {
-                                setValueAs: (v) =>
-                                  v === '' || v === null || v === undefined
-                                    ? undefined
-                                    : Number(v),
-                              })}
-                              className="pr-8 font-sans tabular-nums"
-                              aria-invalid={Boolean(errors.discountValue)}
-                            />
-                            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-sans text-small text-ink-muted">
-                              {watchedDiscountType === 'percent' ? '%' : '֏'}
-                            </span>
+                    <summary className="min-h-11 cursor-pointer font-semibold">{t('admin.promotions.title')}</summary>
+                    <div
+                      ref={discountSectionRef}
+                      id="discount-section"
+                      className="space-y-3 border-t border-border-subtle pt-4"
+                    >
+                      <div className="space-y-3 rounded-control border border-border-subtle bg-surface p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <p className="text-caption font-semibold text-ink">
+                              {t('admin.promotions.productSection.title')}
+                            </p>
+                            <p className="text-caption text-ink-muted">
+                              {t('admin.promotions.productSection.description')}
+                            </p>
                           </div>
-                        </FieldWrapper>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <FieldWrapper
-                            htmlFor="product-discount-starts"
-                            label={t('admin.products.fields.discountStartsAt')}
-                            error={
-                              errors.discountStartsAt?.message
-                                ? t(errors.discountStartsAt.message)
-                                : undefined
-                            }
-                          >
-                            <Input
-                              id="product-discount-starts"
-                              type="datetime-local"
-                              {...register('discountStartsAt')}
-                              className="font-sans text-caption tabular-nums"
-                            />
-                          </FieldWrapper>
-
-                          <FieldWrapper
-                            htmlFor="product-discount-ends"
-                            label={t('admin.products.fields.discountEndsAt')}
-                            error={
-                              errors.discountEndsAt?.message
-                                ? t(errors.discountEndsAt.message)
-                                : undefined
-                            }
-                          >
-                            <Input
-                              id="product-discount-ends"
-                              type="datetime-local"
-                              {...register('discountEndsAt')}
-                              className="font-sans text-caption tabular-nums"
-                              aria-invalid={Boolean(errors.discountEndsAt)}
-                            />
-                          </FieldWrapper>
+                          {summaryDiscountPercent > 0 && (
+                            <Badge variant="default" className="gap-1 font-sans tabular-nums">
+                              <Sparkles className="size-3" aria-hidden="true" />
+                              <span>-{summaryDiscountPercent}%</span>
+                            </Badge>
+                          )}
                         </div>
 
-                        <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2">
-                          <Label
-                            htmlFor="product-discount-active"
-                            className="cursor-pointer text-caption font-medium text-ink"
-                          >
-                            {t('admin.discounts.discountActiveLabel')}
-                          </Label>
-                          <Switch
-                            id="product-discount-active"
-                            checked={watchedDiscountActive}
-                            onCheckedChange={(val) =>
-                              setValue('discountActive', Boolean(val), {
-                                shouldDirty: true,
-                              })
-                            }
-                          />
-                        </div>
+                        <dl className="grid grid-cols-1 gap-2 text-caption sm:grid-cols-3">
+                          <div className="rounded-control bg-surface-muted/60 px-3 py-2">
+                            <dt className="text-ink-muted">
+                              {t('admin.promotions.productSection.regularPrice')}
+                            </dt>
+                            <dd className="mt-0.5 font-sans font-semibold text-ink tabular-nums">
+                              {hasValidOriginalPrice ? formatAmd(watchedOriginalPrice) : '—'}
+                            </dd>
+                          </div>
+                          <div className="rounded-control bg-surface-muted/60 px-3 py-2">
+                            <dt className="text-ink-muted">
+                              {t('admin.promotions.productSection.discount')}
+                            </dt>
+                            <dd className="mt-0.5 font-sans font-semibold text-ink tabular-nums">
+                              {summaryDiscountPercent > 0
+                                ? `-${summaryDiscountPercent}%`
+                                : t('admin.promotions.productSection.none')}
+                            </dd>
+                          </div>
+                          <div className="rounded-control bg-surface-muted/60 px-3 py-2">
+                            <dt className="text-ink-muted">
+                              {t('admin.promotions.productSection.finalPrice')}
+                            </dt>
+                            <dd className="mt-0.5 font-sans font-semibold text-ink tabular-nums">
+                              {summaryFinalPrice > 0 ? formatAmd(summaryFinalPrice) : '—'}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        {summaryActive &&
+                          pricingSummary &&
+                          pricingSummary.source !== 'product' &&
+                          pricingSummary.source !== 'none' && (
+                            <p
+                              role="status"
+                              className="rounded-control border border-status-info/25 bg-status-info-soft px-3 py-2 text-caption text-lumex-info-text"
+                            >
+                              {t('admin.promotions.productSection.ruleNote', {
+                                source: t(`admin.promotions.kind.${pricingSummary.source}`),
+                                percent: summaryDiscountPercent,
+                              })}
+                            </p>
+                          )}
+
+                        <p className="text-caption text-ink-muted">
+                          {t('admin.promotions.productSection.managedNote')}
+                        </p>
+
+                        {isEdit && id ? (
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              nativeButton={false}
+                              render={
+                                <Link to={`/admin/promotions?product=${encodeURIComponent(id)}`} />
+                              }
+                            >
+                              <ExternalLink aria-hidden="true" />
+                              {t('admin.promotions.productSection.openCenter')}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              nativeButton={false}
+                              render={
+                                <Link
+                                  to={`/admin/promotions?product=${encodeURIComponent(id)}&new=1`}
+                                />
+                              }
+                            >
+                              <Plus aria-hidden="true" />
+                              {t('admin.promotions.productSection.create')}
+                            </Button>
+                          </div>
+                        ) : (
+                          <p className="text-caption text-ink-muted">
+                            {t('admin.promotions.productSection.createHint')}
+                          </p>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    </div>
                   </details>
 
                   <div className="space-y-2 rounded-control border border-border-subtle bg-surface p-4">
@@ -1661,14 +1564,14 @@ export function ProductFormPage() {
                       <p className="text-caption font-medium text-ink-muted">
                         {t('admin.products.fields.finalPrice')}
                       </p>
-                      {previewSavingPercent > 0 && (
+                      {summaryDiscountPercent > 0 && (
                         <Badge
                           variant="default"
                           data-testid="computed-discount-badge"
                           className="gap-1 font-sans tabular-nums"
                         >
                           <Sparkles className="size-3" aria-hidden="true" />
-                          <span>-{previewSavingPercent}%</span>
+                          <span>-{summaryDiscountPercent}%</span>
                         </Badge>
                       )}
                     </div>
@@ -1678,17 +1581,9 @@ export function ProductFormPage() {
                         data-testid="computed-selling-price"
                         className="font-sans text-price-lg font-bold text-ink tabular-nums"
                       >
-                        {previewTargetPrice > 0
-                          ? formatAmd(
-                              discountedPreview.isDiscountActive
-                                ? discountedPreview.price
-                                : previewTargetPrice,
-                            )
-                          : liveFinalPrice > 0
-                            ? formatAmd(liveFinalPrice)
-                            : '—'}
+                        {summaryFinalPrice > 0 ? formatAmd(summaryFinalPrice) : '—'}
                       </p>
-                      {previewSavingPercent > 0 && hasValidOriginalPrice && (
+                      {summaryDiscountPercent > 0 && hasValidOriginalPrice && (
                         <span className="font-sans text-small text-ink-muted line-through tabular-nums">
                           {formatAmd(watchedOriginalPrice)}
                         </span>

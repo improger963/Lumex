@@ -8,7 +8,7 @@ import { useWishlist } from '../../hooks/useCommerce';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
 import { queryKeys } from '../../lib/queryKeys';
-import { resolveProductPricing } from '../../lib/pricing';
+import { resolveCatalogPricing } from '../../lib/pricing';
 import { resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
@@ -66,11 +66,10 @@ function ProductCardInner({
   const isOutOfStock = deliveryEstimate
     ? !deliveryEstimate.available
     : product.stock <= 0;
-  const resolved = resolveProductPricing(product, Date.now(), [], wholesaleTier);
+  const resolved = resolveCatalogPricing(product, Date.now(), wholesaleTier);
   const hasActiveDiscount =
     resolved.discountStatus === 'active' &&
-    typeof product.originalPrice === 'number' &&
-    product.originalPrice > resolved.price;
+    resolved.pricing.basePrice > resolved.price;
   const discountPercent = hasActiveDiscount ? resolved.discountPercent : 0;
   const wholesaleApplied = resolved.wholesaleApplied;
   const wholesaleLabel =
@@ -249,7 +248,7 @@ function ProductCardInner({
           <div className="flex flex-col gap-1">
             <PriceBlock
               price={resolved.price}
-              originalPrice={hasActiveDiscount ? product.originalPrice : undefined}
+              originalPrice={hasActiveDiscount ? resolved.pricing.basePrice : undefined}
               layout="column"
               size="card"
               className="xl:items-end"

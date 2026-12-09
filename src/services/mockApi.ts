@@ -1815,12 +1815,27 @@ function normalizeAndValidateDiscount(
     );
   }
 
+  const campaignId =
+    typeof discount.campaignId === 'string' ? discount.campaignId.trim() : '';
+  const promotionName =
+    discount.name &&
+    typeof discount.name.hy === 'string' &&
+    typeof discount.name.ru === 'string'
+      ? { hy: discount.name.hy.trim(), ru: discount.name.ru.trim() }
+      : undefined;
+
   const normalized: ProductDiscount = {
     type: discount.type,
     value: discount.value,
     active: Boolean(discount.active),
     ...(startsAt ? { startsAt: new Date(startMs!).toISOString() } : {}),
     ...(endsAt ? { endsAt: new Date(endMs!).toISOString() } : {}),
+    ...(promotionName && (promotionName.hy || promotionName.ru)
+      ? { name: promotionName }
+      : {}),
+    ...(campaignId ? { campaignId } : {}),
+    ...(discount.draft ? { draft: true } : {}),
+    ...(discount.archived ? { archived: true } : {}),
   };
 
   const rawDiscounted = computeRawDiscountedPrice(originalPrice, normalized);

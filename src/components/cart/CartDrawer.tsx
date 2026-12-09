@@ -12,7 +12,7 @@ import { useUiStore } from '../../store/uiStore';
 import {
   computeFreeShippingProgress,
   computeIncludedVat,
-  resolveProductPricing,
+  resolveCatalogPricing,
 } from '../../lib/pricing';
 import type { WholesaleTierInput } from '../../lib/pricing';
 import { formatAmd, getLocalized } from '../../lib/utils';
@@ -91,7 +91,7 @@ const CartRow = memo(function CartRow({
     : undefined;
   const unitPrice = Math.max(
     10,
-    resolveProductPricing(product, Date.now(), [], tier ? { ...tier, qty: item.qty } : undefined).price + (variant?.priceDelta ?? 0),
+    resolveCatalogPricing(product, Date.now(), tier ? { ...tier, qty: item.qty } : undefined).price + (variant?.priceDelta ?? 0),
   );
   const availableStock = variant?.stock ?? product.stock;
   const maxStock = Math.max(1, availableStock);
@@ -298,7 +298,7 @@ export function CartDrawer() {
       : undefined;
     const unitPrice = Math.max(
       10,
-      resolveProductPricing(p, Date.now(), [], wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price + (variant?.priceDelta ?? 0),
+      resolveCatalogPricing(p, Date.now(), wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price + (variant?.priceDelta ?? 0),
     );
     return sum + unitPrice * item.qty;
   }, 0);
@@ -306,7 +306,7 @@ export function CartDrawer() {
     const p = productsById[item.productId];
     return (
       p &&
-      resolveProductPricing(p, Date.now(), [], wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).wholesaleApplied != null
+      resolveCatalogPricing(p, Date.now(), wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).wholesaleApplied != null
     );
   });
 

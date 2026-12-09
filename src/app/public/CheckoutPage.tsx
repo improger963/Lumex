@@ -32,7 +32,7 @@ import {
 import {
   calculateShippingCost,
   computeIncludedVat,
-  resolveProductPricing,
+  resolveCatalogPricing,
 } from '../../lib/pricing';
 import {
   cartHasSplitShipments,
@@ -286,13 +286,12 @@ export function CheckoutPage() {
         ? p.variants?.find((v) => v.id === item.variantId)
         : undefined;
       const delta = variant?.priceDelta ?? 0;
-      // p.price is already base-resolved server-side; re-running with the tier
-      // applies the wholesale multiplier once (idempotent on the base) before the
-      // variant delta — matching the authoritative createOrder path.
+      // p.price is already resolved server-side (promotion applied); re-running
+      // the catalog resolver only applies the wholesale tier once on top.
       const baseUnit = Math.max(10, p.price + delta);
       const tieredUnit = Math.max(
         10,
-        resolveProductPricing(p, Date.now(), [], wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price + delta,
+        resolveCatalogPricing(p, Date.now(), wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price + delta,
       );
       return {
         subtotal: acc.subtotal + tieredUnit * item.qty,
@@ -691,7 +690,7 @@ export function CheckoutPage() {
             : undefined;
           const unitPrice = Math.max(
             10,
-            resolveProductPricing(p, Date.now(), [], wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price +
+            resolveCatalogPricing(p, Date.now(), wholesaleTier ? { ...wholesaleTier, qty: item.qty } : undefined).price +
               (variant?.priceDelta ?? 0),
           );
           return (

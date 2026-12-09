@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -57,6 +58,8 @@ import {
   useSections,
 } from '../../hooks/useContent';
 import { useProducts, useProductsByIds } from '../../hooks/useProducts';
+import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
+import { resolveCatalogPricing } from '../../lib/pricing';
 import { invalidateDomain } from '../../lib/queryKeys';
 import { isExternalUrl, resolveLocalizedRichText, safeUrl } from '../../lib/richText';
 import { getCategoryStudioImage, resolveStudioImageSrc } from '../../lib/studioImages';
@@ -191,6 +194,39 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
         <ProductGrid products={products} loading={query.isLoading} skeletonCount={8} cols={4} brandsById={brandsById} staggerKey={selectedRail.id} />
       )}
     </Section>
+  );
+}
+
+/**
+ * Live discount badge for a banner linked to a centralized promotion. The
+ * percentage is derived from the resolved catalog price, never from banner copy,
+ * so an expired campaign disappears on its own.
+ */
+function BannerPromotionBadge({ productId }: { productId: string }) {
+  const wholesaleTier = useWholesaleTier();
+  const query = useProductsByIds([productId], true);
+  const product = query.data?.[0];
+  const resolved = product ? resolveCatalogPricing(product, Date.now(), wholesaleTier) : null;
+  const endsAt = resolved?.pricing.endsAt;
+  const [, setExpiryTick] = useState(0);
+
+  useEffect(() => {
+    if (!endsAt) return;
+    const remaining = Date.parse(endsAt) - Date.now();
+    if (!Number.isFinite(remaining) || remaining <= 0) return;
+    const timer = window.setTimeout(
+      () => setExpiryTick((tick) => tick + 1),
+      Math.min(remaining + 1_000, 2_147_000_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [endsAt]);
+
+  if (!resolved || resolved.discountStatus !== 'active') return null;
+  if (resolved.pricing.basePrice <= resolved.price) return null;
+  return (
+    <span className="inline-flex w-fit items-center rounded-small bg-champagne-100 px-2.5 py-1 font-sans text-caption font-bold text-ink tabular-nums">
+      -{Math.round(resolved.discountPercent)}%
+    </span>
   );
 }
 
@@ -341,6 +377,9 @@ export function HomeBelowFold() {
                   {(title || subtitle) && <div className="absolute inset-0 bg-gradient-to-r from-surface-dark/90 via-surface-dark/50 to-transparent" />}
                 </div>}
                 <div className="max-w-lg space-y-3">
+                  {banner.promotionProductId && (
+                    <BannerPromotionBadge productId={banner.promotionProductId} />
+                  )}
                   <p className="text-balance font-heading text-section font-bold text-white">
                     {title}
                   </p>

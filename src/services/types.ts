@@ -21,9 +21,38 @@ export type ProductDiscount = {
   startsAt?: string; // ISO timestamp
   endsAt?: string; // ISO timestamp
   active: boolean;
+  /**
+   * Promotion-center metadata (all optional and backward compatible).
+   * `name` is the administrator-facing campaign name, `campaignId` groups the
+   * same campaign across several products, `draft`/`archived` are lifecycle
+   * flags. Pricing still only reads `active` + the date window, so records
+   * written by older versions keep working unchanged.
+   */
+  name?: LocalizedString;
+  campaignId?: string;
+  draft?: boolean;
+  archived?: boolean;
 };
 
 export type DiscountStatus = 'active' | 'scheduled' | 'expired' | 'inactive';
+
+/**
+ * One authoritative pricing summary for a product. Produced by the pricing
+ * engine and exposed on public/admin projections so every UI surface renders
+ * the same resolved numbers instead of recalculating promotions.
+ */
+export type PricingSummary = {
+  basePrice: number;
+  effectivePrice: number;
+  discountAmount: number;
+  discountPercent: number;
+  source: 'product' | 'category' | 'brand' | 'none';
+  /** Rule id for category/brand campaigns, campaign id (or product id) for product discounts. */
+  promotionId?: string;
+  startsAt?: string;
+  endsAt?: string;
+  status: DiscountStatus | null;
+};
 
 export type ProductVariant = {
   id: string;
@@ -166,6 +195,8 @@ export type PublicProduct = Omit<
   'cost' | 'markupPercent' | 'internalCode' | 'supplierId' | 'supplierProductCode'
 > & {
   activePromoSource?: 'product' | 'category' | 'brand';
+  /** Resolved pricing produced by the pricing engine (single source of truth). */
+  pricing?: PricingSummary;
 };
 
 export type AdminProduct = Product & {
@@ -174,6 +205,8 @@ export type AdminProduct = Product & {
   discountStatus?: DiscountStatus | null;
   discountPercent?: number;
   activePromoSource?: 'product' | 'category' | 'brand';
+  /** Resolved pricing produced by the pricing engine (single source of truth). */
+  pricing?: PricingSummary;
 };
 
 export type Category = {
@@ -1757,6 +1790,12 @@ export type Banner = {
   enabled: boolean;
   startsAt?: string;
   endsAt?: string;
+  /**
+   * Optional link to a centralized product promotion. When present the storefront
+   * renders the live discount percentage from the pricing engine instead of any
+   * manually written percentage in the banner copy.
+   */
+  promotionProductId?: string;
 };
 
 export type BannersContent = {

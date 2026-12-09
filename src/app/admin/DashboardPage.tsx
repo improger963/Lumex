@@ -161,7 +161,7 @@ export function DashboardPage() {
   const quickActionCards = [
     { to: '/admin/products/new', icon: Plus, title: t('admin.dashboard.quickActions.addProduct') },
     { to: '/admin/inventory', icon: Package, title: t('adminV7.updateInventory') },
-    { to: '/admin/promo-rules?new=1', icon: Percent, title: t('adminV7.createDiscount') },
+    { to: '/admin/promotions?new=1', icon: Percent, title: t('adminV7.createDiscount') },
     { to: '/admin/content/slider', icon: Sparkles, title: t('adminV7.changeBanner') },
     { to: '/admin/content/daily-offer', icon: Ticket, title: t('adminV7.changeDailyOffer') },
     { to: '/admin/products?import=1', icon: Plus, title: t('adminV7.importProducts') },
@@ -173,7 +173,7 @@ export function DashboardPage() {
     { to: '/admin/moderation?tab=callbacks&pending=1', label: t('adminExtra.tabCallbacks'), count: stats?.pendingCallbacks },
     { to: '/admin/chats?unread=1', label: t('adminV7.unreadOnly'), count: stats ? totalChatsQueued : undefined },
     { to: '/admin/products?stock=low', label: t('admin.dashboard.lowStockTitleDynamic', { threshold: defaultThreshold }), count: lowStockQuery.isError ? undefined : lowStockQuery.data?.total },
-    { to: '/admin/promo-rules?expiring=1', label: t('adminV7.expiringCampaigns'), count: rulesQuery.data?.filter((rule) => isPromoRuleExpiringSoon(rule)).length },
+    { to: '/admin/promotions?tab=active', label: t('adminV7.expiringCampaigns'), count: rulesQuery.data?.filter((rule) => isPromoRuleExpiringSoon(rule)).length },
   ];
 
   return (

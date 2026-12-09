@@ -156,15 +156,9 @@ const NAV_GROUPS: NavGroup[] = [
     labelKey: 'adminV7.marketing',
     items: [
       {
-        to: '/admin/discounts',
-        labelKey: 'admin.sidebar.discounts',
+        to: '/admin/promotions',
+        labelKey: 'admin.sidebar.promotions',
         icon: Percent,
-        end: false,
-      },
-      {
-        to: '/admin/promo-rules',
-        labelKey: 'adminExtra.navPromoRules',
-        icon: Tags,
         end: false,
       },
       {

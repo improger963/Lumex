@@ -347,11 +347,16 @@ export const router = createBrowserRouter([
             },
           },
           {
-            path: 'discounts',
+            path: 'promotions',
             lazy: async () => {
-              const { DiscountsPage } = await import('./app/admin/DiscountsPage');
-              return { Component: DiscountsPage };
+              const { PromotionsPage } = await import('./app/admin/PromotionsPage');
+              return { Component: PromotionsPage };
             },
+          },
+          {
+            // The old product-discount table is now one view of the central page.
+            path: 'discounts',
+            element: <Navigate to="/admin/promotions?tab=active" replace />,
           },
           {
             path: 'coupons',
@@ -380,11 +385,9 @@ export const router = createBrowserRouter([
             },
           },
           {
+            // Category/brand rules moved into the central promotion editor.
             path: 'promo-rules',
-            lazy: async () => {
-              const { PromoRulesPage } = await import('./app/admin/PromoRulesPage');
-              return { Component: PromoRulesPage };
-            },
+            element: <Navigate to="/admin/promotions?kind=category" replace />,
           },
           {
             path: 'moderation',

@@ -1,5 +1,6 @@
 import type {
   DiscountStatus,
+  PricingSummary,
   Product,
   ProductDiscount,
   PromoRule,
@@ -55,6 +56,8 @@ export function getDiscountStatus(
   nowMs = Date.now(),
 ): DiscountStatus | null {
   if (!discount) return null;
+  // Draft/archived promotions keep their terms but never participate in pricing.
+  if (discount.draft || discount.archived) return 'inactive';
   if (!discount.active) return 'inactive';
   if (discount.startsAt) {
     const startMs = Date.parse(discount.startsAt);
@@ -169,73 +172,23 @@ export type WholesaleApplied = {
   minQty?: number;
 };
 
-export function resolveProductPricing<
-  T extends Pick<
-    Product,
-    'price' | 'originalPrice' | 'discount' | 'wholesalePrice' | 'vipPrice'
-  > & {
-    categoryId?: string;
-    brandId?: string;
-  },
->(
-  product: T,
-  nowMs = Date.now(),
-  promoRules: PromoRule[] = [],
-  tier?: WholesaleTierInput,
-): T & {
-  discountStatus: DiscountStatus | null;
-  discountPercent: number;
-  activePromoSource?: 'product' | 'category' | 'brand';
-  wholesaleApplied?: WholesaleApplied;
-} {
-  const baseOriginal =
-    product.originalPrice && product.originalPrice > 0
-      ? product.originalPrice
-      : product.price;
-
-  let bestPrice = baseOriginal;
-  let bestPercent = 0;
-  let bestSource: 'product' | 'category' | 'brand' | undefined;
-  let resolvedStatus: DiscountStatus | null = product.discount
-    ? getDiscountStatus(product.discount, nowMs)
-    : null;
-
-  if (product.discount && baseOriginal > 0) {
-    const productEval = computeDiscountedPrice(
-      baseOriginal,
-      product.discount,
-      nowMs,
-    );
-    if (productEval.isDiscountActive && productEval.price < bestPrice) {
-      bestPrice = productEval.price;
-      bestPercent = productEval.discountPercent;
-      bestSource = 'product';
-      resolvedStatus = productEval.status;
-    }
-  }
-
-  for (const rule of promoRules) {
-    const matchesTarget =
-      (rule.targetType === 'category' && product.categoryId === rule.targetId) ||
-      (rule.targetType === 'brand' && product.brandId === rule.targetId);
-    if (!matchesTarget) continue;
-
-    const ruleEval = computeDiscountedPrice(baseOriginal, rule.discount, nowMs);
-    if (ruleEval.isDiscountActive && ruleEval.price < bestPrice) {
-      bestPrice = ruleEval.price;
-      bestPercent = ruleEval.discountPercent;
-      bestSource = rule.targetType;
-      resolvedStatus = 'active';
-    }
-  }
-
-  let finalPrice = bestSource
-    ? bestPrice
-    : product.discount && product.originalPrice
-      ? baseOriginal
-      : product.price;
-  let finalPercent = bestSource ? bestPercent : 0;
+/**
+ * Applies the wholesale/VIP tier on top of an already resolved promotional
+ * price. Extracted into its own step so catalog consumers can reuse the exact
+ * same rules without recalculating the promotion itself.
+ */
+export function applyWholesaleTier(params: {
+  finalPrice: number;
+  baseOriginal: number;
+  promoPercent: number;
+  wholesalePrice?: number;
+  vipPrice?: number;
+  tier?: WholesaleTierInput;
+}): { price: number; percent: number; applied?: WholesaleApplied } {
+  let finalPrice = params.finalPrice;
+  let finalPercent = params.promoPercent;
   let wholesaleApplied: WholesaleApplied | undefined;
+  const { tier } = params;
 
   const tierGroup = tier?.group;
   if (tierGroup && finalPrice > 0) {
@@ -257,7 +210,7 @@ export function resolveProductPricing<
 
     // 1. Per-SKU absolute override wins over every percentage path.
     const override =
-      tierGroup === 'wholesale' ? product.wholesalePrice : product.vipPrice;
+      tierGroup === 'wholesale' ? params.wholesalePrice : params.vipPrice;
     if (
       typeof override === 'number' &&
       Number.isFinite(override) &&
@@ -340,33 +293,262 @@ export function resolveProductPricing<
         ...(matchedMinQty !== undefined ? { minQty: matchedMinQty } : {}),
       };
       finalPrice = tiered;
-      if (Number.isFinite(baseOriginal) && baseOriginal > 0) {
+      if (Number.isFinite(params.baseOriginal) && params.baseOriginal > 0) {
         finalPercent = Math.max(
           1,
-          Math.round(((baseOriginal - tiered) / baseOriginal) * 100),
+          Math.round(((params.baseOriginal - tiered) / params.baseOriginal) * 100),
         );
       }
     }
   }
 
+  return {
+    price: finalPrice,
+    percent: finalPercent,
+    ...(wholesaleApplied ? { applied: wholesaleApplied } : {}),
+  };
+}
+
+export function resolveProductPricing<
+  T extends Pick<
+    Product,
+    'price' | 'originalPrice' | 'discount' | 'wholesalePrice' | 'vipPrice'
+  > & {
+    id?: string;
+    categoryId?: string;
+    brandId?: string;
+  },
+>(
+  product: T,
+  nowMs = Date.now(),
+  promoRules: PromoRule[] = [],
+  tier?: WholesaleTierInput,
+): T & {
+  discountStatus: DiscountStatus | null;
+  discountPercent: number;
+  activePromoSource?: 'product' | 'category' | 'brand';
+  wholesaleApplied?: WholesaleApplied;
+  pricing: PricingSummary;
+} {
+  const baseOriginal =
+    product.originalPrice && product.originalPrice > 0
+      ? product.originalPrice
+      : product.price;
+
+  let bestPrice = baseOriginal;
+  let bestPercent = 0;
+  let bestSource: 'product' | 'category' | 'brand' | undefined;
+  let bestDiscount: ProductDiscount | undefined;
+  let bestPromotionId: string | undefined;
+  let resolvedStatus: DiscountStatus | null = product.discount
+    ? getDiscountStatus(product.discount, nowMs)
+    : null;
+
+  if (product.discount && baseOriginal > 0) {
+    const productEval = computeDiscountedPrice(
+      baseOriginal,
+      product.discount,
+      nowMs,
+    );
+    if (productEval.isDiscountActive && productEval.price < bestPrice) {
+      bestPrice = productEval.price;
+      bestPercent = productEval.discountPercent;
+      bestSource = 'product';
+      bestDiscount = product.discount;
+      bestPromotionId = product.discount.campaignId ?? product.id;
+      resolvedStatus = productEval.status;
+    }
+  }
+
+  for (const rule of promoRules) {
+    const matchesTarget =
+      (rule.targetType === 'category' && product.categoryId === rule.targetId) ||
+      (rule.targetType === 'brand' && product.brandId === rule.targetId);
+    if (!matchesTarget) continue;
+
+    const ruleEval = computeDiscountedPrice(baseOriginal, rule.discount, nowMs);
+    if (ruleEval.isDiscountActive && ruleEval.price < bestPrice) {
+      bestPrice = ruleEval.price;
+      bestPercent = ruleEval.discountPercent;
+      bestSource = rule.targetType;
+      bestDiscount = rule.discount;
+      bestPromotionId = rule.id;
+      resolvedStatus = 'active';
+    }
+  }
+
+  const promoPrice = bestSource
+    ? bestPrice
+    : product.discount && product.originalPrice
+      ? baseOriginal
+      : product.price;
+
+  const tierResult = applyWholesaleTier({
+    finalPrice: promoPrice,
+    baseOriginal,
+    promoPercent: bestSource ? bestPercent : 0,
+    wholesalePrice: product.wholesalePrice,
+    vipPrice: product.vipPrice,
+    tier,
+  });
+
+  const pricing: PricingSummary = {
+    basePrice: baseOriginal,
+    effectivePrice: tierResult.price,
+    discountAmount: Math.max(0, baseOriginal - tierResult.price),
+    discountPercent: tierResult.percent,
+    source: bestSource ?? 'none',
+    ...(bestPromotionId ? { promotionId: bestPromotionId } : {}),
+    ...(bestDiscount?.startsAt ? { startsAt: bestDiscount.startsAt } : {}),
+    ...(bestDiscount?.endsAt ? { endsAt: bestDiscount.endsAt } : {}),
+    status: bestSource ? 'active' : resolvedStatus,
+  };
+
+  const resolved = {
+    ...product,
+    price: tierResult.price,
+    discountStatus: resolvedStatus,
+    discountPercent: tierResult.percent,
+    ...(tierResult.applied ? { wholesaleApplied: tierResult.applied } : {}),
+    pricing,
+  };
+
   if (bestSource) {
     return {
-      ...product,
+      ...resolved,
       originalPrice: baseOriginal,
-      price: finalPrice,
-      discountStatus: resolvedStatus,
-      discountPercent: finalPercent,
       activePromoSource: bestSource,
-      ...(wholesaleApplied ? { wholesaleApplied } : {}),
     };
   }
 
+  return resolved;
+}
+
+function evaluateLiveStatus(
+  status: DiscountStatus | null | undefined,
+  startsAt: string | undefined,
+  endsAt: string | undefined,
+  nowMs: number,
+): DiscountStatus | null {
+  if (!status) return null;
+  if (status === 'inactive' || status === 'expired') return status;
+  if (startsAt) {
+    const startMs = Date.parse(startsAt);
+    if (Number.isFinite(startMs) && nowMs < startMs) return 'scheduled';
+  }
+  if (endsAt) {
+    const endMs = Date.parse(endsAt);
+    if (Number.isFinite(endMs) && nowMs > endMs) return 'expired';
+  }
+  return 'active';
+}
+
+/**
+ * Resolves display pricing for products returned by the API. The API response is
+ * already priced by the engine (`price` = effective price, `originalPrice` = base
+ * price, `pricing` = the typed summary), so the client must never recalculate
+ * the promotion itself — it only re-evaluates the time window (expiry, start)
+ * and applies the customer's wholesale tier on top, exactly like the server does.
+ */
+export function resolveCatalogPricing<
+  T extends Pick<Product, 'price' | 'originalPrice' | 'wholesalePrice' | 'vipPrice'> & {
+    pricing?: PricingSummary;
+  },
+>(
+  product: T,
+  nowMs = Date.now(),
+  tier?: WholesaleTierInput,
+): T & {
+  price: number;
+  discountStatus: DiscountStatus | null;
+  discountPercent: number;
+  activePromoSource?: 'product' | 'category' | 'brand';
+  wholesaleApplied?: WholesaleApplied;
+  pricing: PricingSummary;
+} {
+  const summary = product.pricing;
+
+  let basePrice: number;
+  let status: DiscountStatus | null;
+  let promoActive = false;
+  let promoPrice = 0;
+  let promoPercent = 0;
+  let promoSource: 'product' | 'category' | 'brand' | undefined;
+
+  if (summary && summary.basePrice > 0) {
+    basePrice = summary.basePrice;
+    status = evaluateLiveStatus(
+      summary.status,
+      summary.startsAt,
+      summary.endsAt,
+      nowMs,
+    );
+    promoActive =
+      status === 'active' &&
+      summary.source !== 'none' &&
+      summary.effectivePrice > 0 &&
+      summary.effectivePrice < basePrice;
+    if (promoActive && summary.source !== 'none') {
+      promoPrice = summary.effectivePrice;
+      promoPercent =
+        summary.discountPercent > 0
+          ? summary.discountPercent
+          : Math.max(1, Math.round(((basePrice - promoPrice) / basePrice) * 100));
+      promoSource = summary.source;
+    }
+  } else {
+    // Legacy response without a summary: trust the already-resolved API price.
+    const apiPrice = product.price;
+    const apiOriginal =
+      product.originalPrice && product.originalPrice > apiPrice
+        ? product.originalPrice
+        : 0;
+    basePrice = apiOriginal || apiPrice;
+    status = apiOriginal > 0 && apiPrice > 0 && apiPrice < basePrice ? 'active' : null;
+    if (status === 'active') {
+      promoActive = true;
+      promoPrice = apiPrice;
+      promoPercent = Math.max(1, Math.round(((basePrice - apiPrice) / basePrice) * 100));
+    }
+  }
+
+  const effectivePrice = promoActive ? promoPrice : basePrice;
+
+  const tierResult = applyWholesaleTier({
+    finalPrice: effectivePrice,
+    baseOriginal: basePrice,
+    promoPercent: promoActive ? promoPercent : 0,
+    wholesalePrice: product.wholesalePrice,
+    vipPrice: product.vipPrice,
+    tier,
+  });
+
+  const finalStatus: DiscountStatus | null = promoActive
+    ? 'active'
+    : status === 'active'
+      ? null
+      : status;
+
+  const pricing: PricingSummary = {
+    basePrice,
+    effectivePrice: tierResult.price,
+    discountAmount: Math.max(0, basePrice - tierResult.price),
+    discountPercent: tierResult.percent,
+    source: promoSource ?? 'none',
+    ...(summary?.promotionId ? { promotionId: summary.promotionId } : {}),
+    ...(summary?.startsAt ? { startsAt: summary.startsAt } : {}),
+    ...(summary?.endsAt ? { endsAt: summary.endsAt } : {}),
+    status: finalStatus,
+  };
+
   return {
     ...product,
-    price: finalPrice,
-    discountStatus: resolvedStatus,
-    discountPercent: finalPercent,
-    ...(wholesaleApplied ? { wholesaleApplied } : {}),
+    price: tierResult.price,
+    discountStatus: finalStatus,
+    discountPercent: tierResult.percent,
+    ...(promoSource ? { activePromoSource: promoSource } : {}),
+    ...(tierResult.applied ? { wholesaleApplied: tierResult.applied } : {}),
+    pricing,
   };
 }
 

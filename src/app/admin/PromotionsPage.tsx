@@ -42,6 +42,7 @@ import {
   usePromotionRuleAction,
   useRemoveProductPromotion,
   useSaveProductPromotion,
+  type PromotionMember,
 } from '../../hooks/admin/useAdminPromotions';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
@@ -301,10 +302,26 @@ export function PromotionsPage() {
     });
   };
 
-  const membersOf = (record: PromotionRecord): AdminProduct[] =>
-    record.productIds
+  /**
+   * Campaign members, resolved against the loaded product list. The list can be
+   * mid-refetch while the row is still on screen, and an empty result would make
+   * a lifecycle action report a change that touched nothing — so the record's own
+   * ids and terms are the fallback. Without a cached row the version is unknown,
+   * and the API then guards the write with its in-transaction re-check.
+   */
+  const membersOf = (record: PromotionRecord): PromotionMember[] => {
+    const live = record.productIds
       .map((id) => productById.get(id))
       .filter((product): product is AdminProduct => Boolean(product));
+    if (live.length === record.productIds.length) return live;
+    const resolved = new Set(live.map((product) => product.id));
+    return [
+      ...live,
+      ...record.productIds
+        .filter((id) => !resolved.has(id))
+        .map((id) => ({ id, discount: record.discount })),
+    ];
+  };
 
   const ruleOf = (record: PromotionRecord) =>
     rules.find((rule) => rule.id === record.id);

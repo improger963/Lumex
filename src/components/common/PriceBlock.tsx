@@ -42,6 +42,10 @@ export function PriceBlock({
 
   return (
     <div
+      data-testid="price-block"
+      data-price={Math.round(price)}
+      data-original-price={originalPrice !== undefined ? Math.round(originalPrice) : undefined}
+      data-discount-percent={discountPercent}
       className={cn(
         'flex min-w-0 flex-wrap tabular-nums',
         layout === 'column' ? 'flex-col gap-1' : 'items-baseline gap-2',

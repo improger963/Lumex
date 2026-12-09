@@ -101,6 +101,21 @@ export function PromotionEditor({
     createRuleMutation.isPending ||
     updateRuleMutation.isPending;
 
+  // The promotions page re-renders on every query resolution and on its
+  // 30-second lifecycle tick, and `record`, `products` and `initialProductIds`
+  // are fresh object identities each time. Re-seeding from those would erase
+  // whatever the manager has already typed, so the form is initialised only
+  // when the dialog opens for a different record.
+  const recordKey = record?.id ?? '';
+  const initialKey = initialProductIds.join('|');
+  const firstProductBase = useMemo(() => {
+    if (record) return null;
+    const first = initialProductIds
+      .map((id) => products.find((product) => product.id === id))
+      .find((product) => Boolean(product));
+    return first ? productBasePrice(first) : null;
+  }, [record, initialProductIds, products]);
+
   useEffect(() => {
     if (!open) return;
     setErrorKey(null);
@@ -120,21 +135,26 @@ export function PromotionEditor({
       setSelectedIds(record.productIds);
       return;
     }
-    const firstProduct = initialProductIds
-      .map((id) => products.find((p) => p.id === id))
-      .find((p) => Boolean(p));
     setKind('product');
     setTargetId('');
     setNameHy('');
     setNameRu('');
     setValueMode('percent');
     setValueInput('10');
-    setSpecialPrice(firstProduct ? String(productBasePrice(firstProduct)) : '');
     setStartInput('');
     setEndInput('');
     setActive(true);
     setSelectedIds(initialProductIds);
-  }, [open, record, initialProductIds, products]);
+    // `record`/`initialProductIds` are read through the keys above: only a new
+    // dialog session should reset the draft.
+  }, [open, recordKey, initialKey]);
+
+  // Product data can arrive after the dialog opened; fill the untouched
+  // special-price default without touching the fields being edited.
+  useEffect(() => {
+    if (!open || record || firstProductBase === null) return;
+    setSpecialPrice((current) => (current ? current : String(firstProductBase)));
+  }, [open, record, firstProductBase]);
 
   const memberProducts = useMemo(() => {
     if (kind === 'product') {

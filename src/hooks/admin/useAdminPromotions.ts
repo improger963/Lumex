@@ -2,7 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/apiClient';
 import { invalidateDomain } from '../../lib/queryKeys';
 import { nextPromotionDiscount, type PromotionAction } from '../../lib/promotions';
-import type { AdminProduct, ProductDiscount, PromoRule } from '../../services/types';
+import {
+  ApiError,
+  type AdminProduct,
+  type ProductDiscount,
+  type PromoRule,
+} from '../../services/types';
 
 /**
  * Promotion-center mutations.
@@ -14,7 +19,9 @@ import type { AdminProduct, ProductDiscount, PromoRule } from '../../services/ty
  * established domain maps so storefront, cart and admin stay in sync.
  */
 
-type PromotionMember = Pick<AdminProduct, 'id' | 'version' | 'discount'>;
+type PromotionMember = Pick<AdminProduct, 'id' | 'discount'> & { version?: number };
+
+export type { PromotionMember };
 
 /** Saves the same campaign terms to every selected product. */
 export function useSaveProductPromotion() {
@@ -54,6 +61,7 @@ export function usePromotionAction() {
       action: PromotionAction;
     }) => {
       const nowMs = Date.now();
+      let applied = 0;
       for (const member of members) {
         if (!member.discount) continue;
         await api.adminUpdateProduct(member.id, {
@@ -62,7 +70,21 @@ export function usePromotionAction() {
             ? { expectedVersion: member.version }
             : {}),
         });
+        applied += 1;
       }
+      if (applied === 0) {
+        // A lifecycle action that touched nothing must not resolve as a success:
+        // the caller reports the outcome to the administrator, and the product
+        // list can legitimately be empty while it is refetching. 4xx so the
+        // global handler treats it as an expected client error, not a network
+        // failure.
+        throw new ApiError(
+          409,
+          'PROMOTION_NOT_APPLIED',
+          'No product of this campaign could be updated',
+        );
+      }
+      return applied;
     },
     onSuccess: () => {
       invalidateDomain(queryClient, 'discountChanged');

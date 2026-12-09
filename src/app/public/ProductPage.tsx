@@ -54,6 +54,7 @@ import {
   useProductDeliveryEstimate,
 } from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { usePromotionExpiryTick } from '../../hooks/usePromotionExpiry';
 import {
   resolveDeliverySettings,
   resolveShippingMethodConfig,
@@ -212,6 +213,10 @@ export function ProductPage() {
       setQty((prev) => Math.min(prev, Math.max(1, availableStock)));
     }
   }, [product, availableStock]);
+
+  // A tab left open across the campaign's end must stop advertising the
+  // discount: re-render once at the deadline so the engine re-evaluates it.
+  usePromotionExpiryTick(product?.pricing?.endsAt);
 
   const relatedBundleProducts = useMemo(() => {
     return (relatedQuery.data ?? [])

@@ -2,13 +2,18 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useAuthStore } from '../../store/authStore';
 import { getDb, resetDbInstance } from '../db';
 import * as mockApi from '../mockApi';
-import { ensureSeeded } from '../seed';
+import { CURRENT_SEED_VERSION, ensureSeeded } from '../seed';
 import type { ProductOperationRequest } from '../types';
 
 async function loginAsAdmin() {
   const res = await mockApi.login('admin@lumex.am', 'admin123');
   useAuthStore.getState().setAuth(res.user, res.token);
   return res;
+}
+
+/** Keys that must never reach a projection for a role without cost/margin rights. */
+function hiddenMoneyKeys(row: object): string[] {
+  return Object.keys(row).filter((key) => /cost|markup|margin/i.test(key));
 }
 
 describe('mockApi functional hardening', () => {
@@ -103,26 +108,92 @@ describe('mockApi functional hardening', () => {
     await ensureSeeded();
     const { token, user } = await loginAsAdmin();
 
-    // Simulate legacy v7 database state with PG- SKU and missing nextOrderNumber
+    // Explicit legacy fixture: a v7 database with a PG- SKU, no nextOrderNumber
+    // and administrator-edited records that the in-place upgrade must keep.
+    const LEGACY_SEED_VERSION = 7;
     const db = await getDb();
     const p1 = await db.get('products', 'prod-1');
     expect(p1).toBeDefined();
-    await db.put('products', { ...p1!, sku: 'PG-1001' });
-    await db.put('meta', { key: 'seedVersion', value: 7 });
+    await db.put('products', {
+      ...p1!,
+      sku: 'PG-1001',
+      description: {
+        hy: 'Վարպետի խմբագրած նկարագրություն',
+        ru: 'Описание, отредактированное мастером',
+      },
+    });
+
+    const category = await db.get('categories', p1!.categoryId);
+    expect(category).toBeDefined();
+    await db.put('categories', {
+      ...category!,
+      name: { hy: 'Հատուկ վարպետի բաժին', ru: 'Особый раздел мастера' },
+    });
+
+    const settings = await db.get('settings', 'default');
+    expect(settings).toBeDefined();
+    await db.put('settings', {
+      ...settings!,
+      tagline: { hy: 'Խմբագրված կարգախոս', ru: 'Отредактированный слоган' },
+      freeShippingThreshold: 61000,
+    });
+
+    const seededOrders = await db.getAll('orders');
+    const editedOrder = seededOrders.find((o) => o.status === 'delivered') ?? seededOrders[0];
+    await db.put('orders', {
+      ...editedOrder,
+      status: 'packed',
+      paymentStatus: 'paid',
+      internalNote: 'admin note',
+    });
+
+    await db.put('meta', { key: 'seedVersion', value: LEGACY_SEED_VERSION });
     await db.delete('meta', 'nextOrderNumber');
 
     // Run ensureSeeded() upgrade
     await ensureSeeded();
 
+    // The fixture really started below the head version, otherwise the upgrade
+    // below would prove nothing.
+    expect(LEGACY_SEED_VERSION).toBeLessThan(CURRENT_SEED_VERSION);
+
     const upgradedP1 = await db.get('products', 'prod-1');
     expect(upgradedP1?.sku).toBe('LX-1001');
+    // Copy refresh only applies to untouched generated text, never to an edit.
+    expect(upgradedP1?.description?.hy).toBe('Վարպետի խմբագրած նկարագրություն');
+    expect(upgradedP1?.description?.ru).toBe('Описание, отредактированное мастером');
+
+    const upgradedCategory = await db.get('categories', category!.id);
+    expect(upgradedCategory?.name).toEqual({
+      hy: 'Հատուկ վարպետի բաժին',
+      ru: 'Особый раздел мастера',
+    });
+
+    const upgradedSettings = await db.get('settings', 'default');
+    expect(upgradedSettings?.tagline).toEqual({
+      hy: 'Խմբագրված կարգախոս',
+      ru: 'Отредактированный слоган',
+    });
+    expect(upgradedSettings?.freeShippingThreshold).toBe(61000);
+
+    const upgradedOrder = await db.get('orders', editedOrder.id);
+    expect(upgradedOrder?.status).toBe('packed');
+    expect(upgradedOrder?.paymentStatus).toBe('paid');
+    expect(upgradedOrder?.internalNote).toBe('admin note');
 
     const versionMeta = await db.get('meta', 'seedVersion');
-    expect(versionMeta?.value).toBe(12);
+    expect(versionMeta?.value).toBe(CURRENT_SEED_VERSION);
 
     const nextOrderMeta = await db.get('meta', 'nextOrderNumber');
     expect(typeof nextOrderMeta?.value).toBe('number');
     expect(Number(nextOrderMeta?.value)).toBeGreaterThanOrEqual(10051);
+
+    // Re-running the guard must stay a no-op on the already-migrated database.
+    await ensureSeeded();
+    expect((await db.get('products', 'prod-1'))?.description?.hy).toBe(
+      'Վարպետի խմբագրած նկարագրություն',
+    );
+    expect((await db.get('meta', 'seedVersion'))?.value).toBe(CURRENT_SEED_VERSION);
 
     // Session & user must still be intact and me() succeeds
     const storedSession = await db.get('sessions', token);
@@ -579,10 +650,22 @@ describe('mockApi functional hardening', () => {
       operationId: 'run-a-manager', ids: [product.id], operation: { kind: 'update', patch: { stock: 3 } },
     };
     const [preview] = await mockApi.adminRunProductOperation(request);
-    expect(preview.before?.cost).toBe(0);
-    expect(preview.after?.cost).toBe(0);
+    // Restricted money fields are absent from the manager projection rather than
+    // reported as a real-looking zero.
+    expect(preview.before).toBeDefined();
+    expect(preview.after).toBeDefined();
+    expect(hiddenMoneyKeys(preview.before!)).toEqual([]);
+    expect(hiddenMoneyKeys(preview.after!)).toEqual([]);
+    expect(preview.before!.price).toBeGreaterThan(0);
     await expect(mockApi.adminRunProductOperation({ ...request, operation: { kind: 'update', patch: { markupPercent: 20 } } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(mockApi.adminUpdateProduct(product.id, { expectedVersion: (product.version ?? 1) + 1 })).rejects.toMatchObject({ code: 'VERSION_CONFLICT', details: { latest: { cost: 0 } } });
+    const conflict = await mockApi
+      .adminUpdateProduct(product.id, { expectedVersion: (product.version ?? 1) + 1 })
+      .catch((error: unknown) => error);
+    expect(conflict).toMatchObject({ code: 'VERSION_CONFLICT' });
+    const latest = (conflict as { details: { latest: Record<string, unknown> } }).details.latest;
+    expect(hiddenMoneyKeys(latest)).toEqual([]);
+    expect(latest.id).toBe(product.id);
+    expect((await db.get('products', product.id))?.cost).toBeGreaterThan(0);
     expect((await mockApi.adminGetStats('today')).recentAuditLogs).toEqual([]);
   });
 
@@ -594,11 +677,11 @@ describe('mockApi functional hardening', () => {
     const manager = await mockApi.login('manager@lumex.am', 'manager123');
     useAuthStore.getState().setAuth(manager.user, manager.token);
     const snapshot = await mockApi.adminGetProduct(original.id);
-    expect(snapshot.cost).toBe(0);
+    expect(hiddenMoneyKeys(snapshot)).toEqual([]);
     await mockApi.adminDeleteProduct(original.id);
     const auditCount = await db.count('auditLogs');
     const [restored] = await mockApi.adminRestoreProducts([{ ...snapshot, stock: 999, price: 10, cost: 0 }]);
-    expect(restored.cost).toBe(0);
+    expect(hiddenMoneyKeys(restored)).toEqual([]);
     expect(await db.get('products', original.id)).toEqual({ ...original, version: (original.version ?? 1) + 1 });
     expect(await db.count('auditLogs')).toBe(auditCount + 1);
     const later = { ...original, stock: 98, version: (original.version ?? 1) + 2 };

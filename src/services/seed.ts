@@ -1487,7 +1487,8 @@ function buildSeedReviews(
   return reviews;
 }
 
-const CURRENT_SEED_VERSION = 14;
+/** Head of the in-place migration chain in `ensureSeeded()` (asserted by tests). */
+export const CURRENT_SEED_VERSION = 14;
 
 let seedingPromise: Promise<void> | null = null;
 

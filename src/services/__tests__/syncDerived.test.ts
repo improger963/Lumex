@@ -1,10 +1,21 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../store/authStore';
 import { getDb, resetDbInstance } from '../db';
 import * as mockApi from '../mockApi';
 import { ensureSeeded } from '../seed';
+import type { Order } from '../types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The dashboard KPI cards («Պատվերներ (30 օր)» / «Заказы (30 дн.)») are defined
+ * in docs/API_CONTRACT.md §E1 as 30 configured *store-calendar* days with the
+ * preceding equal-length period as the comparison, not a rolling 720-hour
+ * window. Asia/Yerevan is UTC+4 all year, so a noon instant is used here to
+ * keep the midnight boundary away from the test itself.
+ */
+const FROZEN_NOW_ISO = '2026-05-15T08:00:00.000Z';
+const YEREVAN_OFFSET_MS = 4 * 60 * 60 * 1000;
 
 async function resetDatabase() {
   useAuthStore.getState().logout();
@@ -31,9 +42,50 @@ describe('derived data equals its source rows', () => {
     await resetDatabase();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('dashboard KPIs match the products and orders tables', async () => {
+    // Freeze only `Date` so seeding, the API clock and the store calendar all
+    // agree, while `simulateNetwork` keeps using real timers.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(FROZEN_NOW_ISO));
+
     await ensureSeeded();
     await loginAsAdmin();
+
+    const db = await getDb();
+    const seededOrders = await db.getAll('orders');
+    expect(seededOrders.length).toBeGreaterThan(0);
+
+    // Store-calendar fixtures around the 30-day period edge. Period = the 30
+    // Yerevan keys 2026-04-16 … 2026-05-15, i.e. the boundary instant is
+    // 2026-04-15T20:00:00Z (00:00 Yerevan on the first included day).
+    const template = seededOrders[0];
+    const fixture = (
+      id: string,
+      createdAt: string,
+      status: Order['status'],
+      total: number,
+    ): Order => ({
+      ...template,
+      id,
+      createdAt,
+      status,
+      paymentStatus: 'paid',
+      total,
+      customer: { ...template.customer, phone: `+3749${id.replace(/\D/g, '')}` },
+    });
+    const beforeBoundary = fixture('ORD-90001', '2026-04-15T19:59:59.999Z', 'delivered', 11000);
+    const atBoundary = fixture('ORD-90002', '2026-04-15T20:00:00.000Z', 'delivered', 12000);
+    const afterBoundary = fixture('ORD-90003', '2026-04-15T20:00:00.001Z', 'cancelled', 13000);
+    // Later *today* in Yerevan (19:00 local): inside the calendar period, but in
+    // the future for a rolling 30×24h window that ends at "now".
+    const laterToday = fixture('ORD-90004', '2026-05-15T15:00:00.000Z', 'confirmed', 14000);
+    for (const order of [beforeBoundary, atBoundary, afterBoundary, laterToday]) {
+      await db.put('orders', order);
+    }
 
     const stats = await mockApi.adminGetStats(30);
     const settings = await mockApi.adminGetSettings();
@@ -53,23 +105,54 @@ describe('derived data equals its source rows', () => {
     expect(stats.products.lowStock).toBe(expectedLowStock.length);
 
     const orders = await mockApi.adminGetOrders({ page: 1, pageSize: 1000 });
-    const now = Date.now();
-    const inWindow = orders.items.filter((o) => {
-      const ms = new Date(o.createdAt).getTime();
-      return Number.isFinite(ms) && ms >= now - 30 * DAY_MS && ms <= now;
+
+    // Expected values computed independently of the implementation: convert each
+    // order instant to its Asia/Yerevan date key and compare whole keys.
+    const yerevanKey = (iso: string) =>
+      new Date(new Date(iso).getTime() + YEREVAN_OFFSET_MS).toISOString().slice(0, 10);
+    const todayKey = yerevanKey(FROZEN_NOW_ISO);
+    const startKey = new Date(
+      Date.parse(todayKey) - 29 * DAY_MS,
+    ).toISOString().slice(0, 10);
+    expect(todayKey).toBe('2026-05-15');
+    expect(startKey).toBe('2026-04-16');
+
+    const inPeriod = orders.items.filter((o) => {
+      if (!Number.isFinite(new Date(o.createdAt).getTime())) return false;
+      const key = yerevanKey(o.createdAt);
+      return key >= startKey && key <= todayKey;
     });
-    const billable = inWindow.filter(
+    const idsInPeriod = inPeriod.map((o) => o.id);
+    expect(idsInPeriod).toContain(atBoundary.id);
+    expect(idsInPeriod).toContain(afterBoundary.id);
+    expect(idsInPeriod).toContain(laterToday.id);
+    expect(idsInPeriod).not.toContain(beforeBoundary.id);
+
+    // A rolling 30×24h window disagrees on both edges, which is exactly the
+    // mistake this test used to make.
+    const nowMs = Date.now();
+    const rollingWindow = orders.items.filter((o) => {
+      const ms = new Date(o.createdAt).getTime();
+      return Number.isFinite(ms) && ms >= nowMs - 30 * DAY_MS && ms <= nowMs;
+    });
+    const rollingIds = rollingWindow.map((o) => o.id);
+    expect(rollingIds).toContain(beforeBoundary.id);
+    expect(rollingIds).not.toContain(laterToday.id);
+
+    const billable = inPeriod.filter(
       (o) => o.status !== 'cancelled' && o.status !== 'returned',
     );
+    expect(billable.map((o) => o.id)).toContain(atBoundary.id);
+    expect(billable.map((o) => o.id)).toContain(laterToday.id);
+    expect(billable.map((o) => o.id)).not.toContain(afterBoundary.id);
+
+    const expectedRevenue = billable.reduce((sum, o) => sum + o.total, 0);
     expect(stats.orders30d).toBe(billable.length);
-    expect(stats.revenue30d).toBe(
-      billable.reduce((sum, o) => sum + o.total, 0),
-    );
+    expect(stats.revenue30d).toBe(expectedRevenue);
     expect(stats.aov).toBe(
-      billable.length > 0 ? Math.round(stats.revenue30d / billable.length) : 0,
+      billable.length > 0 ? Math.round(expectedRevenue / billable.length) : 0,
     );
 
-    const db = await getDb();
     const reviews = await db.getAll('reviews');
     const callbacks = await db.getAll('callbacks');
     const outbox = await db.getAll('outbox');

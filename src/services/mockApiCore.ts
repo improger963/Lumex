@@ -111,13 +111,16 @@ export function toAdminProduct(
 ): AdminProduct {
   const resolved = resolveProductPricing(product, nowMs, promoRules);
   if (!canViewCost) {
-    return {
-      ...resolved,
-      cost: 0,
-      markupPercent: 0,
-      margin: 0,
-      marginPercent: 0,
-    };
+    // Cost and margin are absent, not merely zeroed: a reader cannot mistake a
+    // masked real value for a genuine zero-cost product, and no consumer can
+    // accidentally re-derive the hidden numbers. Every consumer of these fields
+    // is capability-gated in the UI, so nothing renders an undefined number.
+    const hidden = { ...resolved } as Partial<AdminProduct>;
+    delete hidden.cost;
+    delete hidden.markupPercent;
+    delete hidden.margin;
+    delete hidden.marginPercent;
+    return hidden as AdminProduct;
   }
   const { margin, marginPercent } = computeMargin(resolved.price, resolved.cost);
   return {

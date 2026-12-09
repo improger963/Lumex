@@ -727,4 +727,105 @@ re-applied and re-verified by grep plus the key-parity test afterwards.
   of the facet and that stale `?delivery=` links do not narrow results.
 - Gates: `npx tsc --noEmit` 0, `node scripts/check-guards.mjs` PASS (23 rules), `i18nKeys.test.ts` 3/3.
 
+## Promotion acceptance — regression repair + 18 browser scenarios
+
+Both reported test failures were assertion-side; the implementations were already correct against their
+contracts, so no pricing rule, permission, audit trail, typed event, invalidation path or order snapshot
+changed. One real application defect and one projection change came out of the browser pass.
+
+- `mockApi.test.ts:121` protected **fresh initialization**, not migration, and its literal `12` was simply stale.
+  It now reads the authoritative `CURRENT_SEED_VERSION` (exported from `src/services/seed.ts`, still 14) and
+  independently asserts the initialized result (`PG-1001` → `LX-1001`, `nextOrderNumber >= 10051`, session intact).
+  Migration coverage moved into its own explicit `LEGACY_SEED_VERSION = 7` fixture that edits a product
+  description, a category name, store settings (`freeShippingThreshold: 61000`) and an order before upgrading, then
+  proves every edited record survives and that a second `ensureSeeded()` is a no-op.
+- `syncDerived.test.ts:64` compared a rolling 30×24 h window against KPIs that `docs/API_CONTRACT.md` §E1 and the
+  «Վաճառք (30 օր)» / «Заказы (30 дн.)» labels define as 30 **store-calendar** days. `adminGetStats` was left
+  untouched; the test now freezes `Date` (fake timers, `toFake: ['Date']`, only) at `2026-05-15T08:00Z` and writes
+  fixtures at `2026-04-15T19:59:59.999Z` / `20:00:00.000Z` / `20:00:00.001Z` (the 00:00 Asia/Yerevan edge of the
+  30-key period) plus a later-today order that a rolling window would exclude, and recomputes revenue, order
+  counts and the preceding equal-length period independently by whole Yerevan date keys.
+- Browser pass: `node scripts/qa-promotions.mjs` (Playwright against `vite preview` on a disposable profile, wiped
+  IndexedDB, simulated checkout) ran all 18 scenarios in one chain on a seeded 100 000 AMD retail product
+  (`LX-1271`, qty 1, no VIP tier): 20 % product campaign → 80 000, overlapping 30 % category campaign → 70 000,
+  and every scenario asserts the sequential 56 000 result is absent.
+
+One line per scenario, from the record run (`SUMMARY 01:PASS … 18:PASS (18/18)`, exit 0):
+
+- 01 draft product promotion keeps the public base price — **FIXED**: `PromotionEditor` re-seeded its form on every
+  parent re-render (query resolutions + the 30 s lifecycle tick), wiping the drafted value before save; it now seeds
+  once per dialog session and fills an untouched special-price default when product data arrives late. Evidence:
+  `draft storefront price: expected=100000 observed=100000`, `draft discount percent: expected=0`, row shows `-20%`.
+- 02 activation shows discounted price and badge — **FIXED** (same editor defect): `active switch flipped on:
+  false->true`, `active storefront price: expected=80000 observed=80000`, struck base `100000`, badge `-20%` in the
+  price block.
+- 03 unrelated product-editor save keeps campaign id, status, dates and value — **PASS**, no implementation change:
+  `campaignId survives: expected=promo-1796852710832`, `discount value survives: expected=25`, `unrelated field
+  written: QA-UNRELATED-1`, `storefront price after unrelated save: expected=75000`.
+- 04 pause restores the public base price — **FIXED**, the run's one real app defect: the row was clickable while
+  `productsQuery` held zero items, so `membersOf` resolved nothing, zero writes were issued and `runAction` still
+  toasted success (proved by an in-page IndexedDB trace: `writes: []`, `late writes: []`, feedback
+  `success:Ակցիան դադարեցվեց`). `PromotionsPage.membersOf` now falls back to the record's own ids and terms, and
+  `usePromotionAction` throws `ApiError(409, 'PROMOTION_NOT_APPLIED')` when nothing was applied. Evidence: attempt 1
+  `[Դադարեցնել]` → `tx: products+stockMovements+auditLogs+suppliers+purchases`, `put products {key: prod-271,
+  active: false}`, `paused storefront price: expected=100000 observed=100000`, `0 badges`.
+- 05 resume brings the discount back exactly once — **FIXED** (same root cause): `resumed storefront price:
+  expected=75000 observed=75000`, `exactly one -25% badge in the buy box: expected=1 observed=1`.
+- 06 expiry across a real deadline on an open tab, then on focus return — **FIXED**: new
+  `src/hooks/usePromotionExpiry.ts` (`usePromotionExpiryTick`) wired into `ProductPage` re-renders once at the
+  campaign deadline. Evidence: `open tab: price before expiry=75000 (-25%), after expiry=100000 (-0%)`, `price once
+  the tab regains focus: expected=100000`, `badge cleared after focus: expected=0`.
+- 07 remaining price and badge after expiry, with and without a second rule — **PASS**: `lowest price wins while both
+  rules are live: 75000`, `remaining price from the second rule: 90000`, `remaining badge: 10`, `price with no
+  remaining promotion: 100000`, `no badge: 0`.
+- 08 overlap warning names the rule that actually wins — **PASS**, no change: `conflict badge on the losing product
+  row: >0`, `warning states the winning price of the category rule: 70 000`.
+- 09 winning storefront price plus the coupon case — **PASS**: `lowest-price winner: 70000`, `never applied
+  sequentially: not 56000`, `badge follows the winning rule: 30`, coupon `subtotal is the promoted price: 70000`,
+  `5% off the promoted subtotal: 3500`, `coupon total: 66500`, `never applies to the 100 000 base: not 5000`.
+- 10 Daily Offer linked to the campaign — **PASS**: manual product wins over the fallback, `countdown prints a live
+  deadline as HH:MM:SS` and `ticks down on the open page`, fallback takes over (`/product/gardena-air-compressors-271`),
+  `offer price comes from the pricing engine: 70000`, `no countdown printed when it is switched off: null` with the
+  price still `70000`, `an expired offer window removes the card: 0` while `the campaign outlives the offer window:
+  70000`, clearing the schedule restores the card.
+- 11 linked banner badge, expiry and contradictory hand-authored copy — **PASS**: `banner badge is derived from the
+  winning campaign, not from the copy: expected=-30%` while `the stale hand-written figure is still in the banner copy:
+  25% present`; both Armenian editor warnings fire (unlinked manual percentage, then manual percentage vs automatic
+  discount); `discount badge gone after expiry without a reload: 0` rides the scenario-06 tick.
+- 12 cart unit price and line total across PDP, drawer and cart page — **PASS**: `80000` on all three, cart page
+  `subtotal` and `total` `80000`, `no sequential 56 000 anywhere on the cart page`, qty 2 → `unit price unchanged:
+  80000`, `line total follows the quantity: 160000`.
+- 13 promotion change with a populated cart — **PASS**: `cart still holds the old price before the change: 80000`,
+  customer notice `Գինը փոխվել է (80 000 ֏ → 75 000 ֏)` with both figures, `never quotes a sequential price: not
+  56000`, `line total follows the new campaign: 75000`, notice dismissable and `price kept after dismissing: 75000`.
+- 14 simulated checkout reconciled against confirmation and invoice — **PASS** (after a harness fixture bug: a
+  nine-digit `+374` number, which the app's `phoneSchema` correctly rejected): `checkout: line=75000 subtotal=75000
+  shipping=0 total=75000`, confirmation unit/line/subtotal/total all `75000`, invoice `quantity: 1`, unit, line,
+  subtotal, `shipping: 0` and `grand total: 75000`.
+- 15 a later campaign change never rewrites the completed order — **PASS**: `storefront follows the changed campaign:
+  90000`, `the campaign really moved to 10%`, while `confirmation keeps the ordered price snapshot: 75000`,
+  `confirmation total was not repriced: not 90000`, `invoice keeps the ordered price snapshot: 75000`.
+- 16 reload persistence and legacy URL redirects — **PASS**: `campaign reloaded with its saved value: -10%`, banner
+  link `prod-271`, `daily offer record still published: published`, fallback `prod-271`, `storefront state after a
+  reload: 90000`, `/admin/discounts → active`, `/admin/promo-rules → category`.
+- 17 cross-tab change without a refresh — **PASS**: two tabs on one disposable IndexedDB, `second tab shows the new
+  price with no user action: expected=85000 observed=85000`, `the second tab was never reloaded or navigated:
+  expected=1 observed=1`.
+- 18 manager sign-in — **FIXED**: `toAdminProduct` reported hidden money fields as real-looking zeros for a manager;
+  `cost`, `markupPercent`, `margin` and `marginPercent` are now **absent** from the projection (the stored row keeps
+  its cost, so this is a projection, not a deletion). Evidence: `admin sees the cost field: 1` / `manager: absent`,
+  `cost field is not rendered: expected=0 observed=0`, no margin KPI for a manager, permitted actions work
+  (`manager pause: 100000`, `manager resume: 85000`, each with a full write trace and an `auditLogs` put), and the
+  manager-facing API response is asserted key-by-key by the `hiddenMoneyKeys` checks in `mockApi.test.ts`.
+- `Money` gained `data-amd` and `PriceBlock` gained `data-testid` / `data-price` / `data-original-price` /
+  `data-discount-percent` so the harness reads exact figures instead of re-parsing formatted text; no rendering or
+  pricing behavior changed. No new `src/lib/i18n.ts` strings were needed — the lifecycle toasts, the price-change
+  notice and both banner warnings already existed in hy + ru, and `i18nKeys.test.ts` 3/3 keeps parity.
+- Gates after the last change: `npx tsc --noEmit` exit 0 (no diagnostics); `node scripts/check-guards.mjs` exit 0 —
+  `check:guards PASS — 23 hygiene & token rules clean across src/`; `npx vitest run` exit 0 — **283 passed (283)
+  across 27 files**, 156.93 s, including `pricing.test.ts` 12 and `promotions.test.ts` 15 (the 27 focused pricing /
+  promotion cases). Browser scenarios verified: **18/18**.
+- Left for the owner: nothing was committed, pushed or deployed. New untracked file `scripts/qa-promotions.mjs` is the
+  promotion harness; all other temporary probes, screenshots and run logs were deleted.
+
 

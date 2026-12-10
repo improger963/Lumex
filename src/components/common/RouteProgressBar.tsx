@@ -12,7 +12,7 @@ export type RouteProgressBarProps = {
   showDelayMs?: number;
   /** Completion fade-out duration (default 220ms, <= 240ms). */
   completionFadeMs?: number;
-  /** Safety ceiling so a stalled transition never leaves the bar stuck. */
+  /** Stop decorative trickling after this interval; remain pending until the router settles. */
   safetyTimeoutMs?: number;
 };
 
@@ -152,7 +152,10 @@ export function RouteProgressBar({
       }
       safetyTimerRef.current = setTimeout(() => {
         safetyTimerRef.current = null;
-        finishBar();
+        if (trickleTimerRef.current !== null) {
+          clearInterval(trickleTimerRef.current);
+          trickleTimerRef.current = null;
+        }
       }, safetyTimeoutMs);
     } else {
       finishBar();
@@ -174,7 +177,6 @@ export function RouteProgressBar({
       data-state={phase}
       role="progressbar"
       aria-label={t('common.loadingPage')}
-      // Indeterminate: router navigation does not expose measured completion.
       style={{
         opacity: phase === 'completing' ? 0 : 1,
         transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,

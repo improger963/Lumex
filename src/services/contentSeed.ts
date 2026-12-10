@@ -28,7 +28,7 @@ import { STUDIO_HERO_IMAGE, getCategoryStudioImage } from '../lib/studioImages';
  * its own `meta.contentSeeded` key so it NEVER interferes with the product /
  * order / settings migrations in seed.ts.
  */
-export const CONTENT_SEED_VERSION = 6;
+export const CONTENT_SEED_VERSION = 7;
 
 const L = (hy: string, ru: string): LocalizedString => ({ hy, ru });
 
@@ -380,8 +380,8 @@ function buildBenefits(): BenefitsContent {
       icon: 'PackageCheck',
       title: L('Հարմար ընտրություն', 'Удобный выбор'),
       text: L(
-        'Զտիչներ, այցագրեր և համեմատման գործիք՝ մի քանի մոդելի պարամետրերը կողք կողքի տեսնելու համար։',
-        'Фильтры, навигация по категориям и сравнение, чтобы видеть параметры нескольких моделей рядом.',
+        'Զտեք ապրանքներն ըստ անհրաժեշտ բնութագրերի և համեմատեք մոդելները՝ տեղեկացված ընտրություն կատարելու համար։',
+        'Фильтруйте товары по нужным характеристикам и сравнивайте модели для осознанного выбора.',
       ),
       enabled: true,
     },
@@ -432,12 +432,10 @@ function buildNavigation(): NavigationContent {
   return { header: [], megaMenuFeatured: [], footerColumns: [], bottomNav: [] };
 }
 
-function buildSeo(settings: StoreSettings | undefined): SeoDefaultsContent {
+function buildSeo(): SeoDefaultsContent {
   return {
     titleTemplate: DEFAULT_TITLE_TEMPLATE,
-    defaultDescription:
-      settings?.tagline ??
-      L(
+    defaultDescription: L(
         'LUMEX՝ շինարարության, վերանորոգման և տան բարեկարգման առցանց խանութ Հայաստանում։',
         'LUMEX — интернет-магазин товаров для строительства, ремонта и обустройства дома в Армении.',
       ),
@@ -646,7 +644,7 @@ export function buildSeedContentRecords(
         policyLink: '/legal/privacy',
       },
     }),
-    makeRecord('seo', SINGLETON_CONTENT_KEYS.seo, buildSeo(settings)),
+    makeRecord('seo', SINGLETON_CONTENT_KEYS.seo, buildSeo()),
   ];
 
   for (const slug of SEED_PAGE_SLUGS) {
@@ -748,13 +746,14 @@ export async function ensureContentSeeded(
       continue;
     }
 
-    const isUntouchedSystemRecord = prev.updatedBy === 'system';
+    const isUntouchedSystemRecord = prev.updatedBy === 'system' && prev.history.length === 0;
     if (!isUntouchedSystemRecord) continue;
 
     if (REFRESHABLE_SYSTEM_KEYS.has(record.key)) {
       await store.put({
         ...record,
         version: prev.version + 1,
+        history: prev.history,
       });
       continue;
     }

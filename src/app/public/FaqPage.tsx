@@ -32,15 +32,32 @@ export function FaqPage() {
   const lang = useContentLang();
 
   const items = useMemo(() => {
-    const fromCms: FaqEntry[] = [...(faq?.items ?? [])]
+    const cmsCategories = faq?.categories ?? [];
+    const categoryOrder = new Map(cmsCategories.map((category) => [category.id, category.order]));
+    const categoryTitle = new Map(cmsCategories.map((category) => [category.id, tr(category.title)]));
+    const orderOf = (item: { categoryId?: string }) =>
+      item.categoryId ? categoryOrder.get(item.categoryId) ?? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;
+
+    // Group by CMS category (falling back to the item order) so editors keep
+    // their topical sections instead of a flat list.
+    const sorted = [...(faq?.items ?? [])]
       .filter((item) => item.enabled)
-      .sort((a, b) => a.order - b.order)
+      .sort((a, b) => orderOf(a) - orderOf(b) || a.order - b.order);
+
+    let previousCategory: string | undefined;
+    const fromCms: FaqEntry[] = sorted
       .map((item) => {
         const nodes = resolveLocalizedRichText(item.answer, lang);
+        const topic =
+          item.categoryId && item.categoryId !== previousCategory
+            ? categoryTitle.get(item.categoryId)
+            : undefined;
+        previousCategory = item.categoryId;
         return {
           q: tr(item.question),
           a: richTextToPlainText(nodes),
           nodes,
+          ...(topic ? { topic } : {}),
         };
       })
       .filter((item) => item.q.length > 0);

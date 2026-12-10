@@ -83,3 +83,33 @@ final repository cleanup on 2026-12-06.
   points at a file that exists in the build (`/icon-512.png`) rather than a
   `/src/assets` path that 404s once bundled.
 - Tests: `useScrollThreshold` hysteresis/cleanup coverage added.
+
+## 2026-12-11 — V10 bilingual content pass
+
+- Terminology: the Armenian UI now consistently uses «ապրանքանիշ» (declined
+  -ներ / -ների / -ի / -ով / -ը) instead of the Russian calque «բրենդ»; Russian
+  keeps «Бренд». 50 storefront and admin strings plus the CMS seed were aligned.
+- Brand messaging: `brand.about`, the homepage SEO title/description and the
+  document metadata lead with the multidisciplinary positioning (materials,
+  plumbing, sanitary ceramics, bathroom furniture, engineering systems, tools)
+  and the secondary line «Գաղափարից մինչև իրականացում» / «От идеи до реализации».
+  Homepage titles no longer repeat the brand, because the shared title template
+  already appends « — LUMEX».
+- Recovery and auth copy: empty search/catalog and empty cart states now state
+  the next action; login/register headings drop the «Մուտք համակարգ» calque and
+  the malformed «Ձեր LUMEX հաշիվ պատվերներին հետևելու համար» construction.
+- FAQ seed: `buildFaq()` was an empty placeholder, so `/faq` kept falling back
+  to a static i18n list that contradicted the live checkout (it promised payment
+  methods and delivery windows the settings no longer matched). The CMS record
+  now seeds five categories and nineteen answers — order and payment (incl. the
+  real method set), delivery and pickup, warranty and returns, selection and
+  comparison, account and support — and `FaqPage` renders them grouped by
+  category again. Answers state only behaviour that exists in the code and point
+  at the page that owns owner-editable facts (delivery tariffs, warranty terms,
+  return deadlines, opening hours). `CONTENT_SEED_VERSION` moves to 10 and the
+  FAQ joins `REFRESHABLE_SYSTEM_KEYS`, so untouched installs pick the new copy
+  up while an edited FAQ is never overwritten.
+- `LUMEX_CONTENT_GLOSSARY.md` documents the messaging hierarchy, voice rules,
+  the hy/ru term tables, the protected content (legal entity, interpolation) and
+  a source-of-truth map for every string group, so future copy stays consistent
+  and never creates a second competing content source.

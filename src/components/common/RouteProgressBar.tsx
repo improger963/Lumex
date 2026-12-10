@@ -174,9 +174,7 @@ export function RouteProgressBar({
       data-state={phase}
       role="progressbar"
       aria-label={t('common.loadingPage')}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(displayedScale * 100)}
+      // Indeterminate: router navigation does not expose measured completion.
       style={{
         opacity: phase === 'completing' ? 0 : 1,
         transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,

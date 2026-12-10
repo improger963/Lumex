@@ -28,7 +28,7 @@ import { STUDIO_HERO_IMAGE, getCategoryStudioImage } from '../lib/studioImages';
  * its own `meta.contentSeeded` key so it NEVER interferes with the product /
  * order / settings migrations in seed.ts.
  */
-export const CONTENT_SEED_VERSION = 8;
+export const CONTENT_SEED_VERSION = 9;
 
 const L = (hy: string, ru: string): LocalizedString => ({ hy, ru });
 
@@ -107,7 +107,7 @@ function buildHome(): HomeContent {
       kind: 'categoryTiles',
       enabled: true,
       order: 1,
-      title: L('Բացահայտեք ապրանքային բաժինները', 'Выберите свою категорию'),
+      title: L('Ընտրեք ըստ բաժինների', 'Категории товаров'),
     },
     {
       id: 'blk-rail-new',
@@ -138,7 +138,7 @@ function buildHome(): HomeContent {
       kind: 'brandsRow',
       enabled: true,
       order: 5,
-      title: L('Բրենդների աշխարհ', 'Мир брендов'),
+      title: L('Ապրանքանիշեր', 'Бренды'),
     },
     {
       id: 'blk-benefits',
@@ -308,7 +308,7 @@ function buildHeroSlides(): HeroSlidesContent {
       label: L('Զեղչեր', 'Скидки'),
       heading: L('Ավելի շահավետ գնումներ', 'Более выгодные покупки'),
       description: L(
-        'Ծանոթացեք գործող զեղչերին և ընտրեք Ձեզ անհրաժեշտ ապրանքները։',
+        'Ծանոթացեք գործող զեղչերին և ընտրեք ձեզ անհրաժեշտ ապրանքները։',
         'Ознакомьтесь с действующими скидками и выберите нужные товары.',
       ),
       primaryCta: {
@@ -332,7 +332,7 @@ function buildHeroSlides(): HeroSlidesContent {
       label: L('Նորույթներ', 'Новинки'),
       heading: L('Նորույթներ LUMEX-ում', 'Новинки в LUMEX'),
       description: L(
-        'Ծանոթացեք մեր տեսականու վերջին համալրումներին և գտեք նոր լուծումներ Ձեր նախագծերի համար։',
+        'Ծանոթացեք մեր տեսականու վերջին համալրումներին և գտեք նոր լուծումներ ձեր նախագծերի համար։',
         'Познакомьтесь с последними поступлениями и найдите новые решения для своих задач.',
       ),
       primaryCta: {
@@ -357,7 +357,7 @@ function buildDailyOffer(): DailyOfferContent {
     enabled: true,
     mode: 'auto',
     label: L('Օրվա հատուկ առաջարկ', 'Спецпредложение дня'),
-    heading: L('Ընտրված ապրանքը՝ հատուկ գնով', 'Выбранный товар по особой цене'),
+    heading: L('Օրվա առաջարկ', 'Предложение дня'),
     ctaLabel: L('Դիտել ապրանքը', 'Смотреть товар'),
     showCountdown: true,
   };
@@ -378,7 +378,7 @@ function buildBenefits(): BenefitsContent {
     {
       id: 'ben-compare',
       icon: 'PackageCheck',
-      title: L('Հարմար ընտրություն', 'Удобный выбор'),
+      title: L('Համեմատեք և ընտրեք', 'Сравнивайте и выбирайте'),
       text: L(
         'Զտեք ապրանքներն ըստ անհրաժեշտ բնութագրերի և համեմատեք մոդելները՝ տեղեկացված ընտրություն կատարելու համար։',
         'Фильтруйте товары по нужным характеристикам и сравнивайте модели для осознанного выбора.',
@@ -388,7 +388,7 @@ function buildBenefits(): BenefitsContent {
     {
       id: 'ben-delivery',
       icon: 'Truck',
-      title: L('Առաքում և ինքնաստացում', 'Доставка и самовывоз'),
+      title: L('Առաքում և ինքնուրույն ստացում', 'Доставка и самовывоз'),
       text: L(
         'Առաքում Երևանում ու մարզերում, ինչպես նաև անվճար ստացում Երևանի խանութ-սրահից։',
         'Доставка по Еревану и регионам, а также бесплатный самовывоз из магазина в Ереване.',

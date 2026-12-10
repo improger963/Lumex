@@ -53,8 +53,6 @@ export const PROGRESS_BAR_TIMING = {
   showDelayMs: 120,
   completionFadeMs: 220, // <= 240ms
   reducedFadeMs: 100, // <= 120ms opacity-only
-  trickleIntervalMs: 180,
-  safetyTimeoutMs: 15000,
 } as const;
 
 export const LUMEX_Z_INDEX = {

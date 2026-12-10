@@ -246,7 +246,9 @@ describe('RouteScrollManager (WS03)', () => {
       window.dispatchEvent(new Event('scroll'));
     });
 
-    fireEvent.click(screen.getByText('Hammer Pro'));
+    const productLink = screen.getByRole('link', { name: 'Hammer Pro' });
+    productLink.focus();
+    fireEvent.click(productLink, { detail: 0 });
 
     await waitFor(() => {
       expect(screen.getByTestId('product-detail')).toBeTruthy();
@@ -262,6 +264,7 @@ describe('RouteScrollManager (WS03)', () => {
         'sort=price_asc|page=2|inStock=true',
       );
       expect(Math.abs(currentScrollY - 920)).toBeLessThanOrEqual(8);
+      expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Hammer Pro' }));
     });
 
     unmount();
@@ -495,7 +498,7 @@ describe('RouteScrollManager (WS03)', () => {
     // 1200 (rect.top + scrollY=0) - (80 header + 12 padding) = 1108
     expect(currentScrollY).toBe(1108);
 
-    // Trigger scroll past 560px to reveal BackToTop button
+    // Trigger scroll past one viewport to reveal BackToTop button
     act(() => {
       window.dispatchEvent(new Event('scroll'));
     });

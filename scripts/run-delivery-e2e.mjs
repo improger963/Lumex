@@ -211,12 +211,12 @@ async function openFirstProductCard(page) {
   return href;
 }
 
-/** Opens the collapsed delivery <details> on a product page and returns its block. */
+/** Opens the product delivery accordion and returns its block. */
 async function openProductDeliveryBlock(page) {
-  const details = page.locator('main details:has([data-testid="product-delivery-block"])').first();
-  await details.waitFor({ state: 'visible', timeout: 30000 });
-  if (!(await details.evaluate((node) => node.open))) {
-    await details.locator('summary').first().click();
+  const trigger = page.locator('main button[aria-controls="pdp-delivery-panel"]');
+  await trigger.waitFor({ state: 'visible', timeout: 30000 });
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
+    await trigger.click();
   }
   const block = page.locator('[data-testid="product-delivery-block"]').first();
   await block.waitFor({ state: 'visible', timeout: 15000 });
@@ -480,11 +480,6 @@ async function run() {
     const productHref = await openFirstProductCard(page);
     assert(Boolean(productHref), 'Expected a product URL from the filtered catalog');
 
-    // The delivery block lives inside a collapsed <details> (buy-box summary), so
-    // it has to be opened before any control inside it can be used.
-    const deliveryDetails = page
-      .locator('main details:has([data-testid="product-delivery-block"])')
-      .first();
     await openProductDeliveryBlock(page);
     const summary = page.locator('[data-testid="product-delivery-summary"]').first();
     const initialSummary = (await summary.innerText()).trim();
@@ -532,7 +527,6 @@ async function run() {
 
     if (chosenRegion) {
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await deliveryDetails.waitFor({ state: 'visible', timeout: 60000 });
       await openProductDeliveryBlock(page);
       const restored = await page.locator('[data-testid="product-delivery-region"]:visible').first().inputValue();
       assert(
@@ -751,7 +745,7 @@ async function run() {
     await page.fill('#checkout-name', 'Դելիվերի Թեստ');
     await page.fill('#checkout-phone', '+37491234567');
     await page.fill('#checkout-email', 'delivery.e2e@lumex.am');
-    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await page.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
 
     await page.locator('#checkout-region').waitFor({ state: 'visible', timeout: 20000 });
     await page.selectOption('#checkout-region', 'yerevan');
@@ -776,11 +770,11 @@ async function run() {
     );
     const checkoutDates = await readPromisedDates(page, 'checkout-delivery-estimate');
 
-    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await page.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
     const codRadio = page.locator('input[type="radio"][value="cash_on_delivery"]');
     await codRadio.waitFor({ state: 'visible', timeout: 20000 });
     await codRadio.check();
-    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await page.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
     await page.locator('main form button[type="submit"]').first().click();
     await page.waitForURL(/\/order-confirmation\/ORD-/, { timeout: 30000 });
 

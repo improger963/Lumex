@@ -10,6 +10,7 @@ type SavedScrollState = {
   y: number;
   anchorKey?: string;
   anchorViewportTop?: number;
+  focusHref?: string;
   containers: Record<string, number>;
 };
 
@@ -123,6 +124,8 @@ export function RouteScrollManager() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const prefersReduced = useLumexReducedMotion();
+  const reducedMotionRef = useRef(prefersReduced);
+  reducedMotionRef.current = prefersReduced;
   const [backToTopVisible, setBackToTopVisible] = useState(false);
 
   const locationKeyRef = useRef(location.key);
@@ -153,7 +156,7 @@ export function RouteScrollManager() {
     let rafId = 0;
 
     const updateBackToTop = () => {
-      const next = window.scrollY > 560;
+      const next = window.scrollY > window.innerHeight;
       setBackToTopVisible((prev) => (prev === next ? prev : next));
     };
 
@@ -174,13 +177,6 @@ export function RouteScrollManager() {
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
-        const entry = getOrCreateCacheEntry(locationKeyRef.current);
-        entry.y = window.scrollY;
-        const containerSnapshot = captureContainersSnapshot();
-        for (const [id, top] of Object.entries(containerSnapshot)) {
-          entry.containers[id] = top;
-        }
-        setCachedScrollState(locationKeyRef.current, entry);
         updateBackToTop();
       });
     };
@@ -200,6 +196,11 @@ export function RouteScrollManager() {
         if (anchorKey) {
           entry.anchorKey = anchorKey;
           entry.anchorViewportTop = anchorEl.getBoundingClientRect().top;
+          const link = target.closest<HTMLAnchorElement>('a[href]');
+          entry.focusHref =
+            event.detail === 0 && link && link === document.activeElement
+              ? link.getAttribute('href') ?? undefined
+              : undefined;
         }
       }
       setCachedScrollState(locationKeyRef.current, entry);
@@ -231,15 +232,20 @@ export function RouteScrollManager() {
     };
 
     // Hash anchor navigation (#section) accounting for sticky header offset
-    if (location.hash) {
-      if (scrollToHashTarget(location.hash, !prefersReduced)) {
+    const saved = navigationType === 'POP' ? scrollPositionCache.get(location.key) : undefined;
+    if (location.hash && !saved) {
+      const scrollToAnchor = () => scrollToHashTarget(
+        location.hash,
+        isSamePath && navigationType === 'PUSH' && !reducedMotionRef.current,
+      );
+      if (scrollToAnchor()) {
         return;
       }
       let attempts = 0;
       let rafId = 0;
       const retryHash = () => {
         attempts += 1;
-        if (scrollToHashTarget(location.hash, !prefersReduced) || attempts >= 30) {
+        if (scrollToAnchor() || attempts >= 30) {
           return;
         }
         rafId = window.requestAnimationFrame(retryHash);
@@ -252,7 +258,6 @@ export function RouteScrollManager() {
 
     // Back / Forward (POP): restore saved scroll position, item anchor, and scrollable containers cleanly
     if (navigationType === 'POP') {
-      const saved = scrollPositionCache.get(location.key);
       const targetY = saved?.y ?? 0;
       const savedContainers = saved?.containers ?? {};
       const pendingContainerIds = new Set(
@@ -315,7 +320,8 @@ export function RouteScrollManager() {
           );
           const anchorEl = saved?.anchorKey ? findAnchorElement(saved.anchorKey) : null;
 
-          if (maxScrollable >= targetY - 8 || anchorEl || attempts >= 45) {
+          const canRestorePixels = !saved?.focusHref && maxScrollable >= targetY - 8;
+          if (canRestorePixels || anchorEl || attempts >= 45) {
             const clampedTargetY = maxScrollable > 0 ? Math.min(targetY, maxScrollable) : targetY;
             instantScrollTo(clampedTargetY);
 
@@ -332,6 +338,12 @@ export function RouteScrollManager() {
                   instantScrollTo(clampedAnchorY);
                 }
               }
+            }
+            if (anchorEl && saved?.focusHref && document.activeElement === document.body) {
+              const link = Array.from(anchorEl.querySelectorAll('a[href]')).find(
+                (candidate) => candidate.getAttribute('href') === saved.focusHref,
+              );
+              if (link instanceof HTMLElement) link.focus({ preventScroll: true });
             }
             windowDone = true;
           }
@@ -394,7 +406,6 @@ export function RouteScrollManager() {
     location.search,
     location.hash,
     navigationType,
-    prefersReduced,
   ]);
 
   return <BackToTopButton visible={backToTopVisible} />;

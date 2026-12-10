@@ -301,3 +301,81 @@ dist/assets/index-DWz3c1EQ.js                     359.92 kB │ gzip:  86.78 kB
 
 ### Final Execution Sign-off
 All 5 runs of the Lumex V8.0 Interactive Experience & Motion Execution Plan are complete. The codebase enforces 100% route coverage via code, satisfies all motion and ergonomics targets, preserves form and scroll states across high-density workflows, yields to virtual keyboards, and satisfies all 4 verification gates.
+
+
+## Direct GitHub continuation
+- Base: `925f1283c713f6c7ff316f554b51086f4957dc73`
+- Branch: `feat/lumex-v8-intelligent-experience`
+- Safety tag: not created; no migration attempted.
+- WS01: IN_PROGRESS; existing centralized motion presets inspected.
+- WS02: IN_PROGRESS; removed misleading measured ARIA progress in `src/components/common/RouteProgressBar.tsx`, commit `b8715647f9b51de3e940707375dc19ecc42a2501`.
+- WS03–WS11: NOT_STARTED for this verification pass; preserve existing implementation pending audit.
+- Runtime and visual verification: BLOCKED / not executed. Historical results above are not fresh evidence.
+- Next: inspect progress lifecycle regression tests, correct timeout behavior, verify reduced motion and rapid navigation, then audit scroll restoration.
+
+## Codex continuation — 2026-12-11 (Yerevan)
+
+Fetched head `ceb3caa1733122b8d18a823435ff35d8159ca279` and confirmed it matches open Draft PR #2. Verified main at `925f1283c713f6c7ff316f554b51086f4957dc73`. No inline review threads were returned. Local safety tag `lumex-v8-codex-baseline` points to the fetched head. The older entries above describe historical runs.
+
+| Workstream | Current checkpoint |
+|---|---|
+| 01 Interaction foundation | Inspected shared router, motion, layouts and query feedback. Removed progress tick timers and associated obsolete timing configuration. |
+| 02 Global navigation progress | Switched to an indeterminate CSS indicator driven by router pending state. Extended regression coverage for long pending navigation and accessibility during fade. Playwright exercised deferred browser chunk loading on two viewports. |
+| 03 Scroll & restoration | POP takes precedence over an existing hash when the location has stored scroll. Smooth hash scrolling applies to same-page PUSH. Reduced-motion changes no longer rerun route scroll. Removed repeated container enumeration on ordinary scroll. Both Playwright catalog restorations matched the click-time pixel position. |
+| 04 Transitions & loading | Existing persistent shells and route fallback contracts inspected. Product-grid loading retains its wrapper, track and scroll layout as results arrive. |
+| 05 Storefront | CMS hero/offer boundaries preserved. Chromium identified and reproduced a homepage layout shift from grid replacement. Measured at 375px with reduced motion and unavailable remote fonts, the observed non-input shift sum changed from 0.6125 to 0.0031 after stabilizing the grid wrapper. |
+| 06 Checkout and account | Retained collapsed-step form inputs and inert semantics. Updated browser scenarios to exercise the current interactive step, which uncovered a stale first-button selector across five suites. |
+| 07 Admin, ERP, CRM, CMS, Finance | Existing table, loading, editor and shell contracts examined. E2E inline price test now locates the activated editor by its accessible name. Admin route-by-route visual verification is pending. |
+| 08 Realtime | Retained transport and event contracts. Updated checkout driver and exercised delivery propagation. Record the final relay/sync results below. |
+| 09 Shared components | Stabilized the ProductGrid loading wrapper and focused regression tests around its consuming flows. No comprehensive primitive-by-primitive browser sign-off. |
+| 10 Mobile | Added 430px and 1440px responsive matrix cases. 390px scroll and reduced-motion trace captured. Full responsive gate pending. |
+| 11 Performance & accessibility | Moved the existing three font families to licensed local WOFF2 assets because Google Fonts returned `ERR_EMPTY_RESPONSE`. Replaced hard-coded browser PASS labels in the route matrix with actual React Router branch/fallback assertions. 74 destinations verified structurally. A full route-by-route before/after visual matrix, field INP, and target-device soft-keyboard verification remain outstanding. |
+
+Files are recorded by the continuation commit's diff. Font files came from Fontsource variable distributions (Manrope 5.3.2, Noto Sans Armenian 5.3.1, JetBrains Mono 5.3.1). Each upstream OFL license is included. There are no package manifest, API contract, seed, schema, or migration changes.
+
+Fresh static verification before this documentation update: `npx tsc --noEmit` PASS, `npm run guards` PASS (23), `npx vitest run` PASS (37 files, 327 tests), `npx vite build` PASS. The baseline Vitest run at the fetched commit had 326 PASS and one failing progress assertion that expected a measured 100% value. Final source build entry JavaScript was 78.58 kB gzip vs. baseline 78.87 kB.
+
+Chromium fallback: Playwright browser download failed; the bundled system launcher pointed to a missing binary. Used the extracted Chromium executable from the temporary `@sparticuz/chromium` package via `PLAYWRIGHT_EXECUTABLE_PATH`, outside repository dependencies. Delivery E2E passed after adapting the driver to the existing button-controlled accordion and inert checkout steps. Browser traces recorded 566 → 566 px at 1280×800 and 1508 → 1508 px at 390×800, including a withheld ProductPage chunk, indeterminate ARIA state and reduced-motion CSS.
+
+Continuation: keep the same branch and PR. Run remaining browser gates in isolation with a working Chromium. Generate the route inventory with `npx vitest run src/__tests__/routeCoverage.test.ts`. It writes `.evidence/route-coverage-matrix.md` and JSON. Treat this as structural coverage and cite separate browser evidence for actual rendered routes.
+
+### Follow-up on catalog and keyboard restoration
+
+- `src/components/catalog/CatalogBrowser.tsx` reserves the desktop filter area while the category, brand and facet queries first resolve. This addresses the 1280px axe-run failure where asynchronously inserted rows pushed existing availability and price controls out of the viewport (CLS 0.1227). The isolated desktop catalog probe measured 0.000185 CLS after the change. The complete axe gate must still verify its own route sequence.
+- `src/components/common/RouteScrollManager.tsx` returns keyboard focus to the originally activated catalog link on POP when focus is still on the document body. The 1280px and 390px Chromium traces verified Enter activation, focus restoration, and exact scroll restoration. The existing catalog regression now also asserts focus recovery.
+- GitHub checkpoint `40b98693c01c4692a1cd33a92a30dc654e827950` advanced Draft PR #2 via fast-forward. Its tree matched local checkpoint `d3e88220d58f0332803ca977fd2cb9ab37a4f174`.
+- Fresh browser gates on that checkpoint: storefront E2E PASS, delivery E2E PASS, realtime E2E PASS (RBAC, hy/ru BroadcastChannel, WebSocket/presence). The first parallel sync attempt had a Chromium renderer crash. The isolated retry went beyond the failure and is the authoritative sync run.
+
+### Admin settings, sync and responsive evidence
+
+- `src/components/admin/StickySaveBar.tsx` names the success region using the existing localized saved label. `scripts/qa-flows.mjs` now waits for the confirmation to leave before asserting the clean form state, keeping all existing assertions. The fresh browser flow probe passed **33/33** checks, including admin save recovery, backup review, and simulated mobile keyboard inset behavior.
+- `npm run test:sync` PASS **22/22** (11 Armenian + 11 Russian) in the isolated retry. `npm run test:responsive` PASS **346** route/viewport/locale states. The responsive harness checks representative touch target/input states at 375px.
+- Follow-up GitHub checkpoint `34c9d1aae32b7ab1cbee8ec6d081c5879ceb7da8` contains the catalog filter and focus changes. Final unit rerun for that source: 37 files, 327 tests PASS. Admin save follow-up: TypeScript, guards and 7 focused Vitest checks PASS.
+
+### Rendered route coverage and lab performance
+
+- Compared `ceb3caa` and the catalog/focus checkpoint `34c9d1a` on local production previews in Chromium 158. Captured all 74 configured destinations at 390×844 and 1280×800 before and after, using Armenian and reduced motion for a total of 296 screenshots. Each shot has a route manifest. Dynamic purchase, return and customer records were created through the interface in disposable contexts. The representative screenshots are distinct from exhaustive validation of every route state.
+- `scripts/qa-perf.mjs --json` evaluated 26 local samples per build, each the median of three loads, under the same Chromium/container configuration without throttling. Baseline → current: worst LCP 1268 → 1188 ms, worst CLS session window 0.5946 → 0.0361, worst sampled input-event latency 64 → 40 ms. The baseline failed two mobile product CLS cases, and the follow-up run passed all probe thresholds. Interaction latency is an Event Timing lab proxy. Field INP requires production telemetry.
+- Vite manifest traversal with Node gzip measured 613,029 → 612,701 bytes across the 17 initial static JS chunks at the first continuation checkpoint, and 78,506 → 78,208 bytes for the entry chunk. The self-hosted WOFF2 files are separate from this JS measurement.
+- The keyboard browser trace and a separate 22-state product probe on the latest source confirmed the Armenian and Russian product page renders at the specified 320–2560px widths plus a 667×375 landscape case, without page overflow. The optional flow probe exercises keyboard shrink in Chromium. Native soft keyboards on physical devices remain unverified.
+
+### Mandatory verification rollup
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | PASS, including the admin save follow-up |
+| `npm run guards` | PASS, 23 rules |
+| `npx vitest run` | PASS, 327 tests in 37 files after catalog/focus changes; admin follow-up focused suite PASS (7) |
+| `npx vite build` | PASS, latest source production build |
+| `npm run test:e2e` | PASS, storefront, admin, orders, communication and 320/375/768/1280 states |
+| `npm run test:sync` | PASS, 22/22 across Armenian and Russian |
+| `npm run test:responsive` | PASS, 370 matrix states after requiring the catalog product fixture at every viewport and locale; independent loaded-product follow-up PASS at 22 states |
+| `npm run test:a11y` | PASS after desktop filter loading fix, 176 screenshots, axe and keyboard/reduced-motion scenarios |
+| `npm run test:realtime-e2e` | PASS, BroadcastChannel, relay RBAC and cross-context WebSocket presence |
+| `npm run test:e2e:delivery` | PASS, product/card, checkout, order promise and live admin updates |
+
+The browser proof includes carousel pause and navigation, gallery dialog close and focus return, catalog Enter/back, reduced-motion progress, checkout and admin forms. The performance gate passed on the catalog/focus source checkpoint. The admin announcement follow-up was separately confirmed by the 33/33 flow probe and focused unit suite.
+
+Outstanding acceptance evidence: production field INP and target-hardware frame/scroll behavior need production telemetry and real target devices. Native keyboard behavior still needs iOS/Android devices, after successful Chromium viewport-shrink testing. Seeded SKU placeholders remain visible where no approved product photography is supplied; replacing them requires approved assets in existing admin media workflows. Full WCAG conformance across assistive technologies remains outside the automated axe pass.
+
+Final source scope: interaction fixes were delivered in GitHub commits `40b9869`, `34c9d1a` and `d1dfa38`. The final verification commit strengthens the responsive driver and records evidence. Draft PR #2 remains open for review.

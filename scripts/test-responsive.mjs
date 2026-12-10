@@ -24,11 +24,13 @@ const VIEWPORTS = [
   { name: '320x568', width: 320, height: 568, touch: true },
   { name: '375x812', width: 375, height: 812, touch: true },
   { name: '390x844', width: 390, height: 844, touch: true },
+  { name: '430x932', width: 430, height: 932, touch: true },
   { name: '667x375', width: 667, height: 375, touch: true },
   { name: '640x400', width: 640, height: 400, touch: false },
   { name: '768x1024', width: 768, height: 1024, touch: true },
   { name: '1024x768', width: 1024, height: 768, touch: false },
   { name: '1280x800', width: 1280, height: 800, touch: false },
+  { name: '1440x900', width: 1440, height: 900, touch: false },
   { name: '1536x960', width: 1536, height: 960, touch: false },
   { name: '1920x1080', width: 1920, height: 1080, touch: false },
   { name: '2560x1080', width: 2560, height: 1080, touch: false },
@@ -182,12 +184,12 @@ async function run() {
         const checkTouch = vp.name === '375x812';
 
         await page.goto(`${BASE_URL}/catalog?inStock=true`, { waitUntil: 'networkidle' });
-        const productRoute = await page.evaluate(() => {
-          const a = document.querySelector('main article a[href^="/product/"]');
-          return a ? a.getAttribute('href') : null;
-        });
+        const productLink = page.locator('main article a[href^="/product/"]').first();
+        await productLink.waitFor({ state: 'visible', timeout: 20000 });
+        const productRoute = await productLink.getAttribute('href');
+        if (!productRoute) throw new Error('Responsive audit could not resolve a catalog product URL.');
 
-        const routes = [...PUBLIC_ROUTES, ...(productRoute ? [productRoute] : [])];
+        const routes = [...PUBLIC_ROUTES, productRoute];
         for (const route of routes) {
           await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
           const res = await auditCurrentPage(page, route, vp, lang, checkTouch);

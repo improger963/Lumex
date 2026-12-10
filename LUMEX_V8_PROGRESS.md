@@ -57,10 +57,11 @@
 - `src/components/common/__tests__/RouteProgressBar.test.tsx` (new)
 - `src/lib/__tests__/motion.test.tsx`
 - `src/__tests__/interactions.test.tsx`
+- `src/components/layout/__tests__/Header.test.tsx`
 
 ### Run 1 Gate Results
 - `npx tsc --noEmit`: **PASS** (0 errors)
 - `npm run guards`: **PASS** (`check:guards PASS — 23 hygiene & token rules clean across src/.`)
 - `npx vitest run`: **PASS** (31 test files, 305 tests passed; includes 5 new `RouteProgressBar` tests + extended `motion.test.tsx` & `interactions.test.tsx`)
-- `npm run build`: **PASS** (built in 2.46s; main `index` chunk `355.86 kB` / `85.68 kB` gzip)
+- `npm run build`: **PASS** (built in 2.36s; main `index` chunk `355.86 kB` / `85.68 kB` gzip)
 - **Checkpoint commit note**: Workspace `/app/applet` is not a git repository (`fatal: not a git repository`), so no git commit can be recorded in this sandboxed environment.

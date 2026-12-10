@@ -119,7 +119,9 @@ describe('Header mobile navigation & responsive transitions', () => {
     expect(sheetContent?.getAttribute('data-side')).toBe('right');
 
     const closeBtn = screen.getByRole('button', { name: i18n.t('common.close') });
-    expect(document.activeElement).toBe(closeBtn);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(closeBtn);
+    });
 
     const drillBtn = await waitFor(
       () => {

@@ -345,3 +345,9 @@ Continuation: keep the same branch and PR. Run remaining browser gates in isolat
 - `src/components/common/RouteScrollManager.tsx` returns keyboard focus to the originally activated catalog link on POP when focus is still on the document body. The 1280px and 390px Chromium traces verified Enter activation, focus restoration, and exact scroll restoration. The existing catalog regression now also asserts focus recovery.
 - GitHub checkpoint `40b98693c01c4692a1cd33a92a30dc654e827950` advanced Draft PR #2 via fast-forward. Its tree matched local checkpoint `d3e88220d58f0332803ca977fd2cb9ab37a4f174`.
 - Fresh browser gates on that checkpoint: storefront E2E PASS, delivery E2E PASS, realtime E2E PASS (RBAC, hy/ru BroadcastChannel, WebSocket/presence). The first parallel sync attempt had a Chromium renderer crash. The isolated retry went beyond the failure and is the authoritative sync run.
+
+### Admin settings, sync and responsive evidence
+
+- `src/components/admin/StickySaveBar.tsx` names the success region using the existing localized saved label. `scripts/qa-flows.mjs` now waits for the confirmation to leave before asserting the clean form state, keeping all existing assertions. The fresh browser flow probe passed **33/33** checks, including admin save recovery, backup review, and simulated mobile keyboard inset behavior.
+- `npm run test:sync` PASS **22/22** (11 Armenian + 11 Russian) in the isolated retry. `npm run test:responsive` PASS **346** route/viewport/locale states. The responsive harness checks representative touch target/input states at 375px.
+- Follow-up GitHub checkpoint `34c9d1aae32b7ab1cbee8ec6d081c5879ceb7da8` contains the catalog filter and focus changes. Final unit rerun for that source: 37 files, 327 tests PASS. Admin save follow-up: TypeScript, guards and 7 focused Vitest checks PASS.

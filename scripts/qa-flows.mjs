@@ -492,10 +492,11 @@ async function run() {
         .filter({ hasText: 'Կարգավորումները պահպանվեցին' })
         .first()
         .waitFor({ state: 'visible', timeout: 20000 });
-      await page.waitForTimeout(600);
-      const recoveredClean =
-        (await saveButton.isDisabled()) &&
-        (await page.locator('[data-admin-chrome][role="region"]').count()) === 0;
+      const saveRegion = page.locator('[data-admin-chrome][role="region"]');
+      const saveRegionCleared = await saveRegion
+        .waitFor({ state: 'hidden', timeout: 5000 })
+        .then(() => true, () => false);
+      const recoveredClean = (await saveButton.isDisabled()) && saveRegionCleared;
       record(
         'F/settings-save',
         'save is disabled when clean, enabled when dirty, then returns to clean',

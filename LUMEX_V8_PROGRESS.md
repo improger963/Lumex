@@ -301,3 +301,14 @@ dist/assets/index-DWz3c1EQ.js                     359.92 kB │ gzip:  86.78 kB
 
 ### Final Execution Sign-off
 All 5 runs of the Lumex V8.0 Interactive Experience & Motion Execution Plan are complete. The codebase enforces 100% route coverage via code, satisfies all motion and ergonomics targets, preserves form and scroll states across high-density workflows, yields to virtual keyboards, and satisfies all 4 verification gates.
+
+
+## Direct GitHub continuation
+- Base: `925f1283c713f6c7ff316f554b51086f4957dc73`
+- Branch: `feat/lumex-v8-intelligent-experience`
+- Safety tag: not created; no migration attempted.
+- WS01: IN_PROGRESS; existing centralized motion presets inspected.
+- WS02: IN_PROGRESS; removed misleading measured ARIA progress in `src/components/common/RouteProgressBar.tsx`, commit `b8715647f9b51de3e940707375dc19ecc42a2501`.
+- WS03–WS11: NOT_STARTED for this verification pass; preserve existing implementation pending audit.
+- Runtime and visual verification: BLOCKED / not executed. Historical results above are not fresh evidence.
+- Next: inspect progress lifecycle regression tests, correct timeout behavior, verify reduced motion and rapid navigation, then audit scroll restoration.

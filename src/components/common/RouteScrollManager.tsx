@@ -123,6 +123,8 @@ export function RouteScrollManager() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const prefersReduced = useLumexReducedMotion();
+  const reducedMotionRef = useRef(prefersReduced);
+  reducedMotionRef.current = prefersReduced;
   const [backToTopVisible, setBackToTopVisible] = useState(false);
 
   const locationKeyRef = useRef(location.key);
@@ -153,7 +155,7 @@ export function RouteScrollManager() {
     let rafId = 0;
 
     const updateBackToTop = () => {
-      const next = window.scrollY > 560;
+      const next = window.scrollY > window.innerHeight;
       setBackToTopVisible((prev) => (prev === next ? prev : next));
     };
 
@@ -174,13 +176,6 @@ export function RouteScrollManager() {
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
-        const entry = getOrCreateCacheEntry(locationKeyRef.current);
-        entry.y = window.scrollY;
-        const containerSnapshot = captureContainersSnapshot();
-        for (const [id, top] of Object.entries(containerSnapshot)) {
-          entry.containers[id] = top;
-        }
-        setCachedScrollState(locationKeyRef.current, entry);
         updateBackToTop();
       });
     };
@@ -231,15 +226,20 @@ export function RouteScrollManager() {
     };
 
     // Hash anchor navigation (#section) accounting for sticky header offset
-    if (location.hash) {
-      if (scrollToHashTarget(location.hash, !prefersReduced)) {
+    const saved = navigationType === 'POP' ? scrollPositionCache.get(location.key) : undefined;
+    if (location.hash && !saved) {
+      const scrollToAnchor = () => scrollToHashTarget(
+        location.hash,
+        isSamePath && navigationType === 'PUSH' && !reducedMotionRef.current,
+      );
+      if (scrollToAnchor()) {
         return;
       }
       let attempts = 0;
       let rafId = 0;
       const retryHash = () => {
         attempts += 1;
-        if (scrollToHashTarget(location.hash, !prefersReduced) || attempts >= 30) {
+        if (scrollToAnchor() || attempts >= 30) {
           return;
         }
         rafId = window.requestAnimationFrame(retryHash);
@@ -252,7 +252,6 @@ export function RouteScrollManager() {
 
     // Back / Forward (POP): restore saved scroll position, item anchor, and scrollable containers cleanly
     if (navigationType === 'POP') {
-      const saved = scrollPositionCache.get(location.key);
       const targetY = saved?.y ?? 0;
       const savedContainers = saved?.containers ?? {};
       const pendingContainerIds = new Set(
@@ -394,7 +393,6 @@ export function RouteScrollManager() {
     location.search,
     location.hash,
     navigationType,
-    prefersReduced,
   ]);
 
   return <BackToTopButton visible={backToTopVisible} />;

@@ -292,20 +292,20 @@ async function run() {
     await page.fill('#checkout-name', 'Արմեն Թեստ');
     await page.fill('#checkout-phone', '+37491234567');
     await page.fill('#checkout-email', 'armen.e2e@lumex.am');
-    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await page.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
 
     // Step 2: Shipping
     await page.locator('#checkout-street').waitFor({ state: 'visible' });
     await page.fill('#checkout-street', 'Կոմիտասի պող. 15');
     await page.fill('#checkout-building', '4');
     await page.fill('#checkout-address', 'Երևան, Կոմիտասի պող. 15, բն. 4');
-    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await page.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
 
     // Step 3: Payment (COD)
     const codRadio = page.locator('input[type="radio"][value="cash_on_delivery"]');
     await codRadio.waitFor({ state: 'visible' });
     await codRadio.check();
-    await page.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await page.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
 
     const submitOrderBtn = page.locator('main form button[type="submit"]').first();
     await submitOrderBtn.waitFor({ state: 'visible' });
@@ -443,13 +443,15 @@ async function run() {
     await page.goto(`${BASE_URL}/admin/products`, { waitUntil: 'networkidle' });
     const inlineEditBtn = page.locator('tbody tr').first().locator('button:has(svg.lucide-pencil)').first();
     await inlineEditBtn.waitFor({ state: 'visible' });
+    const editorLabel = await inlineEditBtn.getAttribute('aria-label');
+    assert(Boolean(editorLabel), 'Inline edit control needs an accessible label');
     await inlineEditBtn.click();
-    const inlineInput = page.locator('tbody tr').first().locator('input[type="number"]').first();
+    const inlineInput = page.getByRole('spinbutton', { name: editorLabel, exact: true });
     await inlineInput.waitFor({ state: 'visible' });
     const prevPrice = Number(await inlineInput.inputValue());
     const nextPrice = prevPrice + 100;
     await inlineInput.fill(String(nextPrice));
-    await page.locator('tbody tr').first().locator('button:has(svg.lucide-check)').first().click();
+    await inlineInput.locator('xpath=..').locator('button:has(svg.lucide-check)').click();
     await inlineInput.waitFor({ state: 'detached' });
 
     await page.goto(`${BASE_URL}/admin/orders`, { waitUntil: 'networkidle' });

@@ -495,7 +495,7 @@ describe('RouteScrollManager (WS03)', () => {
     // 1200 (rect.top + scrollY=0) - (80 header + 12 padding) = 1108
     expect(currentScrollY).toBe(1108);
 
-    // Trigger scroll past 560px to reveal BackToTop button
+    // Trigger scroll past one viewport to reveal BackToTop button
     act(() => {
       window.dispatchEvent(new Event('scroll'));
     });

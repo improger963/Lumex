@@ -53,32 +53,19 @@ export function ProductGrid({
       ? 'max-md:flex max-md:flex-nowrap max-md:overflow-x-auto max-md:overscroll-x-contain max-md:snap-x max-md:snap-proximity max-md:pb-3 max-md:[&>*]:w-[72vw] max-md:[&>*]:max-w-[272px] max-md:[&>*]:shrink-0 max-md:[&>*]:snap-start md:grid'
       : 'grid';
 
-  if (loading) {
-    return (
-      <div role="status" aria-label={t('common.loading')} aria-busy="true" className={cn('gap-3 md:gap-4 lg:gap-5 xl:gap-6', snapMobileClass, gridColsClass)}>
-        {Array.from({ length: skeletonCount }).map((_, idx) => (
-          <SkeletonCard
-            key={idx}
-            variant={viewMode}
-            style={{ animationDelay: `${Math.min(idx, 7) * 50}ms` }}
-          />
-        ))}
-      </div>
-    );
-  }
-
-  if (products.length === 0) {
+  if (!loading && products.length === 0) {
     return <>{emptyState ?? <EmptyState />}</>;
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" aria-busy={loading || undefined}>
       <div className="h-0.5 w-full">
-        <InlineProgressTrack active={isFetching} label={t('common.loading')} />
+        <InlineProgressTrack active={isFetching && !loading} label={t('common.loading')} />
       </div>
+      {loading && <span role="status" className="sr-only">{t('common.loading')}</span>}
       <StaggerList
         key={staggerKey}
-        immediate={priorityCount > 0}
+        immediate={loading || priorityCount > 0}
         className={cn(
           'gap-3 transition-opacity duration-(--motion-standard) motion-reduce:transition-none md:gap-4 lg:gap-5 xl:gap-6',
           snapMobileClass,
@@ -86,7 +73,17 @@ export function ProductGrid({
           isPlaceholderData && isFetching ? 'opacity-70' : 'opacity-100',
         )}
       >
-        {products.map((product, index) => (
+        {loading ? (
+          <>
+            {Array.from({ length: skeletonCount }, (_, index) => (
+              <SkeletonCard
+                key={index}
+                variant={viewMode}
+                style={{ animationDelay: `${Math.min(index, 7) * 50}ms` }}
+              />
+            ))}
+          </>
+        ) : products.map((product, index) => (
           <StaggerItem key={product.id} immediate={index < priorityCount} className="h-full min-w-0">
             <ProductCard
               product={product}

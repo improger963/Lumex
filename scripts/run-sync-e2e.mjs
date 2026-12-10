@@ -571,14 +571,14 @@ async function runLocale(browser, locale) {
       await storefront.fill('#checkout-name', 'Sync Harness Buyer');
       await storefront.fill('#checkout-phone', ORDER_PHONE);
       await storefront.fill('#checkout-email', 'sync.buyer@lumex.am');
-      await storefront.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+      await storefront.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
       await storefront.locator('#checkout-street').waitFor({ state: 'visible' });
       await storefront.fill('#checkout-street', 'Sync 20');
       await storefront.fill('#checkout-building', '1');
       await storefront.fill('#checkout-address', 'Yerevan, Sync 20');
-      await storefront.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+      await storefront.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
       await storefront.locator('input[type="radio"][value="cash_on_delivery"]').check();
-      await storefront.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+      await storefront.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
       const submit = storefront.locator('main form button[type="submit"]').first();
       await submit.waitFor({ state: 'visible' });
       await storefront.waitForFunction(

@@ -108,6 +108,12 @@ describe('RouteProgressBar (data router lazy + useNavigation)', () => {
     const bar = screen.getByTestId('route-progress-bar');
     expect(bar.getAttribute('data-state')).toBe('loading');
     expect(bar.getAttribute('role')).toBe('progressbar');
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false);
+
+    await act(async () => {
+      vi.advanceTimersByTime(16_000);
+    });
+    expect(screen.getByRole('progressbar').getAttribute('data-state')).toBe('loading');
     expect(bar.className).toContain('fixed');
     expect(bar.className).toContain('z-(--lumex-z-progress)');
     expect(LUMEX_Z_INDEX.progress).toBeGreaterThan(LUMEX_Z_INDEX.sticky);
@@ -122,7 +128,8 @@ describe('RouteProgressBar (data router lazy + useNavigation)', () => {
     expect(screen.getByText('Slow Loaded View')).toBeTruthy();
     const completingBar = screen.getByTestId('route-progress-bar');
     expect(completingBar.getAttribute('data-state')).toBe('completing');
-    expect(completingBar.getAttribute('aria-valuenow')).toBe('100');
+    expect(completingBar.hasAttribute('aria-valuenow')).toBe(false);
+    expect(screen.queryByRole('progressbar')).toBeNull();
 
     await act(async () => {
       vi.advanceTimersByTime(PROGRESS_BAR_TIMING.completionFadeMs);
@@ -318,8 +325,6 @@ describe('RouteProgressBar (data router lazy + useNavigation)', () => {
     });
 
     const bar = screen.getByTestId('route-progress-bar');
-    const inner = bar.firstElementChild as HTMLElement;
-    expect(inner.style.transition).toBe('none');
     expect(bar.style.transition).toContain(`${PROGRESS_BAR_TIMING.reducedFadeMs}ms`);
     expect(PROGRESS_BAR_TIMING.reducedFadeMs).toBeLessThanOrEqual(120);
 

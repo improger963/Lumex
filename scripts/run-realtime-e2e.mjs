@@ -309,16 +309,16 @@ async function runSharedTabScenarios({ browser, baseUrl, modeLabel, consoleError
     await storefrontPage.fill('#checkout-name', 'Ռեալթայմ Գնորդ');
     await storefrontPage.fill('#checkout-phone', '+37491334455');
     await storefrontPage.fill('#checkout-email', 'rt.buyer@lumex.am');
-    await storefrontPage.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await storefrontPage.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
 
     await storefrontPage.locator('#checkout-street').waitFor({ state: 'visible' });
     await storefrontPage.fill('#checkout-street', 'Արամի 20');
     await storefrontPage.fill('#checkout-building', '1');
     await storefrontPage.fill('#checkout-address', 'Երևան, Արամի 20');
-    await storefrontPage.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await storefrontPage.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
 
     await storefrontPage.locator('input[type="radio"][value="cash_on_delivery"]').check();
-    await storefrontPage.locator('main form div.flex.justify-end > button[type="button"]').first().click();
+    await storefrontPage.locator('main form div.flex.justify-end > button[type="button"]:not([inert] *)').first().click();
 
     const submitOrderBtn = storefrontPage.locator('main form button[type="submit"]').first();
     await submitOrderBtn.waitFor({ state: 'visible' });

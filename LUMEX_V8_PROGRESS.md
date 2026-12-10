@@ -312,3 +312,29 @@ All 5 runs of the Lumex V8.0 Interactive Experience & Motion Execution Plan are 
 - WS03–WS11: NOT_STARTED for this verification pass; preserve existing implementation pending audit.
 - Runtime and visual verification: BLOCKED / not executed. Historical results above are not fresh evidence.
 - Next: inspect progress lifecycle regression tests, correct timeout behavior, verify reduced motion and rapid navigation, then audit scroll restoration.
+
+## Codex continuation — 2026-12-11 (Yerevan)
+
+Fetched head `ceb3caa1733122b8d18a823435ff35d8159ca279` and confirmed it matches open Draft PR #2. Verified main at `925f1283c713f6c7ff316f554b51086f4957dc73`. No inline review threads were returned. Local safety tag `lumex-v8-codex-baseline` points to the fetched head. The older entries above describe historical runs.
+
+| Workstream | Current checkpoint |
+|---|---|
+| 01 Interaction foundation | Inspected shared router, motion, layouts and query feedback. Removed progress tick timers and associated obsolete timing configuration. |
+| 02 Global navigation progress | Switched to an indeterminate CSS indicator driven by router pending state. Extended regression coverage for long pending navigation and accessibility during fade. Playwright exercised deferred browser chunk loading on two viewports. |
+| 03 Scroll & restoration | POP takes precedence over an existing hash when the location has stored scroll. Smooth hash scrolling applies to same-page PUSH. Reduced-motion changes no longer rerun route scroll. Removed repeated container enumeration on ordinary scroll. Both Playwright catalog restorations matched the click-time pixel position. |
+| 04 Transitions & loading | Existing persistent shells and route fallback contracts inspected. Product-grid loading retains its wrapper, track and scroll layout as results arrive. |
+| 05 Storefront | CMS hero/offer boundaries preserved. Chromium identified and reproduced a homepage layout shift from grid replacement. Measured at 375px with reduced motion and unavailable remote fonts, the observed non-input shift sum changed from 0.6125 to 0.0031 after stabilizing the grid wrapper. |
+| 06 Checkout and account | Retained collapsed-step form inputs and inert semantics. Updated browser scenarios to exercise the current interactive step, which uncovered a stale first-button selector across five suites. |
+| 07 Admin, ERP, CRM, CMS, Finance | Existing table, loading, editor and shell contracts examined. E2E inline price test now locates the activated editor by its accessible name. Admin route-by-route visual verification is pending. |
+| 08 Realtime | Retained transport and event contracts. Updated checkout driver and exercised delivery propagation. Record the final relay/sync results below. |
+| 09 Shared components | Stabilized the ProductGrid loading wrapper and focused regression tests around its consuming flows. No comprehensive primitive-by-primitive browser sign-off. |
+| 10 Mobile | Added 430px and 1440px responsive matrix cases. 390px scroll and reduced-motion trace captured. Full responsive gate pending. |
+| 11 Performance & accessibility | Moved the existing three font families to licensed local WOFF2 assets because Google Fonts returned `ERR_EMPTY_RESPONSE`. Replaced hard-coded browser PASS labels in the route matrix with actual React Router branch/fallback assertions. 74 destinations verified structurally. A full route-by-route before/after visual matrix, field INP, and target-device soft-keyboard verification remain outstanding. |
+
+Files are recorded by the continuation commit's diff. Font files came from Fontsource variable distributions (Manrope 5.3.2, Noto Sans Armenian 5.3.1, JetBrains Mono 5.3.1). Each upstream OFL license is included. There are no package manifest, API contract, seed, schema, or migration changes.
+
+Fresh static verification before this documentation update: `npx tsc --noEmit` PASS, `npm run guards` PASS (23), `npx vitest run` PASS (37 files, 327 tests), `npx vite build` PASS. The baseline Vitest run at the fetched commit had 326 PASS and one failing progress assertion that expected a measured 100% value. Final source build entry JavaScript was 78.58 kB gzip vs. baseline 78.87 kB.
+
+Chromium fallback: Playwright browser download failed; the bundled system launcher pointed to a missing binary. Used the extracted Chromium executable from the temporary `@sparticuz/chromium` package via `PLAYWRIGHT_EXECUTABLE_PATH`, outside repository dependencies. Delivery E2E passed after adapting the driver to the existing button-controlled accordion and inert checkout steps. Browser traces recorded 566 → 566 px at 1280×800 and 1508 → 1508 px at 390×800, including a withheld ProductPage chunk, indeterminate ARIA state and reduced-motion CSS.
+
+Continuation: keep the same branch and PR. Run remaining browser gates in isolation with a working Chromium. Generate the route inventory with `npx vitest run src/__tests__/routeCoverage.test.ts`. It writes `.evidence/route-coverage-matrix.md` and JSON. Treat this as structural coverage and cite separate browser evidence for actual rendered routes.

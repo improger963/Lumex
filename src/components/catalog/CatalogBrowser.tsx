@@ -15,6 +15,7 @@ import { ErrorState } from '../common/ErrorState';
 import { Pagination, buildPaginationHref } from '../common/Pagination';
 import { ProductGrid } from '../product/ProductGrid';
 import { Button } from '../ui/button';
+import { Skeleton } from '../ui/skeleton';
 import {
   Sheet,
   SheetClose,
@@ -275,6 +276,9 @@ export function CatalogBrowser({
     );
   }, [onTotalChange, data?.total, productsQuery.isError, isInitialLoading, productsQuery.isPlaceholderData]);
 
+  const filtersLoading =
+    categoriesQuery.isLoading || brandsQuery.isLoading || facetPoolQuery.isLoading;
+
   const renderSidebar = (showHeader = true) => (
     <FilterSidebar
       showHeader={showHeader}
@@ -302,7 +306,13 @@ export function CatalogBrowser({
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       <aside className="hidden w-60 shrink-0 rounded-card border border-border-subtle bg-surface p-4 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)] lg:block lg:max-h-[calc(100dvh-var(--lumex-header-offset,96px)-1.5rem)] lg:overflow-y-auto lg:overscroll-contain xl:w-64">
-        {renderSidebar()}
+        {filtersLoading ? (
+          <div role="status" aria-label={t('common.loading')} className="space-y-3">
+            {Array.from({ length: 12 }, (_, index) => (
+              <Skeleton key={index} className="h-9 rounded-control" />
+            ))}
+          </div>
+        ) : renderSidebar()}
       </aside>
 
       <div className="min-w-0 flex-1 space-y-4" aria-busy={productsQuery.isFetching}>

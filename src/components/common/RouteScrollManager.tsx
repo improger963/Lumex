@@ -10,6 +10,7 @@ type SavedScrollState = {
   y: number;
   anchorKey?: string;
   anchorViewportTop?: number;
+  focusHref?: string;
   containers: Record<string, number>;
 };
 
@@ -195,6 +196,11 @@ export function RouteScrollManager() {
         if (anchorKey) {
           entry.anchorKey = anchorKey;
           entry.anchorViewportTop = anchorEl.getBoundingClientRect().top;
+          const link = target.closest<HTMLAnchorElement>('a[href]');
+          entry.focusHref =
+            event.detail === 0 && link && link === document.activeElement
+              ? link.getAttribute('href') ?? undefined
+              : undefined;
         }
       }
       setCachedScrollState(locationKeyRef.current, entry);
@@ -314,7 +320,8 @@ export function RouteScrollManager() {
           );
           const anchorEl = saved?.anchorKey ? findAnchorElement(saved.anchorKey) : null;
 
-          if (maxScrollable >= targetY - 8 || anchorEl || attempts >= 45) {
+          const canRestorePixels = !saved?.focusHref && maxScrollable >= targetY - 8;
+          if (canRestorePixels || anchorEl || attempts >= 45) {
             const clampedTargetY = maxScrollable > 0 ? Math.min(targetY, maxScrollable) : targetY;
             instantScrollTo(clampedTargetY);
 
@@ -331,6 +338,12 @@ export function RouteScrollManager() {
                   instantScrollTo(clampedAnchorY);
                 }
               }
+            }
+            if (anchorEl && saved?.focusHref && document.activeElement === document.body) {
+              const link = Array.from(anchorEl.querySelectorAll('a[href]')).find(
+                (candidate) => candidate.getAttribute('href') === saved.focusHref,
+              );
+              if (link instanceof HTMLElement) link.focus({ preventScroll: true });
             }
             windowDone = true;
           }

@@ -78,6 +78,7 @@ import {
 } from '../../features/admin';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { evaluatePriceWarning, resolveFinanceSettings } from '../../lib/finance';
 import { canViewCostPrice } from '../../lib/permissions';
 import { computeSellingPrice, roundTo10 } from '../../lib/pricing';
@@ -354,6 +355,7 @@ export function ProductsListPage() {
     () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
     [rowSelection],
   );
+  const keyboardOpen = useVirtualKeyboardOpen(selectedIds.length > 0);
 
   const products = productsQuery.data?.items ?? [];
 
@@ -733,7 +735,7 @@ export function ProductsListPage() {
               className="group inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 whitespace-nowrap rounded-control px-2 py-1 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-emerald-800"
             >
               <span className="whitespace-nowrap">{code}</span>
-              <Copy className="size-3 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" />
+              <Copy className="size-3 text-ink-muted opacity-70 transition-opacity duration-(--motion-button) group-hover:opacity-100 motion-reduce:transition-none" aria-hidden="true" />
             </button>
           );
         },
@@ -1550,7 +1552,10 @@ export function ProductsListPage() {
               animate="visible"
               exit="exit"
               aria-live="polite"
-              className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
+              className={cn(
+                'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
+                keyboardOpen && 'hidden sm:flex',
+              )}
             >
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800 tabular-nums">
                 {t('admin.common.selected', { count: selectedIds.length })}

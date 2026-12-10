@@ -160,7 +160,7 @@ const CartRow = memo(function CartRow({
                   }}
                   className="flex flex-wrap items-center gap-1"
                 >
-                  <span className="text-caption font-medium text-status-danger">
+                  <span className="min-w-0 break-words text-caption font-medium text-status-danger">
                     {t('cart.removeConfirm')}
                   </span>
                   <Button
@@ -279,6 +279,8 @@ export function CartDrawer() {
   const cartOpen = useUiStore((s) => s.cartOpen);
   const setCartOpen = useUiStore((s) => s.setCartOpen);
   const mountedRef = useRef(false);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const emptyCtaRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -288,6 +290,28 @@ export function CartDrawer() {
   const remove = useCartStore((s) => s.remove);
   const setQty = useCartStore((s) => s.setQty);
   const updateExpectedPrice = useCartStore((s) => s.updateExpectedPrice);
+
+  const restoreDrawerFocusIfLost = () => {
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body || !active.isConnected) {
+        (emptyCtaRef.current ?? closeBtnRef.current)?.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  const handleRemoveItem = (productId: string, variantId?: string) => {
+    remove(productId, variantId);
+    restoreDrawerFocusIfLost();
+  };
+
+  const handleSetQtyItem = (productId: string, qty: number, variantId?: string) => {
+    setQty(productId, qty, variantId);
+    if (qty <= 0) {
+      restoreDrawerFocusIfLost();
+    }
+  };
 
   const cartProductIds = useMemo(
     () => items.map((i) => i.productId),
@@ -390,6 +414,7 @@ export function CartDrawer() {
             </motion.span>
           </SheetTitle>
           <Button
+            ref={closeBtnRef}
             type="button"
             variant="ghost"
             size="icon"
@@ -434,6 +459,7 @@ export function CartDrawer() {
                 description={t('cart.emptySubtitle')}
                 action={
                   <Button
+                    ref={emptyCtaRef}
                     type="button"
                     onClick={() => {
                       setCartOpen(false);
@@ -484,8 +510,8 @@ export function CartDrawer() {
                         issues={rowIssues}
                         tier={wholesaleTier}
                         lang={lang}
-                        onSetQty={setQty}
-                        onRemove={remove}
+                        onSetQty={handleSetQtyItem}
+                        onRemove={handleRemoveItem}
                         onDismissPriceChange={updateExpectedPrice}
                       />
                     </motion.div>

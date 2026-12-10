@@ -2,35 +2,131 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowUp } from 'lucide-react';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 
-const scrollPositionCache = new Map<string, number>();
+type SavedScrollState = {
+  y: number;
+  anchorKey?: string;
+  anchorViewportTop?: number;
+  containers: Record<string, number>;
+};
+
+const MAX_SCROLL_CACHE_ENTRIES = 100;
+const scrollPositionCache = new Map<string, SavedScrollState>();
+
+export function resetRouteScrollCache() {
+  scrollPositionCache.clear();
+}
+
+function setCachedScrollState(key: string, value: SavedScrollState) {
+  if (scrollPositionCache.has(key)) {
+    scrollPositionCache.delete(key);
+  }
+  scrollPositionCache.set(key, value);
+  if (scrollPositionCache.size > MAX_SCROLL_CACHE_ENTRIES) {
+    const oldestKey = scrollPositionCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      scrollPositionCache.delete(oldestKey);
+    }
+  }
+}
+
+function getOrCreateCacheEntry(key: string): SavedScrollState {
+  const existing = scrollPositionCache.get(key);
+  if (existing) {
+    return existing;
+  }
+  const initial: SavedScrollState = { y: 0, containers: {} };
+  setCachedScrollState(key, initial);
+  return initial;
+}
 
 function instantScrollTo(y: number) {
-  window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
+  window.scrollTo({ top: Math.max(0, y), left: 0, behavior: 'instant' as ScrollBehavior });
+}
+
+function getStickyHeaderOffsetPx(): number {
+  if (typeof document === 'undefined') return 96;
+  const headers = document.querySelectorAll<HTMLElement>('[data-sticky-header]');
+  let maxBottom = 0;
+  headers.forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 0 && rect.top <= 24 && rect.bottom > maxBottom) {
+      maxBottom = rect.bottom;
+    }
+  });
+  if (maxBottom > 0) return Math.ceil(maxBottom);
+
+  const cssValue = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--lumex-header-offset'),
+  );
+  return Number.isFinite(cssValue) && cssValue > 0 ? cssValue : 96;
+}
+
+function findHashTarget(hash: string): HTMLElement | null {
+  const id = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (!id) return null;
+  let decoded = id;
+  try {
+    decoded = decodeURIComponent(id);
+  } catch {
+    decoded = id;
+  }
+  const byId = document.getElementById(decoded);
+  if (byId) return byId;
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return document.querySelector<HTMLElement>(`[name="${CSS.escape(decoded)}"]`);
+  }
+  return document.querySelector<HTMLElement>(`[name="${decoded.replace(/"/g, '\\"')}"]`);
 }
 
 function scrollToHashTarget(hash: string, smooth: boolean): boolean {
-  const id = hash.startsWith('#') ? hash.slice(1) : hash;
-  if (!id) return false;
-  const decoded = decodeURIComponent(id);
-  const target =
-    document.getElementById(decoded) ??
-    document.querySelector(`[name="${CSS.escape(decoded)}"]`);
+  const target = findHashTarget(hash);
   if (!target) return false;
 
-  target.scrollIntoView({
+  const headerOffset = getStickyHeaderOffsetPx() + 12;
+  const rect = target.getBoundingClientRect();
+  const targetTop = Math.max(0, Math.round(rect.top + window.scrollY - headerOffset));
+  window.scrollTo({
+    top: targetTop,
+    left: 0,
     behavior: smooth ? 'smooth' : ('instant' as ScrollBehavior),
-    block: 'start',
   });
   return true;
+}
+
+function captureContainersSnapshot(): Record<string, number> {
+  const containers: Record<string, number> = {};
+  if (typeof document === 'undefined') return containers;
+  const elements = document.querySelectorAll<HTMLElement>('[data-scroll-restore-id]');
+  elements.forEach((el) => {
+    const id = el.getAttribute('data-scroll-restore-id');
+    if (id) {
+      containers[id] = el.scrollTop;
+    }
+  });
+  return containers;
+}
+
+function findAnchorElement(anchorKey: string): HTMLElement | null {
+  if (!anchorKey || typeof document === 'undefined') return null;
+  const escaped =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(anchorKey)
+      : anchorKey.replace(/"/g, '\\"');
+  return document.querySelector<HTMLElement>(`[data-scroll-anchor="${escaped}"]`);
 }
 
 export function RouteScrollManager() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const prefersReduced = useLumexReducedMotion();
+  const [backToTopVisible, setBackToTopVisible] = useState(false);
+
+  const locationKeyRef = useRef(location.key);
+  locationKeyRef.current = location.key;
 
   const prevLocationRef = useRef({
     key: location.key,
@@ -50,31 +146,75 @@ export function RouteScrollManager() {
     };
   }, []);
 
-  // Continuously record current route's vertical scroll offset before navigation
+  // Single global passive capture scroll listener for BOTH route restoration and BackToTop visibility,
+  // plus a single capture click listener to remember clicked item anchors (cards/rows) prior to navigation.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
     let rafId = 0;
 
-    const record = () => {
-      scrollPositionCache.set(location.key, window.scrollY);
+    const updateBackToTop = () => {
+      const next = window.scrollY > 560;
+      setBackToTopVisible((prev) => (prev === next ? prev : next));
     };
 
-    const onScroll = () => {
+    const recordScrollTarget = (target: EventTarget | null) => {
+      const entry = getOrCreateCacheEntry(locationKeyRef.current);
+      entry.y = window.scrollY;
+      if (target instanceof HTMLElement) {
+        const restoreId = target.getAttribute('data-scroll-restore-id');
+        if (restoreId) {
+          entry.containers[restoreId] = target.scrollTop;
+        }
+      }
+      setCachedScrollState(locationKeyRef.current, entry);
+    };
+
+    const onScrollCapture = (event: Event) => {
+      recordScrollTarget(event.target);
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
-        record();
+        const entry = getOrCreateCacheEntry(locationKeyRef.current);
+        entry.y = window.scrollY;
+        const containerSnapshot = captureContainersSnapshot();
+        for (const [id, top] of Object.entries(containerSnapshot)) {
+          entry.containers[id] = top;
+        }
+        setCachedScrollState(locationKeyRef.current, entry);
+        updateBackToTop();
       });
     };
 
-    record();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const onClickCapture = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchorEl = target.closest<HTMLElement>('[data-scroll-anchor]');
+      const entry = getOrCreateCacheEntry(locationKeyRef.current);
+      entry.y = window.scrollY;
+      const containerSnapshot = captureContainersSnapshot();
+      for (const [id, top] of Object.entries(containerSnapshot)) {
+        entry.containers[id] = top;
+      }
+      if (anchorEl) {
+        const anchorKey = anchorEl.getAttribute('data-scroll-anchor');
+        if (anchorKey) {
+          entry.anchorKey = anchorKey;
+          entry.anchorViewportTop = anchorEl.getBoundingClientRect().top;
+        }
+      }
+      setCachedScrollState(locationKeyRef.current, entry);
+    };
+
+    updateBackToTop();
+    window.addEventListener('scroll', onScrollCapture, { passive: true, capture: true });
+    document.addEventListener('click', onClickCapture, { passive: true, capture: true });
+
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
-      record();
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', onScrollCapture, true);
+      document.removeEventListener('click', onClickCapture, true);
     };
-  }, [location.key]);
+  }, []);
 
   // Synchronously position scroll BEFORE paint on route transition
   useLayoutEffect(() => {
@@ -90,7 +230,7 @@ export function RouteScrollManager() {
       search: location.search,
     };
 
-    // Hash anchor navigation (#section)
+    // Hash anchor navigation (#section) accounting for sticky header offset
     if (location.hash) {
       if (scrollToHashTarget(location.hash, !prefersReduced)) {
         return;
@@ -99,40 +239,136 @@ export function RouteScrollManager() {
       let rafId = 0;
       const retryHash = () => {
         attempts += 1;
-        if (scrollToHashTarget(location.hash, !prefersReduced) || attempts >= 24) {
+        if (scrollToHashTarget(location.hash, !prefersReduced) || attempts >= 30) {
           return;
         }
         rafId = window.requestAnimationFrame(retryHash);
       };
       rafId = window.requestAnimationFrame(retryHash);
-      return () => window.cancelAnimationFrame(rafId);
+      return () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+      };
     }
 
-    // Back / Forward (POP): restore saved scroll position cleanly once lazy route height settles
+    // Back / Forward (POP): restore saved scroll position, item anchor, and scrollable containers cleanly
     if (navigationType === 'POP') {
-      const targetY = scrollPositionCache.get(location.key) ?? 0;
-      if (targetY <= 0) {
+      const saved = scrollPositionCache.get(location.key);
+      const targetY = saved?.y ?? 0;
+      const savedContainers = saved?.containers ?? {};
+      const pendingContainerIds = new Set(
+        Object.entries(savedContainers)
+          .filter(([, top]) => top > 0)
+          .map(([id]) => id),
+      );
+
+      let windowDone = targetY <= 0 && !saved?.anchorKey;
+      if (targetY <= 0 && !saved?.anchorKey) {
         instantScrollTo(0);
+      }
+
+      if (windowDone && pendingContainerIds.size === 0) {
         return;
       }
 
       let attempts = 0;
       let rafId = 0;
-      const restore = () => {
+      const restoredContainerTargets = new Map<string, number>();
+
+      const restoreAll = () => {
         attempts += 1;
-        const maxScrollable = Math.max(
-          0,
-          document.documentElement.scrollHeight - window.innerHeight,
-        );
-        if (maxScrollable >= targetY - 12 || attempts >= 30) {
-          instantScrollTo(Math.min(targetY, maxScrollable || targetY));
+
+        // 1) Restore internal scrollable containers (e.g. DataTable with 1000+ virtualized rows)
+        if (pendingContainerIds.size > 0) {
+          for (const id of Array.from(pendingContainerIds)) {
+            const desiredTop = savedContainers[id] ?? 0;
+            const escaped =
+              typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+                ? CSS.escape(id)
+                : id.replace(/"/g, '\\"');
+            const containerEl = document.querySelector<HTMLElement>(
+              `[data-scroll-restore-id="${escaped}"]`,
+            );
+            if (!containerEl) continue;
+
+            const maxContainerScroll = Math.max(
+              0,
+              containerEl.scrollHeight - containerEl.clientHeight,
+            );
+            if (maxContainerScroll >= desiredTop - 8 || attempts >= 45) {
+              const finalTop =
+                maxContainerScroll > 0
+                  ? Math.min(desiredTop, maxContainerScroll)
+                  : desiredTop;
+              containerEl.scrollTop = finalTop;
+              containerEl.dispatchEvent(new Event('scroll'));
+              restoredContainerTargets.set(id, finalTop);
+              pendingContainerIds.delete(id);
+            }
+          }
+        }
+
+        // 2) Restore main window scroll position or clicked item anchor
+        if (!windowDone) {
+          const maxScrollable = Math.max(
+            0,
+            document.documentElement.scrollHeight - window.innerHeight,
+          );
+          const anchorEl = saved?.anchorKey ? findAnchorElement(saved.anchorKey) : null;
+
+          if (maxScrollable >= targetY - 8 || anchorEl || attempts >= 45) {
+            const clampedTargetY = maxScrollable > 0 ? Math.min(targetY, maxScrollable) : targetY;
+            instantScrollTo(clampedTargetY);
+
+            if (anchorEl && typeof saved?.anchorViewportTop === 'number') {
+              const rect = anchorEl.getBoundingClientRect();
+              if (rect.height > 0) {
+                const desiredFromAnchor = Math.max(
+                  0,
+                  Math.round(window.scrollY + (rect.top - saved.anchorViewportTop)),
+                );
+                const clampedAnchorY =
+                  maxScrollable > 0 ? Math.min(desiredFromAnchor, maxScrollable) : desiredFromAnchor;
+                if (Math.abs(clampedAnchorY - window.scrollY) > 4) {
+                  instantScrollTo(clampedAnchorY);
+                }
+              }
+            }
+            windowDone = true;
+          }
+        }
+
+        if ((windowDone && pendingContainerIds.size === 0) || attempts >= 45) {
+          // Sibling/child layout effects (e.g. @tanstack/react-virtual) attach their scroll
+          // listeners after RouteScrollManager's own useLayoutEffect. Dispatch a post-commit
+          // frame scroll event so virtualized containers synchronize immediately.
+          if (restoredContainerTargets.size > 0) {
+            rafId = window.requestAnimationFrame(() => {
+              rafId = 0;
+              restoredContainerTargets.forEach((finalTop, id) => {
+                const escaped =
+                  typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+                    ? CSS.escape(id)
+                    : id.replace(/"/g, '\\"');
+                const containerEl = document.querySelector<HTMLElement>(
+                  `[data-scroll-restore-id="${escaped}"]`,
+                );
+                if (!containerEl) return;
+                if (Math.abs(containerEl.scrollTop - finalTop) > 1) {
+                  containerEl.scrollTop = finalTop;
+                }
+                containerEl.dispatchEvent(new Event('scroll'));
+              });
+            });
+          }
           return;
         }
-        rafId = window.requestAnimationFrame(restore);
+        rafId = window.requestAnimationFrame(restoreAll);
       };
 
-      restore();
-      return () => window.cancelAnimationFrame(rafId);
+      restoreAll();
+      return () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+      };
     }
 
     // Same pathname with changed search query (e.g. catalog sidebar checkboxes, sort):
@@ -144,6 +380,7 @@ export function RouteScrollManager() {
     // Forward route change (or clicking same nav/footer link with identical search):
     // Immediately reset to (0, 0) synchronously before paint.
     instantScrollTo(0);
+    setBackToTopVisible(false);
     const guardRaf = window.requestAnimationFrame(() => {
       if (window.scrollY > 0 && !location.hash) {
         instantScrollTo(0);
@@ -160,40 +397,27 @@ export function RouteScrollManager() {
     prefersReduced,
   ]);
 
-  return <BackToTopButton />;
+  return <BackToTopButton visible={backToTopVisible} />;
 }
 
-function BackToTopButton() {
+function BackToTopButton({ visible }: { visible: boolean }) {
   const { t } = useTranslation();
   const prefersReduced = useLumexReducedMotion();
-  const [visible, setVisible] = useState(false);
+  const keyboardOpen = useVirtualKeyboardOpen();
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+
+  const shouldShow = visible && !keyboardOpen;
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    let rafId = 0;
-
-    const update = () => {
-      const next = window.scrollY > 560;
-      setVisible((prev) => (prev === next ? prev : next));
-    };
-
-    const onScroll = () => {
-      if (rafId) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
-        update();
-      });
-    };
-
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-      window.removeEventListener('scroll', onScroll);
-    };
-  }, []);
+    if (!shouldShow && buttonRef.current && document.activeElement === buttonRef.current) {
+      buttonRef.current.blur();
+    }
+  }, [shouldShow]);
 
   const handleClick = () => {
+    if (buttonRef.current && document.activeElement === buttonRef.current) {
+      buttonRef.current.blur();
+    }
     window.scrollTo({
       top: 0,
       left: 0,
@@ -203,16 +427,20 @@ function BackToTopButton() {
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={handleClick}
       aria-label={t('accessibility.backToTop')}
       title={t('accessibility.backToTop')}
-      tabIndex={visible ? 0 : -1}
-      aria-hidden={!visible}
-      style={{ bottom: 'calc(max(var(--lumex-floating-bottom, 16px), env(safe-area-inset-bottom, 0px)) + var(--lumex-support-height, 0px) + 12px)' }}
+      tabIndex={shouldShow ? 0 : -1}
+      aria-hidden={!shouldShow}
+      style={{
+        bottom:
+          'calc(max(var(--lumex-floating-bottom, 16px), env(safe-area-inset-bottom, 0px)) + var(--lumex-support-height, 0px) + 12px)',
+      }}
       className={cn(
-        'lumex-back-to-top no-print fixed right-4 z-30 flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink shadow-2 backdrop-blur-md transition-[opacity,transform,background-color] duration-200 motion-reduce:transition-none hover:border-emerald-600 hover:bg-emerald-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
-        visible
+        'lumex-back-to-top no-print fixed right-4 z-(--lumex-z-sticky) flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink shadow-2 backdrop-blur-md transition-[opacity,transform,background-color] duration-(--motion-hover) motion-reduce:transition-none motion-reduce:transform-none hover:border-emerald-600 hover:bg-emerald-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+        shouldShow
           ? 'translate-y-0 opacity-100 pointer-events-auto'
           : 'translate-y-3 opacity-0 pointer-events-none',
       )}

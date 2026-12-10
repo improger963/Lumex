@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Check, CircleAlert, Save } from 'lucide-react';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { enterExitSlideUp, useLumexVariants } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
@@ -52,6 +53,7 @@ export function StickySaveBar({
   }, [saving, dirty]);
 
   const showBar = dirty || saving || savedJustNow;
+  const keyboardOpen = useVirtualKeyboardOpen(showBar);
 
   return (
     <AnimatePresence initial={false}>
@@ -71,16 +73,17 @@ export function StickySaveBar({
           className={cn(
             'sticky bottom-0 z-20 flex flex-col gap-3 rounded-card border bg-surface/95 p-3 shadow-2 backdrop-blur-md safe-bottom-bar sm:bottom-3 sm:flex-row sm:items-center sm:justify-between sm:p-4',
             savedJustNow ? 'border-emerald-300' : 'border-emerald-200',
+            keyboardOpen && 'hidden sm:flex',
             className,
           )}
         >
-          <p role="status" className="flex min-w-0 items-center gap-2 text-small font-medium text-ink">
+          <p role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 text-small font-medium text-ink">
             {savedJustNow ? (
               <Check className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />
             ) : (
               <CircleAlert className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />
             )}
-            <span>
+            <span className="min-w-0 break-words">
               {savedJustNow
                 ? t('retail.saved')
                 : hint ?? t('admin.perfection.unsavedHint')}

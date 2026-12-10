@@ -213,7 +213,7 @@ export function ComparePage() {
                             onClick={() => removeCompare(product.id)}
                             aria-label={`${t('compare.remove')}: ${name}`}
                             title={t('compare.remove')}
-                            className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+                            className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none"
                           >
                             <X className="size-5" aria-hidden="true" />
                           </button>
@@ -255,7 +255,7 @@ export function ComparePage() {
                           addToCart(p.id, 1, { expectedPrice: resolved.price });
                           toast.success(t('toast.addedToCart'));
                         }}
-                        className="mt-3 h-auto min-h-11 w-full min-w-0 gap-2 whitespace-normal px-2 py-2 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
+                        className="mt-3 h-auto min-h-11 w-full min-w-0 gap-2 whitespace-normal px-2 py-2 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none [&_svg]:size-5"
                         aria-label={`${t('product.addToCart')}: ${getLocalized(p.name, lang)}`}
                         title={t('product.addToCart')}
                       >

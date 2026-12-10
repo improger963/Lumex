@@ -50,6 +50,7 @@ import {
   useStoreSettings,
 } from '../../features/admin';
 import { useQueryClient } from '@tanstack/react-query';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { ORDER_STATUSES, ORDER_TRANSITIONS, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { formatDeliveryDate, isPromiseAtRisk, isPromiseOverdue } from '../../lib/delivery';
 import { escapeCsvCell } from '../../lib/csv';
@@ -274,6 +275,7 @@ export function OrdersListPage() {
     () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
     [rowSelection],
   );
+  const keyboardOpen = useVirtualKeyboardOpen(selectedIds.length > 0);
 
   const handleConfirmSingleStatus = async () => {
     if (!statusChangeTarget) return;
@@ -760,7 +762,7 @@ export function OrdersListPage() {
                 onClick={() => updateParam('status', st)}
                 aria-pressed={active}
                 className={cn(
-                  'relative flex min-h-10 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-[colors,transform] duration-(--motion-button) whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                  'relative flex min-h-10 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-all duration-(--motion-button) whitespace-nowrap active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
                   active
                     ? 'font-semibold text-emerald-800'
                     : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -1062,7 +1064,10 @@ export function OrdersListPage() {
               animate="visible"
               exit="exit"
               aria-live="polite"
-              className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
+              className={cn(
+                'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
+                keyboardOpen && 'hidden sm:flex',
+              )}
             >
               <span className="inline-flex items-center gap-2 text-small font-semibold text-ink">
                 <Badge variant="status" className="tabular-nums">

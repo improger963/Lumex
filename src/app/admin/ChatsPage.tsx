@@ -299,7 +299,7 @@ export function ChatsPage() {
                     onClick={() => setStatusFilter(status)}
                     aria-pressed={isActive}
                     className={cn(
-                      'relative flex min-h-11 flex-1 items-center justify-center overflow-hidden rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-150 active:scale-[0.98] motion-reduce:transform-none',
+                      'relative flex min-h-11 flex-1 items-center justify-center overflow-hidden rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none',
                       isActive
                         ? 'text-emerald-900'
                         : 'bg-surface-muted text-ink-muted hover:text-ink',
@@ -355,7 +355,7 @@ export function ChatsPage() {
                     onClick={() => setSelectedId(conv.id)}
                     aria-pressed={active}
                     className={cn(
-                      'flex w-full flex-col gap-2 p-4 text-left transition-all duration-150 hover:bg-surface-muted/60 active:scale-[0.99] motion-reduce:transform-none',
+                      'flex w-full flex-col gap-2 p-4 text-left transition-all duration-(--motion-button) hover:bg-surface-muted/60 active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none',
                       active && 'bg-emerald-50/70',
                     )}
                   >
@@ -595,6 +595,8 @@ export function ChatsPage() {
                 <PresenceFade show={Boolean(visitorTypingName)} itemKey="visitor-typing">
                   {visitorTypingName && (
                     <div
+                      role="status"
+                      aria-live="polite"
                       data-testid="admin-chat-typing-indicator"
                       className="flex items-center gap-2 px-1 text-caption italic text-ink-muted"
                     >

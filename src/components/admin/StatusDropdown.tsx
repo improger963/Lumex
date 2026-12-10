@@ -49,13 +49,13 @@ export function StatusDropdown({
             <button
               type="button"
               data-stop-row-click
-              className="group inline-flex min-h-9 items-center gap-1 rounded-full pr-2 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
+              className="group inline-flex min-h-9 items-center gap-1 rounded-full pr-2 transition-colors duration-(--motion-button) hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
             />
           }
         >
           <StatusBadge status={status} dot />
           <ChevronDown
-            className="size-4 text-ink-muted transition-transform group-data-[state=open]:rotate-180"
+            className="size-4 text-ink-muted transition-transform duration-(--motion-button) group-data-[state=open]:rotate-180 motion-reduce:transition-none motion-reduce:transform-none"
             aria-hidden="true"
           />
           <span className="sr-only"> — {t('admin.orders.detail.changeStatus')}</span>

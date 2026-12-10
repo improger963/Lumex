@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,7 @@ import {
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
 import { useBrands } from '../../hooks/useBrands';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { useUiStore } from '../../store/uiStore';
@@ -75,6 +76,29 @@ export function CartPage() {
   const remove = useCartStore((s) => s.remove);
   const setQty = useCartStore((s) => s.setQty);
   const updateExpectedPrice = useCartStore((s) => s.updateExpectedPrice);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+
+  const restorePageFocusIfLost = () => {
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body || !active.isConnected) {
+        headingRef.current?.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  const handleRemoveLine = (productId: string, variantId?: string) => {
+    remove(productId, variantId);
+    restorePageFocusIfLost();
+  };
+
+  const handleSetQtyLine = (productId: string, qty: number, variantId?: string) => {
+    setQty(productId, qty, variantId);
+    if (qty <= 0) {
+      restorePageFocusIfLost();
+    }
+  };
 
   const setCoupon = useCheckoutStore((s) => s.setCoupon);
   const clearCoupon = useCheckoutStore((s) => s.clearCoupon);
@@ -83,23 +107,7 @@ export function CartPage() {
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponOpen, setCouponOpen] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
-
-  useEffect(() => {
-    const onFocusIn = (e: FocusEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-        setKeyboardOpen(true);
-      }
-    };
-    const onFocusOut = () => setKeyboardOpen(false);
-    window.addEventListener('focusin', onFocusIn);
-    window.addEventListener('focusout', onFocusOut);
-    return () => {
-      window.removeEventListener('focusin', onFocusIn);
-      window.removeEventListener('focusout', onFocusOut);
-    };
-  }, []);
+  const keyboardOpen = useVirtualKeyboardOpen();
 
   const cartProductIds = useMemo(
     () => items.map((i) => i.productId),
@@ -322,7 +330,7 @@ export function CartPage() {
       />
 
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-border-subtle pb-4">
-        <h1 className="font-heading text-h1 font-bold text-ink">
+        <h1 ref={headingRef} tabIndex={-1} className="font-heading text-h1 font-bold text-ink outline-none">
           {t('cart.title')}
         </h1>
         <p className="text-small text-ink-muted" aria-live="polite">
@@ -432,7 +440,7 @@ export function CartPage() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => remove(item.productId, item.variantId)}
+                          onClick={() => handleRemoveLine(item.productId, item.variantId)}
                           className="h-auto min-h-11 shrink-0 whitespace-normal text-status-danger hover:text-status-danger [&_svg]:size-5"
                         >
                           <Trash2 className="size-5" aria-hidden="true" />
@@ -539,7 +547,7 @@ export function CartPage() {
                             max={maxStock}
                             disabled={availableStock <= 0 && !lineDelivery?.available}
                             onChange={(next) =>
-                              setQty(item.productId, next, item.variantId)
+                              handleSetQtyLine(item.productId, next, item.variantId)
                             }
                             decreaseLabel={t('product.decreaseQty')}
                             increaseLabel={t('product.increaseQty')}
@@ -558,7 +566,7 @@ export function CartPage() {
                             variant="ghost"
                             size="icon"
                             className="size-11 rounded-control text-ink-muted hover:text-status-danger sm:size-11 [&_svg]:size-5"
-                            onClick={() => remove(item.productId, item.variantId)}
+                            onClick={() => handleRemoveLine(item.productId, item.variantId)}
                             aria-label={`${t('cart.remove')}: ${name}`}
                           >
                             <Trash2 className="size-5" aria-hidden="true" />
@@ -591,7 +599,7 @@ export function CartPage() {
                               variant="ghost"
                               size="xs"
                               onClick={() =>
-                                remove(item.productId, item.variantId)
+                                handleRemoveLine(item.productId, item.variantId)
                               }
                               className="text-status-danger"
                             >
@@ -641,7 +649,7 @@ export function CartPage() {
               )}
           </div>
 
-          <div className="min-w-0 space-y-5 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-24">
+          <div className="min-w-0 space-y-5 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
             <h2 className="font-heading text-h4 font-bold text-ink">
               {t('purchase.summaryTitle')}
             </h2>
@@ -653,7 +661,7 @@ export function CartPage() {
                 aria-expanded={couponOpen}
                 aria-controls="cart-coupon-panel"
                 onClick={() => setCouponOpen((v) => !v)}
-                className="flex min-h-11 w-full items-center gap-2 text-left text-small font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="flex min-h-11 w-full items-center gap-2 text-left text-small font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <TicketPercent className="size-5 text-emerald-700" aria-hidden="true" />
                 <span>{t('cart.coupon.inputAriaLabel')}</span>
@@ -665,7 +673,7 @@ export function CartPage() {
                   aria-hidden="true"
                 />
               </button>
-              <CollapseRegion open={couponOpen} id="cart-coupon-panel">
+              <CollapseRegion open={couponOpen} id="cart-coupon-panel" keepMounted>
                 <div>
                   <label htmlFor="cart-coupon" className="mb-2 mt-3 block text-caption font-medium text-ink-muted">{t('cart.coupon.placeholder')}</label>
                   <form onSubmit={handleApplyCoupon} className="flex flex-wrap gap-2">
@@ -823,7 +831,7 @@ export function CartPage() {
               duration: prefersReduced ? 0 : MOTION_DURATION.standard,
               ease: LUMEX_EASE,
             }}
-            className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 py-3 shadow-2 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden"
+            className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 py-3 shadow-2 motion-reduce:transition-none md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden"
           >
             <div className="min-w-0 shrink-0">
               <p className="text-caption text-ink-muted">

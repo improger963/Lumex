@@ -39,6 +39,7 @@ type DataTableProps<TData> = {
   estimateRowHeight?: number;
   density?: 'comfortable' | 'compact';
   maxHeightClassName?: string;
+  scrollRestoreId?: string;
   renderMobileCard?: (
     row: TData,
     meta: { isSelected: boolean; onToggleSelect?: () => void },
@@ -64,6 +65,7 @@ export function DataTable<TData>({
   estimateRowHeight = 60,
   density = 'comfortable',
   maxHeightClassName = 'max-h-[640px]',
+  scrollRestoreId = 'admin-data-table',
   renderMobileCard,
 }: DataTableProps<TData>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -113,6 +115,7 @@ export function DataTable<TData>({
     getScrollElement: () => scrollRef.current,
     estimateSize: () => resolvedRowHeight,
     overscan: 8,
+    initialRect: { width: 1024, height: 600 },
   });
 
   if (isLoading) {
@@ -181,7 +184,7 @@ export function DataTable<TData>({
       />
       <div
         className={cn(
-          'divide-y divide-border-subtle transition-opacity duration-(--motion-hover) sm:hidden',
+          'divide-y divide-border-subtle transition-opacity duration-(--motion-hover) motion-reduce:transition-none sm:hidden',
           isFetching && !isLoading && 'opacity-75',
         )}
       >
@@ -194,6 +197,7 @@ export function DataTable<TData>({
             return (
               <div
                 key={row.id}
+                data-scroll-anchor={`row-${row.id}`}
                 tabIndex={onRowClick ? 0 : undefined}
                 onKeyDown={(e) => {
                   if (onRowClick && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -214,7 +218,7 @@ export function DataTable<TData>({
                   onRowClick(row.original);
                 }}
                 className={cn(
-                  'p-4 transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
+                  'p-4 transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                   isSelected && 'bg-surface-sage',
                   onRowClick && 'cursor-pointer active:bg-surface-soft',
                 )}
@@ -234,6 +238,7 @@ export function DataTable<TData>({
           return (
             <div
               key={row.id}
+              data-scroll-anchor={`row-${row.id}`}
               tabIndex={onRowClick ? 0 : undefined}
               onKeyDown={(e) => {
                 if (onRowClick && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -254,7 +259,7 @@ export function DataTable<TData>({
                 onRowClick(row.original);
               }}
               className={cn(
-                'space-y-3 p-4 transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
+                'space-y-3 p-4 transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                 isSelected && 'bg-surface-sage',
                 onRowClick && 'cursor-pointer active:bg-surface-soft',
               )}
@@ -289,7 +294,7 @@ export function DataTable<TData>({
                       className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-small"
                     >
                       {headerLabel && (
-                        <span className="shrink-0 text-caption font-medium text-ink-muted">
+                        <span className="min-w-0 break-words text-caption font-medium text-ink-muted">
                           {headerLabel}
                         </span>
                       )}
@@ -310,6 +315,7 @@ export function DataTable<TData>({
 
       <div
         ref={scrollRef}
+        data-scroll-restore-id={scrollRestoreId}
         role="region"
         aria-label={t('adminWorkspace.tableRegion')}
         tabIndex={0}
@@ -320,7 +326,7 @@ export function DataTable<TData>({
           // whole page scrolls, taking the sticky header, filters and pagination
           // out of view. With a max-height the region owns the vertical scroll
           // and the sticky <thead> works; short tables show no scrollbar.
-          'hidden w-full overflow-auto overscroll-contain transition-opacity duration-(--motion-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 sm:block',
+          'hidden w-full overflow-auto overscroll-contain transition-opacity duration-(--motion-hover) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 sm:block',
           isFetching && !isLoading && 'opacity-75',
           maxHeightClassName,
         )}
@@ -370,7 +376,7 @@ export function DataTable<TData>({
                           type="button"
                           onClick={() => handleSortClick(sortKey)}
                           className={cn(
-                            'inline-flex min-h-9 items-center gap-1 font-semibold transition-[colors,transform] duration-(--motion-button) hover:text-ink active:scale-95 motion-reduce:active:scale-100 [@media(pointer:coarse)]:min-h-11',
+                            'inline-flex min-h-9 items-center gap-1 font-semibold transition-[colors,transform] duration-(--motion-button) hover:text-ink active:scale-95 motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 [@media(pointer:coarse)]:min-h-11',
                             isSorted && 'text-ink',
                           )}
                         >
@@ -415,6 +421,7 @@ export function DataTable<TData>({
               return (
                 <Fragment key={row.id}>
                   <tr
+                    data-scroll-anchor={`row-${row.id}`}
                     data-selected={row.getIsSelected() || undefined}
                     tabIndex={onRowClick ? 0 : undefined}
                     onClick={(e) => handleRowClick(e, row.original)}
@@ -429,7 +436,7 @@ export function DataTable<TData>({
                       }
                     }}
                     className={cn(
-                      'group transition-colors duration-(--motion-button) hover:bg-surface-soft',
+                      'group transition-colors duration-(--motion-button) motion-reduce:transition-none hover:bg-surface-soft',
                       row.getIsSelected() && 'bg-surface-sage',
                       onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
                     )}
@@ -444,7 +451,7 @@ export function DataTable<TData>({
                           }}
                           aria-expanded={isExpanded}
                           aria-label={t('admin.common.toggleChildren')}
-                          className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                          className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                         >
                           <ChevronDown
                             className={cn(
@@ -468,7 +475,7 @@ export function DataTable<TData>({
                             'align-middle',
                             meta?.sticky &&
                               cn(
-                                'sticky left-0 z-10 shadow-edge transition-colors',
+                                'sticky left-0 z-10 shadow-edge transition-colors motion-reduce:transition-none',
                                 row.getIsSelected()
                                   ? 'bg-surface-sage'
                                   : 'bg-surface group-hover:bg-surface-soft',

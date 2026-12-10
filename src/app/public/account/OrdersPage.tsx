@@ -164,7 +164,7 @@ export function OrdersPage() {
               aria-pressed={active}
               onClick={() => handleFilterChange(tab.key)}
               className={cn(
-                'relative inline-flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-small transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:active:scale-100',
+                'relative inline-flex max-w-full min-h-11 min-w-0 items-center gap-2 rounded-control px-3 py-2 text-left text-small transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
                 active
                   ? 'font-semibold text-emerald-800'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -183,11 +183,11 @@ export function OrdersPage() {
                   />
                 )
               )}
-              <span className="relative z-10">{t(tab.labelKey)}</span>
+              <span className="relative z-10 min-w-0 break-words">{t(tab.labelKey)}</span>
               {!ordersQuery.isLoading && (
                 <span
                   className={cn(
-                    'relative z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-control px-1 text-micro font-bold leading-none tabular-nums transition-colors duration-(--motion-micro)',
+                    'relative z-10 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-control px-1 text-micro font-bold leading-none tabular-nums transition-colors duration-(--motion-micro) motion-reduce:transition-none',
                     active
                       ? 'bg-emerald-700 text-white'
                       : 'bg-surface-muted text-ink-muted',
@@ -261,7 +261,7 @@ export function OrdersPage() {
                       duration: prefersReduced ? 0 : MOTION_DURATION.standard,
                       ease: LUMEX_EASE,
                     }}
-                    className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors duration-(--motion-hover) hover:border-emerald-200 sm:p-5"
+                    className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors duration-(--motion-hover) hover:border-emerald-200 motion-reduce:transition-none sm:p-5"
                   >
                     <div className="flex min-w-0 items-start gap-4">
                       <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
@@ -385,7 +385,7 @@ export function OrdersPage() {
                           onClick={() =>
                             setExpandedOrderId((prev) => (prev === order.id ? null : order.id))
                           }
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-3 py-2 text-small font-medium text-ink-muted transition-all duration-(--motion-button) hover:border-border-strong hover:text-ink active:scale-[0.98] motion-reduce:active:scale-100"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-3 py-2 text-small font-medium text-ink-muted transition-all duration-(--motion-button) hover:border-border-strong hover:text-ink active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                         >
                           <span>{t('account.order.items')}</span>
                           <ChevronDown
@@ -398,7 +398,7 @@ export function OrdersPage() {
                         </button>
                         <Link
                           to={`/account/orders/${order.id}`}
-                          className="inline-flex min-h-11 items-center gap-2 rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-all duration-(--motion-button) hover:bg-emerald-100 active:scale-[0.98] motion-reduce:active:scale-100"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-all duration-(--motion-button) hover:bg-emerald-100 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                         >
                           <span>{t('account.orders.view')}</span>
                           <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} />

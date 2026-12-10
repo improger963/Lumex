@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AnimatePresence, motion } from 'motion/react';
@@ -149,7 +149,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
                     setValue('label', preset, { shouldValidate: true })
                   }
                   className={cn(
-                    'min-h-11 rounded-control border px-3 py-2 text-small font-medium transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:active:scale-100',
+                    'min-h-11 rounded-control border px-3 py-2 text-small font-medium transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
                     currentLabel === preset
                       ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-800'
                       : 'border-border-subtle bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -215,7 +215,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
                 aria-invalid={Boolean(errors.region)}
                 aria-describedby={errors.region ? 'addr-region-error' : undefined}
                 {...register('region')}
-                className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink outline-none transition-colors focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/30 sm:h-10 sm:text-small"
+                className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink outline-none transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/30 sm:h-10 sm:text-small"
               >
                 {regions.map((reg) => (
                   <option key={reg.id} value={reg.id}>
@@ -312,6 +312,7 @@ export function AddressesPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Address | null>(null);
   const [deleting, setDeleting] = useState<Address | null>(null);
+  const addButtonRef = useRef<HTMLButtonElement | null>(null);
 
   usePageSeo({
     title: t('account.addresses.title'),
@@ -356,6 +357,14 @@ export function AddressesPage() {
       await deleteMutation.mutateAsync(deleting.id);
       toast.success(t('account.addresses.deleted'));
       setDeleting(null);
+      if (typeof window !== 'undefined') {
+        window.requestAnimationFrame(() => {
+          const active = document.activeElement;
+          if (!active || active === document.body || !active.isConnected) {
+            (addButtonRef.current ?? headingRef.current)?.focus({ preventScroll: true });
+          }
+        });
+      }
     } catch {
       toast.error(t('common.errorDescription'));
     }
@@ -380,7 +389,7 @@ export function AddressesPage() {
         >
           {t('account.addresses.title')}
         </h1>
-        <Button type="button" size="sm" onClick={handleOpenAdd}>
+        <Button ref={addButtonRef} type="button" size="sm" onClick={handleOpenAdd}>
           <Plus className="size-4" aria-hidden="true" strokeWidth={1.75} />
           <span>{t('account.addresses.add')}</span>
         </Button>
@@ -426,7 +435,7 @@ export function AddressesPage() {
                     ease: LUMEX_EASE,
                   }}
                   className={cn(
-                    'flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-surface p-4 shadow-1 transition-colors duration-(--motion-standard) sm:p-5',
+                    'flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-surface p-4 shadow-1 transition-colors duration-(--motion-standard) motion-reduce:transition-none sm:p-5',
                     addr.isDefault ? 'border-emerald-300' : 'border-border-subtle hover:border-border-strong',
                   )}
                 >

@@ -222,6 +222,7 @@ function ProductCardInner({
   if (variant === 'list') {
     return (
       <article
+        data-scroll-anchor={`product-${product.id}`}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className="group/card grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 rounded-card bg-surface p-3 shadow-1 ring-1 ring-border-subtle transition-[transform,box-shadow] duration-(--motion-image) ease-out hover:-translate-y-0.5 hover:shadow-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4 sm:p-4 xl:grid-cols-[9rem_minmax(0,1fr)_11rem] xl:items-center"
@@ -327,6 +328,7 @@ function ProductCardInner({
 
   return (
     <article
+      data-scroll-anchor={`product-${product.id}`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className="group group/card flex h-full min-w-0 flex-col overflow-hidden rounded-card bg-surface shadow-1 ring-1 ring-border-subtle/70 transition-[transform,box-shadow] duration-(--motion-hover) ease-out hover:-translate-y-0.5 hover:shadow-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bookmark, BookmarkPlus, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -38,6 +38,7 @@ export function SavedViews({
   const [views, setViews] = useState<SavedView[]>(() => readSavedViews(scope));
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState('');
+  const saveViewTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setViews(readSavedViews(scope));
@@ -50,6 +51,12 @@ export function SavedViews({
     },
     [scope],
   );
+
+  const restoreTriggerFocus = () => {
+    window.requestAnimationFrame(() => {
+      saveViewTriggerRef.current?.focus({ preventScroll: true });
+    });
+  };
 
   const handleSave = (event: FormEvent) => {
     event.preventDefault();
@@ -64,6 +71,7 @@ export function SavedViews({
     setName('');
     setFormOpen(false);
     toast.success(t('admin.savedViews.saved'));
+    restoreTriggerFocus();
   };
 
   const handleRemove = (id: string) => {
@@ -84,7 +92,7 @@ export function SavedViews({
               <li key={view.id} className="inline-flex">
                 <div
                   className={cn(
-                    'inline-flex items-center rounded-control border text-caption font-medium transition-colors',
+                    'inline-flex items-center rounded-control border text-caption font-medium transition-colors duration-(--motion-button) motion-reduce:transition-none',
                     isActive
                       ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
                       : 'border-border-subtle bg-surface text-ink-muted hover:border-emerald-600',
@@ -95,7 +103,7 @@ export function SavedViews({
                     onClick={() => onApply(view.query)}
                     aria-label={`${t('admin.savedViews.apply')}: ${view.name}`}
                     aria-pressed={isActive}
-                    className="inline-flex min-h-9 items-center gap-1.5 py-1 pr-1 pl-3 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 pr-1 pl-3 whitespace-nowrap transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
                   >
                     {isActive ? (
                       <Check className="size-3.5 shrink-0" aria-hidden="true" />
@@ -108,7 +116,7 @@ export function SavedViews({
                     type="button"
                     onClick={() => handleRemove(view.id)}
                     aria-label={`${t('admin.savedViews.remove')}: ${view.name}`}
-                    className="inline-flex size-8 items-center justify-center rounded-r-control text-ink-muted transition-colors hover:bg-surface-muted hover:text-status-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:size-11"
+                    className="inline-flex size-8 items-center justify-center rounded-r-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-status-danger motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:size-11"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
@@ -136,7 +144,7 @@ export function SavedViews({
           <button
             type="submit"
             disabled={!name.trim()}
-            className="inline-flex min-h-9 items-center rounded-control bg-emerald-700 px-3 text-caption font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
+            className="inline-flex min-h-9 items-center rounded-control bg-emerald-700 px-3 text-caption font-semibold text-white transition-colors duration-(--motion-button) hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
           >
             {t('common.save')}
           </button>
@@ -145,14 +153,16 @@ export function SavedViews({
             onClick={() => {
               setFormOpen(false);
               setName('');
+              restoreTriggerFocus();
             }}
-            className="inline-flex min-h-9 items-center rounded-control px-2 text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
+            className="inline-flex min-h-9 items-center rounded-control px-2 text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
           >
             {t('common.cancel')}
           </button>
         </form>
       ) : (
         <button
+          ref={saveViewTriggerRef}
           type="button"
           onClick={() => setFormOpen(true)}
           disabled={views.length >= SAVED_VIEWS_MAX}
@@ -161,7 +171,7 @@ export function SavedViews({
               ? t('admin.savedViews.limit', { count: SAVED_VIEWS_MAX })
               : undefined
           }
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-dashed border-border-strong px-3 text-caption font-medium text-ink-muted transition-colors hover:border-emerald-600 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-dashed border-border-strong px-3 text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:border-emerald-600 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
         >
           <BookmarkPlus className="size-3.5 shrink-0" aria-hidden="true" />
           <span>{t('admin.savedViews.save')}</span>

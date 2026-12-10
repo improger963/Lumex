@@ -436,17 +436,17 @@ export function AdminSidebar({
                 )}
               >
                 {showGroupLabel && (
-                  <button
-                    type="button"
-                    aria-expanded={groupOpen}
-                    aria-controls={groupId}
-                    onClick={() => setClosedGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
-                    className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-semibold text-ink-secondary transition-colors duration-(--motion-button) hover:bg-surface-muted [@media(pointer:coarse)]:min-h-11"
-                  >
-                    <span>{t(group.labelKey)}</span>
-                    <ChevronDown className={cn('size-4 shrink-0 transition-transform duration-(--motion-button) motion-reduce:transition-none', !groupOpen && '-rotate-90')} aria-hidden="true" />
-                  </button>
-                )}
+                    <button
+                      type="button"
+                      aria-expanded={groupOpen}
+                      aria-controls={groupId}
+                      onClick={() => setClosedGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
+                      className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-semibold text-ink-secondary transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
+                    >
+                      <span>{t(group.labelKey)}</span>
+                      <ChevronDown className={cn('size-4 shrink-0 transition-transform duration-(--motion-button) motion-reduce:transition-none', !groupOpen && '-rotate-90')} aria-hidden="true" />
+                    </button>
+                  )}
                 <CollapseRegion id={groupId} open={groupOpen} keepMounted className="space-y-1">
                   {items.map((item) => {
                     const Icon = item.icon;
@@ -468,7 +468,7 @@ export function AdminSidebar({
                             if (isMobile) onMobileOpenChange(false);
                           }}
                           className={cn(
-                            'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-[colors,transform] duration-(--motion-button) active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-[colors,transform] duration-(--motion-button) active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                             isMobile && 'min-h-11 py-3',
                             isCompact ? 'justify-center px-2' : 'gap-3 px-3',
                             active
@@ -536,7 +536,7 @@ export function AdminSidebar({
                                   [item.to]: !(current[item.to] ?? childActive),
                                 }))
                               }
-                              className="mt-0.5 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:min-h-11"
+                              className="mt-0.5 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
                             >
                               <span>{t('admin.sidebar.byStatus')}</span>
                               <ChevronDown
@@ -565,7 +565,7 @@ export function AdminSidebar({
                                       if (isMobile) onMobileOpenChange(false);
                                     }}
                                     className={cn(
-                                      'flex min-h-9 items-center rounded-small px-2 py-1 text-caption transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                                      'flex min-h-9 items-center rounded-small px-2 py-1 text-caption transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
                                       childIsActive
                                         ? 'bg-surface-sage font-semibold text-emerald-800'
                                         : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -601,7 +601,7 @@ export function AdminSidebar({
               if (isMobile) onMobileOpenChange(false);
             }}
             className={cn(
-              'flex min-h-11 items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink',
+              'flex min-h-11 items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none',
               isMobile && 'min-h-11',
               isCompact ? 'justify-center px-2' : 'gap-3 px-3',
             )}

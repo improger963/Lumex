@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LayoutGrid, List, SlidersHorizontal } from 'lucide-react';
 import type { CatalogPageSize } from '../../hooks/useProductFilters';
@@ -23,6 +24,7 @@ type CatalogToolbarProps = {
   viewMode: 'grid' | 'list';
   onViewModeChange: (mode: 'grid' | 'list') => void;
   onOpenMobileFilters?: () => void;
+  filterTriggerRef?: RefObject<HTMLButtonElement | null>;
   activeFilterCount?: number;
   showFilterButton?: boolean;
 };
@@ -38,6 +40,7 @@ export function CatalogToolbar({
   viewMode,
   onViewModeChange,
   onOpenMobileFilters,
+  filterTriggerRef,
   activeFilterCount = 0,
   showFilterButton = true,
 }: CatalogToolbarProps) {
@@ -58,6 +61,7 @@ export function CatalogToolbar({
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         {showFilterButton && onOpenMobileFilters && (
           <Button
+            ref={filterTriggerRef}
             type="button"
             variant="outline"
             size="sm"

@@ -449,7 +449,7 @@ export function HeroCarousel({
                     <span aria-hidden="true" className="relative block h-0.5 overflow-hidden rounded-full bg-current/30">
                       {active && <span
                         key={`${slide.id}-${running}`}
-                        className={cn('absolute inset-0 origin-left bg-current', running && 'animate-[lumex-campaign-progress_linear_forwards]')}
+                        className={cn('absolute inset-0 origin-left bg-current', running && 'animate-[lumex-campaign-progress_linear_forwards] motion-reduce:animate-none')}
                         style={{ animationDuration: `${autoplayMs}ms` }}
                       />}
                     </span>
@@ -464,11 +464,12 @@ export function HeroCarousel({
                 <button
                   type="button"
                   onClick={() => setUserPaused((value) => !value)}
+                  aria-pressed={userPaused}
                   aria-label={
                     userPaused ? t('home.carousel.resume') : t('home.carousel.pause')
                   }
                   title={userPaused ? t('home.carousel.resume') : t('home.carousel.pause')}
-                  className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-[background-color,transform] duration-(--motion-button) hover:bg-surface-dark active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transform-none"
+                  className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-[background-color,transform] duration-(--motion-button) hover:bg-surface-dark active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none motion-reduce:transform-none"
                 >
                   {userPaused ? (
                     <Play className="size-4" aria-hidden="true" />
@@ -543,7 +544,7 @@ export function HeroCarouselFallback({
           <div className="mt-1 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             <SlideCta
               to={primaryUrl}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-800 px-5 py-2.5 text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-brand-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-800 px-5 py-2.5 text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-brand-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900 motion-reduce:transition-none motion-reduce:transform-none"
             >
               <span className="min-w-0 break-words">{primaryLabel}</span>
               <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -551,7 +552,7 @@ export function HeroCarouselFallback({
             {secondaryUrl && secondaryLabel && (
               <SlideCta
                 to={secondaryUrl}
-                className="inline-flex min-h-11 items-center justify-center rounded-control border border-white/45 bg-white/5 px-5 py-2.5 text-small font-semibold text-white transition-colors duration-(--motion-button) hover:border-white/80 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex min-h-11 items-center justify-center rounded-control border border-white/45 bg-white/5 px-5 py-2.5 text-small font-semibold text-white transition-colors duration-(--motion-button) hover:border-white/80 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none motion-reduce:transform-none"
               >
                 <span className="min-w-0 break-words">{secondaryLabel}</span>
               </SlideCta>

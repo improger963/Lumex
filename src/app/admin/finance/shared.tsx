@@ -47,7 +47,7 @@ export function SectionCard({
   id?: string;
 }) {
   return (
-    <Card id={id} className={cn('min-w-0 scroll-mt-24', className)}>
+    <Card id={id} className={cn('min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]', className)}>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 pb-4">
         <div className="min-w-0 space-y-1">
           <CardTitle className="break-words">{title}</CardTitle>
@@ -94,7 +94,7 @@ export function Segmented<T extends string | number>({
             onClick={() => onChange(option.value)}
             aria-pressed={selected}
             className={cn(
-              'relative min-h-11 max-w-full rounded-control px-3 py-2 text-small font-semibold transition-colors duration-150 active:scale-[0.98] motion-reduce:transition-none',
+              'relative min-h-11 max-w-full rounded-control px-3 py-2 text-small font-semibold transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none',
               selected
                 ? 'text-white'
                 : 'text-ink-muted hover:text-ink',

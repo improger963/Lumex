@@ -40,7 +40,7 @@ import { StickySaveBar } from '../../components/admin/StickySaveBar';
 import { QuickCategoryDialog } from '../../components/admin/QuickCategoryDialog';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
 import { AnimatePresence, motion } from 'motion/react';
-import { CollapseRegion } from '../../components/common/MotionPrimitives';
+import { CollapseRegion, PresenceFade } from '../../components/common/MotionPrimitives';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
@@ -763,7 +763,7 @@ export function ProductFormPage() {
     >
       <form noValidate id="product-form" onSubmit={handleSubmit(onSubmit, revealErrors)} className="space-y-5 pb-6">
         <p className="text-small text-ink-muted">{t('adminV7.requiredHint')}</p>
-        {isEdit && viewers.length > 0 && (
+        <PresenceFade show={isEdit && viewers.length > 0} itemKey="product-presence-viewers">
           <div className="space-y-2">
             <div
               data-testid="presence-viewers"
@@ -781,9 +781,10 @@ export function ProductFormPage() {
                 </Badge>
               ))}
             </div>
-            {editingPeers.length > 0 && (
+            <PresenceFade show={editingPeers.length > 0} itemKey="product-presence-editing">
               <div
                 role="status"
+                aria-live="polite"
                 data-testid="presence-editing-warning"
                 className="flex items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 px-4 py-2 text-small font-medium text-ink"
               >
@@ -794,36 +795,36 @@ export function ProductFormPage() {
                   })}
                 </span>
               </div>
-            )}
+            </PresenceFade>
           </div>
-        )}
+        </PresenceFade>
         <nav aria-label={t('adminWorkspace.editorSections')} className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-2">
-          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
+          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.mainInfo')}
           </a>
-          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
+          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.imagesTitle')}
           </a>
-          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
+          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.identityTitle')}
           </a>
-          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
+          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.specsTitle')}
           </a>
-          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
+          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('adminExtra.variantsTitle')}
           </a>
-          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
+          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.pricingTitle')}
           </a>
-          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
+          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.stockTitle')}
           </a>
         </nav>
 
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-5">
-            <Card id="sec-main" className="min-w-0 scroll-mt-24">
+            <Card id="sec-main" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.mainInfo')}
@@ -922,7 +923,7 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card id="sec-images" className="min-w-0 scroll-mt-24">
+            <Card id="sec-images" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.imagesTitle')}
@@ -941,7 +942,7 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card id="sec-identity" className="min-w-0 scroll-mt-24">
+            <Card id="sec-identity" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>{t('admin.products.form.identityTitle')}</CardTitle>
               </CardHeader>
@@ -980,7 +981,7 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card id="sec-specs" className="min-w-0 scroll-mt-24">
+            <Card id="sec-specs" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.specsTitle')}
@@ -997,7 +998,7 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card id="sec-variants" className="min-w-0 scroll-mt-24">
+            <Card id="sec-variants" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('adminExtra.variantsTitle')}
@@ -1098,7 +1099,7 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card className="min-w-0 scroll-mt-24">
+            <Card className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader>
                 <button
                   type="button"
@@ -1141,7 +1142,7 @@ export function ProductFormPage() {
           </div>
 
           <div className="min-w-0 space-y-5">
-            <Card id="sec-pricing" className="min-w-0 scroll-mt-24">
+            <Card id="sec-pricing" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.pricingTitle')}
@@ -1667,7 +1668,7 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <Card id="sec-stock" className="min-w-0 scroll-mt-24">
+            <Card id="sec-stock" className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
                   {t('admin.products.form.stockTitle')}

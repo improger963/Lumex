@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { SlidersHorizontal, X } from 'lucide-react';
@@ -36,6 +36,7 @@ export function AdminFilters({
 }: AdminFiltersProps) {
   const { t } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const mobileFilterTriggerRef = useRef<HTMLButtonElement | null>(null);
   const prefersReduced = useLumexReducedMotion();
 
   return (
@@ -51,6 +52,7 @@ export function AdminFilters({
         <div className="flex flex-wrap items-center justify-between gap-2">
           {filters && (
             <Button
+              ref={mobileFilterTriggerRef}
               type="button"
               variant="secondary"
               size="sm"
@@ -123,7 +125,7 @@ export function AdminFilters({
                   transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.micro, ease: LUMEX_EASE }}
                   type="button"
                   onClick={filter.onRemove}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-muted px-2.5 py-1 text-caption font-medium text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
+                  className="inline-flex max-w-full min-h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-muted px-2.5 py-1 text-caption font-medium text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
                 >
                   <span className="sr-only">{t('admin.perfection.removeFilter')} </span>
                   <span className="max-w-[26ch] truncate">{filter.label}</span>
@@ -144,6 +146,7 @@ export function AdminFilters({
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetContent
             side="bottom"
+            finalFocus={mobileFilterTriggerRef}
             className="lumex-admin-surface max-h-[90dvh] gap-0 rounded-t-hero border-t border-border-subtle bg-surface p-4 safe-bottom-bar"
           >
             <SheetHeader className="px-0 pb-4 pt-0 pr-12">

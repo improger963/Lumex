@@ -278,18 +278,18 @@ export function NotificationsPage() {
                 <div
                   key={item.id}
                   className={cn(
-                    'space-y-3 rounded-control border p-4 transition-colors duration-(--motion-standard)',
+                    'space-y-3 rounded-control border p-4 transition-colors duration-(--motion-standard) motion-reduce:transition-none',
                     item.read ? 'border-border-subtle bg-surface' : 'border-emerald-200 bg-emerald-50/40',
                   )}
                 >
                   <div className="flex items-start gap-3">
-                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-control transition-colors duration-(--motion-standard)', item.read ? 'bg-surface-muted text-ink-muted' : 'bg-emerald-100 text-emerald-800')}><NotificationIcon type={item.type} /></span>
+                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-control transition-colors duration-(--motion-standard) motion-reduce:transition-none', item.read ? 'bg-surface-muted text-ink-muted' : 'bg-emerald-100 text-emerald-800')}><NotificationIcon type={item.type} /></span>
                     <div className="min-w-0 flex-1 space-y-2">
                       <p className="break-words text-small font-semibold text-ink">{item.title[lang] || item.title.hy}</p>
                       <p className="whitespace-pre-wrap break-words text-small text-ink-muted">{item.body[lang] || item.body.hy}</p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
                         <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>
-                        <span className={cn('transition-colors duration-(--motion-micro)', !item.read && 'font-semibold text-emerald-800')}>{t(item.read ? 'comm.chat.readStatus' : 'customerSpace.unread')}</span>
+                        <span className={cn('transition-colors duration-(--motion-micro) motion-reduce:transition-none', !item.read && 'font-semibold text-emerald-800')}>{t(item.read ? 'comm.chat.readStatus' : 'customerSpace.unread')}</span>
                       </div>
                     </div>
                   </div>

@@ -178,7 +178,7 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
       <ViewportReveal>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
           <EditorialHeader size="compact" title={tr(selectedRail.title, t('home.featured.title'))} />
-          <Link to={viewAllUrl} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50">
+          <Link to={viewAllUrl} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none">
             <span>{t('home.featured.viewAll')}</span>
             <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
           </Link>
@@ -455,7 +455,7 @@ export function HomeBelowFold() {
           <Section
             key={unit.key}
             id="home-categories"
-            className="scroll-mt-24 bg-bg-page py-8 md:py-10 lg:pt-10 lg:pb-12"
+            className="scroll-mt-[calc(var(--lumex-header-offset,96px)+0.75rem)] bg-bg-page py-8 md:py-10 lg:pt-10 lg:pb-12"
           >
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
               <EditorialHeader
@@ -464,7 +464,7 @@ export function HomeBelowFold() {
               />
               <Link
                 to="/catalog"
-                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none"
               >
                 <span>{t('nav.allProducts')}</span>
                 <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -578,7 +578,7 @@ export function HomeBelowFold() {
                   </div>
                   <Link
                     to="/brands"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none"
                   >
                     <span>{t('common.viewAll')}</span>
                     <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -704,7 +704,7 @@ export function HomeBelowFold() {
               />
               <Link
                 to="/faq"
-                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none"
               >
                 <span>{t('common.viewAll')}</span>
                 <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
@@ -865,7 +865,7 @@ export function HomeBelowFold() {
                   ) : (
                     <BannerLink
                       href={ctaUrl}
-                      className="inline-flex min-h-12 max-w-full shrink-0 items-center justify-center gap-2 rounded-control bg-emerald-700 px-6 py-3 text-center text-small font-semibold text-white transition-colors hover:bg-emerald-800"
+                      className="inline-flex min-h-12 max-w-full shrink-0 items-center justify-center gap-2 rounded-control bg-emerald-700 px-6 py-3 text-center text-small font-semibold text-white transition-colors duration-(--motion-button) hover:bg-emerald-800 motion-reduce:transition-none"
                     >
                       <span>{ctaBtnLabel}</span>
                       <ArrowRight className="size-4" aria-hidden="true" />

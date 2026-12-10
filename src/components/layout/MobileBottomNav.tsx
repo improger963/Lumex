@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Home, LayoutGrid, Search, ShoppingCart, User } from 'lucide-react';
 import { useContentTranslator, useNavigation } from '../../hooks/useContent';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { safeUrl } from '../../lib/richText';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
@@ -15,64 +15,12 @@ export function MobileBottomNav() {
   const user = useAuthStore((s) => s.user);
   const { navigation } = useNavigation();
   const tr = useContentTranslator();
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const keyboardOpen = useVirtualKeyboardOpen();
 
   const hideOnRoute =
     location.pathname.startsWith('/checkout') ||
     location.pathname.startsWith('/payment-simulator') ||
     location.pathname.startsWith('/invoice');
-
-  useEffect(() => {
-    const isTextField = (el: EventTarget | null) => {
-      if (!(el instanceof HTMLElement)) return false;
-      const tag = el.tagName;
-      if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-      if (tag === 'INPUT') {
-        const type = (el as HTMLInputElement).type;
-        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file'].includes(type);
-      }
-      return el.isContentEditable;
-    };
-
-    const onFocusIn = (e: FocusEvent) => {
-      if (isTextField(e.target)) {
-        setKeyboardOpen(true);
-      }
-    };
-    const onFocusOut = () => {
-      setTimeout(() => {
-        if (!isTextField(document.activeElement)) {
-          setKeyboardOpen(false);
-        }
-      }, 60);
-    };
-
-    const vv = window.visualViewport;
-    let baselineWidth = window.innerWidth;
-    let baselineHeight = window.innerHeight;
-    const onViewportResize = () => {
-      if (!vv) return;
-      if (Math.abs(window.innerWidth - baselineWidth) > 40) {
-        baselineWidth = window.innerWidth;
-        baselineHeight = window.innerHeight;
-      } else {
-        baselineHeight = Math.max(baselineHeight, window.innerHeight);
-      }
-      const dropped = baselineHeight - vv.height > 140;
-      const focusedInput = isTextField(document.activeElement);
-      setKeyboardOpen(focusedInput || (dropped && vv.height < baselineHeight - 140));
-    };
-
-    document.addEventListener('focusin', onFocusIn);
-    document.addEventListener('focusout', onFocusOut);
-    vv?.addEventListener('resize', onViewportResize);
-
-    return () => {
-      document.removeEventListener('focusin', onFocusIn);
-      document.removeEventListener('focusout', onFocusOut);
-      vv?.removeEventListener('resize', onViewportResize);
-    };
-  }, []);
 
   if (hideOnRoute || keyboardOpen) {
     return null;
@@ -91,7 +39,7 @@ export function MobileBottomNav() {
 
   const itemClass = (active: boolean) =>
     cn(
-      'flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-micro font-semibold transition-colors duration-150',
+      'flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-micro font-semibold transition-colors duration-(--motion-button) motion-reduce:transition-none',
       active ? 'bg-emerald-50 text-emerald-800' : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
     );
 

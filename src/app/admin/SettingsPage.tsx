@@ -102,7 +102,7 @@ function SettingsSection({
 }: SettingsSectionProps) {
   const titleId = `${id}-title`;
   return (
-    <section id={id} aria-labelledby={titleId} className="min-w-0 scroll-mt-24">
+    <section id={id} aria-labelledby={titleId} className="min-w-0 scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
       <Card>
         <fieldset disabled={disabled} className="min-w-0">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-6">
@@ -646,7 +646,7 @@ export function SettingsPage() {
             <li key={id} className="min-w-0 max-w-full">
               <a
                 href={`#${id}`}
-                className="group flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none"
+                className="group flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:transform-none"
               >
                 <span className="text-micro font-semibold tabular-nums text-ink-muted group-hover:text-emerald-700">
                   {index + 1}

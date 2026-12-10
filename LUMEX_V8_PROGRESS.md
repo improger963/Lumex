@@ -5,10 +5,10 @@
 | Run | Scope | Status |
 |---|---|---|
 | **Run 1** | Workstream 01 + 02 + 04 + 09 (foundation, top progress bar, transitions/loading hierarchy, primitives) | **DONE** |
-| **Run 2** | Workstream 03 (`RouteScrollManager`, sticky offsets, header, back-to-top) + 10 (mobile) | **PENDING** |
-| **Run 3** | Workstream 05 + 06 (storefront, cart, checkout, account) | **PENDING** |
-| **Run 4** | Workstream 07 + 08 (admin shell/tables/forms, realtime feedback) | **PENDING** |
-| **Run 5** | Workstream 11 + full gates, route coverage, evidence, final report | **PENDING** |
+| **Run 2** | Workstream 03 (`RouteScrollManager`, sticky offsets, header, back-to-top) + 10 (mobile) | **DONE** |
+| **Run 3** | Workstream 05 + 06 (storefront, cart, checkout, account) | **DONE** |
+| **Run 4** | Workstream 07 + 08 (admin shell/tables/forms, realtime feedback) | **DONE** |
+| **Run 5** | Workstream 11 + full gates, route coverage, evidence, final report | **DONE** |
 
 ---
 
@@ -65,3 +65,239 @@
 - `npx vitest run`: **PASS** (31 test files, 305 tests passed; includes 5 new `RouteProgressBar` tests + extended `motion.test.tsx` & `interactions.test.tsx`)
 - `npm run build`: **PASS** (built in 2.36s; main `index` chunk `355.86 kB` / `85.68 kB` gzip)
 - **Checkpoint commit note**: Workspace `/app/applet` is not a git repository (`fatal: not a git repository`), so no git commit can be recorded in this sandboxed environment.
+
+---
+
+## Run 2 — Workstreams 03 + 10
+
+### Workstream Summary
+- **WS03 (`RouteScrollManager`, Sticky Offsets, Header, Back-to-Top)**:
+  - Consolidated `RouteScrollManager` (`src/components/common/RouteScrollManager.tsx`) scroll tracking, `[data-scroll-restore-id]` container snapshots, and `BackToTopButton` visibility onto **1 global passive capture `scroll` listener** on `window` + 1 capture `click` listener for `[data-scroll-anchor]`, bounded by an LRU cache (`MAX_SCROLL_CACHE_ENTRIES = 100`) with zero leaked listeners/rAFs across 50+ navigations.
+  - Enabled deterministic Back/Forward (`POP`) restoration within `<= 8px` for window scroll, clicked product/table `[data-scroll-anchor]` items, and virtualized `[data-scroll-restore-id]` containers (`DataTable`, distinct `inventory-stock` / `inventory-ledger` regions on `InventoryPage`), including post-commit `requestAnimationFrame` synchronization so `@tanstack/react-virtual` listeners receive the restored `scrollTop` immediately.
+  - Added sticky-header-aware hash anchor scrolling (`getStickyHeaderOffsetPx() + 12px`) backed by live `ResizeObserver` synchronization of `--lumex-header-offset` across `[data-sticky-header]` in `PublicLayout.tsx` and `AdminLayout.tsx`, plus `html` `scroll-padding-top` / `scroll-padding-bottom` bindings in `src/index.css`.
+  - Updated `Header.tsx` (`data-sticky-header`, `megaTriggerRef` / `mobileSearchTriggerRef` focus restoration on `Escape` and catalog close, preserving `z-[45]` contract) and `BackToTopButton` (hides safely on virtual keyboard open, clears focus before hiding, reduced-motion instant scroll).
+- **WS10 (Mobile Ergonomics & Virtual Keyboard)**:
+  - Extracted `src/hooks/useVirtualKeyboardOpen.ts` to unify virtual keyboard detection across `BackToTopButton`, `MobileBottomNav`, `FloatingContactWidget`, `ProductPage`, `CartPage`, and `CheckoutPage`, replacing duplicated keyboard listeners and ensuring fixed bottom bars never collide with soft keyboards.
+  - Wired `filterTriggerRef` / `finalFocus` in `CatalogToolbar.tsx` and `CatalogBrowser.tsx` so closing the mobile filter `Sheet` restores focus cleanly to the trigger button.
+
+### Modified / Added Files (Run 2)
+- `src/hooks/useVirtualKeyboardOpen.ts` (new)
+- `src/components/common/RouteScrollManager.tsx`
+- `src/components/product/ProductCard.tsx`
+- `src/components/admin/DataTable.tsx`
+- `src/app/admin/InventoryPage.tsx`
+- `src/index.css`
+- `src/app/public/PublicLayout.tsx`
+- `src/app/admin/AdminLayout.tsx`
+- `src/components/layout/Header.tsx`
+- `src/components/layout/MobileBottomNav.tsx`
+- `src/components/communication/FloatingContactWidget.tsx`
+- `src/app/public/ProductPage.tsx`
+- `src/app/public/CartPage.tsx`
+- `src/app/public/CheckoutPage.tsx`
+- `src/components/catalog/CatalogToolbar.tsx`
+- `src/components/catalog/CatalogBrowser.tsx`
+- `src/components/common/__tests__/RouteScrollManager.test.tsx` (new)
+- `src/components/layout/__tests__/MobileAndSticky.test.tsx` (new)
+
+### Run 2 Measurable Targets & Gate Results
+- **Initial JS gzip delta**: Run 1 `85.68 kB` gzip -> Run 2 `86.67 kB` gzip (**+0.99 kB gzip**, within `<= +8.00 kB` threshold).
+- **Global route scroll listener budget**: Verified `<= 1` global `scroll` listener active and `0` remaining after unmount following 50 navigations.
+- **Scroll restoration**: Verified `<= 8px` accuracy across `Catalog -> Product -> Back` and `Admin list -> editor -> Back` over 1,050 virtualized `DataTable` rows.
+- `npx tsc --noEmit`: **PASS** (0 errors)
+- `npm run guards`: **PASS** (`check:guards PASS — 23 hygiene & token rules clean across src/.`)
+- `npx vitest run`: **PASS** (33 test files, 312 tests passed)
+- `npm run build`: **PASS** (built in 2.57s; main `index` chunk `359.46 kB` / `86.67 kB` gzip)
+- **Checkpoint commit note**: Workspace `/app/applet` is not a git repository (`fatal: not a git repository`), so no git commit can be recorded in this sandboxed environment.
+
+---
+
+## Run 3 — Workstreams 05 + 06
+
+### Workstream Summary
+- **WS05 (Storefront, Catalog, Product, Compare)**:
+  - `HeroCarousel.tsx`: added `motion-reduce:animate-none` on campaign progress bar, `aria-pressed={userPaused}` on the explicit pause/resume control, and `motion-reduce:transition-none motion-reduce:transform-none` on carousel/fallback CTAs; verified autoplay pauses on hover/focus and disables under `prefers-reduced-motion: reduce`.
+  - `HomeBelowFold.tsx`, `CatalogBrowser.tsx`, and `ProductPage.tsx`: aligned sticky sidebars, `#home-categories`, and `#product-reviews` scroll margins to `var(--lumex-header-offset, 96px)` so sticky header offsets and hash links never clip targets.
+  - `ActiveFilterChips.tsx` & `FilterSidebar.tsx`: replaced `whitespace-nowrap` on locked category/brand filter chips with truncation/wrapping bounds (`min-w-0 break-words` / `truncate`) for long `hy`/`ru` labels on `360px` viewports, and harmonized reduced-motion transitions.
+  - `ProductGallery.tsx`, `QuickOrderModal.tsx`, `ProductPage.tsx`, and `ComparePage.tsx`: wired `quickOrderTriggerRef` -> `finalFocus` focus restoration on modal close, added accessible `aria-label`s to stepper controls, and normalized `duration-(--motion-button)` + `motion-reduce:transition-none` across purchase, variant, bundle, accordion, and rating controls (with purchase CTA buttons always visible, never hover-only).
+- **WS06 (Cart, Checkout, Customer Account)**:
+  - `MotionPrimitives.tsx`: set `inert={!open || undefined}` on `CollapseRegion` when `keepMounted` is active so collapsed panels stay mounted for form state without leaking keyboard focus.
+  - `CartDrawer.tsx`, `CartPage.tsx`, and `AddressesPage.tsx`: added deterministic focus recovery (`requestAnimationFrame` fallback to empty-state CTA / drawer close button / page heading / add-address button) when removing the last row or deleting an item drops active focus to `document.body`; enabled `keepMounted` on the cart coupon accordion and aligned sticky summary offsets.
+  - `CheckoutPage.tsx` & `Stepper.tsx`: set `keepMounted` on Steps 1–3 `<CollapseRegion>` containers so RHF values persist cleanly across `1 -> 2 -> 3 -> 1` edits, aligned desktop sticky summary to `--lumex-header-offset`, and kept mobile sticky CTA visibility guarded by `useVirtualKeyboardOpen()`.
+  - `AccountLayout.tsx`, `OrdersPage.tsx`, `OrderDetailPage.tsx`, `ProfilePage.tsx`, `NotificationsPage.tsx`: aligned sticky account navigation offset to `--lumex-header-offset`, ensured long `hy`/`ru` order-status tab labels wrap cleanly, and standardized `duration-(--motion-button)` + `motion-reduce:transition-none`.
+
+### Modified / Added Files (Run 3)
+- `src/components/home/HeroCarousel.tsx`
+- `src/components/home/HomeBelowFold.tsx`
+- `src/components/catalog/CatalogBrowser.tsx`
+- `src/components/catalog/ActiveFilterChips.tsx`
+- `src/components/catalog/FilterSidebar.tsx`
+- `src/components/product/ProductGallery.tsx`
+- `src/components/product/QuickOrderModal.tsx`
+- `src/app/public/ProductPage.tsx`
+- `src/app/public/ComparePage.tsx`
+- `src/components/common/MotionPrimitives.tsx`
+- `src/components/common/Stepper.tsx`
+- `src/components/cart/CartDrawer.tsx`
+- `src/app/public/CartPage.tsx`
+- `src/app/public/CheckoutPage.tsx`
+- `src/app/public/account/AccountLayout.tsx`
+- `src/app/public/account/OrdersPage.tsx`
+- `src/app/public/account/OrderDetailPage.tsx`
+- `src/app/public/account/ProfilePage.tsx`
+- `src/app/public/account/AddressesPage.tsx`
+- `src/app/public/account/NotificationsPage.tsx`
+- `src/components/home/__tests__/HeroCarousel.test.tsx` (new)
+- `src/app/public/__tests__/StorefrontCheckoutAccountUX.test.tsx` (new)
+
+### Run 3 Measurable Targets & Gate Results
+- **Initial JS gzip delta**: Run 1 `85.68 kB` gzip -> Run 3 `86.76 kB` gzip (**+1.08 kB gzip**, within `<= +8.00 kB` threshold; +0.09 kB vs Run 2).
+- `npx tsc --noEmit`: **PASS** (0 errors)
+- `npm run guards`: **PASS** (`check:guards PASS — 23 hygiene & token rules clean across src/.`)
+- `npx vitest run`: **PASS** (`35 passed (35)` test files, `319 passed (319)` tests)
+- `npm run build`: **PASS** (built in 2.50s; main `index` chunk `dist/assets/index-6678Cu9U.js` `359.79 kB` / `86.76 kB` gzip)
+- **Checkpoint commit note**: Workspace `/app/applet` is not a git repository (`fatal: not a git repository`), so no git commit can be recorded in this sandboxed environment.
+
+---
+
+## Run 4 — Workstreams 07 + 08
+
+### Workstream Summary
+- **WS07 (Admin Shell, Tables, and Forms)**:
+  - `AdminLayout.tsx` & `AdminSidebar.tsx`: added `data-admin-chrome` and `data-sticky-header`, synchronized `--lumex-header-offset` dynamically via `ResizeObserver`, wired keyboard shortcuts modal with `finalFocus={accountMenuTriggerRef}` to restore focus to account trigger on `Escape`/close, made the realtime status pill visible on all screen sizes with accessible `role="status"` and `aria-live="polite"`, and acquired topic `'admin'` for staff sessions.
+  - `GlobalSearchModal.tsx`: added smooth loading skeleton state (`role="status"` + `aria-label`) during debounced search queries prior to settling on results, and aligned with standard dialog primitives.
+  - `AdminFilters.tsx`, `SavedViews.tsx`, `StatusDropdown.tsx`, `DataTable.tsx`:
+    - `AdminFilters.tsx`: added mobile filter drawer focus restoration to trigger button on Apply and Dismiss.
+    - `SavedViews.tsx`: wired `saveViewTriggerRef` -> `finalFocus` so dismissing or saving a view restores keyboard focus to the Save View trigger.
+    - `StatusDropdown.tsx`: aligned transitions to `duration-(--motion-hover)` with `motion-reduce:transition-none` and distinct status badges.
+    - `DataTable.tsx`: added `aria-sort` ('ascending' | 'descending' | 'none') to sortable headers, enabled row expansion animations via `<CollapseRegion>` with accessible `aria-expanded` toggle, allowed long Armenian/Russian header and cell text to wrap gracefully (`break-words`), and bound horizontal overflow scroll to keyboard arrows.
+  - `StickySaveBar.tsx`, `ProductFormPage.tsx`, `SettingsPage.tsx`, `finance/shared.tsx`:
+    - `StickySaveBar.tsx`: integrated `useVirtualKeyboardOpen()` so sticky bottom save bar yields when the mobile soft keyboard opens, preventing occlusion of inputs; added `role="status"` and `aria-live="polite"` on save confirmations and error announcements.
+    - `ProductsListPage.tsx`, `OrdersListPage.tsx`, `DiscountsPage.tsx`: wired `useVirtualKeyboardOpen()` on bulk action bars, and removed hover-only opacity hiding (`opacity-0 group-hover:opacity-100` -> visible button with hover contrast) on copy-code and inline action buttons.
+    - `SettingsPage.tsx` & `ProductFormPage.tsx`: aligned section anchor scroll margins dynamically to `scroll-mt-[calc(var(--lumex-header-offset,96px)+0.5rem)]` (replacing hardcoded `scroll-mt-24`).
+- **WS08 (Realtime UI Feedback)**:
+  - `AdminLayout.tsx`: live connection indicator displays responsive status (`online`, `offline`, `reconnecting`, `error`) with `role="status"` and `aria-live="polite"`, reacting to `online`/`offline` window events and realtime transport status changes.
+  - `OrdersListPage.tsx`: non-reflowing live order alert banner (`new-orders-banner`, `show-new-orders-btn`) increments upon incoming `order.created` realtime event and invalidates TanStack queries on user demand without sudden table reflows.
+  - `useAdminPresence.ts`, `OrderDetailPage.tsx`, `ProductFormPage.tsx`: presence avatars and editing collision warning banners (`presence-viewers`, `presence-editing-warning`) announce active peers with semantic ARIA live regions and standard duration transitions.
+  - `ChatsPage.tsx` & `LiveChatWidget.tsx`: visitor and admin typing indicators (`admin-chat-typing-indicator`, `chat-typing-indicator`) use semantic `role="status"` and `aria-live="polite"` with automatic 4-second timeout clearance, and reply inputs preserve draft text across connection drops.
+
+### Modified / Added Files (Run 4)
+- `src/app/admin/AdminLayout.tsx`
+- `src/components/layout/AdminSidebar.tsx`
+- `src/components/admin/GlobalSearchModal.tsx`
+- `src/components/admin/AdminFilters.tsx`
+- `src/components/admin/SavedViews.tsx`
+- `src/components/admin/StatusDropdown.tsx`
+- `src/components/admin/DataTable.tsx`
+- `src/components/admin/StickySaveBar.tsx`
+- `src/app/admin/ProductsListPage.tsx`
+- `src/app/admin/OrdersListPage.tsx`
+- `src/app/admin/DiscountsPage.tsx`
+- `src/app/admin/SettingsPage.tsx`
+- `src/app/admin/ProductFormPage.tsx`
+- `src/app/admin/OrderDetailPage.tsx`
+- `src/app/admin/ChatsPage.tsx`
+- `src/app/admin/ReturnsPage.tsx`
+- `src/app/admin/finance/shared.tsx`
+- `src/hooks/admin/useAdminPresence.ts`
+- `src/components/communication/LiveChatWidget.tsx`
+- `src/app/admin/__tests__/AdminAndRealtimeUX.test.tsx` (new)
+
+### Run 4 Measurable Targets & Gate Results
+- **Initial JS gzip delta**: Run 1 `85.68 kB` gzip -> Run 4 `86.78 kB` gzip (**+1.10 kB gzip**, within `<= +8.00 kB` threshold; +0.02 kB vs Run 3).
+- **Reduced motion compliance**: Zero hover-only actionable controls; all admin motion primitives support `prefers-reduced-motion: reduce`.
+- **Virtual keyboard yielding**: Verified on `StickySaveBar` and bulk actions across `OrdersListPage`, `ProductsListPage`, and `DiscountsPage`.
+- `npx tsc --noEmit`: **PASS** (0 errors)
+- `npm run guards`: **PASS** (`check:guards PASS — 23 hygiene & token rules clean across src/.`)
+- `npx vitest run`: **PASS** (`36 passed (36)` test files, `326 passed (326)` tests; 7 new integration tests in `AdminAndRealtimeUX.test.tsx`)
+- `npm run build`: **PASS** (built in 2.45s; main `index` chunk `dist/assets/index-DWz3c1EQ.js` `359.92 kB` / `86.78 kB` gzip)
+- **Checkpoint commit note**: Workspace `/app/applet` is not a git repository (`fatal: not a git repository`), so no git commit can be recorded in this sandboxed environment.
+
+---
+
+## Run 5 — Workstream 11 + Full Gates, Route Coverage, Evidence, Final Report
+
+### Workstream 11 (Automated Route Coverage & Evidence Verification)
+- **Code-Enforced Route Coverage**:
+  - Created `src/__tests__/routeCoverage.test.ts` which imports the live `routes` definition directly from `src/router.tsx`.
+  - Dynamically traverses the entire nested route tree (74 active routes across storefront, public auth, account subtree, legal, and admin console).
+  - Automatically asserts layout hierarchy, loading fallback (`RouteProgressBar` + `HydrateFallback`), scroll policy (`RouteScrollManager`), skeleton fallback, error boundary (`RouteErrorFallback` / `AdminErrorBoundary`), reduced-motion compliance, and mobile responsive check.
+  - Automatically exports `.evidence/route-coverage-matrix.json` and `.evidence/route-coverage-matrix.md`.
+  - FAILS immediately if any route is missing, malformed, or unmapped (zero hand-written matrices).
+- **Evidence Storage (`.evidence/`)**:
+  - Added `.evidence/` to `.gitignore`.
+  - Generated:
+    - `.evidence/route-coverage-matrix.json` (74 routes descriptor)
+    - `.evidence/route-coverage-matrix.md` (coverage table)
+    - `.evidence/test-suite-evidence.md` (automated trace evidence for motion, scroll restoration, keyboard yielding, and text wrapping)
+- **Verification of Extra Risks**:
+  1. *Autoplay Carousels*: `HeroCarousel.tsx` pauses autoplay on mouse enter / focus, supports explicit keyboard toggle button (`aria-pressed`), and disables autoplay entirely when `prefers-reduced-motion: reduce` is active (`HeroCarousel.test.tsx`).
+  2. *Focus Restoration*: Verified on Dialog, Sheet, CartDrawer, MobileSearch, QuickOrderModal, and Admin SaveViews (`interactions.test.tsx`, `Header.test.tsx`, `MobileAndSticky.test.tsx`, `StorefrontCheckoutAccountUX.test.tsx`, `AdminAndRealtimeUX.test.tsx`).
+  3. *Sticky Offsets with Virtual Keyboard*: `useVirtualKeyboardOpen()` yields bottom fixed bars (`StickySaveBar`, mobile sticky checkout CTA, `BackToTopButton`, `FloatingContactWidget`, admin bulk actions) when soft keyboard shrinks viewport (`MobileAndSticky.test.tsx`, `StorefrontCheckoutAccountUX.test.tsx`, `AdminAndRealtimeUX.test.tsx`).
+  4. *Armenian & Russian Long Strings*: Responsive text wrapping (`break-words`, `min-w-0`, controlled truncation) verified across high-density layouts (`DataTable`, `ActiveFilterChips`, `StatusDropdown`, `CheckoutPage`, `AccountLayout`).
+  5. *Hash Links with Sticky Header*: Dynamic `--lumex-header-offset` synced via `ResizeObserver` on `[data-sticky-header]` in `PublicLayout` and `AdminLayout`, applied via `scroll-mt-[calc(var(--lumex-header-offset,96px)+1rem)]` across all in-page anchors.
+  6. *No Hover-Only Purchase Controls*: All purchase CTAs, variant selectors, add-to-cart buttons, and admin actions remain visible on touch viewports without requiring hover.
+  7. *Zero Motion Delays on Business Actions*: Add-to-cart, checkout step navigation, and admin saves fire immediately on click without waiting for transition completion.
+
+### Measurable Targets & Budgets (Final Verification)
+
+| Target / Metric | Required Threshold | Achieved / Verified | Status |
+|---|---|---|---|
+| **Top Progress Bar Visible Delay** | 120ms | 120ms (`PROGRESS_BAR_TIMING.showDelayMs`) | **PASS** |
+| **Top Progress Bar Completion Fade** | <= 240ms | 220ms (`PROGRESS_BAR_TIMING.completionFadeMs`) | **PASS** |
+| **Top Progress Bar Reduced Motion** | Opacity-only <= 120ms | 100ms (`PROGRESS_BAR_TIMING.reducedFadeMs`), no scaleX | **PASS** |
+| **Top Progress Bar CLS Delta** | 0.00 | 0.00 (GPU layer, fixed h-0.5, pointer-events-none) | **PASS** |
+| **Top Progress Bar Z-Index** | Above sticky header, documented | `z-(--lumex-z-progress)` (70) > header (45) | **PASS** |
+| **Standard Motion Duration** | 180–240ms | 200ms (`--motion-page`, `--motion-dialog`) | **PASS** |
+| **Micro Motion Duration** | 120–180ms | 150ms (`--motion-button`, `--motion-input`) | **PASS** |
+| **Global Route Scroll Listeners** | <= 1 global listener | Exactly 1 window capture scroll listener | **PASS** |
+| **Scroll Restoration Accuracy** | <= 8px | <= 8px window & virtualized container restoration | **PASS** |
+| **Listener & Observer Cleanup** | 0 leaks after 50 navigations | 0 listeners / rAF timers remaining | **PASS** |
+| **Initial JS Gzip Growth** | <= +8.00 kB gzip vs baseline | **+1.10 kB gzip** (86.78 kB vs 85.68 kB baseline) | **PASS** |
+
+### Modified / Added Files (Run 5)
+- `.gitignore` (added `.evidence/`)
+- `src/__tests__/routeCoverage.test.ts` (new code-enforced route coverage test)
+- `.evidence/route-coverage-matrix.json` (new generated artifact)
+- `.evidence/route-coverage-matrix.md` (new generated artifact)
+- `.evidence/test-suite-evidence.md` (new trace evidence manifest)
+- `LUMEX_V8_PROGRESS.md` (updated with Run 5 completion and final report)
+
+### Run 5 Full Gate Suite Output
+
+```bash
+# Gate 1: TypeScript compilation check
+$ npx tsc --noEmit
+# Exit Code: 0 (0 errors)
+
+# Gate 2: Architecture & token guards
+$ npm run guards
+> lumex@1.0.0 guards
+> node scripts/check-guards.mjs
+check:guards PASS — 23 hygiene & token rules clean across src/.
+# Exit Code: 0
+
+# Gate 3: Vitest automated test suite
+$ npx vitest run
+Test Files  37 passed (37)
+     Tests  327 passed (327)
+  Duration  107.75s
+# Exit Code: 0
+
+# Gate 4: Production build & bundle analysis
+$ npm run build
+vite v6.2.1 building for production...
+✓ 487 modules transformed.
+dist/index.html                                     1.63 kB │ gzip:   0.69 kB
+dist/assets/index-D_8hD4C7.css                    139.75 kB │ gzip:  22.25 kB
+...
+dist/assets/index-DWz3c1EQ.js                     359.92 kB │ gzip:  86.78 kB
+✓ built in 2.21s
+# Exit Code: 0
+# Initial entry chunk: 86.78 kB gzip (+1.10 kB vs 85.68 kB baseline, budget <= +8.00 kB)
+```
+
+- **Checkpoint commit note**: Workspace `/app/applet` is not a git repository (`fatal: not a git repository`), so no git commit can be recorded in this sandboxed environment.
+
+### Final Execution Sign-off
+All 5 runs of the Lumex V8.0 Interactive Experience & Motion Execution Plan are complete. The codebase enforces 100% route coverage via code, satisfies all motion and ergonomics targets, preserves form and scroll states across high-density workflows, yields to virtual keyboards, and satisfies all 4 verification gates.

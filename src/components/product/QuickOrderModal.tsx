@@ -29,6 +29,7 @@ type QuickOrderModalProps = {
   variantId?: string;
   isOpen: boolean;
   onClose: () => void;
+  finalFocus?: React.RefObject<HTMLElement | null>;
 };
 
 const quickOrderSchema = z.object({
@@ -44,6 +45,7 @@ export function QuickOrderModal({
   variantId,
   isOpen,
   onClose,
+  finalFocus,
 }: QuickOrderModalProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -153,7 +155,7 @@ export function QuickOrderModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent fullScreenMobile className="sm:max-w-lg">
+      <DialogContent fullScreenMobile finalFocus={finalFocus} className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-heading text-h4 text-ink">
             {t('quickOrder.title')}
@@ -210,7 +212,8 @@ export function QuickOrderModal({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-8 rounded-control no-underline sm:size-7 [@media(pointer:coarse)]:size-11"
+                      aria-label={t('product.decreaseQty')}
+                      className="size-8 rounded-control no-underline motion-reduce:transition-none sm:size-7 [@media(pointer:coarse)]:size-11"
                       disabled={qty <= 1}
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
                     >
@@ -223,7 +226,8 @@ export function QuickOrderModal({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-8 rounded-control no-underline sm:size-7 [@media(pointer:coarse)]:size-11"
+                      aria-label={t('product.increaseQty')}
+                      className="size-8 rounded-control no-underline motion-reduce:transition-none sm:size-7 [@media(pointer:coarse)]:size-11"
                       disabled={qty >= maxStock}
                       onClick={() => setQty((q) => Math.min(maxStock, q + 1))}
                     >

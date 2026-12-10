@@ -449,6 +449,7 @@ export function InventoryPage() {
             </div>
 
           <DataTable
+            scrollRestoreId="inventory-stock"
             data={productsQuery.data?.items ?? []}
             columns={productColumns}
             getRowId={(r) => r.id}
@@ -465,6 +466,7 @@ export function InventoryPage() {
         </>
       ) : tab === 'ledger' ? (
         <DataTable
+          scrollRestoreId="inventory-ledger"
           data={movementsQuery.data ?? []}
           columns={ledgerColumns}
           getRowId={(r) => r.id}

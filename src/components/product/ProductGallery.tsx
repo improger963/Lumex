@@ -131,7 +131,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               setLightboxOpen(true);
             }}
             aria-label={t('product.openGallery', { name: productName })}
-            className="absolute right-3 bottom-3 z-10 flex size-10 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-1 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
+            className="absolute right-3 bottom-3 z-10 flex size-10 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-1 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
           >
             <ZoomIn className="size-5" aria-hidden="true" />
           </button>
@@ -148,7 +148,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   goPrev();
                 }}
                 aria-label={t('product.prevImage')}
-                className="absolute top-1/2 left-3 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
+                className="absolute top-1/2 left-3 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
               >
                 <ChevronLeft className="size-4" />
               </button>
@@ -159,7 +159,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   goNext();
                 }}
                 aria-label={t('product.nextImage')}
-                className="absolute top-1/2 right-3 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
+                className="absolute top-1/2 right-3 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
               >
                 <ChevronRight className="size-4" />
               </button>
@@ -191,7 +191,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               >
                 <span
                   className={cn(
-                    'h-2 rounded-full transition-all',
+                    'h-2 rounded-full transition-all duration-(--motion-button) motion-reduce:transition-none',
                     isSelected ? 'w-6 bg-emerald-600' : 'w-2 bg-border-strong',
                   )}
                 />
@@ -221,7 +221,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   setActiveIndex(idx);
                 }}
                 className={cn(
-                  'relative size-20 shrink-0 overflow-hidden rounded-control border bg-surface transition-all duration-(--motion-button) active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                  'relative size-20 shrink-0 overflow-hidden rounded-control border bg-surface transition-all duration-(--motion-button) active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                   isSelected
                     ? 'border-transparent bg-surface-warm opacity-100'
                     : 'border-border-subtle opacity-75 hover:opacity-100',
@@ -273,12 +273,12 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   }}
                   aria-pressed={zoomed}
                   aria-label={zoomed ? t('product.zoomOut') : t('product.zoomIn')}
-                  className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink transition-all duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink transition-all duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   {zoomed ? <ZoomOut className="size-5" aria-hidden="true" /> : <ZoomIn className="size-5" aria-hidden="true" />}
                 </button>
               )}
-              <DialogClose aria-label={t('common.close')} className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink transition-all duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+              <DialogClose aria-label={t('common.close')} className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink transition-all duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                 <X className="size-5" aria-hidden="true" />
               </DialogClose>
             </div>
@@ -334,7 +334,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   type="button"
                   onClick={goPrev}
                   aria-label={t('product.prevImage')}
-                  className="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   <ChevronLeft className="size-5" />
                 </button>
@@ -342,7 +342,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   type="button"
                   onClick={goNext}
                   aria-label={t('product.nextImage')}
-                  className="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   <ChevronRight className="size-5" />
                 </button>

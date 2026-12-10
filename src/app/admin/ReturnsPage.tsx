@@ -61,7 +61,7 @@ export function ReturnsPage() {
           <button
             type="button"
             onClick={() => setFilter(undefined)}
-            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-150 active:scale-[0.98] ${!filter ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none ${!filter ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
           >
             {!filter && (
               <SelectionIndicator
@@ -76,7 +76,7 @@ export function ReturnsPage() {
               key={s}
               type="button"
               onClick={() => setFilter(s)}
-              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-150 active:scale-[0.98] ${filter === s ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none ${filter === s ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
             >
               {filter === s && (
                 <SelectionIndicator

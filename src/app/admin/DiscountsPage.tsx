@@ -16,6 +16,8 @@ import { LumexImage } from '../../components/common/LumexImage';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { enterExitSlideUp, useLumexVariants } from '../../lib/motion';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
+import { cn, formatAmd, formatShortDate, getLocalized } from '../../lib/utils';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
   Dialog,
@@ -32,7 +34,6 @@ import {
   useAdminDiscounts,
   useAdminProducts,
 } from '../../features/admin';
-import { formatAmd, formatShortDate, getLocalized } from '../../lib/utils';
 import type {
   AdminProduct,
   DiscountStatus,
@@ -160,6 +161,7 @@ export function DiscountsPage() {
     () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
     [rowSelection],
   );
+  const keyboardOpen = useVirtualKeyboardOpen(selectedIds.length > 0);
   const selectedProducts = useMemo(
     () => items.filter((p) => selectedIds.includes(p.id)),
     [items, selectedIds],
@@ -537,7 +539,10 @@ export function DiscountsPage() {
             animate="visible"
             exit="exit"
             aria-live="polite"
-            className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
+            className={cn(
+              'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
+              keyboardOpen && 'hidden sm:flex',
+            )}
           >
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800">
               {t('admin.common.selected', { count: selectedIds.length })}
@@ -626,7 +631,7 @@ export function DiscountsPage() {
                       setPickerOpen(false);
                       navigate(`/admin/products/${prod.id}?focus=discount`);
                     }}
-                    className="flex min-h-14 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-all duration-150 hover:bg-emerald-50/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 motion-reduce:transform-none"
+                    className="flex min-h-14 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-all duration-(--motion-button) hover:bg-emerald-50/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:transform-none"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="size-9 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">

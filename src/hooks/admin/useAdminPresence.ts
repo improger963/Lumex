@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getRealtimeClient, useRealtimeEvent } from '../../services/realtime';
+import { getRealtimeClient, useRealtimeEvent, useTopic } from '../../services/realtime';
 import type { PresenceUpdatePayload } from '../../services/realtime';
 import { useAuthStore } from '../../store/authStore';
 
@@ -26,6 +26,8 @@ export function useAdminPresence(
   const role = useAuthStore((s) => s.role);
   const isStaff = role === 'admin' || role === 'manager';
   const enabled = Boolean(isStaff && user && resourceId);
+
+  useTopic('admin', enabled);
 
   const [peersByKey, setPeersByKey] = useState<Record<string, ActivePresencePeer>>({});
   const isEditingRef = useRef(isEditing);

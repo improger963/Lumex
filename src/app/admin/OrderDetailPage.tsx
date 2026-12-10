@@ -344,7 +344,7 @@ export function OrderDetailPage() {
                       {order.items.map((item) => {
                         const prod = productMap.get(item.productId);
                         return (
-                          <tr key={`${item.productId}-${item.variantId ?? 'base'}`} className="transition-colors duration-150 hover:bg-surface-muted/40">
+                          <tr key={`${item.productId}-${item.variantId ?? 'base'}`} className="transition-colors duration-(--motion-button) hover:bg-surface-muted/40 motion-reduce:transition-none">
                             <td className="px-3 py-3 font-mono text-caption font-medium text-ink tabular-nums whitespace-nowrap">
                               {prod?.internalCode ? `#${prod.internalCode}` : '—'}
                             </td>

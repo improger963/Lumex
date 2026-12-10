@@ -256,7 +256,7 @@ export function OrderDetailPage() {
         />
         <Link
           to="/account/orders"
-          className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-emerald-800 underline-offset-4 transition-colors duration-150 hover:underline"
+          className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-emerald-800 underline-offset-4 transition-colors duration-(--motion-button) hover:underline motion-reduce:transition-none"
         >
           <ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />
           <span>{t('account.order.backToOrders')}</span>
@@ -401,7 +401,7 @@ export function OrderDetailPage() {
                     {product ? (
                       <Link
                         to={`/product/${product.slug}`}
-                        className="line-clamp-2 break-words text-small font-semibold text-ink decoration-emerald-600 underline-offset-4 transition-colors duration-150 hover:text-emerald-800 hover:underline"
+                        className="line-clamp-2 break-words text-small font-semibold text-ink decoration-emerald-600 underline-offset-4 transition-colors duration-(--motion-button) hover:text-emerald-800 hover:underline motion-reduce:transition-none"
                       >
                         {itemName}
                       </Link>

@@ -395,7 +395,7 @@ export function LiveChatWidget({
         </div>
         <div className="flex shrink-0 items-center">
           <button type="button" onClick={() => onOpenChange(false)} aria-label={t('customerSpace.minimizeChat')}
-            className="inline-flex size-11 items-center justify-center rounded-control text-ink-muted transition-colors duration-150 hover:bg-surface-muted">
+            className="inline-flex size-11 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none">
             <Minus className="size-5" aria-hidden="true" />
           </button>
           <button
@@ -403,7 +403,7 @@ export function LiveChatWidget({
             onClick={() => onOpenChange(false)}
             aria-label={t('comm.chat.close')}
             data-testid="live-chat-close"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors duration-200 hover:bg-emerald-50 hover:text-ink"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-emerald-50 hover:text-ink motion-reduce:transition-none"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -613,6 +613,8 @@ export function LiveChatWidget({
 
               {remoteTypingName && (
                 <div
+                  role="status"
+                  aria-live="polite"
                   data-testid="chat-typing-indicator"
                   className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 py-2 text-caption text-ink-muted shadow-1"
                 >

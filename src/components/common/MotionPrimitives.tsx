@@ -46,6 +46,7 @@ export function CollapseRegion({
         animate={open ? 'expanded' : 'collapsed'}
         variants={variants}
         aria-hidden={!open}
+        inert={!open || undefined}
         className={cn(
           'overflow-hidden',
           !open && 'pointer-events-none select-none',

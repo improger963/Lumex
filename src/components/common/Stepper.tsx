@@ -41,7 +41,7 @@ export function Stepper({
               disabled={!onStepClick}
               aria-current={active ? 'step' : undefined}
               className={cn(
-                'inline-flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                'inline-flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
                 active
                   ? 'bg-brand-800 text-white'
                   : done

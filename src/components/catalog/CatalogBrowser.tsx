@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
@@ -52,6 +52,7 @@ export function CatalogBrowser({
   const prefersReduced = useLumexReducedMotion();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const mobileFilterTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
@@ -300,7 +301,7 @@ export function CatalogBrowser({
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <aside className="hidden w-60 shrink-0 rounded-card border border-border-subtle bg-surface p-4 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain xl:w-64">
+      <aside className="hidden w-60 shrink-0 rounded-card border border-border-subtle bg-surface p-4 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)] lg:block lg:max-h-[calc(100dvh-var(--lumex-header-offset,96px)-1.5rem)] lg:overflow-y-auto lg:overscroll-contain xl:w-64">
         {renderSidebar()}
       </aside>
 
@@ -316,6 +317,7 @@ export function CatalogBrowser({
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onOpenMobileFilters={() => setMobileFiltersOpen(true)}
+          filterTriggerRef={mobileFilterTriggerRef}
           activeFilterCount={activeFilterCount}
         />
 
@@ -373,6 +375,7 @@ export function CatalogBrowser({
         <SheetContent
           side="bottom"
           showCloseButton={false}
+          finalFocus={mobileFilterTriggerRef}
           className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 data-[side=bottom]:h-[92dvh]"
         >
           <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b border-border-subtle bg-surface px-5 py-3">

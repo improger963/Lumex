@@ -133,6 +133,7 @@ export function Header() {
     [],
   );
   const headerBarRef = useRef<HTMLDivElement | null>(null);
+  const megaTriggerRef = useRef<HTMLButtonElement | null>(null);
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
@@ -268,14 +269,26 @@ export function Header() {
           setMobileSearchOpen(true);
         }
       } else if (e.key === 'Escape') {
+        const panel = document.getElementById('header-catalog-panel');
+        const mobilePanel = document.getElementById('mobile-search-panel');
+        const active = document.activeElement;
+        const shouldRestoreMega = Boolean(panel && (panel.contains(active) || megaOpen));
+        const shouldRestoreMobileSearch = Boolean(
+          mobilePanel && (mobilePanel.contains(active) || mobileSearchOpen),
+        );
         setMegaOpen(false);
         setSearchFocused(false);
         setMobileSearchOpen(false);
+        if (shouldRestoreMega) {
+          window.requestAnimationFrame(() => megaTriggerRef.current?.focus());
+        } else if (shouldRestoreMobileSearch) {
+          window.requestAnimationFrame(() => mobileSearchTriggerRef.current?.focus());
+        }
       }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [setMobileMenuOpen]);
+  }, [setMobileMenuOpen, megaOpen, mobileSearchOpen]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -447,6 +460,7 @@ export function Header() {
 
   return (
     <header
+      data-sticky-header
       className={cn(
         'no-print sticky top-0 z-[45] transition-shadow duration-(--motion-hover) motion-reduce:transition-none',
         scrolled && 'shadow-1',
@@ -479,6 +493,7 @@ export function Header() {
 
             {/* Catalog Mega-Menu Trigger */}
             <button
+              ref={megaTriggerRef}
               type="button"
               onClick={() => {
                 setSearchFocused(false);
@@ -1537,7 +1552,10 @@ export function Header() {
 
                   <button
                     type="button"
-                    onClick={() => setMegaOpen(false)}
+                    onClick={() => {
+                      setMegaOpen(false);
+                      window.requestAnimationFrame(() => megaTriggerRef.current?.focus());
+                    }}
                     aria-label={t('common.close')}
                     className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors hover:bg-surface hover:text-ink"
                   >

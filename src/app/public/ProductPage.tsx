@@ -58,6 +58,7 @@ import {
   useProductDeliveryEstimate,
 } from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { usePromotionExpiryTick } from '../../hooks/usePromotionExpiry';
 import {
   resolveDeliverySettings,
@@ -117,12 +118,13 @@ export function ProductPage() {
     undefined,
   );
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
+  const quickOrderTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [bundleCheckedIds, setBundleCheckedIds] = useState<string[]>([]);
   const [backInStockSubmitted, setBackInStockSubmitted] = useState(false);
   const [pushPermission, setPushPermission] = useState<
     NotificationPermission | 'unsupported'
   >(() => getWebPushPermission());
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const keyboardOpen = useVirtualKeyboardOpen();
   const [loadedSnapshotSlug, setLoadedSnapshotSlug] = useState<string | null>(
     null,
   );
@@ -137,22 +139,6 @@ export function ProductPage() {
       if (justAddedTimerRef.current !== null) {
         window.clearTimeout(justAddedTimerRef.current);
       }
-    };
-  }, []);
-
-  useEffect(() => {
-    const onFocusIn = (e: FocusEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
-        setKeyboardOpen(true);
-      }
-    };
-    const onFocusOut = () => setKeyboardOpen(false);
-    window.addEventListener('focusin', onFocusIn);
-    window.addEventListener('focusout', onFocusOut);
-    return () => {
-      window.removeEventListener('focusin', onFocusIn);
-      window.removeEventListener('focusout', onFocusOut);
     };
   }, []);
 
@@ -668,7 +654,7 @@ export function ProductPage() {
         <Breadcrumbs items={breadcrumbItems} className="mb-4" />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-8">
-          <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+          <div className="min-w-0 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)] lg:self-start">
             <ProductGallery key={product.id} images={product.images} productName={productName} />
           </div>
 
@@ -806,7 +792,7 @@ export function ProductPage() {
                           onClick={() => setSelectedVariantId(variant.id)}
                           aria-pressed={active}
                           className={cn(
-                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                             active
                               ? 'border-brand-800 bg-brand-800 text-white shadow-1'
                               : 'border-border-strong bg-surface text-ink hover:border-emerald-400 hover:bg-surface-soft',
@@ -827,7 +813,7 @@ export function ProductPage() {
                   aria-expanded={deliveryOpen}
                   aria-controls="pdp-delivery-panel"
                   onClick={() => setDeliveryOpen((v) => !v)}
-                  className="flex w-full items-center justify-between gap-3 py-4 text-left text-small font-medium text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="flex w-full items-center justify-between gap-3 py-4 text-left text-small font-medium text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   <span>
                     {t('delivery.product.title')}{deliveryRangeLabel ? ` · ${deliveryRangeLabel}` : ''}
@@ -997,6 +983,7 @@ export function ProductPage() {
               <div className="grid grid-cols-2 gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:min-w-0 [&_button]:whitespace-normal [&_button]:px-2 [&_button]:py-2 [&_button]:text-caption">
                 {!isOutOfStock && (
                   <Button
+                    ref={quickOrderTriggerRef}
                     type="button"
                     variant="secondary"
                     onClick={() => setQuickOrderOpen(true)}
@@ -1116,7 +1103,7 @@ export function ProductPage() {
                   key={rel.id}
                   htmlFor={`bundle-${rel.id}`}
                   className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-control border p-3 transition-colors',
+                    'flex cursor-pointer items-center gap-3 rounded-control border p-3 transition-colors duration-(--motion-button) motion-reduce:transition-none',
                     checked
                       ? 'border-emerald-300 bg-emerald-50/50'
                       : 'border-border-subtle bg-surface-muted/60',
@@ -1167,7 +1154,7 @@ export function ProductPage() {
               aria-expanded={descOpen}
               aria-controls="pdp-tab-description"
               onClick={() => setDescOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <span>{t('product.tabs.description')}</span>
               <ChevronDown
@@ -1192,7 +1179,7 @@ export function ProductPage() {
               aria-expanded={specsOpen}
               aria-controls="pdp-tab-specs"
               onClick={() => setSpecsOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <span>{t('product.tabs.specs')}</span>
               <ChevronDown
@@ -1260,7 +1247,7 @@ export function ProductPage() {
               aria-expanded={shippingOpen}
               aria-controls="pdp-tab-shipping"
               onClick={() => setShippingOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <span>{t('product.tabs.delivery')}</span>
               <ChevronDown
@@ -1281,13 +1268,13 @@ export function ProductPage() {
             </CollapseRegion>
           </div>
 
-          <div id="product-reviews" ref={reviewsRef} className="scroll-mt-32">
+          <div id="product-reviews" ref={reviewsRef} className="scroll-mt-[calc(var(--lumex-header-offset,96px)+1rem)]">
             <button
               type="button"
               aria-expanded={reviewsOpen}
               aria-controls="pdp-tab-reviews"
               onClick={() => setReviewsOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <span>{t('product.tabs.reviews')} ({reviewCount})</span>
               <ChevronDown
@@ -1386,11 +1373,11 @@ export function ProductPage() {
                             onClick={() => reviewForm.setValue('rating', star)}
                             aria-label={`${t('productExtra.ratingLabel')}: ${star}/5`}
                             aria-pressed={reviewForm.watch('rating') === star}
-                            className="inline-flex size-11 items-center justify-center rounded-control transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                            className="inline-flex size-11 items-center justify-center rounded-control transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                           >
                             <Star
                               className={cn(
-                                'size-5 transition-colors',
+                                'size-5 transition-colors duration-(--motion-button) motion-reduce:transition-none',
                                 selected
                                   ? 'fill-status-warning text-status-warning'
                                   : 'text-border-strong hover:text-status-warning',
@@ -1480,6 +1467,7 @@ export function ProductPage() {
         variantId={selectedVariant?.id}
         isOpen={quickOrderOpen}
         onClose={() => setQuickOrderOpen(false)}
+        finalFocus={quickOrderTriggerRef}
       />
 
       {/* Sticky mobile bottom Add-to-Cart bar (stacks above MobileBottomNav on < md, sits at bottom on md) */}

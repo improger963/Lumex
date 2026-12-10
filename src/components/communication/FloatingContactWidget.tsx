@@ -11,6 +11,7 @@ import {
 import { toast } from 'sonner';
 import { useVisitorChat } from '../../hooks/useCommunication';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import {
   formatTelHref,
   getActiveMessengerChannels,
@@ -42,7 +43,7 @@ export function FloatingContactWidget() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const keyboardOpen = useVirtualKeyboardOpen();
   const dockRef = useRef<HTMLDivElement | null>(null);
 
   const channels = getActiveMessengerChannels(settings, contactContext, lang);
@@ -78,35 +79,7 @@ export function FloatingContactWidget() {
     };
   }, []);
 
-  // Track mobile virtual keyboard so floating buttons don't crowd typing
-  useEffect(() => {
-    const isTextField = (el: EventTarget | null) => {
-      if (!(el instanceof HTMLElement)) return false;
-      const tag = el.tagName;
-      if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-      if (tag === 'INPUT') {
-        const type = (el as HTMLInputElement).type;
-        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file'].includes(type);
-      }
-      return el.isContentEditable;
-    };
-
-    const onFocusIn = (e: FocusEvent) => {
-      if (isTextField(e.target)) setKeyboardOpen(true);
-    };
-    const onFocusOut = () => {
-      setTimeout(() => {
-        if (!isTextField(document.activeElement)) setKeyboardOpen(false);
-      }, 60);
-    };
-
-    document.addEventListener('focusin', onFocusIn);
-    document.addEventListener('focusout', onFocusOut);
-    return () => {
-      document.removeEventListener('focusin', onFocusIn);
-      document.removeEventListener('focusout', onFocusOut);
-    };
-  }, []);
+  // Floating contact dock hides via useVirtualKeyboardOpen while a field is focused
 
   // The funnel steps and the invoice view either own the bottom-right corner
   // with a sticky primary CTA or are deliberately support-free, so the dock
@@ -275,7 +248,6 @@ export function FloatingContactWidget() {
         onOpenChange={(open) => {
           setChatOpen(open);
           if (!open) {
-            setKeyboardOpen(false);
             window.requestAnimationFrame(() => dockRef.current?.querySelector<HTMLButtonElement>('[data-testid="floating-chat-trigger"]')?.focus());
           }
         }}

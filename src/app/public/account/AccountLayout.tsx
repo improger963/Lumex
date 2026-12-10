@@ -144,7 +144,7 @@ export function AccountLayout() {
               end={item.end}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'relative inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-all duration-(--motion-button) active:scale-[0.98] motion-reduce:active:scale-100',
+                'relative inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-all duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100',
                 active
                   ? 'border-brand-800 bg-surface-sage font-semibold text-brand-800'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -166,7 +166,7 @@ export function AccountLayout() {
 
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start xl:gap-8">
         {/* Desktop sidebar */}
-        <aside className="hidden border-r border-border-default pr-4 lg:sticky lg:top-24 lg:block">
+        <aside className="hidden border-r border-border-default pr-4 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)] lg:block">
           {/* Who the settings belong to — identity first, then navigation. */}
           <div className="mb-3 flex items-center gap-3 py-3">
             <span
@@ -196,7 +196,7 @@ export function AccountLayout() {
                   end={item.end}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-all duration-(--motion-button) active:scale-[0.99] motion-reduce:active:scale-100',
+                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-all duration-(--motion-button) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
                     active
                       ? 'bg-surface-sage font-semibold text-brand-800'
                       : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -231,7 +231,7 @@ export function AccountLayout() {
               type="button"
               onClick={() => void handleLogout()}
               disabled={logoutMutation.isPending}
-              className="flex w-full items-center gap-3 rounded-control px-3 py-3 text-left text-small font-medium text-ink-muted transition-colors hover:bg-status-danger/10 hover:text-status-danger disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-control px-3 py-3 text-left text-small font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-status-danger/10 hover:text-status-danger motion-reduce:transition-none disabled:opacity-50"
             >
               <LogOut className="size-5 shrink-0" aria-hidden="true" strokeWidth={1.75} />
               <span>{t('account.sidebar.logout')}</span>

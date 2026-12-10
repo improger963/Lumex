@@ -22,6 +22,7 @@ import {
   useDeliveryTranslate,
 } from '../../hooks/useDelivery';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
+import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { api } from '../../services/apiClient';
 import {
@@ -94,7 +95,7 @@ export function CheckoutPage() {
     null,
   );
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const keyboardOpen = useVirtualKeyboardOpen();
   const orderCompletedRef = useRef(false);
   const submissionRef = useRef(false);
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
@@ -109,28 +110,6 @@ export function CheckoutPage() {
   useEffect(() => {
     idempotencyKeyRef.current = crypto.randomUUID();
   }, [cartSignature]);
-
-  useEffect(() => {
-    const isCoarse =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(pointer: coarse)').matches;
-    if (!isCoarse) return;
-
-    const onFocusIn = (e: FocusEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit'].includes(target.type)))) {
-        setKeyboardOpen(true);
-      }
-    };
-    const onFocusOut = () => setKeyboardOpen(false);
-    window.addEventListener('focusin', onFocusIn);
-    window.addEventListener('focusout', onFocusOut);
-    return () => {
-      window.removeEventListener('focusin', onFocusIn);
-      window.removeEventListener('focusout', onFocusOut);
-    };
-  }, []);
 
   const addressesQuery = useMyAddresses();
   const savedAddresses = addressesQuery.data ?? [];
@@ -909,7 +888,7 @@ export function CheckoutPage() {
           onClick={() => setMobileSummaryOpen((prev) => !prev)}
           aria-expanded={mobileSummaryOpen}
           aria-controls="checkout-mobile-summary"
-          className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-muted/60"
+          className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-(--motion-button) hover:bg-surface-muted/60 motion-reduce:transition-none"
         >
           <span className="flex items-center gap-2 text-small font-semibold text-ink">
             <span>{t('purchase.summaryTitle')}</span>
@@ -1002,13 +981,13 @@ export function CheckoutPage() {
               <button
                 type="button"
                 onClick={() => setActiveStep(1)}
-                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors hover:bg-surface-muted/50"
+                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted/50 motion-reduce:transition-none"
                 aria-expanded={activeStep === 1}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button)',
+                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button) motion-reduce:transition-none',
                       completedSteps.includes(1)
                         ? 'bg-surface-sage text-brand-800'
                         : activeStep === 1
@@ -1039,7 +1018,7 @@ export function CheckoutPage() {
                   ))}
               </button>
 
-              <CollapseRegion open={activeStep === 1} initial={false}>
+              <CollapseRegion open={activeStep === 1} initial={false} keepMounted>
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   {user && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-3 text-small">
@@ -1173,13 +1152,13 @@ export function CheckoutPage() {
                 ref={step2HeaderRef}
                 type="button"
                 onClick={() => setActiveStep(2)}
-                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors hover:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
+                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted/50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
                 aria-expanded={activeStep === 2}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button)',
+                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button) motion-reduce:transition-none',
                       completedSteps.includes(2)
                         ? 'bg-surface-sage text-brand-800'
                         : activeStep === 2
@@ -1219,7 +1198,7 @@ export function CheckoutPage() {
                   ))}
               </button>
 
-              <CollapseRegion open={activeStep === 2}>
+              <CollapseRegion open={activeStep === 2} keepMounted>
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   <fieldset className="min-w-0 space-y-3">
                     <legend className="mb-3 font-heading text-h4 text-ink">{t('checkout.fields.method')}</legend>
@@ -1480,13 +1459,13 @@ export function CheckoutPage() {
                 ref={step3HeaderRef}
                 type="button"
                 onClick={() => setActiveStep(3)}
-                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors hover:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
+                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted/50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
                 aria-expanded={activeStep === 3}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button)',
+                      'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button) motion-reduce:transition-none',
                       completedSteps.includes(3)
                         ? 'bg-surface-sage text-brand-800'
                         : activeStep === 3
@@ -1522,7 +1501,7 @@ export function CheckoutPage() {
                   ))}
               </button>
 
-              <CollapseRegion open={activeStep === 3}>
+              <CollapseRegion open={activeStep === 3} keepMounted>
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   <div className="flex items-start gap-3 rounded-control border border-border-subtle bg-surface-muted p-4 text-small">
                     <Info className="mt-0.5 size-5 shrink-0 text-emerald-700" aria-hidden="true" />
@@ -1617,7 +1596,7 @@ export function CheckoutPage() {
         </div>
 
         {/* Right Summary Column (Desktop) */}
-        <div className="hidden min-w-0 space-y-4 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-24 lg:block">
+        <div className="hidden min-w-0 space-y-4 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)] lg:block">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-heading text-h4 font-bold text-ink">{t('purchase.summaryTitle')}</h2>
             <span className="text-caption text-ink-muted">{t('cart.itemsCount', { count: validItems.reduce((count, item) => count + item.qty, 0) })}</span>
@@ -1640,7 +1619,7 @@ export function CheckoutPage() {
               duration: prefersReduced ? 0 : MOTION_DURATION.standard,
               ease: LUMEX_EASE,
             }}
-            className="safe-bottom-bar fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 pt-3 shadow-2 lg:hidden [@media(max-height:460px)]:hidden"
+            className="safe-bottom-bar fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 pt-3 shadow-2 motion-reduce:transition-none lg:hidden [@media(max-height:460px)]:hidden"
           >
             <div className="shrink-0" aria-live="polite">
               <p className="text-caption text-ink-muted">

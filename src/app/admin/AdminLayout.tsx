@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Bell, HelpCircle, LogOut, Menu, Search, Store, UserRound } from 'lucide-react';
@@ -29,7 +29,7 @@ import { useCrossTabSync } from '../../hooks/useCommunication';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { cn } from '../../lib/utils';
-import { useRealtimeStatus } from '../../services/realtime';
+import { useRealtimeStatus, useTopic } from '../../services/realtime';
 import { useAuthStore } from '../../store/authStore';
 
 /** /admin/content/<segment> → i18n leaf under admin.cms.kinds. */
@@ -64,7 +64,30 @@ export function AdminLayout() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
+  const headerRef = useRef<HTMLElement | null>(null);
+  const accountMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+
   useCrossTabSync();
+  useTopic('admin', Boolean((role === 'admin' || role === 'manager') && user));
+
+  useLayoutEffect(() => {
+    const headerEl = headerRef.current;
+    if (!headerEl || typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const updateOffset = () => {
+      const height = Math.ceil(headerEl.getBoundingClientRect().height);
+      if (height > 0) {
+        root.style.setProperty('--lumex-header-offset', `${height + 16}px`);
+      }
+    };
+    updateOffset();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateOffset) : null;
+    ro?.observe(headerEl);
+    return () => {
+      ro?.disconnect();
+      root.style.removeProperty('--lumex-header-offset');
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -211,9 +234,11 @@ export function AdminLayout() {
       <AdminSidebar mobileOpen={mobileOpen} onMobileOpenChange={setMobileOpen} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header
+          ref={headerRef}
           data-admin-chrome
+          data-sticky-header
           className={cn(
-            'sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/95 px-3 py-2 backdrop-blur-sm transition-shadow duration-(--motion-hover) sm:gap-3 sm:px-6',
+            'sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/95 px-3 py-2 backdrop-blur-sm transition-shadow duration-(--motion-hover) motion-reduce:transition-none sm:gap-3 sm:px-6',
             scrolled && 'shadow-1',
           )}
         >
@@ -222,7 +247,7 @@ export function AdminLayout() {
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="size-11 shrink-0 transition-transform duration-(--motion-button) active:scale-95 motion-reduce:active:scale-100 sm:size-9 lg:hidden"
+              className="size-11 shrink-0 transition-transform duration-(--motion-button) active:scale-95 motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 sm:size-9 lg:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label={t('admin.common.menu')}
             >
@@ -276,14 +301,16 @@ export function AdminLayout() {
             </Button>
 
             <div
+              role="status"
+              aria-live="polite"
               data-testid="admin-realtime-status"
               title={`${realtimeMode === 'websocket' ? t('admin.realtime.modeWs') : t('admin.realtime.modeBroadcast')}: ${t(`admin.realtime.${realtimeStatus}`)}`}
-              className="hidden items-center gap-2 rounded-control px-2 py-1 text-caption font-medium text-ink-muted transition-colors duration-(--motion-hover) xl:inline-flex"
+              className="inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-caption font-medium text-ink-muted transition-colors duration-(--motion-hover) motion-reduce:transition-none sm:gap-2"
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  'size-2 rounded-full transition-colors duration-(--motion-hover)',
+                  'size-2 shrink-0 rounded-full transition-colors duration-(--motion-hover) motion-reduce:transition-none',
                   realtimeStatus === 'online'
                     ? 'bg-emerald-500'
                     : realtimeStatus === 'reconnecting' || realtimeStatus === 'connecting'
@@ -291,9 +318,9 @@ export function AdminLayout() {
                       : 'bg-status-danger',
                 )}
               />
-              <span>
+              <span className="sr-only sm:not-sr-only">
                 {t(`admin.realtime.${realtimeStatus}`)}
-                <span className="ml-1 text-micro text-ink-muted">
+                <span className="ml-1 hidden text-micro text-ink-muted xl:inline">
                   · {realtimeMode === 'websocket' ? t('admin.realtime.modeWs') : t('admin.realtime.modeBroadcast')}
                 </span>
               </span>
@@ -301,7 +328,15 @@ export function AdminLayout() {
 
             <LanguageSwitch compact />
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="ghost" className="min-h-11 gap-2 px-2" />}>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    ref={accountMenuTriggerRef}
+                    variant="ghost"
+                    className="min-h-11 gap-2 px-2"
+                  />
+                }
+              >
                 <span className="sr-only md:hidden">{user.name} {roleLabel}</span>
                 <span className="flex size-8 items-center justify-center rounded-small bg-surface-soft text-brand-800"><UserRound className="size-5" aria-hidden="true" /></span>
                 <span className="hidden max-w-36 text-left md:block">
@@ -343,7 +378,11 @@ export function AdminLayout() {
       <GlobalSearchModal open={searchOpen} onOpenChange={setSearchOpen} />
 
       <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
-        <DialogContent data-testid="admin-shortcuts-dialog" className="lumex-admin-surface sm:max-w-md">
+        <DialogContent
+          data-testid="admin-shortcuts-dialog"
+          finalFocus={accountMenuTriggerRef}
+          className="lumex-admin-surface sm:max-w-md"
+        >
           <DialogHeader>
             <DialogTitle>{t('admin.perfection.shortcutsTitle')}</DialogTitle>
             <DialogDescription>

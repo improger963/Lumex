@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { Skeleton } from '../ui/skeleton';
 import { StatusBadge } from './StatusBadge';
 
 type GlobalSearchModalProps = {
@@ -135,7 +136,7 @@ export function GlobalSearchModal({
                       key={item.to}
                       type="button"
                       onClick={() => go(item.to)}
-                      className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-left text-small font-medium text-ink transition-[colors,transform] duration-(--motion-button) hover:border-emerald-200 hover:bg-emerald-50/60 active:scale-[0.99] motion-reduce:active:scale-100"
+                      className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-left text-small font-medium text-ink transition-[colors,transform] duration-(--motion-button) hover:border-emerald-200 hover:bg-emerald-50/60 active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100"
                     >
                       <span className="truncate">{item.label}</span>
                       <ArrowRight className="size-4 shrink-0 text-ink-muted" />
@@ -146,6 +147,21 @@ export function GlobalSearchModal({
             ) : searchQuery.isError ? (
               <motion.div key="error" variants={fadeVariants} initial="hidden" animate="visible" exit="exit">
                 <ErrorState onRetry={() => void searchQuery.refetch()} />
+              </motion.div>
+            ) : searchQuery.isLoading && !data ? (
+              <motion.div
+                key="loading"
+                variants={fadeVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                role="status"
+                aria-label={t('common.loading')}
+                className="space-y-2 py-2"
+              >
+                <Skeleton className="h-12 w-full rounded-control" />
+                <Skeleton className="h-12 w-full rounded-control" />
+                <Skeleton className="h-12 w-full rounded-control" />
               </motion.div>
             ) : !searchQuery.isLoading && !hasResults ? (
               <motion.p
@@ -179,9 +195,9 @@ export function GlobalSearchModal({
                           key={p.id}
                           type="button"
                           onClick={() => go(`/admin/products/${p.id}/edit`)}
-                          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[colors,transform] duration-(--motion-button) hover:bg-emerald-50/50 active:scale-[0.995] motion-reduce:active:scale-100"
+                          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[colors,transform] duration-(--motion-button) hover:bg-emerald-50/50 active:scale-[0.995] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100"
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate text-small font-semibold text-ink">
                               {getLocalized(p.name, lang)}
                             </p>
@@ -217,9 +233,9 @@ export function GlobalSearchModal({
                           key={o.id}
                           type="button"
                           onClick={() => go(`/admin/orders/${o.id}`)}
-                          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[colors,transform] duration-(--motion-button) hover:bg-emerald-50/50 active:scale-[0.995] motion-reduce:active:scale-100"
+                          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[colors,transform] duration-(--motion-button) hover:bg-emerald-50/50 active:scale-[0.995] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100"
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="font-mono text-small font-semibold text-ink">
                               {o.id}
                             </p>
@@ -253,7 +269,7 @@ export function GlobalSearchModal({
                           onClick={() =>
                             go(`/admin/users?q=${encodeURIComponent(u.email)}`)
                           }
-                          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[colors,transform] duration-(--motion-button) hover:bg-emerald-50/50 active:scale-[0.995] motion-reduce:active:scale-100"
+                          className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[colors,transform] duration-(--motion-button) hover:bg-emerald-50/50 active:scale-[0.995] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-small font-semibold text-ink">

@@ -327,7 +327,8 @@
     font-family: var(--font-sans);
     background-color: var(--bg-page);
     color: var(--ink);
-    scroll-padding-top: 112px;
+    scroll-padding-top: var(--lumex-header-offset, 112px);
+    scroll-padding-bottom: max(1rem, var(--lumex-action-clearance, 0px));
     overflow-x: clip;
     overscroll-behavior-x: none;
     scrollbar-width: thin;

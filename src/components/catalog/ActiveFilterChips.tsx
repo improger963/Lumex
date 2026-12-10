@@ -60,7 +60,7 @@ export function ActiveFilterChips({
   }
 
   const chipBtnClass =
-    'inline-flex max-w-full shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-left text-caption font-medium text-emerald-900 transition-colors hover:border-emerald-600/50 hover:bg-emerald-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none [&>span]:min-w-0 [&>span]:break-words';
+    'inline-flex max-w-full shrink-0 min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-left text-caption font-medium text-emerald-900 transition-colors duration-(--motion-button) hover:border-emerald-600/50 hover:bg-emerald-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:transform-none [&>span]:min-w-0 [&>span]:break-words';
 
   const chipTransition = {
     duration: prefersReduced ? 0 : MOTION_DURATION.micro,
@@ -80,8 +80,8 @@ export function ActiveFilterChips({
       aria-label={t('catalog.activeFilters')}
     >
       {lockedCategorySlug && (
-        <span className="inline-flex h-9 shrink-0 items-center gap-2 rounded-control border border-emerald-100 bg-emerald-50 px-4 text-caption font-semibold text-emerald-800 whitespace-nowrap">
-          <Lock className="size-3" />
+        <span className="inline-flex min-h-9 max-w-full shrink-0 items-center gap-2 rounded-control border border-emerald-100 bg-emerald-50 px-4 py-1 text-caption font-semibold text-emerald-800 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate">
+          <Lock className="size-3 shrink-0" />
           <span>
             {t('catalog.filters.lockedCategory', {
               name: categoriesBySlug[lockedCategorySlug]
@@ -93,8 +93,8 @@ export function ActiveFilterChips({
       )}
 
       {lockedBrandSlug && (
-        <span className="inline-flex h-9 items-center gap-2 rounded-control border border-emerald-100 bg-emerald-50 px-4 text-caption font-semibold text-emerald-800 whitespace-nowrap">
-          <Lock className="size-3" />
+        <span className="inline-flex min-h-9 max-w-full shrink-0 items-center gap-2 rounded-control border border-emerald-100 bg-emerald-50 px-4 py-1 text-caption font-semibold text-emerald-800 [&>span:last-child]:min-w-0 [&>span:last-child]:truncate">
+          <Lock className="size-3 shrink-0" />
           <span>
             {t('catalog.filters.lockedBrand', {
               name: brandsBySlug[lockedBrandSlug]?.name ?? lockedBrandSlug,

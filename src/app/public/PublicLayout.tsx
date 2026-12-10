@@ -94,6 +94,22 @@ export function PublicLayout() {
           observed.add(element);
         }
       }
+      const stickyHeaders = document.querySelectorAll<HTMLElement>('[data-sticky-header]');
+      let stickyHeaderBottom = 0;
+      stickyHeaders.forEach((headerEl) => {
+        if (!observed.has(headerEl)) {
+          resizeObserver?.observe(headerEl);
+          observed.add(headerEl);
+        }
+        const rect = headerEl.getBoundingClientRect();
+        if (rect.height > 0 && rect.top <= 24 && rect.bottom > stickyHeaderBottom) {
+          stickyHeaderBottom = rect.bottom;
+        }
+      });
+      if (stickyHeaderBottom > 0) {
+        setPixels('--lumex-header-offset', stickyHeaderBottom + 16);
+      }
+
       const nav = document.querySelector('[data-fixed-layer="navigation"]');
       setPixels('--lumex-nav-clearance', clearance(nav));
       const purchase = document.querySelector('[data-fixed-layer="purchase"]');
@@ -140,7 +156,7 @@ export function PublicLayout() {
       mutationObserver.disconnect();
       window.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('resize', schedule);
-      for (const name of ['--lumex-nav-clearance', '--lumex-action-clearance', '--lumex-floating-bottom', '--lumex-support-height']) {
+      for (const name of ['--lumex-header-offset', '--lumex-nav-clearance', '--lumex-action-clearance', '--lumex-floating-bottom', '--lumex-support-height']) {
         root.style.removeProperty(name);
       }
     };

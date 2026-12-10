@@ -175,6 +175,7 @@ describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () =>
     fireEvent.click(closeDialogBtn);
     await waitFor(() => {
       expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
     });
 
     act(() => {

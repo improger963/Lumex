@@ -138,7 +138,7 @@ function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="no-print sticky top-0 z-50 border-b border-status-warning/35 bg-status-warning/15 px-4 py-2 text-ink"
+      className="no-print sticky top-0 z-(--lumex-z-dropdown) border-b border-status-warning/35 bg-status-warning/15 px-4 py-2 text-ink"
     >
       <div className="lumex-container flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-small font-medium">
@@ -201,12 +201,12 @@ function AuthHydrator() {
     <div
       role="progressbar"
       aria-label="Session verification"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-emerald-500/20"
+      className="pointer-events-none fixed inset-x-0 top-0 z-(--lumex-z-dropdown) h-0.5 overflow-hidden bg-emerald-500/20"
     >
       <div
         className={cn(
           'h-full w-1/2 bg-emerald-600',
-          !prefersReduced && 'animate-pulse',
+          !prefersReduced && 'animate-pulse motion-reduce:animate-none',
         )}
       />
     </div>

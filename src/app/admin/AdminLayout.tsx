@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Bell, HelpCircle, LogOut, Menu, Search, Store, UserRound } from 'lucide-react';
@@ -12,6 +12,7 @@ import { AdminErrorBoundary } from '../../components/admin/AdminErrorBoundary';
 import { GlobalSearchModal } from '../../components/admin/GlobalSearchModal';
 import { RequireCapability } from '../../components/admin/RequireCapability';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
+import { PageLoader } from '../../components/common/PageLoader';
 import { PageTransition } from '../../components/common/PageTransition';
 import { AdminSidebar } from '../../components/layout/AdminSidebar';
 import { Button } from '../../components/ui/button';
@@ -203,7 +204,7 @@ export function AdminLayout() {
     <div className="lumex-admin-surface flex min-h-dvh bg-bg-page text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-control focus:bg-emerald-700 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--lumex-z-skip-link) focus:rounded-control focus:bg-emerald-700 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
       >
         {t('accessibility.skipToContent')}
       </a>
@@ -328,11 +329,13 @@ export function AdminLayout() {
         >
           <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-5 sm:py-6 lg:px-6 xl:px-8">
             <AdminErrorBoundary resetKey={location.pathname}>
-              <PageTransition key={location.pathname} mode="subtle">
-                <RequireCapability>
-                  <Outlet />
-                </RequireCapability>
-              </PageTransition>
+              <Suspense fallback={<PageLoader />}>
+                <PageTransition key={location.pathname} mode="subtle">
+                  <RequireCapability>
+                    <Outlet />
+                  </RequireCapability>
+                </PageTransition>
+              </Suspense>
             </AdminErrorBoundary>
           </div>
         </main>

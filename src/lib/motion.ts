@@ -44,6 +44,27 @@ export const MOTION_DURATION = {
   hero: 0.65,
 } as const;
 
+export const REDUCED_DURATION = {
+  none: 0,
+  opacity: 0.1, // <= 120ms opacity-only ceiling for reduced motion
+} as const;
+
+export const PROGRESS_BAR_TIMING = {
+  showDelayMs: 120,
+  completionFadeMs: 220, // <= 240ms
+  reducedFadeMs: 100, // <= 120ms opacity-only
+  trickleIntervalMs: 180,
+  safetyTimeoutMs: 15000,
+} as const;
+
+export const LUMEX_Z_INDEX = {
+  sticky: 45,
+  dropdown: 50,
+  drawer: 55,
+  progress: 70,
+  skipLink: 100,
+} as const;
+
 export const LUMEX_EASE = [0.22, 1, 0.36, 1] as const;
 export const LUMEX_EASE_EMPHASIS = [0.16, 1, 0.3, 1] as const;
 export const LUMEX_EASE_EXIT = [0.4, 0, 1, 1] as const;
@@ -61,7 +82,7 @@ export function getReducedTransition(
   prefersReduced: boolean,
   transition: Transition,
 ): Transition {
-  return prefersReduced ? { duration: 0 } : transition;
+  return prefersReduced ? { duration: REDUCED_DURATION.none } : transition;
 }
 
 export const LUMEX_INTERACTION = {

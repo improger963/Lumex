@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   CollapseRegion,
@@ -10,7 +10,10 @@ import { StaggerItem, StaggerList } from '../../components/common/StaggerList';
 import {
   LUMEX_INTERACTION,
   LUMEX_SPRING,
+  LUMEX_Z_INDEX,
   MOTION_DURATION,
+  PROGRESS_BAR_TIMING,
+  REDUCED_DURATION,
   collapseVariants,
   createReducedVariants,
   enterExitFade,
@@ -69,6 +72,16 @@ describe('LUMEX motion foundation', () => {
     expect(LUMEX_SPRING.snappy.type).toBe('spring');
     expect(LUMEX_SPRING.tactile.type).toBe('spring');
     expect(LUMEX_SPRING.gentle.type).toBe('spring');
+
+    expect(PROGRESS_BAR_TIMING.showDelayMs).toBe(120);
+    expect(PROGRESS_BAR_TIMING.completionFadeMs).toBeLessThanOrEqual(240);
+    expect(PROGRESS_BAR_TIMING.reducedFadeMs).toBeLessThanOrEqual(120);
+    expect(REDUCED_DURATION.opacity).toBeLessThanOrEqual(0.12);
+
+    expect(LUMEX_Z_INDEX.progress).toBeGreaterThan(LUMEX_Z_INDEX.drawer);
+    expect(LUMEX_Z_INDEX.drawer).toBeGreaterThan(LUMEX_Z_INDEX.dropdown);
+    expect(LUMEX_Z_INDEX.dropdown).toBeGreaterThan(LUMEX_Z_INDEX.sticky);
+    expect(LUMEX_Z_INDEX.skipLink).toBeGreaterThan(LUMEX_Z_INDEX.progress);
   });
 
   it('neutralizes transforms, delays and durations for reduced motion variants', () => {
@@ -119,7 +132,7 @@ describe('LUMEX motion foundation', () => {
   });
 
   it('renders CollapseRegion, StateFeedbackSwap, InlineProgressTrack, and immediate StaggerItem safely', () => {
-    const { rerender } = render(
+    const { rerender, unmount } = render(
       <div>
         <CollapseRegion open={false} id="region-1">
           <span>Hidden Detail</span>
@@ -154,5 +167,11 @@ describe('LUMEX motion foundation', () => {
 
     expect(screen.getByText('Hidden Detail')).toBeTruthy();
     expect(screen.getByText('Added')).toBeTruthy();
+    unmount();
+
+    const reserved = render(<InlineProgressTrack active={false} reserveSpace />);
+    expect(reserved.container.firstElementChild?.className).toContain('h-0.5');
+    expect(within(reserved.container as HTMLElement).queryByRole('progressbar')).toBeNull();
+    reserved.unmount();
   });
 });

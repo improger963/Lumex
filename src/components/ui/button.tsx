@@ -6,7 +6,7 @@ import { cn } from '../../lib/utils';
 import { SparkSpinner } from '../common/SparkSpinner';
 
 const buttonVariants = cva(
-  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control text-small font-semibold transition-[background-color,color,border-color,box-shadow,transform] duration-(--motion-button) motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control text-small font-semibold transition-[background-color,color,border-color,box-shadow,transform] duration-(--motion-button) motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
@@ -102,7 +102,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
               'cursor-not-allowed opacity-50 hover:translate-y-0 hover:shadow-1',
           ),
           ...(isNative ? { disabled: isDisabled } : { 'aria-disabled': isDisabled || undefined }),
-          ...(loading ? { 'aria-busy': true } : {}),
+          ...(loading ? { 'aria-busy': true, 'data-loading': 'true' } : {}),
           ...(content !== undefined ? { children: content } : {}),
         },
         isDisabled && !isNative

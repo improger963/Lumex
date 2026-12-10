@@ -19,7 +19,7 @@ export function PageLoader({
     <div
       className={
         fullScreen
-          ? 'fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-page px-4 text-center'
+          ? 'fixed inset-0 z-(--lumex-z-dropdown) flex flex-col items-center justify-center bg-bg-page px-4 text-center'
           : 'flex min-h-[calc(100dvh-4rem)] w-full flex-col items-center justify-center px-4 py-12 text-center'
       }
       role="status"
@@ -45,7 +45,7 @@ export function PageLoader({
 
       {fullScreen && (
         <div className="mt-6 h-1.5 w-48 overflow-hidden rounded-full bg-surface-muted">
-          <div className="lumex-shimmer h-full w-full rounded-full bg-emerald-600/60" />
+          <div className="lumex-shimmer h-full w-full rounded-full bg-emerald-600/60 motion-reduce:animate-none" />
         </div>
       )}
     </div>

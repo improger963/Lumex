@@ -207,6 +207,8 @@ type InlineProgressTrackProps = {
   active: boolean;
   label?: string;
   className?: string;
+  /** Reserve the 2px track height even when inactive to prevent micro layout shifts. */
+  reserveSpace?: boolean;
 };
 
 /**
@@ -217,10 +219,11 @@ export function InlineProgressTrack({
   active,
   label,
   className,
+  reserveSpace = false,
 }: InlineProgressTrackProps) {
   const prefersReduced = useLumexReducedMotion();
 
-  return (
+  const bar = (
     <AnimatePresence initial={false}>
       {active && (
         <motion.div
@@ -236,7 +239,7 @@ export function InlineProgressTrack({
           }}
           className={cn(
             'pointer-events-none h-0.5 w-full overflow-hidden rounded-full bg-emerald-500/15',
-            className,
+            !reserveSpace && className,
           )}
         >
           <motion.div
@@ -257,5 +260,15 @@ export function InlineProgressTrack({
         </motion.div>
       )}
     </AnimatePresence>
+  );
+
+  if (!reserveSpace) {
+    return bar;
+  }
+
+  return (
+    <div className={cn('h-0.5 w-full overflow-hidden', className)}>
+      {bar}
+    </div>
   );
 }

@@ -238,6 +238,13 @@
 
   --lumex-container: 1440px;
 
+  /* Documented layering scale (sticky headers < dropdowns < drawers < top progress bar < skip link) */
+  --lumex-z-sticky: 45;
+  --lumex-z-dropdown: 50;
+  --lumex-z-drawer: 55;
+  --lumex-z-progress: 70;
+  --lumex-z-skip-link: 100;
+
   --background: var(--bg-page);
   --foreground: var(--ink);
   --card: var(--surface);

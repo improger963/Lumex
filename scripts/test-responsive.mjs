@@ -184,12 +184,12 @@ async function run() {
         const checkTouch = vp.name === '375x812';
 
         await page.goto(`${BASE_URL}/catalog?inStock=true`, { waitUntil: 'networkidle' });
-        const productRoute = await page.evaluate(() => {
-          const a = document.querySelector('main article a[href^="/product/"]');
-          return a ? a.getAttribute('href') : null;
-        });
+        const productLink = page.locator('main article a[href^="/product/"]').first();
+        await productLink.waitFor({ state: 'visible', timeout: 20000 });
+        const productRoute = await productLink.getAttribute('href');
+        if (!productRoute) throw new Error('Responsive audit could not resolve a catalog product URL.');
 
-        const routes = [...PUBLIC_ROUTES, ...(productRoute ? [productRoute] : [])];
+        const routes = [...PUBLIC_ROUTES, productRoute];
         for (const route of routes) {
           await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
           const res = await auditCurrentPage(page, route, vp, lang, checkTouch);

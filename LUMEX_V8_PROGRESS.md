@@ -351,3 +351,31 @@ Continuation: keep the same branch and PR. Run remaining browser gates in isolat
 - `src/components/admin/StickySaveBar.tsx` names the success region using the existing localized saved label. `scripts/qa-flows.mjs` now waits for the confirmation to leave before asserting the clean form state, keeping all existing assertions. The fresh browser flow probe passed **33/33** checks, including admin save recovery, backup review, and simulated mobile keyboard inset behavior.
 - `npm run test:sync` PASS **22/22** (11 Armenian + 11 Russian) in the isolated retry. `npm run test:responsive` PASS **346** route/viewport/locale states. The responsive harness checks representative touch target/input states at 375px.
 - Follow-up GitHub checkpoint `34c9d1aae32b7ab1cbee8ec6d081c5879ceb7da8` contains the catalog filter and focus changes. Final unit rerun for that source: 37 files, 327 tests PASS. Admin save follow-up: TypeScript, guards and 7 focused Vitest checks PASS.
+
+### Rendered route coverage and lab performance
+
+- Compared `ceb3caa` and the catalog/focus checkpoint `34c9d1a` on local production previews in Chromium 158. Captured all 74 configured destinations at 390×844 and 1280×800 before and after, using Armenian and reduced motion for a total of 296 screenshots. Each shot has a route manifest. Dynamic purchase, return and customer records were created through the interface in disposable contexts. The representative screenshots are distinct from exhaustive validation of every route state.
+- `scripts/qa-perf.mjs --json` evaluated 26 local samples per build, each the median of three loads, under the same Chromium/container configuration without throttling. Baseline → current: worst LCP 1268 → 1188 ms, worst CLS session window 0.5946 → 0.0361, worst sampled input-event latency 64 → 40 ms. The baseline failed two mobile product CLS cases, and the follow-up run passed all probe thresholds. Interaction latency is an Event Timing lab proxy. Field INP requires production telemetry.
+- Vite manifest traversal with Node gzip measured 613,029 → 612,701 bytes across the 17 initial static JS chunks at the first continuation checkpoint, and 78,506 → 78,208 bytes for the entry chunk. The self-hosted WOFF2 files are separate from this JS measurement.
+- The keyboard browser trace and a separate 22-state product probe on the latest source confirmed the Armenian and Russian product page renders at the specified 320–2560px widths plus a 667×375 landscape case, without page overflow. The optional flow probe exercises keyboard shrink in Chromium. Native soft keyboards on physical devices remain unverified.
+
+### Mandatory verification rollup
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | PASS, including the admin save follow-up |
+| `npm run guards` | PASS, 23 rules |
+| `npx vitest run` | PASS, 327 tests in 37 files after catalog/focus changes; admin follow-up focused suite PASS (7) |
+| `npx vite build` | PASS, latest source production build |
+| `npm run test:e2e` | PASS, storefront, admin, orders, communication and 320/375/768/1280 states |
+| `npm run test:sync` | PASS, 22/22 across Armenian and Russian |
+| `npm run test:responsive` | PASS, 370 matrix states after requiring the catalog product fixture at every viewport and locale; independent loaded-product follow-up PASS at 22 states |
+| `npm run test:a11y` | PASS after desktop filter loading fix, 176 screenshots, axe and keyboard/reduced-motion scenarios |
+| `npm run test:realtime-e2e` | PASS, BroadcastChannel, relay RBAC and cross-context WebSocket presence |
+| `npm run test:e2e:delivery` | PASS, product/card, checkout, order promise and live admin updates |
+
+The browser proof includes carousel pause and navigation, gallery dialog close and focus return, catalog Enter/back, reduced-motion progress, checkout and admin forms. The performance gate passed on the catalog/focus source checkpoint. The admin announcement follow-up was separately confirmed by the 33/33 flow probe and focused unit suite.
+
+Outstanding acceptance evidence: production field INP and target-hardware frame/scroll behavior need production telemetry and real target devices. Native keyboard behavior still needs iOS/Android devices, after successful Chromium viewport-shrink testing. Seeded SKU placeholders remain visible where no approved product photography is supplied; replacing them requires approved assets in existing admin media workflows. Full WCAG conformance across assistive technologies remains outside the automated axe pass.
+
+Final source scope: interaction fixes were delivered in GitHub commits `40b9869`, `34c9d1a` and `d1dfa38`. The final verification commit strengthens the responsive driver and records evidence. Draft PR #2 remains open for review.

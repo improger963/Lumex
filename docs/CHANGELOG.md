@@ -66,3 +66,20 @@ final repository cleanup on 2026-12-06.
 - Functional hardening v2 (atomic stock ledger, cart validation, order
   idempotency) and a single delivery-estimate source.
 - Final audit and repository cleanup (this changelog).
+
+## 2026-12-11 — V10 interaction refinement pass
+
+- Route progress bar: completion sweep (the indeterminate segment resolves into
+  a single left-to-right fill, never a guessed percentage) and a 3px track on
+  phones; delay threshold, reduced-motion fade and the single-bar contract are
+  unchanged.
+- Sticky chrome: new `useScrollThreshold` hook (one passive listener coalesced
+  through rAF, enter/exit hysteresis). Header compacts at 72px and releases at
+  24px, the admin topbar elevates at 24px and releases at 6px — no per-pixel
+  rerenders and no shadow strobe on elastic scroll.
+- Positioning copy: `index.html` and `metadata.json` describe LUMEX as a
+  multidisciplinary platform (materials, plumbing, sanitary ceramics, bathroom
+  furniture, tools) instead of a tool-only shop; the static `og:image` now
+  points at a file that exists in the build (`/icon-512.png`) rather than a
+  `/src/assets` path that 404s once bundled.
+- Tests: `useScrollThreshold` hysteresis/cleanup coverage added.

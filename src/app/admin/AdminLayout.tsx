@@ -26,6 +26,7 @@ import {
 import { useAdminStats } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
 import { useCrossTabSync } from '../../hooks/useCommunication';
+import { useScrollThreshold } from '../../hooks/useScrollThreshold';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { cn } from '../../lib/utils';
@@ -62,7 +63,10 @@ export function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  // Admin chrome gains elevation after a short scroll and keeps it until the
+  // page is nearly back at the top — the band absorbs elastic scrolling so the
+  // shadow never strobes while the user works a long table.
+  const scrolled = useScrollThreshold({ enter: 24, exit: 6 });
 
   const headerRef = useRef<HTMLElement | null>(null);
   const accountMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -87,13 +91,6 @@ export function AdminLayout() {
       ro?.disconnect();
       root.style.removeProperty('--lumex-header-offset');
     };
-  }, []);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {

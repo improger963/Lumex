@@ -25,6 +25,8 @@ function useRouterPending(): boolean {
  *
  * - Delay threshold: 120ms -> zero flash on fast/cached navigations.
  * - Fixed track, compositor-only indeterminate motion and opacity fade.
+ * - Completion is a single left-to-right fill (never a fake percentage) so the
+ *   bar reads as "done" before the page settles under it.
  * - Z-index from documented `--lumex-z-progress` token (above sticky headers & drawers).
  * - Reduced motion: stationary indicator, opacity-only fade <= 120ms.
  */
@@ -78,7 +80,7 @@ export function RouteProgressBar({
         opacity: phase === 'completing' ? 0 : 1,
         transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
       }}
-      className="no-print pointer-events-none fixed inset-x-0 top-0 z-(--lumex-z-progress) h-0.5 overflow-hidden bg-brand-500/15"
+      className="no-print pointer-events-none fixed inset-x-0 top-0 z-(--lumex-z-progress) h-[3px] overflow-hidden bg-brand-500/15 sm:h-0.5"
     >
       <div
         className="lumex-route-progress-segment h-full w-1/3 bg-brand-600"

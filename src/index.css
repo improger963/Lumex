@@ -760,12 +760,33 @@ body:has(.lumex-admin-surface) :is([data-slot='dropdown-menu-item'], [data-slot=
   to { transform: translateX(300%); }
 }
 
+/* Completion is a single fill from the left edge, not a guessed percentage:
+   the indeterminate segment stops sliding and the bar resolves once. */
+@keyframes lumex-route-progress-complete {
+  from { transform: scaleX(0.15); }
+  to { transform: scaleX(1); }
+}
+
 .lumex-route-progress-segment {
+  transform-origin: left center;
   animation: lumex-route-progress 1.2s linear infinite;
+}
+
+[data-state='completing'] > .lumex-route-progress-segment {
+  width: 100%;
+  animation: lumex-route-progress-complete 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lumex-route-progress-segment {
+    animation: none;
+  }
+
+  /* Reduced motion keeps the completion fill (it is a state change, not
+     decoration) but removes the travelling segment. */
+  [data-state='completing'] > .lumex-route-progress-segment {
+    width: 100%;
+    transform: none;
     animation: none;
   }
 }

@@ -29,6 +29,7 @@ import { useCategories } from '../../hooks/useCategories';
 import { useNavigation, useContentTranslator } from '../../hooks/useContent';
 import { useSearchSuggestions, useWishlist } from '../../hooks/useCommerce';
 import { useProducts } from '../../hooks/useProducts';
+import { useScrollThreshold } from '../../hooks/useScrollThreshold';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { getCategoryStudioImage } from '../../lib/studioImages';
@@ -120,7 +121,12 @@ export function Header() {
   const [megaOpen, setMegaOpen] = useState(false);
   const [activeParentId, setActiveParentId] = useState<string | null>(null);
   const [mobileOpenCatId, setMobileOpenCatId] = useState<string | null>(null);
-  const [scrolled, setScrolled] = useState(false);
+  // Compact chrome enters once the first screenful is clearly behind the user
+  // (72px) and only releases after scrolling back near the top (24px); the 48px
+  // hysteresis band absorbs elastic/rubber-band scrolling instead of flickering
+  // the header height on every wobble. One rAF-coalesced listener, no per-pixel
+  // rerenders.
+  const scrolled = useScrollThreshold({ enter: 72, exit: 24 });
   const [cartBump, setCartBump] = useState(false);
   const [bumpSeq, setBumpSeq] = useState(0);
   const [wishlistBump, setWishlistBump] = useState(false);
@@ -308,16 +314,6 @@ export function Header() {
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const next = window.scrollY > 8;
-      setScrolled((prev) => (prev === next ? prev : next));
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {

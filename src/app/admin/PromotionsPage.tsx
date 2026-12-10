@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Archive,
   Copy,
+  MoreHorizontal,
   Pause,
   Pencil,
   Play,
@@ -15,9 +16,9 @@ import {
   Square,
   Trash2,
   TicketPercent,
-  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { DataTable } from '../../components/admin/DataTable';
@@ -25,6 +26,13 @@ import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusPill, type StatusPillTone } from '../../components/admin/StatusPill';
 import { PromotionEditor } from '../../components/admin/promotions/PromotionEditor';
 import { Button } from '../../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
 import {
   Tabs,
@@ -54,7 +62,7 @@ import {
   type PromotionLifecycle,
   type PromotionRecord,
 } from '../../lib/promotions';
-import { formatAmd, formatShortDate, getLocalized } from '../../lib/utils';
+import { formatAmd, formatCompactDate, formatShortDate, getLocalized } from '../../lib/utils';
 import type { AdminProduct, Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 
@@ -415,6 +423,15 @@ export function PromotionsPage() {
               </span>
               <span className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
                 <span>{t(`admin.promotions.kind.${record.kind}`)}</span>
+                <span className="whitespace-nowrap">
+                  {t('admin.promotions.productCount', { count: record.productIds.length })}
+                </span>
+                {record.conflictCount > 0 && (
+                  <span className="inline-flex items-center gap-1 font-medium whitespace-nowrap text-lumex-warning-text">
+                    <AlertTriangle className="size-3.5" aria-hidden="true" />
+                    {t('admin.promotions.conflictBadge', { count: record.conflictCount })}
+                  </span>
+                )}
                 {expiring && (
                   <StatusPill tone="warning">
                     {t('admin.promotions.expiringBadge')}
@@ -433,42 +450,14 @@ export function PromotionsPage() {
           const representative = row.original.products[0];
           return (
             <div className="space-y-0.5 tabular-nums">
-              <span className="block font-semibold text-ink">
+              <span className="block whitespace-nowrap font-semibold text-ink">
                 {discount.type === 'percent'
                   ? `-${discount.value}%`
                   : formatAmd(discount.value)}
               </span>
               {discount.type === 'fixed' && representative?.valid && (
-                <span className="block text-caption text-ink-muted">
+                <span className="block whitespace-nowrap text-caption text-ink-muted">
                   ≈ -{representative.discountPercent}%
-                </span>
-              )}
-            </div>
-          );
-        },
-      },
-      {
-        id: 'products',
-        header: t('admin.promotions.columns.products'),
-        cell: ({ row }) => {
-          const record = row.original;
-          return (
-            <div className="space-y-0.5 tabular-nums">
-              <span className="block text-ink">
-                {record.kind === 'product'
-                  ? t('admin.promotions.productCount', {
-                      count: record.productIds.length,
-                    })
-                  : t('admin.promotions.productCount', {
-                      count: record.productIds.length,
-                    })}
-              </span>
-              {record.conflictCount > 0 && (
-                <span className="inline-flex items-center gap-1 text-caption font-medium text-lumex-warning-text">
-                  <AlertTriangle className="size-3.5" aria-hidden="true" />
-                  {t('admin.promotions.conflictBadge', {
-                    count: record.conflictCount,
-                  })}
                 </span>
               )}
             </div>
@@ -490,16 +479,16 @@ export function PromotionsPage() {
           return (
             <div className="space-y-0.5 text-caption tabular-nums text-ink-muted">
               {startsAt && (
-                <span className="block">
+                <span className="block whitespace-nowrap" title={formatShortDate(startsAt, lang)}>
                   {t('admin.promotions.fromDate', {
-                    date: formatShortDate(startsAt, lang),
+                    date: formatCompactDate(startsAt),
                   })}
                 </span>
               )}
               {endsAt && (
-                <span className="block">
+                <span className="block whitespace-nowrap" title={formatShortDate(endsAt, lang)}>
                   {t('admin.promotions.untilDate', {
-                    date: formatShortDate(endsAt, lang),
+                    date: formatCompactDate(endsAt),
                   })}
                 </span>
               )}
@@ -518,7 +507,9 @@ export function PromotionsPage() {
       },
       {
         id: 'actions',
-        header: t('admin.promotions.columns.actions'),
+        header: () => (
+          <span className="sr-only">{t('admin.promotions.columns.actions')}</span>
+        ),
         cell: ({ row }) => {
           const record = row.original;
           const pending =
@@ -527,11 +518,12 @@ export function PromotionsPage() {
             removeProductsMutation.isPending ||
             deleteRuleMutation.isPending;
           return (
-            <div className="flex flex-wrap items-center justify-end gap-1">
+            <div className="flex items-center justify-end gap-1">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
+                className="[@media(pointer:coarse)]:size-11"
                 title={t('admin.promotions.actions.edit')}
                 aria-label={t('admin.promotions.actions.edit')}
                 disabled={pending}
@@ -539,93 +531,86 @@ export function PromotionsPage() {
               >
                 <Pencil aria-hidden="true" />
               </Button>
-              {record.lifecycle === 'active' && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  title={t('admin.promotions.actions.pause')}
-                  aria-label={t('admin.promotions.actions.pause')}
-                  disabled={pending}
-                  onClick={() => void runAction(record, 'pause')}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="[@media(pointer:coarse)]:size-11"
+                    />
+                  }
                 >
-                  <Pause aria-hidden="true" />
-                </Button>
-              )}
-              {record.lifecycle === 'paused' && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  title={t('admin.promotions.actions.resume')}
-                  aria-label={t('admin.promotions.actions.resume')}
-                  disabled={pending}
-                  onClick={() => void runAction(record, 'resume')}
-                >
-                  <Play aria-hidden="true" />
-                </Button>
-              )}
-              {(record.lifecycle === 'active' ||
-                record.lifecycle === 'scheduled') && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  title={t('admin.promotions.actions.finish')}
-                  aria-label={t('admin.promotions.actions.finish')}
-                  disabled={pending}
-                  onClick={() => void runAction(record, 'finish')}
-                >
-                  <Square aria-hidden="true" />
-                </Button>
-              )}
-              {record.lifecycle === 'archived' ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  title={t('admin.promotions.actions.restore')}
-                  aria-label={t('admin.promotions.actions.restore')}
-                  disabled={pending}
-                  onClick={() => void runAction(record, 'restore')}
-                >
-                  <RotateCcw aria-hidden="true" />
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  title={t('admin.promotions.actions.archive')}
-                  aria-label={t('admin.promotions.actions.archive')}
-                  disabled={pending}
-                  onClick={() => void runAction(record, 'archive')}
-                >
-                  <Archive aria-hidden="true" />
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                title={t('admin.promotions.actions.duplicate')}
-                aria-label={t('admin.promotions.actions.duplicate')}
-                disabled={pending}
-                onClick={() => void duplicateAsDraft(record)}
-              >
-                <Copy aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                title={t('admin.promotions.actions.delete')}
-                aria-label={t('admin.promotions.actions.delete')}
-                disabled={pending}
-                onClick={() => setDeleteTarget(record)}
-              >
-                <Trash2 aria-hidden="true" />
-              </Button>
+                  <MoreHorizontal aria-hidden="true" />
+                  <span className="sr-only">
+                    {t('admin.promotions.moreActions')}
+                  </span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  {record.lifecycle === 'active' && (
+                    <DropdownMenuItem
+                      disabled={pending}
+                      onClick={() => void runAction(record, 'pause')}
+                    >
+                      <Pause className="mr-2 size-4" aria-hidden="true" />
+                      <span>{t('admin.promotions.actions.pause')}</span>
+                    </DropdownMenuItem>
+                  )}
+                  {record.lifecycle === 'paused' && (
+                    <DropdownMenuItem
+                      disabled={pending}
+                      onClick={() => void runAction(record, 'resume')}
+                    >
+                      <Play className="mr-2 size-4" aria-hidden="true" />
+                      <span>{t('admin.promotions.actions.resume')}</span>
+                    </DropdownMenuItem>
+                  )}
+                  {(record.lifecycle === 'active' ||
+                    record.lifecycle === 'scheduled') && (
+                    <DropdownMenuItem
+                      disabled={pending}
+                      onClick={() => void runAction(record, 'finish')}
+                    >
+                      <Square className="mr-2 size-4" aria-hidden="true" />
+                      <span>{t('admin.promotions.actions.finish')}</span>
+                    </DropdownMenuItem>
+                  )}
+                  {record.lifecycle === 'archived' ? (
+                    <DropdownMenuItem
+                      disabled={pending}
+                      onClick={() => void runAction(record, 'restore')}
+                    >
+                      <RotateCcw className="mr-2 size-4" aria-hidden="true" />
+                      <span>{t('admin.promotions.actions.restore')}</span>
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem
+                      disabled={pending}
+                      onClick={() => void runAction(record, 'archive')}
+                    >
+                      <Archive className="mr-2 size-4" aria-hidden="true" />
+                      <span>{t('admin.promotions.actions.archive')}</span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    disabled={pending}
+                    onClick={() => void duplicateAsDraft(record)}
+                  >
+                    <Copy className="mr-2 size-4" aria-hidden="true" />
+                    <span>{t('admin.promotions.actions.duplicate')}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={pending}
+                    className="text-status-danger focus:text-status-danger"
+                    onClick={() => setDeleteTarget(record)}
+                  >
+                    <Trash2 className="mr-2 size-4" aria-hidden="true" />
+                    <span>{t('admin.promotions.actions.delete')}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           );
         },
@@ -649,6 +634,53 @@ export function PromotionsPage() {
   const productFilterProduct = productFilter
     ? productById.get(productFilter)
     : undefined;
+
+  const activeFilterCount = [
+    qParam,
+    kindFilter !== 'all' ? kindFilter : '',
+    productFilter,
+  ].filter(Boolean).length;
+
+  const activeFilterChips: AdminFilterChip[] = [];
+  if (qParam) {
+    activeFilterChips.push({
+      key: 'q',
+      label: qParam,
+      onRemove: () => {
+        setSearchInput('');
+        setParam('q', null);
+      },
+    });
+  }
+  if (kindFilter !== 'all') {
+    activeFilterChips.push({
+      key: 'kind',
+      label: `${t('admin.promotions.kindFilter')}: ${t(`admin.promotions.kind.${kindFilter}`)}`,
+      onRemove: () => setParam('kind', 'all'),
+    });
+  }
+  if (productFilter) {
+    activeFilterChips.push({
+      key: 'product',
+      label: `${t('admin.promotions.kind.product')}: ${
+        productFilterProduct
+          ? getLocalized(productFilterProduct.name, lang)
+          : productFilter
+      }`,
+      onRemove: () => setParam('product', null),
+    });
+  }
+
+  const resetFilters = () => {
+    setSearchInput('');
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('q');
+      next.delete('kind');
+      next.delete('product');
+      return next;
+    });
+  };
 
   const isLoading =
     productsQuery.isLoading || rulesQuery.isLoading;
@@ -703,52 +735,44 @@ export function PromotionsPage() {
         </TabsList>
       </Tabs>
 
-      <div className="flex min-w-0 flex-col gap-3 rounded-card border border-border-subtle bg-surface p-4 shadow-1 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative min-w-0 w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
-            aria-hidden="true"
-          />
-          <Input
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder={t('admin.promotions.searchPlaceholder')}
-            aria-label={t('admin.promotions.searchPlaceholder')}
-            className="pl-9"
-          />
-        </div>
-        <select
-          value={kindFilter}
-          onChange={(event) => setParam('kind', event.target.value)}
-          aria-label={t('admin.promotions.kindFilter')}
-          className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:h-10 sm:w-auto sm:text-small"
-        >
-          <option value="all">{t('admin.promotions.kindFilterAll')}</option>
-          <option value="product">{t('admin.promotions.kind.product')}</option>
-          <option value="category">{t('admin.promotions.kind.category')}</option>
-          <option value="brand">{t('admin.promotions.kind.brand')}</option>
-        </select>
-        {productFilter && (
-          <StatusPill tone="info" className="gap-2">
-            <span className="truncate">
-              {productFilterProduct
-                ? getLocalized(productFilterProduct.name, lang)
-                : productFilter}
-            </span>
-            <button
-              type="button"
-              onClick={() => setParam('product', null)}
-              aria-label={t('admin.promotions.clearProductFilter')}
-              className="inline-flex size-5 items-center justify-center rounded-full hover:bg-surface"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-            </button>
-          </StatusPill>
-        )}
-        <span className="text-caption text-ink-muted sm:ml-auto">
-          {t('admin.promotions.resultCount', { count: filteredRecords.length })}
-        </span>
-      </div>
+      <AdminFilters
+        activeCount={activeFilterCount}
+        activeFilters={activeFilterChips}
+        onReset={resetFilters}
+        search={
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
+              aria-hidden="true"
+            />
+            <Input
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder={t('admin.promotions.searchPlaceholder')}
+              aria-label={t('admin.promotions.searchPlaceholder')}
+              className="h-11 pl-9 sm:h-10"
+            />
+          </div>
+        }
+        filters={
+          <select
+            value={kindFilter}
+            onChange={(event) => setParam('kind', event.target.value)}
+            aria-label={t('admin.promotions.kindFilter')}
+            className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:h-10 sm:w-auto sm:text-small"
+          >
+            <option value="all">{t('admin.promotions.kindFilterAll')}</option>
+            <option value="product">{t('admin.promotions.kind.product')}</option>
+            <option value="category">{t('admin.promotions.kind.category')}</option>
+            <option value="brand">{t('admin.promotions.kind.brand')}</option>
+          </select>
+        }
+        actions={
+          <p className="text-caption text-ink-muted" role="status">
+            {t('admin.promotions.resultCount', { count: filteredRecords.length })}
+          </p>
+        }
+      />
 
       {isError ? (
         <EmptyStateAdmin

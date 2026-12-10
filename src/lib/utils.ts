@@ -105,6 +105,18 @@ export function formatShortDate(isoDate: string, locale: Locale): string {
   return applyArmenianGenitive(format(date, 'd MMMM, yyyy', { locale: hy }));
 }
 
+/**
+ * Locale-neutral numeric date (dd.mm.yyyy) for dense table columns, where
+ * digits line up better than long localized month names.
+ */
+export function formatCompactDate(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}.${month}.${date.getFullYear()}`;
+}
+
 export function formatDateTime(isoDate: string, locale: Locale): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;

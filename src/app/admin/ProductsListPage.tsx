@@ -29,7 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminFilters } from '../../components/admin/AdminFilters';
+import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
 import { useAdminProductOperation } from '../../hooks/admin/useAdminProducts';
@@ -728,9 +728,9 @@ export function ProductsListPage() {
                 })();
               }}
               title={t('admin.products.fields.internalCode')}
-              className="group inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded-control px-2 py-1 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-emerald-800"
+              className="group inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 whitespace-nowrap rounded-control px-2 py-1 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-emerald-800"
             >
-              <span>{code}</span>
+              <span className="whitespace-nowrap">{code}</span>
               <Copy className="size-3 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" />
             </button>
           );
@@ -1136,6 +1136,62 @@ export function ProductsListPage() {
     archived ? 'archived' : '',
   ].filter(Boolean).length;
 
+  const activeFilterChips: AdminFilterChip[] = [];
+  if (qParam) {
+    activeFilterChips.push({
+      key: 'q',
+      label: qParam,
+      onRemove: () => {
+        setSearchInput('');
+        updateParam('q', '');
+      },
+    });
+  }
+  if (categoryId) {
+    const category = categoriesQuery.data?.find((item) => item.id === categoryId);
+    activeFilterChips.push({
+      key: 'categoryId',
+      label: `${t('admin.products.filters.category')}: ${category ? getLocalized(category.name, lang) : categoryId}`,
+      onRemove: () => updateParam('categoryId', ''),
+    });
+  }
+  if (brandId) {
+    const brand = brandsQuery.data?.find((item) => item.id === brandId);
+    activeFilterChips.push({
+      key: 'brandId',
+      label: `${t('admin.products.filters.brand')}: ${brand ? brand.name : brandId}`,
+      onRemove: () => updateParam('brandId', ''),
+    });
+  }
+  if (statusParam !== 'all') {
+    activeFilterChips.push({
+      key: 'status',
+      label: `${t('admin.products.filters.status')}: ${t(statusParam === 'active' ? 'admin.common.active' : 'admin.common.inactive')}`,
+      onRemove: () => updateParam('status', 'all'),
+    });
+  }
+  if (stockParam !== 'all') {
+    activeFilterChips.push({
+      key: 'stock',
+      label: t(stockParam === 'low' ? 'admin.products.filters.stockLow' : 'admin.products.filters.stockOut'),
+      onRemove: () => updateParam('stock', 'all'),
+    });
+  }
+  if (health) {
+    activeFilterChips.push({
+      key: 'health',
+      label: `${t('adminV7.health')}: ${t(`adminV7.${health}`)}`,
+      onRemove: () => updateParam('health', ''),
+    });
+  }
+  if (archived) {
+    activeFilterChips.push({
+      key: 'archived',
+      label: t('adminV7.archived'),
+      onRemove: () => updateParam('archived', 'false'),
+    });
+  }
+
   if (productsQuery.isError) {
     return <ErrorState onRetry={() => void productsQuery.refetch()} />;
   }
@@ -1154,6 +1210,14 @@ export function ProductsListPage() {
       }
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            nativeButton={false}
+            render={<Link to="/admin/products/new" />}
+          >
+            <Plus className="size-4" />
+            <span>{t('admin.products.add')}</span>
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -1228,15 +1292,6 @@ export function ProductsListPage() {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-
-          <Button
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/admin/products/new" />}
-          >
-            <Plus className="size-4" />
-            <span>{t('admin.products.add')}</span>
-          </Button>
         </div>
       }
     >
@@ -1249,6 +1304,7 @@ export function ProductsListPage() {
 
         <AdminFilters
           activeCount={activeFiltersCount}
+          activeFilters={activeFilterChips}
           onReset={resetFilters}
           search={
             <div className="relative">
@@ -1265,16 +1321,6 @@ export function ProductsListPage() {
           }
           filters={
             <>
-              <select value={health ?? ''} onChange={(e) => updateParam('health', e.target.value)} aria-label={t('adminV7.health')} className="h-11 rounded-control border border-border-subtle bg-surface px-3 text-small">
-                <option value="">{t('adminV7.health')}</option>
-                <option value="missingPhotos">{t('adminV7.missingPhotos')}</option>
-                <option value="missingPrices">{t('adminV7.missingPrices')}</option>
-                {canSeeCost && <option value="profitWarnings">{t('adminV7.profitWarnings')}</option>}
-              </select>
-              <select value={String(archived)} onChange={(e) => updateParam('archived', e.target.value)} aria-label={t('adminV7.archived')} className="h-11 rounded-control border border-border-subtle bg-surface px-3 text-small">
-                <option value="false">{t('adminV7.currentProducts')}</option>
-                <option value="true">{t('adminV7.archived')}</option>
-              </select>
               <select
                 value={categoryId}
                 onChange={(e) => updateParam('categoryId', e.target.value)}
@@ -1325,6 +1371,28 @@ export function ProductsListPage() {
                 <option value="all">{t('admin.products.filters.stockAll')}</option>
                 <option value="low">{t('admin.products.filters.stockLow')}</option>
                 <option value="out">{t('admin.products.filters.stockOut')}</option>
+              </select>
+
+              <select
+                value={health ?? ''}
+                onChange={(e) => updateParam('health', e.target.value)}
+                aria-label={t('adminV7.health')}
+                className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink sm:h-10 sm:w-auto sm:text-small"
+              >
+                <option value="">{t('adminV7.health')}</option>
+                <option value="missingPhotos">{t('adminV7.missingPhotos')}</option>
+                <option value="missingPrices">{t('adminV7.missingPrices')}</option>
+                {canSeeCost && <option value="profitWarnings">{t('adminV7.profitWarnings')}</option>}
+              </select>
+
+              <select
+                value={String(archived)}
+                onChange={(e) => updateParam('archived', e.target.value)}
+                aria-label={t('adminV7.archived')}
+                className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink sm:h-10 sm:w-auto sm:text-small"
+              >
+                <option value="false">{t('adminV7.currentProducts')}</option>
+                <option value="true">{t('adminV7.archived')}</option>
               </select>
             </>
           }

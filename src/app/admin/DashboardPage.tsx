@@ -233,10 +233,6 @@ export function DashboardPage() {
         </div>
       )}
 
-      <section aria-label={t('adminV7.quickActions')} className="flex flex-wrap gap-2">
-        {quickActionCards.map((action) => <Button key={action.to} variant="secondary" nativeButton={false} render={<Link to={action.to} />}><action.icon className="size-4" /><span>{action.title}</span></Button>)}
-      </section>
-
       <Card data-testid="admin-needs-attention">
         <CardHeader><CardTitle>{t('adminV7.tasks')}</CardTitle><p className="text-caption text-ink-muted">{t('adminV7.tasksHint')}</p></CardHeader>
         <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -247,6 +243,59 @@ export function DashboardPage() {
           {canSeeCost && <ProductHealthTask health="profitWarnings" />}
         </CardContent>
       </Card>
+
+      {stats && stats.products.lowStock > 0 && (
+        <div className="flex flex-col gap-3 rounded-card border border-status-warning/25 bg-status-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-control bg-status-warning/15 text-lumex-warning-text">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-small font-semibold text-ink">
+                {t('admin.dashboard.lowStockTitleDynamic', {
+                  threshold: defaultThreshold,
+                })}
+              </p>
+              <p className="text-caption text-ink-muted">
+                {t('admin.dashboard.lowStockDescDynamic', {
+                  count: stats.products.lowStock,
+                  threshold: defaultThreshold,
+                })}
+              </p>
+              {lowStockQuery.data && lowStockQuery.data.items.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {lowStockQuery.data.items.map((p) => (
+                    <Link
+                      key={p.id}
+                      to={`/admin/products/${p.id}/edit`}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption text-ink transition-colors hover:border-emerald-600 [@media(pointer:coarse)]:min-h-11"
+                    >
+                      <span className="max-w-[160px] truncate">
+                        {getLocalized(p.name, lang)}
+                      </span>
+                      <span className="font-mono font-semibold text-lumex-error-text tabular-nums">
+                        ({p.stock})
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <Link
+            to="/admin/inventory?low=1"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-emerald-800 shadow-1 transition-colors hover:border-emerald-600 hover:bg-emerald-50 sm:min-h-9"
+          >
+            <span>{t('admin.dashboard.lowStockViewAll')}</span>
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
+
+      <section aria-label={t('adminV7.quickActions')} className="flex flex-wrap gap-2">
+        {quickActionCards.map((action) => <Button key={action.to} variant="secondary" nativeButton={false} render={<Link to={action.to} />}><action.icon className="size-4" /><span>{action.title}</span></Button>)}
+      </section>
 
       {(atRiskOrdersCount > 0 || totalOutboxQueued > 0) && (
         <div
@@ -335,8 +384,8 @@ export function DashboardPage() {
         )
       )}
 
-      <details className="space-y-5 rounded-card border border-border-subtle bg-surface p-4">
-        <summary className="min-h-11 cursor-pointer content-center font-semibold">{t('adminV7.reports')}</summary>
+      <section aria-label={t('adminV7.reports')} className="space-y-5 lg:space-y-6">
+      <h2 className="font-heading text-h4 font-bold text-ink">{t('adminV7.reports')}</h2>
       {stats && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
@@ -357,55 +406,6 @@ export function DashboardPage() {
               {stats.conversionProxy.fulfillmentRate}%
             </span>
           </div>
-        </div>
-      )}
-
-      {stats && stats.products.lowStock > 0 && (
-        <div className="flex flex-col gap-3 rounded-card border border-status-warning/25 bg-status-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-control bg-status-warning/15 text-lumex-warning-text">
-              <AlertTriangle className="size-4" aria-hidden="true" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-small font-semibold text-ink">
-                {t('admin.dashboard.lowStockTitleDynamic', {
-                  threshold: defaultThreshold,
-                })}
-              </p>
-              <p className="text-caption text-ink-muted">
-                {t('admin.dashboard.lowStockDescDynamic', {
-                  count: stats.products.lowStock,
-                  threshold: defaultThreshold,
-                })}
-              </p>
-              {lowStockQuery.data && lowStockQuery.data.items.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {lowStockQuery.data.items.map((p) => (
-                    <Link
-                      key={p.id}
-                      to={`/admin/products/${p.id}/edit`}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption text-ink transition-colors hover:border-emerald-600 [@media(pointer:coarse)]:min-h-11"
-                    >
-                      <span className="max-w-[160px] truncate">
-                        {getLocalized(p.name, lang)}
-                      </span>
-                      <span className="font-mono font-semibold text-lumex-error-text tabular-nums">
-                        ({p.stock})
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <Link
-            to="/admin/inventory?low=1"
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-emerald-800 shadow-1 transition-colors hover:border-emerald-600 hover:bg-emerald-50 sm:min-h-9"
-          >
-            <span>{t('admin.dashboard.lowStockViewAll')}</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
         </div>
       )}
 
@@ -731,7 +731,7 @@ export function DashboardPage() {
         <p>{t('admin.dashboard.stats.products')}: {formatNumber(stats.products.total)} · {t('admin.dashboard.stats.inactiveCount', { count: stats.products.inactive })}</p>
         <p>{t('admin.dashboard.stats.users')}: {formatNumber(stats.users.total)} · {t('adminV7.newUsersPeriod', { count: stats.users.newThisMonth })}</p>
       </div>}
-      </details>
+      </section>
     </AdminPage>
   );
 }

@@ -47,26 +47,36 @@ type AdminSidebarProps = {
   onMobileOpenChange: (open: boolean) => void;
 };
 
+type NavItem = {
+  to: string;
+  labelKey: string;
+  icon: LucideIcon;
+  end: boolean;
+  adminOnly?: boolean;
+  /** Capability that gates the item (see lib/permissions). */
+  capability?: Capability;
+  badgeKey?: 'moderation' | 'chats' | 'outbox';
+  /** Secondary deep links, rendered indented under the item. */
+  children?: { to: string; labelKey: string }[];
+};
+
 type NavGroup = {
   id: string;
   labelKey: string;
   adminOnly?: boolean;
-  items: {
-    to: string;
-    labelKey: string;
-    icon: LucideIcon;
-    end: boolean;
-    adminOnly?: boolean;
-    /** Capability that gates the item (see lib/permissions). */
-    capability?: Capability;
-    badgeKey?: 'moderation' | 'chats' | 'outbox';
-  }[];
+  items: NavItem[];
 };
+
+/** Deep links into the orders list, kept in the sidebar as a compact sub-list. */
+const ORDER_STATUS_VIEWS = (['new', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as const).map((status) => ({
+  to: `/admin/orders?status=${status}`,
+  labelKey: `order.status.${status}`,
+}));
 
 const NAV_GROUPS: NavGroup[] = [
   {
     id: 'dashboard',
-    labelKey: 'adminV7.overview',
+    labelKey: 'admin.sidebar.groups.dashboard',
     items: [
       {
         to: '/admin',
@@ -78,22 +88,22 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'orders',
-    labelKey: 'admin.sidebar.orders',
+    labelKey: 'admin.sidebar.groups.orders',
     items: [
-      { to: '/admin/orders', labelKey: 'admin.common.all', icon: ShoppingBag, end: false, capability: 'orders' },
-      { to: '/admin/returns', labelKey: 'retail.returns', icon: RotateCcw, end: false, capability: 'returns' },
-      ...(['new', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'] as const).map((status) => ({
-        to: `/admin/orders?status=${status}`,
-        labelKey: `order.status.${status}`,
+      {
+        to: '/admin/orders',
+        labelKey: 'admin.common.all',
         icon: ShoppingBag,
-        end: true,
-        capability: 'orders' as const,
-      })),
+        end: false,
+        capability: 'orders',
+        children: ORDER_STATUS_VIEWS,
+      },
+      { to: '/admin/returns', labelKey: 'retail.returns', icon: RotateCcw, end: false, capability: 'returns' },
     ],
   },
   {
     id: 'catalog',
-    labelKey: 'admin.sidebar.products',
+    labelKey: 'admin.sidebar.groups.catalog',
     items: [
       {
         to: '/admin/products',
@@ -113,6 +123,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Award,
         end: false,
       },
+    ],
+  },
+  {
+    id: 'supply',
+    labelKey: 'admin.sidebar.groups.supply',
+    items: [
       {
         to: '/admin/inventory',
         labelKey: 'adminExtra.navInventory',
@@ -153,7 +169,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'marketing',
-    labelKey: 'adminV7.marketing',
+    labelKey: 'admin.sidebar.groups.marketing',
     items: [
       {
         to: '/admin/promotions',
@@ -207,7 +223,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'system',
-    labelKey: 'admin.sidebar.settings',
+    labelKey: 'admin.sidebar.groups.system',
     adminOnly: true,
     items: [
       {
@@ -268,6 +284,12 @@ export function AdminSidebar({
     } catch { return null; }
   });
   const [closedGroups, setClosedGroups] = useState<Record<string, boolean>>({});
+  const [closedViews, setClosedViews] = useState<Record<string, boolean>>({});
+
+  // Re-open a nested view list whenever navigation lands on one of its links.
+  useEffect(() => {
+    setClosedViews({});
+  }, [location.pathname, location.search]);
 
   const toggleSidebar = () => {
     const next = !collapsed;
@@ -307,7 +329,7 @@ export function AdminSidebar({
     (group) => !group.adminOnly || role === 'admin',
   );
 
-  const isItemActive = (to: string, end: boolean) => {
+  const isItemActive = (to: string, end: boolean, looseOrders = false) => {
     const [pathname, query] = to.split('?');
     if (pathname === '/admin/content') {
       return location.pathname === pathname || (
@@ -320,7 +342,7 @@ export function AdminSidebar({
     if (!matchesPath) return false;
     const current = new URLSearchParams(location.search);
     if (query) return [...new URLSearchParams(query)].every(([key, value]) => current.get(key) === value);
-    if (pathname === '/admin/orders' && location.pathname === pathname) return !current.has('status');
+    if (pathname === '/admin/orders' && location.pathname === pathname && !looseOrders) return !current.has('status');
     return true;
   };
 
@@ -396,7 +418,13 @@ export function AdminSidebar({
               return true;
             });
             if (items.length === 0) return null;
-            const groupOpen = isCompact || !closedGroups[group.id] || items.some((item) => isItemActive(item.to, item.end));
+            const groupActive = items.some(
+              (item) =>
+                isItemActive(item.to, item.end) ||
+                (item.children ?? []).some((child) => isItemActive(child.to, true)),
+            );
+            const groupOpen = isCompact || !closedGroups[group.id] || groupActive;
+            const showGroupLabel = !isCompact && items.length > 1;
             const groupId = `admin-nav-${isMobile ? 'mobile' : 'desktop'}-${group.id}`;
 
             return (
@@ -406,7 +434,7 @@ export function AdminSidebar({
                   groupIdx > 0 && 'mt-3 border-t border-border-subtle pt-3'
                 )}
               >
-                {!isCompact && (
+                {showGroupLabel && (
                   <button
                     type="button"
                     aria-expanded={groupOpen}
@@ -421,68 +449,126 @@ export function AdminSidebar({
                 <div id={groupId} hidden={!groupOpen} className="space-y-1">
                   {items.map((item) => {
                     const Icon = item.icon;
-                    const active = isItemActive(item.to, item.end);
+                    const active = isItemActive(item.to, item.end, isCompact);
                     const label = t(item.labelKey);
+                    const children = item.children ?? [];
+                    const childActive = children.some((child) => isItemActive(child.to, true));
+                    const viewsOpen = closedViews[item.to] ?? childActive;
+                    const viewsId = `admin-nav-views-${isMobile ? 'mobile' : 'desktop'}-${group.id}-${item.to.replace(/\W+/g, '-')}`;
 
                     return (
-                      <Link
-                        key={item.to}
-                        to={item.to}
-                        title={label}
-                        aria-label={isCompact ? label : undefined}
-                        aria-current={active ? 'page' : false}
-                        onClick={() => {
-                          if (isMobile) onMobileOpenChange(false);
-                        }}
-                        className={cn(
-                          'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
-                          isMobile && 'min-h-11 py-3',
-                          isCompact ? 'justify-center px-2' : 'gap-3 px-3',
-                          active
-                            ? 'text-emerald-800 font-semibold'
-                            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
-                        )}
-                      >
-                        {active && !isMobile && (
-                          <motion.span
-                            layoutId="admin-sidebar-active"
-                            transition={
-                              prefersReduced
-                                ? { duration: 0 }
-                                : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
-                            }
-                            className="absolute inset-0 rounded-control border-l-2 border-brand-800 bg-surface-sage"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {active && isMobile && (
-                          <span
-                            className="absolute inset-0 rounded-control border-l-2 border-brand-800 bg-surface-sage"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <Icon
+                      <div key={item.to}>
+                        <Link
+                          to={item.to}
+                          title={label}
+                          aria-label={isCompact ? label : undefined}
+                          aria-current={active ? 'page' : false}
+                          onClick={() => {
+                            if (isMobile) onMobileOpenChange(false);
+                          }}
                           className={cn(
-                            'relative z-10 size-5 shrink-0',
-                            active ? 'text-emerald-700' : 'text-ink-muted',
+                            'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            isMobile && 'min-h-11 py-3',
+                            isCompact ? 'justify-center px-2' : 'gap-3 px-3',
+                            active
+                              ? 'text-emerald-800 font-semibold'
+                              : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                           )}
-                          aria-hidden="true"
-                        />
-                        {!isCompact && (
-                          <span className="relative z-10 min-w-0 flex-1 break-words">{label}</span>
-                        )}
-                        {!isCompact && getBadgeCount(item.badgeKey) > 0 && (
-                          <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold leading-none text-white tabular-nums">
-                            {getBadgeCount(item.badgeKey)}
-                          </span>
-                        )}
-                        {isCompact && getBadgeCount(item.badgeKey) > 0 && (
-                          <span
-                            className="absolute top-2 right-2 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
+                        >
+                          {active && !isMobile && (
+                            <motion.span
+                              layoutId="admin-sidebar-active"
+                              transition={
+                                prefersReduced
+                                  ? { duration: 0 }
+                                  : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
+                              }
+                              className="absolute inset-0 rounded-control border-l-2 border-brand-800 bg-surface-sage"
+                              aria-hidden="true"
+                            />
+                          )}
+                          {active && isMobile && (
+                            <span
+                              className="absolute inset-0 rounded-control border-l-2 border-brand-800 bg-surface-sage"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <Icon
+                            className={cn(
+                              'relative z-10 size-5 shrink-0',
+                              active ? 'text-emerald-700' : 'text-ink-muted',
+                            )}
                             aria-hidden="true"
                           />
+                          {!isCompact && (
+                            <span className="relative z-10 min-w-0 flex-1 break-words">{label}</span>
+                          )}
+                          {!isCompact && getBadgeCount(item.badgeKey) > 0 && (
+                            <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold leading-none text-white tabular-nums">
+                              {getBadgeCount(item.badgeKey)}
+                            </span>
+                          )}
+                          {isCompact && getBadgeCount(item.badgeKey) > 0 && (
+                            <span
+                              className="absolute top-2 right-2 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </Link>
+                        {children.length > 0 && !isCompact && (
+                          <>
+                            <button
+                              type="button"
+                              aria-expanded={viewsOpen}
+                              aria-controls={viewsId}
+                              onClick={() =>
+                                setClosedViews((current) => ({
+                                  ...current,
+                                  [item.to]: !(current[item.to] ?? childActive),
+                                }))
+                              }
+                              className="mt-0.5 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:min-h-11"
+                            >
+                              <span>{t('admin.sidebar.byStatus')}</span>
+                              <ChevronDown
+                                className={cn(
+                                  'size-3.5 shrink-0 transition-transform duration-(--motion-button) motion-reduce:transition-none',
+                                  !viewsOpen && '-rotate-90',
+                                )}
+                                aria-hidden="true"
+                              />
+                            </button>
+                            <div
+                              id={viewsId}
+                              hidden={!viewsOpen}
+                              className="mt-1 mb-1 ml-5 space-y-0.5 border-l border-border-subtle pl-2"
+                            >
+                              {children.map((child) => {
+                                const childIsActive = isItemActive(child.to, true);
+
+                                return (
+                                  <Link
+                                    key={child.to}
+                                    to={child.to}
+                                    aria-current={childIsActive ? 'page' : false}
+                                    onClick={() => {
+                                      if (isMobile) onMobileOpenChange(false);
+                                    }}
+                                    className={cn(
+                                      'flex min-h-9 items-center rounded-small px-2 py-1 text-caption transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                                      childIsActive
+                                        ? 'bg-surface-sage font-semibold text-emerald-800'
+                                        : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                                    )}
+                                  >
+                                    {t(child.labelKey)}
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          </>
                         )}
-                      </Link>
+                      </div>
                     );
                   })}
                 </div>

@@ -6,10 +6,18 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../ui/sheet';
 
+export type AdminFilterChip = {
+  key: string;
+  label: string;
+  onRemove: () => void;
+};
+
 type AdminFiltersProps = {
   search?: ReactNode;
   filters?: ReactNode;
   actions?: ReactNode;
+  /** Active filters shown as individually removable chips under the toolbar. */
+  activeFilters?: AdminFilterChip[];
   activeCount?: number;
   onReset?: () => void;
   className?: string;
@@ -19,6 +27,7 @@ export function AdminFilters({
   search,
   filters,
   actions,
+  activeFilters = [],
   activeCount = 0,
   onReset,
   className,
@@ -86,6 +95,31 @@ export function AdminFilters({
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       </div>
+
+      {activeFilters.length > 0 && (
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
+          <span className="text-micro font-semibold uppercase tracking-wide text-ink-muted">
+            {t('admin.perfection.activeFilters')}
+          </span>
+          {activeFilters.map((filter) => (
+            <button
+              key={filter.key}
+              type="button"
+              onClick={filter.onRemove}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-muted px-2.5 py-1 text-caption font-medium text-ink transition-colors hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
+            >
+              <span className="sr-only">{t('admin.perfection.removeFilter')} </span>
+              <span className="max-w-[26ch] truncate">{filter.label}</span>
+              <X className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+            </button>
+          ))}
+          {onReset && activeFilters.length > 1 && (
+            <Button type="button" variant="ghost" size="sm" onClick={onReset}>
+              {t('admin.perfection.resetFilters')}
+            </Button>
+          )}
+        </div>
+      )}
 
       {filters && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

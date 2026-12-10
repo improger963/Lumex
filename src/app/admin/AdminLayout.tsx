@@ -217,11 +217,11 @@ export function AdminLayout() {
               <Menu className="size-5" />
             </Button>
             <div className="min-w-0">
-              <p className="truncate font-heading text-body font-bold text-ink sm:text-h4">
-                {getPageTitle(location.pathname)}
-              </p>
+              <AdminBreadcrumb items={breadcrumbs} className="hidden sm:block" />
               {breadcrumbs.length > 0 && (
-                <AdminBreadcrumb items={breadcrumbs} className="hidden sm:block" />
+                <p className="truncate text-caption font-medium text-ink-muted sm:hidden">
+                  {breadcrumbs[breadcrumbs.length - 1].label}
+                </p>
               )}
             </div>
           </div>

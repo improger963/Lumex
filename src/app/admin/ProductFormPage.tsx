@@ -169,7 +169,6 @@ export function ProductFormPage() {
   const [slugManual, setSlugManual] = useState(isEdit);
   const [seoOpen, setSeoOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [discountOpen, setDiscountOpen] = useState(focusDiscount);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [forceReload, setForceReload] = useState(false);
   const submitLock = useRef(false);
@@ -398,6 +397,13 @@ export function ProductFormPage() {
   const summaryActive = pricingSummary?.status === 'active';
   const summaryDiscountPercent =
     summaryActive && pricingSummary ? Math.round(pricingSummary.discountPercent) : 0;
+  const summaryPromotionLabel =
+    summaryActive &&
+    pricingSummary &&
+    pricingSummary.source !== 'product' &&
+    pricingSummary.source !== 'none'
+      ? t(`admin.promotions.kind.${pricingSummary.source}`)
+      : null;
   const summaryBaseChanged = Boolean(
     pricingSummary &&
       hasValidOriginalPrice &&
@@ -643,7 +649,7 @@ export function ProductFormPage() {
   const onSubmit = async (values: ProductFormValues) => {
     await executeSubmit(values, false);
   };
-  const revealErrors = () => { setAdvancedOpen(true); setSeoOpen(true); setDiscountOpen(true); setDeliveryOpen(true); toast.error(t('adminV7.requiredHint')); };
+  const revealErrors = () => { setAdvancedOpen(true); setSeoOpen(true); setDeliveryOpen(true); toast.error(t('adminV7.requiredHint')); };
   const saveWithIntent = (intent: SaveIntent) => {
     if (!saving) void handleSubmit((values) => executeSubmit(values, false, intent), revealErrors)();
   };
@@ -793,14 +799,20 @@ export function ProductFormPage() {
           <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.imagesTitle')}
           </a>
-          <a href="#sec-specs" onClick={() => setAdvancedOpen(true)} className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+            {t('admin.products.form.identityTitle')}
+          </a>
+          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('admin.products.form.specsTitle')}
           </a>
-          <a href="#sec-variants" onClick={() => setAdvancedOpen(true)} className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
             {t('adminExtra.variantsTitle')}
           </a>
           <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
-            {t('admin.products.form.pricingInventory')}
+            {t('admin.products.form.pricingTitle')}
+          </a>
+          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+            {t('admin.products.form.stockTitle')}
           </a>
         </nav>
 
@@ -924,18 +936,45 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-            <details open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)} className="space-y-4 rounded-card border border-border-subtle p-4">
-              <summary className="min-h-11 cursor-pointer font-semibold">{t('adminV7.advanced')}</summary>
-              <FieldWrapper htmlFor="product-brand" label={t('admin.products.form.brand')} error={errors.brandId?.message ? t(errors.brandId.message) : undefined} required>
-                <select id="product-brand" {...register('brandId')} className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink">
-                  <option value="">{t('admin.products.filters.brand')}</option>
-                  {(brandsQuery.data ?? []).map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
-                </select>
-              </FieldWrapper>
-              <FieldWrapper htmlFor="product-sku" label={t('admin.products.form.sku')} error={errors.sku?.message ? t(errors.sku.message) : undefined} required>
-                <Input id="product-sku" {...register('sku')} className="font-mono" />
-                <Button type="button" variant="ghost" size="sm" onClick={() => void suggestSku()}>{t('adminV7.suggestSku')}</Button>
-              </FieldWrapper>
+            <Card id="sec-identity" className="min-w-0 scroll-mt-24">
+              <CardHeader className="border-b border-border-subtle pb-4">
+                <CardTitle>{t('admin.products.form.identityTitle')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-5">
+                <FieldWrapper htmlFor="product-brand" label={t('admin.products.form.brand')} error={errors.brandId?.message ? t(errors.brandId.message) : undefined} required>
+                  <select id="product-brand" {...register('brandId')} className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink">
+                    <option value="">{t('admin.products.filters.brand')}</option>
+                    {(brandsQuery.data ?? []).map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+                  </select>
+                </FieldWrapper>
+                <FieldWrapper htmlFor="product-sku" label={t('admin.products.form.sku')} error={errors.sku?.message ? t(errors.sku.message) : undefined} required>
+                  <div className="flex gap-2">
+                    <Input id="product-sku" {...register('sku')} className="min-w-0 flex-1 font-mono" />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="h-11 shrink-0"
+                      onClick={() => void suggestSku()}
+                      aria-label={t('adminV7.suggestSku')}
+                      title={t('adminV7.suggestSku')}
+                    >
+                      <Wand2 className="size-3.5 text-emerald-700" aria-hidden="true" />
+                      <span className="hidden sm:inline">{t('adminV7.suggestSku')}</span>
+                    </Button>
+                  </div>
+                </FieldWrapper>
+                <FieldWrapper
+                  htmlFor="product-barcode"
+                  label={t('adminV7.barcode')}
+                  hint={t('adminV7.barcodeHint')}
+                  error={errors.barcode?.message ? t('adminV7.invalidValue') : undefined}
+                >
+                  <Input id="product-barcode" maxLength={64} {...register('barcode')} className="font-mono" />
+                </FieldWrapper>
+              </CardContent>
+            </Card>
+
             <Card id="sec-specs" className="min-w-0 scroll-mt-24">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -953,9 +992,6 @@ export function ProductFormPage() {
               </CardContent>
             </Card>
 
-              <FieldWrapper htmlFor="product-barcode" label={t('adminV7.barcode')} error={errors.barcode?.message ? t('adminV7.invalidValue') : undefined}>
-                <Input id="product-barcode" maxLength={64} {...register('barcode')} />
-              </FieldWrapper>
             <Card id="sec-variants" className="min-w-0 scroll-mt-24">
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
                 <CardTitle>
@@ -1090,14 +1126,13 @@ export function ProductFormPage() {
                 </CardContent>
               )}
             </Card>
-            </details>
           </div>
 
           <div className="min-w-0 space-y-5">
             <Card id="sec-pricing" className="min-w-0 scroll-mt-24">
               <CardHeader className="border-b border-border-subtle pb-4">
                 <CardTitle>
-                  {t('admin.products.form.pricingInventory')}
+                  {t('admin.products.form.pricingTitle')}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
@@ -1449,169 +1484,103 @@ export function ProductFormPage() {
                     </div>
                   )}
 
-                  <details open={discountOpen} onToggle={(event) => setDiscountOpen(event.currentTarget.open)} className="space-y-3">
-                    <summary className="min-h-11 cursor-pointer font-semibold">{t('admin.promotions.title')}</summary>
-                    <div
-                      ref={discountSectionRef}
-                      id="discount-section"
-                      className="space-y-3 border-t border-border-subtle pt-4"
-                    >
-                      <div className="space-y-3 rounded-control border border-border-subtle bg-surface p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="space-y-1">
-                            <p className="text-caption font-semibold text-ink">
-                              {t('admin.promotions.productSection.title')}
-                            </p>
-                            <p className="text-caption text-ink-muted">
-                              {t('admin.promotions.productSection.description')}
-                            </p>
-                          </div>
-                          {summaryDiscountPercent > 0 && (
-                            <Badge variant="default" className="gap-1 font-sans tabular-nums">
-                              <Sparkles className="size-3" aria-hidden="true" />
-                              <span>-{summaryDiscountPercent}%</span>
-                            </Badge>
-                          )}
-                        </div>
-
-                        <dl className="grid grid-cols-1 gap-2 text-caption sm:grid-cols-3">
-                          <div className="rounded-control bg-surface-muted/60 px-3 py-2">
-                            <dt className="text-ink-muted">
-                              {t('admin.promotions.productSection.regularPrice')}
-                            </dt>
-                            <dd className="mt-0.5 font-sans font-semibold text-ink tabular-nums">
-                              {hasValidOriginalPrice ? formatAmd(watchedOriginalPrice) : '—'}
-                            </dd>
-                          </div>
-                          <div className="rounded-control bg-surface-muted/60 px-3 py-2">
-                            <dt className="text-ink-muted">
-                              {t('admin.promotions.productSection.discount')}
-                            </dt>
-                            <dd className="mt-0.5 font-sans font-semibold text-ink tabular-nums">
-                              {summaryDiscountPercent > 0
-                                ? `-${summaryDiscountPercent}%`
-                                : t('admin.promotions.productSection.none')}
-                            </dd>
-                          </div>
-                          <div className="rounded-control bg-surface-muted/60 px-3 py-2">
-                            <dt className="text-ink-muted">
-                              {t('admin.promotions.productSection.finalPrice')}
-                            </dt>
-                            <dd className="mt-0.5 font-sans font-semibold text-ink tabular-nums">
-                              {summaryFinalPrice > 0 ? formatAmd(summaryFinalPrice) : '—'}
-                            </dd>
-                          </div>
-                        </dl>
-
-                        {summaryActive &&
-                          pricingSummary &&
-                          pricingSummary.source !== 'product' &&
-                          pricingSummary.source !== 'none' && (
-                            <p
-                              role="status"
-                              className="rounded-control border border-status-info/25 bg-status-info-soft px-3 py-2 text-caption text-lumex-info-text"
-                            >
-                              {t('admin.promotions.productSection.ruleNote', {
-                                source: t(`admin.promotions.kind.${pricingSummary.source}`),
-                                percent: summaryDiscountPercent,
-                              })}
-                            </p>
-                          )}
-
-                        <p className="text-caption text-ink-muted">
-                          {t('admin.promotions.productSection.managedNote')}
-                        </p>
-
-                        {isEdit && id ? (
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              nativeButton={false}
-                              render={
-                                <Link to={`/admin/promotions?product=${encodeURIComponent(id)}`} />
-                              }
-                            >
-                              <ExternalLink aria-hidden="true" />
-                              {t('admin.promotions.productSection.openCenter')}
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              nativeButton={false}
-                              render={
-                                <Link
-                                  to={`/admin/promotions?product=${encodeURIComponent(id)}&new=1`}
-                                />
-                              }
-                            >
-                              <Plus aria-hidden="true" />
-                              {t('admin.promotions.productSection.create')}
-                            </Button>
-                          </div>
-                        ) : (
-                          <p className="text-caption text-ink-muted">
-                            {t('admin.promotions.productSection.createHint')}
+                  <div
+                    ref={discountSectionRef}
+                    id="discount-section"
+                    className="space-y-3 border-t border-border-subtle pt-4"
+                  >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <p className="text-small font-semibold text-ink">
+                            {t('admin.promotions.productSection.title')}
                           </p>
+                          <p className="text-caption text-ink-muted">
+                            {t('admin.promotions.productSection.description')}
+                          </p>
+                        </div>
+                        {summaryDiscountPercent > 0 && (
+                          <Badge variant="default" className="gap-1 font-sans tabular-nums">
+                            <Sparkles className="size-3" aria-hidden="true" />
+                            <span>-{summaryDiscountPercent}%</span>
+                          </Badge>
                         )}
                       </div>
-                    </div>
-                  </details>
 
-                  <div className="space-y-2 rounded-control border border-border-subtle bg-surface p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-caption font-medium text-ink-muted">
-                        {t('admin.products.fields.finalPrice')}
-                      </p>
-                      {summaryDiscountPercent > 0 && (
-                        <Badge
-                          variant="default"
-                          data-testid="computed-discount-badge"
-                          className="gap-1 font-sans tabular-nums"
-                        >
-                          <Sparkles className="size-3" aria-hidden="true" />
-                          <span>-{summaryDiscountPercent}%</span>
-                        </Badge>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <p
-                        data-testid="computed-selling-price"
-                        className="font-sans text-price-lg font-bold text-ink tabular-nums"
-                      >
-                        {summaryFinalPrice > 0 ? formatAmd(summaryFinalPrice) : '—'}
-                      </p>
-                      {summaryDiscountPercent > 0 && hasValidOriginalPrice && (
-                        <span className="font-sans text-small text-ink-muted line-through tabular-nums">
-                          {formatAmd(watchedOriginalPrice)}
-                        </span>
-                      )}
-                    </div>
-
-                    {canSeeCost && (
-                      <>
-                      <p className="text-caption text-ink-muted">
-                        <span>{t('admin.products.pricing.profit')}: </span>
-                        {liveFinalPrice > 0 && hasValidCost ? (
-                          <span
-                            data-testid="computed-profit"
-                            className={cn(
-                              'font-sans font-semibold tabular-nums',
-                              liveMargin.margin >= 0
-                                ? 'text-lumex-success-text'
-                                : 'text-status-danger',
+                      <dl className="overflow-hidden rounded-control border border-border-subtle bg-surface">
+                        <div className="flex items-baseline justify-between gap-3 border-b border-border-subtle px-3 py-2">
+                          <dt className="min-w-0 text-caption text-ink-muted">
+                            {t('admin.promotions.productSection.regularPrice')}
+                          </dt>
+                          <dd className="shrink-0 font-sans text-small font-semibold text-ink tabular-nums">
+                            {hasValidOriginalPrice ? formatAmd(watchedOriginalPrice) : '—'}
+                          </dd>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-3 border-b border-border-subtle px-3 py-2">
+                          <dt className="min-w-0 text-caption text-ink-muted">
+                            {t('admin.promotions.productSection.activePromotion')}
+                          </dt>
+                          <dd className="shrink-0 text-right font-sans text-small font-semibold text-ink tabular-nums">
+                            {summaryDiscountPercent > 0
+                              ? `${summaryPromotionLabel ? `${summaryPromotionLabel} · ` : ''}-${summaryDiscountPercent}%`
+                              : t('admin.promotions.productSection.none')}
+                          </dd>
+                        </div>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border-subtle bg-emerald-50 px-3 py-2">
+                          <dt className="flex min-w-0 items-center gap-2 text-caption font-semibold text-emerald-800">
+                            <span>{t('admin.promotions.productSection.finalPrice')}</span>
+                            {summaryDiscountPercent > 0 && (
+                              <Badge
+                                variant="default"
+                                data-testid="computed-discount-badge"
+                                className="gap-1 font-sans tabular-nums"
+                              >
+                                <Sparkles className="size-3" aria-hidden="true" />
+                                <span>-{summaryDiscountPercent}%</span>
+                              </Badge>
                             )}
-                          >
-                            {liveMargin.margin >= 0 ? '+' : ''}
-                            {formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
-                          </span>
-                        ) : (
-                          <span className="font-sans">—</span>
+                          </dt>
+                          <dd className="flex shrink-0 flex-wrap items-baseline justify-end gap-2">
+                            <span
+                              data-testid="computed-selling-price"
+                              className="font-sans text-price font-bold text-emerald-800 tabular-nums"
+                            >
+                              {summaryFinalPrice > 0 ? formatAmd(summaryFinalPrice) : '—'}
+                            </span>
+                            {summaryDiscountPercent > 0 && hasValidOriginalPrice && (
+                              <span className="font-sans text-caption text-ink-muted line-through tabular-nums">
+                                {formatAmd(watchedOriginalPrice)}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        {canSeeCost && (
+                          <div className="flex items-baseline justify-between gap-3 px-3 py-2">
+                            <dt className="min-w-0 text-caption text-ink-muted">
+                              {t('admin.products.pricing.profit')}
+                            </dt>
+                            <dd className="shrink-0">
+                              {liveFinalPrice > 0 && hasValidCost ? (
+                                <span
+                                  data-testid="computed-profit"
+                                  className={cn(
+                                    'font-sans text-small font-semibold tabular-nums',
+                                    liveMargin.margin >= 0
+                                      ? 'text-lumex-success-text'
+                                      : 'text-status-danger',
+                                  )}
+                                >
+                                  {liveMargin.margin >= 0 ? '+' : ''}
+                                  {formatAmd(liveMargin.margin)} ({liveMargin.marginPercent}%)
+                                </span>
+                              ) : (
+                                <span className="font-sans text-small text-ink-muted">—</span>
+                              )}
+                            </dd>
+                          </div>
                         )}
-                      </p>
-                      {priceWarning && priceWarning.level !== 'ok' && (
+                      </dl>
+
+                      {canSeeCost && priceWarning && priceWarning.level !== 'ok' && (
                         <p
                           role="status"
                           className={cn(
@@ -1634,12 +1603,66 @@ export function ProductFormPage() {
                           )}
                         </p>
                       )}
-                      </>
-                    )}
+
+                      {summaryPromotionLabel && (
+                        <p
+                          role="status"
+                          className="rounded-control border border-status-info/25 bg-status-info-soft px-3 py-2 text-caption text-lumex-info-text"
+                        >
+                          {t('admin.promotions.productSection.ruleNote', {
+                            source: summaryPromotionLabel,
+                            percent: summaryDiscountPercent,
+                          })}
+                        </p>
+                      )}
+
+                      {isEdit && id ? (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="border-emerald-600/40 text-emerald-800 hover:bg-emerald-50"
+                            nativeButton={false}
+                            render={
+                              <Link to={`/admin/promotions?product=${encodeURIComponent(id)}`} />
+                            }
+                          >
+                            <ExternalLink className="size-4" aria-hidden="true" />
+                            {t('admin.promotions.productSection.openCenter')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            nativeButton={false}
+                            render={
+                              <Link
+                                to={`/admin/promotions?product=${encodeURIComponent(id)}&new=1`}
+                              />
+                            }
+                          >
+                            <Plus className="size-4" aria-hidden="true" />
+                            {t('admin.promotions.productSection.create')}
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="text-caption text-ink-muted">
+                          {t('admin.promotions.productSection.createHint')}
+                        </p>
+                      )}
                   </div>
                 </div>
+              </CardContent>
+            </Card>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Card id="sec-stock" className="min-w-0 scroll-mt-24">
+              <CardHeader className="border-b border-border-subtle pb-4">
+                <CardTitle>
+                  {t('admin.products.form.stockTitle')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <FieldWrapper
                     htmlFor="product-stock"
                     label={t('admin.products.form.stock')}
@@ -1680,10 +1703,15 @@ export function ProductFormPage() {
 
                 </div>
 
-                <div className="flex items-center justify-between rounded-control border border-border-subtle bg-surface-muted/60 p-3">
-                  <Label htmlFor="product-active" className="cursor-pointer">
-                    {t('admin.products.form.statusLabel')}
-                  </Label>
+                <div className="flex items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-3">
+                  <div className="min-w-0">
+                    <Label htmlFor="product-active" className="cursor-pointer">
+                      {t('admin.products.form.statusLabel')}
+                    </Label>
+                    <p className="text-caption text-ink-muted">
+                      {t('admin.products.form.statusHint')}
+                    </p>
+                  </div>
                   <Switch
                     id="product-active"
                     disabled={Boolean(productQuery.data?.archivedAt)}

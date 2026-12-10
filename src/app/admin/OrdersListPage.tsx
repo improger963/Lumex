@@ -8,7 +8,7 @@ import type {
 import { useTranslation } from 'react-i18next';
 import { Columns3, Download, Eye, FileText, Rows3, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { AdminFilters } from '../../components/admin/AdminFilters';
+import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
@@ -48,11 +48,11 @@ import {
   useStoreSettings,
 } from '../../features/admin';
 import { useQueryClient } from '@tanstack/react-query';
-import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
+import { ORDER_STATUSES, ORDER_TRANSITIONS, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { formatDeliveryDate, isPromiseAtRisk, isPromiseOverdue } from '../../lib/delivery';
 import { escapeCsvCell } from '../../lib/csv';
 import { queryKeys } from '../../lib/queryKeys';
-import { cn, formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
+import { cn, formatAmd, formatCompactDate, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
 import { getRealtimeClient, useRealtimeEvent } from '../../services/realtime';
 import {
@@ -424,8 +424,11 @@ export function OrdersListPage() {
         header: t('admin.orders.columns.date'),
         meta: { sortKey: 'createdAt' },
         cell: ({ row }) => (
-          <span className="whitespace-nowrap text-ink-muted">
-            {formatShortDate(row.original.createdAt, lang)}
+          <span
+            className="whitespace-nowrap tabular-nums text-ink-muted"
+            title={formatShortDate(row.original.createdAt, lang)}
+          >
+            {formatCompactDate(row.original.createdAt)}
           </span>
         ),
       },
@@ -475,15 +478,15 @@ export function OrdersListPage() {
           const ps = PAYMENT_STATUSES[row.original.paymentStatus ?? 'unpaid'];
           return (
             <div className="flex flex-col items-start gap-1">
-              <span className="text-caption font-medium whitespace-nowrap text-ink">
-                {pm ? getLocalized(pm.label, lang) : row.original.payment}
-              </span>
               <StatusPill
                 tone={getPaymentStatusTone(row.original.paymentStatus)}
                 className="text-micro"
               >
                 {getLocalized(ps.label, lang)}
               </StatusPill>
+              <span className="text-caption whitespace-nowrap text-ink-muted">
+                {pm ? getLocalized(pm.label, lang) : row.original.payment}
+              </span>
             </div>
           );
         },
@@ -522,15 +525,25 @@ export function OrdersListPage() {
       },
       {
         id: 'status',
-        header: t('admin.orders.columns.status'),
-        cell: ({ row }) => (
-          <StatusDropdown
-            status={row.original.status}
-            onSelect={(nextStatus) =>
-              setStatusChangeTarget({ order: row.original, nextStatus })
-            }
-          />
-        ),
+        header: t('admin.orders.columns.fulfillment'),
+        cell: ({ row }) => {
+          const nextStatus = (ORDER_TRANSITIONS[row.original.status] ?? [])[0];
+          return (
+            <div className="flex flex-col items-start gap-1">
+              <StatusDropdown
+                status={row.original.status}
+                onSelect={(nextStatus) =>
+                  setStatusChangeTarget({ order: row.original, nextStatus })
+                }
+              />
+              {nextStatus && (
+                <span className="text-micro whitespace-nowrap text-ink-muted">
+                  {t('admin.orders.nextStep', { status: t(`order.status.${nextStatus}`) })}
+                </span>
+              )}
+            </div>
+          );
+        },
       },
       {
         id: 'actions',
@@ -576,6 +589,69 @@ export function OrdersListPage() {
     lateParam ? '1' : '',
     atRiskParam ? '1' : '',
   ].filter(Boolean).length;
+
+  const activeFilterChips: AdminFilterChip[] = [];
+  if (qParam) {
+    activeFilterChips.push({
+      key: 'q',
+      label: qParam,
+      onRemove: () => {
+        setSearchInput('');
+        updateParam('q', '');
+      },
+    });
+  }
+  if (statusParam && ORDER_STATUSES[statusParam as OrderStatus]) {
+    activeFilterChips.push({
+      key: 'status',
+      label: `${t('admin.orders.columns.fulfillment')}: ${getLocalized(ORDER_STATUSES[statusParam as OrderStatus].label, lang)}`,
+      onRemove: () => updateParam('status', ''),
+    });
+  }
+  if (paymentParam) {
+    const method = PAYMENT_METHODS.find((m) => m.id === paymentParam);
+    activeFilterChips.push({
+      key: 'payment',
+      label: `${t('adminExtra.paymentFilter')}: ${method ? getLocalized(method.label, lang) : paymentParam}`,
+      onRemove: () => updateParam('payment', ''),
+    });
+  }
+  if (paymentStatusParam) {
+    const paymentStatus = PAYMENT_STATUSES[paymentStatusParam as PaymentStatus];
+    activeFilterChips.push({
+      key: 'paymentStatus',
+      label: `${t('adminExtra.paymentStatusFilter')}: ${paymentStatus ? getLocalized(paymentStatus.label, lang) : paymentStatusParam}`,
+      onRemove: () => updateParam('paymentStatus', ''),
+    });
+  }
+  if (fromParam) {
+    activeFilterChips.push({
+      key: 'from',
+      label: `${t('admin.orders.fromDate')}: ${fromParam}`,
+      onRemove: () => updateParam('from', ''),
+    });
+  }
+  if (toParam) {
+    activeFilterChips.push({
+      key: 'to',
+      label: `${t('admin.orders.toDate')}: ${toParam}`,
+      onRemove: () => updateParam('to', ''),
+    });
+  }
+  if (lateParam) {
+    activeFilterChips.push({
+      key: 'late',
+      label: t('delivery.order.lateFilter'),
+      onRemove: () => updateParam('late', ''),
+    });
+  }
+  if (atRiskParam) {
+    activeFilterChips.push({
+      key: 'atRisk',
+      label: t('delivery.order.atRiskOnly'),
+      onRemove: () => updateParam('atRisk', ''),
+    });
+  }
 
   if (ordersQuery.isError) {
     return <ErrorState onRetry={() => void ordersQuery.refetch()} />;
@@ -710,6 +786,7 @@ export function OrdersListPage() {
 
         <AdminFilters
           activeCount={activeFiltersCount}
+          activeFilters={activeFilterChips}
           onReset={resetFilters}
           search={
             <div className="relative">

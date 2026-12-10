@@ -7,6 +7,7 @@ import { AlertCircle, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { PresenceFade } from '../../components/common/MotionPrimitives';
 import { Logo } from '../../components/layout/Logo';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -120,7 +121,7 @@ export function LoginPage() {
           </CardHeader>
           <CardContent className="p-5 pt-4 sm:p-8 sm:pt-4">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {(lockSeconds > 0 || errors.root?.message) && (
+              <PresenceFade show={lockSeconds > 0 || Boolean(errors.root?.message)} itemKey="login-root-error">
                 <Alert
                   variant="destructive"
                   className="border-status-danger/30 bg-status-danger/10 text-status-danger"
@@ -132,7 +133,7 @@ export function LoginPage() {
                       : errors.root?.message}
                   </AlertDescription>
                 </Alert>
-              )}
+              </PresenceFade>
 
               <FieldWrapper
                 htmlFor="login-email"

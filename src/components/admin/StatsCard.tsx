@@ -28,7 +28,13 @@ export function StatsCard({
   const isPositive = (delta ?? 0) >= 0;
 
   return (
-    <Card className={cn('relative h-full min-h-[9.5rem] min-w-0 shadow-0', to && 'transition-colors duration-(--motion-hover) hover:border-brand-300')}>
+    <Card
+      className={cn(
+        'relative h-full min-h-[9.5rem] min-w-0 shadow-0',
+        to &&
+          'transition-[transform,border-color,box-shadow] duration-(--motion-hover) hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-1 focus-within:ring-2 focus-within:ring-emerald-600 motion-reduce:hover:translate-y-0',
+      )}
+    >
       <CardContent className="min-w-0 p-4 2xl:p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 flex-1 break-words text-small font-medium text-ink-secondary">

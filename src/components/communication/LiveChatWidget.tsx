@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDown, CheckCheck, MessagesSquare, Minus, RotateCcw, Send, X } from 'lucide-react';
 import {
@@ -14,6 +15,12 @@ import {
   getOrCreateVisitorId,
   isWithinWorkingHours,
 } from '../../lib/notifications';
+import {
+  LUMEX_EASE,
+  LUMEX_EASE_EXIT,
+  MOTION_DURATION,
+  useLumexReducedMotion,
+} from '../../lib/motion';
 import { cn, formatTime } from '../../lib/utils';
 import {
   chatMessageSchema,
@@ -31,6 +38,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import { FieldWrapper } from '../common/FieldWrapper';
 import { EmptyState } from '../common/EmptyState';
+import { PresenceFade } from '../common/MotionPrimitives';
 import { Skeleton } from '../ui/skeleton';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -58,6 +66,7 @@ export function LiveChatWidget({
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
   const { data: settings } = useStoreSettings();
+  const prefersReduced = useLumexReducedMotion();
 
   const visitorId = useMemo(() => getOrCreateVisitorId(), []);
   const chatQuery = useVisitorChat(visitorId);
@@ -236,10 +245,6 @@ export function LiveChatWidget({
     };
   }, [open, scrollToBottom]);
 
-  if (!open) {
-    return null;
-  }
-
   const handleListScroll = () => {
     const el = listRef.current;
     if (!el) return;
@@ -333,36 +338,46 @@ export function LiveChatWidget({
   const textFieldReg = msgForm.register('text');
 
   return (
-    <section
-      ref={panelRef}
-      data-fixed-layer="chat"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          onOpenChange(false);
-        }
-        if (event.key === 'Tab') {
-          const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]')].filter((element) => element.getClientRects().length > 0);
-          const first = controls[0];
-          const last = controls[controls.length - 1];
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-          }
-        }
-      }}
-      role="dialog"
-      aria-label={t('comm.chat.panelTitle')}
-      data-testid="live-chat-panel"
-      style={{ '--lumex-chat-bottom': `max(var(--lumex-floating-bottom, ${bottomOffsetPx}px), env(safe-area-inset-bottom, 0px), calc(var(--lumex-chat-keyboard-bottom, 0px) + 12px))` } as React.CSSProperties}
-      className={cn(
-        'lumex-customer-surface lumex-chat-panel no-print fixed inset-0 z-[60] flex min-h-0 flex-col bg-surface text-ink safe-top safe-bottom',
-        'md:inset-auto md:right-4 md:bottom-[var(--lumex-chat-bottom)] md:h-[min(600px,calc(100dvh-var(--lumex-chat-bottom)-var(--lumex-chat-viewport-top,0px)-16px))] md:w-[380px] md:max-w-[calc(100vw-2rem)] md:rounded-hero md:border md:border-border-subtle md:shadow-3 md:pb-0',
-      )}
-    >
+    <AnimatePresence>
+      {open && (
+        <motion.section
+          key="live-chat-panel"
+          ref={panelRef}
+          data-fixed-layer="chat"
+          initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
+          transition={{
+            duration: prefersReduced ? 0 : MOTION_DURATION.drawer,
+            ease: prefersReduced ? LUMEX_EASE_EXIT : LUMEX_EASE,
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              onOpenChange(false);
+            }
+            if (event.key === 'Tab') {
+              const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]')].filter((element) => element.getClientRects().length > 0);
+              const first = controls[0];
+              const last = controls[controls.length - 1];
+              if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last?.focus();
+              } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first?.focus();
+              }
+            }
+          }}
+          role="dialog"
+          aria-label={t('comm.chat.panelTitle')}
+          data-testid="live-chat-panel"
+          style={{ '--lumex-chat-bottom': `max(var(--lumex-floating-bottom, ${bottomOffsetPx}px), env(safe-area-inset-bottom, 0px), calc(var(--lumex-chat-keyboard-bottom, 0px) + 12px))` } as React.CSSProperties}
+          className={cn(
+            'lumex-customer-surface lumex-chat-panel no-print fixed inset-0 z-[60] flex min-h-0 flex-col bg-surface text-ink safe-top safe-bottom',
+            'md:inset-auto md:right-4 md:bottom-[var(--lumex-chat-bottom)] md:h-[min(600px,calc(100dvh-var(--lumex-chat-bottom)-var(--lumex-chat-viewport-top,0px)-16px))] md:w-[380px] md:max-w-[calc(100vw-2rem)] md:rounded-hero md:border md:border-border-subtle md:shadow-3 md:pb-0',
+          )}
+        >
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3 py-3 text-ink md:rounded-t-hero">
         <div className="flex min-w-0 items-center gap-3">
@@ -508,8 +523,14 @@ export function LiveChatWidget({
                 const isVisitor = msg.senderRole === 'visitor';
                 const showRead = isVisitor && msg.id === lastVisitorMsgId && isLatestVisitorMsgRead;
                 return (
-                  <div
+                  <motion.div
                     key={msg.id}
+                    initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                      ease: LUMEX_EASE,
+                    }}
                     data-message-status="persisted"
                     className={cn(
                       'flex flex-col gap-1',
@@ -542,12 +563,22 @@ export function LiveChatWidget({
                         </span>
                       )}
                     </span>
-                  </div>
+                  </motion.div>
                 );
               })}
 
               {pendingMessages.map((pm) => (
-                <div key={pm.localId} data-message-status={pm.status} className="flex flex-col items-end gap-1">
+                <motion.div
+                  key={pm.localId}
+                  initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                    ease: LUMEX_EASE,
+                  }}
+                  data-message-status={pm.status}
+                  className="flex flex-col items-end gap-1"
+                >
                   <div
                     className={cn(
                       'max-w-[85%] rounded-card px-4 py-3 text-small shadow-1',
@@ -570,14 +601,14 @@ export function LiveChatWidget({
                         data-testid="chat-retry-btn"
                         onClick={() => void sendPlainText(pm.text, pm.localId)}
                         className="inline-flex min-h-11 items-center gap-1 font-semibold text-emerald-700 hover:underline"
-                                                disabled={sendMessage.isPending}
+                        disabled={sendMessage.isPending}
                       >
                         <RotateCcw className="size-3" aria-hidden="true" />
                         <span>{t('comm.chat.retrySend')}</span>
                       </button>
                     )}
                   </div>
-                </div>
+                </motion.div>
               ))}
 
               {remoteTypingName && (
@@ -602,16 +633,16 @@ export function LiveChatWidget({
               )}
             </div>
 
-            {showScrollBtn && (
+            <PresenceFade show={showScrollBtn} itemKey="chat-scroll-btn" className="absolute right-3 bottom-3">
               <button
                 type="button"
                 onClick={() => scrollToBottom(true)}
                 aria-label={t('comm.chat.scrollToLatest')}
-                className="absolute right-3 bottom-3 inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-colors hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-all duration-(--motion-button) hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-95 motion-reduce:active:scale-100"
               >
                 <ArrowDown className="size-4" aria-hidden="true" />
               </button>
-            )}
+            </PresenceFade>
           </div>
 
           {/* Quick-reply chips + Composer */}
@@ -623,7 +654,7 @@ export function LiveChatWidget({
                   type="button"
                   disabled={sendMessage.isPending}
                   onClick={() => void sendPlainText(chip)}
-                  className="min-h-11 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors duration-150 hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
+                  className="min-h-11 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-all duration-(--motion-button) hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] disabled:opacity-50 motion-reduce:active:scale-100"
                 >
                   {chip}
                 </button>
@@ -700,6 +731,8 @@ export function LiveChatWidget({
           </div>
         </>
       )}
-    </section>
+        </motion.section>
+      )}
+    </AnimatePresence>
   );
 }

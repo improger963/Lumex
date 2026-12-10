@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { LumexImage } from '../common/LumexImage';
@@ -127,11 +128,13 @@ export function HeroCarousel({
   const isDesktop = desktopViewport && !forceMobile;
 
   const [index, setIndex] = useState(0);
+  const [slideSeq, setSlideSeq] = useState(0);
   const [visited, setVisited] = useState<Set<string>>(() => new Set());
   const [userPaused, setUserPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [documentHidden, setDocumentHidden] = useState(false);
+  const [touchDeltaX, setTouchDeltaX] = useState(0);
   const touchStartX = useRef<number | null>(null);
 
   const count = slides.length;
@@ -156,6 +159,7 @@ export function HeroCarousel({
   useEffect(() => {
     if (!running) return;
     const timer = window.setTimeout(() => {
+      setSlideSeq((seq) => seq + 1);
       setIndex((current) => (current + 1) % count);
     }, autoplayMs);
     return () => window.clearTimeout(timer);
@@ -164,6 +168,7 @@ export function HeroCarousel({
   const goTo = useCallback(
     (next: number) => {
       if (count === 0) return;
+      setSlideSeq((seq) => seq + 1);
       setIndex(((next % count) + count) % count);
     },
     [count],
@@ -188,11 +193,22 @@ export function HeroCarousel({
 
   const onTouchStart = (event: React.TouchEvent<HTMLElement>) => {
     touchStartX.current = event.touches[0]?.clientX ?? null;
+    setTouchDeltaX(0);
+  };
+
+  const onTouchMove = (event: React.TouchEvent<HTMLElement>) => {
+    const start = touchStartX.current;
+    if (start === null || !hasMultiple || reducedMotion) return;
+    const current = event.touches[0]?.clientX;
+    if (typeof current !== 'number') return;
+    const delta = Math.max(-14, Math.min(14, (current - start) * 0.15));
+    setTouchDeltaX(delta);
   };
 
   const onTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
     const start = touchStartX.current;
     touchStartX.current = null;
+    setTouchDeltaX(0);
     if (start === null || !hasMultiple) return;
     const end = event.changedTouches[0]?.clientX;
     if (typeof end !== 'number') return;
@@ -228,13 +244,17 @@ export function HeroCarousel({
         }
       }}
       onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       className={cn(
         'relative isolate grid h-full w-full min-w-0 overflow-hidden rounded-hero bg-surface-dark shadow-2',
         className,
       )}
     >
-      <div className="relative grid min-w-0">
+      <div
+        className="relative grid min-w-0 transition-transform duration-(--motion-instant) ease-out motion-reduce:transition-none"
+        style={touchDeltaX !== 0 && !reducedMotion ? { transform: `translateX(${touchDeltaX}px)` } : undefined}
+      >
         {slides.map((slide, slideIndex) => {
           const active = slide.id === activeSlide?.id;
           const heading = tr(slide.heading);
@@ -325,7 +345,18 @@ export function HeroCarousel({
                   ALIGN_CLASS[slide.align] ?? ALIGN_CLASS.left,
                 )}
               >
-                <div
+                <motion.div
+                  key={active && slideSeq > 0 ? `slide-copy-${slide.id}-${slideSeq}` : `slide-copy-${slide.id}`}
+                  initial={
+                    active && slideSeq > 0 && !reducedMotion
+                      ? { opacity: 0, y: 8 }
+                      : false
+                  }
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: reducedMotion ? 0 : MOTION_DURATION.component,
+                    ease: LUMEX_EASE,
+                  }}
                   className={cn(
                     'flex w-full flex-col gap-4',
                     isDesktop ? 'max-w-[54%] min-w-[min(22rem,100%)]' : 'max-w-lg',
@@ -368,7 +399,7 @@ export function HeroCarousel({
                         <SlideCta
                           to={slide.primaryCta.url}
                           tabIndex={active ? undefined : -1}
-                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-800 px-5 py-2.5 text-center text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-brand-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900 motion-reduce:transform-none"
+                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-800 px-5 py-2.5 text-center text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-brand-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900 motion-reduce:transform-none"
                         >
                           <span className="min-w-0 break-words">{primaryLabel}</span>
                           <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -379,7 +410,7 @@ export function HeroCarousel({
                           to={slide.secondaryCta.url}
                           tabIndex={active ? undefined : -1}
                           className={cn(
-                            'inline-flex min-h-11 items-center justify-center rounded-control px-5 py-2.5 text-center text-small font-semibold transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                            'inline-flex min-h-11 items-center justify-center rounded-control px-5 py-2.5 text-center text-small font-semibold transition-colors duration-(--motion-button) active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transform-none',
                             theme === 'dark'
                               ? 'border border-ink/25 text-ink hover:border-ink/45 hover:bg-white/40'
                               : 'border border-white/45 bg-white/5 text-white hover:border-white/80 hover:bg-white/15',
@@ -390,7 +421,7 @@ export function HeroCarousel({
                       )}
                     </div>
                   )}
-                </div>
+                </motion.div>
               </div>
             </div>
           );
@@ -437,7 +468,7 @@ export function HeroCarousel({
                     userPaused ? t('home.carousel.resume') : t('home.carousel.pause')
                   }
                   title={userPaused ? t('home.carousel.resume') : t('home.carousel.pause')}
-                  className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-colors duration-(--motion-button) hover:bg-surface-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-[background-color,transform] duration-(--motion-button) hover:bg-surface-dark active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transform-none"
                 >
                   {userPaused ? (
                     <Play className="size-4" aria-hidden="true" />
@@ -451,7 +482,7 @@ export function HeroCarousel({
                 onClick={() => goTo(index - 1)}
                 aria-label={t('home.carousel.previous')}
                 title={t('home.carousel.previous')}
-                className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-colors duration-(--motion-button) hover:bg-surface-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-[background-color,transform] duration-(--motion-button) hover:bg-surface-dark active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transform-none"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </button>
@@ -460,7 +491,7 @@ export function HeroCarousel({
                 onClick={() => goTo(index + 1)}
                 aria-label={t('home.carousel.next')}
                 title={t('home.carousel.next')}
-                className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-colors duration-(--motion-button) hover:bg-surface-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-white/35 bg-surface-dark/70 text-white transition-[background-color,transform] duration-(--motion-button) hover:bg-surface-dark active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transform-none"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </button>

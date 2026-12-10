@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm, type FieldPath, type SubmitErrorHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowRight, Banknote, Check, ChevronDown, CreditCard, Info, Landmark, Store, Truck } from 'lucide-react';
 import { toast } from 'sonner';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { useCartValidation } from '../../hooks/useCommerce';
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
@@ -55,6 +57,7 @@ import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
+import { CollapseRegion, PresenceFade } from '../../components/common/MotionPrimitives';
 import { Stepper } from '../../components/common/Stepper';
 
 const DRAFT_KEY = 'lumex_checkout_draft';
@@ -63,6 +66,7 @@ export function CheckoutPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const prefersReduced = useLumexReducedMotion();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
   const setAuth = useAuthStore((s) => s.setAuth);
@@ -94,6 +98,9 @@ export function CheckoutPage() {
   const orderCompletedRef = useRef(false);
   const submissionRef = useRef(false);
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
+  const step2HeaderRef = useRef<HTMLButtonElement | null>(null);
+  const step3HeaderRef = useRef<HTMLButtonElement | null>(null);
+  const reviewSubmitRef = useRef<HTMLButtonElement | null>(null);
 
   const cartSignature = items
     .map((i) => `${i.productId}:${i.variantId ?? ''}:${i.qty}`)
@@ -503,8 +510,14 @@ export function CheckoutPage() {
       if (!completedSteps.includes(step)) {
         setCompletedSteps((prev) => [...prev, step]);
       }
-      if (step < 3) {
-        setActiveStep((step + 1) as 2 | 3);
+      if (step === 1) {
+        setActiveStep(2);
+        window.requestAnimationFrame(() => step2HeaderRef.current?.focus({ preventScroll: true }));
+      } else if (step === 2) {
+        setActiveStep(3);
+        window.requestAnimationFrame(() => step3HeaderRef.current?.focus({ preventScroll: true }));
+      } else {
+        window.requestAnimationFrame(() => reviewSubmitRef.current?.focus({ preventScroll: true }));
       }
     }
   };
@@ -915,11 +928,11 @@ export function CheckoutPage() {
             />
           </span>
         </button>
-        {mobileSummaryOpen && (
-          <div id="checkout-mobile-summary" className="space-y-4 border-t border-border-subtle p-4">
+        <CollapseRegion open={mobileSummaryOpen} id="checkout-mobile-summary">
+          <div className="space-y-4 border-t border-border-subtle p-4">
             {summaryBody}
           </div>
-        )}
+        </CollapseRegion>
       </div>
 
       {hasBlockingIssues && (
@@ -966,16 +979,18 @@ export function CheckoutPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8">
         <div className="min-w-0 space-y-4">
-          {serverError && (
-            <div
-              role="alert"
-              aria-live="assertive"
-              className="flex items-start gap-3 rounded-card border border-status-danger/30 bg-status-danger/10 p-4 text-small font-medium text-lumex-error-text"
-            >
-              <AlertTriangle className="mt-1 size-4 shrink-0 text-status-danger" aria-hidden="true" />
-              <span>{serverError}</span>
-            </div>
-          )}
+          <PresenceFade show={Boolean(serverError)} itemKey="checkout-server-error">
+            {serverError && (
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="flex items-start gap-3 rounded-card border border-status-danger/30 bg-status-danger/10 p-4 text-small font-medium text-lumex-error-text"
+              >
+                <AlertTriangle className="mt-1 size-4 shrink-0 text-status-danger" aria-hidden="true" />
+                <span>{serverError}</span>
+              </div>
+            )}
+          </PresenceFade>
 
           <form
             onSubmit={handleSubmit(onSubmit, onInvalid)}
@@ -1024,7 +1039,7 @@ export function CheckoutPage() {
                   ))}
               </button>
 
-              {activeStep === 1 && (
+              <CollapseRegion open={activeStep === 1} initial={false}>
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   {user && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-3 text-small">
@@ -1149,15 +1164,16 @@ export function CheckoutPage() {
                     </Button>
                   </div>
                 </div>
-              )}
+              </CollapseRegion>
             </div>
 
             {/* Step 2: Shipping */}
             <div className="overflow-hidden rounded-card border border-border-default bg-surface">
               <button
+                ref={step2HeaderRef}
                 type="button"
                 onClick={() => setActiveStep(2)}
-                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors hover:bg-surface-muted/50"
+                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors hover:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
                 aria-expanded={activeStep === 2}
               >
                 <div className="flex min-w-0 items-center gap-3">
@@ -1203,7 +1219,7 @@ export function CheckoutPage() {
                   ))}
               </button>
 
-              {activeStep === 2 && (
+              <CollapseRegion open={activeStep === 2}>
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   <fieldset className="min-w-0 space-y-3">
                     <legend className="mb-3 font-heading text-h4 text-ink">{t('checkout.fields.method')}</legend>
@@ -1217,10 +1233,10 @@ export function CheckoutPage() {
                           <label
                             key={m.id}
                             className={cn(
-                              'flex items-start gap-3 rounded-control border p-4 transition-colors duration-(--motion-hover) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
-                              unavailable ? 'cursor-not-allowed border-border-subtle bg-surface-muted text-ink-muted' : 'cursor-pointer',
+                              'flex items-start gap-3 rounded-control border p-4 transition-all duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                              unavailable ? 'cursor-not-allowed border-border-subtle bg-surface-muted text-ink-muted' : 'cursor-pointer active:scale-[0.99] motion-reduce:transform-none',
                               selectedMethod === m.id
-                                ? 'border-brand-800 bg-surface-sage'
+                                ? 'border-brand-800 bg-surface-sage ring-1 ring-brand-800'
                                 : 'border-border-subtle bg-surface hover:border-border-strong',
                             )}
                           >
@@ -1455,15 +1471,16 @@ export function CheckoutPage() {
                     </Button>
                   </div>
                 </div>
-              )}
+              </CollapseRegion>
             </div>
 
             {/* Step 3: Payment */}
             <div className="overflow-hidden rounded-card border border-border-default bg-surface">
               <button
+                ref={step3HeaderRef}
                 type="button"
                 onClick={() => setActiveStep(3)}
-                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors hover:bg-surface-muted/50"
+                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors hover:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
                 aria-expanded={activeStep === 3}
               >
                 <div className="flex min-w-0 items-center gap-3">
@@ -1505,7 +1522,7 @@ export function CheckoutPage() {
                   ))}
               </button>
 
-              {activeStep === 3 && (
+              <CollapseRegion open={activeStep === 3}>
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   <div className="flex items-start gap-3 rounded-control border border-border-subtle bg-surface-muted p-4 text-small">
                     <Info className="mt-0.5 size-5 shrink-0 text-emerald-700" aria-hidden="true" />
@@ -1523,10 +1540,10 @@ export function CheckoutPage() {
                       <label
                         key={p.id}
                         className={cn(
-                          'flex items-start gap-3 rounded-control border p-4 transition-colors duration-(--motion-hover) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
-                          unavailable ? 'cursor-not-allowed bg-surface-muted text-ink-muted' : 'cursor-pointer',
+                          'flex items-start gap-3 rounded-control border p-4 transition-all duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                          unavailable ? 'cursor-not-allowed bg-surface-muted text-ink-muted' : 'cursor-pointer active:scale-[0.99] motion-reduce:transform-none',
                           watchedValues.payment === p.id
-                            ? 'border-brand-800 bg-surface-sage'
+                            ? 'border-brand-800 bg-surface-sage ring-1 ring-brand-800'
                             : 'border-border-subtle bg-surface hover:border-border-strong',
                         )}
                       >
@@ -1569,17 +1586,19 @@ export function CheckoutPage() {
                     </Button>
                   </div>
                 </div>
-              )}
+              </CollapseRegion>
             </div>
 
             <div className="space-y-3 border-t border-border-default py-6">
               <h2 className="font-heading text-h4 text-ink">{t('purchase.reviewTitle')}</h2>
               <p className="text-small text-ink-muted">{t('purchase.reviewHint')}</p>
               <Button
+                ref={reviewSubmitRef}
                 type="submit"
                 size="lg"
                 loading={submitting}
                 disabled={
+                  submitting ||
                   completedSteps.length < 3 ||
                   productsQuery.isFetching || productsQuery.isError ||
                   validItems.length === 0 ||
@@ -1608,42 +1627,57 @@ export function CheckoutPage() {
       </div>
 
       {/* Sticky mobile bottom Checkout CTA */}
-      {!keyboardOpen && (
-        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="safe-bottom-bar fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 pt-3 shadow-2 lg:hidden [@media(max-height:460px)]:hidden">
-          <div className="shrink-0" aria-live="polite">
-            <p className="text-caption text-ink-muted">
-              {t('checkout.summary.total')}
-            </p>
-            <Money amount={total} className="text-price font-extrabold text-ink" />
-          </div>
-          {completedSteps.length < 3 ? (
-            <Button
-              type="button"
-              size="md"
-              onClick={() => void handleStepComplete(activeStep)}
-              className="h-auto min-h-12 min-w-0 whitespace-normal py-3"
-            >
-              {t('common.next')}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="md"
-              loading={submitting}
-              disabled={
-                productsQuery.isFetching || productsQuery.isError ||
-                validItems.length === 0 ||
-                hasBlockingIssues ||
-                belowWholesaleMin
-              }
-              onClick={() => void handleSubmit(onSubmit, onInvalid)()}
-              className="h-auto min-h-12 min-w-0 whitespace-normal py-3"
-            >
-              {t('checkout.submit')}
-            </Button>
-          )}
-        </div>
-      )}
+      <AnimatePresence>
+        {!keyboardOpen && (
+          <motion.div
+            key="checkout-sticky-bar"
+            data-fixed-layer="purchase"
+            style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }}
+            initial={prefersReduced ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReduced ? undefined : { opacity: 0, y: 20 }}
+            transition={{
+              duration: prefersReduced ? 0 : MOTION_DURATION.standard,
+              ease: LUMEX_EASE,
+            }}
+            className="safe-bottom-bar fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 pt-3 shadow-2 lg:hidden [@media(max-height:460px)]:hidden"
+          >
+            <div className="shrink-0" aria-live="polite">
+              <p className="text-caption text-ink-muted">
+                {t('checkout.summary.total')}
+              </p>
+              <Money amount={total} className="text-price font-extrabold text-ink" />
+            </div>
+            {completedSteps.length < 3 ? (
+              <Button
+                type="button"
+                size="md"
+                onClick={() => void handleStepComplete(activeStep)}
+                className="h-auto min-h-12 min-w-0 whitespace-normal py-3"
+              >
+                {t('common.next')}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="md"
+                loading={submitting}
+                disabled={
+                  submitting ||
+                  productsQuery.isFetching || productsQuery.isError ||
+                  validItems.length === 0 ||
+                  hasBlockingIssues ||
+                  belowWholesaleMin
+                }
+                onClick={() => void handleSubmit(onSubmit, onInvalid)()}
+                className="h-auto min-h-12 min-w-0 whitespace-normal py-3"
+              >
+                {t('checkout.submit')}
+              </Button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

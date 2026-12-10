@@ -18,6 +18,7 @@ import { Input } from '../../components/ui/input';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { Money } from '../../components/common/Money';
+import { PresenceFade } from '../../components/common/MotionPrimitives';
 import { MessengerLinks } from '../../components/communication/MessengerLinks';
 import { OrderTimeline } from '../../components/order/OrderTimeline';
 
@@ -197,11 +198,13 @@ export function TrackOrderPage() {
           </FieldWrapper>
         </div>
 
-        {error && (
-          <div id="track-error" role="alert" className="rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
-            {error}
-          </div>
-        )}
+        <PresenceFade show={Boolean(error)} itemKey="track-error">
+          {error && (
+            <div id="track-error" role="alert" className="rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-small text-status-danger">
+              {error}
+            </div>
+          )}
+        </PresenceFade>
 
         <Button
           type="submit"
@@ -229,7 +232,11 @@ export function TrackOrderPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {liveUpdated && (
+              <PresenceFade
+                show={liveUpdated}
+                itemKey="order-live-updated"
+                className="inline-flex"
+              >
                 <StatusPill
                   tone="emerald"
                   dot
@@ -238,7 +245,7 @@ export function TrackOrderPage() {
                 >
                   {t('realtimeUi.updatedJustNow')}
                 </StatusPill>
-              )}
+              </PresenceFade>
               <StatusBadge status={order.status} dot />
             </div>
           </div>

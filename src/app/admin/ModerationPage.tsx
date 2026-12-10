@@ -16,6 +16,7 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { getReviewStatusTone, StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
+import { InlineProgressTrack, SelectionIndicator } from '../../components/common/MotionPrimitives';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
@@ -143,6 +144,12 @@ export function ModerationPage() {
     },
   ];
 
+  const anyFetching =
+    reviewsQuery.isFetching ||
+    callbacksQuery.isFetching ||
+    backInStockQuery.isFetching ||
+    newsletterQuery.isFetching;
+
   return (
     <AdminPage title={t('adminExtra.moderationTitle')}>
       <div className="space-y-6">
@@ -157,16 +164,22 @@ export function ModerationPage() {
                 onClick={() => setTab(item.key)}
                 aria-pressed={active}
                 className={cn(
-                  'flex min-h-11 max-w-full items-center gap-2 rounded-control border px-3 py-2 text-small font-medium transition-colors duration-150',
+                  'relative flex min-h-11 max-w-full items-center gap-2 rounded-control border px-3 py-2 text-small font-medium transition-colors duration-150 active:scale-[0.98] motion-reduce:transition-none',
                   active
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    ? 'border-emerald-200 text-emerald-900'
                     : 'border-transparent text-ink-muted hover:text-ink',
                 )}
               >
-                <Icon className="size-4" aria-hidden="true" />
-                <span>{item.label}</span>
+                {active && (
+                  <SelectionIndicator
+                    layoutId="moderation-tab-pill"
+                    className="absolute inset-0 rounded-control bg-emerald-50"
+                  />
+                )}
+                <Icon className="relative z-10 size-4" aria-hidden="true" />
+                <span className="relative z-10">{item.label}</span>
                 {typeof item.badge === 'number' && item.badge > 0 && (
-                  <Badge variant="default" className="font-sans text-micro tabular-nums">
+                  <Badge variant="default" className="relative z-10 font-sans text-micro tabular-nums">
                     {item.badge}
                   </Badge>
                 )}
@@ -174,6 +187,7 @@ export function ModerationPage() {
             );
           })}
         </div>
+        <InlineProgressTrack active={anyFetching} />
 
         {(tab === 'reviews' || tab === 'callbacks') && <label className="flex min-h-11 items-center gap-2 text-small">
           <input type="checkbox" checked={pendingOnly} onChange={(event) => setSearchParams((previous) => {

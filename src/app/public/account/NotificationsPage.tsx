@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
-import { Bell, CheckCheck, ExternalLink, Mail, MessageSquare, Save } from 'lucide-react';
+import { Bell, Check, CheckCheck, ExternalLink, Mail, MessageSquare, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { StatusPill } from '../../../components/admin/StatusPill';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ErrorState } from '../../../components/common/ErrorState';
+import { StateFeedbackSwap } from '../../../components/common/MotionPrimitives';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
@@ -21,6 +23,10 @@ import {
   useUpdateMyNotificationPreferences,
 } from '../../../hooks/useCommunication';
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
+import {
+  LUMEX_SPRING,
+  useLumexReducedMotion,
+} from '../../../lib/motion';
 import { usePageSeo } from '../../../lib/seo';
 import { cn, formatDateTime } from '../../../lib/utils';
 import type {
@@ -51,6 +57,16 @@ export function NotificationsPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const headingRef = useFocusHeading();
   const navigate = useNavigate();
+  const prefersReduced = useLumexReducedMotion();
+  const [savedJustNow, setSavedJustNow] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    },
+    [],
+  );
 
   usePageSeo({
     title: t('comm.account.title'),
@@ -86,6 +102,7 @@ export function NotificationsPage() {
     channel: 'email' | 'sms',
     checked: boolean,
   ) => {
+    setSavedJustNow(false);
     setGroups((prev) => ({
       ...prev,
       [group]: {
@@ -104,6 +121,9 @@ export function NotificationsPage() {
     if (!prefsQuery.isSuccess || updatePrefs.isPending || !prefsChanged) return;
     try {
       await updatePrefs.mutateAsync(groups);
+      setSavedJustNow(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setSavedJustNow(false), 2000);
       toast.success(t('comm.account.prefsSaved'));
     } catch {
       toast.error(t('common.errorDescription'));
@@ -142,8 +162,24 @@ export function NotificationsPage() {
             className="min-h-12 w-full py-3 sm:w-auto"
             onClick={() => void handleSavePrefs()}
           >
-            <Save className="size-4" aria-hidden="true" />
-            <span>{t('comm.account.savePrefs')}</span>
+            <StateFeedbackSwap
+              state={
+                updatePrefs.isPending
+                  ? 'pending'
+                  : savedJustNow
+                    ? 'success'
+                    : 'idle'
+              }
+            >
+              {savedJustNow ? (
+                <Check className="size-4 text-white" aria-hidden="true" />
+              ) : (
+                <Save className="size-4" aria-hidden="true" />
+              )}
+              <span>
+                {savedJustNow ? t('comm.account.prefsSaved') : t('comm.account.savePrefs')}
+              </span>
+            </StateFeedbackSwap>
           </Button>
         </CardHeader>
         <CardContent className="space-y-4 p-4 sm:p-6">
@@ -198,7 +234,19 @@ export function NotificationsPage() {
             <CardTitle>
               {t('comm.account.inAppTitle')}
             </CardTitle>
-            {unreadInApp > 0 && <Badge>{unreadInApp}</Badge>}
+            <AnimatePresence mode="popLayout" initial={false}>
+              {unreadInApp > 0 && (
+                <motion.span
+                  key={unreadInApp}
+                  initial={prefersReduced ? false : { scale: 0.85, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.85, opacity: 0 }}
+                  transition={prefersReduced ? { duration: 0 } : LUMEX_SPRING.tactile}
+                >
+                  <Badge>{unreadInApp}</Badge>
+                </motion.span>
+              )}
+            </AnimatePresence>
           </div>
           {unreadInApp > 0 && (
             <Button
@@ -230,18 +278,18 @@ export function NotificationsPage() {
                 <div
                   key={item.id}
                   className={cn(
-                    'space-y-3 rounded-control border p-4',
+                    'space-y-3 rounded-control border p-4 transition-colors duration-(--motion-standard)',
                     item.read ? 'border-border-subtle bg-surface' : 'border-emerald-200 bg-emerald-50/40',
                   )}
                 >
                   <div className="flex items-start gap-3">
-                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-control', item.read ? 'bg-surface-muted text-ink-muted' : 'bg-emerald-100 text-emerald-800')}><NotificationIcon type={item.type} /></span>
+                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-control transition-colors duration-(--motion-standard)', item.read ? 'bg-surface-muted text-ink-muted' : 'bg-emerald-100 text-emerald-800')}><NotificationIcon type={item.type} /></span>
                     <div className="min-w-0 flex-1 space-y-2">
                       <p className="break-words text-small font-semibold text-ink">{item.title[lang] || item.title.hy}</p>
                       <p className="whitespace-pre-wrap break-words text-small text-ink-muted">{item.body[lang] || item.body.hy}</p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
                         <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>
-                        <span className={cn(!item.read && 'font-semibold text-emerald-800')}>{t(item.read ? 'comm.chat.readStatus' : 'customerSpace.unread')}</span>
+                        <span className={cn('transition-colors duration-(--motion-micro)', !item.read && 'font-semibold text-emerald-800')}>{t(item.read ? 'comm.chat.readStatus' : 'customerSpace.unread')}</span>
                       </div>
                     </div>
                   </div>

@@ -17,6 +17,7 @@ import { api } from '../../services/apiClient';
 import { StatusPill } from '../../components/admin/StatusPill';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { SelectionIndicator } from '../../components/common/MotionPrimitives';
 import { StockBadge } from '../../components/common/StockBadge';
 import { Button } from '../../components/ui/button';
 import {
@@ -351,12 +352,18 @@ export function InventoryPage() {
             onClick={() => setTab('stock')}
             aria-pressed={tab === 'stock'}
             className={cn(
-              'flex min-h-11 items-center gap-2 border-b-2 px-4 py-2 text-small font-medium transition-colors',
+              'relative flex min-h-11 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-colors active:scale-[0.98] motion-reduce:transition-none',
               tab === 'stock'
-                ? 'border-emerald-600 text-ink'
-                : 'border-transparent text-ink-muted hover:text-ink',
+                ? 'text-ink'
+                : 'text-ink-muted hover:text-ink',
             )}
           >
+            {tab === 'stock' && (
+              <SelectionIndicator
+                layoutId="inventory-tab-indicator"
+                className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-emerald-600"
+              />
+            )}
             <Boxes className="size-4" aria-hidden="true" />
             <span>{t('adminExtra.stockProductsTitle')}</span>
           </button>
@@ -365,16 +372,43 @@ export function InventoryPage() {
             onClick={() => setTab('ledger')}
             aria-pressed={tab === 'ledger'}
             className={cn(
-              'flex min-h-11 items-center gap-2 border-b-2 px-4 py-2 text-small font-medium transition-colors',
+              'relative flex min-h-11 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-colors active:scale-[0.98] motion-reduce:transition-none',
               tab === 'ledger'
-                ? 'border-emerald-600 text-ink'
-                : 'border-transparent text-ink-muted hover:text-ink',
+                ? 'text-ink'
+                : 'text-ink-muted hover:text-ink',
             )}
           >
+            {tab === 'ledger' && (
+              <SelectionIndicator
+                layoutId="inventory-tab-indicator"
+                className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-emerald-600"
+              />
+            )}
             <ArrowDownUp className="size-4" aria-hidden="true" />
             <span>{t('adminExtra.stockLedgerTitle')}</span>
           </button>
-          {(['incoming', 'planning'] as const).map((value) => <Button key={value} variant={tab === value ? 'default' : 'ghost'} aria-pressed={tab === value} onClick={() => setTab(value)}>{t(`retail.${value}`)}</Button>)}
+          {(['incoming', 'planning'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setTab(value)}
+              aria-pressed={tab === value}
+              className={cn(
+                'relative flex min-h-11 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-colors active:scale-[0.98] motion-reduce:transition-none',
+                tab === value
+                  ? 'text-ink'
+                  : 'text-ink-muted hover:text-ink',
+              )}
+            >
+              {tab === value && (
+                <SelectionIndicator
+                  layoutId="inventory-tab-indicator"
+                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-emerald-600"
+                />
+              )}
+              <span>{t(`retail.${value}`)}</span>
+            </button>
+          ))}
         </div>
 
         {tab === 'stock' ? (
@@ -419,6 +453,7 @@ export function InventoryPage() {
             columns={productColumns}
             getRowId={(r) => r.id}
             isLoading={productsQuery.isLoading}
+            isFetching={productsQuery.isFetching}
             virtualize={(productsQuery.data?.items.length ?? 0) > 25}
             maxHeightClassName="max-h-[640px]"
             emptyState={
@@ -434,6 +469,7 @@ export function InventoryPage() {
           columns={ledgerColumns}
           getRowId={(r) => r.id}
           isLoading={movementsQuery.isLoading}
+          isFetching={movementsQuery.isFetching}
           virtualize={(movementsQuery.data?.length ?? 0) > 25}
           maxHeightClassName="max-h-[640px]"
           emptyState={<EmptyStateAdmin title={t('admin.common.noResults')} />}

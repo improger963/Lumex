@@ -1,4 +1,5 @@
 import { Bell, CheckCheck, CreditCard, ExternalLink, MessageSquare, Package, PackageCheck } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -7,10 +8,16 @@ import {
   useMarkAllInAppNotificationsRead,
   useMarkInAppNotificationRead,
 } from '../../hooks/useCommunication';
+import {
+  LUMEX_SPRING,
+  getReducedTransition,
+  useLumexReducedMotion,
+} from '../../lib/motion';
 import { cn, formatDateTime } from '../../lib/utils';
 import type { InAppNotification, Locale } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
+import { InlineProgressTrack } from '../common/MotionPrimitives';
 import { Skeleton } from '../ui/skeleton';
 import {
   DropdownMenu,
@@ -34,6 +41,7 @@ export function NotificationBell() {
   const navigate = useNavigate();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
+  const prefersReduced = useLumexReducedMotion();
 
   const notificationsQuery = useInAppNotifications();
   const notifications = notificationsQuery.data ?? [];
@@ -64,19 +72,26 @@ export function NotificationBell() {
             type="button"
             data-testid="notification-bell-trigger"
             aria-label={totalUnread > 0 ? t('customerSpace.unreadCount', { count: totalUnread }) : t('comm.bell.ariaLabel')}
-            className="relative inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="relative inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-[background-color,color,transform] duration-(--motion-button) hover:bg-surface-muted hover:text-ink active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none"
           />
         }
       >
         <Bell className="size-5" aria-hidden="true" />
-        {totalUnread > 0 && (
-          <span
-            data-testid="notification-bell-badge"
-            className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-brand-800 px-1 font-sans text-micro font-bold text-white tabular-nums"
-          >
-            {totalUnread > 99 ? '99+' : totalUnread}
-          </span>
-        )}
+        <AnimatePresence initial={false}>
+          {totalUnread > 0 && (
+            <motion.span
+              key="badge"
+              data-testid="notification-bell-badge"
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.72 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={prefersReduced ? undefined : { opacity: 0, scale: 0.72 }}
+              transition={getReducedTransition(prefersReduced, LUMEX_SPRING.tactile)}
+              className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-brand-800 px-1 font-sans text-micro font-bold text-white tabular-nums"
+            >
+              {totalUnread > 99 ? '99+' : totalUnread}
+            </motion.span>
+          )}
+        </AnimatePresence>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
@@ -100,6 +115,10 @@ export function NotificationBell() {
             </DropdownMenuItem>
           )}
         </div>
+
+        <InlineProgressTrack
+          active={notificationsQuery.isFetching && !notificationsQuery.isLoading}
+        />
 
         <div className="min-h-0 max-h-[min(400px,60dvh)] divide-y divide-border-subtle overflow-y-auto overscroll-contain">
           {notificationsQuery.isLoading ? (

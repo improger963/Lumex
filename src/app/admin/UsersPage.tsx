@@ -391,6 +391,7 @@ export function UsersPage() {
         columns={columns}
         getRowId={(r) => r.id}
         isLoading={usersQuery.isLoading}
+        isFetching={usersQuery.isFetching}
         emptyState={
           <EmptyStateAdmin
             title={t('admin.common.noResults')}

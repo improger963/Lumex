@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   CheckCircle2,
+  ChevronDown,
   Clock,
   Home,
   Package,
@@ -9,8 +12,9 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
-import { useLumexReducedMotion } from '../../lib/motion';
+import { LUMEX_SPRING, useLumexReducedMotion } from '../../lib/motion';
 import { cn, formatDateTime } from '../../lib/utils';
+import { CollapseRegion } from '../common/MotionPrimitives';
 import type {
   Locale,
   OrderStatus,
@@ -140,7 +144,10 @@ export function OrderTimeline({
                 aria-current={isCurrent ? 'step' : undefined}
                 className="flex items-center gap-4 text-left sm:flex-col sm:gap-2 sm:px-1 sm:text-center"
               >
-                <div
+                <motion.div
+                  initial={false}
+                  animate={isCurrent && !prefersReduced ? { scale: 1.06 } : { scale: 1 }}
+                  transition={prefersReduced ? { duration: 0 } : LUMEX_SPRING.snappy}
                   className={cn(
                     'flex size-11 shrink-0 items-center justify-center rounded-full border',
                     !prefersReduced && 'transition-colors duration-200',
@@ -155,7 +162,7 @@ export function OrderTimeline({
                   )}
                 >
                   <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
-                </div>
+                </motion.div>
                 <div className="min-w-0 space-y-1">
                   <p className={cn('text-small font-semibold', isCurrent || isDone ? 'text-ink' : 'text-ink-muted')}>
                     {t(step.labelKey)}
@@ -183,37 +190,52 @@ function OrderHistoryList({
   lang: Locale;
 }) {
   const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(true);
   return (
     <div className="rounded-card border border-border-subtle bg-surface-muted/70 p-4">
-      <p className="mb-2 text-caption font-semibold uppercase tracking-wider text-ink-muted">
-        {t('accountExtra.statusTimelineTitle')}
-      </p>
-      <ul className="divide-y divide-border-subtle text-small text-ink">
-        {history.map((entry, idx) => {
-          const isDelivery = entry.kind === 'delivery';
-          return (
-            <li
-              key={`${entry.kind ?? 'status'}-${entry.status}-${entry.changedAt}-${idx}`}
-              className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0"
-            >
-              <span className={cn('font-medium', isDelivery && 'inline-flex items-center gap-2')}>
-                {isDelivery && <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
-                <span>
-                  {isDelivery
-                    ? entry.note
-                      ? t('delivery.order.adjustedEntry', { range: entry.note })
-                      : t('delivery.order.promisedTitle')
-                    : t(`order.status.${entry.status}`)}
-                  {!isDelivery && entry.changedBy ? ` — ${entry.changedBy}` : ''}
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((v) => !v)}
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-caption font-semibold uppercase tracking-wider text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+      >
+        <span>{t('accountExtra.statusTimelineTitle')}</span>
+        <ChevronDown
+          className={cn(
+            'size-4 shrink-0 transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none',
+            expanded && 'rotate-180',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      <CollapseRegion open={expanded} initial={false}>
+        <ul className="mt-2 divide-y divide-border-subtle text-small text-ink">
+          {history.map((entry, idx) => {
+            const isDelivery = entry.kind === 'delivery';
+            return (
+              <li
+                key={`${entry.kind ?? 'status'}-${entry.status}-${entry.changedAt}-${idx}`}
+                className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0"
+              >
+                <span className={cn('font-medium', isDelivery && 'inline-flex items-center gap-2')}>
+                  {isDelivery && <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
+                  <span>
+                    {isDelivery
+                      ? entry.note
+                        ? t('delivery.order.adjustedEntry', { range: entry.note })
+                        : t('delivery.order.promisedTitle')
+                      : t(`order.status.${entry.status}`)}
+                    {!isDelivery && entry.changedBy ? ` — ${entry.changedBy}` : ''}
+                  </span>
                 </span>
-              </span>
-              <time dateTime={entry.changedAt} className="text-caption text-ink-muted tabular-nums">
-                {formatDateTime(entry.changedAt, lang)}
-              </time>
-            </li>
-          );
-        })}
-      </ul>
+                <time dateTime={entry.changedAt} className="text-caption text-ink-muted tabular-nums">
+                  {formatDateTime(entry.changedAt, lang)}
+                </time>
+              </li>
+            );
+          })}
+        </ul>
+      </CollapseRegion>
     </div>
   );
 }

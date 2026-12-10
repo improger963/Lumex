@@ -6,6 +6,7 @@ import { ArrowLeft, Plus } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { DataTable } from '../../components/admin/DataTable';
 import { ErrorState } from '../../components/common/ErrorState';
+import { SelectionIndicator } from '../../components/common/MotionPrimitives';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useAdminCustomers } from '../../features/admin';
@@ -81,23 +82,35 @@ export function CustomersPage() {
           placeholder={t('crm.searchPlaceholder')}
           className="h-9 w-full max-w-xs"
         />
-        <div className="ml-auto flex flex-wrap gap-1">
-          <Button
-            variant={!groupFilter ? 'default' : 'ghost'}
-            size="sm"
+        <div className="ml-auto flex flex-wrap gap-1 rounded-control bg-surface-muted p-1">
+          <button
+            type="button"
             onClick={() => setSearchParams((prev) => { prev.delete('group'); return prev; })}
+            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-150 active:scale-[0.98] ${!groupFilter ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
           >
-            {t('retail.allStatuses')}
-          </Button>
+            {!groupFilter && (
+              <SelectionIndicator
+                layoutId="customers-group-filter"
+                className="absolute inset-0 rounded-control bg-emerald-800 shadow-1"
+              />
+            )}
+            <span className="relative z-10">{t('retail.allStatuses')}</span>
+          </button>
           {GROUP_KEYS.map((g) => (
-            <Button
+            <button
               key={g}
-              variant={groupFilter === g ? 'default' : 'ghost'}
-              size="sm"
+              type="button"
               onClick={() => setSearchParams((prev) => { prev.set('group', g); return prev; })}
+              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-150 active:scale-[0.98] ${groupFilter === g ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
             >
-              {t(`crm.groupMap.${g}`)}
-            </Button>
+              {groupFilter === g && (
+                <SelectionIndicator
+                  layoutId="customers-group-filter"
+                  className="absolute inset-0 rounded-control bg-emerald-800 shadow-1"
+                />
+              )}
+              <span className="relative z-10">{t(`crm.groupMap.${g}`)}</span>
+            </button>
           ))}
         </div>
       </div>
@@ -114,6 +127,7 @@ export function CustomersPage() {
         data={query.data ?? []}
         columns={columns}
         isLoading={query.isLoading}
+        isFetching={query.isFetching}
       />
 
       <div className="mt-4 flex justify-end">

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
@@ -6,6 +6,7 @@ import { Input } from '../../../components/ui/input';
 import { Label } from '../../../components/ui/label';
 import { StatusPill } from '../../../components/admin/StatusPill';
 import type { StatusPillTone } from '../../../components/admin/StatusPill';
+import { SelectionIndicator } from '../../../components/common/MotionPrimitives';
 import { cn, getLocalized } from '../../../lib/utils';
 import type {
   FinanceDimensionRow,
@@ -74,6 +75,7 @@ export function Segmented<T extends string | number>({
   ariaLabel: string;
   className?: string;
 }) {
+  const indicatorId = useId();
   return (
     <div
       role="group"
@@ -83,22 +85,31 @@ export function Segmented<T extends string | number>({
         className,
       )}
     >
-      {options.map((option) => (
-        <button
-          key={String(option.value)}
-          type="button"
-          onClick={() => onChange(option.value)}
-          aria-pressed={option.value === value}
-          className={cn(
-            'min-h-11 max-w-full rounded-control px-3 py-2 text-small font-semibold transition-colors duration-150',
-            option.value === value
-              ? 'bg-emerald-700 text-white shadow-1'
-              : 'text-ink-muted hover:text-ink',
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={String(option.value)}
+            type="button"
+            onClick={() => onChange(option.value)}
+            aria-pressed={selected}
+            className={cn(
+              'relative min-h-11 max-w-full rounded-control px-3 py-2 text-small font-semibold transition-colors duration-150 active:scale-[0.98] motion-reduce:transition-none',
+              selected
+                ? 'text-white'
+                : 'text-ink-muted hover:text-ink',
+            )}
+          >
+            {selected && (
+              <SelectionIndicator
+                layoutId={`segmented-${indicatorId}`}
+                className="absolute inset-0 rounded-control bg-emerald-700 shadow-1"
+              />
+            )}
+            <span className="relative z-10">{option.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

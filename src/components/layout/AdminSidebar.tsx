@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   Award,
@@ -37,6 +37,7 @@ import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/mo
 import { can, type Capability } from '../../lib/permissions';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../store/authStore';
+import { CollapseRegion } from '../common/MotionPrimitives';
 import { Button } from '../ui/button';
 import { Sheet, SheetContent, SheetTitle } from '../ui/sheet';
 import { toast } from 'sonner';
@@ -446,7 +447,7 @@ export function AdminSidebar({
                     <ChevronDown className={cn('size-4 shrink-0 transition-transform duration-(--motion-button) motion-reduce:transition-none', !groupOpen && '-rotate-90')} aria-hidden="true" />
                   </button>
                 )}
-                <div id={groupId} hidden={!groupOpen} className="space-y-1">
+                <CollapseRegion id={groupId} open={groupOpen} keepMounted className="space-y-1">
                   {items.map((item) => {
                     const Icon = item.icon;
                     const active = isItemActive(item.to, item.end, isCompact);
@@ -467,7 +468,7 @@ export function AdminSidebar({
                             if (isMobile) onMobileOpenChange(false);
                           }}
                           className={cn(
-                            'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-[colors,transform] duration-(--motion-button) active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                             isMobile && 'min-h-11 py-3',
                             isCompact ? 'justify-center px-2' : 'gap-3 px-3',
                             active
@@ -504,9 +505,17 @@ export function AdminSidebar({
                             <span className="relative z-10 min-w-0 flex-1 break-words">{label}</span>
                           )}
                           {!isCompact && getBadgeCount(item.badgeKey) > 0 && (
-                            <span className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold leading-none text-white tabular-nums">
-                              {getBadgeCount(item.badgeKey)}
-                            </span>
+                            <AnimatePresence mode="popLayout" initial={false}>
+                              <motion.span
+                                key={getBadgeCount(item.badgeKey)}
+                                initial={prefersReduced ? false : { scale: 0.85, opacity: 0.6 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.micro, ease: LUMEX_EASE }}
+                                className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold leading-none text-white tabular-nums"
+                              >
+                                {getBadgeCount(item.badgeKey)}
+                              </motion.span>
+                            </AnimatePresence>
                           )}
                           {isCompact && getBadgeCount(item.badgeKey) > 0 && (
                             <span
@@ -538,9 +547,10 @@ export function AdminSidebar({
                                 aria-hidden="true"
                               />
                             </button>
-                            <div
+                            <CollapseRegion
                               id={viewsId}
-                              hidden={!viewsOpen}
+                              open={viewsOpen}
+                              keepMounted
                               className="mt-1 mb-1 ml-5 space-y-0.5 border-l border-border-subtle pl-2"
                             >
                               {children.map((child) => {
@@ -565,13 +575,13 @@ export function AdminSidebar({
                                   </Link>
                                 );
                               })}
-                            </div>
+                            </CollapseRegion>
                           </>
                         )}
                       </div>
                     );
                   })}
-                </div>
+                </CollapseRegion>
               </div>
             );
           })}
@@ -596,7 +606,7 @@ export function AdminSidebar({
               isCompact ? 'justify-center px-2' : 'gap-3 px-3',
             )}
           >
-            <Store className="size-5 shrink-0 text-ink-subtle" aria-hidden="true" />
+            <Store className="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
             {!isCompact && <span>{t('admin.backToStore')}</span>}
           </Link>
 

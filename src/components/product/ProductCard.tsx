@@ -1,12 +1,14 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Check, GitCompareArrows, Heart, LoaderCircle, ShoppingCart, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWishlist } from '../../hooks/useCommerce';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { queryKeys } from '../../lib/queryKeys';
 import { resolveCatalogPricing } from '../../lib/pricing';
 import { resolveStudioImageSrc } from '../../lib/studioImages';
@@ -17,6 +19,7 @@ import { useCartStore } from '../../store/cartStore';
 import { useCompareStore } from '../../store/compareStore';
 import { useUiStore } from '../../store/uiStore';
 import { LumexImage } from '../common/LumexImage';
+import { StateFeedbackSwap } from '../common/MotionPrimitives';
 import { PriceBlock } from '../common/PriceBlock';
 import { Button } from '../ui/button';
 import { DeliveryChipView } from '../delivery/DeliveryChip';
@@ -44,13 +47,21 @@ function ProductCardInner({
   const toggleCompare = useCompareStore((s) => s.toggle);
   const queryClient = useQueryClient();
   const wholesaleTier = useWholesaleTier();
+  const prefersReduced = useLumexReducedMotion();
   const prefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [wishlistPending, setWishlistPending] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const [priceHighlighted, setPriceHighlighted] = useState(false);
+  const prevPriceRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (prefetchTimerRef.current) {
         clearTimeout(prefetchTimerRef.current);
+      }
+      if (addedTimerRef.current) {
+        clearTimeout(addedTimerRef.current);
       }
     };
   }, []);
@@ -84,6 +95,16 @@ function ProductCardInner({
   const reviewCount = product.reviewCount ?? 0;
   const ratingAvg = product.ratingAvg ?? 0;
 
+  useEffect(() => {
+    if (prevPriceRef.current !== null && prevPriceRef.current !== resolved.price) {
+      setPriceHighlighted(true);
+      const timer = setTimeout(() => setPriceHighlighted(false), 1200);
+      prevPriceRef.current = resolved.price;
+      return () => clearTimeout(timer);
+    }
+    prevPriceRef.current = resolved.price;
+  }, [resolved.price]);
+
   const handleMouseEnter = () => {
     if (prefetchTimerRef.current) {
       clearTimeout(prefetchTimerRef.current);
@@ -109,6 +130,9 @@ function ProductCardInner({
     e.stopPropagation();
     if (isOutOfStock) return;
     addToCart(product.id, 1, { expectedPrice: resolved.price });
+    setJustAdded(true);
+    if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = setTimeout(() => setJustAdded(false), 1500);
     toast.success(t('toast.addedToCart'));
   };
 
@@ -138,16 +162,17 @@ function ProductCardInner({
 
   const actionIconButtons = (
     <div className={cn('flex gap-1.5', variant === 'grid' ? 'flex-col' : 'flex-row')}>
-      <button
+      <motion.button
         type="button"
         onClick={handleToggleWishlist}
+        whileTap={prefersReduced ? undefined : { scale: 0.9 }}
         aria-label={`${wishlisted ? t('wishlist.remove') : t('wishlist.add')}: ${name}`}
         title={wishlisted ? t('wishlist.remove') : t('wishlist.add')}
         aria-pressed={wishlisted}
         aria-busy={wishlistPending}
         disabled={wishlistPending}
         className={cn(
-          'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow,transform] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
+          'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
           wishlisted
             ? 'bg-brand-800 text-white shadow-2'
             : 'bg-surface text-ink-secondary shadow-1 hover:bg-surface hover:text-ink hover:shadow-2',
@@ -156,24 +181,41 @@ function ProductCardInner({
         {wishlistPending ? (
           <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         ) : (
-          <Heart className={cn('size-4', wishlisted && 'fill-current')} aria-hidden="true" />
+          <motion.span
+            key={wishlisted ? 'wish-on' : 'wish-off'}
+            initial={prefersReduced ? false : { scale: 0.8 }}
+            animate={{ scale: 1 }}
+            transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.micro, ease: LUMEX_EASE }}
+            className="inline-flex"
+          >
+            <Heart className={cn('size-4', wishlisted && 'fill-current')} aria-hidden="true" />
+          </motion.span>
         )}
-      </button>
-      <button
+      </motion.button>
+      <motion.button
         type="button"
         onClick={handleToggleCompare}
+        whileTap={prefersReduced ? undefined : { scale: 0.9 }}
         aria-label={`${compared ? t('compare.remove') : t('compare.add')}: ${name}`}
         title={compared ? t('compare.remove') : t('compare.add')}
         aria-pressed={compared}
         className={cn(
-          'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow,transform] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
+          'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
           compared
             ? 'bg-emerald-800 text-white shadow-2'
             : 'bg-surface text-ink-secondary shadow-1 hover:bg-surface hover:text-ink hover:shadow-2',
         )}
       >
-        <GitCompareArrows className="size-4" aria-hidden="true" />
-      </button>
+        <motion.span
+          key={compared ? 'cmp-on' : 'cmp-off'}
+          initial={prefersReduced ? false : { scale: 0.8 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.micro, ease: LUMEX_EASE }}
+          className="inline-flex"
+        >
+          <GitCompareArrows className="size-4" aria-hidden="true" />
+        </motion.span>
+      </motion.button>
     </div>
   );
 
@@ -269,8 +311,13 @@ function ProductCardInner({
               aria-label={`${t('product.addToCart')}: ${name}`}
               className="min-h-11 gap-2 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
             >
-              {inCart ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
-              <span>{t('product.addToCartShort')}</span>
+              <StateFeedbackSwap
+                state={justAdded ? 'success' : 'idle'}
+                stateKey={justAdded ? 'added' : inCart ? 'in-cart' : 'default'}
+              >
+                {justAdded || inCart ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
+                <span>{t('product.addToCartShort')}</span>
+              </StateFeedbackSwap>
             </Button>
           </div>
         </div>
@@ -297,7 +344,7 @@ function ProductCardInner({
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
             className="h-full w-full"
             imgClassName={cn(
-              'p-2.5 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover/card:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100',
+              'p-2.5 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100',
               alternateImage &&
                 'transition-[transform,opacity] group-hover/card:opacity-0 motion-reduce:group-hover/card:opacity-100',
             )}
@@ -310,7 +357,7 @@ function ProductCardInner({
                 fit="contain"
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
                 className="h-full w-full"
-                imgClassName="p-2.5 sm:p-3 scale-[1.04]"
+                imgClassName="p-2.5 sm:p-3 scale-[1.03]"
               />
             </div>
           )}
@@ -367,13 +414,20 @@ function ProductCardInner({
         </div>
 
         <div className="mt-auto space-y-3 pt-1">
-          <PriceBlock
-            price={resolved.price}
-            originalPrice={hasActiveDiscount ? resolved.pricing.basePrice : undefined}
-            size="card"
-            layout="column"
-            className="min-h-14"
-          />
+          <div
+            className={cn(
+              'rounded-small transition-colors duration-(--motion-standard) motion-reduce:transition-none',
+              priceHighlighted && 'bg-emerald-50/80 ring-1 ring-emerald-500/40 px-1.5 -mx-1.5',
+            )}
+          >
+            <PriceBlock
+              price={resolved.price}
+              originalPrice={hasActiveDiscount ? resolved.pricing.basePrice : undefined}
+              size="card"
+              layout="column"
+              className="min-h-14"
+            />
+          </div>
           {wholesaleApplied && (
             <div className="-mt-1">
               <span className="inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-micro font-semibold text-emerald-800">
@@ -387,10 +441,19 @@ function ProductCardInner({
             onClick={handleAdd}
             title={isOutOfStock ? t('product.outOfStock') : t('product.addToCart')}
             aria-label={`${isOutOfStock ? t('product.outOfStock') : t('product.addToCart')}: ${name}`}
-            className="min-h-11 h-auto w-full min-w-0 gap-2 whitespace-normal px-2 py-2 [&_svg]:size-5"
+            className="min-h-11 h-auto w-full min-w-0 gap-2 whitespace-normal px-2 py-2 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
           >
-            {inCart && !isOutOfStock ? <Check className="size-5 shrink-0" aria-hidden="true" /> : <ShoppingCart className="size-5 shrink-0" aria-hidden="true" />}
-            <span className="text-caption">{isOutOfStock ? t('product.outOfStock') : t('product.addToCartShort')}</span>
+            <StateFeedbackSwap
+              state={justAdded ? 'success' : 'idle'}
+              stateKey={justAdded ? 'added' : inCart && !isOutOfStock ? 'in-cart' : 'default'}
+            >
+              {(justAdded || inCart) && !isOutOfStock ? (
+                <Check className="size-5 shrink-0" aria-hidden="true" />
+              ) : (
+                <ShoppingCart className="size-5 shrink-0" aria-hidden="true" />
+              )}
+              <span className="text-caption">{isOutOfStock ? t('product.outOfStock') : t('product.addToCartShort')}</span>
+            </StateFeedbackSwap>
           </Button>
         </div>
       </div>

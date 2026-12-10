@@ -39,9 +39,12 @@ import { SpecEditor } from '../../components/admin/SpecEditor';
 import { StickySaveBar } from '../../components/admin/StickySaveBar';
 import { QuickCategoryDialog } from '../../components/admin/QuickCategoryDialog';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
+import { AnimatePresence, motion } from 'motion/react';
+import { CollapseRegion } from '../../components/common/MotionPrimitives';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { enterExitFade, useLumexVariants } from '../../lib/motion';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -686,6 +689,8 @@ export function ProductFormPage() {
     });
   };
 
+  const variantCardVariants = useLumexVariants(enterExitFade);
+
   if (isEdit && productQuery.isLoading) {
     return (
       <div className="space-y-4">
@@ -793,25 +798,25 @@ export function ProductFormPage() {
           </div>
         )}
         <nav aria-label={t('adminWorkspace.editorSections')} className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-2">
-          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
             {t('admin.products.form.mainInfo')}
           </a>
-          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
             {t('admin.products.form.imagesTitle')}
           </a>
-          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
             {t('admin.products.form.identityTitle')}
           </a>
-          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
             {t('admin.products.form.specsTitle')}
           </a>
-          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
             {t('adminExtra.variantsTitle')}
           </a>
-          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
             {t('admin.products.form.pricingTitle')}
           </a>
-          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink hover:bg-emerald-50 hover:text-emerald-800">
+          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none">
             {t('admin.products.form.stockTitle')}
           </a>
         </nav>
@@ -1016,73 +1021,80 @@ export function ProductFormPage() {
                 </Button>
               </CardHeader>
               <CardContent className="space-y-3 pt-5">
-                {variantFields.map((vField, idx) => (
-                  <div
-                    key={vField.id}
-                    className="grid min-w-0 grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-4 sm:grid-cols-2 sm:items-end"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <Label htmlFor={`var-${idx}-hy`} className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
-                      <Input id={`var-${idx}-hy`} {...register(`variants.${idx}.label.hy`)} aria-invalid={Boolean(errors.variants?.[idx]?.label?.hy)} />
-                      {errors.variants?.[idx]?.label?.hy && <p role="alert" className="text-caption text-status-danger">{t('validation.required')}</p>}
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <Label htmlFor={`var-${idx}-ru`} className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
-                      <Input id={`var-${idx}-ru`} {...register(`variants.${idx}.label.ru`)} aria-invalid={Boolean(errors.variants?.[idx]?.label?.ru)} />
-                      {errors.variants?.[idx]?.label?.ru && <p role="alert" className="text-caption text-status-danger">{t('validation.required')}</p>}
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <Label htmlFor={`var-${idx}-delta`} className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
-                      <Input
-                        id={`var-${idx}-delta`}
-                        type="number"
-                        step="10"
-                        {...register(`variants.${idx}.priceDelta`, {
-                          setValueAs: (v) =>
-                            v === '' || v === null || Number.isNaN(Number(v))
-                              ? undefined
-                              : Number(v),
-                        })}
-                        className="font-mono"
-                        aria-invalid={Boolean(errors.variants?.[idx]?.priceDelta)}
-                      />
-                      {errors.variants?.[idx]?.priceDelta && <p role="alert" className="text-caption text-lumex-error-text">{t('adminV7.invalidValue')}</p>}
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <Label htmlFor={`var-${idx}-stock`} className="text-caption">{t('adminExtra.variantStock')}</Label>
-                      <Input
-                        id={`var-${idx}-stock`}
-                        type="number"
-                        min={0}
-                        {...register(`variants.${idx}.stock`, {
-                          setValueAs: (v) =>
-                            v === '' || v === null || Number.isNaN(Number(v))
-                              ? undefined
-                              : Number(v),
-                        })}
-                        className="font-mono"
-                        aria-invalid={Boolean(errors.variants?.[idx]?.stock)}
-                      />
-                      {errors.variants?.[idx]?.stock && <p role="alert" className="text-caption text-lumex-error-text">{t('adminV7.errors.INVALID_STOCK')}</p>}
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <Label htmlFor={`var-${idx}-suffix`} className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
-                      <Input id={`var-${idx}-suffix`} {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
-                    </div>
-                    <div className="flex justify-end sm:col-span-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => removeVariant(idx)}
-                        aria-label={t('admin.common.delete')}
-                        className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                <AnimatePresence initial={false}>
+                  {variantFields.map((vField, idx) => (
+                    <motion.div
+                      key={vField.id}
+                      layout="position"
+                      variants={variantCardVariants}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      className="grid min-w-0 grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/60 p-4 sm:grid-cols-2 sm:items-end"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <Label htmlFor={`var-${idx}-hy`} className="text-caption">{t('adminExtra.variantLabelHy')}</Label>
+                        <Input id={`var-${idx}-hy`} {...register(`variants.${idx}.label.hy`)} aria-invalid={Boolean(errors.variants?.[idx]?.label?.hy)} />
+                        {errors.variants?.[idx]?.label?.hy && <p role="alert" className="text-caption text-status-danger">{t('validation.required')}</p>}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <Label htmlFor={`var-${idx}-ru`} className="text-caption">{t('adminExtra.variantLabelRu')}</Label>
+                        <Input id={`var-${idx}-ru`} {...register(`variants.${idx}.label.ru`)} aria-invalid={Boolean(errors.variants?.[idx]?.label?.ru)} />
+                        {errors.variants?.[idx]?.label?.ru && <p role="alert" className="text-caption text-status-danger">{t('validation.required')}</p>}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <Label htmlFor={`var-${idx}-delta`} className="text-caption">{t('adminExtra.variantPriceDelta')}</Label>
+                        <Input
+                          id={`var-${idx}-delta`}
+                          type="number"
+                          step="10"
+                          {...register(`variants.${idx}.priceDelta`, {
+                            setValueAs: (v) =>
+                              v === '' || v === null || Number.isNaN(Number(v))
+                                ? undefined
+                                : Number(v),
+                          })}
+                          className="font-mono"
+                          aria-invalid={Boolean(errors.variants?.[idx]?.priceDelta)}
+                        />
+                        {errors.variants?.[idx]?.priceDelta && <p role="alert" className="text-caption text-lumex-error-text">{t('adminV7.invalidValue')}</p>}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <Label htmlFor={`var-${idx}-stock`} className="text-caption">{t('adminExtra.variantStock')}</Label>
+                        <Input
+                          id={`var-${idx}-stock`}
+                          type="number"
+                          min={0}
+                          {...register(`variants.${idx}.stock`, {
+                            setValueAs: (v) =>
+                              v === '' || v === null || Number.isNaN(Number(v))
+                                ? undefined
+                                : Number(v),
+                          })}
+                          className="font-mono"
+                          aria-invalid={Boolean(errors.variants?.[idx]?.stock)}
+                        />
+                        {errors.variants?.[idx]?.stock && <p role="alert" className="text-caption text-lumex-error-text">{t('adminV7.errors.INVALID_STOCK')}</p>}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <Label htmlFor={`var-${idx}-suffix`} className="text-caption">{t('adminExtra.variantSkuSuffix')}</Label>
+                        <Input id={`var-${idx}-suffix`} {...register(`variants.${idx}.skuSuffix`)} className="font-mono" />
+                      </div>
+                      <div className="flex justify-end sm:col-span-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => removeVariant(idx)}
+                          aria-label={t('admin.common.delete')}
+                          className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </CardContent>
             </Card>
 
@@ -1105,8 +1117,8 @@ export function ProductFormPage() {
                   )}
                 </button>
               </CardHeader>
-              {seoOpen && (
-                <CardContent id="product-seo-fields" className="space-y-4 border-t border-border-subtle pt-5">
+              <CollapseRegion id="product-seo-fields" open={seoOpen} keepMounted>
+                <CardContent className="space-y-4 border-t border-border-subtle pt-5">
                   <BilingualInput
                     idPrefix="seo-title"
                     labelHy={t('admin.products.form.metaTitleHy')}
@@ -1124,7 +1136,7 @@ export function ProductFormPage() {
                     rows={3}
                   />
                 </CardContent>
-              )}
+              </CollapseRegion>
             </Card>
           </div>
 
@@ -1445,7 +1457,7 @@ export function ProductFormPage() {
                         <span>{t('admin.products.pricing.reverseMode')}</span>
                       </button>
 
-                      {reverseOpen && (
+                      <CollapseRegion open={reverseOpen}>
                         <div className="space-y-2 rounded-control border border-border-subtle bg-surface p-3">
                           <Label
                             htmlFor="product-reverse-price"
@@ -1480,7 +1492,7 @@ export function ProductFormPage() {
                             </p>
                           )}
                         </div>
-                      )}
+                      </CollapseRegion>
                     </div>
                   )}
 

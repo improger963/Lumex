@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Check, ShoppingCart, Timer } from 'lucide-react';
 import { toast } from 'sonner';
 import { LumexImage } from '../common/LumexImage';
+import { PresenceFade, StateFeedbackSwap } from '../common/MotionPrimitives';
 import { PriceBlock } from '../common/PriceBlock';
 import { Button } from '../ui/button';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
@@ -87,6 +88,14 @@ export function DailyOfferCard({
   const promoImageUrl = useMediaUrl(offer.imageMediaId);
   const deliveryEstimate = useProductDeliveryEstimate(product);
   const wholesaleTier = useWholesaleTier();
+  const [justAdded, setJustAdded] = useState(false);
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+    };
+  }, []);
 
   const resolved = product ? resolveCatalogPricing(product, Date.now(), wholesaleTier) : null;
   const hasDiscount = Boolean(
@@ -119,6 +128,20 @@ export function DailyOfferCard({
   const showCountdown = Boolean(
     countdown && countdown.remainingMs > 0 && countdownTarget,
   );
+
+  const [priceFlash, setPriceFlash] = useState(false);
+  const prevPriceRef = useRef<number | null>(null);
+  const resolvedPrice = resolved?.price ?? null;
+  useEffect(() => {
+    if (resolvedPrice === null) return;
+    if (prevPriceRef.current !== null && prevPriceRef.current !== resolvedPrice) {
+      setPriceFlash(true);
+      const timer = window.setTimeout(() => setPriceFlash(false), 1400);
+      prevPriceRef.current = resolvedPrice;
+      return () => window.clearTimeout(timer);
+    }
+    prevPriceRef.current = resolvedPrice;
+  }, [resolvedPrice]);
 
   const name = product ? getLocalized(product.name, lang) : '';
   const heading = tr(offer.heading) || t('home.offer.title');
@@ -178,13 +201,16 @@ export function DailyOfferCard({
   const handleAdd = () => {
     if (!available) return;
     addToCart(product.id, 1, { expectedPrice: resolved.price });
+    setJustAdded(true);
+    if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = setTimeout(() => setJustAdded(false), 1500);
     toast.success(t('toast.addedToCart'));
   };
 
   return (
     <article
       className={cn(
-        'group flex h-full min-h-[460px] flex-col overflow-hidden rounded-hero border border-champagne-300 bg-champagne-50 shadow-1 transition-shadow duration-(--motion-hover) hover:shadow-2',
+        'group flex h-full min-h-[460px] flex-col overflow-hidden rounded-hero border border-champagne-300 bg-champagne-50 shadow-1 transition-[border-color,box-shadow] duration-(--motion-hover) hover:border-champagne-400 hover:shadow-2',
         className,
       )}
     >
@@ -207,7 +233,7 @@ export function DailyOfferCard({
             width={720}
             height={720}
             className="absolute inset-0 h-full w-full bg-transparent"
-            imgClassName="p-3 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            imgClassName="p-3 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         </Link>
         {discountPercent > 0 && (
@@ -236,13 +262,20 @@ export function DailyOfferCard({
             </div>
           )}
 
-          <PriceBlock
-            price={resolved.price}
-            originalPrice={hasDiscount && resolved ? resolved.pricing.basePrice : undefined}
-            discountPercent={0}
-            size="card"
-            layout="row"
-          />
+          <div
+            className={cn(
+              'rounded-control px-1.5 py-0.5 -mx-1.5 transition-colors duration-(--motion-hover) motion-reduce:transition-none',
+              priceFlash && 'bg-emerald-50 ring-1 ring-emerald-500/40',
+            )}
+          >
+            <PriceBlock
+              price={resolved.price}
+              originalPrice={hasDiscount && resolved ? resolved.pricing.basePrice : undefined}
+              discountPercent={0}
+              size="card"
+              layout="row"
+            />
+          </div>
 
           {note && <p className="text-caption text-ink-muted">{note}</p>}
 
@@ -253,25 +286,34 @@ export function DailyOfferCard({
               disabled={!available}
               className="h-auto min-h-11 min-w-0 flex-1 whitespace-normal px-3 py-2 text-caption"
             >
-              {inCart ? <Check className="size-4 shrink-0" aria-hidden="true" /> : <ShoppingCart className="size-4 shrink-0" aria-hidden="true" />}
-              <span>
-                {available ? t('product.addToCartShort') : t('product.outOfStock')}
-              </span>
+              <StateFeedbackSwap
+                state={justAdded ? 'success' : 'idle'}
+                stateKey={justAdded ? 'added' : inCart ? 'in-cart' : 'default'}
+              >
+                {justAdded || inCart ? (
+                  <Check className="size-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ShoppingCart className="size-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {available ? t('product.addToCartShort') : t('product.outOfStock')}
+                </span>
+              </StateFeedbackSwap>
             </Button>
             <Link
               to={productUrl}
               aria-label={`${ctaLabel}: ${name}`}
               title={ctaLabel}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-strong text-ink transition-colors duration-(--motion-button) hover:border-emerald-600 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-strong text-ink transition-[border-color,color,transform] duration-(--motion-button) hover:border-emerald-600 hover:text-emerald-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none"
             >
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
-          {inCart && (
+          <PresenceFade show={inCart} itemKey="daily-offer-in-cart">
             <p className="text-micro font-medium text-emerald-800">
               {t('home.offer.inCart')}
             </p>
-          )}
+          </PresenceFade>
         </div>
       </div>
     </article>

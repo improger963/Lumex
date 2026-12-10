@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import type {
   ColumnDef,
   RowSelectionState,
@@ -14,6 +15,7 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { AdminTable } from '../../components/admin/AdminTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { ErrorState } from '../../components/common/ErrorState';
+import { PresenceFade, SelectionIndicator } from '../../components/common/MotionPrimitives';
 import type { DataTableSortState } from '../../components/admin/DataTable';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
 import { StatusBadge } from '../../components/admin/StatusBadge';
@@ -51,6 +53,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ORDER_STATUSES, ORDER_TRANSITIONS, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { formatDeliveryDate, isPromiseAtRisk, isPromiseOverdue } from '../../lib/delivery';
 import { escapeCsvCell } from '../../lib/csv';
+import { enterExitSlideUp, useLumexVariants } from '../../lib/motion';
 import { queryKeys } from '../../lib/queryKeys';
 import { cn, formatAmd, formatCompactDate, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
@@ -103,6 +106,7 @@ export function OrdersListPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const bulkVariants = useLumexVariants(enterExitSlideUp);
 
   const qParam = searchParams.get('q') ?? '';
   const statusParam = (searchParams.get('status') ?? '') as OrderStatus | '';
@@ -756,16 +760,22 @@ export function OrdersListPage() {
                 onClick={() => updateParam('status', st)}
                 aria-pressed={active}
                 className={cn(
-                  'relative flex min-h-10 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                  'relative flex min-h-10 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-[colors,transform] duration-(--motion-button) whitespace-nowrap active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
                   active
-                    ? 'bg-emerald-50 font-semibold text-emerald-800'
+                    ? 'font-semibold text-emerald-800'
                     : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                 )}
               >
-                <span>{label}</span>
+                {active && (
+                  <SelectionIndicator
+                    layoutId="admin-orders-status-pill"
+                    className="absolute inset-0 rounded-control bg-emerald-50"
+                  />
+                )}
+                <span className="relative z-10">{label}</span>
                 <span
                   className={cn(
-                    'rounded-full px-2 py-1 font-sans text-micro font-semibold leading-none tabular-nums',
+                    'relative z-10 rounded-full px-2 py-1 font-sans text-micro font-semibold leading-none tabular-nums',
                     active
                       ? 'bg-emerald-700 text-white'
                       : 'bg-surface-muted text-ink-muted',
@@ -893,7 +903,7 @@ export function OrdersListPage() {
           }
         />
 
-        {pendingNewOrders > 0 && (
+        <PresenceFade show={pendingNewOrders > 0} itemKey="orders-realtime-banner">
           <div
             role="status"
             data-testid="new-orders-banner"
@@ -911,13 +921,14 @@ export function OrdersListPage() {
               {t('admin.realtime.showNewOrders')}
             </Button>
           </div>
-        )}
+        </PresenceFade>
 
         <AdminTable
           data={ordersQuery.data?.items ?? []}
           columns={columns}
           getRowId={(r) => r.id}
           isLoading={ordersQuery.isLoading}
+          isFetching={ordersQuery.isFetching}
           rowSelection={rowSelection}
           onRowSelectionChange={setRowSelection}
           columnVisibility={columnVisibility}
@@ -926,6 +937,27 @@ export function OrdersListPage() {
           sort={parseOrderSort(sortParam)}
           onSortChange={(next) => updateParam('sort', toOrderSort(next), false)}
           onRowClick={(order) => setQuickViewOrder(order)}
+          renderSubRow={(order) => (
+            <div className="flex flex-wrap items-center justify-between gap-4 text-caption">
+              <div className="flex flex-wrap items-center gap-3 text-ink-secondary">
+                {order.items.slice(0, 4).map((item, idx) => (
+                  <span key={`${item.productId}-${idx}`} className="inline-flex items-center gap-1 rounded-control bg-surface px-2.5 py-1 border border-border-subtle">
+                    <span className="font-medium text-ink">{getLocalized(item.name, lang)}</span>
+                    <span className="text-ink-muted">×{item.qty}</span>
+                  </span>
+                ))}
+                {order.items.length > 4 && (
+                  <span className="text-ink-muted">+{order.items.length - 4}</span>
+                )}
+              </div>
+              <Link
+                to={`/admin/orders/${order.id}`}
+                className="font-semibold text-emerald-800 hover:underline"
+              >
+                {t('admin.perfection.fullDetail')} →
+              </Link>
+            </div>
+          )}
           renderMobileCard={(order, { isSelected, onToggleSelect }) => {
             const totalQty = order.items.reduce((sum, i) => sum + i.qty, 0);
             const pm = PAYMENT_METHODS.find((m) => m.id === order.payment);
@@ -1021,51 +1053,58 @@ export function OrdersListPage() {
           }
         />
 
-        {selectedIds.length > 0 && (
-          <div
-            aria-live="polite"
-            className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
-          >
-            <span className="inline-flex items-center gap-2 text-small font-semibold text-ink">
-              <Badge variant="status" className="tabular-nums">
-                {selectedIds.length}
-              </Badge>
-              <span>{t('admin.common.selected', { count: selectedIds.length })}</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={bulkStatus}
-                onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
-                aria-label={t('admin.orders.bulkStatus')}
-                className="h-11 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-9 sm:text-small"
-              >
-                {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'] as OrderStatus[]).map(
-                  (st) => (
-                    <option key={st} value={st}>
-                      {getLocalized(ORDER_STATUSES[st].label, lang)}
-                    </option>
-                  ),
-                )}
-              </select>
-              <Button
-                type="button"
-                size="sm"
-                variant="default"
-                onClick={() => setBulkConfirmOpen(true)}
-              >
-                {t('admin.common.apply')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setRowSelection({})}
-              >
-                {t('admin.common.clearSelection')}
-              </Button>
-            </div>
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {selectedIds.length > 0 && (
+            <motion.div
+              key="orders-bulk-toolbar"
+              variants={bulkVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              aria-live="polite"
+              className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
+            >
+              <span className="inline-flex items-center gap-2 text-small font-semibold text-ink">
+                <Badge variant="status" className="tabular-nums">
+                  {selectedIds.length}
+                </Badge>
+                <span>{t('admin.common.selected', { count: selectedIds.length })}</span>
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={bulkStatus}
+                  onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
+                  aria-label={t('admin.orders.bulkStatus')}
+                  className="h-11 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-9 sm:text-small"
+                >
+                  {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'] as OrderStatus[]).map(
+                    (st) => (
+                      <option key={st} value={st}>
+                        {getLocalized(ORDER_STATUSES[st].label, lang)}
+                      </option>
+                    ),
+                  )}
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="default"
+                  onClick={() => setBulkConfirmOpen(true)}
+                >
+                  {t('admin.common.apply')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setRowSelection({})}
+                >
+                  {t('admin.common.clearSelection')}
+                </Button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <ConfirmDialog
           open={Boolean(statusChangeTarget)}

@@ -8,6 +8,7 @@ import { ContentEditorShell } from '../../components/admin/content/ContentEditor
 import { ContentKindForm } from '../../components/admin/content/ContentKindForm';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { ErrorState } from '../../components/common/ErrorState';
+import { InlineProgressTrack } from '../../components/common/MotionPrimitives';
 import { pageKey } from '../../lib/contentRules';
 import { cn } from '../../lib/utils';
 import { useContentList, useContentRecord } from '../../hooks/useContent';
@@ -86,6 +87,12 @@ export function ContentPagesPage() {
       subtitle={t('admin.cms.pages.subtitle')}
       actions={backLink}
     >
+      <InlineProgressTrack
+        active={
+          (listQuery.isFetching && !listQuery.isLoading) ||
+          (recordQuery.isFetching && !recordQuery.isLoading)
+        }
+      />
       <p className="text-caption text-ink-muted">{t('admin.cms.pages.seededNote')}</p>
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] xl:items-start">
         <nav
@@ -111,7 +118,7 @@ export function ContentPagesPage() {
                       to={`/admin/content/pages/${encodeURIComponent(entrySlug)}`}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-small transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                        'flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-small transition-all duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none',
                         active
                           ? 'bg-emerald-50 font-semibold text-emerald-900'
                           : 'text-ink hover:bg-surface-muted',

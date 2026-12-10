@@ -347,7 +347,7 @@ export function ItemShell({
   };
 
   return (
-    <div className="rounded-control border border-border-subtle bg-surface-muted/40 p-3 sm:p-4">
+    <div className="rounded-control border border-border-subtle bg-surface-muted/40 p-3 transition-colors duration-150 hover:border-border-strong sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 break-words text-small font-semibold text-ink">{title}</p>
         <div className="flex max-w-full flex-wrap items-center gap-1">

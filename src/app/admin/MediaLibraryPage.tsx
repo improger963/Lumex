@@ -9,6 +9,7 @@ import { getLocalized } from '../../lib/utils';
 import { useUiStore } from '../../store/uiStore';
 import { LocalizedField } from '../../components/admin/content/contentFields';
 import { LumexImage } from '../../components/common/LumexImage';
+import { InlineProgressTrack } from '../../components/common/MotionPrimitives';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -160,6 +161,7 @@ export function MediaLibraryPage() {
         <p className="text-caption text-ink-muted">{t('admin.cms.media.sizeHint')}</p>
       </div>
       <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('admin.cms.mediaPicker.search')} aria-label={t('admin.cms.mediaPicker.search')} className="max-w-lg" />
+      <InlineProgressTrack active={assetsQuery.isFetching && !assetsQuery.isLoading} />
 
       {assetsQuery.isLoading ? (
         <div className="flex justify-center py-12">
@@ -180,15 +182,17 @@ export function MediaLibraryPage() {
           {assets.map((asset) => (
             <li
               key={asset.id}
-              className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1"
+              className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 motion-reduce:transform-none"
             >
-              <LumexImage
-                src={asset.url}
-                alt={getLocalized(asset.alt, lang) || asset.filename}
-                fit="contain"
-                className="aspect-[4/3] w-full"
-                sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-              />
+              <div className="overflow-hidden">
+                <LumexImage
+                  src={asset.url}
+                  alt={getLocalized(asset.alt, lang) || asset.filename}
+                  fit="contain"
+                  className="aspect-[4/3] w-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                />
+              </div>
               <div className="flex flex-1 flex-col gap-2 p-4">
                 <p className="break-all text-small font-semibold text-ink">{asset.filename}</p>
                 <p className="truncate font-mono text-micro text-ink-muted">{asset.id}</p>

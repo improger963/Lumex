@@ -19,6 +19,7 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { BilingualInput } from '../../components/admin/BilingualInput';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { EmptyStateAdmin } from '../../components/admin/EmptyStateAdmin';
+import { CollapseRegion, InlineProgressTrack } from '../../components/common/MotionPrimitives';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LumexImage } from '../../components/common/LumexImage';
@@ -66,6 +67,7 @@ export function CategoriesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [slugManual, setSlugManual] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const form = useForm<CategoryFormValues>({
     resolver: zodResolver(categoryFormSchema),
@@ -218,6 +220,7 @@ export function CategoriesPage() {
     const [moved] = ordered.splice(fromIdx, 1);
     ordered.splice(toIdx, 0, moved);
     setDragId(null);
+    setDragOverId(null);
     try {
       await reorderMutation.mutateAsync({
         parentId,
@@ -268,6 +271,7 @@ export function CategoriesPage() {
         </Button>
       }
     >
+      <InlineProgressTrack active={categoriesQuery.isFetching && !categoriesQuery.isLoading} />
 
       {categoriesQuery.isLoading ? (
         <div className="space-y-2">
@@ -298,12 +302,19 @@ export function CategoriesPage() {
                   <div
                     draggable
                     onDragStart={() => setDragId(root.id)}
-                    onDragEnd={() => setDragId(null)}
-                    onDragOver={(e) => e.preventDefault()}
+                    onDragEnd={() => { setDragId(null); setDragOverId(null); }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragId && dragId !== root.id) setDragOverId(root.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverId === root.id) setDragOverId(null);
+                    }}
                     onDrop={() => void handleDropReorder(roots, null, root.id)}
                     className={cn(
-                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-muted/70',
-                      dragId === root.id && 'border-y border-emerald-600 bg-emerald-50/70',
+                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-muted/70',
+                      dragId === root.id && 'border-y border-emerald-600 bg-emerald-50/70 opacity-75',
+                      dragOverId === root.id && dragId !== root.id && 'border-t-2 border-t-emerald-600 bg-emerald-50/40',
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -318,15 +329,16 @@ export function CategoriesPage() {
                         }
                         disabled={children.length === 0}
                         aria-expanded={children.length > 0 ? isExpanded : undefined}
-                        className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-control text-ink-muted hover:bg-surface-muted disabled:opacity-30"
+                        className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-control text-ink-muted transition-all duration-150 hover:bg-surface-muted active:scale-95 disabled:opacity-30"
                         aria-label={t('admin.common.toggleChildren')}
                         title={t('admin.common.toggleChildren')}
                       >
-                        {isExpanded ? (
-                          <ChevronDown className="size-4" />
-                        ) : (
-                          <ChevronRight className="size-4" />
-                        )}
+                        <ChevronRight
+                          className={cn(
+                            'size-4 transition-transform duration-150 motion-reduce:transition-none',
+                            isExpanded && 'rotate-90',
+                          )}
+                        />
                       </button>
                       {root.image ? (
                         <LumexImage src={root.image} alt="" fit="contain" sizes="44px" className="size-11 shrink-0 rounded-control bg-surface-muted" />
@@ -411,24 +423,32 @@ export function CategoriesPage() {
                     </div>
                   </div>
 
-                  {isExpanded &&
-                    children.map((child, childIdx) => {
-                      const childCount = productCounts.get(child.id) ?? 0;
-                      return (
-                        <div
-                          key={child.id}
-                          draggable
-                          onDragStart={() => setDragId(child.id)}
-                          onDragEnd={() => setDragId(null)}
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={() =>
-                            void handleDropReorder(children, root.id, child.id)
-                          }
-                          className={cn(
-                            'flex min-h-12 flex-wrap items-center justify-between gap-3 border-l-2 border-emerald-200 bg-surface-muted/45 py-3 pr-4 pl-5 transition-colors duration-150 hover:bg-surface-muted sm:pl-12',
-                            dragId === child.id && 'border-y border-emerald-600 bg-emerald-50/70',
-                          )}
-                        >
+                  <CollapseRegion open={isExpanded && children.length > 0}>
+                    <div className="divide-y divide-border-subtle">
+                      {children.map((child, childIdx) => {
+                        const childCount = productCounts.get(child.id) ?? 0;
+                        return (
+                          <div
+                            key={child.id}
+                            draggable
+                            onDragStart={() => setDragId(child.id)}
+                            onDragEnd={() => { setDragId(null); setDragOverId(null); }}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              if (dragId && dragId !== child.id) setDragOverId(child.id);
+                            }}
+                            onDragLeave={() => {
+                              if (dragOverId === child.id) setDragOverId(null);
+                            }}
+                            onDrop={() =>
+                              void handleDropReorder(children, root.id, child.id)
+                            }
+                            className={cn(
+                              'flex min-h-12 flex-wrap items-center justify-between gap-3 border-l-2 border-emerald-200 bg-surface-muted/45 py-3 pr-4 pl-5 transition-colors duration-150 hover:bg-surface-muted sm:pl-12',
+                              dragId === child.id && 'border-y border-emerald-600 bg-emerald-50/70 opacity-75',
+                              dragOverId === child.id && dragId !== child.id && 'border-t-2 border-t-emerald-600 bg-emerald-50/40',
+                            )}
+                          >
                           <div className="flex min-w-0 items-center gap-3">
                             <GripVertical className="size-4 shrink-0 cursor-grab text-ink-subtle" />
                             <div className="min-w-0">
@@ -502,9 +522,11 @@ export function CategoriesPage() {
                               <Trash2 className="size-4" />
                             </Button>
                           </div>
-                        </div>
-                      );
-                    })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CollapseRegion>
                 </Fragment>
               );
             })}

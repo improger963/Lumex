@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
+import { Check, CircleAlert, Save } from 'lucide-react';
+import { enterExitSlideUp, useLumexVariants } from '../../lib/motion';
 import { cn } from '../../lib/utils';
-import { CircleAlert, Save } from 'lucide-react';
 import { Button } from '../ui/button';
 
 type StickySaveBarProps = {
@@ -30,52 +32,88 @@ export function StickySaveBar({
   className,
 }: StickySaveBarProps) {
   const { t } = useTranslation();
+  const variants = useLumexVariants(enterExitSlideUp);
+  const wasSavingRef = useRef(saving);
+  const [savedJustNow, setSavedJustNow] = useState(false);
 
-  if (!dirty && !saving) {
-    return null;
-  }
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (wasSavingRef.current && !saving && !dirty) {
+      setSavedJustNow(true);
+      timer = setTimeout(() => setSavedJustNow(false), 1800);
+    }
+    if (dirty || saving) {
+      setSavedJustNow(false);
+    }
+    wasSavingRef.current = saving;
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [saving, dirty]);
+
+  const showBar = dirty || saving || savedJustNow;
 
   return (
-    <div
-      data-admin-chrome
-      role="region"
-      /* The bar mirrors an action that also exists in the page toolbar, so it is
-         named for its purpose: naming it after the button made screen readers
-         announce the same label twice. */
-      aria-label={hint ?? t('admin.perfection.unsavedHint')}
-      className={cn(
-        'sticky bottom-0 z-20 flex flex-col gap-3 rounded-card border border-emerald-200 bg-surface/95 p-3 shadow-2 backdrop-blur-md safe-bottom-bar sm:bottom-3 sm:flex-row sm:items-center sm:justify-between sm:p-4',
-        className,
-      )}
-    >
-      <p role="status" className="flex min-w-0 items-center gap-2 text-small font-medium text-ink">
-        <CircleAlert className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />
-        {hint ?? t('admin.perfection.unsavedHint')}
-      </p>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {extraActions}
-        {onCancel && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onCancel}
-            disabled={saving}
-          >
-            {cancelLabel ?? t('admin.common.cancel')}
-          </Button>
-        )}
-        <Button
-          type={onSave ? 'button' : 'submit'}
-          form={onSave ? undefined : formId}
-          onClick={onSave}
-          disabled={saving}
-          loading={saving}
-          className="min-h-11"
+    <AnimatePresence initial={false}>
+      {showBar && (
+        <motion.div
+          key="sticky-save-bar"
+          variants={variants}
+          initial="hidden"
+          animate="visible"
+          exit="exit"
+          data-admin-chrome
+          role="region"
+          /* The bar mirrors an action that also exists in the page toolbar, so it is
+             named for its purpose: naming it after the button made screen readers
+             announce the same label twice. */
+          aria-label={hint ?? t('admin.perfection.unsavedHint')}
+          className={cn(
+            'sticky bottom-0 z-20 flex flex-col gap-3 rounded-card border bg-surface/95 p-3 shadow-2 backdrop-blur-md safe-bottom-bar sm:bottom-3 sm:flex-row sm:items-center sm:justify-between sm:p-4',
+            savedJustNow ? 'border-emerald-300' : 'border-emerald-200',
+            className,
+          )}
         >
-          {!saving && <Save className="size-4" aria-hidden="true" />}
-          <span>{saveLabel ?? t('admin.common.save')}</span>
-        </Button>
-      </div>
-    </div>
+          <p role="status" className="flex min-w-0 items-center gap-2 text-small font-medium text-ink">
+            {savedJustNow ? (
+              <Check className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />
+            ) : (
+              <CircleAlert className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />
+            )}
+            <span>
+              {savedJustNow
+                ? t('retail.saved')
+                : hint ?? t('admin.perfection.unsavedHint')}
+            </span>
+          </p>
+          {!savedJustNow && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {extraActions}
+              {onCancel && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={onCancel}
+                  disabled={saving}
+                >
+                  {cancelLabel ?? t('admin.common.cancel')}
+                </Button>
+              )}
+              <Button
+                type={onSave ? 'button' : 'submit'}
+                form={onSave ? undefined : formId}
+                onClick={onSave}
+                disabled={saving}
+                loading={saving}
+                className="min-h-11"
+              >
+                {!saving && <Save className="size-4" aria-hidden="true" />}
+                <span>{saveLabel ?? t('admin.common.save')}</span>
+              </Button>
+            </div>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

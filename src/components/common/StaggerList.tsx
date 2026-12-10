@@ -3,21 +3,24 @@ import { motion } from 'motion/react';
 import {
   staggerContainer,
   staggerItem,
+  useLumexReducedMotion,
   useLumexVariants,
 } from '../../lib/motion';
 
 type StaggerProps = {
   children: ReactNode;
   className?: string;
+  immediate?: boolean;
 };
 
-export function StaggerList({ children, className }: StaggerProps) {
+export function StaggerList({ children, className, immediate = false }: StaggerProps) {
+  const prefersReduced = useLumexReducedMotion();
   const variants = useLumexVariants(staggerContainer);
 
   return (
     <motion.div
       variants={variants}
-      initial="hidden"
+      initial={prefersReduced || immediate ? false : 'hidden'}
       animate="visible"
       className={className}
     >
@@ -26,8 +29,13 @@ export function StaggerList({ children, className }: StaggerProps) {
   );
 }
 
-export function StaggerItem({ children, className }: StaggerProps) {
+export function StaggerItem({ children, className, immediate = false }: StaggerProps) {
+  const prefersReduced = useLumexReducedMotion();
   const variants = useLumexVariants(staggerItem);
+
+  if (immediate || prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
 
   return (
     <motion.div variants={variants} className={className}>

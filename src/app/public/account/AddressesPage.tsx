@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -31,6 +32,11 @@ import {
 import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useStoreSettings } from '../../../hooks/useStoreSettings';
 import { REGIONS } from '../../../lib/constants';
+import {
+  LUMEX_EASE,
+  MOTION_DURATION,
+  useLumexReducedMotion,
+} from '../../../lib/motion';
 import { usePageSeo } from '../../../lib/seo';
 import { cn, formatPhone, getLocalized } from '../../../lib/utils';
 import { addressSchema, type AddressFormValues } from '../../../lib/validation';
@@ -143,7 +149,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
                     setValue('label', preset, { shouldValidate: true })
                   }
                   className={cn(
-                    'min-h-11 rounded-control border px-3 py-2 text-small font-medium transition-colors duration-150',
+                    'min-h-11 rounded-control border px-3 py-2 text-small font-medium transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:active:scale-100',
                     currentLabel === preset
                       ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-800'
                       : 'border-border-subtle bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -292,6 +298,7 @@ export function AddressesPage() {
   const user = useAuthStore((s) => s.user);
   const lang = useUiStore((s) => s.lang) as Locale;
   const headingRef = useFocusHeading();
+  const prefersReduced = useLumexReducedMotion();
 
   const addressesQuery = useMyAddresses();
   const { data: settings } = useStoreSettings();
@@ -400,81 +407,98 @@ export function AddressesPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {addresses.map((addr) => {
-            const regionObj = regions.find((r) => r.id === addr.region);
-            return (
-              <div
-                key={addr.id}
-                className={cn('flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-surface p-4 shadow-1 sm:p-5', addr.isDefault ? 'border-emerald-200' : 'border-border-subtle')}
-              >
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50"><MapPin className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} /></span>
-                      <span className="break-words font-heading text-h4 text-ink">
-                        {addr.label}
-                      </span>
+          <AnimatePresence initial={false}>
+            {addresses.map((addr) => {
+              const regionObj = regions.find((r) => r.id === addr.region);
+              return (
+                <motion.div
+                  key={addr.id}
+                  layout={!prefersReduced}
+                  initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={
+                    prefersReduced
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.97 }
+                  }
+                  transition={{
+                    duration: prefersReduced ? 0 : MOTION_DURATION.standard,
+                    ease: LUMEX_EASE,
+                  }}
+                  className={cn(
+                    'flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-surface p-4 shadow-1 transition-colors duration-(--motion-standard) sm:p-5',
+                    addr.isDefault ? 'border-emerald-300' : 'border-border-subtle hover:border-border-strong',
+                  )}
+                >
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50"><MapPin className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} /></span>
+                        <span className="break-words font-heading text-h4 text-ink">
+                          {addr.label}
+                        </span>
+                      </div>
+                      {addr.isDefault && (
+                        <Badge variant="default">
+                          {t('account.addresses.default')}
+                        </Badge>
+                      )}
                     </div>
-                    {addr.isDefault && (
-                      <Badge variant="default">
-                        {t('account.addresses.default')}
-                      </Badge>
+
+                    <div className="space-y-2 break-words text-small text-ink-muted">
+                      <p className="font-medium text-ink">
+                        {addr.recipientName}
+                      </p>
+                      <p className="text-caption font-medium text-ink tabular-nums">
+                        {formatPhone(addr.phone)}
+                      </p>
+                      <p>
+                        {regionObj
+                          ? getLocalized(regionObj.name, lang)
+                          : addr.region}
+                        , {addr.city}
+                      </p>
+                      <p>{addr.address}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
+                    {!addr.isDefault && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleSetDefault(addr.id)}
+                        disabled={setDefaultMutation.isPending}
+                      >
+                        <Star className="size-4" aria-hidden="true" strokeWidth={1.75} />
+                        <span>{t('account.addresses.setDefault')}</span>
+                      </Button>
                     )}
-                  </div>
-
-                  <div className="space-y-2 break-words text-small text-ink-muted">
-                    <p className="font-medium text-ink">
-                      {addr.recipientName}
-                    </p>
-                    <p className="text-caption font-medium text-ink tabular-nums">
-                      {formatPhone(addr.phone)}
-                    </p>
-                    <p>
-                      {regionObj
-                        ? getLocalized(regionObj.name, lang)
-                        : addr.region}
-                      , {addr.city}
-                    </p>
-                    <p>{addr.address}</p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
-                  {!addr.isDefault && (
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={() => void handleSetDefault(addr.id)}
-                      disabled={setDefaultMutation.isPending}
+                      onClick={() => handleOpenEdit(addr)}
                     >
-                      <Star className="size-4" aria-hidden="true" strokeWidth={1.75} />
-                      <span>{t('account.addresses.setDefault')}</span>
+                      <Pencil className="size-4" aria-hidden="true" strokeWidth={1.75} />
+                      <span>{t('account.addresses.edit')}</span>
                     </Button>
-                  )}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleOpenEdit(addr)}
-                  >
-                    <Pencil className="size-4" aria-hidden="true" strokeWidth={1.75} />
-                    <span>{t('account.addresses.edit')}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-status-danger no-underline hover:bg-status-danger/10 hover:text-status-danger"
-                    onClick={() => setDeleting(addr)}
-                  >
-                    <Trash2 className="size-4" aria-hidden="true" strokeWidth={1.75} />
-                    <span>{t('account.addresses.delete')}</span>
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-status-danger no-underline hover:bg-status-danger/10 hover:text-status-danger"
+                      onClick={() => setDeleting(addr)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" strokeWidth={1.75} />
+                      <span>{t('account.addresses.delete')}</span>
+                    </Button>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
         </div>
       )}
 

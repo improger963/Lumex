@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ArrowLeft, MessageSquare, Phone, Save } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { OperationRecovery, retailSelectClass } from '../../components/admin/RetailFormGuard';
+import { InlineProgressTrack, PresenceFade } from '../../components/common/MotionPrimitives';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -105,7 +106,7 @@ function CustomerCreatePage() {
           <FieldWrapper htmlFor="customer-notes" label={t('crm.notes')}>
             <Textarea id="customer-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </FieldWrapper>
-          <Button type="button" size="sm" onClick={() => void handleSave()} disabled={!canSubmit || operation.busy}>
+          <Button type="button" size="sm" loading={operation.busy} onClick={() => void handleSave()} disabled={!canSubmit || operation.busy}>
             <Save className="size-4 mr-1" />
             <span>{t('crm.saveCustomer')}</span>
           </Button>
@@ -138,6 +139,7 @@ function CustomerViewPage({ id }: { id: string }) {
 
   return (
     <AdminPage title={profile.name} subtitle={t(`crm.sourceMap.${profile.source}`)}>
+      <InlineProgressTrack active={query.isFetching && !query.isLoading} />
       <div className="mb-4">
         <Button variant="secondary" nativeButton={false} render={<Link to="/admin/customers" />} size="sm">
           <ArrowLeft className="size-4 mr-1" />{t('crm.backToCustomers')}
@@ -234,7 +236,7 @@ function ContactCard({ profile }: { profile: CustomerProfile }) {
           <Textarea id="edit-customer-notes" rows={3} value={notes} disabled={!profile.linked} onChange={(e) => setNotes(e.target.value)} />
         </FieldWrapper>
         {profile.linked && (
-          <Button type="button" size="sm" onClick={() => void handleSave()} disabled={!canSave}>
+          <Button type="button" size="sm" loading={operation.busy} onClick={() => void handleSave()} disabled={!canSave}>
             <Save className="size-4 mr-1" />
             <span>{t('crm.saveCustomer')}</span>
           </Button>
@@ -269,14 +271,14 @@ function GroupEditor({ profile }: { profile: CustomerProfile }) {
       <CardContent className="space-y-3 pt-4">
         <OperationRecovery pending={!!operation.pending} busy={operation.busy} onRecover={() => void operation.recover()} />
         <p className="text-micro text-ink-muted">{t('crm.groupHint')}</p>
-        {(currentGroup === 'wholesale' || currentGroup === 'vip') && (
+        <PresenceFade show={currentGroup === 'wholesale' || currentGroup === 'vip'}>
           <div
             data-testid="customer-wholesale-banner"
             className="flex items-start gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-small text-emerald-900"
           >
             <span>{t('adminExtra.wholesaleTierBanner')}</span>
           </div>
-        )}
+        </PresenceFade>
         <div className="flex flex-wrap gap-2">
           {GROUP_KEYS.map((g) => (
             <Button
@@ -323,7 +325,7 @@ function PromoteNotice({ profile }: { profile: CustomerProfile }) {
       <CardContent className="space-y-3 pt-4">
         <OperationRecovery pending={!!operation.pending} busy={operation.busy} onRecover={() => void operation.recover()} />
         <p className="text-small text-ink-muted">{t('crm.promoteHint')}</p>
-        <Button type="button" size="sm" onClick={() => void handleCreate()} disabled={operation.busy}>
+        <Button type="button" size="sm" loading={operation.busy} onClick={() => void handleCreate()} disabled={operation.busy}>
           <Save className="size-4 mr-1" />
           <span>{t('crm.promoteAction')}</span>
         </Button>
@@ -387,7 +389,7 @@ function OrderHistory({ profile, lang }: { profile: CustomerProfile; lang: Local
             </thead>
             <tbody>
               {profile.orders.map((o) => (
-                <tr key={o.id} className="border-t border-border-subtle">
+                <tr key={o.id} className="border-t border-border-subtle transition-colors duration-150 hover:bg-surface-muted/40">
                   <td className="py-1">
                     <Link to={`/admin/orders/${o.id}`} className="text-emerald-700 underline">{o.id}</Link>
                   </td>

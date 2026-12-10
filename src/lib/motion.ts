@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { Variants } from 'motion/react';
+import { useEffect, useMemo, useState } from 'react';
+import type { Transition, Variants } from 'motion/react';
 
 export function useLumexReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -19,33 +19,94 @@ export function useLumexReducedMotion(): boolean {
   return reduced;
 }
 
+/**
+ * Motion duration contract (seconds). Published to `--motion-*` CSS custom
+ * properties in `src/main.tsx` so CSS transitions and Framer Motion share one clock:
+ * - Micro feedback: 100–150ms (`instant`, `feedback`, `micro`, `button`)
+ * - Standard interaction: 180–240ms (`standard`, `hover`, `selection`)
+ * - Component transition: 240–320ms (`page`, `dialog`, `component`, `drawer`, `image`)
+ * - Major layout transition: 300–400ms (`layout`)
+ */
 export const MOTION_DURATION = {
-  instant: 0.12,
-  micro: 0.16,
-  button: 0.16,
-  hover: 0.24,
-  image: 0.36,
+  instant: 0.1,
+  feedback: 0.14,
+  micro: 0.14,
+  button: 0.15,
+  selection: 0.19,
+  standard: 0.2,
+  hover: 0.2,
+  page: 0.24,
   dialog: 0.26,
-  drawer: 0.3,
-  hero: 0.7,
-  standard: 0.26,
-  page: 0.26,
+  component: 0.28,
+  drawer: 0.28,
+  image: 0.32,
+  layout: 0.34,
+  hero: 0.65,
 } as const;
 
 export const LUMEX_EASE = [0.22, 1, 0.36, 1] as const;
+export const LUMEX_EASE_EMPHASIS = [0.16, 1, 0.3, 1] as const;
+export const LUMEX_EASE_EXIT = [0.4, 0, 1, 1] as const;
+
+export const LUMEX_SPRING = {
+  /** Tactile micro-springs for toggles, steppers, counters, selection rings */
+  tactile: { type: 'spring', stiffness: 520, damping: 34, mass: 0.7 } as const,
+  /** Crisp standard spring for nav indicators, tabs, and popovers */
+  snappy: { type: 'spring', stiffness: 440, damping: 34, mass: 0.85 } as const,
+  /** Restrained spring for drawers, layout reflows, and sticky toolbars */
+  gentle: { type: 'spring', stiffness: 340, damping: 32, mass: 0.95 } as const,
+} as const;
+
+export function getReducedTransition(
+  prefersReduced: boolean,
+  transition: Transition,
+): Transition {
+  return prefersReduced ? { duration: 0 } : transition;
+}
+
+export const LUMEX_INTERACTION = {
+  cardHover: (prefersReduced: boolean) =>
+    prefersReduced
+      ? {}
+      : {
+          y: -2,
+          transition: { duration: MOTION_DURATION.hover, ease: LUMEX_EASE },
+        },
+  buttonPress: (prefersReduced: boolean) =>
+    prefersReduced
+      ? {}
+      : {
+          scale: 0.97,
+          transition: { duration: MOTION_DURATION.instant, ease: LUMEX_EASE },
+        },
+  subtlePress: (prefersReduced: boolean) =>
+    prefersReduced
+      ? {}
+      : {
+          scale: 0.985,
+          transition: { duration: MOTION_DURATION.instant, ease: LUMEX_EASE },
+        },
+  iconBump: (prefersReduced: boolean) =>
+    prefersReduced
+      ? undefined
+      : {
+          scale: [1, 1.16, 1],
+          transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
+        },
+} as const;
 
 export const staggerContainer: Variants = {
   hidden: {},
   visible: {
     transition: {
-      staggerChildren: 0.02,
+      staggerChildren: 0.025,
       delayChildren: 0,
     },
   },
 };
 
 export const staggerItem: Variants = {
-  hidden: { opacity: 0, y: 10 },
+  hidden: { opacity: 0, y: 8 },
   visible: {
     opacity: 1,
     y: 0,
@@ -60,6 +121,11 @@ export const scaleIn: Variants = {
     scale: 1,
     transition: { duration: MOTION_DURATION.dialog, ease: LUMEX_EASE },
   },
+  exit: {
+    opacity: 0,
+    scale: 0.98,
+    transition: { duration: MOTION_DURATION.micro, ease: LUMEX_EASE_EXIT },
+  },
 };
 
 export const pageTransition: Variants = {
@@ -70,19 +136,133 @@ export const pageTransition: Variants = {
   },
 };
 
+export const enterExitFade: Variants = {
+  hidden: { opacity: 0, y: 4 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
+  },
+  exit: {
+    opacity: 0,
+    y: -3,
+    transition: { duration: MOTION_DURATION.micro, ease: LUMEX_EASE_EXIT },
+  },
+};
+
+export const enterExitSlideUp: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: MOTION_DURATION.component, ease: LUMEX_EASE },
+  },
+  exit: {
+    opacity: 0,
+    y: 10,
+    transition: { duration: MOTION_DURATION.micro, ease: LUMEX_EASE_EXIT },
+  },
+};
+
+export const collapseVariants: Variants = {
+  collapsed: {
+    height: 0,
+    opacity: 0,
+    transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
+  },
+  expanded: {
+    height: 'auto',
+    opacity: 1,
+    transition: { duration: MOTION_DURATION.component, ease: LUMEX_EASE },
+  },
+};
+
+export const statusFeedbackVariants: Variants = {
+  idle: { opacity: 1, x: 0, scale: 1 },
+  pending: {
+    opacity: 0.92,
+    x: 0,
+    scale: 0.99,
+    transition: { duration: MOTION_DURATION.micro, ease: LUMEX_EASE },
+  },
+  success: {
+    opacity: 1,
+    x: 0,
+    scale: [0.96, 1.03, 1],
+    transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE },
+  },
+  error: {
+    opacity: 1,
+    x: [0, -4, 4, -2, 0],
+    scale: 1,
+    transition: { duration: MOTION_DURATION.component, ease: LUMEX_EASE },
+  },
+};
+
+export const drawerSlideVariants = {
+  right: {
+    hidden: { opacity: 0, x: 24 },
+    visible: {
+      opacity: 1,
+      x: 0,
+      transition: { duration: MOTION_DURATION.drawer, ease: LUMEX_EASE },
+    },
+    exit: {
+      opacity: 0,
+      x: 18,
+      transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE_EXIT },
+    },
+  } satisfies Variants,
+  left: {
+    hidden: { opacity: 0, x: -24 },
+    visible: {
+      opacity: 1,
+      x: 0,
+      transition: { duration: MOTION_DURATION.drawer, ease: LUMEX_EASE },
+    },
+    exit: {
+      opacity: 0,
+      x: -18,
+      transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE_EXIT },
+    },
+  } satisfies Variants,
+  bottom: {
+    hidden: { opacity: 0, y: 20 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: MOTION_DURATION.drawer, ease: LUMEX_EASE },
+    },
+    exit: {
+      opacity: 0,
+      y: 16,
+      transition: { duration: MOTION_DURATION.standard, ease: LUMEX_EASE_EXIT },
+    },
+  } satisfies Variants,
+};
+
+export const listReorderTransition: Transition = {
+  layout: { duration: MOTION_DURATION.component, ease: LUMEX_EASE },
+};
+
 export function createReducedVariants(variants: Variants): Variants {
   const result: Variants = {};
   for (const key of Object.keys(variants)) {
     const state = variants[key];
     if (typeof state === 'object' && state !== null) {
-      result[key] = {
-        ...state,
-        ...('opacity' in state ? { opacity: 1 } : {}),
-        x: 0,
-        y: 0,
-        scale: 1,
-        transition: { duration: 0 },
-      };
+      const next: Record<string, unknown> = { ...state };
+      if ('opacity' in next && key !== 'collapsed' && key !== 'exit') {
+        next.opacity = 1;
+      }
+      if ('x' in next) next.x = 0;
+      if ('y' in next) next.y = 0;
+      if ('scale' in next) next.scale = 1;
+      if ('transition' in next && typeof next.transition === 'object' && next.transition !== null) {
+        next.transition = { duration: 0, staggerChildren: 0, delayChildren: 0 };
+      } else {
+        next.transition = { duration: 0 };
+      }
+      result[key] = next as Variants[string];
     } else {
       result[key] = state;
     }
@@ -92,5 +272,8 @@ export function createReducedVariants(variants: Variants): Variants {
 
 export function useLumexVariants(variants: Variants): Variants {
   const prefersReduced = useLumexReducedMotion();
-  return prefersReduced ? createReducedVariants(variants) : variants;
+  return useMemo(
+    () => (prefersReduced ? createReducedVariants(variants) : variants),
+    [prefersReduced, variants],
+  );
 }

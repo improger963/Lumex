@@ -1,11 +1,13 @@
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { KeyRound } from 'lucide-react';
+import { Check, KeyRound } from 'lucide-react';
 import { PasswordInput } from '../../../components/auth/PasswordInput';
 import { PasswordStrengthHint } from '../../../components/auth/PasswordStrengthHint';
 import { FieldWrapper } from '../../../components/common/FieldWrapper';
+import { StateFeedbackSwap } from '../../../components/common/MotionPrimitives';
 import { Button } from '../../../components/ui/button';
 import {
   Card,
@@ -26,6 +28,15 @@ export function PasswordPage() {
   const { t } = useTranslation();
   const changePasswordMutation = useChangePassword();
   const headingRef = useFocusHeading();
+  const [savedJustNow, setSavedJustNow] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    },
+    [],
+  );
 
   usePageSeo({
     title: t('account.password.title'),
@@ -58,6 +69,9 @@ export function PasswordPage() {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       });
+      setSavedJustNow(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setSavedJustNow(false), 2200);
       toast.success(t('account.password.success'));
       reset();
     } catch (err) {
@@ -157,7 +171,20 @@ export function PasswordPage() {
                 className="min-h-12 w-full"
                 loading={changePasswordMutation.isPending}
               >
-                <span>{t('account.password.submit')}</span>
+                <StateFeedbackSwap
+                  state={
+                    changePasswordMutation.isPending
+                      ? 'pending'
+                      : savedJustNow
+                        ? 'success'
+                        : 'idle'
+                  }
+                >
+                  {savedJustNow && <Check className="size-4" aria-hidden="true" />}
+                  <span>
+                    {savedJustNow ? t('account.password.success') : t('account.password.submit')}
+                  </span>
+                </StateFeedbackSwap>
               </Button>
               <p className="text-caption text-ink-muted">
                 {t('account.password.sessionsNote')}

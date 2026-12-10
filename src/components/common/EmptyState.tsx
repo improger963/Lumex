@@ -15,7 +15,7 @@ export function EmptyState({ title, description, action, icon, compact = false }
   const { t } = useTranslation();
 
   return (
-    <div className={cn('flex flex-col items-center justify-center rounded-card bg-surface-warm px-6 text-center', compact ? 'py-8' : 'py-12')}>
+    <div className={cn('flex flex-col items-center justify-center rounded-card bg-surface-warm px-6 text-center animate-in fade-in-0 duration-(--motion-hover) motion-reduce:animate-none', compact ? 'py-8' : 'py-12')}>
       <div className="mb-5 text-ink-muted">
         {icon ?? <PackageOpen className="size-7" aria-hidden="true" />}
       </div>

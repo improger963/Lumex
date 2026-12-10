@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
 import type { Brand, PublicProduct } from '../../services/types';
 import { EmptyState } from '../common/EmptyState';
+import { InlineProgressTrack } from '../common/MotionPrimitives';
 import { SkeletonCard } from '../common/SkeletonCard';
 import { StaggerItem, StaggerList } from '../common/StaggerList';
 import { ProductCard } from './ProductCard';
@@ -10,6 +11,8 @@ import { ProductCard } from './ProductCard';
 type ProductGridProps = {
   products: PublicProduct[];
   loading?: boolean;
+  isFetching?: boolean;
+  isPlaceholderData?: boolean;
   skeletonCount?: number;
   emptyState?: ReactNode;
   cols?: 3 | 4 | 'catalog';
@@ -24,6 +27,8 @@ type ProductGridProps = {
 export function ProductGrid({
   products,
   loading = false,
+  isFetching = false,
+  isPlaceholderData = false,
   skeletonCount = 12,
   emptyState,
   cols = 4,
@@ -67,20 +72,31 @@ export function ProductGrid({
   }
 
   return (
-    <StaggerList
-      key={staggerKey}
-      className={cn('gap-3 md:gap-4 lg:gap-5 xl:gap-6', snapMobileClass, gridColsClass)}
-    >
-      {products.map((product, index) => (
-        <StaggerItem key={product.id} className="h-full min-w-0">
-          <ProductCard
-            product={product}
-            brand={brandsById?.[product.brandId]}
-            variant={viewMode}
-            priority={index < priorityCount}
-          />
-        </StaggerItem>
-      ))}
-    </StaggerList>
+    <div className="space-y-2">
+      <div className="h-0.5 w-full">
+        <InlineProgressTrack active={isFetching} label={t('common.loading')} />
+      </div>
+      <StaggerList
+        key={staggerKey}
+        immediate={priorityCount > 0}
+        className={cn(
+          'gap-3 transition-opacity duration-(--motion-standard) motion-reduce:transition-none md:gap-4 lg:gap-5 xl:gap-6',
+          snapMobileClass,
+          gridColsClass,
+          isPlaceholderData && isFetching ? 'opacity-70' : 'opacity-100',
+        )}
+      >
+        {products.map((product, index) => (
+          <StaggerItem key={product.id} immediate={index < priorityCount} className="h-full min-w-0">
+            <ProductCard
+              product={product}
+              brand={brandsById?.[product.brandId]}
+              variant={viewMode}
+              priority={index < priorityCount}
+            />
+          </StaggerItem>
+        ))}
+      </StaggerList>
+    </div>
   );
 }

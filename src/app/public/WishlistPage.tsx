@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Heart } from 'lucide-react';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
@@ -10,11 +11,17 @@ import { Button } from '../../components/ui/button';
 import { useBrands } from '../../hooks/useBrands';
 import { useWishlist } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
+import {
+  LUMEX_EASE,
+  MOTION_DURATION,
+  useLumexReducedMotion,
+} from '../../lib/motion';
 import { usePageSeo } from '../../lib/seo';
 import type { Brand } from '../../services/types';
 
 export function WishlistPage() {
   const { t } = useTranslation();
+  const prefersReduced = useLumexReducedMotion();
   const { items: wishlistIds, hydrated } = useWishlist();
   const brandsQuery = useBrands();
   const productsQuery = useProductsByIds(wishlistIds, true);
@@ -76,27 +83,31 @@ export function WishlistPage() {
         </p>
       )}
 
-      {productsQuery.isError ? (
-        <ErrorState onRetry={() => void productsQuery.refetch()} />
-      ) : wishlistIds.length === 0 && hydrated ? (
-        <EmptyState
-          compact
-          icon={<Heart className="size-10" aria-hidden="true" strokeWidth={1.75} />}
-          title={t('wishlist.emptyTitle')}
-          description={t('wishlist.emptyDesc')}
-          action={
-            <Button nativeButton={false} render={<Link to="/catalog" />}>{t('nav.catalog')}</Button>
-          }
-        />
-      ) : (
-        <ProductGrid
-          products={orderedProducts}
-          loading={isLoading}
-          skeletonCount={4}
-          cols={4}
-          brandsById={brandsById}
-          priorityCount={4}
-          emptyState={
+      <AnimatePresence mode="wait" initial={false}>
+        {productsQuery.isError ? (
+          <motion.div
+            key="error"
+            initial={prefersReduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{
+              duration: prefersReduced ? 0 : MOTION_DURATION.standard,
+              ease: LUMEX_EASE,
+            }}
+          >
+            <ErrorState onRetry={() => void productsQuery.refetch()} />
+          </motion.div>
+        ) : wishlistIds.length === 0 && hydrated ? (
+          <motion.div
+            key="empty"
+            initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{
+              duration: prefersReduced ? 0 : MOTION_DURATION.standard,
+              ease: LUMEX_EASE,
+            }}
+          >
             <EmptyState
               compact
               icon={<Heart className="size-10" aria-hidden="true" strokeWidth={1.75} />}
@@ -106,9 +117,42 @@ export function WishlistPage() {
                 <Button nativeButton={false} render={<Link to="/catalog" />}>{t('nav.catalog')}</Button>
               }
             />
-          }
-        />
-      )}
+          </motion.div>
+        ) : (
+          <motion.div
+            key="grid"
+            initial={prefersReduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{
+              duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+              ease: LUMEX_EASE,
+            }}
+          >
+            <ProductGrid
+              products={orderedProducts}
+              loading={isLoading}
+              isFetching={productsQuery.isFetching && !isLoading}
+              isPlaceholderData={productsQuery.isPlaceholderData}
+              skeletonCount={4}
+              cols={4}
+              brandsById={brandsById}
+              priorityCount={4}
+              emptyState={
+                <EmptyState
+                  compact
+                  icon={<Heart className="size-10" aria-hidden="true" strokeWidth={1.75} />}
+                  title={t('wishlist.emptyTitle')}
+                  description={t('wishlist.emptyDesc')}
+                  action={
+                    <Button nativeButton={false} render={<Link to="/catalog" />}>{t('nav.catalog')}</Button>
+                  }
+                />
+              }
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

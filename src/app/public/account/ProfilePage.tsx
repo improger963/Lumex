@@ -1,14 +1,15 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ArrowRight, Bell, Heart, Lock, MapPin, Package, UserRound } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Bell, Check, Heart, Lock, MapPin, Package, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { FieldWrapper } from '../../../components/common/FieldWrapper';
 import { EmptyState } from '../../../components/common/EmptyState';
 import { ErrorState } from '../../../components/common/ErrorState';
+import { StateFeedbackSwap } from '../../../components/common/MotionPrimitives';
 import { PasswordInput } from '../../../components/auth/PasswordInput';
 import { StatusBadge } from '../../../components/admin/StatusBadge';
 import { Money } from '../../../components/common/Money';
@@ -52,6 +53,15 @@ type ProfileFormProps = {
 const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
   const { t } = useTranslation();
   const updateProfileMutation = useUpdateProfile();
+  const [savedJustNow, setSavedJustNow] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    },
+    [],
+  );
 
   const {
     register,
@@ -77,6 +87,9 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
   const onSubmit = async (values: ProfileFormValues) => {
     try {
       await updateProfileMutation.mutateAsync(values);
+      setSavedJustNow(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setSavedJustNow(false), 2000);
       toast.success(t('account.profile.saved'));
     } catch (err) {
       if (err instanceof ApiError && err.code === 'PHONE_TAKEN') {
@@ -153,7 +166,20 @@ const ProfileForm = memo(function ProfileForm({ user }: ProfileFormProps) {
           disabled={!isDirty}
           loading={updateProfileMutation.isPending}
         >
-          <span>{t('account.profile.save')}</span>
+          <StateFeedbackSwap
+            state={
+              updateProfileMutation.isPending
+                ? 'pending'
+                : savedJustNow
+                  ? 'success'
+                  : 'idle'
+            }
+          >
+            {savedJustNow && <Check className="size-4" aria-hidden="true" />}
+            <span>
+              {savedJustNow ? t('account.profile.saved') : t('account.profile.save')}
+            </span>
+          </StateFeedbackSwap>
         </Button>
       </div>
     </form>
@@ -240,10 +266,10 @@ export function ProfilePage() {
       </div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {overviewItems.map(({ to, label, icon: Icon, value, ready }) => (
-          <Link key={to} to={to} className="group min-w-0 space-y-3 border-b border-border-default p-4 transition-colors duration-(--motion-hover) hover:border-brand-800 hover:bg-surface-warm">
+          <Link key={to} to={to} className="group min-w-0 space-y-3 border-b border-border-default p-4 transition-all duration-(--motion-hover) hover:-translate-y-0.5 hover:border-brand-800 hover:bg-surface-warm motion-reduce:hover:translate-y-0">
             <div className="flex items-center justify-between gap-2">
-              <Icon className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
-              <ArrowRight className="size-4 text-ink-muted" aria-hidden="true" />
+              <Icon className="size-5 text-emerald-800 transition-transform duration-(--motion-micro) group-hover:scale-105 motion-reduce:group-hover:scale-100" aria-hidden="true" strokeWidth={1.75} />
+              <ArrowRight className="size-4 text-ink-muted transition-transform duration-(--motion-micro) group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0" aria-hidden="true" />
             </div>
             <p className="font-heading text-metric font-bold tabular-nums text-ink">{ready ? value : <span className="text-caption font-normal text-ink-muted">{t('customerSpace.dataUnavailable')}</span>}</p>
             <p className="break-words text-small font-medium text-ink-muted">{label}</p>

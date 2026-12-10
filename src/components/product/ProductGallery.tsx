@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
+import { LUMEX_EASE, LUMEX_SPRING, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
 import { LumexImage } from '../common/LumexImage';
@@ -131,7 +131,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               setLightboxOpen(true);
             }}
             aria-label={t('product.openGallery', { name: productName })}
-            className="absolute right-3 bottom-3 z-10 flex size-10 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-1 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
+            className="absolute right-3 bottom-3 z-10 flex size-10 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-1 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
           >
             <ZoomIn className="size-5" aria-hidden="true" />
           </button>
@@ -148,7 +148,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   goPrev();
                 }}
                 aria-label={t('product.prevImage')}
-                className="absolute top-1/2 left-3 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
+                className="absolute top-1/2 left-3 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
               >
                 <ChevronLeft className="size-4" />
               </button>
@@ -159,7 +159,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   goNext();
                 }}
                 aria-label={t('product.nextImage')}
-                className="absolute top-1/2 right-3 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
+                className="absolute top-1/2 right-3 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [@media(pointer:coarse)]:size-11"
               >
                 <ChevronRight className="size-4" />
               </button>
@@ -221,12 +221,24 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   setActiveIndex(idx);
                 }}
                 className={cn(
-                  'relative size-20 shrink-0 overflow-hidden rounded-control border-2 bg-surface transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                  'relative size-20 shrink-0 overflow-hidden rounded-control border bg-surface transition-all duration-(--motion-button) active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                   isSelected
-                    ? 'border-brand-800 bg-surface-warm'
+                    ? 'border-transparent bg-surface-warm opacity-100'
                     : 'border-border-subtle opacity-75 hover:opacity-100',
                 )}
               >
+                {isSelected && (
+                  <motion.span
+                    layoutId={prefersReduced ? undefined : 'pdp-gallery-thumb-ring'}
+                    transition={
+                      prefersReduced
+                        ? { duration: 0 }
+                        : LUMEX_SPRING.snappy
+                    }
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-10 rounded-control border-2 border-brand-800"
+                  />
+                )}
                 <LumexImage
                   src={imgSrc}
                   alt={`${productName} ${idx + 1}`}
@@ -261,12 +273,12 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   }}
                   aria-pressed={zoomed}
                   aria-label={zoomed ? t('product.zoomOut') : t('product.zoomIn')}
-                  className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink"
+                  className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink transition-all duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   {zoomed ? <ZoomOut className="size-5" aria-hidden="true" /> : <ZoomIn className="size-5" aria-hidden="true" />}
                 </button>
               )}
-              <DialogClose aria-label={t('common.close')} className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink">
+              <DialogClose aria-label={t('common.close')} className="inline-flex size-11 items-center justify-center rounded-control bg-surface-muted text-ink transition-all duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                 <X className="size-5" aria-hidden="true" />
               </DialogClose>
             </div>
@@ -289,16 +301,30 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 }
               }}
             >
-              <div className={cn(zoomed ? 'h-[200%] w-[200%]' : 'h-full w-full')}>
-                <LumexImage
-                  src={currentSrc}
-                  alt={`${productName} (${currentIndex + 1})`}
-                  fit="contain"
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 1024px"
-                  className="h-full w-full bg-surface"
-                  imgClassName="p-4 sm:p-4"
-                />
+              <div className={cn('transition-all duration-(--motion-standard) ease-out motion-reduce:transition-none', zoomed ? 'h-[200%] w-[200%]' : 'h-full w-full')}>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={currentSrc || currentIndex}
+                    initial={prefersReduced ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={prefersReduced ? undefined : { opacity: 0 }}
+                    transition={{
+                      duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                      ease: LUMEX_EASE,
+                    }}
+                    className="h-full w-full"
+                  >
+                    <LumexImage
+                      src={currentSrc}
+                      alt={`${productName} (${currentIndex + 1})`}
+                      fit="contain"
+                      priority
+                      sizes="(max-width: 1024px) 100vw, 1024px"
+                      className="h-full w-full bg-surface"
+                      imgClassName="p-4 sm:p-4"
+                    />
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
 
@@ -308,7 +334,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   type="button"
                   onClick={goPrev}
                   aria-label={t('product.prevImage')}
-                  className="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   <ChevronLeft className="size-5" />
                 </button>
@@ -316,7 +342,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                   type="button"
                   onClick={goNext}
                   aria-label={t('product.nextImage')}
-                  className="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border-subtle bg-surface text-ink shadow-2 transition-all duration-(--motion-button) hover:bg-surface active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
                   <ChevronRight className="size-5" />
                 </button>

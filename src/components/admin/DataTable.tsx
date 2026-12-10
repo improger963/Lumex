@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   flexRender,
@@ -10,8 +10,9 @@ import {
   type VisibilityState,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { CollapseRegion, InlineProgressTrack } from '../common/MotionPrimitives';
 import { Skeleton } from '../ui/skeleton';
 
 export type DataTableSortState = {
@@ -24,6 +25,7 @@ type DataTableProps<TData> = {
   columns: ColumnDef<TData, unknown>[];
   getRowId?: (row: TData) => string;
   isLoading?: boolean;
+  isFetching?: boolean;
   emptyState?: ReactNode;
   rowSelection?: RowSelectionState;
   onRowSelectionChange?: (next: RowSelectionState) => void;
@@ -32,6 +34,7 @@ type DataTableProps<TData> = {
   sort?: DataTableSortState | null;
   onSortChange?: (next: DataTableSortState) => void;
   onRowClick?: (row: TData) => void;
+  renderSubRow?: (row: TData) => ReactNode;
   virtualize?: boolean;
   estimateRowHeight?: number;
   density?: 'comfortable' | 'compact';
@@ -47,6 +50,7 @@ export function DataTable<TData>({
   columns,
   getRowId,
   isLoading = false,
+  isFetching = false,
   emptyState,
   rowSelection,
   onRowSelectionChange,
@@ -55,6 +59,7 @@ export function DataTable<TData>({
   sort,
   onSortChange,
   onRowClick,
+  renderSubRow,
   virtualize,
   estimateRowHeight = 60,
   density = 'comfortable',
@@ -63,6 +68,11 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const { t } = useTranslation();
+  const [expandedRowIds, setExpandedRowIds] = useState<Record<string, boolean>>({});
+
+  const toggleExpandRow = (id: string) => {
+    setExpandedRowIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleRowSelectionChange = (updater: Updater<RowSelectionState>) => {
     if (!onRowSelectionChange) return;
@@ -157,14 +167,24 @@ export function DataTable<TData>({
     onRowClick(row);
   };
 
-  const colCount = table.getVisibleLeafColumns().length;
+  const colCount = table.getVisibleLeafColumns().length + (renderSubRow ? 1 : 0);
 
   return (
     <div
-      aria-busy={isLoading || undefined}
-      className="min-w-0 w-full overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1"
+      aria-busy={isLoading || isFetching || undefined}
+      className="relative min-w-0 w-full overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1"
     >
-      <div className="divide-y divide-border-subtle sm:hidden">
+      <InlineProgressTrack
+        active={Boolean(isFetching && !isLoading)}
+        label={t('common.loading')}
+        className="rounded-none"
+      />
+      <div
+        className={cn(
+          'divide-y divide-border-subtle transition-opacity duration-(--motion-hover) sm:hidden',
+          isFetching && !isLoading && 'opacity-75',
+        )}
+      >
         {rows.map((row) => {
           const isSelected = row.getIsSelected();
           const onToggleSelect = onRowSelectionChange
@@ -300,7 +320,8 @@ export function DataTable<TData>({
           // whole page scrolls, taking the sticky header, filters and pagination
           // out of view. With a max-height the region owns the vertical scroll
           // and the sticky <thead> works; short tables show no scrollbar.
-          'hidden w-full overflow-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 sm:block',
+          'hidden w-full overflow-auto overscroll-contain transition-opacity duration-(--motion-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 sm:block',
+          isFetching && !isLoading && 'opacity-75',
           maxHeightClassName,
         )}
       >
@@ -308,6 +329,9 @@ export function DataTable<TData>({
           <thead className="sticky top-0 z-10 border-b border-border-subtle bg-surface-soft text-caption font-semibold text-ink-secondary">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
+                {renderSubRow && (
+                  <th scope="col" className="w-10 px-2 py-2" aria-label={t('admin.common.more')} />
+                )}
                 {headerGroup.headers.map((header) => {
                   const meta = header.column.columnDef.meta as
                     | {
@@ -346,7 +370,7 @@ export function DataTable<TData>({
                           type="button"
                           onClick={() => handleSortClick(sortKey)}
                           className={cn(
-                            'inline-flex min-h-9 items-center gap-1 font-semibold transition-colors hover:text-ink [@media(pointer:coarse)]:min-h-11',
+                            'inline-flex min-h-9 items-center gap-1 font-semibold transition-[colors,transform] duration-(--motion-button) hover:text-ink active:scale-95 motion-reduce:active:scale-100 [@media(pointer:coarse)]:min-h-11',
                             isSorted && 'text-ink',
                           )}
                         >
@@ -386,58 +410,95 @@ export function DataTable<TData>({
               </tr>
             )}
 
-            {visibleRows.map((row) => (
-              <tr
-                key={row.id}
-                data-selected={row.getIsSelected() || undefined}
-                tabIndex={onRowClick ? 0 : undefined}
-                onClick={(e) => handleRowClick(e, row.original)}
-                onKeyDown={(e) => {
-                  if (
-                    onRowClick &&
-                    (e.key === 'Enter' || e.key === ' ') &&
-                    e.target === e.currentTarget
-                  ) {
-                    e.preventDefault();
-                    onRowClick(row.original);
-                  }
-                }}
-                className={cn(
-                  'group transition-colors duration-(--motion-button) hover:bg-surface-soft',
-                  row.getIsSelected() && 'bg-surface-sage',
-                  onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
-                )}
-              >
-                {row.getVisibleCells().map((cell) => {
-                  const meta = cell.column.columnDef.meta as
-                    | { align?: 'left' | 'right' | 'center'; sticky?: boolean }
-                    | undefined;
-                  return (
-                    <td
-                      key={cell.id}
-                      className={cn(
-                        density === 'compact' ? 'px-3 py-2 text-caption' : 'px-4 py-3',
-                        'align-middle',
-                        meta?.sticky &&
-                          cn(
-                            'sticky left-0 z-10 shadow-edge transition-colors',
-                            row.getIsSelected()
-                              ? 'bg-surface-sage'
-                              : 'bg-surface group-hover:bg-surface-soft',
-                          ),
-                        meta?.align === 'right' && 'text-right tabular-nums',
-                        meta?.align === 'center' && 'text-center',
-                      )}
-                    >
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {visibleRows.map((row) => {
+              const isExpanded = Boolean(renderSubRow && expandedRowIds[row.id]);
+              return (
+                <Fragment key={row.id}>
+                  <tr
+                    data-selected={row.getIsSelected() || undefined}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onClick={(e) => handleRowClick(e, row.original)}
+                    onKeyDown={(e) => {
+                      if (
+                        onRowClick &&
+                        (e.key === 'Enter' || e.key === ' ') &&
+                        e.target === e.currentTarget
+                      ) {
+                        e.preventDefault();
+                        onRowClick(row.original);
+                      }
+                    }}
+                    className={cn(
+                      'group transition-colors duration-(--motion-button) hover:bg-surface-soft',
+                      row.getIsSelected() && 'bg-surface-sage',
+                      onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
+                    )}
+                  >
+                    {renderSubRow && (
+                      <td className="w-10 px-2 py-2 align-middle">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleExpandRow(row.id);
+                          }}
+                          aria-expanded={isExpanded}
+                          aria-label={t('admin.common.toggleChildren')}
+                          className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                        >
+                          <ChevronDown
+                            className={cn(
+                              'size-4 transition-transform duration-(--motion-button) motion-reduce:transition-none',
+                              !isExpanded && '-rotate-90',
+                            )}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </td>
+                    )}
+                    {row.getVisibleCells().map((cell) => {
+                      const meta = cell.column.columnDef.meta as
+                        | { align?: 'left' | 'right' | 'center'; sticky?: boolean }
+                        | undefined;
+                      return (
+                        <td
+                          key={cell.id}
+                          className={cn(
+                            density === 'compact' ? 'px-3 py-2 text-caption' : 'px-4 py-3',
+                            'align-middle',
+                            meta?.sticky &&
+                              cn(
+                                'sticky left-0 z-10 shadow-edge transition-colors',
+                                row.getIsSelected()
+                                  ? 'bg-surface-sage'
+                                  : 'bg-surface group-hover:bg-surface-soft',
+                              ),
+                            meta?.align === 'right' && 'text-right tabular-nums',
+                            meta?.align === 'center' && 'text-center',
+                          )}
+                        >
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext(),
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  {renderSubRow && !shouldVirtualize && (
+                    <tr className="border-0 bg-surface-muted/40">
+                      <td colSpan={colCount} className="p-0">
+                        <CollapseRegion open={isExpanded}>
+                          <div className="border-t border-border-subtle px-5 py-3">
+                            {renderSubRow(row.original)}
+                          </div>
+                        </CollapseRegion>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
 
             {paddingBottom > 0 && (
               <tr aria-hidden="true">

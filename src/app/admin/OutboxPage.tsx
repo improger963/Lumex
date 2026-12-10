@@ -19,6 +19,7 @@ import { StatusPill } from '../../components/admin/StatusPill';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { InlineProgressTrack, PresenceFade } from '../../components/common/MotionPrimitives';
 import { Pagination } from '../../components/common/Pagination';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -396,6 +397,7 @@ export function OutboxPage() {
             />
           ) : (
             <Card className="overflow-hidden rounded-card border-border-subtle bg-surface shadow-1">
+              <InlineProgressTrack active={outboxQuery.isFetching && !outboxQuery.isLoading} />
               <div className="overflow-x-auto overscroll-contain" role="region" aria-label={t('adminWorkspace.tableRegion')} tabIndex={0}>
                 <table className="w-full min-w-[760px] border-collapse text-left text-small">
                   <thead className="border-b border-border-subtle bg-surface-muted/70 text-caption font-semibold text-ink-muted">
@@ -415,7 +417,7 @@ export function OutboxPage() {
                       <tr
                         key={row.id}
                         data-testid={`outbox-row-${row.id}`}
-                        className="hover:bg-surface-muted/40"
+                        className="transition-colors duration-150 hover:bg-surface-muted/40"
                       >
                         <td className="whitespace-nowrap px-4 py-3 text-caption text-ink-muted tabular-nums">
                           {formatDateTime(row.createdAt, lang)}
@@ -479,6 +481,7 @@ export function OutboxPage() {
                               size="xs"
                               className="[@media(pointer:coarse)]:min-h-11"
                               onClick={() => void handleResend(row.id)}
+                              loading={resendMutation.isPending && resendMutation.variables === row.id}
                               disabled={resendMutation.isPending}
                             >
                               <RefreshCw className="size-4" aria-hidden="true" />
@@ -536,7 +539,7 @@ export function OutboxPage() {
                         aria-pressed={active}
                         disabled={updateTemplateMutation.isPending}
                         className={cn(
-                          'flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-left text-small transition-colors duration-150',
+                          'flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-left text-small transition-all duration-150 active:scale-[0.99] motion-reduce:transform-none',
                           active
                             ? 'bg-emerald-50 font-semibold text-emerald-800'
                             : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -682,7 +685,11 @@ export function OutboxPage() {
 
                         {isAdmin && (
                           <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p role="status" className="text-caption text-lumex-warning-text">{tplForm.formState.isDirty ? t('admin.cms.unsaved') : ''}</p>
+                            <PresenceFade show={tplForm.formState.isDirty} itemKey="template-dirty">
+                              <p role="status" className="text-caption font-medium text-lumex-warning-text">
+                                {t('admin.cms.unsaved')}
+                              </p>
+                            </PresenceFade>
                             <Button
                               type="submit"
                               data-testid="save-template-btn"

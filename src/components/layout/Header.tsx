@@ -123,6 +123,8 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [cartBump, setCartBump] = useState(false);
   const [bumpSeq, setBumpSeq] = useState(0);
+  const [wishlistBump, setWishlistBump] = useState(false);
+  const [compareBump, setCompareBump] = useState(false);
   const prefersReduced = useLumexReducedMotion();
   const isMacPlatform = useMemo(
     () =>
@@ -150,6 +152,8 @@ export function Header() {
   const pushRecentSearch = useRecentSearchesStore((s) => s.push);
   const clearRecentSearches = useRecentSearchesStore((s) => s.clear);
   const prevCountRef = useRef(cartCount);
+  const prevWishlistCountRef = useRef(wishlistItems.length);
+  const prevCompareCountRef = useRef(compareIds.length);
 
   const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
@@ -315,6 +319,30 @@ export function Header() {
       if (timer) clearTimeout(timer);
     };
   }, [cartCount]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (wishlistItems.length > prevWishlistCountRef.current) {
+      setWishlistBump(true);
+      timer = setTimeout(() => setWishlistBump(false), 260);
+    }
+    prevWishlistCountRef.current = wishlistItems.length;
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [wishlistItems.length]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (compareIds.length > prevCompareCountRef.current) {
+      setCompareBump(true);
+      timer = setTimeout(() => setCompareBump(false), 260);
+    }
+    prevCompareCountRef.current = compareIds.length;
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [compareIds.length]);
 
   // Header search routes directly to /catalog?q=...
   const handleSearch = (e: FormEvent) => {
@@ -530,14 +558,23 @@ export function Header() {
               </div>
             </form>
 
-            {showSearchDropdown && (
-              <div
-                id="header-search-listbox"
-                role={showQueryDropdown && hasSuggestions ? 'listbox' : undefined}
-                aria-label={t('nav.searchButton')}
-                aria-busy={suggestionsQuery.isFetching}
-                className="absolute top-full left-1/2 z-50 mt-2 w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100dvh-144px)] -translate-x-1/2 animate-in overflow-y-auto overscroll-contain rounded-card border border-border-subtle bg-surface p-3 shadow-3 duration-150 fade-in-0 slide-in-from-top-1"
-              >
+            <AnimatePresence initial={false}>
+              {showSearchDropdown && (
+                <motion.div
+                  key="header-search-listbox"
+                  id="header-search-listbox"
+                  role={showQueryDropdown && hasSuggestions ? 'listbox' : undefined}
+                  aria-label={t('nav.searchButton')}
+                  aria-busy={suggestionsQuery.isFetching}
+                  initial={prefersReduced ? false : { opacity: 0, y: -6, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={prefersReduced ? undefined : { opacity: 0, y: -4, scale: 0.99 }}
+                  transition={{
+                    duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                    ease: LUMEX_EASE,
+                  }}
+                  className="absolute top-full left-1/2 z-50 mt-2 w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100dvh-144px)] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-card border border-border-subtle bg-surface p-3 shadow-3"
+                >
                 {showIdleDropdown && (
                   <div className="space-y-4">
                     {recentSearches.length > 0 && (
@@ -800,8 +837,9 @@ export function Header() {
                     )}
                   </div>
                 )}
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5 xl:gap-2">
@@ -855,16 +893,33 @@ export function Header() {
                   ? `${t('compare.title')} (${compareIds.length})`
                   : t('compare.title')}
               </span>
-              {compareIds.length > 0 && (
-                <span aria-hidden="true" className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
-                  {compareIds.length}
-                </span>
-              )}
+              <AnimatePresence initial={false}>
+                {compareIds.length > 0 && (
+                  <motion.span
+                    key="compare-badge"
+                    aria-hidden="true"
+                    initial={prefersReduced ? false : { scale: 0.75, opacity: 0 }}
+                    animate={
+                      compareBump && !prefersReduced
+                        ? { scale: 1.18, opacity: 1 }
+                        : { scale: 1, opacity: 1 }
+                    }
+                    exit={prefersReduced ? undefined : { scale: 0.75, opacity: 0 }}
+                    transition={{
+                      duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                      ease: LUMEX_EASE,
+                    }}
+                    className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums"
+                  >
+                    {compareIds.length}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </Link>
 
             <Link
               to="/wishlist"
-              className="relative hidden size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink sm:inline-flex"
+              className="relative hidden size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink active:scale-95 sm:inline-flex motion-reduce:transform-none"
             >
               <Heart className="size-5" aria-hidden="true" />
               {/* Icon-only link: the name comes from content (sr-only) instead of an
@@ -874,11 +929,28 @@ export function Header() {
                   ? `${t('wishlist.title')} (${wishlistItems.length})`
                   : t('wishlist.title')}
               </span>
-              {wishlistItems.length > 0 && (
-                <span aria-hidden="true" className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
-                  {wishlistItems.length}
-                </span>
-              )}
+              <AnimatePresence initial={false}>
+                {wishlistItems.length > 0 && (
+                  <motion.span
+                    key="wishlist-badge"
+                    aria-hidden="true"
+                    initial={prefersReduced ? false : { scale: 0.75, opacity: 0 }}
+                    animate={
+                      wishlistBump && !prefersReduced
+                        ? { scale: 1.18, opacity: 1 }
+                        : { scale: 1, opacity: 1 }
+                    }
+                    exit={prefersReduced ? undefined : { scale: 0.75, opacity: 0 }}
+                    transition={{
+                      duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                      ease: LUMEX_EASE,
+                    }}
+                    className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums"
+                  >
+                    {wishlistItems.length}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </Link>
 
             <NotificationBell />
@@ -1488,13 +1560,24 @@ export function Header() {
                           onFocus={() => setActiveParentId(cat.id)}
                           onClick={() => setMegaOpen(false)}
                           className={cn(
-                            'flex items-center justify-between gap-3 rounded-control px-3 py-2.5 text-small font-medium transition-colors',
+                            'relative flex items-center justify-between gap-3 rounded-control px-3 py-2.5 text-small font-medium transition-colors',
                             isActive
-                              ? 'bg-emerald-50 font-semibold text-emerald-800'
+                              ? 'font-semibold text-emerald-800'
                               : 'text-ink hover:bg-surface',
                           )}
                         >
-                          <span className="flex min-w-0 items-center gap-3">
+                          {isActive && (
+                            <motion.span
+                              layoutId="header-mega-parent-active"
+                              aria-hidden="true"
+                              transition={{
+                                duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                                ease: LUMEX_EASE,
+                              }}
+                              className="absolute inset-0 rounded-control bg-emerald-50"
+                            />
+                          )}
+                          <span className="relative z-10 flex min-w-0 items-center gap-3">
                             <span className="size-8 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                               <LumexImage
                                 src={cat.image || getCategoryStudioImage(cat.slug)}
@@ -1508,8 +1591,8 @@ export function Header() {
                           </span>
                           <ChevronRight
                             className={cn(
-                              'size-4 shrink-0',
-                              isActive ? 'text-emerald-600' : 'text-ink-subtle',
+                              'relative z-10 size-4 shrink-0 transition-transform duration-(--motion-micro)',
+                              isActive ? 'translate-x-0.5 text-emerald-600' : 'text-ink-subtle',
                             )}
                             aria-hidden="true"
                           />
@@ -1521,7 +1604,16 @@ export function Header() {
                   {/* Right Subcategories + Visual Preview Panel */}
                   <div className="col-span-8 overflow-y-auto p-5 lg:col-span-9 lg:p-6">
                     {activeParent && (
-                      <div className="space-y-5">
+                      <motion.div
+                        key={activeParent.id}
+                        initial={prefersReduced ? false : { opacity: 0, x: 6 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{
+                          duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                          ease: LUMEX_EASE,
+                        }}
+                        className="space-y-5"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle pb-4">
                           <div className="flex items-center gap-4">
                             <div className="size-14 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-muted">
@@ -1673,7 +1765,7 @@ export function Header() {
                             </div>
                           </div>
                         )}
-                      </div>
+                      </motion.div>
                     )}
                   </div>
                 </div>

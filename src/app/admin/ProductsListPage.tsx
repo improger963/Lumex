@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AnimatePresence, motion } from 'motion/react';
 import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
 import { SavedViews } from '../../components/admin/SavedViews';
 import { ProductOperationDialog } from '../../components/admin/ProductOperationDialog';
@@ -43,6 +44,7 @@ import { LumexImage } from '../../components/common/LumexImage';
 import { StatusPill, getDeliveryModeTone } from '../../components/admin/StatusPill';
 import { StockBadge } from '../../components/common/StockBadge';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
+import { enterExitSlideUp, useLumexVariants } from '../../lib/motion';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
@@ -1192,6 +1194,8 @@ export function ProductsListPage() {
     });
   }
 
+  const bulkBarVariants = useLumexVariants(enterExitSlideUp);
+
   if (productsQuery.isError) {
     return <ErrorState onRetry={() => void productsQuery.refetch()} />;
   }
@@ -1403,6 +1407,7 @@ export function ProductsListPage() {
           columns={columns}
           getRowId={(row) => row.id}
           isLoading={productsQuery.isLoading}
+          isFetching={productsQuery.isFetching}
           rowSelection={rowSelection}
           onRowSelectionChange={setRowSelection}
           columnVisibility={columnVisibility}
@@ -1536,129 +1541,136 @@ export function ProductsListPage() {
           }
         />
 
-        {selectedIds.length > 0 && (
-          <div
-            aria-live="polite"
-            className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
-          >
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800">
-              {t('admin.common.selected', { count: selectedIds.length })}
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={() => { setBulkValue(''); setBulkValueKind('price'); }}>{t('adminV7.bulkPrice')}</Button>
-              <Button size="sm" variant="secondary" onClick={() => { setBulkValue(''); setBulkValueKind('stock'); }}>{t('adminV7.bulkStock')}</Button>
-              <Button size="sm" variant="secondary" onClick={() => stageOperation({ kind: 'update', patch: { archived: !archived } })}>{t(archived ? 'adminV7.restore' : 'adminV7.archive')}</Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => void handleBulkDuplicate()}
-                disabled={operationMutation.isPending}
-              >
-                <Copy className="size-3.5" aria-hidden="true" />
-                <span>{t('adminExtra.bulkDuplicate')}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setBulkCategoryId(categoriesQuery.data?.[0]?.id ?? '');
-                  setBulkCategoryOpen(true);
-                }}
-              >
-                <FolderTree className="size-3.5" aria-hidden="true" />
-                <span>{t('adminExtra.bulkChangeCategory')}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setBulkBrandId(brandsQuery.data?.[0]?.id ?? '');
-                  setBulkBrandOpen(true);
-                }}
-              >
-                <Tag className="size-3.5" aria-hidden="true" />
-                <span>{t('adminExtra.bulkChangeBrand')}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => setBulkDiscountOpen(true)}
-              >
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                <span>{t('adminExtra.bulkApplyDiscount')}</span>
-              </Button>
-              {canSeeCost && (
+        <AnimatePresence initial={false}>
+          {selectedIds.length > 0 && (
+            <motion.div
+              key="products-bulk-bar"
+              variants={bulkBarVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              aria-live="polite"
+              className="safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3"
+            >
+              <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800 tabular-nums">
+                {t('admin.common.selected', { count: selectedIds.length })}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="secondary" onClick={() => { setBulkValue(''); setBulkValueKind('price'); }}>{t('adminV7.bulkPrice')}</Button>
+                <Button size="sm" variant="secondary" onClick={() => { setBulkValue(''); setBulkValueKind('stock'); }}>{t('adminV7.bulkStock')}</Button>
+                <Button size="sm" variant="secondary" onClick={() => stageOperation({ kind: 'update', patch: { archived: !archived } })}>{t(archived ? 'adminV7.restore' : 'adminV7.archive')}</Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleBulkDuplicate()}
+                  disabled={operationMutation.isPending}
+                >
+                  <Copy className="size-3.5" aria-hidden="true" />
+                  <span>{t('adminExtra.bulkDuplicate')}</span>
+                </Button>
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    setBulkMarkupError(null);
-                    setBulkMarkupOpen(true);
+                    setBulkCategoryId(categoriesQuery.data?.[0]?.id ?? '');
+                    setBulkCategoryOpen(true);
+                  }}
+                >
+                  <FolderTree className="size-3.5" aria-hidden="true" />
+                  <span>{t('adminExtra.bulkChangeCategory')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setBulkBrandId(brandsQuery.data?.[0]?.id ?? '');
+                    setBulkBrandOpen(true);
+                  }}
+                >
+                  <Tag className="size-3.5" aria-hidden="true" />
+                  <span>{t('adminExtra.bulkChangeBrand')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setBulkDiscountOpen(true)}
+                >
+                  <Sparkles className="size-3.5" aria-hidden="true" />
+                  <span>{t('adminExtra.bulkApplyDiscount')}</span>
+                </Button>
+                {canSeeCost && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setBulkMarkupError(null);
+                      setBulkMarkupOpen(true);
+                    }}
+                    disabled={operationMutation.isPending}
+                  >
+                    <Percent className="size-3.5" aria-hidden="true" />
+                    <span>{t('admin.products.bulk.changeMarkup')}</span>
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setBulkAvailability('');
+                    setBulkLeadMin('');
+                    setBulkLeadMax('');
+                    setBulkDeliveryOpen(true);
                   }}
                   disabled={operationMutation.isPending}
+                  data-testid="admin-bulk-delivery"
                 >
-                  <Percent className="size-3.5" aria-hidden="true" />
-                  <span>{t('admin.products.bulk.changeMarkup')}</span>
+                  <Truck className="size-3.5" aria-hidden="true" />
+                  <span>{t('delivery.admin.bulkTitle')}</span>
                 </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setBulkAvailability('');
-                  setBulkLeadMin('');
-                  setBulkLeadMax('');
-                  setBulkDeliveryOpen(true);
-                }}
-                disabled={operationMutation.isPending}
-                data-testid="admin-bulk-delivery"
-              >
-                <Truck className="size-3.5" aria-hidden="true" />
-                <span>{t('delivery.admin.bulkTitle')}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="default"
-                onClick={() => void handleBulkToggle(true)}
-                disabled={operationMutation.isPending}
-              >
-                {t('admin.products.bulk.activate')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => void handleBulkToggle(false)}
-                disabled={operationMutation.isPending}
-              >
-                {t('admin.products.bulk.deactivate')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                onClick={() => stageOperation({ kind: 'delete' })}
-              >
-                {t('admin.products.bulk.delete')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setRowSelection({})}
-              >
-                {t('admin.common.clearSelection')}
-              </Button>
-            </div>
-          </div>
-        )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="default"
+                  onClick={() => void handleBulkToggle(true)}
+                  disabled={operationMutation.isPending}
+                >
+                  {t('admin.products.bulk.activate')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void handleBulkToggle(false)}
+                  disabled={operationMutation.isPending}
+                >
+                  {t('admin.products.bulk.deactivate')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => stageOperation({ kind: 'delete' })}
+                >
+                  {t('admin.products.bulk.delete')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setRowSelection({})}
+                >
+                  {t('admin.common.clearSelection')}
+                </Button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <ConfirmDialog
           open={Boolean(deleteTarget)}

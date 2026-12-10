@@ -12,6 +12,7 @@ import { getPaymentStatusTone, StatusPill } from '../../components/admin/StatusP
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
+import { CollapseRegion, InlineProgressTrack, PresenceFade } from '../../components/common/MotionPrimitives';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { OrderPromiseCard } from '../../components/admin/OrderPromiseCard';
 import { OrderTimeline } from '../../components/order/OrderTimeline';
@@ -282,7 +283,8 @@ export function OrderDetailPage() {
       }
     >
       <div className="min-w-0 space-y-5">
-        {viewers.length > 0 && (
+        <InlineProgressTrack active={orderQuery.isFetching && !orderQuery.isLoading} />
+        <PresenceFade show={viewers.length > 0}>
           <div className="space-y-2">
             <div
               data-testid="presence-viewers"
@@ -300,7 +302,7 @@ export function OrderDetailPage() {
                 </Badge>
               ))}
             </div>
-            {editingPeers.length > 0 && (
+            <PresenceFade show={editingPeers.length > 0}>
               <div
                 role="status"
                 data-testid="presence-editing-warning"
@@ -313,9 +315,9 @@ export function OrderDetailPage() {
                   })}
                 </span>
               </div>
-            )}
+            </PresenceFade>
           </div>
-        )}
+        </PresenceFade>
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-5">
             <Card className="rounded-card border-border-subtle bg-surface shadow-1">
@@ -342,7 +344,7 @@ export function OrderDetailPage() {
                       {order.items.map((item) => {
                         const prod = productMap.get(item.productId);
                         return (
-                          <tr key={`${item.productId}-${item.variantId ?? 'base'}`}>
+                          <tr key={`${item.productId}-${item.variantId ?? 'base'}`} className="transition-colors duration-150 hover:bg-surface-muted/40">
                             <td className="px-3 py-3 font-mono text-caption font-medium text-ink tabular-nums whitespace-nowrap">
                               {prod?.internalCode ? `#${prod.internalCode}` : '—'}
                             </td>
@@ -715,6 +717,7 @@ export function OrderDetailPage() {
                         type="button"
                         size="sm"
                         variant="secondary"
+                        loading={updatePaymentStatusMutation.isPending}
                         disabled={updatePaymentStatusMutation.isPending}
                         onClick={() => void handlePaymentStatusChange('paid')}
                       >
@@ -727,6 +730,7 @@ export function OrderDetailPage() {
                         type="button"
                         size="sm"
                         variant="ghost"
+                        loading={updatePaymentStatusMutation.isPending}
                         disabled={updatePaymentStatusMutation.isPending}
                         onClick={() => void handlePaymentStatusChange('refunded')}
                       >
@@ -942,7 +946,7 @@ function ReturnsSection({ order, lang }: { order: Order; lang: Locale }) {
 
       <OperationRecovery pending={!!operation.pending} busy={operation.busy} onRecover={() => void operation.recover()} />
 
-      {open && (
+      <CollapseRegion open={open}>
         <CreateReturnForm
           order={order}
           lang={lang}
@@ -951,7 +955,7 @@ function ReturnsSection({ order, lang }: { order: Order; lang: Locale }) {
           onClose={() => setOpen(false)}
           onSubmit={(payload) => void handleSubmit(payload)}
         />
-      )}
+      </CollapseRegion>
     </div>
   );
 }

@@ -1,7 +1,9 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ArrowRight, ShoppingCart, Trash2, Truck, X } from 'lucide-react';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
 import { useCartCouponSync } from '../../hooks/useCartCouponSync';
@@ -61,6 +63,7 @@ const CartRow = memo(function CartRow({
   onDismissPriceChange,
 }: CartRowProps) {
   const { t } = useTranslation();
+  const prefersReduced = useLumexReducedMotion();
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const setCartOpen = useUiStore((s) => s.setCartOpen);
 
@@ -144,40 +147,63 @@ const CartRow = memo(function CartRow({
               <Money amount={lineTotal} />
             </span>
 
-            {confirmingRemove ? (
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="text-caption font-medium text-status-danger">
-                  {t('cart.removeConfirm')}
-                </span>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="xs"
-                  onClick={() => onRemove(item.productId, item.variantId)}
+            <AnimatePresence mode="wait" initial={false}>
+              {confirmingRemove ? (
+                <motion.div
+                  key="confirm"
+                  initial={prefersReduced ? false : { opacity: 0, x: 6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={prefersReduced ? undefined : { opacity: 0, x: 6 }}
+                  transition={{
+                    duration: prefersReduced ? 0 : MOTION_DURATION.instant,
+                    ease: LUMEX_EASE,
+                  }}
+                  className="flex flex-wrap items-center gap-1"
                 >
-                  {t('common.apply')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => setConfirmingRemove(false)}
+                  <span className="text-caption font-medium text-status-danger">
+                    {t('cart.removeConfirm')}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="xs"
+                    onClick={() => onRemove(item.productId, item.variantId)}
+                  >
+                    {t('common.apply')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => setConfirmingRemove(false)}
+                  >
+                    {t('common.cancel')}
+                  </Button>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="trigger"
+                  initial={prefersReduced ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReduced ? undefined : { opacity: 0 }}
+                  transition={{
+                    duration: prefersReduced ? 0 : MOTION_DURATION.instant,
+                    ease: LUMEX_EASE,
+                  }}
                 >
-                  {t('common.cancel')}
-                </Button>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                aria-label={`${t('cart.remove')}: ${name}`}
-                className="size-11 rounded-control p-0 text-ink-muted hover:text-status-danger [&_svg]:size-5"
-                onClick={() => setConfirmingRemove(true)}
-              >
-                <Trash2 className="size-5" aria-hidden="true" />
-              </Button>
-            )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    aria-label={`${t('cart.remove')}: ${name}`}
+                    className="size-11 rounded-control p-0 text-ink-muted hover:text-status-danger [&_svg]:size-5"
+                    onClick={() => setConfirmingRemove(true)}
+                  >
+                    <Trash2 className="size-5" aria-hidden="true" />
+                  </Button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>
@@ -248,9 +274,15 @@ const CartRow = memo(function CartRow({
 export function CartDrawer() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const prefersReduced = useLumexReducedMotion();
   const lang = useUiStore((s) => s.lang) as Locale;
   const cartOpen = useUiStore((s) => s.cartOpen);
   const setCartOpen = useUiStore((s) => s.setCartOpen);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+  }, []);
 
   const items = useCartStore((s) => s.items);
   const remove = useCartStore((s) => s.remove);
@@ -346,9 +378,16 @@ export function CartDrawer() {
           <SheetTitle className="flex items-center gap-2 font-heading text-h4 text-ink">
             <ShoppingCart className="size-5 shrink-0 text-emerald-800" aria-hidden="true" />
             <span>{t('cart.title')}</span>
-            <span aria-live="polite" className="rounded-small bg-brand-800 px-2 py-1 text-micro font-bold text-white tabular-nums">
+            <motion.span
+              key={items.reduce((count, item) => count + item.qty, 0)}
+              initial={mountedRef.current && !prefersReduced ? { scale: 1.15 } : false}
+              animate={{ scale: 1 }}
+              transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.instant, ease: LUMEX_EASE }}
+              aria-live="polite"
+              className="rounded-small bg-brand-800 px-2 py-1 text-micro font-bold text-white tabular-nums"
+            >
               {items.reduce((count, item) => count + item.qty, 0)}
-            </span>
+            </motion.span>
           </SheetTitle>
           <Button
             type="button"
@@ -376,8 +415,10 @@ export function CartDrawer() {
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-border-subtle">
               <div
-                className="h-full rounded-full bg-emerald-600 transition-[width] duration-(--motion-hover) motion-reduce:transition-none"
-                style={{ width: `${freeShipping.percent}%` }}
+                className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none"
+                style={{
+                  transform: `scaleX(${Math.max(0, Math.min(100, freeShipping.percent)) / 100})`,
+                }}
               />
             </div>
           </div>
@@ -417,27 +458,40 @@ export function CartDrawer() {
             </div>
           ) : (
             <div className="space-y-3">
-              {items.map((item) => {
-                const rowIssues = issues.filter(
-                  (issue) =>
-                    issue.productId === item.productId &&
-                    (issue.variantId ?? undefined) ===
-                      (item.variantId ?? undefined),
-                );
-                return (
-                  <CartRow
-                    key={`${item.productId}::${item.variantId ?? ''}`}
-                    item={item}
-                    product={productsById[item.productId]}
-                    issues={rowIssues}
-                    tier={wholesaleTier}
-                    lang={lang}
-                    onSetQty={setQty}
-                    onRemove={remove}
-                    onDismissPriceChange={updateExpectedPrice}
-                  />
-                );
-              })}
+              <AnimatePresence initial={false}>
+                {items.map((item) => {
+                  const rowKey = `${item.productId}::${item.variantId ?? ''}`;
+                  const rowIssues = issues.filter(
+                    (issue) =>
+                      issue.productId === item.productId &&
+                      (issue.variantId ?? undefined) ===
+                        (item.variantId ?? undefined),
+                  );
+                  return (
+                    <motion.div
+                      key={rowKey}
+                      initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
+                      transition={{
+                        duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                        ease: LUMEX_EASE,
+                      }}
+                    >
+                      <CartRow
+                        item={item}
+                        product={productsById[item.productId]}
+                        issues={rowIssues}
+                        tier={wholesaleTier}
+                        lang={lang}
+                        onSetQty={setQty}
+                        onRemove={remove}
+                        onDismissPriceChange={updateExpectedPrice}
+                      />
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           )}
         </div>

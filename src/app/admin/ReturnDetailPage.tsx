@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { OperationRecovery, retailSelectClass } from '../../components/admin/RetailFormGuard';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { InlineProgressTrack, PresenceFade } from '../../components/common/MotionPrimitives';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useAdminReturn, useAdminApproveReturn, useAdminRejectReturn, useAdminReceiveReturn, useAdminRecordRefund } from '../../features/admin';
@@ -33,6 +34,7 @@ export function ReturnDetailPage() {
   const record = query.data!;
   return (
     <AdminPage title={`${t('retail.return')}: ${record.id}`} subtitle={t(`retail.returnStatusMap.${record.status}`)}>
+      <InlineProgressTrack active={query.isFetching && !query.isLoading} className="mb-3" />
       <div className="mb-4">
         <Button variant="secondary" nativeButton={false} render={<Link to="/admin/returns" />} size="sm">
           <ArrowLeft className="size-4 mr-1" />{t('retail.backToReturns')}
@@ -178,9 +180,11 @@ function ReturnActions({ record, role }: { record: ReturnRecord; role: string | 
         </Button>
       )}
       {action === 'approve' && <ApproveDialog record={record} onClose={() => setAction(null)} mutate={approveMut} operation={operation} />}
-      {action === 'reject' && <RejectDialog record={record} onClose={() => setAction(null)} mutate={rejectMut} operation={operation} />}
-      {action === 'receive' && <ReceiveDialog record={record} onClose={() => setAction(null)} mutate={receiveMut} operation={operation} />}
-      {action === 'refund' && <RefundDialog record={record} onClose={() => setAction(null)} mutate={refundMut} operation={operation} />}
+      <PresenceFade show={action === 'reject' || action === 'receive' || action === 'refund'} itemKey={action ?? 'none'}>
+        {action === 'reject' && <RejectDialog record={record} onClose={() => setAction(null)} mutate={rejectMut} operation={operation} />}
+        {action === 'receive' && <ReceiveDialog record={record} onClose={() => setAction(null)} mutate={receiveMut} operation={operation} />}
+        {action === 'refund' && <RefundDialog record={record} onClose={() => setAction(null)} mutate={refundMut} operation={operation} />}
+      </PresenceFade>
     </section>
   );
 }
@@ -228,7 +232,7 @@ function RejectDialog({ record, onClose, mutate, operation }: {
         <Input id="reject-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
       </FieldWrapper>
       <div className="flex gap-2">
-        <Button size="sm" onClick={confirm} disabled={reason.trim().length < 3 || mutate.isPending}>{t('retail.confirmReject')}</Button>
+        <Button size="sm" loading={mutate.isPending} onClick={confirm} disabled={reason.trim().length < 3 || mutate.isPending}>{t('retail.confirmReject')}</Button>
         <Button size="sm" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </div>
@@ -280,7 +284,7 @@ function ReceiveDialog({ record, onClose, mutate, operation }: {
         </div>
       ))}
       <div className="flex gap-2">
-        <Button size="sm" onClick={confirm} disabled={mutate.isPending}>{t('retail.confirmReceive')}</Button>
+        <Button size="sm" loading={mutate.isPending} onClick={confirm} disabled={mutate.isPending}>{t('retail.confirmReceive')}</Button>
         <Button size="sm" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </div>
@@ -352,7 +356,7 @@ function RefundDialog({ record, onClose, mutate, operation }: {
       </FieldWrapper>
       <p className="text-xs text-ink-muted">{t('retail.refundNoTransfer')}</p>
       <div className="flex gap-2">
-        <Button size="sm" onClick={confirm} disabled={reason.trim().length < 3 || mutate.isPending}>{t('retail.confirmRefund')}</Button>
+        <Button size="sm" loading={mutate.isPending} onClick={confirm} disabled={reason.trim().length < 3 || mutate.isPending}>{t('retail.confirmRefund')}</Button>
         <Button size="sm" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </div>

@@ -17,7 +17,7 @@ import {
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { StatusPill, getPaymentStatusTone } from '../../components/admin/StatusPill';
 import { computeIncludedVat } from '../../lib/pricing';
-import { scaleIn, useLumexVariants } from '../../lib/motion';
+import { LUMEX_SPRING, scaleIn, useLumexReducedMotion, useLumexVariants } from '../../lib/motion';
 import { queryKeys } from '../../lib/queryKeys';
 import { phoneSchema } from '../../lib/validation';
 import { cn, formatAmd, formatPhone, getLocalized } from '../../lib/utils';
@@ -41,6 +41,7 @@ export function OrderConfirmationPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const setContactContext = useUiStore((s) => s.setContactContext);
   const user = useAuthStore((s) => s.user);
+  const prefersReduced = useLumexReducedMotion();
   const checkVariants = useLumexVariants(scaleIn);
 
   const routeState = location.state as { phone?: string; priceChanged?: boolean } | null;
@@ -193,8 +194,9 @@ export function OrderConfirmationPage() {
       <div className="space-y-6 rounded-dialog border border-border-default border-t-2 border-t-brand-800 bg-surface p-5 text-center shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <motion.div
           variants={checkVariants}
-          initial="hidden"
+          initial={prefersReduced ? false : 'hidden'}
           animate="visible"
+          transition={prefersReduced ? { duration: 0 } : LUMEX_SPRING.gentle}
           className={cn('mx-auto flex size-14 items-center justify-center', closedOrder ? 'text-ink-muted' : 'text-status-success')}
         >
           <ConfirmationIcon className="size-10" strokeWidth={1.75} aria-hidden="true" />

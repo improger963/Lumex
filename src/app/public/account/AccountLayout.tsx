@@ -1,19 +1,16 @@
 import { Suspense } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { Bell, Heart, KeyRound, LogOut, MapPin, ShoppingBag, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '../../../components/common/Breadcrumbs';
+import { SelectionIndicator } from '../../../components/common/MotionPrimitives';
 import { PageLoader } from '../../../components/common/PageLoader';
+import { PageTransition } from '../../../components/common/PageTransition';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { useLogout } from '../../../hooks/useAuth';
-import {
-  LUMEX_EASE,
-  MOTION_DURATION,
-  useLumexReducedMotion,
-} from '../../../lib/motion';
+import { useLumexReducedMotion } from '../../../lib/motion';
 import { cn } from '../../../lib/utils';
 import { useAuthStore } from '../../../store/authStore';
 
@@ -147,7 +144,7 @@ export function AccountLayout() {
               end={item.end}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-colors duration-(--motion-button)',
+                'relative inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-all duration-(--motion-button) active:scale-[0.98] motion-reduce:active:scale-100',
                 active
                   ? 'border-brand-800 bg-surface-sage font-semibold text-brand-800'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -199,21 +196,18 @@ export function AccountLayout() {
                   end={item.end}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-colors duration-(--motion-button)',
+                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-all duration-(--motion-button) active:scale-[0.99] motion-reduce:active:scale-100',
                     active
                       ? 'bg-surface-sage font-semibold text-brand-800'
                       : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                   )}
                 >
                   {active && (
-                    <motion.span
+                    <SelectionIndicator
                       layoutId={
-                        prefersReduced ? undefined : 'account-sidebar-active'
-                      }
-                      transition={
                         prefersReduced
-                          ? { duration: 0 }
-                          : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
+                          ? 'account-sidebar-static'
+                          : 'account-sidebar-active'
                       }
                       className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-emerald-600"
                     />
@@ -247,7 +241,9 @@ export function AccountLayout() {
 
         <div className="min-w-0 flex-1">
           <Suspense fallback={<PageLoader />}>
-            <Outlet />
+            <PageTransition key={location.pathname} mode="subtle">
+              <Outlet />
+            </PageTransition>
           </Suspense>
         </div>
       </div>

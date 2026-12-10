@@ -19,6 +19,8 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { StatsCard } from '../../components/admin/StatsCard';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { ErrorState } from '../../components/common/ErrorState';
+import { CollapseRegion, InlineProgressTrack } from '../../components/common/MotionPrimitives';
+import { StaggerItem, StaggerList } from '../../components/common/StaggerList';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -56,7 +58,7 @@ type PeriodPreset = typeof PERIOD_OPTIONS[number];
 function ProductHealthTask({ health }: { health: NonNullable<GetProductsParams['health']> }) {
   const { t } = useTranslation();
   const query = useAdminProducts({ health, archived: false, page: 1, pageSize: 1 });
-  return <Link to={`/admin/products?health=${health}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 hover:bg-surface-muted">
+  return <Link to={`/admin/products?health=${health}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:border-brand-300 hover:bg-surface-muted active:scale-[0.99] motion-reduce:active:scale-100">
     <span>{t(`adminV7.${health}`)}</span>
     <span className="font-semibold tabular-nums">{query.isLoading ? '…' : query.isError ? t('customerSpace.dataUnavailable') : formatNumber(query.data?.total ?? 0)}</span>
   </Link>;
@@ -66,7 +68,7 @@ function OrderStatusSummary({ status }: { status: OrderStatus }) {
   const { t } = useTranslation();
   const query = useAdminOrders({ status, page: 1, pageSize: 1 });
   return (
-    <Link to={`/admin/orders?status=${status}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control px-3 py-2 transition-colors duration-150 hover:bg-emerald-50">
+    <Link to={`/admin/orders?status=${status}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:bg-emerald-50 active:scale-[0.99] motion-reduce:active:scale-100">
       <StatusBadge status={status} dot />
       <div className="text-small font-semibold tabular-nums text-ink">
         {query.isLoading ? <Skeleton className="h-5 w-8" /> : query.isError ? t('customerSpace.dataUnavailable') : formatNumber(query.data?.total ?? 0)}
@@ -184,24 +186,30 @@ export function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex flex-wrap items-center gap-2 text-small">
             <span>{t('adminV7.range')}</span>
-            <select value={preset} onChange={(event) => { setPreset(event.target.value as PeriodPreset); setRangeError(false); }} className="h-11 rounded-control border border-border-subtle bg-surface px-3">
+            <select value={preset} onChange={(event) => { setPreset(event.target.value as PeriodPreset); setRangeError(false); }} className="h-11 rounded-control border border-border-subtle bg-surface px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
               {PERIOD_OPTIONS.map((value) => <option key={value} value={value}>{t(`adminV7.periods.${value}`)}</option>)}
             </select>
           </label>
-          {preset === 'custom' && <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
-            event.preventDefault();
-            const valid = isValidDateKey(customFrom) && isValidDateKey(customTo) && customFrom <= customTo && diffDaysKeys(customFrom, customTo) < 366;
-            setRangeError(!valid);
-            if (valid) setCustomRange({ from: customFrom, to: customTo });
-          }}>
-            <label className="text-caption">{t('adminV7.from')}<Input type="date" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} /></label>
-            <label className="text-caption">{t('adminV7.to')}<Input type="date" value={customTo} min={customFrom} onChange={(event) => setCustomTo(event.target.value)} /></label>
-            <Button type="submit" variant="secondary">{t('adminV7.applyRange')}</Button>
-            {rangeError && <p role="alert" className="w-full text-lumex-error-text">{t('adminV7.invalidRange')}</p>}
-          </form>}
+          <CollapseRegion open={preset === 'custom'}>
+            <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              const valid = isValidDateKey(customFrom) && isValidDateKey(customTo) && customFrom <= customTo && diffDaysKeys(customFrom, customTo) < 366;
+              setRangeError(!valid);
+              if (valid) setCustomRange({ from: customFrom, to: customTo });
+            }}>
+              <label className="text-caption">{t('adminV7.from')}<Input type="date" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} /></label>
+              <label className="text-caption">{t('adminV7.to')}<Input type="date" value={customTo} min={customFrom} onChange={(event) => setCustomTo(event.target.value)} /></label>
+              <Button type="submit" variant="secondary">{t('adminV7.applyRange')}</Button>
+              {rangeError && <p role="alert" className="w-full text-lumex-error-text">{t('adminV7.invalidRange')}</p>}
+            </form>
+          </CollapseRegion>
         </div>
       }
     >
+      <InlineProgressTrack
+        active={statsQuery.isFetching && !statsQuery.isLoading}
+        label={t('common.loading')}
+      />
       {!onboardingDismissed && (
         <div
           data-testid="admin-onboarding-banner"
@@ -237,7 +245,7 @@ export function DashboardPage() {
         <CardHeader><CardTitle>{t('adminV7.tasks')}</CardTitle><p className="text-caption text-ink-muted">{t('adminV7.tasksHint')}</p></CardHeader>
         <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {(['new', 'confirmed', 'packed'] as const).map((status) => <OrderStatusSummary key={status} status={status} />)}
-          {taskLinks.map((task) => <Link key={task.to} to={task.to} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 hover:bg-surface-muted"><span>{task.label}</span><span className="font-semibold tabular-nums">{task.count === undefined ? t('customerSpace.dataUnavailable') : formatNumber(task.count)}</span></Link>)}
+          {taskLinks.map((task) => <Link key={task.to} to={task.to} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:border-brand-300 hover:bg-surface-muted active:scale-[0.99] motion-reduce:active:scale-100"><span>{task.label}</span><span className="font-semibold tabular-nums">{task.count === undefined ? t('customerSpace.dataUnavailable') : formatNumber(task.count)}</span></Link>)}
           <ProductHealthTask health="missingPrices" />
           <ProductHealthTask health="missingPhotos" />
           {canSeeCost && <ProductHealthTask health="profitWarnings" />}
@@ -336,51 +344,63 @@ export function DashboardPage() {
         </div>
       ) : (
         stats && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <StatsCard
-              icon={Banknote}
-              label={t('adminWorkspace.revenue')}
-              value={formatAmd(stats.revenue30d)}
-              sublabel={t('adminV7.salesHint')}
-              delta={revenueDelta}
-              deltaLabel={t('adminV7.vsPreviousPeriod')}
-            />
-            <StatsCard
-              icon={ShoppingBag}
-              label={t('adminWorkspace.orders')}
-              value={formatNumber(stats.orders30d)}
-              delta={ordersDelta}
-              deltaLabel={t('adminV7.vsPreviousPeriod')}
-            />
-            <StatsCard
-              icon={Receipt}
-              label={t('adminExtra.aovLabel')}
-              value={formatAmd(stats.aov)}
-              delta={aovDelta}
-              deltaLabel={t('adminV7.vsPreviousPeriod')}
-            />
-            <StatsCard
-              icon={Package}
-              to="/admin/products?stock=low"
-              label={t('admin.dashboard.lowStockTitleDynamic', { threshold: defaultThreshold })}
-              value={lowStockQuery.isError ? t('customerSpace.dataUnavailable') : lowStockQuery.data ? formatNumber(lowStockQuery.data.total) : '…'}
-            />
-            {canSeeCost && (
+          <StaggerList immediate className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <StaggerItem>
               <StatsCard
-                icon={Percent}
-                label={t('adminV7.catalogMargin')}
-                value={`${stats.avgMarginPercent.toFixed(1).replace(/\.0$/, '')}%`}
-                sublabel={t('adminV7.marginHint')}
+                icon={Banknote}
+                label={t('adminWorkspace.revenue')}
+                value={formatAmd(stats.revenue30d)}
+                sublabel={t('adminV7.salesHint')}
+                delta={revenueDelta}
+                deltaLabel={t('adminV7.vsPreviousPeriod')}
               />
+            </StaggerItem>
+            <StaggerItem>
+              <StatsCard
+                icon={ShoppingBag}
+                label={t('adminWorkspace.orders')}
+                value={formatNumber(stats.orders30d)}
+                delta={ordersDelta}
+                deltaLabel={t('adminV7.vsPreviousPeriod')}
+              />
+            </StaggerItem>
+            <StaggerItem>
+              <StatsCard
+                icon={Receipt}
+                label={t('adminExtra.aovLabel')}
+                value={formatAmd(stats.aov)}
+                delta={aovDelta}
+                deltaLabel={t('adminV7.vsPreviousPeriod')}
+              />
+            </StaggerItem>
+            <StaggerItem>
+              <StatsCard
+                icon={Package}
+                to="/admin/products?stock=low"
+                label={t('admin.dashboard.lowStockTitleDynamic', { threshold: defaultThreshold })}
+                value={lowStockQuery.isError ? t('customerSpace.dataUnavailable') : lowStockQuery.data ? formatNumber(lowStockQuery.data.total) : '…'}
+              />
+            </StaggerItem>
+            {canSeeCost && (
+              <StaggerItem>
+                <StatsCard
+                  icon={Percent}
+                  label={t('adminV7.catalogMargin')}
+                  value={`${stats.avgMarginPercent.toFixed(1).replace(/\.0$/, '')}%`}
+                  sublabel={t('adminV7.marginHint')}
+                />
+              </StaggerItem>
             )}
-            <StatsCard
-              icon={ShoppingBag}
-              to="/admin/orders?status=new"
-              label={t('order.status.new')}
-              value={newOrdersQuery.isError ? t('customerSpace.dataUnavailable') : newOrdersQuery.data ? formatNumber(newOrdersQuery.data.total) : '…'}
-              sublabel={t('adminV7.actionOrders')}
-            />
-          </div>
+            <StaggerItem>
+              <StatsCard
+                icon={ShoppingBag}
+                to="/admin/orders?status=new"
+                label={t('order.status.new')}
+                value={newOrdersQuery.isError ? t('customerSpace.dataUnavailable') : newOrdersQuery.data ? formatNumber(newOrdersQuery.data.total) : '…'}
+                sublabel={t('adminV7.actionOrders')}
+              />
+            </StaggerItem>
+          </StaggerList>
         )
       )}
 

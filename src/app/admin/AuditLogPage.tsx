@@ -210,6 +210,7 @@ export function AuditLogPage() {
         columns={columns}
         getRowId={(r) => r.id}
         isLoading={logsQuery.isLoading}
+        isFetching={logsQuery.isFetching}
         emptyState={<EmptyStateAdmin title={t('adminExtra.auditEmpty')} />}
       />
 

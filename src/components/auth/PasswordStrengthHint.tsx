@@ -34,7 +34,7 @@ export function PasswordStrengthHint({
           <div
             key={idx}
             className={cn(
-              'h-1.5 rounded-full transition-colors',
+              'h-1.5 rounded-full transition-colors duration-(--motion-standard)',
               idx < score
                 ? score === 3
                   ? 'bg-emerald-700'
@@ -49,7 +49,7 @@ export function PasswordStrengthHint({
           <li
             key={rule.label}
             className={cn(
-              'inline-flex items-center gap-1 transition-colors',
+              'inline-flex items-center gap-1 transition-colors duration-(--motion-micro)',
               rule.ok ? 'font-medium text-ink' : 'text-ink-muted',
             )}
           >

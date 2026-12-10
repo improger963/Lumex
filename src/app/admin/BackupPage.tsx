@@ -4,6 +4,7 @@ import { AlertTriangle, Download, FileJson, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
+import { PresenceFade } from '../../components/common/MotionPrimitives';
 import { Button } from '../../components/ui/button';
 import {
   Card,
@@ -184,89 +185,93 @@ export function BackupPage() {
               <span>{t('adminExtra.backupRestoreBtn')}</span>
             </Button>
 
-            {pendingPayload && (
-              <div
-                role="region"
-                aria-label={t('adminExtra.backupRestoreBtn')}
-                className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3"
-              >
-                <p className="break-all text-small font-semibold text-ink">
-                  {t('adminWorkspace.selectedBackup', {
-                    name: pendingFileName ?? 'JSON',
-                  })}
-                </p>
-                <dl className="grid grid-cols-2 gap-2 text-caption text-ink-muted">
-                  <div>
-                    <dt className="text-ink-subtle">
-                      {t('adminExtra.backupVersionLabel')}
-                    </dt>
-                    <dd className="font-semibold text-ink tabular-nums">
-                      {pendingPayload.version}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink-subtle">
-                      {t('adminExtra.backupExportedLabel')}
-                    </dt>
-                    <dd className="font-semibold text-ink tabular-nums">
-                      {pendingPayload.exportedAt
-                        ? formatDateTime(pendingPayload.exportedAt, lang)
-                        : '—'}
-                    </dd>
-                  </div>
-                </dl>
-                <ul className="space-y-1 text-caption text-ink">
-                  {storeEntries.map((entry) => (
-                    <li
-                      key={entry.name}
-                      className="flex items-center justify-between gap-2"
+            <PresenceFade show={Boolean(pendingPayload)} itemKey="backup-pending">
+              {pendingPayload && (
+                <div
+                  role="region"
+                  aria-label={t('adminExtra.backupRestoreBtn')}
+                  className="space-y-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3"
+                >
+                  <p className="break-all text-small font-semibold text-ink">
+                    {t('adminWorkspace.selectedBackup', {
+                      name: pendingFileName ?? 'JSON',
+                    })}
+                  </p>
+                  <dl className="grid grid-cols-2 gap-2 text-caption text-ink-muted">
+                    <div>
+                      <dt className="text-ink-subtle">
+                        {t('adminExtra.backupVersionLabel')}
+                      </dt>
+                      <dd className="font-semibold text-ink tabular-nums">
+                        {pendingPayload.version}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-subtle">
+                        {t('adminExtra.backupExportedLabel')}
+                      </dt>
+                      <dd className="font-semibold text-ink tabular-nums">
+                        {pendingPayload.exportedAt
+                          ? formatDateTime(pendingPayload.exportedAt, lang)
+                          : '—'}
+                      </dd>
+                    </div>
+                  </dl>
+                  <ul className="space-y-1 text-caption text-ink">
+                    {storeEntries.map((entry) => (
+                      <li
+                        key={entry.name}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span className="min-w-0 break-all font-mono text-ink-muted">
+                          {entry.name}
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums">
+                          {entry.count}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={clearPending}
+                      disabled={importMutation.isPending}
                     >
-                      <span className="min-w-0 break-all font-mono text-ink-muted">
-                        {entry.name}
-                      </span>
-                      <span className="shrink-0 font-semibold tabular-nums">
-                        {entry.count}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={clearPending}
-                    disabled={importMutation.isPending}
-                  >
-                    <span>{t('admin.common.cancel')}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    onClick={() => setConfirming(true)}
-                    disabled={importMutation.isPending}
-                  >
-                    <Upload className="size-4" aria-hidden="true" />
-                    <span>{t('adminExtra.backupRestoreBtn')}</span>
-                  </Button>
+                      <span>{t('admin.common.cancel')}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      onClick={() => setConfirming(true)}
+                      disabled={importMutation.isPending}
+                    >
+                      <Upload className="size-4" aria-hidden="true" />
+                      <span>{t('adminExtra.backupRestoreBtn')}</span>
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </PresenceFade>
 
-            {restoredCounts && (
-              <div
-                role="status"
-                className="rounded-control border border-emerald-600/30 bg-emerald-50 p-3 text-caption text-emerald-800"
-              >
-                <p className="font-semibold">{t('adminExtra.backupSuccess')}</p>
-                <p className="mt-1 font-sans tabular-nums">
-                  {t('adminExtra.backupCounts', {
-                    products: restoredCounts.products ?? 0,
-                    orders: restoredCounts.orders ?? 0,
-                    users: restoredCounts.users ?? 0,
-                  })}
-                </p>
-              </div>
-            )}
+            <PresenceFade show={Boolean(restoredCounts)} itemKey="backup-restored">
+              {restoredCounts && (
+                <div
+                  role="status"
+                  className="rounded-control border border-emerald-600/30 bg-emerald-50 p-3 text-caption text-emerald-800"
+                >
+                  <p className="font-semibold">{t('adminExtra.backupSuccess')}</p>
+                  <p className="mt-1 font-sans tabular-nums">
+                    {t('adminExtra.backupCounts', {
+                      products: restoredCounts.products ?? 0,
+                      orders: restoredCounts.orders ?? 0,
+                      users: restoredCounts.users ?? 0,
+                    })}
+                  </p>
+                </div>
+              )}
+            </PresenceFade>
           </CardContent>
         </Card>
       </div>

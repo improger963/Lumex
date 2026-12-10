@@ -9,10 +9,13 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { motion } from 'motion/react';
 import {
   ArrowRight,
   Award,
   BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Headset,
   HelpCircle,
@@ -36,6 +39,7 @@ import { toast } from 'sonner';
 import { EditorialHeader } from '../common/EditorialHeader';
 import { ErrorState } from '../common/ErrorState';
 import { LumexImage } from '../common/LumexImage';
+import { ViewportReveal } from '../common/MotionPrimitives';
 import { RichText } from '../common/RichText';
 import { Section } from '../common/Section';
 import { Spark } from '../common/Spark';
@@ -59,6 +63,7 @@ import {
 } from '../../hooks/useContent';
 import { useProducts, useProductsByIds } from '../../hooks/useProducts';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { resolveCatalogPricing } from '../../lib/pricing';
 import { invalidateDomain } from '../../lib/queryKeys';
 import { isExternalUrl, resolveLocalizedRichText, safeUrl } from '../../lib/richText';
@@ -149,6 +154,7 @@ function BannerLink({
 function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; brandsById: Record<string, Brand> }) {
   const { t } = useTranslation();
   const tr = useContentTranslator();
+  const prefersReduced = useLumexReducedMotion();
   const [activeRailId, setActiveRailId] = useState(rails[0]?.id ?? '');
   const selectedRail = rails.find((rail) => rail.id === activeRailId) ?? rails[0];
   const isManual = selectedRail.source === 'manual';
@@ -169,30 +175,49 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
 
   return (
     <Section className="bg-bg-page">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
-        <EditorialHeader size="compact" title={tr(selectedRail.title, t('home.featured.title'))} />
-        <Link to={viewAllUrl} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50">
-          <span>{t('home.featured.viewAll')}</span>
-          <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-        </Link>
-      </div>
-      {rails.length > 1 && (
-        <Tabs value={selectedRail.id} onValueChange={setActiveRailId} className="mb-5 min-w-0">
-          <TabsList variant="line" className="h-auto max-w-full flex-wrap justify-start gap-3">
-            {rails.map((rail) => {
-              const defaultLabel = rail.source === 'new' ? t('home.featured.tabNew')
-                : rail.source === 'popular' ? t('home.featured.tabPopular')
-                  : rail.source === 'discounted' ? t('home.featured.tabDiscounts') : t('home.featured.title');
-              return <TabsTrigger key={rail.id} value={rail.id} className="min-h-11 whitespace-normal px-4 py-2">{tr(rail.title, defaultLabel)}</TabsTrigger>;
-            })}
-          </TabsList>
-        </Tabs>
-      )}
-      {query.isError ? (
-        <ErrorState onRetry={() => void query.refetch()} />
-      ) : (
-        <ProductGrid products={products} loading={query.isLoading} skeletonCount={8} cols={4} brandsById={brandsById} staggerKey={selectedRail.id} />
-      )}
+      <ViewportReveal>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
+          <EditorialHeader size="compact" title={tr(selectedRail.title, t('home.featured.title'))} />
+          <Link to={viewAllUrl} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50">
+            <span>{t('home.featured.viewAll')}</span>
+            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+          </Link>
+        </div>
+        {rails.length > 1 && (
+          <Tabs value={selectedRail.id} onValueChange={setActiveRailId} className="mb-5 min-w-0">
+            <TabsList variant="line" className="h-auto max-w-full flex-wrap justify-start gap-3">
+              {rails.map((rail) => {
+                const defaultLabel = rail.source === 'new' ? t('home.featured.tabNew')
+                  : rail.source === 'popular' ? t('home.featured.tabPopular')
+                    : rail.source === 'discounted' ? t('home.featured.tabDiscounts') : t('home.featured.title');
+                return <TabsTrigger key={rail.id} value={rail.id} className="min-h-11 whitespace-normal px-4 py-2">{tr(rail.title, defaultLabel)}</TabsTrigger>;
+              })}
+            </TabsList>
+          </Tabs>
+        )}
+        {query.isError ? (
+          <ErrorState onRetry={() => void query.refetch()} />
+        ) : (
+          <motion.div
+            key={selectedRail.id}
+            initial={prefersReduced ? false : { opacity: 0.72, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: prefersReduced ? 0 : MOTION_DURATION.standard,
+              ease: LUMEX_EASE,
+            }}
+          >
+            <ProductGrid
+              products={products}
+              loading={query.isLoading}
+              skeletonCount={8}
+              cols={4}
+              mobileScrollSnap
+              brandsById={brandsById}
+            />
+          </motion.div>
+        )}
+      </ViewportReveal>
     </Section>
   );
 }
@@ -247,6 +272,7 @@ export function HomeBelowFold() {
   const { faq } = useFaq();
   const mediaMap = useMediaMap();
   const tr = useContentTranslator();
+  const prefersReduced = useLumexReducedMotion();
 
   const brandsStripRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef({
@@ -255,6 +281,15 @@ export function HomeBelowFold() {
     scrollLeft: 0,
     moved: false,
   });
+
+  const scrollBrandsBy = (delta: number) => {
+    const el = brandsStripRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: delta,
+      behavior: prefersReduced ? 'auto' : 'smooth',
+    });
+  };
 
   const renderUnits = useMemo(() => groupHomeSections(sections), [sections]);
   const categoriesQuery = useCategories();
@@ -450,7 +485,7 @@ export function HomeBelowFold() {
                 ))}
               </div>
             ) : (
-              <StaggerList className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
+              <StaggerList immediate className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
                 {categories.map((cat, idx) => {
                   const catName = getLocalized(cat.name, lang);
                   const studioSrc = resolveStudioImageSrc(cat.image ?? '') || getCategoryStudioImage(cat.slug);
@@ -458,7 +493,7 @@ export function HomeBelowFold() {
                   const featured = categories.length >= 6 && idx < 2;
                   const count = categoryCounts[cat.id];
                   return (
-                    <StaggerItem key={cat.id} className={cn(featured && 'lg:col-span-2')}>
+                    <StaggerItem key={cat.id} immediate className={cn(featured && 'lg:col-span-2')}>
                       <Link
                         to={`/catalog?category=${cat.slug}`}
                         className="group/cat relative flex h-full flex-col overflow-hidden rounded-category bg-surface-warm shadow-1 transition-[transform,box-shadow] duration-(--motion-hover) hover:-translate-y-0.5 hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 motion-reduce:transform-none"
@@ -473,7 +508,7 @@ export function HomeBelowFold() {
                               height={450}
                               className="h-full w-full"
                               fallbackIcon={CategoryIcon}
-                              imgClassName="transition-transform duration-(--motion-image) ease-out group-hover/cat:scale-[1.04] motion-reduce:transform-none"
+                              imgClassName="transition-transform duration-(--motion-image) ease-out group-hover/cat:scale-[1.03] motion-reduce:transform-none"
                             />
                           ) : (
                             <div className="flex h-full w-full items-start justify-center bg-surface-warm pt-6 text-ink-muted sm:pt-10">
@@ -514,59 +549,83 @@ export function HomeBelowFold() {
         if (!brandsQuery.isLoading && !brandsQuery.isError && brands.length === 0) return null;
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-bg-page">
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
-              <EditorialHeader
-                size="compact"
-                title={tr(block.title, t('home.brands.title'))}
-              />
-              <Link
-                to="/brands"
-                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
-              >
-                <span>{t('common.viewAll')}</span>
-                <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
-              </Link>
-            </div>
-
-            {brandsQuery.isError ? (
-              <ErrorState onRetry={() => void brandsQuery.refetch()} />
-            ) : brandsQuery.isLoading ? (
-              <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 6 }).map((_, idx) => (
-                  <Skeleton key={idx} className="h-14 w-44 shrink-0 rounded-control lumex-shimmer" />
-                ))}
-              </div>
-            ) : (
-              <div
-                ref={brandsStripRef}
-                onMouseDown={handleStripMouseDown}
-                onMouseMove={handleStripMouseMove}
-                onMouseUp={stopStripDrag}
-                onMouseLeave={stopStripDrag}
-                tabIndex={0}
-                role="region"
-                aria-label={tr(block.title, t('home.brands.title'))}
-                className="flex min-w-0 touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain rounded-control pb-3 select-none cursor-grab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 active:cursor-grabbing"
-              >
-                {brands.map((brand) => (
+            <ViewportReveal>
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
+                <EditorialHeader
+                  size="compact"
+                  title={tr(block.title, t('home.brands.title'))}
+                />
+                <div className="flex items-center gap-2">
+                  <div className="hidden items-center gap-1 sm:flex">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => scrollBrandsBy(-320)}
+                      aria-label={t('home.carousel.previous')}
+                    >
+                      <ChevronLeft className="size-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      onClick={() => scrollBrandsBy(320)}
+                      aria-label={t('home.carousel.next')}
+                    >
+                      <ChevronRight className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
                   <Link
-                    key={brand.id}
-                    to={`/catalog?brand=${brand.slug}`}
-                    onClick={(e) => {
-                      if (dragStateRef.current.moved) {
-                        e.preventDefault();
-                      }
-                    }}
-                    draggable={false}
-                    className="group/brand flex min-h-20 min-w-40 shrink-0 snap-start items-center justify-center border-r border-border-default px-8 py-4 transition-colors duration-(--motion-hover) hover:bg-surface-warm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                    to="/brands"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
                   >
-                    <span className="whitespace-nowrap font-heading text-h3 font-bold text-ink-secondary transition-colors group-hover/brand:text-brand-800">
-                      {brand.name}
-                    </span>
+                    <span>{t('common.viewAll')}</span>
+                    <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
                   </Link>
-                ))}
+                </div>
               </div>
-            )}
+
+              {brandsQuery.isError ? (
+                <ErrorState onRetry={() => void brandsQuery.refetch()} />
+              ) : brandsQuery.isLoading ? (
+                <div className="flex gap-4 overflow-hidden">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <Skeleton key={idx} className="h-14 w-44 shrink-0 rounded-control lumex-shimmer" />
+                  ))}
+                </div>
+              ) : (
+                <div
+                  ref={brandsStripRef}
+                  onMouseDown={handleStripMouseDown}
+                  onMouseMove={handleStripMouseMove}
+                  onMouseUp={stopStripDrag}
+                  onMouseLeave={stopStripDrag}
+                  tabIndex={0}
+                  role="region"
+                  aria-label={tr(block.title, t('home.brands.title'))}
+                  className="flex min-w-0 touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain rounded-control pb-3 select-none cursor-grab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 active:cursor-grabbing"
+                >
+                  {brands.map((brand) => (
+                    <Link
+                      key={brand.id}
+                      to={`/catalog?brand=${brand.slug}`}
+                      onClick={(e) => {
+                        if (dragStateRef.current.moved) {
+                          e.preventDefault();
+                        }
+                      }}
+                      draggable={false}
+                      className="group/brand flex min-h-20 min-w-40 shrink-0 snap-start items-center justify-center border-r border-border-default px-8 py-4 transition-colors duration-(--motion-hover) hover:bg-surface-warm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                    >
+                      <span className="whitespace-nowrap font-heading text-h3 font-bold text-ink-secondary transition-colors group-hover/brand:text-brand-800">
+                        {brand.name}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </ViewportReveal>
           </Section>
         );
 

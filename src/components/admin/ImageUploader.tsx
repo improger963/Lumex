@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { cn } from '../../lib/utils';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { LumexImage } from '../common/LumexImage';
+import { InlineProgressTrack } from '../common/MotionPrimitives';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -38,6 +39,7 @@ export function ImageUploader({
   const [urlInput, setUrlInput] = useState('');
   const [replaceIndex, setReplaceIndex] = useState<number | null>(null);
   const [replacementUrl, setReplacementUrl] = useState('');
+  const [uploadingFiles, setUploadingFiles] = useState(false);
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -52,18 +54,23 @@ export function ImageUploader({
       toast.warning(t('admin.products.form.maxImagesWarning'));
     }
 
-    const nextUrls: string[] = [];
-    for (const file of picked) {
-      if (!file.type.startsWith('image/')) continue;
-      if (file.size > 1024 * 1024) {
-        toast.warning(t('admin.products.form.largeFileWarning'));
+    setUploadingFiles(true);
+    try {
+      const nextUrls: string[] = [];
+      for (const file of picked) {
+        if (!file.type.startsWith('image/')) continue;
+        if (file.size > 1024 * 1024) {
+          toast.warning(t('admin.products.form.largeFileWarning'));
+        }
+        const dataUrl = await readFileAsDataUrl(file);
+        nextUrls.push(dataUrl);
       }
-      const dataUrl = await readFileAsDataUrl(file);
-      nextUrls.push(dataUrl);
-    }
 
-    if (nextUrls.length > 0) {
-      onChange([...images, ...nextUrls]);
+      if (nextUrls.length > 0) {
+        onChange([...images, ...nextUrls]);
+      }
+    } finally {
+      setUploadingFiles(false);
     }
   };
 
@@ -140,9 +147,9 @@ export function ImageUploader({
           }
         }}
         className={cn(
-          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-[colors,transform] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
           draggingOver
-            ? 'border-emerald-600 bg-emerald-50/70'
+            ? 'scale-[1.01] border-emerald-600 bg-emerald-50/70 motion-reduce:scale-100'
             : 'border-border-strong bg-surface-muted/60 hover:border-emerald-600',
         )}
       >
@@ -162,12 +169,13 @@ export function ImageUploader({
           <Upload className="size-5" />
         </div>
         <p className="text-small font-semibold text-ink">
-          {t('admin.products.form.dropImages')}
+          {uploadingFiles ? t('admin.cms.mediaPicker.uploading') : t('admin.products.form.dropImages')}
         </p>
         <p className="mt-1 text-caption text-ink-muted">
           {t('admin.products.form.imageLimitHint')}
         </p>
       </div>
+      <InlineProgressTrack active={uploadingFiles} label={t('admin.cms.mediaPicker.uploading')} />
 
       <div className="flex flex-wrap gap-2">
         <Input
@@ -216,8 +224,9 @@ export function ImageUploader({
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleItemDrop(idx)}
               className={cn(
-                'group relative overflow-hidden rounded-card border bg-surface shadow-1',
+                'group relative overflow-hidden rounded-card border bg-surface shadow-1 transition-[transform,opacity,border-color] duration-(--motion-button)',
                 idx === 0 ? 'border-emerald-600 ring-2 ring-emerald-600/20' : 'border-border-subtle',
+                dragIdx === idx && 'scale-[0.98] opacity-60 ring-2 ring-emerald-500 motion-reduce:scale-100',
               )}
             >
               <div className="aspect-square w-full bg-surface-warm">

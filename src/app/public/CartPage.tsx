@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { useCartValidation } from '../../hooks/useCommerce';
 import { useProductsByIds } from '../../hooks/useProducts';
 import {
@@ -52,12 +54,14 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
+import { CollapseRegion, PresenceFade } from '../../components/common/MotionPrimitives';
 import { QuantityStepper } from '../../components/common/QuantityStepper';
 import { RecentlyViewedStrip } from '../../components/product/RecentlyViewedStrip';
 
 export function CartPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const prefersReduced = useLumexReducedMotion();
   const lang = useUiStore((s) => s.lang) as Locale;
 
   usePageSeo({
@@ -78,6 +82,7 @@ export function CartPage() {
   const [couponInput, setCouponInput] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponOpen, setCouponOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
@@ -248,6 +253,12 @@ export function CartPage() {
     onAutoRemoved: handleCouponAutoRemoved,
   });
 
+  useEffect(() => {
+    if (coupon || couponError) {
+      setCouponOpen(true);
+    }
+  }, [coupon, couponError]);
+
   const total = Math.max(0, subtotal - discount);
   const vatRate = settings?.vatRate ?? 20;
   const vatAmount = computeIncludedVat(total, vatRate);
@@ -368,8 +379,10 @@ export function CartPage() {
                   }
                 >
                   <div
-                    className="h-full rounded-full bg-emerald-600 transition-[width] duration-(--motion-hover) motion-reduce:transition-none"
-                    style={{ width: `${freeShipping.percent}%` }}
+                    className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none"
+                    style={{
+                      transform: `scaleX(${Math.max(0, Math.min(100, freeShipping.percent)) / 100})`,
+                    }}
                   />
                 </div>
               </div>
@@ -382,7 +395,9 @@ export function CartPage() {
                     className="h-28 rounded-card border border-border-subtle"
                   />
                 ))
-              : items.map((item) => {
+              : (
+                <AnimatePresence initial={false}>
+                  {items.map((item) => {
                   const lineKey = `${item.productId}::${item.variantId ?? ''}`;
                   const product = productsById[item.productId];
                   const rowIssues = issues.filter(
@@ -394,8 +409,15 @@ export function CartPage() {
 
                   if (!product || !product.active) {
                     return (
-                      <div
+                      <motion.div
                         key={lineKey}
+                        initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
+                        transition={{
+                          duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                          ease: LUMEX_EASE,
+                        }}
                         className="flex items-center justify-between gap-4 rounded-card border border-status-danger/30 bg-status-danger/5 p-4"
                       >
                         <div>
@@ -416,7 +438,7 @@ export function CartPage() {
                           <Trash2 className="size-5" aria-hidden="true" />
                           <span>{t('cart.remove')}</span>
                         </Button>
-                      </div>
+                      </motion.div>
                     );
                   }
 
@@ -440,8 +462,15 @@ export function CartPage() {
                   const lineTotal = unitPrice * item.qty;
 
                   return (
-                    <div
+                    <motion.div
                       key={lineKey}
+                      initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
+                      transition={{
+                        duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                        ease: LUMEX_EASE,
+                      }}
                       className="space-y-3 border-b border-border-default py-5"
                     >
                       <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
@@ -605,9 +634,11 @@ export function CartPage() {
                             )}
                         </div>
                       ))}
-                    </div>
+                    </motion.div>
                   );
                 })}
+                </AnimatePresence>
+              )}
           </div>
 
           <div className="min-w-0 space-y-5 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-24">
@@ -616,68 +647,86 @@ export function CartPage() {
             </h2>
             <p className="text-caption text-ink-muted">{t('cart.itemsCount', { count: items.reduce((count, item) => count + item.qty, 0) })}</p>
 
-            <details open={Boolean(coupon || couponError) || undefined} className="group border-b border-border-subtle pb-3">
-              <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-small font-semibold text-ink">
+            <div className="border-b border-border-subtle pb-3">
+              <button
+                type="button"
+                aria-expanded={couponOpen}
+                aria-controls="cart-coupon-panel"
+                onClick={() => setCouponOpen((v) => !v)}
+                className="flex min-h-11 w-full items-center gap-2 text-left text-small font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
                 <TicketPercent className="size-5 text-emerald-700" aria-hidden="true" />
-                {t('cart.coupon.inputAriaLabel')}
-                <ChevronDown className="ml-auto size-5 shrink-0 transition-transform duration-(--motion-hover) group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
-              </summary>
-              <label htmlFor="cart-coupon" className="mb-2 mt-3 block text-caption font-medium text-ink-muted">{t('cart.coupon.placeholder')}</label>
-              <form onSubmit={handleApplyCoupon} className="flex flex-wrap gap-2">
-                <Input
-                  id="cart-coupon"
-                  value={couponInput}
-                  onChange={(e) => {
-                    setCouponInput(e.target.value);
-                    if (couponError) setCouponError(null);
-                  }}
-                  placeholder={t('cart.coupon.placeholder')}
-                  aria-invalid={couponError ? true : undefined}
-                  aria-describedby={couponError ? 'cart-coupon-error' : undefined}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="h-12 min-w-0 flex-1 uppercase text-base md:text-base"
+                <span>{t('cart.coupon.inputAriaLabel')}</span>
+                <ChevronDown
+                  className={cn(
+                    'ml-auto size-5 shrink-0 transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none',
+                    couponOpen && 'rotate-180',
+                  )}
+                  aria-hidden="true"
                 />
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="secondary"
-                  loading={validatingCoupon}
-                  disabled={validatingCoupon || !couponInput.trim()}
-                  className="h-12 shrink-0"
-                >
-                  {t('cart.coupon.apply')}
-                </Button>
-              </form>
+              </button>
+              <CollapseRegion open={couponOpen} id="cart-coupon-panel">
+                <div>
+                  <label htmlFor="cart-coupon" className="mb-2 mt-3 block text-caption font-medium text-ink-muted">{t('cart.coupon.placeholder')}</label>
+                  <form onSubmit={handleApplyCoupon} className="flex flex-wrap gap-2">
+                    <Input
+                      id="cart-coupon"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value);
+                        if (couponError) setCouponError(null);
+                      }}
+                      placeholder={t('cart.coupon.placeholder')}
+                      aria-invalid={couponError ? true : undefined}
+                      aria-describedby={couponError ? 'cart-coupon-error' : undefined}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-12 min-w-0 flex-1 uppercase text-base md:text-base"
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="secondary"
+                      loading={validatingCoupon}
+                      disabled={validatingCoupon || !couponInput.trim()}
+                      className="h-12 shrink-0"
+                    >
+                      {t('cart.coupon.apply')}
+                    </Button>
+                  </form>
 
-              {couponError && (
-                <p id="cart-coupon-error" role="alert" className="mt-2 text-caption text-status-danger">
-                  {couponError}
-                </p>
-              )}
+                  <PresenceFade show={Boolean(couponError)} itemKey="cart-coupon-err">
+                    <p id="cart-coupon-error" role="alert" className="mt-2 text-caption text-status-danger">
+                      {couponError}
+                    </p>
+                  </PresenceFade>
 
-              {coupon && (
-                <div role="status" className="mt-3 flex items-center justify-between gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-small text-emerald-800">
-                  <div className="flex min-w-0 items-start gap-2 font-medium">
-                    <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    <span className="min-w-0 break-words">
-                      {coupon.code}
-                      <span className="block text-caption">{t('checkout.summary.discount')}: −<Money amount={discount} /></span>
-                    </span>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleRemoveCoupon}
-                    aria-label={t('cart.coupon.removeAriaLabel')}
-                    className="size-11 shrink-0 rounded-control text-emerald-800 hover:bg-emerald-100 sm:size-11 [&_svg]:size-5"
-                  >
-                    <X className="size-5" aria-hidden="true" />
-                  </Button>
+                  <PresenceFade show={Boolean(coupon)} itemKey={coupon?.code ?? 'coupon-applied'}>
+                    {coupon && (
+                      <div role="status" className="mt-3 flex items-center justify-between gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-small text-emerald-800">
+                        <div className="flex min-w-0 items-start gap-2 font-medium">
+                          <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                          <span className="min-w-0 break-words">
+                            {coupon.code}
+                            <span className="block text-caption">{t('checkout.summary.discount')}: −<Money amount={discount} /></span>
+                          </span>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={handleRemoveCoupon}
+                          aria-label={t('cart.coupon.removeAriaLabel')}
+                          className="size-11 shrink-0 rounded-control text-emerald-800 hover:bg-emerald-100 sm:size-11 [&_svg]:size-5"
+                        >
+                          <X className="size-5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    )}
+                  </PresenceFade>
                 </div>
-              )}
-            </details>
+              </CollapseRegion>
+            </div>
 
             <div className="space-y-3 text-small">
               <div className="flex items-center justify-between text-ink-muted">
@@ -761,26 +810,40 @@ export function CartPage() {
 
       <RecentlyViewedStrip embedded />
 
-      {items.length > 0 && !keyboardOpen && (
-        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 py-3 shadow-2 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
-          <div className="min-w-0 shrink-0">
-            <p className="text-caption text-ink-muted">
-              {t('checkout.summary.total')}
-            </p>
-            <Money amount={total} className="text-price font-extrabold text-ink" />
-          </div>
-          <Button
-            type="button"
-            size="md"
-            disabled={productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues}
-            onClick={() => navigate('/checkout')}
-            className="h-auto min-h-12 min-w-0 whitespace-normal px-3 py-2 [&_svg]:size-6"
+      <AnimatePresence>
+        {items.length > 0 && !keyboardOpen && (
+          <motion.div
+            key="cart-sticky-bar"
+            data-fixed-layer="purchase"
+            style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }}
+            initial={prefersReduced ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReduced ? undefined : { opacity: 0, y: 20 }}
+            transition={{
+              duration: prefersReduced ? 0 : MOTION_DURATION.standard,
+              ease: LUMEX_EASE,
+            }}
+            className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface px-4 py-3 shadow-2 md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden"
           >
-            <span>{t('cart.checkoutShort')}</span>
-            <ArrowRight className="size-6" aria-hidden="true" />
-          </Button>
-        </div>
-      )}
+            <div className="min-w-0 shrink-0">
+              <p className="text-caption text-ink-muted">
+                {t('checkout.summary.total')}
+              </p>
+              <Money amount={total} className="text-price font-extrabold text-ink" />
+            </div>
+            <Button
+              type="button"
+              size="md"
+              disabled={productsQuery.isFetching || productsQuery.isError || validItems.length === 0 || hasBlockingIssues}
+              onClick={() => navigate('/checkout')}
+              className="h-auto min-h-12 min-w-0 whitespace-normal px-3 py-2 [&_svg]:size-6"
+            >
+              <span>{t('cart.checkoutShort')}</span>
+              <ArrowRight className="size-6" aria-hidden="true" />
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

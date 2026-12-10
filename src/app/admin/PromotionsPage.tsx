@@ -715,7 +715,7 @@ export function PromotionsPage() {
         ].map((card) => (
           <div
             key={card.label}
-            className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 shadow-1"
+            className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-2 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           >
             <p className="truncate text-caption text-ink-muted">{card.label}</p>
             <p className="mt-1 font-heading text-h4 font-bold tabular-nums text-ink">
@@ -797,6 +797,7 @@ export function PromotionsPage() {
           columns={columns}
           getRowId={(record) => record.id}
           isLoading={isLoading}
+          isFetching={productsQuery.isFetching || rulesQuery.isFetching}
           emptyState={
             <EmptyStateAdmin
               title={t('admin.promotions.empty.title')}
@@ -814,7 +815,7 @@ export function PromotionsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-card border border-border-subtle bg-surface p-4 shadow-1">
+        <div className="rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-all duration-150 hover:border-emerald-600/40 hover:shadow-2 motion-reduce:transition-none">
           <div className="flex items-start gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700">
               <TicketPercent className="size-5" aria-hidden="true" />
@@ -835,7 +836,7 @@ export function PromotionsPage() {
             </div>
           </div>
         </div>
-        <div className="rounded-card border border-border-subtle bg-surface p-4 shadow-1">
+        <div className="rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-all duration-150 hover:border-border-strong hover:shadow-2 motion-reduce:transition-none">
           <div className="flex items-start gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-muted text-ink-muted">
               <AlertTriangle className="size-5" aria-hidden="true" />

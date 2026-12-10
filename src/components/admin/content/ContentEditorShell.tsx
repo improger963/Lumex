@@ -16,6 +16,7 @@ import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { StickySaveBar } from '../StickySaveBar';
+import { PresenceFade } from '../../common/MotionPrimitives';
 import { cn } from '../../../lib/utils';
 import {
   usePublishContent,
@@ -166,11 +167,11 @@ export function ContentEditorShell({
               by: record.updatedBy,
             })}
           </span>
-          {dirty && (
+          <PresenceFade show={dirty} itemKey="cms-dirty">
             <span role="status" className="text-caption font-semibold text-lumex-warning-text">
               {t('admin.cms.unsaved')}
             </span>
-          )}
+          </PresenceFade>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button

@@ -13,7 +13,7 @@ export function ErrorState({ title, description, onRetry }: ErrorStateProps) {
 
   return (
     <div
-      className="flex flex-col items-center justify-center rounded-card border border-status-danger/25 bg-surface px-6 py-12 text-center shadow-1"
+      className="flex flex-col items-center justify-center rounded-card border border-status-danger/25 bg-surface px-6 py-12 text-center shadow-1 animate-in fade-in-0 duration-(--motion-hover) motion-reduce:animate-none"
       role="alert"
     >
       <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-status-danger/10 text-status-danger">

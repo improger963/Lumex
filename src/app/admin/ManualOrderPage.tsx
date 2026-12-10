@@ -3,11 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
+import { AnimatePresence, motion } from 'motion/react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { OperationRecovery, RetailFormGuard, retailSelectClass } from '../../components/admin/RetailFormGuard';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { PresenceFade } from '../../components/common/MotionPrimitives';
+import { enterExitFade, useLumexVariants } from '../../lib/motion';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useAdminProducts } from '../../features/admin';
@@ -72,6 +75,7 @@ export function ManualOrderPage() {
   const quoteMutation = useAdminQuoteOrder();
   const createMutation = useAdminCreateManualOrder();
   const operation = useRetailOperation('manual-order', ['orderChanged', 'stockChanged']);
+  const lineVariants = useLumexVariants(enterExitFade);
 
   const product = products.data?.items.find((entry) => entry.id === productId);
   const variants = product?.variants?.filter((v) => typeof v.stock === 'number') ?? [];
@@ -233,20 +237,30 @@ export function ManualOrderPage() {
             <Button type="button" variant="secondary" disabled={page >= (products.data?.totalPages ?? 1)} onClick={() => setPage(page + 1)}>{t('retail.next')}</Button>
             <Button type="button" variant="secondary" disabled={!product || lines.length >= 200} onClick={addLine}><Plus className="size-4" />{t('retail.addLine')}</Button>
           </div>
-          {lines.map((line, index) => (
-            <div key={`${line.productId}:${line.variantId ?? ''}`} className="grid items-end gap-3 rounded-control border border-border-subtle p-3 sm:grid-cols-[1fr_6rem_auto]">
-              <p className="break-words text-small">{line.label}</p>
-              <FieldWrapper htmlFor={`qty-${index}`} label={t('retail.quantity')} required>
-                <Input id={`qty-${index}`} type="number" min={1} max={1000000} step={1} required
-                  value={line.qty} onChange={(e) => {
-                    const value = e.target.valueAsNumber;
-                    setLines(lines.map((entry, i) => i === index ? { ...entry, qty: value } : entry));
-                    setDirty(true); setQuote(null);
-                  }} />
-              </FieldWrapper>
-              <Button type="button" variant="ghost" aria-label={t('retail.removeLine')} onClick={() => { setLines(lines.filter((_, i) => i !== index)); setDirty(true); setQuote(null); }}><Trash2 className="size-4" /></Button>
-            </div>
-          ))}
+          <AnimatePresence initial={false}>
+            {lines.map((line, index) => (
+              <motion.div
+                key={`${line.productId}:${line.variantId ?? ''}`}
+                layout="position"
+                variants={lineVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className="grid items-end gap-3 rounded-control border border-border-subtle p-3 sm:grid-cols-[1fr_6rem_auto]"
+              >
+                <p className="break-words text-small">{line.label}</p>
+                <FieldWrapper htmlFor={`qty-${index}`} label={t('retail.quantity')} required>
+                  <Input id={`qty-${index}`} type="number" min={1} max={1000000} step={1} required
+                    value={line.qty} onChange={(e) => {
+                      const value = e.target.valueAsNumber;
+                      setLines(lines.map((entry, i) => i === index ? { ...entry, qty: value } : entry));
+                      setDirty(true); setQuote(null);
+                    }} />
+                </FieldWrapper>
+                <Button type="button" variant="ghost" aria-label={t('retail.removeLine')} onClick={() => { setLines(lines.filter((_, i) => i !== index)); setDirty(true); setQuote(null); }}><Trash2 className="size-4" /></Button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
           <FieldWrapper htmlFor="manual-internal-note" label={t('retail.internalNote')} hint={t('retail.internalNotePublicHidden')}>
             <Input id="manual-internal-note" maxLength={1000} value={internalNote} onChange={(e) => { setInternalNote(e.target.value); setDirty(true); }} />
           </FieldWrapper>
@@ -255,27 +269,31 @@ export function ManualOrderPage() {
         <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-small font-semibold">{t('retail.quoteTitle')}</h3>
-            <Button type="button" variant="secondary" disabled={!lines.length || quoteMutation.isPending || operation.busy} onClick={() => void refreshQuote()}>
+            <Button type="button" variant="secondary" loading={quoteMutation.isPending} disabled={!lines.length || quoteMutation.isPending || operation.busy} onClick={() => void refreshQuote()}>
               {quoteMutation.isPending ? t('retail.quoteLoading') : t('retail.quoteRefresh')}
             </Button>
           </div>
           {quote ? (
-            <dl className="grid gap-1 text-small">
-              <div className="flex justify-between"><dt>{t('retail.subtotal')}</dt><dd>{formatAmd(quote.subtotal)}</dd></div>
-              {quote.discount > 0 && <div className="flex justify-between"><dt>{t('retail.discount')}</dt><dd>-{formatAmd(quote.discount)}</dd></div>}
-              <div className="flex justify-between"><dt>{t('retail.shipping')}</dt><dd>{formatAmd(quote.shippingCost)}</dd></div>
-              {quote.promisedMinDate && quote.promisedMaxDate && (
-                <div className="flex justify-between"><dt>{t('retail.promise')}</dt><dd>{quote.promisedMinDate} → {quote.promisedMaxDate}</dd></div>
-              )}
-              <div className="flex justify-between text-base font-semibold"><dt>{t('retail.total')}</dt><dd>{formatAmd(quote.total)}</dd></div>
-            </dl>
+            <PresenceFade show itemKey={quote.fingerprint}>
+              <dl className="grid gap-1 text-small tabular-nums">
+                <div className="flex justify-between"><dt>{t('retail.subtotal')}</dt><dd>{formatAmd(quote.subtotal)}</dd></div>
+                {quote.discount > 0 && <div className="flex justify-between"><dt>{t('retail.discount')}</dt><dd>-{formatAmd(quote.discount)}</dd></div>}
+                <div className="flex justify-between"><dt>{t('retail.shipping')}</dt><dd>{formatAmd(quote.shippingCost)}</dd></div>
+                {quote.promisedMinDate && quote.promisedMaxDate && (
+                  <div className="flex justify-between"><dt>{t('retail.promise')}</dt><dd>{quote.promisedMinDate} → {quote.promisedMaxDate}</dd></div>
+                )}
+                <div className="flex justify-between text-base font-semibold"><dt>{t('retail.total')}</dt><dd>{formatAmd(quote.total)}</dd></div>
+              </dl>
+            </PresenceFade>
           ) : (
             <p className="text-small text-ink-muted">{t('retail.quoteEmpty')}</p>
           )}
-          {error && <p role="alert" className="text-small text-status-danger">{error}</p>}
+          <PresenceFade show={Boolean(error)}>
+            <p role="alert" className="text-small text-status-danger">{error}</p>
+          </PresenceFade>
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => dirty ? setConfirmOpen(false) : navigate('/admin/orders')}>{t('admin.common.cancel')}</Button>
-            <Button type="submit" disabled={!lines.length || operation.busy || quoteMutation.isPending}>{t('retail.reviewAndCommit')}</Button>
+            <Button type="submit" loading={operation.busy} disabled={!lines.length || operation.busy || quoteMutation.isPending}>{t('retail.reviewAndCommit')}</Button>
           </div>
         </div>
       </form>

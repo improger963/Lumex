@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { OperationRecovery, RetailFormGuard } from '../../components/admin/RetailFormGuard';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { InlineProgressTrack } from '../../components/common/MotionPrimitives';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -63,6 +64,7 @@ export function PurchaseDetailPage() {
   return <AdminPage title={t('retail.purchaseDetail')}>
     <RetailFormGuard dirty={Object.values(quantities).some((value) => value !== '')} busy={busy} />
     <div className="space-y-5">
+      <InlineProgressTrack active={query.isFetching && !query.isLoading} />
       <Link to="/admin/purchases" className="inline-flex min-h-11 items-center text-emerald-700">{t('retail.purchases')}</Link>
       <OperationRecovery pending={Boolean(operation.pending)} busy={busy} onRecover={() => void operation.recover().then((result) => { if (result) { setQuantities({}); setReceiptVersion(undefined); setReview(null); } })} />
       <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4">
@@ -96,7 +98,7 @@ export function PurchaseDetailPage() {
           </div>)}
           {isAdmin && <p className="font-semibold">{t('retail.total')}: {formatAmd(purchase.lines.reduce((sum, line) => sum + line.quantity * (line.unitCost ?? 0), 0))}</p>}
           {error && <p role="alert" className="text-status-danger">{t('retail.receiptFieldError')}</p>}
-          {receiving && <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>{t('retail.reviewReceipt')}</Button>
+          {receiving && <div className="flex flex-wrap gap-2"><Button type="submit" loading={operation.busy} disabled={busy}>{t('retail.reviewReceipt')}</Button>
             <Button type="button" variant="secondary" disabled={busy || Boolean(operation.pending)} onClick={() => setResetReceipt(true)}>{t('retail.reloadReceipt')}</Button></div>}
         </fieldset>
       </form>
@@ -108,7 +110,7 @@ export function PurchaseDetailPage() {
           const original = purchase.lines.find((entry) => entry.id === line.lineId);
           const label = original ? `${original.sku} · ${getLocalized(original.name, lang)}` : line.productId;
           return <div key={line.lineId} className="flex flex-wrap items-center justify-between gap-3 text-small"><p>{label} · {line.quantity}{line.unitCost !== undefined ? ` × ${formatAmd(line.unitCost)}` : ''}</p>
-            {isAdmin && line.unitCost !== undefined && line.unitCost > 0 && <Button variant="secondary" disabled={busy} onClick={() => {
+            {isAdmin && line.unitCost !== undefined && line.unitCost > 0 && <Button variant="secondary" loading={loadingCost} disabled={busy} onClick={() => {
               setLoadingCost(true);
               void api.adminGetProduct(line.productId).then((product) => setReview({ kind: 'cost', receiptId: receipt.id, lineId: line.lineId,
                 expectedVersion: product.version ?? 1, before: product.cost ?? 0, after: line.unitCost!, label }))

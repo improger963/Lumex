@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { DataTable } from '../../components/admin/DataTable';
 import { ErrorState } from '../../components/common/ErrorState';
+import { SelectionIndicator } from '../../components/common/MotionPrimitives';
 import { Button } from '../../components/ui/button';
 import { useAdminReturns } from '../../features/admin';
 import { formatDateTime } from '../../lib/utils';
@@ -56,12 +57,35 @@ export function ReturnsPage() {
         <Button variant="secondary" nativeButton={false} render={<Link to="/admin/orders" />} size="sm">
           <ArrowLeft className="size-4 mr-1" />{t('retail.backToOrders')}
         </Button>
-        <div className="ml-auto flex flex-wrap gap-1">
-          <Button variant={!filter ? 'default' : 'ghost'} size="sm" onClick={() => setFilter(undefined)}>{t('retail.allStatuses')}</Button>
+        <div className="ml-auto flex flex-wrap gap-1 rounded-control bg-surface-muted p-1">
+          <button
+            type="button"
+            onClick={() => setFilter(undefined)}
+            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-150 active:scale-[0.98] ${!filter ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+          >
+            {!filter && (
+              <SelectionIndicator
+                layoutId="returns-status-filter"
+                className="absolute inset-0 rounded-control bg-emerald-800 shadow-1"
+              />
+            )}
+            <span className="relative z-10">{t('retail.allStatuses')}</span>
+          </button>
           {STATUS_KEYS.map((s) => (
-            <Button key={s} variant={filter === s ? 'default' : 'ghost'} size="sm" onClick={() => setFilter(s)}>
-              {t(`retail.returnStatusMap.${s}`)}
-            </Button>
+            <button
+              key={s}
+              type="button"
+              onClick={() => setFilter(s)}
+              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-150 active:scale-[0.98] ${filter === s ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+            >
+              {filter === s && (
+                <SelectionIndicator
+                  layoutId="returns-status-filter"
+                  className="absolute inset-0 rounded-control bg-emerald-800 shadow-1"
+                />
+              )}
+              <span className="relative z-10">{t(`retail.returnStatusMap.${s}`)}</span>
+            </button>
           ))}
         </div>
       </div>
@@ -77,6 +101,7 @@ export function ReturnsPage() {
         data={query.data ?? []}
         columns={columns}
         isLoading={query.isLoading}
+        isFetching={query.isFetching}
       />
     </AdminPage>
   );

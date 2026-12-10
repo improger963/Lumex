@@ -5,6 +5,7 @@ import type { ProductFiltersState } from '../../hooks/useProductFilters';
 import { cn, getLocalized } from '../../lib/utils';
 import type { Brand, Category, Locale } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
+import { CollapseRegion } from '../common/MotionPrimitives';
 import { PriceRange } from '../common/PriceRange';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
@@ -69,13 +70,15 @@ function CollapsibleFilterGroup({
         <span>{title}</span>
         <ChevronDown
           className={cn(
-            'size-4 text-ink-muted transition-transform duration-200',
+            'size-4 text-ink-muted transition-transform duration-(--motion-standard) motion-reduce:transition-none',
             open && 'rotate-180',
           )}
           aria-hidden="true"
         />
       </button>
-      <div id={contentId} hidden={!open}>{children}</div>
+      <CollapseRegion open={open} id={contentId} keepMounted>
+        {children}
+      </CollapseRegion>
     </fieldset>
   );
 }

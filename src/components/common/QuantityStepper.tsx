@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
 import { Minus, Plus } from 'lucide-react';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 
 export type QuantityStepperProps = {
@@ -28,6 +31,13 @@ export function QuantityStepper({
   valueTestId,
   className,
 }: QuantityStepperProps) {
+  const prefersReduced = useLumexReducedMotion();
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+  }, []);
+
   const canDecrease = !disabled && value > min;
   const canIncrease = !disabled && (max === undefined || value < max);
 
@@ -56,7 +66,7 @@ export function QuantityStepper({
         onClick={() => onChange(Math.max(min, value - 1))}
         aria-label={decreaseLabel}
         className={cn(
-          'inline-flex items-center justify-center rounded-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          'inline-flex items-center justify-center rounded-small text-ink transition-all duration-(--motion-button) hover:bg-surface-soft active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
           btnSize,
         )}
       >
@@ -65,11 +75,21 @@ export function QuantityStepper({
       <span
         data-testid={valueTestId}
         className={cn(
-          'text-center text-small font-semibold text-ink tabular-nums select-none',
+          'inline-flex items-center justify-center text-center text-small font-semibold text-ink tabular-nums select-none',
           valueWidth,
         )}
       >
-        {value}
+        <motion.span
+          key={value}
+          initial={mountedRef.current && !prefersReduced ? { scale: 1.16 } : false}
+          animate={{ scale: 1 }}
+          transition={{
+            duration: prefersReduced ? 0 : MOTION_DURATION.instant,
+            ease: LUMEX_EASE,
+          }}
+        >
+          {value}
+        </motion.span>
       </span>
       <button
         type="button"
@@ -80,7 +100,7 @@ export function QuantityStepper({
         }}
         aria-label={increaseLabel}
         className={cn(
-          'inline-flex items-center justify-center rounded-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          'inline-flex items-center justify-center rounded-small text-ink transition-all duration-(--motion-button) hover:bg-surface-soft active:scale-90 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
           btnSize,
         )}
       >

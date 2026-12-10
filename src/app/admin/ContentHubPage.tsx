@@ -6,6 +6,7 @@ import { AdminPage } from '../../components/admin/AdminPage';
 import { Badge } from '../../components/ui/badge';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { ErrorState } from '../../components/common/ErrorState';
+import { InlineProgressTrack } from '../../components/common/MotionPrimitives';
 import {
   useContentCompleteness,
   useContentList,
@@ -160,6 +161,12 @@ export function ContentHubPage() {
         </Link>
       }
     >
+      <InlineProgressTrack
+        active={
+          (listQuery.isFetching && !listQuery.isLoading) ||
+          (completenessQuery.isFetching && !completenessQuery.isLoading)
+        }
+      />
       <section className="rounded-card border border-border-subtle bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-h4 font-bold tracking-[-0.01em] text-ink">
@@ -214,7 +221,7 @@ export function ContentHubPage() {
                   <Link
                     key={entry.segment}
                     to={`/admin/content/${entry.segment}`}
-                    className="group flex min-h-11 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface p-4 transition-colors hover:border-border-strong hover:bg-surface-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="group flex min-h-11 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-muted/40 hover:shadow-2 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       {Icon && (

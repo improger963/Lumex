@@ -11,16 +11,23 @@ import {
   Search,
   Send,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { getChatStatusTone, StatusPill } from '../../components/admin/StatusPill';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
+import {
+  InlineProgressTrack,
+  PresenceFade,
+  SelectionIndicator,
+} from '../../components/common/MotionPrimitives';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Textarea } from '../../components/ui/textarea';
+import { enterExitFade, useLumexVariants } from '../../lib/motion';
 import {
   useAdminChatConversations,
   useAdminChatMessages,
@@ -49,6 +56,7 @@ export function ChatsPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const user = useAuthStore((s) => s.user);
+  const msgVariants = useLumexVariants(enterExitFade);
 
   useCommunicationSync();
 
@@ -247,6 +255,12 @@ export function ChatsPage() {
       title={t('comm.chatsAdmin.title')}
       subtitle={t('comm.chatsAdmin.subtitle')}
     >
+      <InlineProgressTrack
+        active={
+          (convsQuery.isFetching && !convsQuery.isLoading) ||
+          (messagesQuery.isFetching && !messagesQuery.isLoading)
+        }
+      />
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         {/* Conversation list */}
         <Card
@@ -276,26 +290,37 @@ export function ChatsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('comm.chatsAdmin.title')}>
-              {(['all', 'open', 'closed'] as const).map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => setStatusFilter(status)}
-                  aria-pressed={statusFilter === status}
-                  className={cn(
-                    'flex min-h-11 flex-1 items-center justify-center rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-150',
-                    statusFilter === status
-                      ? 'bg-emerald-100 text-emerald-900'
-                      : 'bg-surface-muted text-ink-muted hover:text-ink',
-                  )}
-                >
-                  {status === 'all'
-                    ? t('comm.chatsAdmin.filterAll')
-                    : status === 'open'
-                      ? t('comm.chatsAdmin.filterOpen')
-                      : t('comm.chatsAdmin.filterClosed')}
-                </button>
-              ))}
+              {(['all', 'open', 'closed'] as const).map((status) => {
+                const isActive = statusFilter === status;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setStatusFilter(status)}
+                    aria-pressed={isActive}
+                    className={cn(
+                      'relative flex min-h-11 flex-1 items-center justify-center overflow-hidden rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-150 active:scale-[0.98] motion-reduce:transform-none',
+                      isActive
+                        ? 'text-emerald-900'
+                        : 'bg-surface-muted text-ink-muted hover:text-ink',
+                    )}
+                  >
+                    {isActive && (
+                      <SelectionIndicator
+                        layoutId="chats-status-filter"
+                        className="absolute inset-0 rounded-control bg-emerald-100"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {status === 'all'
+                        ? t('comm.chatsAdmin.filterAll')
+                        : status === 'open'
+                          ? t('comm.chatsAdmin.filterOpen')
+                          : t('comm.chatsAdmin.filterClosed')}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -330,7 +355,7 @@ export function ChatsPage() {
                     onClick={() => setSelectedId(conv.id)}
                     aria-pressed={active}
                     className={cn(
-                      'flex w-full flex-col gap-2 p-4 text-left transition-colors hover:bg-surface-muted/60',
+                      'flex w-full flex-col gap-2 p-4 text-left transition-all duration-150 hover:bg-surface-muted/60 active:scale-[0.99] motion-reduce:transform-none',
                       active && 'bg-emerald-50/70',
                     )}
                   >
@@ -473,97 +498,112 @@ export function ChatsPage() {
                 ) : messages.length === 0 ? (
                   <p className="py-6 text-center text-small text-ink-muted">{t('admin.common.noResults')}</p>
                 ) : null}
-                {messagesQuery.isSuccess && messages.map((msg) => {
-                  const isStaff = msg.senderRole === 'admin';
-                  const showRead =
-                    isStaff && msg.id === latestStaffMsgId && isLatestStaffMsgRead;
-                  return (
-                    <div
-                      key={msg.id}
-                      data-message-status="persisted"
-                      className={cn(
-                        'flex flex-col gap-1',
-                        isStaff ? 'items-end' : 'items-start',
-                      )}
+                <AnimatePresence initial={false}>
+                  {messagesQuery.isSuccess && messages.map((msg) => {
+                    const isStaff = msg.senderRole === 'admin';
+                    const showRead =
+                      isStaff && msg.id === latestStaffMsgId && isLatestStaffMsgRead;
+                    return (
+                      <motion.div
+                        key={msg.id}
+                        variants={msgVariants}
+                        initial="hidden"
+                        animate="visible"
+                        data-message-status="persisted"
+                        className={cn(
+                          'flex flex-col gap-1',
+                          isStaff ? 'items-end' : 'items-start',
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            'min-w-0 max-w-[92%] rounded-card px-4 py-3 text-small shadow-1 sm:max-w-[85%]',
+                            isStaff
+                              ? 'bg-emerald-800 text-white'
+                              : msg.senderRole === 'system'
+                                ? 'border border-border-subtle bg-surface-muted text-ink-muted'
+                                : 'border border-border-subtle bg-surface text-ink',
+                          )}
+                        >
+                          <p className="whitespace-pre-wrap break-words">
+                            {msg.text}
+                          </p>
+                        </div>
+                        <span className="inline-flex max-w-full flex-wrap items-center gap-2 break-words px-1 text-caption text-ink-muted tabular-nums">
+                          <span>
+                            {msg.senderRole === 'system'
+                              ? t('comm.chatsAdmin.systemLabel')
+                              : msg.senderName}{' '}
+                            · {formatTime(msg.createdAt, lang)}
+                          </span>
+                          {showRead && (
+                            <span
+                              data-testid="admin-chat-read-receipt"
+                              className="inline-flex items-center gap-1 font-medium text-emerald-700"
+                            >
+                              <CheckCheck className="size-3" aria-hidden="true" />
+                              <span>{t('comm.chat.readStatus')}</span>
+                            </span>
+                          )}
+                        </span>
+                      </motion.div>
+                    );
+                  })}
+
+                  {pendingReplies.map((pm) => (
+                    <motion.div
+                      key={pm.localId}
+                      variants={msgVariants}
+                      initial="hidden"
+                      animate="visible"
+                      exit="exit"
+                      data-message-status={pm.status}
+                      className="flex flex-col items-end gap-1"
                     >
                       <div
                         className={cn(
                           'min-w-0 max-w-[92%] rounded-card px-4 py-3 text-small shadow-1 sm:max-w-[85%]',
-                          isStaff
-                            ? 'bg-emerald-800 text-white'
-                            : msg.senderRole === 'system'
-                              ? 'border border-border-subtle bg-surface-muted text-ink-muted'
-                              : 'border border-border-subtle bg-surface text-ink',
+                          pm.status === 'failed'
+                            ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
+                            : 'border border-emerald-200 bg-emerald-50 text-emerald-900',
                         )}
                       >
-                        <p className="whitespace-pre-wrap break-words">
-                          {msg.text}
-                        </p>
+                        <p className="whitespace-pre-wrap break-words">{pm.text}</p>
                       </div>
-                      <span className="inline-flex max-w-full flex-wrap items-center gap-2 break-words px-1 text-caption text-ink-muted tabular-nums">
+                      <div className="flex items-center gap-2 px-1 text-micro text-ink-muted">
                         <span>
-                          {msg.senderRole === 'system'
-                            ? t('comm.chatsAdmin.systemLabel')
-                            : msg.senderName}{' '}
-                          · {formatTime(msg.createdAt, lang)}
+                          {pm.status === 'sending'
+                            ? t('comm.chat.sendingStatus')
+                            : t('comm.chat.failedStatus')}
                         </span>
-                        {showRead && (
-                          <span
-                            data-testid="admin-chat-read-receipt"
-                            className="inline-flex items-center gap-1 font-medium text-emerald-700"
+                        {pm.status === 'failed' && (
+                          <button
+                            type="button"
+                            onClick={() => void submitReplyText(pm.text, pm.localId)}
+                            disabled={replyMutation.isPending}
+                            className="inline-flex min-h-11 items-center gap-1 font-semibold text-emerald-700 hover:underline disabled:opacity-50"
                           >
-                            <CheckCheck className="size-3" aria-hidden="true" />
-                            <span>{t('comm.chat.readStatus')}</span>
-                          </span>
+                            <RotateCcw className="size-3" aria-hidden="true" />
+                            <span>{t('comm.chat.retrySend')}</span>
+                          </button>
                         )}
-                      </span>
-                    </div>
-                  );
-                })}
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
 
-                {pendingReplies.map((pm) => (
-                  <div key={pm.localId} data-message-status={pm.status} className="flex flex-col items-end gap-1">
+                <PresenceFade show={Boolean(visitorTypingName)} itemKey="visitor-typing">
+                  {visitorTypingName && (
                     <div
-                      className={cn(
-                        'min-w-0 max-w-[92%] rounded-card px-4 py-3 text-small shadow-1 sm:max-w-[85%]',
-                        pm.status === 'failed'
-                          ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
-                          : 'border border-emerald-200 bg-emerald-50 text-emerald-900',
-                      )}
+                      data-testid="admin-chat-typing-indicator"
+                      className="flex items-center gap-2 px-1 text-caption italic text-ink-muted"
                     >
-                      <p className="whitespace-pre-wrap break-words">{pm.text}</p>
-                    </div>
-                    <div className="flex items-center gap-2 px-1 text-micro text-ink-muted">
                       <span>
-                        {pm.status === 'sending'
-                          ? t('comm.chat.sendingStatus')
-                          : t('comm.chat.failedStatus')}
+                        {t('comm.chat.typingIndicator', { name: visitorTypingName })}
                       </span>
-                      {pm.status === 'failed' && (
-                        <button
-                          type="button"
-                          onClick={() => void submitReplyText(pm.text, pm.localId)}
-                          disabled={replyMutation.isPending}
-                          className="inline-flex min-h-11 items-center gap-1 font-semibold text-emerald-700 hover:underline disabled:opacity-50"
-                        >
-                          <RotateCcw className="size-3" aria-hidden="true" />
-                          <span>{t('comm.chat.retrySend')}</span>
-                        </button>
-                      )}
                     </div>
-                  </div>
-                ))}
-
-                {visitorTypingName && (
-                  <div
-                    data-testid="admin-chat-typing-indicator"
-                    className="flex items-center gap-2 px-1 text-caption italic text-ink-muted"
-                  >
-                    <span>
-                      {t('comm.chat.typingIndicator', { name: visitorTypingName })}
-                    </span>
-                  </div>
-                )}
+                  )}
+                </PresenceFade>
               </div>
 
               {/* Reply Box */}

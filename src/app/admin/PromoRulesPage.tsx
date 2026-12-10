@@ -263,6 +263,7 @@ export function PromoRulesPage() {
         columns={columns}
         getRowId={(r) => r.id}
         isLoading={rulesQuery.isLoading}
+        isFetching={rulesQuery.isFetching}
         emptyState={
           <EmptyStateAdmin
             title={t('adminExtra.promoEmpty')}
@@ -290,7 +291,7 @@ export function PromoRulesPage() {
                     type="button"
                     variant={targetType === typeOption ? 'default' : 'secondary'}
                     size="sm"
-                    className="min-h-11"
+                    className="min-h-11 active:scale-[0.98] motion-reduce:transform-none"
                     aria-pressed={targetType === typeOption}
                     onClick={() => {
                       setTargetType(typeOption);

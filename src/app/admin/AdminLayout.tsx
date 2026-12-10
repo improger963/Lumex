@@ -61,8 +61,16 @@ export function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   useCrossTabSync();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     return subscribeSessionExpired(() => {
@@ -203,14 +211,17 @@ export function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-admin-chrome
-          className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 py-2 sm:gap-3 sm:px-6"
+          className={cn(
+            'sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border-subtle bg-surface/95 px-3 py-2 backdrop-blur-sm transition-shadow duration-(--motion-hover) sm:gap-3 sm:px-6',
+            scrolled && 'shadow-1',
+          )}
         >
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="size-11 shrink-0 sm:size-9 lg:hidden"
+              className="size-11 shrink-0 transition-transform duration-(--motion-button) active:scale-95 motion-reduce:active:scale-100 sm:size-9 lg:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label={t('admin.common.menu')}
             >
@@ -266,12 +277,12 @@ export function AdminLayout() {
             <div
               data-testid="admin-realtime-status"
               title={`${realtimeMode === 'websocket' ? t('admin.realtime.modeWs') : t('admin.realtime.modeBroadcast')}: ${t(`admin.realtime.${realtimeStatus}`)}`}
-              className="hidden items-center gap-2 px-2 py-1 text-caption font-medium text-ink-muted xl:inline-flex"
+              className="hidden items-center gap-2 rounded-control px-2 py-1 text-caption font-medium text-ink-muted transition-colors duration-(--motion-hover) xl:inline-flex"
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  'size-2 rounded-full',
+                  'size-2 rounded-full transition-colors duration-(--motion-hover)',
                   realtimeStatus === 'online'
                     ? 'bg-emerald-500'
                     : realtimeStatus === 'reconnecting' || realtimeStatus === 'connecting'
@@ -279,7 +290,12 @@ export function AdminLayout() {
                       : 'bg-status-danger',
                 )}
               />
-              <span>{t(`admin.realtime.${realtimeStatus}`)}</span>
+              <span>
+                {t(`admin.realtime.${realtimeStatus}`)}
+                <span className="ml-1 text-micro text-ink-muted">
+                  · {realtimeMode === 'websocket' ? t('admin.realtime.modeWs') : t('admin.realtime.modeBroadcast')}
+                </span>
+              </span>
             </div>
 
             <LanguageSwitch compact />
@@ -312,7 +328,7 @@ export function AdminLayout() {
         >
           <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-5 sm:py-6 lg:px-6 xl:px-8">
             <AdminErrorBoundary resetKey={location.pathname}>
-              <PageTransition key={location.pathname}>
+              <PageTransition key={location.pathname} mode="subtle">
                 <RequireCapability>
                   <Outlet />
                 </RequireCapability>

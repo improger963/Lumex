@@ -65,7 +65,7 @@ export function SuppliersPage() {
         <Button onClick={() => begin(null)} disabled={operation.busy}><Plus className="size-4" />{t('retail.newSupplier')}</Button>
       </div>
       <DataTable data={(query.data ?? []).filter((supplier) => `${supplier.name} ${supplier.phone} ${supplier.contactPerson}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()))}
-        columns={columns} getRowId={(row) => row.id} isLoading={query.isLoading} />
+        columns={columns} getRowId={(row) => row.id} isLoading={query.isLoading} isFetching={query.isFetching} />
     </div>
     <Dialog open={open} onOpenChange={(value) => { if (!value) close(); }}>
       <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto" showCloseButton={!operation.busy}>

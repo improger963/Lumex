@@ -77,7 +77,7 @@ export function CatalogToolbar({
         {showResultCount && (
           <p
             aria-live="polite"
-            className="font-sans text-small font-semibold text-ink-muted tabular-nums"
+            className="flex min-h-6 items-center font-sans text-small font-semibold text-ink-muted tabular-nums"
           >
             {loading ? t('common.loading') : t('catalog.resultCount', { count: total })}
           </p>
@@ -155,7 +155,7 @@ export function CatalogToolbar({
             aria-label={t('common.gridView')}
             aria-pressed={viewMode === 'grid'}
             className={cn(
-              'inline-flex size-11 items-center justify-center rounded-control transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+              'inline-flex size-11 items-center justify-center rounded-control transition-all duration-(--motion-button) active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
               viewMode === 'grid'
                 ? 'bg-brand-800 text-white'
                 : 'text-ink-muted hover:text-ink',
@@ -169,7 +169,7 @@ export function CatalogToolbar({
             aria-label={t('common.listView')}
             aria-pressed={viewMode === 'list'}
             className={cn(
-              'inline-flex size-11 items-center justify-center rounded-control transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+              'inline-flex size-11 items-center justify-center rounded-control transition-all duration-(--motion-button) active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
               viewMode === 'list'
                 ? 'bg-brand-800 text-white'
                 : 'text-ink-muted hover:text-ink',

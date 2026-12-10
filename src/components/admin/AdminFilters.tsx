@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { SlidersHorizontal, X } from 'lucide-react';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -34,6 +36,7 @@ export function AdminFilters({
 }: AdminFiltersProps) {
   const { t } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const prefersReduced = useLumexReducedMotion();
 
   return (
     <div
@@ -96,30 +99,46 @@ export function AdminFilters({
         </div>
       </div>
 
-      {activeFilters.length > 0 && (
-        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
-          <span className="text-micro font-semibold uppercase tracking-wide text-ink-muted">
-            {t('admin.perfection.activeFilters')}
-          </span>
-          {activeFilters.map((filter) => (
-            <button
-              key={filter.key}
-              type="button"
-              onClick={filter.onRemove}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-muted px-2.5 py-1 text-caption font-medium text-ink transition-colors hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
-            >
-              <span className="sr-only">{t('admin.perfection.removeFilter')} </span>
-              <span className="max-w-[26ch] truncate">{filter.label}</span>
-              <X className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-            </button>
-          ))}
-          {onReset && activeFilters.length > 1 && (
-            <Button type="button" variant="ghost" size="sm" onClick={onReset}>
-              {t('admin.perfection.resetFilters')}
-            </Button>
-          )}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {activeFilters.length > 0 && (
+          <motion.div
+            key="admin-filter-chips"
+            initial={prefersReduced ? false : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -4 }}
+            transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.micro, ease: LUMEX_EASE }}
+            className="mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t border-border-subtle pt-3"
+          >
+            <span className="text-micro font-semibold uppercase tracking-wide text-ink-muted">
+              {t('admin.perfection.activeFilters')}
+            </span>
+            <AnimatePresence initial={false}>
+              {activeFilters.map((filter) => (
+                <motion.button
+                  key={filter.key}
+                  layout={!prefersReduced}
+                  initial={prefersReduced ? false : { opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={prefersReduced ? { opacity: 1 } : { opacity: 0, scale: 0.94 }}
+                  transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.micro, ease: LUMEX_EASE }}
+                  type="button"
+                  onClick={filter.onRemove}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-muted px-2.5 py-1 text-caption font-medium text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
+                >
+                  <span className="sr-only">{t('admin.perfection.removeFilter')} </span>
+                  <span className="max-w-[26ch] truncate">{filter.label}</span>
+                  <X className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                </motion.button>
+              ))}
+            </AnimatePresence>
+            {onReset && activeFilters.length > 1 && (
+              <Button type="button" variant="ghost" size="sm" onClick={onReset}>
+                {t('admin.perfection.resetFilters')}
+              </Button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {filters && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

@@ -7,6 +7,7 @@ import { ContentEditorShell } from '../../components/admin/content/ContentEditor
 import { ContentKindForm } from '../../components/admin/content/ContentKindForm';
 import { SparkSpinner } from '../../components/common/SparkSpinner';
 import { ErrorState } from '../../components/common/ErrorState';
+import { InlineProgressTrack } from '../../components/common/MotionPrimitives';
 import { useContentRecord } from '../../hooks/useContent';
 import { SINGLETON_CONTENT_KEYS } from '../../lib/contentRules';
 import type {
@@ -144,6 +145,7 @@ export function ContentEditorPage() {
       subtitle={t('admin.cms.editorHint')}
       actions={backLink}
     >
+      <InlineProgressTrack active={recordQuery.isFetching && !recordQuery.isLoading} />
       {recordQuery.isLoading ? (
         <div className="flex justify-center py-12">
           <SparkSpinner size={22} />

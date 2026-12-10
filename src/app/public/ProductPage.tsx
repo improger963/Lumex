@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   Bell,
+  Check,
   CheckCircle2,
+  ChevronDown,
   GitCompareArrows,
   Heart,
   Share2,
@@ -25,6 +28,7 @@ import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Money } from '../../components/common/Money';
+import { CollapseRegion, PresenceFade, StateFeedbackSwap } from '../../components/common/MotionPrimitives';
 import { PriceBlock } from '../../components/common/PriceBlock';
 import { QuantityStepper } from '../../components/common/QuantityStepper';
 import { StockBadge } from '../../components/common/StockBadge';
@@ -63,6 +67,7 @@ import {
   getWebPushPermission,
   requestWebPushPermission,
 } from '../../lib/notifications';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { resolveCatalogPricing } from '../../lib/pricing';
 import {
   buildBreadcrumbJsonLd,
@@ -97,9 +102,17 @@ export function ProductPage() {
   const compareIds = useCompareStore((s) => s.ids);
   const toggleCompare = useCompareStore((s) => s.toggle);
 
+  const prefersReduced = useLumexReducedMotion();
   const [qty, setQty] = useState(1);
   const [wishlistPending, setWishlistPending] = useState(false);
-  const reviewsRef = useRef<HTMLDetailsElement | null>(null);
+  const [justAdded, setJustAdded] = useState(false);
+  const justAddedTimerRef = useRef<number | null>(null);
+  const reviewsRef = useRef<HTMLDivElement | null>(null);
+  const [deliveryOpen, setDeliveryOpen] = useState(false);
+  const [descOpen, setDescOpen] = useState(true);
+  const [specsOpen, setSpecsOpen] = useState(false);
+  const [shippingOpen, setShippingOpen] = useState(false);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<string | undefined>(
     undefined,
   );
@@ -118,6 +131,14 @@ export function ProductPage() {
     null,
   );
   const setContactContext = useUiStore((s) => s.setContactContext);
+
+  useEffect(() => {
+    return () => {
+      if (justAddedTimerRef.current !== null) {
+        window.clearTimeout(justAddedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
@@ -153,6 +174,12 @@ export function ProductPage() {
     setBackInStockSubmitted(false);
     setLoadedSnapshotSlug(null);
     setLiveUpdated(false);
+    setJustAdded(false);
+    setDeliveryOpen(false);
+    setDescOpen(true);
+    setSpecsOpen(false);
+    setShippingOpen(false);
+    setReviewsOpen(false);
     liveSnapshotRef.current = null;
   }, [slug]);
 
@@ -495,6 +522,13 @@ export function ProductPage() {
       variantId: selectedVariant?.id,
       expectedPrice: unitPrice,
     });
+    setJustAdded(true);
+    if (justAddedTimerRef.current !== null) {
+      window.clearTimeout(justAddedTimerRef.current);
+    }
+    justAddedTimerRef.current = window.setTimeout(() => {
+      setJustAdded(false);
+    }, 1500);
     toast.success(t('toast.addedToCart'), {
       action: {
         label: t('toast.open'),
@@ -666,7 +700,13 @@ export function ProductPage() {
                 {reviewCount > 0 && (
                   <Link
                     to="#product-reviews"
-                    onClick={() => { if (reviewsRef.current) reviewsRef.current.open = true; }}
+                    onClick={() => {
+                      setReviewsOpen(true);
+                      reviewsRef.current?.scrollIntoView({
+                        behavior: prefersReduced ? 'auto' : 'smooth',
+                        block: 'start',
+                      });
+                    }}
                     className="inline-flex min-h-11 flex-wrap items-center gap-2 rounded-control text-caption text-ink-muted tabular-nums hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                   >
                     <Star className="size-4 fill-status-warning text-status-warning" aria-hidden="true" />
@@ -700,7 +740,11 @@ export function ProductPage() {
                       {wholesaleLabel}
                     </span>
                   )}
-                  {liveUpdated && (
+                  <PresenceFade
+                    show={liveUpdated}
+                    itemKey="product-live-updated"
+                    className="inline-flex"
+                  >
                     <StatusPill
                       tone="emerald"
                       dot
@@ -709,7 +753,7 @@ export function ProductPage() {
                     >
                       {t('realtimeUi.updatedJustNow')}
                     </StatusPill>
-                  )}
+                  </PresenceFade>
                 </div>
                 {wholesaleApplied && (
                   <p className="text-caption text-emerald-800">
@@ -762,10 +806,10 @@ export function ProductPage() {
                           onClick={() => setSelectedVariantId(variant.id)}
                           aria-pressed={active}
                           className={cn(
-                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                             active
-                              ? 'border-brand-800 bg-brand-800 text-white'
-                              : 'border-border-strong bg-surface text-ink hover:border-emerald-400',
+                              ? 'border-brand-800 bg-brand-800 text-white shadow-1'
+                              : 'border-border-strong bg-surface text-ink hover:border-emerald-400 hover:bg-surface-soft',
                             variantOut && 'opacity-55',
                           )}
                         >
@@ -777,12 +821,29 @@ export function ProductPage() {
                 </div>
               )}
 
-              <details className="border-y border-border-default">
-                <summary className="cursor-pointer py-4 text-small font-medium text-ink">
-                  {t('delivery.product.title')}{deliveryRangeLabel ? ` · ${deliveryRangeLabel}` : ''}
-                </summary>
-                <ProductDeliveryBlock product={product} quantity={qty} className="rounded-none border-0 bg-transparent" />
-              </details>
+              <div className="border-y border-border-default">
+                <button
+                  type="button"
+                  aria-expanded={deliveryOpen}
+                  aria-controls="pdp-delivery-panel"
+                  onClick={() => setDeliveryOpen((v) => !v)}
+                  className="flex w-full items-center justify-between gap-3 py-4 text-left text-small font-medium text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                >
+                  <span>
+                    {t('delivery.product.title')}{deliveryRangeLabel ? ` · ${deliveryRangeLabel}` : ''}
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      'size-4 shrink-0 text-ink-muted transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none',
+                      deliveryOpen && 'rotate-180',
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
+                <CollapseRegion open={deliveryOpen} id="pdp-delivery-panel">
+                  <ProductDeliveryBlock product={product} quantity={qty} className="rounded-none border-0 bg-transparent" />
+                </CollapseRegion>
+              </div>
 
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
               {needsBackInStock ? (
@@ -910,8 +971,23 @@ export function ProductPage() {
                       disabled={isOutOfStock}
                       className="min-h-12 h-auto min-w-[160px] flex-1 whitespace-normal px-4 py-3 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
                     >
-                      <ShoppingCart className="size-5" aria-hidden="true" />
-                      <span>{isOutOfStock ? t('product.outOfStock') : t('product.addToCart')}</span>
+                      <StateFeedbackSwap
+                        state={justAdded ? 'success' : 'idle'}
+                        stateKey={justAdded ? 'added' : isOutOfStock ? 'oos' : 'add'}
+                      >
+                        {justAdded ? (
+                          <Check className="size-5" aria-hidden="true" />
+                        ) : (
+                          <ShoppingCart className="size-5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {justAdded
+                            ? t('toast.addedToCart')
+                            : isOutOfStock
+                              ? t('product.outOfStock')
+                              : t('product.addToCart')}
+                        </span>
+                      </StateFeedbackSwap>
                     </Button>
                   </div>
                 </div>
@@ -1085,77 +1161,144 @@ export function ProductPage() {
       <section className="rounded-card border border-border-subtle bg-surface px-4 sm:px-6">
         <div className="w-full min-w-0 divide-y divide-border-subtle">
 
-          <details open>
-            <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.description')}</summary>
-            <p className="max-w-3xl whitespace-pre-line break-words pb-6 text-body leading-relaxed text-ink">
-              {productDescription}
-            </p>
-          </details>
+          <div>
+            <button
+              type="button"
+              aria-expanded={descOpen}
+              aria-controls="pdp-tab-description"
+              onClick={() => setDescOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <span>{t('product.tabs.description')}</span>
+              <ChevronDown
+                className={cn(
+                  'size-5 shrink-0 text-ink-muted transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none',
+                  descOpen && 'rotate-180',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+            <CollapseRegion open={descOpen} id="pdp-tab-description" initial={false}>
+              <p className="max-w-3xl whitespace-pre-line break-words pb-6 text-body leading-relaxed text-ink">
+                {productDescription}
+              </p>
+            </CollapseRegion>
+          </div>
 
           {product.specs.length > 0 && (
-          <details>
-            <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.specs')}</summary>
-            <div className="mb-6 overflow-hidden rounded-control border border-border-subtle">
-              {/* Mobile stacked key/value specs */}
-              <dl className="divide-y divide-border-subtle sm:hidden">
-                {product.specs.map((spec, idx) => (
-                  <div
-                    key={idx}
-                    className={cn(
-                      'flex flex-col gap-1 px-4 py-3 text-small',
-                      idx % 2 === 1 ? 'bg-surface-muted/65' : 'bg-surface',
-                    )}
-                  >
-                    <dt className="text-caption font-medium text-ink-muted">
-                      {getLocalized(spec.key, lang)}
-                    </dt>
-                    <dd className="break-words font-semibold text-ink tabular-nums">
-                      {getLocalized(spec.value, lang)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-
-              {/* Tablet / Desktop table */}
-              <table className="hidden w-full table-fixed border-collapse text-small sm:table [&_td]:break-words [&_th]:break-words">
-                <tbody>
+          <div>
+            <button
+              type="button"
+              aria-expanded={specsOpen}
+              aria-controls="pdp-tab-specs"
+              onClick={() => setSpecsOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <span>{t('product.tabs.specs')}</span>
+              <ChevronDown
+                className={cn(
+                  'size-5 shrink-0 text-ink-muted transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none',
+                  specsOpen && 'rotate-180',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+            <CollapseRegion open={specsOpen} id="pdp-tab-specs">
+              <div className="mb-6 overflow-hidden rounded-control border border-border-subtle">
+                {/* Mobile stacked key/value specs */}
+                <dl className="divide-y divide-border-subtle sm:hidden">
                   {product.specs.map((spec, idx) => (
-                    <tr
+                    <div
                       key={idx}
                       className={cn(
-                        'border-b border-border-subtle last:border-b-0',
+                        'flex flex-col gap-1 px-4 py-3 text-small',
                         idx % 2 === 1 ? 'bg-surface-muted/65' : 'bg-surface',
                       )}
                     >
-                      <th
-                        scope="row"
-                        className="w-1/2 px-4 py-3 text-left font-medium text-ink-muted"
-                      >
+                      <dt className="text-caption font-medium text-ink-muted">
                         {getLocalized(spec.key, lang)}
-                      </th>
-                      <td className="w-1/2 px-4 py-3 font-semibold text-ink tabular-nums">
+                      </dt>
+                      <dd className="break-words font-semibold text-ink tabular-nums">
                         {getLocalized(spec.value, lang)}
-                      </td>
-                    </tr>
+                      </dd>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
+                </dl>
+
+                {/* Tablet / Desktop table */}
+                <table className="hidden w-full table-fixed border-collapse text-small sm:table [&_td]:break-words [&_th]:break-words">
+                  <tbody>
+                    {product.specs.map((spec, idx) => (
+                      <tr
+                        key={idx}
+                        className={cn(
+                          'border-b border-border-subtle last:border-b-0',
+                          idx % 2 === 1 ? 'bg-surface-muted/65' : 'bg-surface',
+                        )}
+                      >
+                        <th
+                          scope="row"
+                          className="w-1/2 px-4 py-3 text-left font-medium text-ink-muted"
+                        >
+                          {getLocalized(spec.key, lang)}
+                        </th>
+                        <td className="w-1/2 px-4 py-3 font-semibold text-ink tabular-nums">
+                          {getLocalized(spec.value, lang)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CollapseRegion>
+          </div>
           )}
 
-          <details>
-            <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.delivery')}</summary>
-            <div className="space-y-3 pb-6 text-body text-ink">
-              <p className="max-w-3xl">{t('product.tabs.deliveryText')}</p>
-              <p className="max-w-3xl text-ink-muted">
-                {t('product.tabs.returnsText')}
-              </p>
-            </div>
-          </details>
+          <div>
+            <button
+              type="button"
+              aria-expanded={shippingOpen}
+              aria-controls="pdp-tab-shipping"
+              onClick={() => setShippingOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <span>{t('product.tabs.delivery')}</span>
+              <ChevronDown
+                className={cn(
+                  'size-5 shrink-0 text-ink-muted transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none',
+                  shippingOpen && 'rotate-180',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+            <CollapseRegion open={shippingOpen} id="pdp-tab-shipping">
+              <div className="space-y-3 pb-6 text-body text-ink">
+                <p className="max-w-3xl">{t('product.tabs.deliveryText')}</p>
+                <p className="max-w-3xl text-ink-muted">
+                  {t('product.tabs.returnsText')}
+                </p>
+              </div>
+            </CollapseRegion>
+          </div>
 
-          <details id="product-reviews" ref={reviewsRef} className="scroll-mt-32">
-            <summary className="cursor-pointer py-5 font-heading text-h4 font-semibold text-ink">{t('product.tabs.reviews')} ({reviewCount})</summary>
+          <div id="product-reviews" ref={reviewsRef} className="scroll-mt-32">
+            <button
+              type="button"
+              aria-expanded={reviewsOpen}
+              aria-controls="pdp-tab-reviews"
+              onClick={() => setReviewsOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <span>{t('product.tabs.reviews')} ({reviewCount})</span>
+              <ChevronDown
+                className={cn(
+                  'size-5 shrink-0 text-ink-muted transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none',
+                  reviewsOpen && 'rotate-180',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+            <CollapseRegion open={reviewsOpen} id="pdp-tab-reviews" keepMounted>
             <div className="space-y-6 pb-6">
             {reviewsQuery.isError ? (
               <ErrorState onRetry={() => void reviewsQuery.refetch()} />
@@ -1306,7 +1449,8 @@ export function ProductPage() {
               )}
             </div>
             </div>
-          </details>
+            </CollapseRegion>
+          </div>
         </div>
       </section>
 
@@ -1339,47 +1483,72 @@ export function ProductPage() {
       />
 
       {/* Sticky mobile bottom Add-to-Cart bar (stacks above MobileBottomNav on < md, sits at bottom on md) */}
-      {!isOutOfStock && !keyboardOpen && (
-        <div data-fixed-layer="purchase" style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }} className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-2 shadow-2 backdrop-blur-md md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden">
-          <div className="shrink-0">
-            <Money amount={unitPrice} className="text-price font-extrabold text-ink" />
-            {hasActiveDiscount && originalUnitPrice !== undefined && (
-              <Money
-                amount={originalUnitPrice}
-                className="block text-caption text-ink-muted line-through"
-              />
-            )}
-          </div>
-          <div className="flex min-w-0 items-center gap-2">
-            {/* Below 360px the bar cannot fit price, stepper and CTA at once;
-                the buy box keeps its own quantity control. */}
-            <div className="hidden sm:block">
-              <QuantityStepper
-                size="sm"
-                value={qty}
-                min={1}
-                max={maxStock}
-                onChange={setQty}
-                decreaseLabel={t('product.decreaseQty')}
-                increaseLabel={t('product.increaseQty')}
-                groupLabel={t('product.qty')}
-              />
+      <AnimatePresence>
+        {!isOutOfStock && !keyboardOpen && (
+          <motion.div
+            key="sticky-purchase-bar"
+            data-fixed-layer="purchase"
+            style={{ bottom: 'var(--lumex-nav-clearance, 0px)' }}
+            initial={prefersReduced ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReduced ? undefined : { opacity: 0, y: 20 }}
+            transition={{
+              duration: prefersReduced ? 0 : MOTION_DURATION.standard,
+              ease: LUMEX_EASE,
+            }}
+            className="fixed inset-x-0 z-30 flex items-center justify-between gap-3 border-t border-border-subtle bg-surface/95 px-4 py-2 shadow-2 backdrop-blur-md md:safe-bottom-bar lg:hidden [@media(max-height:460px)]:hidden"
+          >
+            <div className="shrink-0">
+              <Money amount={unitPrice} className="text-price font-extrabold text-ink" />
+              {hasActiveDiscount && originalUnitPrice !== undefined && (
+                <Money
+                  amount={originalUnitPrice}
+                  className="block text-caption text-ink-muted line-through"
+                />
+              )}
             </div>
-            <Button
-              type="button"
-              size="md"
-              data-testid="product-add-to-cart-sticky"
-              onClick={handleAddToCart}
-              title={t('product.addToCart')}
-              aria-label={t('product.addToCart')}
-              className="h-12 min-w-11 shrink-0 px-3 [&_svg]:size-5"
-            >
-              <ShoppingCart className="size-5" aria-hidden="true" />
-              <span className="hidden min-[360px]:inline">{t('product.addToCartShort')}</span>
-            </Button>
-          </div>
-        </div>
-      )}
+            <div className="flex min-w-0 items-center gap-2">
+              {/* Below 360px the bar cannot fit price, stepper and CTA at once;
+                  the buy box keeps its own quantity control. */}
+              <div className="hidden sm:block">
+                <QuantityStepper
+                  size="sm"
+                  value={qty}
+                  min={1}
+                  max={maxStock}
+                  onChange={setQty}
+                  decreaseLabel={t('product.decreaseQty')}
+                  increaseLabel={t('product.increaseQty')}
+                  groupLabel={t('product.qty')}
+                />
+              </div>
+              <Button
+                type="button"
+                size="md"
+                data-testid="product-add-to-cart-sticky"
+                onClick={handleAddToCart}
+                title={t('product.addToCart')}
+                aria-label={t('product.addToCart')}
+                className="h-12 min-w-11 shrink-0 px-3 active:scale-[0.98] motion-reduce:transform-none [&_svg]:size-5"
+              >
+                <StateFeedbackSwap
+                  state={justAdded ? 'success' : 'idle'}
+                  stateKey={justAdded ? 'sticky-added' : 'sticky-add'}
+                >
+                  {justAdded ? (
+                    <Check className="size-5" aria-hidden="true" />
+                  ) : (
+                    <ShoppingCart className="size-5" aria-hidden="true" />
+                  )}
+                  <span className="hidden min-[360px]:inline">
+                    {justAdded ? t('toast.addedToCart') : t('product.addToCartShort')}
+                  </span>
+                </StateFeedbackSwap>
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { PasswordInput } from '../../components/auth/PasswordInput';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
+import { PresenceFade } from '../../components/common/MotionPrimitives';
 import { Logo } from '../../components/layout/Logo';
 import { Button } from '../../components/ui/button';
 import {
@@ -149,7 +150,10 @@ export function AdminLoginPage() {
                 />
               </FieldWrapper>
 
-              {(lockSeconds > 0 || errors.root?.message) && (
+              <PresenceFade
+                show={Boolean(lockSeconds > 0 || errors.root?.message)}
+                itemKey="admin-login-alert"
+              >
                 <p
                   className="rounded-control border border-status-danger/25 bg-status-danger/10 px-3 py-2 text-caption font-medium text-lumex-error-text"
                   role="alert"
@@ -158,7 +162,7 @@ export function AdminLoginPage() {
                     ? t('authExtra.rateLimited', { seconds: lockSeconds })
                     : errors.root?.message}
                 </p>
-              )}
+              </PresenceFade>
 
               <Button
                 type="submit"

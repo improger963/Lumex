@@ -4,12 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { DataTable } from '../../components/admin/DataTable';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { OperationRecovery, RetailFormGuard, retailSelectClass } from '../../components/admin/RetailFormGuard';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
+import { enterExitFade, useLumexVariants } from '../../lib/motion';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useAdminProducts } from '../../features/admin';
@@ -44,6 +46,7 @@ export function PurchaseDraftEditor({ initial, onDone }: { initial?: PurchaseVie
   const suppliers = useQuery({ queryKey: queryKeys.admin.suppliers, queryFn: api.adminGetSuppliers });
   const products = useAdminProducts({ q: search || undefined, page, pageSize: 25 });
   const operation = useRetailOperation(`purchase-draft:${initial?.id ?? 'new'}`, ['purchaseChanged']);
+  const lineVariants = useLumexVariants(enterExitFade);
   const product = products.data?.items.find((entry) => entry.id === productId);
   const variants = product?.variants?.filter((variant) => typeof variant.stock === 'number') ?? [];
   const total = lines.reduce((sum, line) => sum + line.quantity * line.unitCost, 0);
@@ -97,19 +100,21 @@ export function PurchaseDraftEditor({ initial, onDone }: { initial?: PurchaseVie
           <Button type="button" variant="secondary" disabled={page >= (products.data?.totalPages ?? 1)} onClick={() => { setPage(page + 1); setProductId(''); }}>{t('retail.next')}</Button>
           <Button type="button" variant="secondary" disabled={!product || lines.length >= 200} onClick={add}><Plus className="size-4" />{t('retail.addLine')}</Button>
         </div>
-        {lines.map((line, index) => <div key={`${line.productId}:${line.variantId ?? ''}`} className="grid items-end gap-3 rounded-control border border-border-subtle p-3 sm:grid-cols-[1fr_7rem_9rem_auto]">
-          <p className="break-words text-small">{line.label}</p>
-          {(['quantity', 'unitCost'] as const).map((field) => <FieldWrapper key={field} htmlFor={`${field}-${index}`} label={t(`retail.${field}`)} required>
-            <Input id={`${field}-${index}`} type="number" step="1" required min={field === 'quantity' ? 1 : 0} max={field === 'quantity' ? 1000000 : 1000000000}
-              value={Number.isNaN(line[field]) ? '' : line[field]} onChange={(event) => { setLines(lines.map((entry, i) => i === index ? { ...entry, [field]: event.target.valueAsNumber } : entry)); setDirty(true); }} />
-          </FieldWrapper>)}
-          <Button type="button" variant="ghost" aria-label={t('retail.removeLine')} onClick={() => { setLines(lines.filter((_, i) => i !== index)); setDirty(true); }}><Trash2 className="size-4" /></Button>
-        </div>)}
+        <AnimatePresence initial={false}>
+          {lines.map((line, index) => <motion.div key={`${line.productId}:${line.variantId ?? ''}`} layout="position" variants={lineVariants} initial="hidden" animate="visible" exit="exit" className="grid items-end gap-3 rounded-control border border-border-subtle p-3 sm:grid-cols-[1fr_7rem_9rem_auto]">
+            <p className="break-words text-small">{line.label}</p>
+            {(['quantity', 'unitCost'] as const).map((field) => <FieldWrapper key={field} htmlFor={`${field}-${index}`} label={t(`retail.${field}`)} required>
+              <Input id={`${field}-${index}`} type="number" step="1" required min={field === 'quantity' ? 1 : 0} max={field === 'quantity' ? 1000000 : 1000000000}
+                value={Number.isNaN(line[field]) ? '' : line[field]} onChange={(event) => { setLines(lines.map((entry, i) => i === index ? { ...entry, [field]: event.target.valueAsNumber } : entry)); setDirty(true); }} />
+            </FieldWrapper>)}
+            <Button type="button" variant="ghost" aria-label={t('retail.removeLine')} onClick={() => { setLines(lines.filter((_, i) => i !== index)); setDirty(true); }}><Trash2 className="size-4" /></Button>
+          </motion.div>)}
+        </AnimatePresence>
         <FieldWrapper htmlFor="purchase-notes" label={t('retail.notes')} hint={t('retail.operationalNotes')}><Input id="purchase-notes" maxLength={1000} value={notes} onChange={(event) => { setNotes(event.target.value); setDirty(true); }} /></FieldWrapper>
         <p className="text-small font-semibold">{t('retail.total')}: {formatAmd(Number.isFinite(total) ? total : 0)}</p>
         {error && <p role="alert" className="text-small text-status-danger">{t('retail.purchaseFieldError')}</p>}
         <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="secondary" onClick={() => dirty ? setDiscard(true) : onDone()}>{t('admin.common.cancel')}</Button>
-          <Button type="submit" disabled={operation.busy || !lines.length}>{t('retail.reviewDraft')}</Button></div>
+          <Button type="submit" loading={operation.busy} disabled={operation.busy || !lines.length}>{t('retail.reviewDraft')}</Button></div>
       </fieldset>
     </form>
     <ConfirmDialog open={confirm} onOpenChange={setConfirm} loading={operation.busy} title={t('retail.reviewDraft')}
@@ -145,7 +150,7 @@ export function PurchasesPage() {
         <Link to="/admin/inventory" className="inline-flex min-h-11 items-center text-small text-emerald-700">{t('adminExtra.inventoryTitle')}</Link>
       </div>
       <p className="text-small text-ink-muted">{t(isAdmin ? 'retail.purchaseHint' : 'retail.managerPurchaseHint')}</p>
-      <DataTable data={(query.data ?? []).filter((entry) => !status || entry.status === status)} columns={columns} getRowId={(row) => row.id} isLoading={query.isLoading} />
+      <DataTable data={(query.data ?? []).filter((entry) => !status || entry.status === status)} columns={columns} getRowId={(row) => row.id} isLoading={query.isLoading} isFetching={query.isFetching} />
     </div>}
   </AdminPage>;
 }

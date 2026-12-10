@@ -5,6 +5,7 @@ import { Info } from 'lucide-react';
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CHART_COLORS, CHART_TOOLTIP_STYLE } from '../../lib/chartTheme';
 import { AdminPage } from '../../components/admin/AdminPage';
+import { CollapseRegion, InlineProgressTrack } from '../../components/common/MotionPrimitives';
 import { ErrorState } from '../../components/common/ErrorState';
 import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -58,7 +59,7 @@ function KpiGrid({ cards, onDrill }: { cards: KpiCard[]; onDrill: (target: Drill
   const { t } = useTranslation();
   const renderCard = (card: KpiCard) => (
     <button key={card.label} type="button" onClick={() => onDrill(card.drill)}
-      className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 transition-colors duration-150 hover:border-emerald-600/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+      className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-600/50 hover:shadow-2 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <span className="text-small text-ink-muted">{card.label}</span>
         <DeltaTag value={card.delta} />
@@ -458,7 +459,7 @@ export function FinancePage() {
           {t('finance.period.custom')}
         </Button>
       </div>
-      {customOpen && (
+      <CollapseRegion open={customOpen}>
         <div className="flex flex-wrap items-end gap-2 rounded-control border border-border-subtle bg-surface p-2 shadow-1">
           <div className="space-y-1">
             <label htmlFor="finance-from" className="block text-micro text-ink-muted">
@@ -488,7 +489,7 @@ export function FinancePage() {
             {t('finance.period.apply')}
           </Button>
         </div>
-      )}
+      </CollapseRegion>
     </div>
   );
 
@@ -508,7 +509,8 @@ export function FinancePage() {
       <Skeleton className="h-72 rounded-card" />
     </div>
   ) : (
-    <div className="space-y-6">
+    <div className={cn('space-y-6 transition-opacity duration-200 motion-reduce:transition-none', financeQuery.isFetching && 'opacity-75')}>
+      <InlineProgressTrack active={Boolean(financeQuery.isFetching && !financeQuery.isLoading)} />
       <div className="flex items-start gap-3 rounded-card border border-border-subtle bg-surface-muted/60 p-4">
         <Info className="mt-0.5 size-5 shrink-0 text-emerald-700" aria-hidden="true" />
         <div className="min-w-0 space-y-1">

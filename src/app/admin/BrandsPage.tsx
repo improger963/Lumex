@@ -281,6 +281,7 @@ export function BrandsPage() {
         columns={columns}
         getRowId={(r) => r.id}
         isLoading={brandsQuery.isLoading}
+        isFetching={brandsQuery.isFetching}
         emptyState={
           <EmptyStateAdmin
             title={t('admin.common.noResults')}

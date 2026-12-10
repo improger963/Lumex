@@ -31,7 +31,7 @@ const Toaster = ({ theme = 'light', ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            'cn-toast rounded-card border border-border-subtle bg-surface text-ink shadow-2 animate-in fade-in-0 zoom-in-95 duration-200',
+            'cn-toast rounded-card border border-border-subtle bg-surface text-ink shadow-2 animate-in fade-in-0 zoom-in-95 duration-(--motion-hover) motion-reduce:animate-none',
         },
       }}
       {...props}

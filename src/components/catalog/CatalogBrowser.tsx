@@ -336,12 +336,13 @@ export function CatalogBrowser({
           <ProductGrid
             products={products}
             loading={isInitialLoading}
+            isFetching={productsQuery.isFetching && !isInitialLoading}
+            isPlaceholderData={productsQuery.isPlaceholderData}
             skeletonCount={12}
             cols="catalog"
             viewMode={viewMode}
             brandsById={brandsById}
             priorityCount={4}
-            staggerKey={`${filters.page}-${filters.pageSize}-${filters.sort}-${filters.categories.join(',')}-${filters.brands.join(',')}-${filters.specKeys.join(',')}-${filters.inStock}-${filters.discounted}-${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`}
             emptyState={
               <EmptyState
                 title={t('catalog.empty.title')}

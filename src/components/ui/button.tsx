@@ -53,6 +53,7 @@ export interface ButtonProps
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
+      asChild = false,
       className,
       variant,
       size,
@@ -66,21 +67,31 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const isDisabled = Boolean(disabled || loading);
+    let resolvedRender = render;
+    let resolvedNativeButton = nativeButton;
+    let resolvedChildren = children;
+
+    if (asChild && !resolvedRender && React.isValidElement<{ children?: React.ReactNode }>(children)) {
+      resolvedRender = React.cloneElement(children, undefined);
+      resolvedNativeButton = false;
+      resolvedChildren = children.props.children;
+    }
+
     const content = loading ? (
       <>
         <SparkSpinner size={16} className="text-current" />
-        {children}
+        {resolvedChildren}
       </>
     ) : (
-      children
+      resolvedChildren
     );
 
-    const isNative = render ? nativeButton && typeof render === 'function' : true;
+    const isNative = resolvedRender ? resolvedNativeButton && typeof resolvedRender === 'function' : true;
 
     return useRender({
       defaultTagName: 'button',
       ref,
-      render,
+      render: resolvedRender,
       props: mergeProps<'button'>(
         {
           ...{ 'data-slot': 'button' },

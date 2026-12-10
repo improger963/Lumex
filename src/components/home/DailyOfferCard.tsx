@@ -194,27 +194,28 @@ export function DailyOfferCard({
         </p>
         <h2 className="font-heading text-body font-semibold text-ink">{heading}</h2>
       </div>
-      <Link
-        to={productUrl}
-        className="relative block min-h-44 w-full flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600"
-        aria-label={name}
-      >
-        <LumexImage
-          src={imageSrc}
-          alt={name}
-          fit="contain"
-          sizes="(max-width: 480px) 100vw, (max-width: 1024px) 45vw, 320px"
-          width={720}
-          height={720}
-          className="absolute inset-0 h-full w-full bg-transparent"
-          imgClassName="p-3 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-        />
+      <div className="relative flex min-h-44 w-full flex-1">
+        <Link
+          to={productUrl}
+          className="relative block h-full min-h-44 w-full flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600"
+        >
+          <LumexImage
+            src={imageSrc}
+            alt={name}
+            fit="contain"
+            sizes="(max-width: 480px) 100vw, (max-width: 1024px) 45vw, 320px"
+            width={720}
+            height={720}
+            className="absolute inset-0 h-full w-full bg-transparent"
+            imgClassName="p-3 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+        </Link>
         {discountPercent > 0 && (
           <span className="pointer-events-none absolute top-3 left-3 inline-flex items-baseline gap-0.5 rounded-small bg-champagne-100 px-2.5 py-1 font-sans text-caption font-bold leading-none text-ink tabular-nums">
             -{discountPercent}%
           </span>
         )}
-      </Link>
+      </div>
 
       <div className="flex flex-col gap-3 px-5 pb-5">
         <Link

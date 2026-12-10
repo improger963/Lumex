@@ -288,7 +288,6 @@ function ProductCardInner({
         <Link
           to={productUrl}
           className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
-          aria-label={name}
         >
           <LumexImage
             src={primaryImage}
@@ -304,14 +303,16 @@ function ProductCardInner({
             )}
           />
           {alternateImage && (
-            <LumexImage
-              src={alternateImage}
-              alt={name}
-              fit="contain"
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
-              className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-(--motion-image) ease-out group-hover/card:opacity-100 motion-reduce:hidden"
-              imgClassName="p-2.5 sm:p-3 scale-[1.04]"
-            />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-0 transition-opacity duration-(--motion-image) ease-out group-hover/card:opacity-100 motion-reduce:hidden">
+              <LumexImage
+                src={alternateImage}
+                alt=""
+                fit="contain"
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
+                className="h-full w-full"
+                imgClassName="p-2.5 sm:p-3 scale-[1.04]"
+              />
+            </div>
           )}
         </Link>
 
@@ -368,7 +369,7 @@ function ProductCardInner({
         <div className="mt-auto space-y-3 pt-1">
           <PriceBlock
             price={resolved.price}
-            originalPrice={hasActiveDiscount ? product.originalPrice : undefined}
+            originalPrice={hasActiveDiscount ? resolved.pricing.basePrice : undefined}
             size="card"
             layout="column"
             className="min-h-14"

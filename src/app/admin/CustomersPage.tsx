@@ -60,8 +60,8 @@ export function CustomersPage() {
       id: 'actions',
       header: '',
       cell: ({ row }) => (
-        <Button variant="secondary" size="sm" asChild>
-          <Link to={`/admin/customers/${row.original.id}`}>{t('admin.common.view')}</Link>
+        <Button variant="secondary" size="sm" nativeButton={false} render={<Link to={`/admin/customers/${row.original.id}`} />}>
+          {t('admin.common.view')}
         </Button>
       ),
     },
@@ -72,8 +72,8 @@ export function CustomersPage() {
   return (
     <AdminPage title={t('crm.title')} subtitle={t('crm.hint')}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" asChild size="sm">
-          <Link to="/admin/orders"><ArrowLeft className="size-4 mr-1" />{t('retail.backToOrders')}</Link>
+        <Button variant="secondary" nativeButton={false} render={<Link to="/admin/orders" />} size="sm">
+          <ArrowLeft className="size-4 mr-1" />{t('retail.backToOrders')}
         </Button>
         <Input
           value={q}
@@ -117,11 +117,9 @@ export function CustomersPage() {
       />
 
       <div className="mt-4 flex justify-end">
-        <Button asChild size="sm">
-          <Link to="/admin/customers/new">
-            <Plus className="size-4 mr-1" />
-            {t('crm.createCustomer')}
-          </Link>
+        <Button nativeButton={false} render={<Link to="/admin/customers/new" />} size="sm">
+          <Plus className="size-4 mr-1" />
+          {t('crm.createCustomer')}
         </Button>
       </div>
     </AdminPage>

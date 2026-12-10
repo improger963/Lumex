@@ -318,7 +318,9 @@ async function setInventoryStock(admin, sku, target) {
   if (delta !== 0) {
     await admin.fill('#adjust-delta', String(delta));
     await admin.selectOption('#adjust-reason', 'correction');
+    await admin.fill('#adjust-note', 'Sync E2E adjustment');
     await dialog.locator('button[type="submit"]').click();
+    await dialog.locator('[data-slot="dialog-footer"] button').last().click();
   } else {
     await admin.keyboard.press('Escape');
   }

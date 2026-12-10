@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Check, X, Package } from 'lucide-react';
@@ -34,8 +34,8 @@ export function ReturnDetailPage() {
   return (
     <AdminPage title={`${t('retail.return')}: ${record.id}`} subtitle={t(`retail.returnStatusMap.${record.status}`)}>
       <div className="mb-4">
-        <Button variant="secondary" asChild size="sm">
-          <Link to="/admin/returns"><ArrowLeft className="size-4 mr-1" />{t('retail.backToReturns')}</Link>
+        <Button variant="secondary" nativeButton={false} render={<Link to="/admin/returns" />} size="sm">
+          <ArrowLeft className="size-4 mr-1" />{t('retail.backToReturns')}
         </Button>
       </div>
       <ReturnSummary record={record} lang={lang} />
@@ -192,9 +192,13 @@ function ApproveDialog({ record, onClose, mutate, operation }: {
 }) {
   const { t } = useTranslation();
   const confirm = async () => {
-    await operation.execute('return_approve', { returnId: record.id, expectedVersion: record.version }, (operationId) =>
+    const saved = await operation.execute('return_approve', { returnId: record.id, expectedVersion: record.version }, (operationId) =>
       mutate.mutateAsync({ returnId: record.id, expectedVersion: record.version, operationId }),
-    ).then(() => { toast.success(t('retail.returnApprovedToast')); onClose(); }).catch(() => undefined);
+    );
+    if (saved) {
+      toast.success(t('retail.returnApprovedToast'));
+      onClose();
+    }
   };
   return (
     <ConfirmDialog open onOpenChange={(v) => { if (!v) onClose(); }} title={t('retail.approveReturnTitle')} description={t('retail.approveReturnDesc', { id: record.id })} onConfirm={confirm} loading={mutate.isPending} />
@@ -210,9 +214,13 @@ function RejectDialog({ record, onClose, mutate, operation }: {
   const [reason, setReason] = useState('');
   const confirm = async () => {
     if (reason.trim().length < 3) return;
-    await operation.execute('return_reject', { returnId: record.id, expectedVersion: record.version, reason: reason.trim() }, (operationId) =>
+    const saved = await operation.execute('return_reject', { returnId: record.id, expectedVersion: record.version, reason: reason.trim() }, (operationId) =>
       mutate.mutateAsync({ returnId: record.id, expectedVersion: record.version, reason: reason.trim(), operationId }),
-    ).then(() => { toast.success(t('retail.returnRejectedToast')); onClose(); }).catch(() => undefined);
+    );
+    if (saved) {
+      toast.success(t('retail.returnRejectedToast'));
+      onClose();
+    }
   };
   return (
     <div className="mt-4 space-y-3 border-t border-border-subtle pt-4">
@@ -240,9 +248,13 @@ function ReceiveDialog({ record, onClose, mutate, operation }: {
     setDispositions((prev) => prev.map((d, idx) => idx === i ? { ...d, ...patch } : d));
   };
   const confirm = async () => {
-    await operation.execute('return_receive', { returnId: record.id, expectedVersion: record.version, dispositions }, (operationId) =>
+    const saved = await operation.execute('return_receive', { returnId: record.id, expectedVersion: record.version, dispositions }, (operationId) =>
       mutate.mutateAsync({ returnId: record.id, expectedVersion: record.version, dispositions, operationId }),
-    ).then(() => { toast.success(t('retail.returnReceivedToast')); onClose(); }).catch(() => undefined);
+    );
+    if (saved) {
+      toast.success(t('retail.returnReceivedToast'));
+      onClose();
+    }
   };
   return (
     <div className="mt-4 space-y-3 border-t border-border-subtle pt-4">
@@ -288,22 +300,30 @@ function RefundDialog({ record, onClose, mutate, operation }: {
   const order = orderQuery.data as Order | undefined;
   const suggested = order ? api.computeSuggestedRefund(order, record.lines) : null;
   const [goodsAmount, setGoodsAmount] = useState(suggested?.goodsAmount ?? 0);
+  const [goodsEdited, setGoodsEdited] = useState(false);
   const [shippingAmount, setShippingAmount] = useState(0);
   const [reason, setReason] = useState('');
   const [reference, setReference] = useState('');
 
+  useEffect(() => {
+    if (!goodsEdited && suggested) {
+      setGoodsAmount(suggested.goodsAmount);
+    }
+  }, [goodsEdited, suggested]);
+
   const confirm = async () => {
     if (reason.trim().length < 3 || goodsAmount < 0) return;
-    await operation.execute('return_refund', {
+    const saved = await operation.execute('return_refund', {
       returnId: record.id, expectedVersion: record.version,
       goodsAmount, shippingAmount, reason: reason.trim(), reference: reference.trim() || undefined,
     }, (operationId) => mutate.mutateAsync({
       returnId: record.id, expectedVersion: record.version,
       goodsAmount, shippingAmount, reason: reason.trim(), reference: reference.trim() || undefined, operationId,
-    })).then(() => {
+    }));
+    if (saved) {
       toast.success(t('retail.refundRecordedToast'));
       onClose();
-    }).catch(() => undefined);
+    }
   };
 
   return (
@@ -318,7 +338,7 @@ function RefundDialog({ record, onClose, mutate, operation }: {
       )}
       <div className="flex gap-4">
         <FieldWrapper htmlFor="refund-goods" label={t('retail.goodsAmount')} required>
-          <Input id="refund-goods" type="number" min={0} value={goodsAmount} onChange={(e) => setGoodsAmount(Number(e.target.value) || 0)} className="w-32" />
+          <Input id="refund-goods" type="number" min={0} value={goodsAmount} onChange={(e) => { setGoodsEdited(true); setGoodsAmount(Number(e.target.value) || 0); }} className="w-32" />
         </FieldWrapper>
         <FieldWrapper htmlFor="refund-shipping" label={t('retail.shippingAmount')}>
           <Input id="refund-shipping" type="number" min={0} value={shippingAmount} onChange={(e) => setShippingAmount(Number(e.target.value) || 0)} className="w-32" />

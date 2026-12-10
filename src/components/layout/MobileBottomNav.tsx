@@ -48,15 +48,19 @@ export function MobileBottomNav() {
     };
 
     const vv = window.visualViewport;
-    const initialHeight = window.innerHeight;
+    let baselineWidth = window.innerWidth;
+    let baselineHeight = window.innerHeight;
     const onViewportResize = () => {
       if (!vv) return;
-      const dropped = initialHeight - vv.height > 140;
-      if (dropped || isTextField(document.activeElement)) {
-        setKeyboardOpen(dropped || isTextField(document.activeElement));
+      if (Math.abs(window.innerWidth - baselineWidth) > 40) {
+        baselineWidth = window.innerWidth;
+        baselineHeight = window.innerHeight;
       } else {
-        setKeyboardOpen(false);
+        baselineHeight = Math.max(baselineHeight, window.innerHeight);
       }
+      const dropped = baselineHeight - vv.height > 140;
+      const focusedInput = isTextField(document.activeElement);
+      setKeyboardOpen(focusedInput || (dropped && vv.height < baselineHeight - 140));
     };
 
     document.addEventListener('focusin', onFocusIn);

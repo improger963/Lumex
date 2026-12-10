@@ -73,8 +73,8 @@ function CustomerCreatePage() {
   return (
     <AdminPage title={t('crm.createCustomer')} subtitle={t('crm.createHint')}>
       <div className="mb-4">
-        <Button variant="secondary" asChild size="sm">
-          <Link to="/admin/customers"><ArrowLeft className="size-4 mr-1" />{t('crm.backToCustomers')}</Link>
+        <Button variant="secondary" nativeButton={false} render={<Link to="/admin/customers" />} size="sm">
+          <ArrowLeft className="size-4 mr-1" />{t('crm.backToCustomers')}
         </Button>
       </div>
       <Card className="max-w-lg">
@@ -139,8 +139,8 @@ function CustomerViewPage({ id }: { id: string }) {
   return (
     <AdminPage title={profile.name} subtitle={t(`crm.sourceMap.${profile.source}`)}>
       <div className="mb-4">
-        <Button variant="secondary" asChild size="sm">
-          <Link to="/admin/customers"><ArrowLeft className="size-4 mr-1" />{t('crm.backToCustomers')}</Link>
+        <Button variant="secondary" nativeButton={false} render={<Link to="/admin/customers" />} size="sm">
+          <ArrowLeft className="size-4 mr-1" />{t('crm.backToCustomers')}
         </Button>
       </div>
 
@@ -186,17 +186,22 @@ function ContactCard({ profile }: { profile: CustomerProfile }) {
 
   const dirty =
     name !== profile.name || phone !== profile.phone || email !== (profile.email ?? '') || notes !== (profile.notes ?? '');
+  const canSave = profile.linked && dirty && name.trim().length >= 2 && !operation.busy;
 
   const handleSave = async () => {
-    if (!profile.linked) return;
+    if (!canSave) return;
     const customer = {
       id: profile.id,
+      userId: profile.userId,
       name: name.trim(), phone: phone.trim(), email: email.trim(),
       notes: notes.trim(), group: profile.group,
     };
-    await operation.execute('customer_save', { id: profile.id, customer }, (operationId) =>
+    const saved = await operation.execute('customer_save', { id: profile.id, customer }, (operationId) =>
       saveMutation.mutateAsync({ operationId, id: profile.id, expectedVersion: profile.version, customer }),
-    ).then(() => toast.success(t('crm.customerSavedToast'))).catch(() => undefined);
+    );
+    if (saved) {
+      toast.success(t('crm.customerSavedToast'));
+    }
   };
 
   return (
@@ -209,12 +214,12 @@ function ContactCard({ profile }: { profile: CustomerProfile }) {
         {!profile.linked && (
           <p className="text-micro text-ink-muted">{t('crm.previewOnlyHint')}</p>
         )}
-        <FieldWrapper htmlFor="edit-customer-name" label={t('crm.name')}>
-          <Input id="edit-customer-name" value={name} disabled onChange={() => undefined} />
+        <FieldWrapper htmlFor="edit-customer-name" label={t('crm.name')} required={profile.linked}>
+          <Input id="edit-customer-name" value={name} disabled={!profile.linked} onChange={(e) => setName(e.target.value)} />
         </FieldWrapper>
         <FieldWrapper htmlFor="edit-customer-phone" label={t('crm.phone')}>
           <div className="flex items-center gap-2">
-            <Input id="edit-customer-phone" value={phone} disabled={profile.linked ? false : true} onChange={(e) => setPhone(e.target.value)} />
+            <Input id="edit-customer-phone" value={phone} disabled={!profile.linked} onChange={(e) => setPhone(e.target.value)} />
             {phone && (
               <a href={formatTelHref(phone)} className="shrink-0 text-emerald-700" aria-label={t('crm.call')}>
                 <Phone className="size-4" />
@@ -229,7 +234,7 @@ function ContactCard({ profile }: { profile: CustomerProfile }) {
           <Textarea id="edit-customer-notes" rows={3} value={notes} disabled={!profile.linked} onChange={(e) => setNotes(e.target.value)} />
         </FieldWrapper>
         {profile.linked && (
-          <Button type="button" size="sm" onClick={() => void handleSave()} disabled={!dirty || operation.busy}>
+          <Button type="button" size="sm" onClick={() => void handleSave()} disabled={!canSave}>
             <Save className="size-4 mr-1" />
             <span>{t('crm.saveCustomer')}</span>
           </Button>
@@ -248,9 +253,12 @@ function GroupEditor({ profile }: { profile: CustomerProfile }) {
   const currentGroup = profile.group ?? '';
 
   const assign = async (group: CustomerGroup) => {
-    await operation.execute('customer_group', { customerId: profile.id, group, expectedVersion: profile.version }, (operationId) =>
+    const saved = await operation.execute('customer_group', { customerId: profile.id, group, expectedVersion: profile.version }, (operationId) =>
       groupMutation.mutateAsync({ customerId: profile.id, group, expectedVersion: profile.version, operationId }),
-    ).then(() => toast.success(t('crm.groupUpdatedToast'))).catch(() => undefined);
+    );
+    if (saved) {
+      toast.success(t('crm.groupUpdatedToast'));
+    }
   };
 
   return (

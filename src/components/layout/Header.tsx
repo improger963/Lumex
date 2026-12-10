@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
@@ -30,7 +30,7 @@ import { useNavigation, useContentTranslator } from '../../hooks/useContent';
 import { useSearchSuggestions, useWishlist } from '../../hooks/useCommerce';
 import { useProducts } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
-import { LUMEX_EASE, useLumexReducedMotion } from '../../lib/motion';
+import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { getCategoryStudioImage } from '../../lib/studioImages';
 import { cn, formatPhone, getLocalized } from '../../lib/utils';
 import type { Category, Locale } from '../../services/types';
@@ -135,6 +135,8 @@ export function Header() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuCloseRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawerBodyRef = useRef<HTMLDivElement | null>(null);
 
   const { data: settings } = useStoreSettings();
   const { navigation } = useNavigation();
@@ -192,6 +194,14 @@ export function Header() {
   );
   const megaProducts = megaProductsQuery.data?.items ?? [];
 
+  const activeMobileCat =
+    mobileOpenCatId
+      ? parentCategories.find((c) => c.id === mobileOpenCatId) ?? null
+      : null;
+  const activeMobileSubs = activeMobileCat
+    ? subcategoriesByParent[activeMobileCat.id] ?? []
+    : [];
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchTerm.trim());
@@ -206,7 +216,20 @@ export function Header() {
     setActiveSuggestionIdx(-1);
     setMobileSearchOpen(false);
     setMegaOpen(false);
+    setMobileOpenCatId(null);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      setMobileOpenCatId(null);
+    }
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (mobileDrawerBodyRef.current) {
+      mobileDrawerBodyRef.current.scrollTop = 0;
+    }
+  }, [mobileOpenCatId]);
 
   useEffect(() => {
     setActiveSuggestionIdx(-1);
@@ -263,6 +286,7 @@ export function Header() {
         !headerBarRef.current.contains(e.target as Node)
       ) {
         setMegaOpen(false);
+        setMobileSearchOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -396,31 +420,33 @@ export function Header() {
   return (
     <header
       className={cn(
-        'no-print sticky top-0 z-40 transition-shadow duration-(--motion-hover)',
+        'no-print sticky top-0 z-[45] transition-shadow duration-(--motion-hover) motion-reduce:transition-none',
         scrolled && 'shadow-1',
       )}
     >
-      {/* Main sticky white SaaS bar with Catalog Mega-Menu */}
+      {/* Main sticky bar with Catalog Mega-Menu */}
       <div
         ref={headerBarRef}
         className={cn(
-          'relative border-b border-border-default bg-surface transition-colors duration-(--motion-hover)',
-          scrolled && 'border-border-subtle',
+          'relative border-b transition-colors duration-(--motion-hover) motion-reduce:transition-none',
+          scrolled
+            ? 'border-border-subtle bg-surface/95 supports-backdrop-filter:backdrop-blur-md'
+            : 'border-border-default bg-surface',
         )}
       >
         <div
           className={cn(
-            'lumex-container lumex-header-bar flex items-center justify-between gap-2 lg:gap-5 transition-[height] duration-(--motion-hover) motion-reduce:transition-none',
-            scrolled ? 'h-14 md:h-[68px]' : 'h-[60px] md:h-20',
+            'lumex-container lumex-header-bar flex items-center justify-between gap-2 lg:gap-5 md:transition-[height] md:duration-(--motion-hover) motion-reduce:transition-none',
+            scrolled ? 'h-14 md:h-[68px]' : 'h-14 md:h-20',
           )}
         >
-          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4">
             <Link
               to="/"
               className="flex min-h-11 shrink-0 items-center rounded-control transition-opacity duration-200 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
-              <Logo size="sm" className="sm:hidden" />
-              <Logo size="md" className="hidden sm:inline-flex" />
+              <Logo size="sm" className="md:hidden" />
+              <Logo size="md" className="hidden md:inline-flex" />
             </Link>
 
             {/* Catalog Mega-Menu Trigger */}
@@ -778,12 +804,21 @@ export function Header() {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 xl:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5 xl:gap-2">
             {/* Mobile quick search trigger inside header */}
             <button
               type="button"
               ref={mobileSearchTriggerRef}
-              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              onClick={() => {
+                setMobileSearchOpen((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setMegaOpen(false);
+                    setMobileMenuOpen(false);
+                  }
+                  return next;
+                });
+              }}
               aria-expanded={mobileSearchOpen}
               aria-controls={mobileSearchOpen ? 'mobile-search-panel' : undefined}
               aria-label={t('nav.searchButton')}
@@ -924,7 +959,7 @@ export function Header() {
             <Link
               to="/cart"
               className={cn(
-                'relative inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-brand-800 bg-brand-800 text-small font-semibold text-white transition-colors duration-(--motion-button) hover:bg-brand-900 sm:w-auto sm:px-3',
+                'relative inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-brand-800 bg-brand-800 text-small font-semibold text-white transition-colors duration-(--motion-button) hover:bg-brand-900 md:w-auto md:px-3',
                 cartBump && 'ring-2 ring-brand-400 ring-offset-2',
               )}
             >
@@ -944,13 +979,21 @@ export function Header() {
                     ? { duration: 0 }
                     : { duration: 0.3, ease: LUMEX_EASE }
                 }
-                className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-champagne-100 px-1 font-sans text-micro font-bold text-ink tabular-nums sm:static"
+                className="absolute top-0.5 right-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-champagne-100 px-1 font-sans text-micro font-bold text-ink tabular-nums md:static"
               >
                 {cartCount}
               </motion.span>
             </Link>
 
-            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+            <Sheet
+              open={mobileMenuOpen}
+              onOpenChange={(open) => {
+                setMobileMenuOpen(open);
+                if (open) {
+                  setMobileSearchOpen(false);
+                }
+              }}
+            >
               <SheetTrigger
                 render={
                   <Button
@@ -963,270 +1006,384 @@ export function Header() {
               >
                 <Menu className="size-5" />
               </SheetTrigger>
-              <SheetContent side="right" showCloseButton={false} className="gap-0 overflow-hidden p-0 duration-200">
-                <SheetHeader className="flex shrink-0 flex-row items-center justify-between gap-2 border-b border-border-subtle p-4">
-                  <SheetTitle>
+              <SheetContent
+                side="right"
+                showCloseButton={false}
+                initialFocus={mobileMenuCloseRef}
+                className="gap-0 overflow-hidden p-0"
+              >
+                <SheetHeader className="flex min-h-14 shrink-0 flex-row items-center justify-between gap-2 border-b border-border-subtle px-3 py-3 sm:px-4">
+                  <SheetTitle className="min-w-0">
                     <Logo size="sm" />
                   </SheetTitle>
-                  <LanguageSwitch compact />
-                  <SheetClose render={<Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={t('common.close')} />}>
-                    <X className="size-5" aria-hidden="true" />
-                  </SheetClose>
-                </SheetHeader>
-                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4">
-                  <form onSubmit={handleSearch} className="flex gap-2">
-                    <Input
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      placeholder={t('nav.searchPlaceholder')}
-                      aria-label={t('nav.searchButton')}
-                      className="h-11 min-w-0 rounded-control text-base md:text-base"
-                    />
-                    <Button type="submit" size="icon" variant="secondary" className="size-11 shrink-0" aria-label={t('nav.searchButton')}>
-                      <Search className="size-4" />
-                    </Button>
-                  </form>
-
-                  {/* All Products + Categories with subcategories in mobile drawer */}
-                  <div className="space-y-2">
-                    <Link
-                      to="/catalog"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center justify-between rounded-card bg-emerald-700 px-4 py-3 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <LanguageSwitch compact />
+                    <SheetClose
+                      render={
+                        <Button
+                          ref={mobileMenuCloseRef}
+                          variant="ghost"
+                          size="icon"
+                          className="size-11 shrink-0"
+                          aria-label={t('common.close')}
+                        />
+                      }
                     >
-                      <span className="inline-flex items-center gap-3">
-                        <LayoutGrid className="size-4" aria-hidden="true" />
-                        <span>{t('nav.allProducts')}</span>
-                      </span>
-                      <ArrowRight className="size-4" aria-hidden="true" />
-                    </Link>
+                      <X className="size-5" aria-hidden="true" />
+                    </SheetClose>
+                  </div>
+                </SheetHeader>
+                <div
+                  ref={mobileDrawerBodyRef}
+                  className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain p-4"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    {activeMobileCat ? (
+                      <motion.div
+                        key={`mobile-menu-cat-${activeMobileCat.id}`}
+                        id={`mobile-category-${activeMobileCat.id}`}
+                        initial={prefersReduced ? false : { opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={prefersReduced ? undefined : { opacity: 0, x: 20 }}
+                        transition={{
+                          duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                          ease: LUMEX_EASE,
+                        }}
+                        className="flex flex-col gap-4"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setMobileOpenCatId(null)}
+                          className="inline-flex min-h-11 items-center gap-2 self-start rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                        >
+                          <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
+                          <span>{t('common.back')}</span>
+                        </button>
 
-                    <div className="space-y-1 pt-1">
-                      {parentCategories.map((cat) => {
-                        const subs = subcategoriesByParent[cat.id] ?? [];
-                        const isOpen = mobileOpenCatId === cat.id;
-                        const catName = getLocalized(cat.name, lang);
-                        return (
-                          <div
-                            key={cat.id}
-                            className="rounded-control border border-border-subtle bg-surface"
-                          >
-                            <div className="flex items-center justify-between gap-2 p-2">
-                              <Link
-                                to={`/catalog?category=${cat.slug}`}
-                                onClick={() => setMobileMenuOpen(false)}
-                                className="flex min-h-11 min-w-0 flex-1 items-center gap-3"
-                              >
-                                <span className="size-8 shrink-0 overflow-hidden rounded-control bg-surface-muted">
-                                  <LumexImage
-                                    src={cat.image || getCategoryStudioImage(cat.slug)}
-                                    alt={catName}
-                                    width={64}
-                                    height={64}
-                                    className="size-full"
-                                  />
-                                </span>
-                                <span className="line-clamp-2 break-words text-small font-semibold text-ink">
-                                  {catName}
-                                </span>
-                              </Link>
-                              {subs.length > 0 && (
-                                <button
-                                  type="button"
-                                  aria-expanded={isOpen}
-                                  aria-label={catName}
-                                  aria-controls={isOpen ? `mobile-category-${cat.id}` : undefined}
-                                  onClick={() =>
-                                    setMobileOpenCatId(isOpen ? null : cat.id)
-                                  }
-                                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink"
-                                >
-                                  <ChevronDown
-                                    className={cn(
-                                      'size-4 transition-transform',
-                                      isOpen && 'rotate-180',
-                                    )}
-                                  />
-                                </button>
-                              )}
-                            </div>
-                            {isOpen && subs.length > 0 && (
-                              <div id={`mobile-category-${cat.id}`} className="space-y-1 border-t border-border-subtle bg-surface-muted/50 px-3 py-2">
-                                <button type="button" onClick={() => setMobileOpenCatId(null)} className="flex min-h-11 items-center gap-2 px-2 text-small font-semibold text-emerald-800">
-                                  <ChevronLeft className="size-4" aria-hidden="true" />
-                                  {t('common.back')}
-                                </button>
-                                {subs.map((sub) => (
-                                  <Link
-                                    key={sub.id}
-                                    to={`/catalog?category=${sub.slug}`}
-                                    onClick={() => setMobileMenuOpen(false)}
-                                    className="flex min-h-11 items-center justify-between rounded-control px-2 py-2 text-caption font-medium text-ink-muted hover:bg-surface hover:text-ink"
-                                  >
-                                    <span className="min-w-0 break-words">
-                                      {getLocalized(sub.name, lang)}
-                                    </span>
-                                    <ChevronRight className="size-3.5 shrink-0" />
-                                  </Link>
-                                ))}
-                              </div>
+                        <div className="flex items-center gap-3 rounded-card border border-border-subtle bg-surface-muted/60 p-3">
+                          <span className="size-12 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
+                            <LumexImage
+                              src={activeMobileCat.image || getCategoryStudioImage(activeMobileCat.slug)}
+                              alt={getLocalized(activeMobileCat.name, lang)}
+                              width={96}
+                              height={96}
+                              className="size-full"
+                            />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words text-small font-bold text-ink">
+                              {getLocalized(activeMobileCat.name, lang)}
+                            </p>
+                            {activeMobileSubs.length > 0 && (
+                              <p className="text-caption text-ink-muted">
+                                {t('nav.subcategoriesCount', { count: activeMobileSubs.length })}
+                              </p>
                             )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                        </div>
 
-                  {/* Highlighted Track Order card in mobile drawer */}
-                  <Link
-                    to="/track-order"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(
-                      'flex items-center justify-between rounded-card border px-4 py-3 text-small font-semibold shadow-1 transition-colors',
-                      isTrackActive
-                        ? 'border-emerald-700 bg-emerald-700 text-white'
-                        : 'border-emerald-100 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
-                    )}
-                  >
-                    <span className="inline-flex items-center gap-3">
-                      <PackageSearch
-                        className={cn('size-4', isTrackActive ? 'text-white' : 'text-emerald-600')}
-                        aria-hidden="true"
-                      />
-                      <span>{t('nav.trackOrder')}</span>
-                    </span>
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </Link>
+                        <Link
+                          to={`/catalog?category=${activeMobileCat.slug}`}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="flex min-h-11 items-center justify-between rounded-card bg-emerald-700 px-4 py-3 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
+                        >
+                          <span>{t('nav.openCategory')}</span>
+                          <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                        </Link>
 
-                  {cmsHeaderLinks.length > 0 && (
-                    <nav
-                      aria-label={t('nav.secondaryNav')}
-                      className="flex flex-col gap-1"
-                    >
-                      {cmsHeaderLinks.map((item) => (
-                        <CmsNavItem
-                          key={item.id}
-                          label={tr(item.label)}
-                          url={item.url}
-                          onNavigate={() => setMobileMenuOpen(false)}
-                          className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-                        />
-                      ))}
-                    </nav>
-                  )}
+                        {activeMobileSubs.length > 0 && (
+                          <div className="space-y-1">
+                            {activeMobileSubs.map((sub) => {
+                              const subName = getLocalized(sub.name, lang);
+                              return (
+                                <Link
+                                  key={sub.id}
+                                  to={`/catalog?category=${sub.slug}`}
+                                  onClick={() => setMobileMenuOpen(false)}
+                                  className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface px-3 py-2.5 text-small font-medium text-ink transition-colors hover:border-emerald-600/40 hover:bg-surface-muted"
+                                >
+                                  <span className="flex min-w-0 items-center gap-3">
+                                    <span className="size-8 shrink-0 overflow-hidden rounded-small border border-border-subtle bg-surface-muted">
+                                      <LumexImage
+                                        src={sub.image || getCategoryStudioImage(sub.slug)}
+                                        alt={subName}
+                                        width={64}
+                                        height={64}
+                                        className="size-full"
+                                      />
+                                    </span>
+                                    <span className="min-w-0 break-words">{subName}</span>
+                                  </span>
+                                  <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        )}
 
-                  <nav className="flex flex-col gap-1">
-                    <NavLink
-                      to="/wishlist"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex items-center justify-between rounded-control px-4 py-3 text-small font-medium transition-colors',
-                          isActive
-                            ? 'bg-emerald-50 font-semibold text-emerald-800'
-                            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
-                        )
-                      }
-                    >
-                      <span>{t('wishlist.title')}</span>
-                      {wishlistItems.length > 0 && (
-                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-100 px-2 text-caption font-bold text-emerald-800 tabular-nums">
-                          {wishlistItems.length}
-                        </span>
-                      )}
-                    </NavLink>
-                    <NavLink
-                      to="/compare"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex items-center justify-between rounded-control px-4 py-3 text-small font-medium transition-colors',
-                          isActive
-                            ? 'bg-emerald-50 font-semibold text-emerald-800'
-                            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
-                        )
-                      }
-                    >
-                      <span>{t('compare.title')}</span>
-                      {compareIds.length > 0 && (
-                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-muted px-2 text-caption font-semibold text-ink-muted tabular-nums">
-                          {compareIds.length}
-                        </span>
-                      )}
-                    </NavLink>
-                  </nav>
+                        <div className="grid grid-cols-1 gap-2 border-t border-border-subtle pt-3">
+                          <Link
+                            to={`/catalog?category=${activeMobileCat.slug}&inStock=true`}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-bg-page px-3 py-2 text-caption font-semibold text-ink transition-colors hover:bg-surface-muted"
+                          >
+                            <span>{t('catalog.filters.inStockOnly')}</span>
+                            <ArrowRight className="size-3.5 text-emerald-600" aria-hidden="true" />
+                          </Link>
+                          <Link
+                            to={`/catalog?category=${activeMobileCat.slug}&discounted=true`}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-bg-page px-3 py-2 text-caption font-semibold text-ink transition-colors hover:bg-surface-muted"
+                          >
+                            <span>{t('catalog.filterDiscounted')}</span>
+                            <ArrowRight className="size-3.5 text-emerald-600" aria-hidden="true" />
+                          </Link>
+                          <Link
+                            to={`/catalog?category=${activeMobileCat.slug}&sort=new`}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-bg-page px-3 py-2 text-caption font-semibold text-ink transition-colors hover:bg-surface-muted"
+                          >
+                            <span>{t('home.featured.tabNew')}</span>
+                            <ArrowRight className="size-3.5 text-emerald-600" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="mobile-menu-root"
+                        initial={prefersReduced ? false : { opacity: 0, x: -16 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={prefersReduced ? undefined : { opacity: 0, x: -16 }}
+                        transition={{
+                          duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                          ease: LUMEX_EASE,
+                        }}
+                        className="flex min-h-full flex-col gap-5"
+                      >
+                        <form onSubmit={handleSearch} className="flex gap-2">
+                          <Input
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder={t('nav.searchPlaceholder')}
+                            aria-label={t('nav.searchButton')}
+                            className="h-11 min-w-0 rounded-control text-base md:text-base"
+                          />
+                          <Button type="submit" size="icon" variant="secondary" className="size-11 shrink-0" aria-label={t('nav.searchButton')}>
+                            <Search className="size-4" />
+                          </Button>
+                        </form>
 
-                  <div className="flex flex-col gap-3 border-t border-border-subtle pt-4">
-                    {user ? (
-                      <div className="flex flex-col gap-2">
-                        <div className="px-3 py-1">
-                          <p className="line-clamp-2 break-words text-small font-semibold text-ink">
-                            {user.name}
-                          </p>
-                          <p className="truncate text-caption text-ink-muted">
-                            {user.email}
+                        {/* All Products + Categories with drill-down into subcategories */}
+                        <div className="space-y-2">
+                          <Link
+                            to="/catalog"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className="flex min-h-11 items-center justify-between rounded-card bg-emerald-700 px-4 py-3 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
+                          >
+                            <span className="inline-flex items-center gap-3">
+                              <LayoutGrid className="size-4" aria-hidden="true" />
+                              <span>{t('nav.allProducts')}</span>
+                            </span>
+                            <ArrowRight className="size-4" aria-hidden="true" />
+                          </Link>
+
+                          <div className="space-y-1.5 pt-1">
+                            {parentCategories.map((cat) => {
+                              const subs = subcategoriesByParent[cat.id] ?? [];
+                              const catName = getLocalized(cat.name, lang);
+                              return (
+                                <div
+                                  key={cat.id}
+                                  className="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface p-1.5 transition-colors hover:border-border-strong"
+                                >
+                                  <Link
+                                    to={`/catalog?category=${cat.slug}`}
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-small px-1.5"
+                                  >
+                                    <span className="size-8 shrink-0 overflow-hidden rounded-control bg-surface-muted">
+                                      <LumexImage
+                                        src={cat.image || getCategoryStudioImage(cat.slug)}
+                                        alt={catName}
+                                        width={64}
+                                        height={64}
+                                        className="size-full"
+                                      />
+                                    </span>
+                                    <span className="line-clamp-2 break-words text-small font-semibold text-ink">
+                                      {catName}
+                                    </span>
+                                  </Link>
+                                  {subs.length > 0 && (
+                                    <button
+                                      type="button"
+                                      aria-expanded={false}
+                                      aria-label={catName}
+                                      onClick={() => setMobileOpenCatId(cat.id)}
+                                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-control bg-surface-soft text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+                                    >
+                                      <ChevronRight className="size-4" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Highlighted Track Order card in mobile drawer */}
+                        <Link
+                          to="/track-order"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={cn(
+                            'flex min-h-11 items-center justify-between rounded-card border px-4 py-3 text-small font-semibold shadow-1 transition-colors',
+                            isTrackActive
+                              ? 'border-emerald-700 bg-emerald-700 text-white'
+                              : 'border-emerald-100 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
+                          )}
+                        >
+                          <span className="inline-flex items-center gap-3">
+                            <PackageSearch
+                              className={cn('size-4', isTrackActive ? 'text-white' : 'text-emerald-600')}
+                              aria-hidden="true"
+                            />
+                            <span>{t('nav.trackOrder')}</span>
+                          </span>
+                          <ArrowRight className="size-4" aria-hidden="true" />
+                        </Link>
+
+                        {cmsHeaderLinks.length > 0 && (
+                          <nav
+                            aria-label={t('nav.secondaryNav')}
+                            className="flex flex-col gap-1"
+                          >
+                            {cmsHeaderLinks.map((item) => (
+                              <CmsNavItem
+                                key={item.id}
+                                label={tr(item.label)}
+                                url={item.url}
+                                onNavigate={() => setMobileMenuOpen(false)}
+                                className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+                              />
+                            ))}
+                          </nav>
+                        )}
+
+                        <nav className="flex flex-col gap-1">
+                          <NavLink
+                            to="/wishlist"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={({ isActive }) =>
+                              cn(
+                                'flex min-h-11 items-center justify-between rounded-control px-4 py-2.5 text-small font-medium transition-colors',
+                                isActive
+                                  ? 'bg-emerald-50 font-semibold text-emerald-800'
+                                  : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                              )
+                            }
+                          >
+                            <span>{t('wishlist.title')}</span>
+                            {wishlistItems.length > 0 && (
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-100 px-2 text-caption font-bold text-emerald-800 tabular-nums">
+                                {wishlistItems.length}
+                              </span>
+                            )}
+                          </NavLink>
+                          <NavLink
+                            to="/compare"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={({ isActive }) =>
+                              cn(
+                                'flex min-h-11 items-center justify-between rounded-control px-4 py-2.5 text-small font-medium transition-colors',
+                                isActive
+                                  ? 'bg-emerald-50 font-semibold text-emerald-800'
+                                  : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                              )
+                            }
+                          >
+                            <span>{t('compare.title')}</span>
+                            {compareIds.length > 0 && (
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-muted px-2 text-caption font-semibold text-ink-muted tabular-nums">
+                                {compareIds.length}
+                              </span>
+                            )}
+                          </NavLink>
+                        </nav>
+
+                        <div className="flex flex-col gap-3 border-t border-border-subtle pt-4">
+                          {user ? (
+                            <div className="flex flex-col gap-2">
+                              <div className="px-3 py-1">
+                                <p className="line-clamp-2 break-words text-small font-semibold text-ink">
+                                  {user.name}
+                                </p>
+                                <p className="truncate text-caption text-ink-muted">
+                                  {user.email}
+                                </p>
+                              </div>
+                              <Link
+                                to="/account"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                              >
+                                {t('account.sidebar.profile')}
+                              </Link>
+                              <Link
+                                to="/account/orders"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                              >
+                                {t('account.sidebar.orders')}
+                              </Link>
+                              <Link
+                                to="/account/notifications"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                              >
+                                {t('account.sidebar.notifications')}
+                              </Link>
+                              {(role === 'admin' || role === 'manager') && (
+                                <Link
+                                  to="/admin"
+                                  onClick={() => setMobileMenuOpen(false)}
+                                  className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-semibold text-emerald-800 hover:bg-emerald-50"
+                                >
+                                  {t('admin.panelTitle')}
+                                </Link>
+                              )}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-1 min-h-11 justify-start text-status-danger hover:text-status-danger"
+                                onClick={() => void handleSignOut()}
+                                disabled={logoutMutation.isPending}
+                              >
+                                <LogOut className="size-4" />
+                                <span>{t('auth.logout')}</span>
+                              </Button>
+                            </div>
+                          ) : (
+                            <Link
+                              to="/login"
+                              onClick={() => setMobileMenuOpen(false)}
+                              className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
+                            >
+                              {t('nav.login')}
+                            </Link>
+                          )}
+                        </div>
+
+                        <div className="mt-auto space-y-1 border-t border-border-subtle pt-4 text-caption text-ink-muted">
+                          <p className="font-semibold text-ink tabular-nums">{formattedPhone}</p>
+                          <p>
+                            {settings
+                              ? getLocalized(settings.workingHours, lang)
+                              : t('footer.hours')}
                           </p>
                         </div>
-                        <Link
-                          to="/account"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
-                        >
-                          {t('account.sidebar.profile')}
-                        </Link>
-                        <Link
-                          to="/account/orders"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
-                        >
-                          {t('account.sidebar.orders')}
-                        </Link>
-                        <Link
-                          to="/account/notifications"
-                          onClick={() => setMobileMenuOpen(false)}
-                          className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
-                        >
-                          {t('account.sidebar.notifications')}
-                        </Link>
-                        {(role === 'admin' || role === 'manager') && (
-                          <Link
-                            to="/admin"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-semibold text-emerald-800 hover:bg-emerald-50"
-                          >
-                            {t('admin.panelTitle')}
-                          </Link>
-                        )}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="mt-1 min-h-11 justify-start text-status-danger hover:text-status-danger"
-                          onClick={() => void handleSignOut()}
-                          disabled={logoutMutation.isPending}
-                        >
-                          <LogOut className="size-4" />
-                          <span>{t('auth.logout')}</span>
-                        </Button>
-                      </div>
-                    ) : (
-                      <Link
-                        to="/login"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-medium text-ink hover:bg-surface-muted"
-                      >
-                        {t('nav.login')}
-                      </Link>
+                      </motion.div>
                     )}
-                  </div>
-
-                  <div className="mt-auto space-y-1 border-t border-border-subtle pt-4 text-caption text-ink-muted">
-                    <p className="font-semibold text-ink tabular-nums">{formattedPhone}</p>
-                    <p>
-                      {settings
-                        ? getLocalized(settings.workingHours, lang)
-                        : t('footer.hours')}
-                    </p>
-                  </div>
+                  </AnimatePresence>
                 </div>
               </SheetContent>
             </Sheet>
@@ -1254,8 +1411,19 @@ export function Header() {
         )}
 
         {/* Desktop Catalog Mega-Menu */}
-        {megaOpen && (
-          <div id="header-catalog-panel" className="absolute top-full right-0 left-0 z-50 hidden animate-in pt-2 duration-150 fade-in-0 slide-in-from-top-1 md:block">
+        <AnimatePresence>
+          {megaOpen && (
+            <motion.div
+              id="header-catalog-panel"
+              initial={prefersReduced ? false : { opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReduced ? undefined : { opacity: 0, y: -8 }}
+              transition={{
+                duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                ease: LUMEX_EASE,
+              }}
+              className="absolute top-full right-0 left-0 z-50 hidden pt-2 md:block"
+            >
             <div className="lumex-container">
               <div className="flex max-h-[calc(100dvh-160px)] flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-3">
                 {/* Mega-Menu Top Action Strip with "All Products" */}
@@ -1511,12 +1679,39 @@ export function Header() {
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Full-width mobile search sheet with live autocomplete */}
-        {mobileSearchOpen && (
-          <div id="mobile-search-panel" className="absolute top-full right-0 left-0 z-50 max-h-[calc(100dvh-64px)] animate-in overflow-y-auto overscroll-contain border-t border-b border-border-subtle bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-3 duration-150 fade-in-0 slide-in-from-top-2 md:hidden">
+        {/* Full-width mobile search sheet with scrim backdrop & live autocomplete */}
+        <AnimatePresence>
+          {mobileSearchOpen && (
+            <>
+              <motion.div
+                key="mobile-search-backdrop"
+                aria-hidden="true"
+                initial={prefersReduced ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={prefersReduced ? undefined : { opacity: 0 }}
+                transition={{
+                  duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                  ease: LUMEX_EASE,
+                }}
+                onClick={() => setMobileSearchOpen(false)}
+                className="absolute inset-x-0 top-full z-40 h-dvh bg-obsidian-900/35 md:hidden"
+              />
+              <motion.div
+                key="mobile-search-panel"
+                id="mobile-search-panel"
+                initial={prefersReduced ? false : { opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReduced ? undefined : { opacity: 0, y: -10 }}
+                transition={{
+                  duration: prefersReduced ? 0 : MOTION_DURATION.micro,
+                  ease: LUMEX_EASE,
+                }}
+                className="absolute top-full right-0 left-0 z-50 max-h-[calc(100dvh-60px)] overflow-y-auto overscroll-contain border-t border-b border-border-subtle bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-3 md:hidden"
+              >
             <form onSubmit={handleSearch} className="relative flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <Search
@@ -1569,7 +1764,7 @@ export function Header() {
                           setMobileSearchOpen(false);
                           navigate(`/catalog?q=${encodeURIComponent(q)}`);
                         }}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface-muted px-4 py-2 text-caption font-medium text-ink"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:bg-emerald-50"
                       >
                         <Clock className="size-3.5 text-ink-muted" />
                         <span>{q}</span>
@@ -1584,7 +1779,7 @@ export function Header() {
                         key={cat.id}
                         to={`/catalog?category=${cat.slug}`}
                         onClick={() => setMobileSearchOpen(false)}
-                        className="inline-flex min-h-11 items-center rounded-full border border-border-subtle bg-surface-muted px-4 py-2 text-caption font-medium text-ink"
+                        className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:bg-emerald-50"
                       >
                         {getLocalized(cat.name, lang)}
                       </Link>
@@ -1634,12 +1829,28 @@ export function Header() {
                     </Link>
                   ))}
                   {suggestions.categories.map((cat, idx) => (
-                    <Link key={cat.id} id={`mobile-search-option-${suggestions.products.length + idx}`} role="option" aria-selected={activeSuggestionIdx === suggestions.products.length + idx} to={`/catalog?category=${cat.slug}`} className="flex min-h-11 items-center rounded-control px-3 py-2 text-small text-ink hover:bg-surface-muted aria-selected:bg-emerald-50">
+                    <Link
+                      key={cat.id}
+                      id={`mobile-search-option-${suggestions.products.length + idx}`}
+                      role="option"
+                      aria-selected={activeSuggestionIdx === suggestions.products.length + idx}
+                      to={`/catalog?category=${cat.slug}`}
+                      onClick={() => setMobileSearchOpen(false)}
+                      className="flex min-h-11 items-center rounded-control px-3 py-2 text-small text-ink hover:bg-surface-muted aria-selected:bg-emerald-50"
+                    >
                       {getLocalized(cat.name, lang)}
                     </Link>
                   ))}
                   {suggestions.brands.map((brand, idx) => (
-                    <Link key={brand.id} id={`mobile-search-option-${suggestions.products.length + suggestions.categories.length + idx}`} role="option" aria-selected={activeSuggestionIdx === suggestions.products.length + suggestions.categories.length + idx} to={`/catalog?brand=${brand.slug}`} className="flex min-h-11 items-center rounded-control px-3 py-2 text-small text-ink hover:bg-surface-muted aria-selected:bg-emerald-50">
+                    <Link
+                      key={brand.id}
+                      id={`mobile-search-option-${suggestions.products.length + suggestions.categories.length + idx}`}
+                      role="option"
+                      aria-selected={activeSuggestionIdx === suggestions.products.length + suggestions.categories.length + idx}
+                      to={`/catalog?brand=${brand.slug}`}
+                      onClick={() => setMobileSearchOpen(false)}
+                      className="flex min-h-11 items-center rounded-control px-3 py-2 text-small text-ink hover:bg-surface-muted aria-selected:bg-emerald-50"
+                    >
                       {brand.name}
                     </Link>
                   ))}
@@ -1663,8 +1874,10 @@ export function Header() {
                 )}
               </div>
             )}
-          </div>
-        )}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
       </div>
     </header>
   );

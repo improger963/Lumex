@@ -42,8 +42,8 @@ export function ReturnsPage() {
     { accessorKey: 'reason', header: t('retail.returnReason') },
     { accessorKey: 'createdAt', header: t('retail.date'), cell: ({ row }) => formatDateTime(row.original.createdAt, lang) },
     { id: 'actions', header: '', cell: ({ row }) => (
-      <Button variant="secondary" size="sm" asChild>
-        <Link to={`/admin/returns/${row.original.id}`}>{t('admin.common.view')}</Link>
+      <Button variant="secondary" size="sm" nativeButton={false} render={<Link to={`/admin/returns/${row.original.id}`} />}>
+        {t('admin.common.view')}
       </Button>
     )},
   ];
@@ -53,10 +53,10 @@ export function ReturnsPage() {
   return (
     <AdminPage title={t('retail.returns')} subtitle={t('retail.returnsHint')}>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button variant="secondary" asChild size="sm">
-          <Link to="/admin/orders"><ArrowLeft className="size-4 mr-1" />{t('retail.backToOrders')}</Link>
+        <Button variant="secondary" nativeButton={false} render={<Link to="/admin/orders" />} size="sm">
+          <ArrowLeft className="size-4 mr-1" />{t('retail.backToOrders')}
         </Button>
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex flex-wrap gap-1">
           <Button variant={!filter ? 'default' : 'ghost'} size="sm" onClick={() => setFilter(undefined)}>{t('retail.allStatuses')}</Button>
           {STATUS_KEYS.map((s) => (
             <Button key={s} variant={filter === s ? 'default' : 'ghost'} size="sm" onClick={() => setFilter(s)}>
@@ -68,8 +68,8 @@ export function ReturnsPage() {
       {orderFilter && (
         <div className="mb-3 flex items-center gap-2 text-small">
           <span className="text-ink-muted">{t('retail.orderId')}: {orderFilter}</span>
-          <Button variant="ghost" size="sm" asChild className="h-7 px-2 text-micro">
-            <Link to="/admin/returns">{t('retail.allStatuses')}</Link>
+          <Button variant="ghost" size="sm" nativeButton={false} render={<Link to="/admin/returns" />} className="h-7 px-2 text-micro">
+            {t('retail.allStatuses')}
           </Button>
         </div>
       )}

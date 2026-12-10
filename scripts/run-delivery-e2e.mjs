@@ -267,6 +267,27 @@ async function adminBulkDelivery(admin, sku, { availability, leadMin, leadMax })
     state: 'hidden',
     timeout: 30000,
   });
+  const opDialog = admin.locator('[data-slot="dialog-content"]').last();
+  await opDialog.waitFor({ state: 'visible', timeout: 20000 });
+  const opFooterButtons = opDialog.locator('[data-slot="dialog-footer"] button');
+  await opFooterButtons.nth(1).waitFor({ state: 'visible', timeout: 20000 });
+  await admin.waitForFunction(
+    () => {
+      const btns = document.querySelectorAll('[data-slot="dialog-content"] [data-slot="dialog-footer"] button');
+      const confirmBtn = btns[btns.length - 1];
+      return Boolean(confirmBtn && !confirmBtn.hasAttribute('disabled'));
+    },
+    undefined,
+    { timeout: 20000 },
+  );
+  await opFooterButtons.last().click();
+  await admin.waitForFunction(
+    () => document.querySelectorAll('[data-slot="dialog-content"] [data-slot="dialog-footer"] button').length === 1,
+    undefined,
+    { timeout: 20000 },
+  );
+  await opFooterButtons.first().click();
+  await opDialog.waitFor({ state: 'detached', timeout: 20000 });
 }
 
 async function run() {

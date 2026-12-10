@@ -215,7 +215,7 @@ export function DashboardPage() {
               <p className="text-small font-bold text-ink">
                 {t('admin.perfection.onboardingTitle')}
               </p>
-              <p className="text-caption text-ink-muted">
+              <p className="text-caption text-ink-secondary">
                 {t('admin.perfection.onboardingDesc')}
               </p>
             </div>
@@ -256,7 +256,7 @@ export function DashboardPage() {
                   threshold: defaultThreshold,
                 })}
               </p>
-              <p className="text-caption text-ink-muted">
+              <p className="text-caption text-ink-secondary">
                 {t('admin.dashboard.lowStockDescDynamic', {
                   count: stats.products.lowStock,
                   threshold: defaultThreshold,

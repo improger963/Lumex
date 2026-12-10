@@ -553,7 +553,9 @@ async function run() {
     if (curStock > 0) {
       await page.fill('#adjust-delta', String(-curStock));
       await page.selectOption('#adjust-reason', 'correction');
+      await page.fill('#adjust-note', 'E2E stock zero check');
       await page.locator('[role="dialog"] button[type="submit"]').click();
+      await page.locator('[role="dialog"] [data-slot="dialog-footer"] button').last().click();
       await page.locator('[role="dialog"]').waitFor({ state: 'detached' });
     }
 
@@ -572,7 +574,9 @@ async function run() {
     await invRowRestock.locator('button:has(svg.lucide-arrow-down-up)').click();
     await page.fill('#adjust-delta', '5');
     await page.selectOption('#adjust-reason', 'restock');
+    await page.fill('#adjust-note', 'E2E restock check');
     await page.locator('[role="dialog"] button[type="submit"]').click();
+    await page.locator('[role="dialog"] [data-slot="dialog-footer"] button').last().click();
     await page.locator('[role="dialog"]').waitFor({ state: 'detached' });
 
     // Storefront Bell Notification updates & clears on Mark All Read

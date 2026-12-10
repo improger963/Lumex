@@ -49,7 +49,7 @@ export function AnnouncementBar() {
     <div
       role="region"
       aria-label={text}
-      className={cn('no-print border-b', tone)}
+      className={cn('lumex-announcement-bar no-print border-b', tone)}
     >
       <div className="lumex-container flex min-h-10 items-center justify-center gap-3 py-1.5">
         <p className="min-w-0 text-center text-caption font-medium leading-snug">

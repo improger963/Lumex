@@ -341,9 +341,22 @@ async function promotionsRow(page, campaign) {
 }
 
 async function clickRowAction(row, icon) {
-  const button = row.locator(`button:has(svg.lucide-${icon})`).first();
+  const inlineButton = row.locator(`button:has(svg.lucide-${icon})`).first();
+  if ((await inlineButton.count()) > 0 && (await inlineButton.isVisible().catch(() => false))) {
+    await inlineButton.scrollIntoViewIfNeeded();
+    await inlineButton.click();
+    return;
+  }
+
+  const page = row.page();
+  const trigger = row.locator('button:has(svg.lucide-ellipsis, svg.lucide-more-horizontal)').first();
   try {
-    await button.waitFor({ state: 'visible', timeout: 5_000 });
+    await trigger.waitFor({ state: 'visible', timeout: 5_000 });
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click();
+    const menuItem = page.locator(`[role="menuitem"]:has(svg.lucide-${icon})`).first();
+    await menuItem.waitFor({ state: 'visible', timeout: 5_000 });
+    await menuItem.click();
   } catch {
     const icons = await row
       .locator('button svg')
@@ -357,14 +370,12 @@ async function clickRowAction(row, icon) {
       );
     throw new ScenarioError(
       `row action '${icon}' is not offered`,
-      `a visible ${icon} button`,
+      `a visible ${icon} button or menuitem`,
       `icons=[${icons.filter(Boolean).join(',')}] text=${(await row.innerText())
         .replace(/\s+/g, ' ')
         .slice(0, 140)}`,
     );
   }
-  await button.scrollIntoViewIfNeeded();
-  await button.click();
 }
 
 /**
@@ -588,12 +599,23 @@ async function setupProduct() {
     let guard = 0;
     while (guard < 6) {
       guard += 1;
-      // Only some lifecycle states expose a delete action; skip the rest.
-      const deletable = admin
-        .locator('tbody tr')
-        .filter({ has: admin.locator('button:has(svg.lucide-trash-2)') });
-      if ((await deletable.count()) === 0) break;
-      await deletable.first().locator('button:has(svg.lucide-trash-2)').first().click();
+      const rows = admin.locator('tbody tr');
+      if ((await rows.count()) === 0) break;
+      const firstRow = rows.first();
+      const hasInlineTrash = (await firstRow.locator('button:has(svg.lucide-trash-2)').count()) > 0;
+      if (hasInlineTrash) {
+        await firstRow.locator('button:has(svg.lucide-trash-2)').first().click();
+      } else {
+        const trigger = firstRow.locator('button:has(svg.lucide-ellipsis, svg.lucide-more-horizontal)').first();
+        if ((await trigger.count()) === 0) break;
+        await trigger.click();
+        const delItem = admin.locator('[role="menuitem"]:has(svg.lucide-trash-2)').first();
+        if ((await delItem.count()) === 0) {
+          await admin.keyboard.press('Escape');
+          break;
+        }
+        await delItem.click();
+      }
       await admin.waitForSelector('[data-slot="dialog-content"] [data-slot="dialog-footer"] button', { timeout: 10_000 });
       await admin.locator('[data-slot="dialog-content"] [data-slot="dialog-footer"] button').last().click();
       await admin.waitForTimeout(1200);

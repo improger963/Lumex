@@ -121,7 +121,7 @@ async function run() {
     await page.waitForTimeout(2000);
 
     const cartText = await page.locator('main').innerText();
-    const cartLines = await page.locator('main img').count();
+    const cartLines = await page.locator('main img, main [role="img"]').count();
     const checkoutCta = page.locator('main button:has(svg.lucide-arrow-right):visible').first();
     const cartCheckoutEnabled = (await checkoutCta.count()) > 0 && (await checkoutCta.isEnabled());
     record(

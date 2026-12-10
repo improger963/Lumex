@@ -441,9 +441,15 @@ export function InventoryPage() {
       ) : <InventoryPlanning incomingOnly={tab === 'incoming'} />}
 
       <Dialog
-        open={Boolean(adjustTarget)}
+        open={Boolean(adjustTarget) && !discardAdjustment}
         onOpenChange={(open) => {
-          if (!open) closeAdjustment();
+          if (!open) {
+            if (reviewAdjustment) {
+              if (!operation.busy) setReviewAdjustment(null);
+              return;
+            }
+            closeAdjustment();
+          }
         }}
       >
         <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!operation.busy}>
@@ -451,103 +457,149 @@ export function InventoryPage() {
             <DialogTitle>{t('adminExtra.inventoryAdjust')}</DialogTitle>
           </DialogHeader>
           {adjustTarget && (
-            <form
-              noValidate
-              onSubmit={adjustForm.handleSubmit(handleAdjustSubmit)}
-              className="space-y-4"
-            >
-              <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3 text-small">
-                <p className="font-medium text-ink">
-                  {getLocalized(adjustTarget.name, lang)}
-                </p>
-                <p className="font-mono text-caption text-ink-muted">
-                  {adjustTarget.sku} · {t('admin.products.columns.stock')}:{' '}
-                  {adjustTarget.stock}
-                </p>
-              </div>
-
-              {adjustTarget.variants?.some((variant) => typeof variant.stock === 'number') && <FieldWrapper htmlFor="adjust-variant" label={t('retail.variant')} required
-                error={adjustForm.formState.errors.variantId?.message ? t(adjustForm.formState.errors.variantId.message) : undefined}>
-                <select id="adjust-variant" className={retailSelectClass} {...adjustForm.register('variantId')} disabled={operation.busy}>
-                  <option value="">{t('retail.select')}</option>{adjustTarget.variants.filter((variant) => typeof variant.stock === 'number').map((variant) => <option key={variant.id} value={variant.id}>{getLocalized(variant.label, lang)} · {variant.stock}</option>)}
-                </select>
-              </FieldWrapper>}
-              <FieldWrapper
-                htmlFor="adjust-delta"
-                label={t('adminExtra.stockDeltaLabel')}
-                error={
-                  adjustForm.formState.errors.delta?.message
-                    ? t(adjustForm.formState.errors.delta.message)
-                    : undefined
-                }
-                required
+            <>
+              <form
+                noValidate
+                onSubmit={adjustForm.handleSubmit(handleAdjustSubmit)}
+                className={reviewAdjustment ? 'hidden' : 'space-y-4'}
               >
-                <Input
-                  id="adjust-delta"
-                  type="number"
-                  step="1"
-                  {...adjustForm.register('delta', { valueAsNumber: true })}
-                  className="font-sans tabular-nums"
-                />
-              </FieldWrapper>
+                <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3 text-small">
+                  <p className="font-medium text-ink">
+                    {getLocalized(adjustTarget.name, lang)}
+                  </p>
+                  <p className="font-mono text-caption text-ink-muted">
+                    {adjustTarget.sku} · {t('admin.products.columns.stock')}:{' '}
+                    {adjustTarget.stock}
+                  </p>
+                </div>
 
-              <FieldWrapper
-                htmlFor="adjust-reason"
-                label={t('adminExtra.stockReasonLabel')}
-                required
-              >
-                <select
-                  id="adjust-reason"
-                  {...adjustForm.register('reason')}
-                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                {adjustTarget.variants?.some((variant) => typeof variant.stock === 'number') && (
+                  <FieldWrapper
+                    htmlFor="adjust-variant"
+                    label={t('retail.variant')}
+                    required
+                    error={adjustForm.formState.errors.variantId?.message ? t(adjustForm.formState.errors.variantId.message) : undefined}
+                  >
+                    <select id="adjust-variant" className={retailSelectClass} {...adjustForm.register('variantId')} disabled={operation.busy}>
+                      <option value="">{t('retail.select')}</option>
+                      {adjustTarget.variants.filter((variant) => typeof variant.stock === 'number').map((variant) => (
+                        <option key={variant.id} value={variant.id}>{getLocalized(variant.label, lang)} · {variant.stock}</option>
+                      ))}
+                    </select>
+                  </FieldWrapper>
+                )}
+                <FieldWrapper
+                  htmlFor="adjust-delta"
+                  label={t('adminExtra.stockDeltaLabel')}
+                  error={
+                    adjustForm.formState.errors.delta?.message
+                      ? t(adjustForm.formState.errors.delta.message)
+                      : undefined
+                  }
+                  required
                 >
-                  <option value="restock">
-                    {t('adminExtra.inventoryReasonRestock')}
-                  </option>
-                  <option value="deduction">{t('retail.deduction')}</option>
-                  <option value="damage">
-                    {t('adminExtra.inventoryReasonDamage')}
-                  </option>
-                  <option value="correction">
-                    {t('adminExtra.inventoryReasonCorrection')}
-                  </option>
-                </select>
-              </FieldWrapper>
+                  <Input
+                    id="adjust-delta"
+                    type="number"
+                    step="1"
+                    {...adjustForm.register('delta', { valueAsNumber: true })}
+                    className="font-sans tabular-nums"
+                  />
+                </FieldWrapper>
 
-              <FieldWrapper
-                htmlFor="adjust-note"
-                label={t('adminExtra.stockNoteLabel')}
-                required
-                error={adjustForm.formState.errors.note?.message ? t(adjustForm.formState.errors.note.message) : undefined}
-              >
-                <Input id="adjust-note" {...adjustForm.register('note')} />
-              </FieldWrapper>
-
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={closeAdjustment}
-                  disabled={operation.busy}
+                <FieldWrapper
+                  htmlFor="adjust-reason"
+                  label={t('adminExtra.stockReasonLabel')}
+                  required
                 >
-                  {t('admin.common.cancel')}
-                </Button>
-                <Button type="submit" loading={operation.busy} disabled={operation.busy}>
-                  <span>{t('admin.common.save')}</span>
-                </Button>
-              </DialogFooter>
-            </form>
+                  <select
+                    id="adjust-reason"
+                    {...adjustForm.register('reason')}
+                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  >
+                    <option value="restock">
+                      {t('adminExtra.inventoryReasonRestock')}
+                    </option>
+                    <option value="deduction">{t('retail.deduction')}</option>
+                    <option value="damage">
+                      {t('adminExtra.inventoryReasonDamage')}
+                    </option>
+                    <option value="correction">
+                      {t('adminExtra.inventoryReasonCorrection')}
+                    </option>
+                  </select>
+                </FieldWrapper>
+
+                <FieldWrapper
+                  htmlFor="adjust-note"
+                  label={t('adminExtra.stockNoteLabel')}
+                  required
+                  error={adjustForm.formState.errors.note?.message ? t(adjustForm.formState.errors.note.message) : undefined}
+                >
+                  <Input id="adjust-note" {...adjustForm.register('note')} />
+                </FieldWrapper>
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={closeAdjustment}
+                    disabled={operation.busy}
+                  >
+                    {t('admin.common.cancel')}
+                  </Button>
+                  <Button type="submit" loading={operation.busy} disabled={operation.busy}>
+                    <span>{t('admin.common.save')}</span>
+                  </Button>
+                </DialogFooter>
+              </form>
+
+              {reviewAdjustment && (
+                <div className="space-y-4">
+                  <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted/60 p-3 text-small">
+                    <p className="font-medium text-ink">
+                      {getLocalized(adjustTarget.name, lang)}
+                      {reviewAdjustment.variantId ? ` · ${reviewAdjustment.variantId}` : ''}
+                    </p>
+                    <p className="font-sans tabular-nums text-ink">
+                      {adjustTarget.variants?.find((variant) => variant.id === reviewAdjustment.variantId)?.stock ?? adjustTarget.stock} →{' '}
+                      {(adjustTarget.variants?.find((variant) => variant.id === reviewAdjustment.variantId)?.stock ?? adjustTarget.stock) + reviewAdjustment.delta}
+                    </p>
+                    <p className="text-caption text-ink-muted">
+                      {t(getReasonLabelKey(reviewAdjustment.reason))}: {reviewAdjustment.note}
+                    </p>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setReviewAdjustment(null)}
+                      disabled={operation.busy}
+                    >
+                      {t('admin.common.cancel')}
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => void commitAdjustment()}
+                      loading={operation.busy}
+                      disabled={operation.busy}
+                    >
+                      <span>{t('admin.common.confirm')}</span>
+                    </Button>
+                  </DialogFooter>
+                </div>
+              )}
+            </>
           )}
         </DialogContent>
       </Dialog>
-      <ConfirmDialog open={Boolean(reviewAdjustment)} onOpenChange={(open) => { if (!open) setReviewAdjustment(null); }} loading={operation.busy}
-        title={t('adminExtra.inventoryAdjust')} description={reviewAdjustment && adjustTarget ? <div className="space-y-2">
-          <p>{getLocalized(adjustTarget.name, lang)} · {reviewAdjustment.variantId}</p>
-          <p>{adjustTarget.variants?.find((variant) => variant.id === reviewAdjustment.variantId)?.stock ?? adjustTarget.stock} → {(adjustTarget.variants?.find((variant) => variant.id === reviewAdjustment.variantId)?.stock ?? adjustTarget.stock) + reviewAdjustment.delta}</p>
-          <p>{t(getReasonLabelKey(reviewAdjustment.reason))}: {reviewAdjustment.note}</p>
-        </div> : undefined} onConfirm={() => void commitAdjustment()} />
-      <ConfirmDialog open={discardAdjustment} onOpenChange={setDiscardAdjustment} title={t('retail.unsaved')} description={t('retail.unsavedHint')}
-        onConfirm={() => { setDiscardAdjustment(false); setAdjustTarget(null); adjustForm.reset(); }} />
+      <ConfirmDialog
+        open={discardAdjustment}
+        onOpenChange={setDiscardAdjustment}
+        title={t('retail.unsaved')}
+        description={t('retail.unsavedHint')}
+        onConfirm={() => { setDiscardAdjustment(false); setReviewAdjustment(null); setAdjustTarget(null); adjustForm.reset(); }}
+      />
       </div>
     </AdminPage>
   );

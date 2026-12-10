@@ -218,7 +218,7 @@ async function run() {
       await page.goto(`${BASE_URL}/cart`, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(1200);
       const lines = await page.locator('main').innerText();
-      const lineCount = await page.locator('main img').count();
+      const lineCount = await page.locator('main img, main [role="img"]').count();
       const cartOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

@@ -14,7 +14,7 @@ const sizeMap = {
     text: 'text-h4',
     badge: 'size-7',
     spark: 'size-3',
-    gap: 'gap-2',
+    gap: 'gap-1.5',
   },
   md: {
     text: 'text-h3',

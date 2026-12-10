@@ -899,8 +899,8 @@ function ReturnsSection({ order, lang }: { order: Order; lang: Locale }) {
     <div className="space-y-3 border-t border-border-subtle pt-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-caption font-semibold text-ink-muted">{t('retail.linkedReturns')}</p>
-        <Button variant="ghost" size="sm" asChild className="h-7 px-2 text-micro">
-          <Link to={`/admin/returns?orderId=${order.id}`}>{t('retail.viewReturns')}</Link>
+        <Button variant="ghost" size="sm" nativeButton={false} render={<Link to={`/admin/returns?orderId=${order.id}`} />} className="h-7 px-2 text-micro">
+          {t('retail.viewReturns')}
         </Button>
       </div>
 

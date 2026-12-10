@@ -88,6 +88,30 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
         onTouchCancel={() => { touchStartRef.current = null; }}
       >
         <div className="relative aspect-square w-full overflow-hidden bg-surface-warm max-lg:max-h-[60dvh]">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentSrc || currentIndex}
+              initial={prefersReduced ? false : { opacity: 0, scale: 1.02 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={prefersReduced ? undefined : { opacity: 0 }}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : { duration: MOTION_DURATION.image, ease: LUMEX_EASE }
+              }
+              className="h-full w-full"
+            >
+              <LumexImage
+                src={currentSrc}
+                alt={`${productName} (${currentIndex + 1})`}
+                fit="contain"
+                sizes="(max-width: 1024px) 92vw, 580px"
+                priority
+                className="h-full w-full bg-surface-warm"
+                imgClassName="p-3 sm:p-5 transition-transform duration-(--motion-image) ease-out group-hover/gallery:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/gallery:scale-100"
+              />
+            </motion.div>
+          </AnimatePresence>
           <button
             type="button"
             onClick={(event) => {
@@ -96,33 +120,8 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
               setLightboxOpen(true);
             }}
             aria-label={t('product.openGallery', { name: productName })}
-            className="block h-full w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={currentSrc || currentIndex}
-                initial={prefersReduced ? false : { opacity: 0, scale: 1.02 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={prefersReduced ? undefined : { opacity: 0 }}
-                transition={
-                  prefersReduced
-                    ? { duration: 0 }
-                    : { duration: MOTION_DURATION.image, ease: LUMEX_EASE }
-                }
-                className="h-full w-full"
-              >
-                <LumexImage
-                  src={currentSrc}
-                  alt={`${productName} (${currentIndex + 1})`}
-                  fit="contain"
-                  sizes="(max-width: 1024px) 92vw, 580px"
-                  priority
-                  className="h-full w-full bg-surface-warm"
-                  imgClassName="p-3 sm:p-5 transition-transform duration-(--motion-image) ease-out group-hover/gallery:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/gallery:scale-100"
-                />
-              </motion.div>
-            </AnimatePresence>
-          </button>
+            className="absolute inset-0 z-[5] cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+          />
 
           <button
             type="button"

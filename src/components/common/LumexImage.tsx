@@ -51,7 +51,7 @@ export function LumexImage({
   const showFallback = errored || !resolvedSrc;
 
   return (
-    <div className={cn('relative overflow-hidden bg-surface-muted', className)}>
+    <div className={cn('@container relative overflow-hidden bg-surface-muted', className)}>
       {!loaded && !showFallback && (
         <div
           aria-hidden="true"
@@ -63,10 +63,13 @@ export function LumexImage({
         <div
           role="img"
           aria-label={alt}
-          className="lumex-fallback-surface relative flex h-full w-full flex-col items-center justify-center gap-3 overflow-hidden p-5 text-center"
+          className="lumex-fallback-surface relative flex h-full w-full flex-col items-center justify-center gap-1 overflow-hidden p-1.5 text-center @[112px]:gap-3 @[112px]:p-5"
         >
-          <FallbackIcon aria-hidden="true" className="size-9 shrink-0 text-ink-muted" strokeWidth={1.25} />
-          <span className="line-clamp-2 max-w-[20ch] text-caption text-ink-muted">
+          <FallbackIcon aria-hidden="true" className="size-5 shrink-0 text-ink-muted @[112px]:size-9" strokeWidth={1.25} />
+          <span
+            aria-hidden="true"
+            className="hidden line-clamp-2 max-w-[20ch] text-caption text-ink-muted @[112px]:block"
+          >
             {t('common.imageMissing')}
           </span>
         </div>

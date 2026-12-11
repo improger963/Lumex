@@ -200,3 +200,44 @@ final repository cleanup on 2026-12-06.
   aggregation, the rail plans and the claim taxonomy (356 total).
 - `LUMEX_MERCHANDISING.md` documents the engine, the claim rules and the
   dependencies that block a richer rule set.
+
+## 2026-12-11 — V10 brand identity: one identity across every surface
+
+- `scripts/generate-brand-assets.mjs` (`npm run assets:brand`) now owns
+  `public/favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`
+  and a new 1200 × 630 `og-image.png`. It reads the palette from
+  `src/index.css` and the wordmark/slogan from `src/lib/i18n.ts`, so the
+  identity tile, the PWA icon and the share card cannot drift from the design
+  system or the approved copy.
+- Corrected off-palette browser surfaces: `favicon.svg` used `#6BAF6B` on
+  `#1F1F1D` and `site.webmanifest` used `#6BAF6B` / `#FAFAF8`; none were
+  registered tokens. They now resolve to `brand-800` / `champagne-300` and
+  `brand-900` / `bg-page`, matching the in-app `Logo` badge and the
+  pre-hydration `index.html` paint.
+- `site.webmanifest` also gains `lang`/`dir`, an `apple-touch-icon` entry and
+  the approved multidisciplinary description (previously a tool-only store
+  description, contradicting the brand positioning).
+- The `Logo` fallback mark now uses `champagne-300` for the star on both
+  variants (previously `champagne-100` on light surfaces), so the header badge,
+  the footer variant and the generated app icon carry the identical mark.
+- `index.html` now declares `og:image` / `twitter:image` as the brand card with
+  width, height and alt metadata, plus `og:locale` `hy_AM` (alternate `ru_RU`)
+  and a dedicated `apple-touch-icon`. Per-page art direction in `src/lib/seo.ts`
+  is unchanged.
+- Three guard rules keep static identity files honest:
+  `brand-surface-color` (no non-token hex in `favicon.svg`, `site.webmanifest`,
+  `index.html`), `brand-surface-token` (manifest and document colors must equal
+  `brand-900` / `bg-page`) and `brand-surface-asset` (the head may only reference
+  files that exist in `public/`).
+- `/dev/styleguide` gains a brand identity section built from the real `Logo`,
+  `LumexImage` and i18n strings: identity tile at both manifest sizes, wordmark
+  at `lg`/`md`/`sm` on light plus the `light` variant on graphite, and the brand
+  voice copy. Five new `styleguide.brand*` keys in hy and ru.
+- `LUMEX_BRAND_GUIDELINES.md` becomes the strategic brand reference (identity,
+  positioning, logo governance, color discipline, typography, geometry, motion,
+  voice, message hierarchy, storefront/admin standards, accessibility, external
+  formats, governance and approval boundaries). `DESIGN_SYSTEM.md` remains the
+  technical reference and now documents the brand surfaces and the correction
+  record.
+- Verified: `tsc --noEmit` clean, `check:guards` PASS (26 rules), full Vitest
+  suite unchanged, production build succeeds.

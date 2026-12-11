@@ -12,6 +12,8 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
+import { LumexImage } from '../../components/common/LumexImage';
+import { Logo } from '../../components/layout/Logo';
 import { Pagination } from '../../components/common/Pagination';
 import { PriceBlock } from '../../components/common/PriceBlock';
 import { QuantityStepper } from '../../components/common/QuantityStepper';
@@ -111,6 +113,59 @@ export function StyleguidePage() {
           </div>
           <LanguageSwitch />
         </div>
+
+        <section className="space-y-5" aria-labelledby="sg-brand">
+          <div className="space-y-2">
+            <h2 id="sg-brand" className="font-heading text-section">
+              {t('styleguide.brandTitle')}
+            </h2>
+            <p className="max-w-2xl text-small text-ink-muted">{t('styleguide.brandNote')}</p>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="rounded-card border border-border-subtle bg-surface p-6">
+              <p className="text-caption font-semibold text-ink-muted">
+                {t('styleguide.brandTile')}
+              </p>
+              <div className="mt-4 flex items-end gap-4">
+                <LumexImage
+                  src="/icon-512.png"
+                  alt=""
+                  fit="contain"
+                  priority
+                  className="size-14"
+                  imgClassName="p-0 sm:p-0"
+                />
+                <LumexImage
+                  src="/icon-192.png"
+                  alt=""
+                  fit="contain"
+                  className="size-9"
+                  imgClassName="p-0 sm:p-0"
+                />
+              </div>
+            </div>
+            <div className="rounded-card border border-border-subtle bg-surface p-6">
+              <p className="text-caption font-semibold text-ink-muted">
+                {t('styleguide.brandWordmark')}
+              </p>
+              <div className="mt-4 flex flex-col items-start gap-4">
+                <Logo size="lg" />
+                <Logo size="md" />
+                <Logo size="sm" />
+              </div>
+              <div className="mt-4 rounded-control bg-surface-dark p-4">
+                <Logo size="lg" variant="light" />
+              </div>
+            </div>
+            <div className="rounded-card border border-border-subtle bg-surface p-6">
+              <p className="text-caption font-semibold text-ink-muted">
+                {t('styleguide.brandVoice')}
+              </p>
+              <p className="mt-4 font-heading text-h4 font-bold text-ink">{t('brand.tagline')}</p>
+              <p className="mt-2 text-small text-ink-secondary">{t('brand.about')}</p>
+            </div>
+          </div>
+        </section>
 
         <section className="space-y-5" aria-labelledby="sg-palette">
           <h2 id="sg-palette" className="font-heading text-section">{t('styleguide.paletteTitle')}</h2>

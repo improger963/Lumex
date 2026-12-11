@@ -11,6 +11,7 @@ import * as esbuild from 'esbuild';
  */
 
 const SRC_ROOT = path.resolve(import.meta.dirname, '..', 'src');
+const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const JSON_MODE = process.argv.includes('--json');
 
 /** Files permitted to contain literal hex/rgb (token definitions + chart theme + documented SVG assets). */
@@ -61,6 +62,9 @@ const ALLOWED_SHADOW = new Set([
   'shadow-hover',
   'shadow-float',
 ]);
+
+/** Rules contributed outside `RULES`: 3 i18n parity checks + 3 brand-surface checks. */
+const EXTRA_CHECKS = 6;
 
 const RULES = [
   {
@@ -443,8 +447,88 @@ function checkI18nParityAndKeys(violations) {
   }
 }
 
+/**
+ * Brand surfaces live outside `src/`: the installed-app manifest, the identity
+ * tile and the pre-hydration document head. They are static files, so nothing in
+ * the application notices when they drift onto colors the repository never
+ * approved, or when the head points at an asset that no longer exists.
+ */
+function checkBrandSurfaces(violations) {
+  const css = fs.readFileSync(path.join(SRC_ROOT, 'index.css'), 'utf8');
+  /** hex → token name, and token name → hex, both from the single token block. */
+  const approvedColors = new Set();
+  const tokenValues = new Map();
+  for (const match of css.matchAll(/--([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})\b/g)) {
+    approvedColors.add(match[2].toUpperCase());
+    tokenValues.set(match[1], match[2].toUpperCase());
+  }
+
+  const push = (rule, message, file, line, text) => {
+    violations.push({ rule, message, file, line, text });
+  };
+
+  for (const rel of ['public/site.webmanifest', 'public/favicon.svg', 'index.html']) {
+    const content = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    const lines = content.split(/\r?\n/);
+    for (const match of content.matchAll(/#[0-9A-Fa-f]{6}\b/g)) {
+      const hex = match[0].toUpperCase();
+      if (approvedColors.has(hex)) continue;
+      const line = content.slice(0, match.index).split(/\r?\n/).length;
+      push(
+        'brand-surface-color',
+        `${hex} is not a src/index.css token — identity surfaces must reuse approved brand colors.`,
+        `../${rel}`,
+        line,
+        lines[line - 1]?.trim() ?? '',
+      );
+    }
+  }
+
+  const manifestRel = 'public/site.webmanifest';
+  let manifest = null;
+  try {
+    manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, manifestRel), 'utf8'));
+  } catch {
+    push('brand-surface-token', 'site.webmanifest is not valid JSON.', `../${manifestRel}`, 1, '');
+  }
+
+  const html = fs.readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8');
+  const expectations = [
+    { label: 'manifest theme_color', actual: manifest?.theme_color, token: 'brand-900', file: `../${manifestRel}` },
+    { label: 'manifest background_color', actual: manifest?.background_color, token: 'bg-page', file: `../${manifestRel}` },
+    { label: 'document theme-color', actual: html.match(/<meta name="theme-color" content="(#[0-9A-Fa-f]{6})"/i)?.[1], token: 'brand-900', file: '../index.html' },
+    { label: 'pre-hydration background', actual: html.match(/background-color:\s*(#[0-9A-Fa-f]{6})/i)?.[1], token: 'bg-page', file: '../index.html' },
+  ];
+  for (const { label, actual, token, file } of expectations) {
+    const expected = tokenValues.get(token);
+    if (!expected) continue;
+    if (!actual || actual.toUpperCase() !== expected) {
+      push(
+        'brand-surface-token',
+        `${label} must be ${token} (${expected}) so every browser surface matches the design system.`,
+        file,
+        1,
+        actual ?? 'missing',
+      );
+    }
+  }
+
+  for (const match of html.matchAll(/(?:content|href)="(\/[^"]+)"/g)) {
+    const asset = match[1].slice(1);
+    if (fs.existsSync(path.join(REPO_ROOT, 'public', asset))) continue;
+    push(
+      'brand-surface-asset',
+      `index.html references /${asset}, which does not exist in public/.`,
+      '../index.html',
+      1,
+      match[0],
+    );
+  }
+}
+
 const violations = scan();
 checkI18nParityAndKeys(violations);
+checkBrandSurfaces(violations);
 
 if (JSON_MODE) {
   const byRule = {};
@@ -458,11 +542,12 @@ if (JSON_MODE) {
 if (violations.length > 0) {
   console.error(`\ncheck:guards FAILED — ${violations.length} violation(s):\n`);
   for (const v of violations) {
-    console.error(`  [${v.rule}] src/${v.file}:${v.line} — ${v.message}`);
+    const where = v.file.startsWith('..') ? v.file.slice(3) : `src/${v.file}`;
+    console.error(`  [${v.rule}] ${where}:${v.line} — ${v.message}`);
     if (v.text) console.error(`      ${v.text}\n`);
   }
   process.exit(1);
 }
 
-console.log(`check:guards PASS — ${RULES.length + 3} hygiene & token rules clean across src/.`);
+console.log(`check:guards PASS — ${RULES.length + EXTRA_CHECKS} hygiene & token rules clean across src/.`);
 

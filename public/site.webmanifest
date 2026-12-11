@@ -1,11 +1,13 @@
 {
   "name": "LUMEX — Լույս քո աշխատանքին",
   "short_name": "LUMEX",
-  "description": "Մասնագիտական շինարարական, էլեկտրական, չափիչ և ձեռքի գործիքների առցանց խանութ Հայաստանում",
+  "description": "LUMEX՝ շինանյութերի, սանտեխնիկայի, սանիտարական կերամիկայի, լոգարանի կահույքի և պրոֆեսիոնալ գործիքների առցանց հարթակ Հայաստանում։",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAFAF8",
-  "theme_color": "#6BAF6B",
+  "lang": "hy",
+  "dir": "ltr",
+  "background_color": "#F8F8F5",
+  "theme_color": "#043D30",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -15,6 +17,11 @@
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
       "type": "image/png"
     },
     {

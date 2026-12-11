@@ -82,6 +82,11 @@ The following opaque pairs were calculated using WCAG relative luminance during 
 
 These calculations are not a rendered WCAG audit. Opacity, photography, CMS overlay strength, focus boundaries and inactive/conditional states require separate inspection. Do not assume an `/opacity` text modifier preserves these ratios.
 
+### Brand surfaces outside the application
+`scripts/generate-brand-assets.mjs` (`npm run assets:brand`) renders `public/favicon.svg`, `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png` and the 1200×630 `public/og-image.png` from the tokens above plus `brand.name` / `brand.tagline` in `src/lib/i18n.ts`. The identity tile is a `brand-800` plate (radius 14/64) holding a `champagne-300` four-point star (radius 22/64, astroid arc) — the same pair as the in-app `Logo` badge. `site.webmanifest` uses `brand-900` for `theme_color` and `bg-page` for `background_color`; `index.html` repeats both values for the pre-hydration paint and points `og:image` at the generated card. `check:guards` validates all three surfaces against `src/index.css`, so a color change is made in the token and regenerated, never edited inside an asset.
+
+Correction record: the previous `favicon.svg` used `#6BAF6B` on `#1F1F1D`, and the manifest used `#6BAF6B` / `#FAFAF8`. None of those were registered tokens. They now resolve to `brand-800` / `champagne-300` and `brand-900` / `bg-page`, the `Logo` fallback star uses `champagne-300` in both variants so the badge and the tile are the same mark, and the manifest description no longer positions LUMEX as a tool-only store.
+
 ## 3. Typography
 Manrope is the primary UI face, Noto Sans Armenian supplies Armenian glyphs, and JetBrains Mono is reserved for technical identifiers. Existing font loading and metric-adjusted fallbacks are retained; this pass adds no font dependency or request.
 
@@ -142,7 +147,7 @@ Use tabular numerals for prices and financial data. Editable inputs retain a 16p
 - The administration shell is light, with a sage active navigation row and a left brand rule. Metrics are flat, use unboxed Lucide icons, tabular values and a 152px minimum matching the dashboard loading floor. Long content can still grow; CLS is unmeasured.
 - DataTable retains compact/comfortable density, mobile cards, sorting, selection, virtualization and sticky-column edge shadows. Operational tables do not receive decorative photography.
 - Customer pages use clearer headings, warm transaction summaries, flatter item rows and solid sticky action bars. Existing financial logic, validation and demo-payment messaging remain.
-- `/dev/styleguide` contains hy/ru typography, palette/depth, all button and badge visual variants, form validation/disabled examples, default/line tabs, DataTable, all four sheet directions, dialog, tooltip, dropdown, toast and commerce examples. It is a manual inspection surface, not a claim that every state has been runtime tested.
+- `/dev/styleguide` contains brand identity examples (identity tile, wordmark on light and dark surfaces, brand voice copy), hy/ru typography, palette/depth, all button and badge visual variants, form validation/disabled examples, default/line tabs, DataTable, all four sheet directions, dialog, tooltip, dropdown, toast and commerce examples. It is a manual inspection surface, not a claim that every state has been runtime tested.
 
 ## 6. Storefront and campaigns
 ### Header and footer

@@ -1146,7 +1146,7 @@ export function OrdersListPage() {
                 status: getLocalized(ORDER_STATUSES[bulkStatus].label, lang),
               })}</p>
               {bulkStatus === 'cancelled' && (
-                <label className="block text-xs font-medium text-ink-mute">
+                <label className="block text-caption font-medium text-ink-muted">
                   {t('admin.orders.detail.cancelReasonLabel')}
                   <Textarea
                     value={bulkCancelReason}

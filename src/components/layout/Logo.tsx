@@ -1,6 +1,6 @@
-import { Sparkle } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { useSiteBrand } from '../../hooks/useContent';
+import { BrandStar } from '../brand/BrandMark';
 import { LumexImage } from '../common/LumexImage';
 
 type LogoProps = {
@@ -75,7 +75,7 @@ export function Logo({
             styles.badge,
           )}
         >
-          <Sparkle aria-hidden="true" className={cn('shrink-0', styles.spark)} fill="currentColor" strokeWidth={1} />
+          <BrandStar className={styles.spark} />
         </span>
       )}
       <span>{brandName}</span>

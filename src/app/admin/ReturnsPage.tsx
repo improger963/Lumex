@@ -33,7 +33,7 @@ export function ReturnsPage() {
       <Link to={`/admin/orders/${row.original.orderId}`} className="text-emerald-700 underline">{row.original.orderId}</Link>
     )},
     { accessorKey: 'status', header: t('retail.returnStatus'), cell: ({ row }) => (
-      <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${statusClass(row.original.status)}`}>
+      <span className={`inline-flex rounded-full px-2 py-0.5 text-caption font-medium ${statusClass(row.original.status)}`}>
         {t(`retail.returnStatusMap.${row.original.status}`)}
       </span>
     )},

@@ -1,6 +1,7 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
 import { useLumexReducedMotion } from '../../lib/motion';
+import { BrandStar } from '../brand/BrandMark';
 
 export type SparkSpinnerProps = {
   size?: number;
@@ -14,20 +15,14 @@ export const SparkSpinner: React.FC<SparkSpinnerProps> = ({
   const prefersReduced = useLumexReducedMotion();
 
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="currentColor"
+    <BrandStar
+      size={size}
       className={cn(
-        'inline-block text-emerald-700 shrink-0',
+        'text-emerald-700',
         !prefersReduced && 'animate-spin',
         className,
       )}
-      style={!prefersReduced ? { animationDuration: '1.2s' } : undefined}
-      aria-hidden="true"
-    >
-      <path d="M12 0C12 6.627 17.373 12 24 12C17.373 12 12 17.373 12 24C12 17.373 6.627 12 0 12C6.627 12 12 6.627 12 0Z" />
-    </svg>
+      {...(!prefersReduced ? { style: { animationDuration: '1.2s' } } : {})}
+    />
   );
 };

@@ -47,6 +47,8 @@ Admin login lives at `/admin/login`.
 | `npm run test:responsive`| Responsive matrix across viewports and locales                |
 | `npm run test:a11y`      | axe WCAG AA audit + screenshots (`docs/ux/after`)             |
 | `npm run assets:studio`  | Regenerate the WebP studio images from the JPEG originals     |
+| `npm run assets:brand`   | Regenerate favicon, install icons and the 1200×630 share card |
+| `npm run assets:social`  | Regenerate the editable social templates in `docs/brand/social` |
 | `npm run relay`          | Dev-only WebSocket relay on port 3001                         |
 
 `check:guards` remains as an alias of `guards`.

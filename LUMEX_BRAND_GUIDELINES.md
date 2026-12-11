@@ -77,6 +77,14 @@ level 02 and must not replace it.
 `brandName` and `logoUrl` from CMS brand settings and falls back to the identity
 tile plus the brand name when no mark is uploaded.
 
+The geometry itself has one owner: `src/components/brand/BrandMark.tsx`.
+`BrandTile` (plate + star) and `BrandStar` (star alone) are the only in-app
+drawings of the mark — `Logo`, `Spark` and `SparkSpinner` all render them, so a
+badge, a loading state and a decorative accent can never show three different
+stars. The same `MARK` values (64 viewBox, plate radius 14, star radius 22,
+cubic control 0.6096) drive `scripts/generate-brand-assets.mjs` and
+`scripts/generate-social-templates.mjs`.
+
 | Surface | Rendering |
 | --- | --- |
 | Header (desktop / mobile) | `size="md"` / `size="sm"`, dark variant |
@@ -84,12 +92,15 @@ tile plus the brand name when no mark is uploaded.
 | Footer (graphite) | `size="lg" variant="light"` |
 | Admin sidebar | `size="sm"` |
 | Auth, loader, error states | `size="md"`–`size="lg"` |
+| Loading / progress accents | `SparkSpinner` / `Spark` (`BrandStar` only) |
 | Invoice / order documents | Typographic wordmark in `brand-900` above a `brand-800` rule (print-safe, CMS legal data) |
 | Browser tab, PWA, social card | Identity tile from `public/` (see §07) |
 
 Rules: keep the aspect ratio, never recolor, stretch, add shadows, glow,
-gradients or decorative symbols, and never invent a missing variant. When an
-approved asset is genuinely unavailable, document it (§24) — do not fake it.
+gradients or decorative symbols, and never invent a missing variant. Redrawing
+the star (a Lucide icon, a new path, a font glyph) is a logo change and needs the
+approval in §24. When an approved asset is genuinely unavailable, document it
+(§24) — do not fake it.
 
 **Identity tile.** The application icon is a rounded plate in `brand-800` holding
 a four-point concave star in `champagne-300`. It is generated, not hand-painted:
@@ -126,7 +137,8 @@ this (`brand-surface-color`, `brand-surface-token`, `brand-surface-asset`).
 
 Manrope for UI and headings, Noto Sans Armenian for Armenian glyphs, JetBrains
 Mono for technical identifiers and order codes. One fluid scale
-(`text-hero` → `text-micro`) documented in `DESIGN_SYSTEM.md §3`.
+(`text-display` → `text-micro`, plus the numeric `text-price*` ramp) documented
+in `DESIGN_SYSTEM.md §3` and shown live at `/dev/styleguide`.
 
 - Use tabular numerals for prices, totals, quantities and financial values.
 - Armenian and Russian receive equivalent quality; never truncate purchase
@@ -134,6 +146,11 @@ Mono for technical identifiers and order codes. One fluid scale
 - Avoid oversized display type, arbitrary weights, unrelated families and
   decorative uppercase. Uppercase is reserved for micro-labels and overlines.
 - Armenian headings keep normal tracking; do not apply Cyrillic tracking hacks.
+- The ramp is closed. Tailwind's default sizes (`text-xs`, `text-sm`, `text-lg`,
+  `text-xl`, `text-2xl`…) and arbitrary `text-[13px]` values are off-scale —
+  they break the shared rhythm and are rejected by `check:guards`
+  (`off-scale-type`). `text-base` is the single exception: it is the 16px mobile
+  control floor that stops iOS zooming into a focused field.
 
 ## 09. Shape language
 
@@ -258,16 +275,26 @@ Not connected: Instagram, Facebook, Telegram, email, print production,
 advertising delivery. For those, this document supplies the specification only —
 no external campaign is published and no budget is spent.
 
-| Format | Size | Use |
-| --- | --- | --- |
-| Square | 1080 × 1080 | Product and category posts |
-| Portrait | 1080 × 1350 | Feed features, collections |
-| Story | 1080 × 1920 | New arrivals, offers |
-| Link card | 1200 × 630 | Shared links (`og-image.png` matches this) |
+| Format | Size | Editable source | Use |
+| --- | --- | --- | --- |
+| Square | 1080 × 1080 | `docs/brand/social/lumex-post-square-1080.svg` (dark + light) | Product and category posts |
+| Portrait | 1080 × 1350 | `docs/brand/social/lumex-post-portrait-1080x1350.svg` | Feed features, collections |
+| Story | 1080 × 1920 | `docs/brand/social/lumex-story-1080x1920.svg` | New arrivals, offers |
+| Link card | 1200 × 630 | `public/og-image.png` (`npm run assets:brand`) | Shared links |
 
 Composition: one subject, architectural background, wordmark placed once, no
 burned-in prices or localized claims unless the asset is language-specific.
 Contact, legal and campaign details come from CMS settings, never from artwork.
+
+**Editable templates.** `npm run assets:social` regenerates the vector templates
+in `docs/brand/social/` from `src/index.css` and `src/lib/i18n.ts`, using the same
+`MARK` geometry as the in-app mark. Each file carries the lockup (tile, wordmark,
+slogan, one champagne rule), a dashed safe area and an intentionally empty
+campaign copy slot — the slot stays empty so a template can never ship an
+unapproved claim. The story template reserves 320px at the top and bottom for
+platform chrome. Delete `#safe-area-guides` and `#guide-labels` before export and
+never retype a fill: change the token, re-run the script. Usage rules live in
+`docs/brand/social/README.md`.
 
 ## 21. Approved examples
 
@@ -276,8 +303,11 @@ Contact, legal and campaign details come from CMS settings, never from artwork.
 - Champagne overline above an emerald heading; flat section dividers instead of
   stacked cards.
 - Editorial typographic wordmark on invoices above a `brand-800` rule.
-- `/dev/styleguide` — the internal showcase of real components, palette,
-  typography, identity tile, wordmark variants and brand voice.
+- `/dev/styleguide` — the internal showcase of real components, live-resolved
+  palette tokens, the semantic status pairs, the type ramp, radius/depth, the
+  motion durations, identity tile, wordmark variants and brand voice.
+- `docs/brand/social/` — editable 1:1, 4:5 and 9:16 templates generated from the
+  tokens, with the safe areas and copy slot marked.
 
 ## 22. Prohibited examples
 
@@ -307,6 +337,7 @@ Enforcement lives in existing tooling, not a new system:
 | Head references only existing assets | `check:guards` — `brand-surface-asset` |
 | No raw `<img>`, no `100vh` sheets | `check:guards` — `raw-img`, `viewport-100vh` |
 | One geometry and depth family | `check:guards` — `stray-rounded`, `stray-shadow` |
+| Closed type ramp, no Tailwind default sizes | `check:guards` — `off-scale-type` |
 | hy/ru parity, no missing keys | `check:guards` — i18n checks |
 | Type and token contracts | `npm run lint` (`tsc --noEmit`) |
 
@@ -329,7 +360,7 @@ sub-brands and must not receive separate logos, palettes or component sets.
 | Official logo file variants (monochrome, stacked, print) | Print and partner use | `Logo` renders the CMS mark; fallback tile is the approved substitute |
 | Distinct campaign desktop/mobile artwork | Hero quality on real devices | CMS-managed images; unavailable ones show the explicit missing state |
 | SKU photography for the full assortment | Product credibility | Honest missing-image state, never a stand-in photo |
-| Social and print templates as design files | External production | Specification-only (see §20); no files are claimed |
+| Social and print templates as design files | External production | Social: editable vector templates in `docs/brand/social`; print: specification-only (see §20), no print files claimed |
 | Typographic licence confirmation for print | Off-web brand consistency | Web fonts shipped locally; print use unverified |
 
 ---
@@ -358,3 +389,29 @@ sub-brands and must not receive separate logos, palettes or component sets.
 6. `/dev/styleguide`: new brand identity section showing the identity tile,
    wordmark variants on light and dark surfaces, and brand voice copy — built
    from the real `Logo`, `LumexImage` and i18n strings.
+
+### V10 pass — one mark, one ramp, one showcase
+
+7. `src/components/brand/BrandMark.tsx`: the identity geometry now lives in one
+   file (`MARK`, `starPath`, `BrandTile`, `BrandStar`). Before this pass the app
+   drew three different stars — `Logo` used a Lucide icon, `Spark` and
+   `SparkSpinner` a 24-unit path with a different control offset, and the
+   generated assets a third curve.
+8. `Logo.tsx`, `Spark.tsx`, `SparkSpinner.tsx` render `BrandStar`, so the header
+   badge, the loader and the section accents are the same drawing as the
+   favicon, install icons and share card.
+9. Token drift in the admin surfaces: `text-ink-mute` (an undefined token that
+   silently inherited its parent color) is now `text-ink-muted`, and off-scale
+   `text-xs` labels use `text-caption`.
+10. `/dev/styleguide` grew a foundations section: brand and champagne ramps,
+    surfaces and ink samples, semantic status pairs, the full type ramp
+    (including a real `Money` price row), radius/depth specimens and the motion
+    durations — with palette hexes resolved from CSS variables at runtime, so
+    the showcase cannot drift from `src/index.css`.
+11. `check:guards` gained `off-scale-type`, closing the type ramp to
+    `text-micro` … `text-display` / `text-price*` (`text-base` remains the 16px
+    control floor) — 27 rules total.
+12. `scripts/generate-social-templates.mjs` (`npm run assets:social`) writes the
+    editable 1:1, 4:5, 9:16 and light-surface templates plus their usage spec to
+    `docs/brand/social/`, derived from tokens and approved copy. No raster step,
+    no new dependency, and no finished campaign is claimed.

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Info, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,6 +14,9 @@ import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 import { LumexImage } from '../../components/common/LumexImage';
 import { Logo } from '../../components/layout/Logo';
+import { Money } from '../../components/common/Money';
+import { BrandTile } from '../../components/brand/BrandMark';
+import { LUMEX_EASE, MOTION_DURATION } from '../../lib/motion';
 import { Pagination } from '../../components/common/Pagination';
 import { PriceBlock } from '../../components/common/PriceBlock';
 import { QuantityStepper } from '../../components/common/QuantityStepper';
@@ -75,6 +78,89 @@ import {
 } from '../../components/ui/tooltip';
 import { usePageSeo } from '../../lib/seo';
 
+const BRAND_RAMP = [
+  ['brand-50', 'bg-brand-50'],
+  ['brand-100', 'bg-brand-100'],
+  ['brand-200', 'bg-brand-200'],
+  ['brand-300', 'bg-brand-300'],
+  ['brand-400', 'bg-brand-400'],
+  ['brand-500', 'bg-brand-500'],
+  ['brand-600', 'bg-brand-600'],
+  ['brand-700', 'bg-brand-700'],
+  ['brand-800', 'bg-brand-800'],
+  ['brand-900', 'bg-brand-900'],
+  ['brand-950', 'bg-brand-950'],
+] as const;
+
+const CHAMPAGNE_RAMP = [
+  ['champagne-50', 'bg-champagne-50'],
+  ['champagne-100', 'bg-champagne-100'],
+  ['champagne-300', 'bg-champagne-300'],
+  ['champagne-400', 'bg-champagne-400'],
+  ['champagne-500', 'bg-champagne-500'],
+  ['champagne-600', 'bg-champagne-600'],
+  ['champagne-700', 'bg-champagne-700'],
+] as const;
+
+const SURFACE_TOKENS = [
+  ['bg-page', 'bg-page'],
+  ['surface', 'bg-surface'],
+  ['surface-soft', 'bg-surface-soft'],
+  ['surface-sage', 'bg-surface-sage'],
+  ['surface-warm', 'bg-surface-warm'],
+  ['surface-dark', 'bg-surface-dark'],
+] as const;
+
+const SEMANTIC_TOKENS = [
+  ['status-success', 'bg-status-success', 'bg-status-success-soft'],
+  ['status-warning', 'bg-status-warning', 'bg-status-warning-soft'],
+  ['status-danger', 'bg-status-danger', 'bg-status-danger-soft'],
+  ['status-info', 'bg-status-info', 'bg-status-info-soft'],
+] as const;
+
+const RADIUS_TOKENS = [
+  'rounded-checkbox',
+  'rounded-small',
+  'rounded-control',
+  'rounded-card',
+  'rounded-category',
+  'rounded-dialog',
+  'rounded-full',
+] as const;
+
+const MOTION_ROWS = [
+  ['instant', MOTION_DURATION.instant],
+  ['micro', MOTION_DURATION.micro],
+  ['hover', MOTION_DURATION.hover],
+  ['image', MOTION_DURATION.image],
+  ['dialog', MOTION_DURATION.dialog],
+  ['drawer', MOTION_DURATION.drawer],
+  ['hero', MOTION_DURATION.hero],
+] as const;
+
+/**
+ * Shows a palette token with the value resolved from `src/index.css` at
+ * runtime, so the showcase can never drift from the design system.
+ */
+function TokenSwatch({ token, className }: { token: string; className: string }) {
+  const [value, setValue] = useState('');
+
+  useEffect(() => {
+    const resolved = getComputedStyle(document.documentElement)
+      .getPropertyValue(`--${token}`)
+      .trim();
+    setValue(resolved.toUpperCase());
+  }, [token]);
+
+  return (
+    <div className="min-w-0">
+      <div className={cn('h-12 rounded-small border border-border-subtle', className)} />
+      <p className="mt-1 truncate font-mono text-micro text-ink-muted">{token}</p>
+      <p className="truncate font-mono text-micro text-ink-muted">{value || '—'}</p>
+    </div>
+  );
+}
+
 export function StyleguidePage() {
   const { t } = useTranslation();
   const [checked, setChecked] = useState(true);
@@ -84,6 +170,24 @@ export function StyleguidePage() {
   const [qty, setQty] = useState(2);
   const [stepId, setStepId] = useState<string | number>(2);
   const [page, setPage] = useState(2);
+
+  const typeRows: Array<{ utility: string; className: string; text?: string; price?: boolean }> = [
+    { utility: 'text-display', className: 'font-heading text-display font-extrabold text-brand-900', text: t('styleguide.sampleHeading') },
+    { utility: 'text-hero', className: 'font-heading text-hero font-extrabold text-brand-900', text: t('styleguide.sampleHeading') },
+    { utility: 'text-h1', className: 'font-heading text-h1 font-bold text-ink', text: t('styleguide.sampleHeading') },
+    { utility: 'text-h2', className: 'font-heading text-h2 font-bold text-ink', text: t('styleguide.sampleHeading') },
+    { utility: 'text-section', className: 'font-heading text-section font-bold text-ink', text: t('styleguide.sampleHeading') },
+    { utility: 'text-h3', className: 'font-heading text-h3 font-semibold text-ink', text: t('styleguide.sampleHeading') },
+    { utility: 'text-h4', className: 'font-heading text-h4 font-bold text-ink', text: t('styleguide.sampleHeading') },
+    { utility: 'text-product', className: 'font-heading text-product font-semibold text-ink', text: t('styleguide.sampleHeading') },
+    { utility: 'text-price', className: 'text-price font-extrabold text-ink', price: true },
+    { utility: 'text-lead', className: 'text-lead text-ink-secondary', text: t('styleguide.sampleBody') },
+    { utility: 'text-body', className: 'text-body text-ink-secondary', text: t('styleguide.sampleBody') },
+    { utility: 'text-small', className: 'text-small text-ink-secondary', text: t('styleguide.sampleBody') },
+    { utility: 'text-caption', className: 'text-caption text-ink-muted', text: t('styleguide.sampleBody') },
+    { utility: 'text-micro', className: 'text-micro text-ink-muted', text: t('styleguide.sampleBody') },
+    { utility: 'text-overline', className: 'text-overline uppercase text-champagne-700', text: t('brand.name') },
+  ];
 
   usePageSeo({
     title: t('styleguide.title'),
@@ -126,23 +230,27 @@ export function StyleguidePage() {
               <p className="text-caption font-semibold text-ink-muted">
                 {t('styleguide.brandTile')}
               </p>
-              <div className="mt-4 flex items-end gap-4">
-                <LumexImage
-                  src="/icon-512.png"
-                  alt=""
-                  fit="contain"
-                  priority
-                  className="size-14"
-                  imgClassName="p-0 sm:p-0"
-                />
-                <LumexImage
-                  src="/icon-192.png"
-                  alt=""
-                  fit="contain"
-                  className="size-9"
-                  imgClassName="p-0 sm:p-0"
-                />
+              <div className="mt-4 flex flex-wrap items-end gap-5">
+                <figure className="w-24 space-y-1.5">
+                  <BrandTile size={56} />
+                  <figcaption className="text-micro leading-snug text-ink-muted">
+                    {t('styleguide.markVector')}
+                  </figcaption>
+                </figure>
+                <figure className="w-24 space-y-1.5">
+                  <LumexImage
+                    src="/icon-192.png"
+                    alt=""
+                    fit="contain"
+                    className="size-9"
+                    imgClassName="p-0 sm:p-0"
+                  />
+                  <figcaption className="text-micro leading-snug text-ink-muted">
+                    {t('styleguide.markAppIcon')}
+                  </figcaption>
+                </figure>
               </div>
+              <p className="mt-4 text-caption text-ink-muted">{t('styleguide.clearSpaceNote')}</p>
             </div>
             <div className="rounded-card border border-border-subtle bg-surface p-6">
               <p className="text-caption font-semibold text-ink-muted">
@@ -163,26 +271,122 @@ export function StyleguidePage() {
               </p>
               <p className="mt-4 font-heading text-h4 font-bold text-ink">{t('brand.tagline')}</p>
               <p className="mt-2 text-small text-ink-secondary">{t('brand.about')}</p>
+              <div className="mt-5 rounded-control border border-dashed border-champagne-500/60 p-5">
+                <Logo size="md" />
+              </div>
+              <p className="mt-2 text-caption text-ink-muted">{t('styleguide.clearSpace')}</p>
             </div>
           </div>
         </section>
 
-        <section className="space-y-5" aria-labelledby="sg-palette">
-          <h2 id="sg-palette" className="font-heading text-section">{t('styleguide.paletteTitle')}</h2>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {[
-              ['brand', 'bg-brand-800 text-white'],
-              ['champagne', 'bg-champagne-100 text-ink'],
-              ['warm', 'bg-surface-warm text-ink'],
-              ['graphite', 'bg-surface-dark text-ink-inverse'],
-            ].map(([name, colors]) => (
-              <div key={name} className={cn('flex min-h-28 items-end rounded-card p-5 font-semibold', colors)}>{t(`styleguide.${name}`)}</div>
-            ))}
+        <section className="space-y-8 border-y border-border-default py-8" aria-labelledby="sg-foundations">
+          <div className="space-y-2">
+            <h2 id="sg-foundations" className="font-heading text-section">
+              {t('styleguide.foundationsTitle')}
+            </h2>
+            <p className="max-w-2xl text-small text-ink-muted">{t('styleguide.foundationsNote')}</p>
           </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {['shadow-0', 'shadow-1', 'shadow-2', 'shadow-3', 'shadow-4', 'shadow-5'].map((depth, level) => (
-              <div key={depth} className={cn('rounded-card border border-border-subtle bg-surface px-4 py-6 text-caption', depth)}>{t('styleguide.depth', { level })}</div>
-            ))}
+
+          <div className="space-y-3">
+            <h3 className="font-heading text-h3">{t('styleguide.paletteBrand')}</h3>
+            <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(6,minmax(0,1fr))] lg:grid-cols-[repeat(11,minmax(0,1fr))]">
+              {BRAND_RAMP.map(([token, className]) => (
+                <TokenSwatch key={token} token={token} className={className} />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-heading text-h3">{t('styleguide.paletteChampagne')}</h3>
+            <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(7,minmax(0,1fr))]">
+              {CHAMPAGNE_RAMP.map(([token, className]) => (
+                <TokenSwatch key={token} token={token} className={className} />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-heading text-h3">{t('styleguide.paletteSurface')}</h3>
+            <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(6,minmax(0,1fr))]">
+              {SURFACE_TOKENS.map(([token, className]) => (
+                <TokenSwatch key={token} token={token} className={className} />
+              ))}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ['ink', 'bg-surface text-ink'],
+                ['ink-secondary', 'bg-surface text-ink-secondary'],
+                ['ink-muted', 'bg-surface text-ink-muted'],
+                ['ink-inverse', 'bg-surface-dark text-ink-inverse'],
+              ].map(([token, className]) => (
+                <div key={token} className={cn('rounded-control border border-border-subtle p-4', className)}>
+                  <p className="font-heading text-h3 font-bold">{token}</p>
+                  <p className="mt-1 font-mono text-micro opacity-70">{`text-${token}`}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-heading text-h3">{t('styleguide.paletteSemantic')}</h3>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {SEMANTIC_TOKENS.map(([token, solid, soft]) => (
+                <div key={token} className="overflow-hidden rounded-control border border-border-subtle">
+                  <div className={cn('h-10', solid)} />
+                  <div className={cn('space-y-1 p-3', soft)}>
+                    <p className="font-mono text-caption font-semibold text-ink">{token}</p>
+                    <p className="break-all font-mono text-micro text-ink-muted">{solid} · {soft}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-heading text-h3">{t('styleguide.typeScale')}</h3>
+            <div className="divide-y divide-border-subtle rounded-card border border-border-subtle bg-surface">
+              {typeRows.map((row) => (
+                <div key={row.utility} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-baseline sm:gap-6">
+                  <span className="w-40 shrink-0 font-mono text-micro text-ink-muted">{row.utility}</span>
+                  {row.price ? (
+                    <Money amount={98000} className={row.className} />
+                  ) : (
+                    <p className={cn('min-w-0 text-ink', row.className)}>{row.text}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-heading text-h3">{t('styleguide.geometry')}</h3>
+            <div className="flex flex-wrap items-end gap-5">
+              {RADIUS_TOKENS.map((radius) => (
+                <div key={radius} className="space-y-1.5 text-center">
+                  <div className={cn('size-16 border border-border-strong bg-surface-warm', radius)} />
+                  <p className="font-mono text-micro text-ink-muted">{radius}</p>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              {(['shadow-0', 'shadow-1', 'shadow-2', 'shadow-3', 'shadow-4', 'shadow-5'] as const).map((depth, level) => (
+                <div key={depth} className={cn('rounded-card border border-border-subtle bg-surface px-4 py-6 text-caption', depth)}>{t('styleguide.depth', { level })}</div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-heading text-h3">{t('styleguide.motion')}</h3>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {MOTION_ROWS.map(([name, seconds]) => (
+                <div key={name} className="flex items-baseline justify-between gap-3 rounded-control border border-border-subtle bg-surface px-3 py-2">
+                  <span className="font-mono text-caption text-ink">{name}</span>
+                  <span className="font-mono text-caption tabular-nums text-ink-muted">{Math.round(seconds * 1000)} ms</span>
+                </div>
+              ))}
+            </div>
+            <p className="font-mono text-micro text-ink-muted">{`cubic-bezier(${LUMEX_EASE.join(', ')})`}</p>
+            <p className="max-w-2xl text-small text-ink-muted">{t('styleguide.motionNote')}</p>
           </div>
         </section>
         <section className="space-y-5 border-y border-border-default py-8" aria-labelledby="sg-type">

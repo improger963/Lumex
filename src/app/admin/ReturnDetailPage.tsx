@@ -354,7 +354,7 @@ function RefundDialog({ record, onClose, mutate, operation }: {
       <FieldWrapper htmlFor="refund-ref" label={t('retail.refundReference')}>
         <Input id="refund-ref" value={reference} onChange={(e) => setReference(e.target.value)} />
       </FieldWrapper>
-      <p className="text-xs text-ink-muted">{t('retail.refundNoTransfer')}</p>
+      <p className="text-caption text-ink-muted">{t('retail.refundNoTransfer')}</p>
       <div className="flex gap-2">
         <Button size="sm" loading={mutate.isPending} onClick={confirm} disabled={reason.trim().length < 3 || mutate.isPending}>{t('retail.confirmRefund')}</Button>
         <Button size="sm" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>

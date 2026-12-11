@@ -821,7 +821,7 @@ export function OrderDetailPage() {
           description={
             <div className="space-y-2">
               <p>{t('admin.orders.detail.cancelConfirmDesc')}</p>
-              <label className="block text-xs font-medium text-ink-mute">
+              <label className="block text-caption font-medium text-ink-muted">
                 {t('admin.orders.detail.cancelReasonLabel')}
                 <Textarea
                   value={cancelReason}

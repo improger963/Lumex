@@ -206,6 +206,18 @@ const RULES = [
     message:
       'text-ink-subtle used as body copy on a light surface — use text-ink-muted (AA contrast).',
   },
+  // The type scale is fixed (DESIGN_SYSTEM.md §5): text-micro … text-display plus
+  // the numeric text-price* ramp. Tailwind's default sizes are off-scale and
+  // quietly break the vertical rhythm shared by the storefront and the admin.
+  // `text-base` stays legal: it is the 16px mobile control floor that keeps iOS
+  // from zooming into a focused field.
+  {
+    id: 'off-scale-type',
+    pattern: /\btext-(?:xs|sm|lg|xl|[2-9]xl)\b|\btext-\[\d[^\]]*\]/,
+    allow: (rel) => !isTokenScanTarget(rel),
+    message:
+      'Off-scale text size — use the type ramp (text-micro … text-display, text-price*). `text-base` is the only allowed Tailwind size (16px control floor).',
+  },
 ];
 
 function collectFiles(dir, acc = []) {

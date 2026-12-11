@@ -113,3 +113,54 @@ final repository cleanup on 2026-12-06.
   the hy/ru term tables, the protected content (legal entity, interpolation) and
   a source-of-truth map for every string group, so future copy stays consistent
   and never creates a second competing content source.
+
+## 2026-12-11 — V10 art direction & visual identity
+
+- Campaign photography: six hero campaigns now ship original, art-directed
+  artwork in two compositions each — a 2400×1100 desktop frame and an
+  independently reframed 1024×1280 phone frame — instead of reusing a category
+  tile in the hero. `brand-world`, `professional-tools`, `hand-tools`,
+  `new-arrivals`, `selected-offers` and `materials` are declared in
+  `HERO_CAMPAIGN_ARTWORK`; every frame keeps one third of empty composition for
+  live copy, so nothing is baked into the pixels.
+- Category photography: thirteen previously blank categories received editorial
+  studio images, so `CATEGORY_IMAGE_MAP` now covers all twenty seeded slugs and
+  the mega menu, home tiles and catalog surfaces stop falling back to an icon.
+- Hero seed: `buildHeroSlides()` became a ten-campaign set with explicit
+  publication eligibility. Five campaigns are live and point at populated
+  destinations (`/catalog`, `?category=hand-tools`, `?sort=new`,
+  `?discounted=true`, `/brands`, `/page/about`); `materials` ships finished
+  artwork but stays unpublished because the catalog has no building-materials
+  category, and renovation/plumbing/kitchen/bathroom remain drafts. Each slide
+  carries desktop + mobile artwork, focal point, alignment, text theme and
+  overlay intensity tuned to its own composition (light frames use graphite copy
+  over a white scrim, dark frames white copy over an obsidian scrim).
+  `CONTENT_SEED_VERSION` moves to 12.
+- Portrait art direction: the phone frames were recomposed so the subject sits in
+  the upper third and the lower two thirds stays empty — a pale surface for the
+  graphite-on-light campaigns, a deep graphite field for the white-on-dark one.
+  Measured against the live DOM the mobile hero is 358 × 477 px and its copy band
+  spans ~74 % of the frame, so mid-frame subjects forced a scrim dense enough to
+  erase the photograph. With the surface now reserved, `HeroCarousel` holds a
+  dense plate through the copy band and clears the top of the frame (floor 0.92
+  for graphite copy, a full-height veil at 0.80 for white copy), and the
+  eyebrow gains its own chip where it reaches the untinted part of the frame.
+- `professional-tools` was re-shot on both breakpoints: the desktop frame keeps
+  its tools right of the 58 % mark so copy never crosses bare metal, and the
+  overlay moved 56 → 70 because the bench behind the copy is mid-grey, not dark.
+- Image pipeline: `scripts/generate-studio-images.mjs` now detects master MIME
+  types, cover-crops each output to its declared aspect before scaling, supports
+  per-output quality, reads full-resolution masters from the git-ignored
+  `.artwork/` directory and skips absent masters with a warning. One run moved
+  from 14 to 64 WebP derivatives (2 096 KB total) with payload inside the
+  desktop-hero, mobile-hero and category-tile targets.
+- Missing-image states: `LumexImage` accepts `missingKind` and now distinguishes
+  a SKU without photography, a category without artwork, a campaign still in
+  production and a genuine download failure, each with its own localized copy
+  and icon.
+- `LUMEX_VISUAL_ASSET_MANIFEST.md` records every asset (id, path, rights,
+  purpose, dimensions, size, variants, integration point) plus the blocked
+  dependencies that keep a campaign unpublished.
+- `scripts/qa-hero-art.mjs` captures every live campaign slide at 1440 × 900 and
+  390 × 844 into `docs/ux/art/`, so framing, copy placement and scrim contrast
+  can be reviewed after any master or token change.

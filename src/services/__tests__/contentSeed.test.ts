@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSeedContentRecords } from '../contentSeed';
 import { SINGLETON_CONTENT_KEYS } from '../../lib/contentRules';
-import type { FaqContent } from '../types';
+import type { FaqContent, HeroSlidesContent } from '../types';
 
 /** Recursively collects every `text` node of a rich-text AST. */
 function collectText(value: unknown, out: string[] = []): string[] {
@@ -78,5 +78,57 @@ describe('content seed — FAQ', () => {
 
     expect(armenian).not.toMatch(/բրենդ/i);
     expect(armenian).not.toMatch(/Ապրանքանիշեր/);
+  });
+});
+
+function seededHero(): HeroSlidesContent {
+  const records = buildSeedContentRecords(undefined);
+  const record = records.find(
+    (entry) => entry.key === SINGLETON_CONTENT_KEYS.heroSlides,
+  );
+  expect(record?.kind).toBe('heroSlides');
+  return record?.data as HeroSlidesContent;
+}
+
+/**
+ * The carousel is the one surface where an unfinished campaign is visible to
+ * every visitor, so the seed itself has to enforce the publication rule.
+ */
+describe('content seed — hero campaigns', () => {
+  it('shows only campaigns that have both frames and a real destination', () => {
+    const live = seededHero().slides.filter((slide) => slide.enabled);
+    expect(live.length).toBeGreaterThanOrEqual(5);
+    for (const slide of live) {
+      expect(slide.imageUrl?.trim().length).toBeGreaterThan(0);
+      expect(slide.mobileImageUrl?.trim().length).toBeGreaterThan(0);
+      expect(slide.primaryCta?.url).toMatch(/^\/(catalog|brands|page\/about)/);
+    }
+  });
+
+  it('keeps ids and orders unique and every heading bilingual', () => {
+    const { slides } = seededHero();
+    expect(new Set(slides.map((slide) => slide.id)).size).toBe(slides.length);
+    expect(new Set(slides.map((slide) => slide.order)).size).toBe(slides.length);
+    for (const slide of slides) {
+      expect(slide.heading.hy.trim().length).toBeGreaterThan(0);
+      expect(slide.heading.ru.trim().length).toBeGreaterThan(0);
+      expect(slide.description.hy.trim().length).toBeGreaterThan(0);
+      expect(slide.description.ru.trim().length).toBeGreaterThan(0);
+      expect(slide.overlayIntensity).toBeGreaterThanOrEqual(0);
+      expect(slide.overlayIntensity).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('keeps campaigns without an assortment unpublished', () => {
+    const byId = new Map(seededHero().slides.map((slide) => [slide.id, slide]));
+    for (const id of [
+      'slide-materials',
+      'slide-renovation',
+      'slide-plumbing',
+      'slide-kitchen',
+      'slide-bathroom',
+    ]) {
+      expect(byId.get(id)?.enabled).toBe(false);
+    }
   });
 });

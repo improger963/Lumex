@@ -229,6 +229,7 @@ export function DailyOfferCard({
             src={imageSrc}
             alt={name}
             fit="contain"
+            missingKind="product"
             sizes="(max-width: 480px) 100vw, (max-width: 1024px) 45vw, 320px"
             width={720}
             height={720}

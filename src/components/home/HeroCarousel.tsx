@@ -266,14 +266,25 @@ export function HeroCarousel({
           const theme = slide.textTheme === 'dark' ? 'dark' : 'light';
           const hasCopy = Boolean(heading || description || label || primaryLabel || secondaryLabel);
           const scrimAlpha = Math.min(1, Math.max(0, slide.overlayIntensity) / 100);
+          // On a phone the label, heading, description and up to two CTAs fill
+          // most of the portrait frame, so both scrims carry a density floor:
+          // scaling them by `overlayIntensity` alone leaves mid-tone artwork
+          // behind the copy and misses WCAG AA. Desktop keeps the authored value.
+          const scrimFloor = theme === 'dark' ? 0.92 : 0.8;
+          const scrimOpacity = isDesktop ? scrimAlpha : Math.max(scrimAlpha, scrimFloor);
+          // Each portrait master reserves its lower two thirds as empty surface:
+          // a pale wall for graphite copy, a deep graphite field for white copy.
+          // The dark theme therefore holds a dense plate through the copy band
+          // and clears the top of the frame, while the light theme keeps a veil
+          // across the full height so the white type never meets bare metal.
           const scrimTone =
             theme === 'dark'
-              ? 'from-white via-white/70 to-transparent'
-              : 'from-obsidian-900 via-obsidian-900/70 to-transparent';
+              ? 'from-white via-white/97 via-62% to-transparent to-94%'
+              : 'from-obsidian-900 to-obsidian-900/45';
           const sideScrimTone =
             theme === 'dark'
               ? 'from-white via-white/60 to-transparent'
-              : 'from-obsidian-900 via-obsidian-900/60 to-transparent';
+              : 'from-obsidian-900 via-obsidian-900/75 to-transparent';
 
           return (
             <div
@@ -312,6 +323,7 @@ export function HeroCarousel({
                 {(active || visited.has(slide.id)) && <LumexImage
                   src={imageSrc}
                   alt=""
+                  missingKind="campaign"
                   width={2400}
                   height={1100}
                   priority={slideIndex === 0}
@@ -333,7 +345,7 @@ export function HeroCarousel({
                     isDesktop ? sideScrimTone : scrimTone,
                     slide.align === 'center' && isDesktop && 'bg-gradient-to-t',
                   )}
-                  style={{ opacity: scrimAlpha }}
+                  style={{ opacity: scrimOpacity }}
                 />}
               </div>
 
@@ -368,6 +380,11 @@ export function HeroCarousel({
                       className={cn(
                         'text-caption font-semibold',
                         theme === 'dark' ? 'text-brand-800' : 'text-champagne-300',
+                        // On a phone the eyebrow reaches the part of the frame the
+                        // scrim no longer covers, so it carries its own surface.
+                        theme === 'dark' && !isDesktop
+                          ? 'inline-flex w-fit rounded-small bg-white/85 px-2.5 py-1'
+                          : undefined,
                       )}
                     >
                       {label}
@@ -527,7 +544,7 @@ export function HeroCarouselFallback({
   return (
     <section className="relative isolate flex h-full min-h-[380px] w-full min-w-0 overflow-hidden rounded-hero bg-surface-dark text-white shadow-2 lg:min-h-[460px]">
       <div aria-hidden="true" className="absolute inset-0">
-        <LumexImage src={imageSrc} alt="" priority width={2400} height={1100} sizes="(max-width: 1023px) 100vw, 1080px" className="h-full w-full" imgClassName="object-right" />
+        <LumexImage src={imageSrc} alt="" priority missingKind="campaign" width={2400} height={1100} sizes="(max-width: 1023px) 100vw, 1080px" className="h-full w-full" imgClassName="object-right" />
         <div className="absolute inset-0 bg-gradient-to-r from-surface-dark/95 via-surface-dark/60 to-transparent" />
       </div>
       <div className="relative z-10 flex w-full flex-col justify-center gap-4 p-5 sm:p-8 lg:p-10">

@@ -233,6 +233,7 @@ function ProductCardInner({
               src={primaryImage}
               alt={name}
               fit="contain"
+              missingKind="product"
               sizes="(max-width: 479px) 96px, 144px"
               className="h-full w-full"
               imgClassName="p-2 sm:p-3 transition-transform duration-(--motion-image) ease-out group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
@@ -343,6 +344,7 @@ function ProductCardInner({
             alt={name}
             fit="contain"
             priority={priority}
+            missingKind="product"
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
             className="h-full w-full"
             imgClassName={cn(

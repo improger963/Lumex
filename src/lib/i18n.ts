@@ -44,6 +44,10 @@ export const resources = {
       common: {
         brandName: 'LUMEX',
         imageMissing: 'Լուսանկարը բացակայում է',
+        imageMissingProduct: 'Ապրանքի լուսանկարը դեռ ավելացված չէ',
+        imageMissingCategory: 'Բաժնի լուսանկարը դեռ ավելացված չէ',
+        imageMissingCampaign: 'Լուսանկարները պատրաստվում են',
+        imageLoadFailed: 'Լուսանկարը չհաջողվեց բեռնել',
         loading: 'Բեռնվում է...',
         loadingPage: 'Էջը բեռնվում է...',
         error: 'Տեղի ունեցավ սխալ',
@@ -3244,6 +3248,10 @@ export const resources = {
       common: {
         brandName: 'LUMEX',
         imageMissing: 'Фотография отсутствует',
+        imageMissingProduct: 'Фотография товара ещё не добавлена',
+        imageMissingCategory: 'Фотография категории ещё не добавлена',
+        imageMissingCampaign: 'Фотографии готовятся',
+        imageLoadFailed: 'Не удалось загрузить фотографию',
         loading: 'Загрузка...',
         loadingPage: 'Загрузка страницы...',
         error: 'Произошла ошибка',

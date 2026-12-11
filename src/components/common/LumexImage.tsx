@@ -1,8 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ImageOff, type LucideIcon } from 'lucide-react';
+import { ImageIcon, ImageOff, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getStudioImageSrcSet, resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
+
+/** What the frame stands for, so an empty frame names the missing thing. */
+type MissingArtworkKind = 'product' | 'category' | 'campaign';
 
 type LumexImageProps = {
   src: string;
@@ -15,6 +18,20 @@ type LumexImageProps = {
   width?: number;
   height?: number;
   fallbackIcon?: LucideIcon;
+  /**
+   * Distinguishes a SKU without photography from a category or campaign frame
+   * still in production. A failed download always wins over this hint.
+   */
+  missingKind?: MissingArtworkKind;
+};
+
+const MISSING_KIND: Record<
+  MissingArtworkKind,
+  { icon: LucideIcon; label: string }
+> = {
+  product: { icon: ImageOff, label: 'common.imageMissingProduct' },
+  category: { icon: LayoutGrid, label: 'common.imageMissingCategory' },
+  campaign: { icon: ImageIcon, label: 'common.imageMissingCampaign' },
 };
 
 export function LumexImage({
@@ -27,7 +44,8 @@ export function LumexImage({
   sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px',
   width = 800,
   height = 800,
-  fallbackIcon: FallbackIcon = ImageOff,
+  fallbackIcon,
+  missingKind,
 }: LumexImageProps) {
   const { t } = useTranslation();
   const resolvedSrc = resolveStudioImageSrc(src);
@@ -49,6 +67,17 @@ export function LumexImage({
   }, [resolvedSrc]);
 
   const showFallback = errored || !resolvedSrc;
+  // A URL that arrived and then failed is a delivery problem, not an editorial
+  // gap, so it gets its own message instead of "photography is coming".
+  const loadFailed = errored && Boolean(resolvedSrc);
+  const missing = missingKind ? MISSING_KIND[missingKind] : undefined;
+  const FallbackIcon = fallbackIcon ?? missing?.icon ?? ImageOff;
+  const fallbackLabel = loadFailed
+    ? t('common.imageLoadFailed')
+    : missing
+      ? t(missing.label)
+      : t('common.imageMissing');
+  const showFallbackLabel = loadFailed || Boolean(missingKind);
 
   return (
     <div className={cn('@container relative overflow-hidden bg-surface-muted', className)}>
@@ -66,12 +95,14 @@ export function LumexImage({
           className="lumex-fallback-surface relative flex h-full w-full flex-col items-center justify-center gap-1 overflow-hidden p-1.5 text-center @[112px]:gap-3 @[112px]:p-5"
         >
           <FallbackIcon aria-hidden="true" className="size-5 shrink-0 text-ink-muted @[112px]:size-9" strokeWidth={1.25} />
-          <span
-            aria-hidden="true"
-            className="hidden line-clamp-2 max-w-[20ch] text-caption text-ink-muted @[112px]:block"
-          >
-            {t('common.imageMissing')}
-          </span>
+          {showFallbackLabel && (
+            <span
+              aria-hidden="true"
+              className="hidden line-clamp-2 max-w-[20ch] text-caption text-ink-muted @[112px]:block"
+            >
+              {fallbackLabel}
+            </span>
+          )}
         </div>
       ) : (
         <img

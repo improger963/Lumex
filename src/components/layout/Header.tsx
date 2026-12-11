@@ -1148,6 +1148,7 @@ export function Header() {
                             <LumexImage
                               src={activeMobileCat.image || getCategoryStudioImage(activeMobileCat.slug)}
                               alt={getLocalized(activeMobileCat.name, lang)}
+                              missingKind="category"
                               width={96}
                               height={96}
                               className="size-full"
@@ -1190,6 +1191,7 @@ export function Header() {
                                       <LumexImage
                                         src={sub.image || getCategoryStudioImage(sub.slug)}
                                         alt={subName}
+                                        missingKind="category"
                                         width={64}
                                         height={64}
                                         className="size-full"
@@ -1288,6 +1290,7 @@ export function Header() {
                                       <LumexImage
                                         src={cat.image || getCategoryStudioImage(cat.slug)}
                                         alt={catName}
+                                        missingKind="category"
                                         width={64}
                                         height={64}
                                         className="size-full"
@@ -1596,6 +1599,7 @@ export function Header() {
                               <LumexImage
                                 src={cat.image || getCategoryStudioImage(cat.slug)}
                                 alt={catName}
+                                missingKind="category"
                                 width={64}
                                 height={64}
                                 className="size-full"
@@ -1634,6 +1638,7 @@ export function Header() {
                               <LumexImage
                                 src={activeParent.image || getCategoryStudioImage(activeParent.slug)}
                                 alt={getLocalized(activeParent.name, lang)}
+                                missingKind="category"
                                 width={120}
                                 height={120}
                                 className="size-full"
@@ -1679,6 +1684,7 @@ export function Header() {
                                       <LumexImage
                                         src={sub.image || getCategoryStudioImage(sub.slug)}
                                         alt={subName}
+                                        missingKind="category"
                                         width={88}
                                         height={88}
                                         className="size-full"

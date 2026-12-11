@@ -503,6 +503,7 @@ export function HomeBelowFold() {
                             <LumexImage
                               src={studioSrc}
                               alt={catName}
+                              missingKind="category"
                               sizes={featured ? '(max-width: 767px) 50vw, 640px' : '(max-width: 767px) 50vw, 320px'}
                               width={600}
                               height={450}

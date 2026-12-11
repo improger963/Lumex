@@ -24,14 +24,14 @@ import type {
   SiteInfoContent,
   StoreSettings,
 } from './types';
-import { STUDIO_HERO_IMAGE, getCategoryStudioImage } from '../lib/studioImages';
+import { HERO_CAMPAIGN_ARTWORK } from '../lib/studioImages';
 
 /**
  * Default (seed) content for the CMS layer. Seeded lazily and idempotently via
  * its own `meta.contentSeeded` key so it NEVER interferes with the product /
  * order / settings migrations in seed.ts.
  */
-export const CONTENT_SEED_VERSION = 10;
+export const CONTENT_SEED_VERSION = 12;
 
 const L = (hy: string, ru: string): LocalizedString => ({ hy, ru });
 
@@ -163,17 +163,44 @@ function buildHome(): HomeContent {
 }
 
 function buildHeroSlides(): HeroSlidesContent {
-  // The live slides (01, 06, 07, 08) map to the published tool assortment and
-  // bundled studio imagery. Campaigns 02 (Renovation), 03 (Plumbing),
-  // 04 (Kitchen) and 05 (Bathroom) are stored as drafts (`enabled: false`) until
-  // corresponding categories and artwork are published — never expose a campaign
-  // whose destination has no assortment.
+  // Every campaign is art-directed as a pair: a wide desktop frame and an
+  // independently composed portrait frame for phones. Only campaigns whose
+  // artwork, assortment and destination are all live are published; the rest
+  // stay as drafts (`enabled: false`) so the storefront never promises a
+  // category it cannot fulfil yet.
   const slides: HeroSlide[] = [
+    {
+      id: 'slide-brand-world',
+      enabled: true,
+      order: 0,
+      imageUrl: HERO_CAMPAIGN_ARTWORK['brand-world'].desktop,
+      mobileImageUrl: HERO_CAMPAIGN_ARTWORK['brand-world'].mobile,
+      label: L('LUMEX-ի ընտրությունը', 'Выбор LUMEX'),
+      heading: L(
+        'Որակ՝ մտածված դետալներով',
+        'Качество, продуманное в деталях',
+      ),
+      description: L(
+        'Ընտրում ենք ապրանքանիշներ, որոնց վրա կարելի է հույս դնել՝ և՛ աշխատանքում, և՛ տանը։',
+        'Выбираем бренды, на которые можно положиться — и в работе, и дома.',
+      ),
+      primaryCta: {
+        label: L('Դիտել կատալոգը', 'Смотреть каталог'),
+        url: '/catalog',
+      },
+      secondaryCta: { label: L('Մեր մասին', 'О нас'), url: '/page/about' },
+      // The left third is sunlit travertine: graphite copy over a white scrim.
+      align: 'left',
+      textTheme: 'dark',
+      overlayIntensity: 74,
+      focal: 'center',
+    },
     {
       id: 'slide-professional-tools',
       enabled: true,
-      order: 0,
-      imageUrl: STUDIO_HERO_IMAGE,
+      order: 1,
+      imageUrl: HERO_CAMPAIGN_ARTWORK['professional-tools'].desktop,
+      mobileImageUrl: HERO_CAMPAIGN_ARTWORK['professional-tools'].mobile,
       label: L('Մասնագիտական գործիքներ', 'Профессиональный инструмент'),
       heading: L(
         'Ամեն ինչ սկսվում է ճիշտ ընտրությունից',
@@ -188,15 +215,126 @@ function buildHeroSlides(): HeroSlidesContent {
         url: '/catalog',
       },
       secondaryCta: { label: L('Ապրանքանիշներ', 'Бренды'), url: '/brands' },
+      // Mid-grey graphite bench behind the copy: the veil carries most of the
+      // contrast load here, so this slide runs a heavier overlay than the
+      // campaigns composed over pale walls.
       align: 'left',
       textTheme: 'light',
-      overlayIntensity: 60,
+      overlayIntensity: 70,
       focal: 'center',
     },
     {
+      id: 'slide-hand-tools',
+      enabled: true,
+      order: 2,
+      imageUrl: HERO_CAMPAIGN_ARTWORK['hand-tools'].desktop,
+      mobileImageUrl: HERO_CAMPAIGN_ARTWORK['hand-tools'].mobile,
+      label: L('Ձեռքի գործիքներ', 'Ручной инструмент'),
+      heading: L(
+        'Անհրաժեշտ գործիքները՝ ձեռքի տակ',
+        'Нужные инструменты — под рукой',
+      ),
+      description: L(
+        'Չափման, ամրացման և վերանորոգման աշխատանքների համար նախատեսված գործիքներ։',
+        'Инструменты для измерений, крепления и ремонтных работ.',
+      ),
+      primaryCta: {
+        label: L('Ընտրել գործիքներ', 'Выбрать инструменты'),
+        url: '/catalog?category=hand-tools',
+      },
+      secondaryCta: {
+        label: L('Բոլոր ապրանքները', 'Все товары'),
+        url: '/catalog',
+      },
+      // Honey oak and travertine behind the copy: graphite over a white scrim.
+      align: 'left',
+      textTheme: 'dark',
+      overlayIntensity: 74,
+      focal: 'center',
+    },
+    {
+      id: 'slide-new-arrivals',
+      enabled: true,
+      order: 3,
+      imageUrl: HERO_CAMPAIGN_ARTWORK['new-arrivals'].desktop,
+      mobileImageUrl: HERO_CAMPAIGN_ARTWORK['new-arrivals'].mobile,
+      label: L('Նորույթներ', 'Новинки'),
+      heading: L('Նորույթներ LUMEX-ում', 'Новинки в LUMEX'),
+      description: L(
+        'Ծանոթացեք մեր տեսականու վերջին համալրումներին և գտեք նոր լուծումներ ձեր նախագծերի համար։',
+        'Познакомьтесь с последними поступлениями и найдите новые решения для своих задач.',
+      ),
+      primaryCta: {
+        label: L('Դիտել նորույթները', 'Смотреть новинки'),
+        url: '/catalog?sort=new',
+      },
+      secondaryCta: {
+        label: L('Բոլոր ապրանքները', 'Все товары'),
+        url: '/catalog',
+      },
+      align: 'left',
+      textTheme: 'dark',
+      overlayIntensity: 70,
+      focal: 'center',
+    },
+    {
+      id: 'slide-selected-offers',
+      enabled: true,
+      order: 4,
+      imageUrl: HERO_CAMPAIGN_ARTWORK['selected-offers'].desktop,
+      mobileImageUrl: HERO_CAMPAIGN_ARTWORK['selected-offers'].mobile,
+      label: L('Զեղչեր', 'Скидки'),
+      heading: L('Ավելի շահավետ գնումներ', 'Более выгодные покупки'),
+      description: L(
+        'Ծանոթացեք գործող զեղչերին և ընտրեք ձեզ անհրաժեշտ ապրանքները։',
+        'Ознакомьтесь с действующими скидками и выберите нужные товары.',
+      ),
+      primaryCta: {
+        label: L('Դիտել զեղչերը', 'Смотреть скидки'),
+        url: '/catalog?discounted=true',
+      },
+      secondaryCta: {
+        label: L('Ապրանքների բաժիններ', 'Категории товаров'),
+        url: '/catalog',
+      },
+      align: 'left',
+      textTheme: 'dark',
+      overlayIntensity: 68,
+      focal: 'center',
+    },
+    {
+      // Artwork is finished, but the catalog has no building-materials
+      // category yet, so the campaign stays unpublished (see
+      // LUMEX_VISUAL_ASSET_MANIFEST.md → blocked dependencies).
+      id: 'slide-materials',
+      enabled: false,
+      order: 5,
+      imageUrl: HERO_CAMPAIGN_ARTWORK.materials.desktop,
+      mobileImageUrl: HERO_CAMPAIGN_ARTWORK.materials.mobile,
+      label: L('Նյութեր և հարդարանք', 'Материалы и отделка'),
+      heading: L(
+        'Նյութեր յուրաքանչյուր փուլի համար',
+        'Материалы для каждого этапа',
+      ),
+      description: L(
+        'Սալիկ, քար, մետաղ և փայտ՝ ընտրված նույն որակի սկզբունքով, ինչ մեր գործիքները։',
+        'Плитка, камень, металл и дерево — с тем же подходом к качеству, что и наш инструмент.',
+      ),
+      primaryCta: {
+        label: L('Ծանոթանալ տեսականուն', 'Познакомиться с ассортиментом'),
+        url: '/catalog',
+      },
+      align: 'left',
+      textTheme: 'dark',
+      overlayIntensity: 72,
+      focal: 'center',
+    },
+    {
+      // No artwork yet: keep the editorial direction, publish once the
+      // renovation category and its photography exist.
       id: 'slide-renovation',
       enabled: false,
-      order: 1,
+      order: 6,
       imageUrl: '',
       label: L('Վերանորոգում', 'Ремонт и отделка'),
       heading: L(
@@ -217,9 +355,10 @@ function buildHeroSlides(): HeroSlidesContent {
       focal: 'center',
     },
     {
+      // No plumbing assortment in the catalog: direction stored, not shown.
       id: 'slide-plumbing',
       enabled: false,
-      order: 2,
+      order: 7,
       imageUrl: '',
       label: L('Սանտեխնիկա', 'Сантехника'),
       heading: L(
@@ -240,9 +379,10 @@ function buildHeroSlides(): HeroSlidesContent {
       focal: 'center',
     },
     {
+      // No kitchen assortment in the catalog: direction stored, not shown.
       id: 'slide-kitchen',
       enabled: false,
-      order: 3,
+      order: 8,
       imageUrl: '',
       label: L('Խոհանոց', 'Кухня'),
       heading: L('Խոհանոց՝ ձեր կենսակերպին համապատասխան', 'Кухня в вашем стиле'),
@@ -260,9 +400,10 @@ function buildHeroSlides(): HeroSlidesContent {
       focal: 'center',
     },
     {
+      // No bathroom assortment in the catalog: direction stored, not shown.
       id: 'slide-bathroom',
       enabled: false,
-      order: 4,
+      order: 9,
       imageUrl: '',
       label: L('Լոգասենյակ', 'Ванная комната'),
       heading: L(
@@ -280,81 +421,6 @@ function buildHeroSlides(): HeroSlidesContent {
       align: 'left',
       textTheme: 'light',
       overlayIntensity: 58,
-      focal: 'center',
-    },
-    {
-      id: 'slide-hand-tools',
-      enabled: true,
-      order: 5,
-      imageUrl: getCategoryStudioImage('hand-tools'),
-      label: L('Ձեռքի գործիքներ', 'Ручной инструмент'),
-      heading: L(
-        'Անհրաժեշտ գործիքները՝ ձեռքի տակ',
-        'Нужные инструменты — под рукой',
-      ),
-      description: L(
-        'Չափման, ամրացման և վերանորոգման աշխատանքների համար նախատեսված գործիքներ։',
-        'Инструменты для измерений, крепления и ремонтных работ.',
-      ),
-      primaryCta: {
-        label: L('Ընտրել գործիքներ', 'Выбрать инструменты'),
-        url: '/catalog?category=hand-tools',
-      },
-      secondaryCta: {
-        label: L('Բոլոր ապրանքները', 'Все товары'),
-        url: '/catalog',
-      },
-      align: 'left',
-      textTheme: 'light',
-      overlayIntensity: 58,
-      focal: 'center',
-    },
-    {
-      id: 'slide-special-offers',
-      enabled: true,
-      order: 6,
-      imageUrl: getCategoryStudioImage('angle-grinders'),
-      label: L('Զեղչեր', 'Скидки'),
-      heading: L('Ավելի շահավետ գնումներ', 'Более выгодные покупки'),
-      description: L(
-        'Ծանոթացեք գործող զեղչերին և ընտրեք ձեզ անհրաժեշտ ապրանքները։',
-        'Ознакомьтесь с действующими скидками и выберите нужные товары.',
-      ),
-      primaryCta: {
-        label: L('Դիտել զեղչերը', 'Смотреть скидки'),
-        url: '/catalog?discounted=true',
-      },
-      secondaryCta: {
-        label: L('Ապրանքների բաժիններ', 'Категории товаров'),
-        url: '/catalog',
-      },
-      align: 'left',
-      textTheme: 'light',
-      overlayIntensity: 60,
-      focal: 'center',
-    },
-    {
-      id: 'slide-new-arrivals',
-      enabled: true,
-      order: 7,
-      imageUrl: getCategoryStudioImage('measuring-laser'),
-      label: L('Նորույթներ', 'Новинки'),
-      heading: L('Նորույթներ LUMEX-ում', 'Новинки в LUMEX'),
-      description: L(
-        'Ծանոթացեք մեր տեսականու վերջին համալրումներին և գտեք նոր լուծումներ ձեր նախագծերի համար։',
-        'Познакомьтесь с последними поступлениями и найдите новые решения для своих задач.',
-      ),
-      primaryCta: {
-        label: L('Դիտել նորույթները', 'Смотреть новинки'),
-        url: '/catalog?sort=new',
-      },
-      secondaryCta: {
-        label: L('Բոլոր ապրանքները', 'Все товары'),
-        url: '/catalog',
-      },
-      align: 'left',
-      textTheme: 'light',
-      overlayIntensity: 60,
       focal: 'center',
     },
   ];

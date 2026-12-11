@@ -38,3 +38,6 @@ desktop.ini
 *.bak
 *.orig
 *.swp
+
+# Generated artwork masters (regenerate with `npm run assets:studio`)
+.artwork/

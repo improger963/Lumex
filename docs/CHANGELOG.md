@@ -164,3 +164,39 @@ final repository cleanup on 2026-12-06.
 - `scripts/qa-hero-art.mjs` captures every live campaign slide at 1440 × 900 and
   390 × 844 into `docs/ux/art/`, so framing, copy placement and scrim contrast
   can be reviewed after any master or token change.
+
+## 2026-12-11 — V10 commercial integrity: one merchandising engine
+
+- Merchandising: `src/lib/merchandising.ts` is now the only place that maps a
+  rail intent to a query and declares what its label may claim (`observed`,
+  `descriptive`, `editorial`). `HomeProductRails` no longer branches on
+  `rail.source`; it renders the plan the engine returns and shows a provenance
+  chip (editorial selection / by sales data) where the wording is not
+  self-evident.
+- The homepage "popular" rail is finally popular. It reads
+  `getBestSellerProducts()`, which ranks by units sold in non-reversed orders,
+  instead of `sort: 'featured'` — a discount-depth sort that was being published
+  under a popularity heading. When no sale exists the rail removes itself rather
+  than relabelling the discount ladder, and it is also dropped from the tab
+  strip, so the section can no longer be advertised without evidence. A rail
+  whose CMS `productIds` are empty hides for the same reason.
+- Recommendations: `src/lib/recommendations.ts` ranks deterministically on
+  shared category, shared brand, shared spec values, shared spec dimensions and
+  a ±35 % price band, with product-id tie-breaking so the rails are stable
+  across renders. `getRelatedProducts` now uses it instead of the previous
+  "same category first, then anything else" slice.
+- Product page: the "frequently bought together" bundle was fed by the
+  related-products list, so the heading asserted co-purchase the data could not
+  support. It now reads `getFrequentlyBoughtTogether()`, which derives pairs from
+  real baskets and requires two independent orders before it calls anything
+  frequent. Below that bar the same block renders as a neutral «Լրացրեք
+  ընտրությունը» / «Дополните выбор» panel with a category note, and the related
+  rail below it excludes whatever the bundle already offered so one page never
+  repeats a card.
+- Query layer: `queryKeys.bestSellers` and `queryKeys.frequentlyBoughtTogether`
+  join the central invalidation map for product, stock, price, discount, promo
+  rule and order events, so a new or reversed order refreshes both feeds.
+- Tests: 19 new cases cover the ranking weights, the co-purchase and units-sold
+  aggregation, the rail plans and the claim taxonomy (356 total).
+- `LUMEX_MERCHANDISING.md` documents the engine, the claim rules and the
+  dependencies that block a richer rule set.

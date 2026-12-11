@@ -1770,6 +1770,8 @@ export const resources = {
           tabNew: 'Նոր տեսականի',
           tabPopular: 'Պահանջված ապրանքներ',
           tabDiscounts: 'Զեղչեր',
+          badgeCurated: 'Խմբագրական ընտրություն',
+          badgeObserved: 'Ըստ վաճառքի տվյալների',
         },
         brands: {
           eyebrow: 'Ապրանքանիշներ',
@@ -2078,6 +2080,9 @@ export const resources = {
       productExtra: {
         variantLabel: 'Տարբերակ',
         frequentlyBought: 'Հաճախ գնում են նաև',
+        frequentlyBoughtNote: 'Կազմված է իրական պատվերների հիման վրա',
+        completeYourSet: 'Լրացրեք ընտրությունը',
+        completeYourSetNote: 'Նույն կատեգորիայի ապրանքներ',
         addSelectedToCart: 'Ավելացնել զամբյուղ',
         share: 'Կիսվել',
         shareCopied: 'Հղումը պատճենվեց',
@@ -4975,6 +4980,8 @@ export const resources = {
           tabNew: 'Новинки',
           tabPopular: 'Востребованные товары',
           tabDiscounts: 'Скидки',
+          badgeCurated: 'Редакционная подборка',
+          badgeObserved: 'По данным продаж',
         },
         brands: {
           eyebrow: 'Бренды',
@@ -5283,6 +5290,9 @@ export const resources = {
       productExtra: {
         variantLabel: 'Вариант',
         frequentlyBought: 'С этим товаром покупают',
+        frequentlyBoughtNote: 'На основе реальных заказов',
+        completeYourSet: 'Дополните выбор',
+        completeYourSetNote: 'Товары той же категории',
         addSelectedToCart: 'Добавить в корзину',
         share: 'Поделиться',
         shareCopied: 'Ссылка скопирована',

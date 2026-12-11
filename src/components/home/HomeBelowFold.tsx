@@ -61,9 +61,10 @@ import {
   useMediaMap,
   useSections,
 } from '../../hooks/useContent';
-import { useProducts, useProductsByIds } from '../../hooks/useProducts';
+import { useBestSellers, useProducts, useProductsByIds } from '../../hooks/useProducts';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
+import { planRail } from '../../lib/merchandising';
 import { resolveCatalogPricing } from '../../lib/pricing';
 import { invalidateDomain } from '../../lib/queryKeys';
 import { isExternalUrl, resolveLocalizedRichText, safeUrl } from '../../lib/richText';
@@ -156,42 +157,68 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
   const tr = useContentTranslator();
   const prefersReduced = useLumexReducedMotion();
   const [activeRailId, setActiveRailId] = useState(rails[0]?.id ?? '');
-  const selectedRail = rails.find((rail) => rail.id === activeRailId) ?? rails[0];
-  const isManual = selectedRail.source === 'manual';
-  const featuredQuery = useProducts({
-    page: 1,
-    pageSize: 8,
-    sort: selectedRail.source === 'popular' || selectedRail.source === 'discounted' ? 'featured' : 'new',
-    discounted: selectedRail.source === 'discounted' ? true : undefined,
-  }, !isManual);
-  const manualQuery = useProductsByIds(isManual ? selectedRail.productIds ?? [] : []);
-  const query = isManual ? manualQuery : featuredQuery;
-  const products = isManual ? manualQuery.data ?? [] : featuredQuery.data?.items ?? [];
-  const viewAllUrl = selectedRail.source === 'discounted' ? '/catalog?discounted=true'
-    : selectedRail.source === 'popular' ? '/catalog?sort=featured'
-      : selectedRail.source === 'new' ? '/catalog?sort=new' : '/catalog';
 
-  if (rails.length === 1 && query.isSuccess && products.length === 0) return null;
+  // Verified sales are the only source of a "popular" claim, so the feed runs
+  // once for the whole tab set and every rail plans against the same answer.
+  // Until it resolves the best-seller rail stays hidden rather than flashing a
+  // skeleton over a claim it may not be allowed to make.
+  const offersBestSellers = useMemo(
+    () => rails.some((rail) => rail.source === 'popular'),
+    [rails],
+  );
+  const bestSellerQuery = useBestSellers(8, offersBestSellers);
+  const hasObservedSales = bestSellerQuery.isSuccess && bestSellerQuery.data?.basis === 'orders';
+
+  const plans = useMemo(
+    () => rails.map((rail) => ({ rail, plan: planRail(rail, { hasObservedSales }) })),
+    [rails, hasObservedSales],
+  );
+  const visible = plans.filter((entry) => !entry.plan.hide);
+  const selected = visible.find((entry) => entry.rail.id === activeRailId) ?? visible[0];
+
+  // Both selectors are declared unconditionally; the inactive one never fires.
+  const curatedQuery = useProductsByIds(selected?.plan.ids ?? []);
+  const railQuery = useProducts(selected?.plan.params ?? {}, Boolean(selected?.plan.params));
+
+  if (!selected) return null;
+
+  const { rail, plan } = selected;
+  const query = plan.ids ? curatedQuery : plan.params ? railQuery : bestSellerQuery;
+  const products = plan.ids
+    ? curatedQuery.data ?? []
+    : plan.params
+      ? railQuery.data?.items ?? []
+      : bestSellerQuery.data?.products ?? [];
+
+  if (visible.length === 1 && query.isSuccess && products.length === 0) return null;
+
+  const railTitle = (entry: (typeof plans)[number]) => (
+    entry.plan.titleOverridden
+      ? t(entry.plan.labelKey)
+      : tr(entry.rail.title, t(entry.plan.labelKey))
+  );
 
   return (
     <Section className="bg-bg-page">
       <ViewportReveal>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
-          <EditorialHeader size="compact" title={tr(selectedRail.title, t('home.featured.title'))} />
-          <Link to={viewAllUrl} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none">
+          <div className="min-w-0">
+            <EditorialHeader size="compact" title={railTitle(selected)} />
+            {plan.badgeKey && (
+              <p className="mt-1 text-micro uppercase text-ink-muted">{t(plan.badgeKey)}</p>
+            )}
+          </div>
+          <Link to={plan.href} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none">
             <span>{t('home.featured.viewAll')}</span>
             <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
           </Link>
         </div>
-        {rails.length > 1 && (
-          <Tabs value={selectedRail.id} onValueChange={setActiveRailId} className="mb-5 min-w-0">
+        {visible.length > 1 && (
+          <Tabs value={rail.id} onValueChange={setActiveRailId} className="mb-5 min-w-0">
             <TabsList variant="line" className="h-auto max-w-full flex-wrap justify-start gap-3">
-              {rails.map((rail) => {
-                const defaultLabel = rail.source === 'new' ? t('home.featured.tabNew')
-                  : rail.source === 'popular' ? t('home.featured.tabPopular')
-                    : rail.source === 'discounted' ? t('home.featured.tabDiscounts') : t('home.featured.title');
-                return <TabsTrigger key={rail.id} value={rail.id} className="min-h-11 whitespace-normal px-4 py-2">{tr(rail.title, defaultLabel)}</TabsTrigger>;
-              })}
+              {visible.map((entry) => (
+                <TabsTrigger key={entry.rail.id} value={entry.rail.id} className="min-h-11 whitespace-normal px-4 py-2">{railTitle(entry)}</TabsTrigger>
+              ))}
             </TabsList>
           </Tabs>
         )}
@@ -199,7 +226,7 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
           <ErrorState onRetry={() => void query.refetch()} />
         ) : (
           <motion.div
-            key={selectedRail.id}
+            key={rail.id}
             initial={prefersReduced ? false : { opacity: 0.72, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{

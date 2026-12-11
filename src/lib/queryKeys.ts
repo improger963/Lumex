@@ -41,6 +41,16 @@ export const queryKeys = {
       ? (['related-products', productId, limit] as const)
       : (['related-products'] as const),
 
+  // Order-derived merchandising feeds. They depend on real baskets, so a new or
+  // reversed order has to refresh them alongside prices and stock.
+  frequentlyBoughtTogether: (productId?: string, limit?: number) =>
+    productId !== undefined
+      ? (['frequently-bought-together', productId, limit] as const)
+      : (['frequently-bought-together'] as const),
+
+  bestSellers: (limit?: number) =>
+    limit !== undefined ? (['best-sellers', limit] as const) : (['best-sellers'] as const),
+
   categories: ['categories'] as const,
   brands: ['brands'] as const,
   storeSettings: ['store-settings'] as const,
@@ -260,6 +270,8 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),
+    queryKeys.frequentlyBoughtTogether(),
+    queryKeys.bestSellers(),
     queryKeys.searchSuggestions(),
     queryKeys.cartValidation(),
     queryKeys.sitemap,
@@ -279,6 +291,8 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),
+    queryKeys.frequentlyBoughtTogether(),
+    queryKeys.bestSellers(),
     queryKeys.searchSuggestions(),
     queryKeys.cartValidation(),
     queryKeys.admin.products,
@@ -295,6 +309,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),
+    queryKeys.frequentlyBoughtTogether(),
     queryKeys.searchSuggestions(),
     queryKeys.cartValidation(),
     queryKeys.admin.products,
@@ -308,6 +323,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),
+    queryKeys.frequentlyBoughtTogether(),
     queryKeys.searchSuggestions(),
     queryKeys.cartValidation(),
     queryKeys.admin.discounts,
@@ -323,6 +339,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.products.all,
     queryKeys.product(),
     queryKeys.relatedProducts(),
+    queryKeys.frequentlyBoughtTogether(),
     queryKeys.searchSuggestions(),
     queryKeys.cartValidation(),
     queryKeys.admin.discounts,
@@ -378,6 +395,8 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.userOrderStats,
     queryKeys.products.all,
     queryKeys.product(),
+    queryKeys.frequentlyBoughtTogether(),
+    queryKeys.bestSellers(),
     queryKeys.cartValidation(),
     queryKeys.myOrders(),
     queryKeys.myOrder(),

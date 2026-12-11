@@ -51,7 +51,7 @@ import {
   useProductReviews,
   useWishlist,
 } from '../../hooks/useCommerce';
-import { useProduct, useRelatedProducts } from '../../hooks/useProduct';
+import { useFrequentlyBoughtTogether, useProduct, useRelatedProducts } from '../../hooks/useProduct';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import {
   useDeliveryRangeLabel,
@@ -152,6 +152,7 @@ export function ProductPage() {
   const deliveryEstimate = useProductDeliveryEstimate(product, Math.max(1, qty));
   const deliveryRangeLabel = useDeliveryRangeLabel(deliveryEstimate);
   const relatedQuery = useRelatedProducts(product?.id ?? '', 4);
+  const coPurchaseQuery = useFrequentlyBoughtTogether(product?.id ?? '', 3);
   const reviewsQuery = useProductReviews(product?.id ?? '');
   const createReviewMutation = useCreateProductReview(product?.id ?? '');
 
@@ -231,15 +232,27 @@ export function ProductPage() {
   // discount: re-render once at the deadline so the engine re-evaluates it.
   usePromotionExpiryTick(product?.pricing?.endsAt);
 
-  const relatedBundleProducts = useMemo(() => {
-    return (relatedQuery.data ?? [])
+  // The bundle used to be fed by the related-products rail, which made the
+  // "frequently bought together" heading a claim the data could not support.
+  // It now reads genuine co-purchases; `basis` decides whether that heading (or
+  // the neutral "complete your set" one) is truthful.
+  const bundleBasis = coPurchaseQuery.data?.basis ?? 'category';
+  const bundleProducts = useMemo(() => {
+    return (coPurchaseQuery.data?.products ?? [])
       .filter((p) => p.active && p.stock > 0 && p.id !== product?.id)
       .slice(0, 3);
-  }, [relatedQuery.data, product?.id]);
+  }, [coPurchaseQuery.data, product?.id]);
 
   useEffect(() => {
-    setBundleCheckedIds(relatedBundleProducts.map((p) => p.id));
-  }, [relatedBundleProducts]);
+    setBundleCheckedIds(bundleProducts.map((p) => p.id));
+  }, [bundleProducts]);
+
+  // The bundle and the related rail draw from overlapping pools; showing the
+  // same card twice on one page only weakens both surfaces.
+  const relatedProducts = useMemo(() => {
+    const bundleIds = new Set(bundleProducts.map((p) => p.id));
+    return (relatedQuery.data ?? []).filter((p) => !bundleIds.has(p.id));
+  }, [relatedQuery.data, bundleProducts]);
 
   const backInStockForm = useForm<BackInStockFormValues>({
     resolver: zodResolver(backInStockSchema),
@@ -572,7 +585,7 @@ export function ProductPage() {
       });
       added += 1;
     }
-    for (const rel of relatedBundleProducts) {
+    for (const rel of bundleProducts) {
       if (bundleCheckedIds.includes(rel.id)) {
         const relResolved = resolveCatalogPricing(rel);
         addToCart(rel.id, 1, { expectedPrice: relResolved.price });
@@ -644,7 +657,7 @@ export function ProductPage() {
 
   const bundleTotal =
     (isOutOfStock ? 0 : unitPrice) +
-    relatedBundleProducts
+    bundleProducts
       .filter((p) => bundleCheckedIds.includes(p.id))
       .reduce((sum, p) => sum + resolveCatalogPricing(p).price, 0);
 
@@ -1074,12 +1087,21 @@ export function ProductPage() {
       </div>
 
       {/* Frequently Bought Together Bundle */}
-      {relatedBundleProducts.length > 0 && (
+      {bundleProducts.length > 0 && (
         <section className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="font-heading text-h4 font-bold text-ink">
-              {t('productExtra.frequentlyBought')}
-            </h2>
+            <div className="min-w-0">
+              <h2 className="font-heading text-h4 font-bold text-ink">
+                {bundleBasis === 'orders'
+                  ? t('productExtra.frequentlyBought')
+                  : t('productExtra.completeYourSet')}
+              </h2>
+              <p className="mt-1 text-caption text-ink-muted">
+                {bundleBasis === 'orders'
+                  ? t('productExtra.frequentlyBoughtNote')
+                  : t('productExtra.completeYourSetNote')}
+              </p>
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <Money amount={bundleTotal} className="text-price-lg text-ink" />
               <Button
@@ -1094,7 +1116,7 @@ export function ProductPage() {
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {relatedBundleProducts.map((rel) => {
+            {bundleProducts.map((rel) => {
               const checked = bundleCheckedIds.includes(rel.id);
               const relPrice = resolveCatalogPricing(rel).price;
               const relName = getLocalized(rel.name, lang);
@@ -1442,14 +1464,14 @@ export function ProductPage() {
       </section>
 
       {/* Related pieces */}
-      {(relatedQuery.isLoading || relatedQuery.isError || (relatedQuery.data?.length ?? 0) > 0) && (
+      {(relatedQuery.isLoading || relatedQuery.isError || relatedProducts.length > 0) && (
         <section className="space-y-5 border-t border-border-subtle pt-8 md:pt-10">
           <EditorialHeader size="compact" title={t('product.related')} />
           {relatedQuery.isError ? (
             <ErrorState onRetry={() => void relatedQuery.refetch()} />
           ) : (
             <ProductGrid
-              products={relatedQuery.data ?? []}
+              products={relatedProducts}
               loading={relatedQuery.isLoading}
               skeletonCount={4}
               cols={4}
@@ -1460,7 +1482,7 @@ export function ProductPage() {
         </section>
       )}
 
-      <RecentlyViewedStrip excludeProductId={product.id} excludeProductIds={(relatedQuery.data ?? []).map((item) => item.id)} />
+      <RecentlyViewedStrip excludeProductId={product.id} excludeProductIds={relatedProducts.map((item) => item.id)} />
 
       <QuickOrderModal
         product={product}

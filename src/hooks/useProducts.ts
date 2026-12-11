@@ -67,3 +67,16 @@ export function useRelatedProducts(productId: string, limit = 4) {
     staleTime: 30_000,
   });
 }
+
+/**
+ * Order-derived best sellers. The feed reports `basis: 'none'` when no sale has
+ * happened yet, so a rail can drop itself instead of inventing popularity.
+ */
+export function useBestSellers(limit = 8, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.bestSellers(limit),
+    queryFn: () => api.getBestSellerProducts(limit),
+    enabled,
+    staleTime: 60_000,
+  });
+}

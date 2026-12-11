@@ -20,3 +20,17 @@ export function useRelatedProducts(productId: string, limit = 4) {
     staleTime: 30_000,
   });
 }
+
+/**
+ * Genuine co-purchases for a product, with a labelled related fallback when the
+ * order history has nothing to say. Consumers must read `basis` before using a
+ * "frequently bought" heading.
+ */
+export function useFrequentlyBoughtTogether(productId: string, limit = 3) {
+  return useQuery({
+    queryKey: queryKeys.frequentlyBoughtTogether(productId, limit),
+    queryFn: () => api.getFrequentlyBoughtTogether(productId, limit),
+    enabled: Boolean(productId),
+    staleTime: 30_000,
+  });
+}

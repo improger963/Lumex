@@ -30,6 +30,13 @@ import {
 } from '../lib/delivery';
 import { scoreProductRelevance } from '../lib/search';
 import {
+  coPurchaseCounts,
+  countUnitsSold,
+  MIN_BEST_SELLER_PRODUCTS,
+  MIN_CO_PURCHASE_ORDERS,
+  rankRelated,
+} from '../lib/recommendations';
+import {
   computeOrderFinanceSnapshot,
   evaluatePriceWarning,
   normalizeFinanceSettings,
@@ -514,6 +521,13 @@ export async function getBrands(): Promise<Brand[]> {
   return db.getAll('brands');
 }
 
+/**
+ * Related products for a product page.
+ *
+ * Ranking lives in lib/recommendations so every surface agrees on what
+ * "related" means: shared taxonomy, shared spec values and a comparable price.
+ * No popularity claim is made here.
+ */
 export async function getRelatedProducts(
   productId: string,
   limit = 4,
@@ -529,15 +543,135 @@ export async function getRelatedProducts(
     throw new ApiError(404, 'NOT_FOUND', 'Product not found');
   }
   const nowMs = Date.now();
-  const candidates = all.filter(
-    (p) => p.active && p.id !== productId && p.categoryId === target.categoryId,
+  const ranked = rankRelated(
+    target,
+    all.filter((p) => p.active && p.id !== productId),
+    limit,
   );
-  const fallback = all.filter(
-    (p) => p.active && p.id !== productId && p.categoryId !== target.categoryId,
+  return ranked.map((p) => toPublicProduct(p, nowMs, promoRules));
+}
+
+export type CoPurchaseResult = {
+  products: PublicProduct[];
+  /**
+   * How the list was assembled. `orders` means each product was actually bought
+   * alongside this one; `category` means it is a related-products fallback and
+   * must never be labelled as a co-purchase.
+   */
+  basis: 'orders' | 'category';
+  /** Strongest co-purchase count behind the list; 0 on the fallback path. */
+  signalOrders: number;
+};
+
+/**
+ * Products that appear in the same orders as `productId`.
+ *
+ * Reversed orders are excluded and a product only qualifies once at least
+ * MIN_CO_PURCHASE_ORDERS separate orders agree, so one coincidental basket never
+ * becomes a "frequently bought together" claim. When nothing qualifies the
+ * caller receives a clearly separated related-products fallback.
+ */
+export async function getFrequentlyBoughtTogether(
+  productId: string,
+  limit = 3,
+): Promise<CoPurchaseResult> {
+  await simulateNetwork();
+  const db = await getDb();
+  const [target, all, orders, promoRules] = await Promise.all([
+    db.get('products', productId),
+    db.getAll('products'),
+    db.getAll('orders'),
+    db.getAll('promoRules'),
+  ]);
+  if (!target) {
+    throw new ApiError(404, 'NOT_FOUND', 'Product not found');
+  }
+  const nowMs = Date.now();
+  const productsById = new Map(all.map((p) => [p.id, p]));
+  const counted = orders.filter(
+    (order) => order.status !== 'cancelled' && order.status !== 'returned',
   );
-  return [...candidates, ...fallback]
-    .slice(0, limit)
-    .map((p) => toPublicProduct(p, nowMs, promoRules));
+
+  const coPurchased: Product[] = [];
+  let signalOrders = 0;
+  for (const counter of coPurchaseCounts(counted, productId)) {
+    if (coPurchased.length >= limit) break;
+    if (counter.orders < MIN_CO_PURCHASE_ORDERS) break;
+    const product = productsById.get(counter.productId);
+    if (!product || !product.active || product.stock <= 0) continue;
+    coPurchased.push(product);
+    signalOrders = Math.max(signalOrders, counter.orders);
+  }
+
+  if (coPurchased.length > 0) {
+    return {
+      products: coPurchased.map((p) => toPublicProduct(p, nowMs, promoRules)),
+      basis: 'orders',
+      signalOrders,
+    };
+  }
+
+  const related = rankRelated(
+    target,
+    all.filter((p) => p.active && p.stock > 0 && p.categoryId === target.categoryId),
+    limit,
+  );
+  return {
+    products: related.map((p) => toPublicProduct(p, nowMs, promoRules)),
+    basis: 'category',
+    signalOrders: 0,
+  };
+}
+
+export type BestSellerResult = {
+  products: PublicProduct[];
+  /** `orders` only when a verified sales history backs the ranking. */
+  basis: 'orders' | 'none';
+  /** Units behind the returned list; 0 when there is no history. */
+  unitsSold: number;
+};
+
+/**
+ * Best sellers derived from real order lines.
+ *
+ * There is no synthetic popularity source: without a sales history the feed is
+ * empty (`basis: 'none'`) and the homepage drops the rail instead of showing an
+ * arbitrary list under a "popular" heading.
+ */
+export async function getBestSellerProducts(
+  limit = 8,
+): Promise<BestSellerResult> {
+  await simulateNetwork();
+  const db = await getDb();
+  const [all, orders, promoRules] = await Promise.all([
+    db.getAll('products'),
+    db.getAll('orders'),
+    db.getAll('promoRules'),
+  ]);
+  const nowMs = Date.now();
+  const productsById = new Map(all.map((p) => [p.id, p]));
+  const counted = orders.filter(
+    (order) => order.status !== 'cancelled' && order.status !== 'returned',
+  );
+
+  const ranked: Product[] = [];
+  let unitsSold = 0;
+  for (const counter of countUnitsSold(counted)) {
+    if (ranked.length >= limit) break;
+    const product = productsById.get(counter.productId);
+    if (!product || !product.active) continue;
+    ranked.push(product);
+    unitsSold += counter.units;
+  }
+
+  if (ranked.length < MIN_BEST_SELLER_PRODUCTS) {
+    return { products: [], basis: 'none', unitsSold: 0 };
+  }
+  return {
+    products: ranked.map((p) => toPublicProduct(p, nowMs, promoRules)),
+    basis: 'orders',
+    unitsSold,
+  };
 }
 
 // ---------------- PUBLIC ORDERS ----------------

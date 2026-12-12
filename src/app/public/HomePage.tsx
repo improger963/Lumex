@@ -142,17 +142,25 @@ export function HomePage() {
               <HeroCarousel
                 config={carouselConfig}
                 slides={slides}
+                headingLevel={1}
               />
             ) : slidesLoading ? (
-              <div
-                aria-hidden="true"
-                className="lumex-shimmer h-[380px] w-full rounded-hero bg-surface-soft lg:h-[460px]"
-              />
+              // The hero is the page's `h1`, so the loading branch keeps the
+              // heading (with the fallback copy) instead of leaving the
+              // document without one while campaign slides resolve.
+              <>
+                <h1 className="sr-only">{fallbackHeadline}</h1>
+                <div
+                  aria-hidden="true"
+                  className="lumex-shimmer h-[380px] w-full rounded-hero bg-surface-soft lg:h-[460px]"
+                />
+              </>
             ) : (
               <HeroCarouselFallback
                 imageSrc={fallbackImage}
                 eyebrow={fallbackEyebrow}
                 heading={fallbackHeadline}
+                headingLevel={1}
                 subtext={fallbackSubtext}
                 primaryLabel={fallbackPrimaryLabel}
                 primaryUrl={fallbackPrimaryUrl}

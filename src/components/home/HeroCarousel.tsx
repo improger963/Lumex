@@ -113,12 +113,19 @@ export function HeroCarousel({
   slides,
   className,
   forceMobile = false,
+  headingLevel = 2,
 }: {
   config: HeroSlidesContent;
   slides: HeroSlide[];
   className?: string;
   /** Admin preview: render the mobile artwork inside a narrow frame. */
   forceMobile?: boolean;
+  /**
+   * On the homepage the live campaign headline is the page's only `h1`:
+   * the section headings below it are `h2`, so the outline has no gap.
+   * Previews and embeds keep the default `h2`.
+   */
+  headingLevel?: 1 | 2;
 }) {
   const { t } = useTranslation();
   const tr = useContentTranslator();
@@ -285,6 +292,9 @@ export function HeroCarousel({
             theme === 'dark'
               ? 'from-white via-white/60 to-transparent'
               : 'from-obsidian-900 via-obsidian-900/75 to-transparent';
+          // Only the visible slide can own the `h1`; the rest carry `aria-hidden`
+          // and stay `h2`, so the document never exposes more than one `h1`.
+          const Heading = headingLevel === 1 && active ? 'h1' : 'h2';
 
           return (
             <div
@@ -391,14 +401,14 @@ export function HeroCarousel({
                     </p>
                   )}
                   {heading && (
-                    <h2
+                    <Heading
                       className={cn(
                         'text-balance font-heading text-hero',
                         theme === 'dark' ? 'text-ink' : 'text-white',
                       )}
                     >
                       {heading}
-                    </h2>
+                    </Heading>
                   )}
                   {description && (
                     <p
@@ -531,6 +541,7 @@ export function HeroCarouselFallback({
   secondaryLabel,
   secondaryUrl,
   imageSrc,
+  headingLevel = 2,
 }: {
   imageSrc: string;
   eyebrow?: string;
@@ -540,7 +551,10 @@ export function HeroCarouselFallback({
   primaryUrl: string;
   secondaryLabel?: string;
   secondaryUrl?: string;
+  /** Matches `HeroCarousel`: the homepage headline carries the page `h1`. */
+  headingLevel?: 1 | 2;
 }) {
+  const Heading = headingLevel === 1 ? 'h1' : 'h2';
   return (
     <section className="relative isolate flex h-full min-h-[380px] w-full min-w-0 overflow-hidden rounded-hero bg-surface-dark text-white shadow-2 lg:min-h-[460px]">
       <div aria-hidden="true" className="absolute inset-0">
@@ -552,7 +566,7 @@ export function HeroCarouselFallback({
           {eyebrow && (
             <p className="text-caption font-semibold text-champagne-300">{eyebrow}</p>
           )}
-          <h2 className="text-balance font-heading text-hero">{heading}</h2>
+          <Heading className="text-balance font-heading text-hero">{heading}</Heading>
           {subtext && (
             <p className="max-w-[46ch] text-pretty text-small leading-relaxed text-white/85 sm:text-body">
               {subtext}

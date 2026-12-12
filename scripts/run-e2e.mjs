@@ -182,11 +182,12 @@ async function run() {
     await assertNoFloatingDockOverlap(page, 'desktop /');
 
     // The footer carries its own language switch, so the header (banner) scope is
-    // required for an unambiguous target.
+    // required for an unambiguous target. The switch renders real links (hreflang /
+    // crawlable alternates), so the role is `link`, not `button`.
     const headerLangSwitch = page.getByRole('banner').getByRole('group', { name: /Լեզու|Язык/ });
-    await headerLangSwitch.getByRole('button', { name: 'РУС' }).click();
+    await headerLangSwitch.getByRole('link', { name: 'РУС' }).click();
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
-    await headerLangSwitch.getByRole('button', { name: 'ՀԱՅ' }).click();
+    await headerLangSwitch.getByRole('link', { name: 'ՀԱՅ' }).click();
     await page.waitForFunction(() => document.documentElement.lang === 'hy');
 
     const searchInput = page.locator('header input').first();

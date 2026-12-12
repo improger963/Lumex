@@ -96,11 +96,14 @@ export function LumexImage({
         >
           <FallbackIcon aria-hidden="true" className="size-5 shrink-0 text-ink-muted @[112px]:size-9" strokeWidth={1.25} />
           {showFallbackLabel && (
+            // The responsive visibility lives on the wrapper: `@[112px]:block` on
+            // the same element as `line-clamp-2` replaced its `display:-webkit-box`
+            // and the label grew to three lines, so cards lost their fixed height.
             <span
               aria-hidden="true"
-              className="hidden line-clamp-2 max-w-[20ch] text-caption text-ink-muted @[112px]:block"
+              className="hidden max-w-[20ch] text-caption text-ink-muted @[112px]:block"
             >
-              {fallbackLabel}
+              <span className="line-clamp-2">{fallbackLabel}</span>
             </span>
           )}
         </div>

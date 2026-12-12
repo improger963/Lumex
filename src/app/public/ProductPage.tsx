@@ -33,7 +33,6 @@ import { PriceBlock } from '../../components/common/PriceBlock';
 import { QuantityStepper } from '../../components/common/QuantityStepper';
 import { StockBadge } from '../../components/common/StockBadge';
 import { MessengerLinks } from '../../components/communication/MessengerLinks';
-import { ProductDeliveryBlock } from '../../components/delivery/ProductDeliveryBlock';
 import { ProductGallery } from '../../components/product/ProductGallery';
 import { ProductGrid } from '../../components/product/ProductGrid';
 import { QuickOrderModal } from '../../components/product/QuickOrderModal';
@@ -112,7 +111,6 @@ export function ProductPage() {
   const [justAdded, setJustAdded] = useState(false);
   const justAddedTimerRef = useRef<number | null>(null);
   const reviewsRef = useRef<HTMLDivElement | null>(null);
-  const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [descOpen, setDescOpen] = useState(true);
   const [specsOpen, setSpecsOpen] = useState(false);
   const [shippingOpen, setShippingOpen] = useState(false);
@@ -165,7 +163,6 @@ export function ProductPage() {
     setLoadedSnapshotSlug(null);
     setLiveUpdated(false);
     setJustAdded(false);
-    setDeliveryOpen(false);
     setDescOpen(true);
     setSpecsOpen(false);
     setShippingOpen(false);
@@ -871,30 +868,6 @@ export function ProductPage() {
                   </div>
                 </div>
               )}
-
-              <div className="border-y border-border-default">
-                <button
-                  type="button"
-                  aria-expanded={deliveryOpen}
-                  aria-controls="pdp-delivery-panel"
-                  onClick={() => setDeliveryOpen((v) => !v)}
-                  className="flex w-full items-center justify-between gap-3 py-4 text-left text-small font-medium text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-                >
-                  <span>
-                    {t('delivery.product.title')}{deliveryRangeLabel ? ` · ${deliveryRangeLabel}` : ''}
-                  </span>
-                  <ChevronDown
-                    className={cn(
-                      'size-4 shrink-0 text-ink-muted transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none',
-                      deliveryOpen && 'rotate-180',
-                    )}
-                    aria-hidden="true"
-                  />
-                </button>
-                <CollapseRegion open={deliveryOpen} id="pdp-delivery-panel">
-                  <ProductDeliveryBlock product={product} quantity={qty} className="rounded-none border-0 bg-transparent" />
-                </CollapseRegion>
-              </div>
 
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
               {needsBackInStock ? (

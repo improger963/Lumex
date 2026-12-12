@@ -26,18 +26,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/ca
 import { Skeleton } from '../../components/ui/skeleton';
 import { Input } from '../../components/ui/input';
 import { addDaysToKey, diffDaysKeys, getStoreDateKey, isValidDateKey } from '../../lib/delivery';
-import { isPromoRuleExpiringSoon } from '../../lib/pricing';
 import {
+  useActionCenter,
   useAdminOrders,
   useAdminProducts,
   useAdminStats,
   useStoreSettings,
-  usePromoRules,
 } from '../../features/admin';
 import { useLumexReducedMotion } from '../../lib/motion';
 import { canViewCostPrice } from '../../lib/permissions';
 import { formatAmd, formatNumber, formatShortDate, getLocalized } from '../../lib/utils';
-import type { AdminStatsPeriod, GetProductsParams, Locale, OrderStatus } from '../../services/types';
+import type { AdminStatsPeriod, Locale, OrderStatus } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 
@@ -54,15 +53,6 @@ function computePercentDelta(current: number, previous: number): number | null {
 
 const PERIOD_OPTIONS = ['today', 'yesterday', 'week', 'month', 'currentMonth', 'previousMonth', 'custom'] as const;
 type PeriodPreset = typeof PERIOD_OPTIONS[number];
-
-function ProductHealthTask({ health }: { health: NonNullable<GetProductsParams['health']> }) {
-  const { t } = useTranslation();
-  const query = useAdminProducts({ health, archived: false, page: 1, pageSize: 1 });
-  return <Link to={`/admin/products?health=${health}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:border-brand-300 hover:bg-surface-muted active:scale-[0.99] motion-reduce:active:scale-100">
-    <span>{t(`adminV7.${health}`)}</span>
-    <span className="font-semibold tabular-nums">{query.isLoading ? '…' : query.isError ? t('customerSpace.dataUnavailable') : formatNumber(query.data?.total ?? 0)}</span>
-  </Link>;
-}
 
 function OrderStatusSummary({ status }: { status: OrderStatus }) {
   const { t } = useTranslation();
@@ -131,9 +121,8 @@ export function DashboardPage() {
   // Orders whose promised window ends within 2 days or has already passed while
   // still open — `isPromiseAtRisk` treats an overdue promise as at risk too.
   const atRiskOrdersQuery = useAdminOrders({ page: 1, pageSize: 1, atRiskOnly: true });
-  const lateOrdersQuery = useAdminOrders({ page: 1, pageSize: 1, lateOnly: true });
   const newOrdersQuery = useAdminOrders({ status: 'new', page: 1, pageSize: 1 });
-  const rulesQuery = usePromoRules();
+  const actionCenter = useActionCenter();
 
   if (statsQuery.isError) {
     return (
@@ -156,7 +145,6 @@ export function DashboardPage() {
   const aovDelta = stats
     ? computePercentDelta(stats.aov, stats.aovPrev)
     : null;
-  const totalChatsQueued = stats?.unreadChats ?? 0;
   const totalOutboxQueued = (stats?.queuedOutbox ?? 0) + (stats?.failedOutbox ?? 0);
   const atRiskOrdersCount = atRiskOrdersQuery.data?.total ?? 0;
 
@@ -169,14 +157,7 @@ export function DashboardPage() {
     { to: '/admin/products?import=1', icon: Plus, title: t('adminV7.importProducts') },
     { to: '/admin/coupons?new=1', icon: Ticket, title: t('admin.dashboard.quickActions.createCoupon') },
   ];
-  const taskLinks = [
-    { to: '/admin/orders?late=1', label: t('delivery.order.lateFilter'), count: lateOrdersQuery.isError ? undefined : lateOrdersQuery.data?.total },
-    { to: '/admin/moderation?tab=reviews&pending=1', label: t('adminExtra.tabReviews'), count: stats?.pendingReviews },
-    { to: '/admin/moderation?tab=callbacks&pending=1', label: t('adminExtra.tabCallbacks'), count: stats?.pendingCallbacks },
-    { to: '/admin/chats?unread=1', label: t('adminV7.unreadOnly'), count: stats ? totalChatsQueued : undefined },
-    { to: '/admin/products?stock=low', label: t('admin.dashboard.lowStockTitleDynamic', { threshold: defaultThreshold }), count: lowStockQuery.isError ? undefined : lowStockQuery.data?.total },
-    { to: '/admin/promotions?tab=active', label: t('adminV7.expiringCampaigns'), count: rulesQuery.data?.filter((rule) => isPromoRuleExpiringSoon(rule)).length },
-  ];
+  const taskLinks = actionCenter.items.slice(0, 6);
 
   return (
     <AdminPage
@@ -242,13 +223,36 @@ export function DashboardPage() {
       )}
 
       <Card data-testid="admin-needs-attention">
-        <CardHeader><CardTitle>{t('adminV7.tasks')}</CardTitle><p className="text-caption text-ink-muted">{t('adminV7.tasksHint')}</p></CardHeader>
-        <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {(['new', 'confirmed', 'packed'] as const).map((status) => <OrderStatusSummary key={status} status={status} />)}
-          {taskLinks.map((task) => <Link key={task.to} to={task.to} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:border-brand-300 hover:bg-surface-muted active:scale-[0.99] motion-reduce:active:scale-100"><span>{task.label}</span><span className="font-semibold tabular-nums">{task.count === undefined ? t('customerSpace.dataUnavailable') : formatNumber(task.count)}</span></Link>)}
-          <ProductHealthTask health="missingPrices" />
-          <ProductHealthTask health="missingPhotos" />
-          {canSeeCost && <ProductHealthTask health="profitWarnings" />}
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <CardTitle>{t('adminV7.tasks')}</CardTitle>
+            <Link to="/admin/action-center" className="inline-flex min-h-9 items-center gap-1 rounded-control text-caption font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:text-emerald-700 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11">
+              <span>{t('adminActionCenter.openActionCenter')}</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <p className="text-caption text-ink-muted">{t('adminV7.tasksHint')}</p>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {taskLinks.length === 0 ? (
+            <p className="text-small text-ink-muted">
+              {actionCenter.isLoading ? t('common.loading') : t('adminActionCenter.emptyTitle')}
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {taskLinks.map((item) => (
+                <Link key={item.id} to={item.to} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:border-brand-300 hover:bg-surface-muted active:scale-[0.99] motion-reduce:active:scale-100">
+                  <span>{t(`adminActionCenter.items.${item.id}.label`)}</span>
+                  <span className="font-semibold tabular-nums">{formatNumber(item.count)}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+          {actionCenter.items.length > taskLinks.length && (
+            <p className="text-caption text-ink-muted">
+              {t('adminActionCenter.dashboardHint', { count: taskLinks.length })}
+            </p>
+          )}
         </CardContent>
       </Card>
 

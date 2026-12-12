@@ -14,6 +14,7 @@ import {
   Images,
   LayoutDashboard,
   LayoutTemplate,
+  ListChecks,
   LogOut,
   Mail,
   MessagesSquare,
@@ -31,7 +32,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { useAdminStats } from '../../features/admin';
+import { useActionCenter, useAdminStats } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { can, type Capability } from '../../lib/permissions';
@@ -56,7 +57,7 @@ type NavItem = {
   adminOnly?: boolean;
   /** Capability that gates the item (see lib/permissions). */
   capability?: Capability;
-  badgeKey?: 'moderation' | 'chats' | 'outbox';
+  badgeKey?: 'moderation' | 'chats' | 'outbox' | 'attention';
   /** Secondary deep links, rendered indented under the item. */
   children?: { to: string; labelKey: string }[];
 };
@@ -84,6 +85,13 @@ const NAV_GROUPS: NavGroup[] = [
         labelKey: 'admin.sidebar.dashboard',
         icon: LayoutDashboard,
         end: true,
+      },
+      {
+        to: '/admin/action-center',
+        labelKey: 'admin.sidebar.actionCenter',
+        icon: ListChecks,
+        end: true,
+        badgeKey: 'attention',
       },
     ],
   },
@@ -277,6 +285,11 @@ export function AdminSidebar({
   const role = useAuthStore((s) => s.role);
   const logoutMutation = useLogout();
   const statsQuery = useAdminStats();
+  // Same rule list the dashboard and the Action Center are built from, so the
+  // sidebar badge can never disagree with the page it opens. It counts open
+  // areas rather than records: a backlog of hundreds is not a usable nav badge,
+  // and the page states both numbers.
+  const actionCenter = useActionCenter();
   const prefersReduced = useLumexReducedMotion();
   const [userCollapsedPref, setUserCollapsedPref] = useState<boolean | null>(() => {
     try {
@@ -319,10 +332,11 @@ export function AdminSidebar({
   const outboxAlertCount =
     (statsQuery.data?.queuedOutbox ?? 0) + (statsQuery.data?.failedOutbox ?? 0);
 
-  const getBadgeCount = (badgeKey?: 'moderation' | 'chats' | 'outbox'): number => {
+  const getBadgeCount = (badgeKey?: 'moderation' | 'chats' | 'outbox' | 'attention'): number => {
     if (badgeKey === 'moderation') return pendingModerationCount;
     if (badgeKey === 'chats') return unreadChatsCount;
     if (badgeKey === 'outbox') return outboxAlertCount;
+    if (badgeKey === 'attention') return actionCenter.summary.areas;
     return 0;
   };
 

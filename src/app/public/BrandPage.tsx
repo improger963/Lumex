@@ -176,7 +176,7 @@ export function BrandPage() {
               <StaggerItem key={item.id}>
                 <Link
                   to={`/brand/${item.slug}`}
-                  className="group/brand flex h-24 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-5 shadow-1 transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  className="group/brand flex h-24 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-5 shadow-1 transition-[transform,box-shadow,border-color] duration-(--motion-button) hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   <span className="font-heading text-small font-bold tracking-[0.1em] uppercase text-ink">
                     {item.name}

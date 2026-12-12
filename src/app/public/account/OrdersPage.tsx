@@ -164,7 +164,7 @@ export function OrdersPage() {
               aria-pressed={active}
               onClick={() => handleFilterChange(tab.key)}
               className={cn(
-                'relative inline-flex max-w-full min-h-11 min-w-0 items-center gap-2 rounded-control px-3 py-2 text-left text-small transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
+                'relative inline-flex max-w-full min-h-11 min-w-0 items-center gap-2 rounded-control px-3 py-2 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
                 active
                   ? 'font-semibold text-emerald-800'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -385,7 +385,7 @@ export function OrdersPage() {
                           onClick={() =>
                             setExpandedOrderId((prev) => (prev === order.id ? null : order.id))
                           }
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-3 py-2 text-small font-medium text-ink-muted transition-all duration-(--motion-button) hover:border-border-strong hover:text-ink active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-3 py-2 text-small font-medium text-ink-muted transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-border-strong hover:text-ink active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                         >
                           <span>{t('account.order.items')}</span>
                           <ChevronDown
@@ -398,7 +398,7 @@ export function OrdersPage() {
                         </button>
                         <Link
                           to={`/account/orders/${order.id}`}
-                          className="inline-flex min-h-11 items-center gap-2 rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-all duration-(--motion-button) hover:bg-emerald-100 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-100 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                         >
                           <span>{t('account.orders.view')}</span>
                           <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} />

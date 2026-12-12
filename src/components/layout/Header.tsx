@@ -481,7 +481,7 @@ export function Header() {
           <div className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4">
             <Link
               to="/"
-              className="flex min-h-11 shrink-0 items-center rounded-control transition-opacity duration-200 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex min-h-11 shrink-0 items-center rounded-control transition-opacity duration-(--motion-standard) hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             >
               <Logo size="sm" className="md:hidden" />
               <Logo size="md" className="hidden md:inline-flex" />
@@ -498,7 +498,7 @@ export function Header() {
               aria-expanded={megaOpen}
               aria-controls={megaOpen ? 'header-catalog-panel' : undefined}
               className={cn(
-                'hidden h-11 shrink-0 items-center gap-2 rounded-control px-3 lg:px-4 text-small font-semibold shadow-1 transition-all duration-150 whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
+                'hidden h-11 shrink-0 items-center gap-2 rounded-control px-3 lg:px-4 text-small font-semibold shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
                 megaOpen
                   ? 'bg-emerald-900 text-white'
                   : 'bg-emerald-800 text-white hover:bg-emerald-900 hover:shadow-2',
@@ -508,7 +508,7 @@ export function Header() {
               <span className="sr-only lg:not-sr-only">{t('nav.catalog')}</span>
               <ChevronDown
                 className={cn(
-                  'hidden size-4 shrink-0 transition-transform duration-150 lg:block',
+                  'hidden size-4 shrink-0 transition-transform duration-(--motion-button) lg:block',
                   megaOpen && 'rotate-180',
                 )}
                 aria-hidden="true"
@@ -1677,7 +1677,7 @@ export function Header() {
                                   key={sub.id}
                                   to={`/catalog?category=${sub.slug}`}
                                   onClick={() => setMegaOpen(false)}
-                                  className="group/sub flex items-center justify-between gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-all duration-150 hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
+                                  className="group/sub flex items-center justify-between gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
                                 >
                                   <span className="flex min-w-0 items-center gap-3">
                                     <span className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
@@ -1744,7 +1744,7 @@ export function Header() {
                                     key={prod.id}
                                     to={`/product/${prod.slug}`}
                                     onClick={() => setMegaOpen(false)}
-                                    className="group/prod flex items-center gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-all duration-150 hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
+                                    className="group/prod flex items-center gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
                                   >
                                     <span className="size-14 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                                       <LumexImage

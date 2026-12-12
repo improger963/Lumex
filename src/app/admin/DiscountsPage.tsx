@@ -631,7 +631,7 @@ export function DiscountsPage() {
                       setPickerOpen(false);
                       navigate(`/admin/products/${prod.id}?focus=discount`);
                     }}
-                    className="flex min-h-14 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-all duration-(--motion-button) hover:bg-emerald-50/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:transform-none"
+                    className="flex min-h-14 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:transform-none"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="size-9 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">

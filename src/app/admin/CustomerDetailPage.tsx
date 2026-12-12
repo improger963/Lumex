@@ -389,7 +389,7 @@ function OrderHistory({ profile, lang }: { profile: CustomerProfile; lang: Local
             </thead>
             <tbody>
               {profile.orders.map((o) => (
-                <tr key={o.id} className="border-t border-border-subtle transition-colors duration-150 hover:bg-surface-muted/40">
+                <tr key={o.id} className="border-t border-border-subtle transition-colors duration-(--motion-button) hover:bg-surface-muted/40">
                   <td className="py-1">
                     <Link to={`/admin/orders/${o.id}`} className="text-emerald-700 underline">{o.id}</Link>
                   </td>

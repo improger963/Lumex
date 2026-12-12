@@ -355,7 +355,7 @@ export function ChatsPage() {
                     onClick={() => setSelectedId(conv.id)}
                     aria-pressed={active}
                     className={cn(
-                      'flex w-full flex-col gap-2 p-4 text-left transition-all duration-(--motion-button) hover:bg-surface-muted/60 active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none',
+                      'flex w-full flex-col gap-2 p-4 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-surface-muted/60 active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none',
                       active && 'bg-emerald-50/70',
                     )}
                   >

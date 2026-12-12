@@ -123,7 +123,7 @@ export function OrderTimeline({
         <div
           className={cn(
             'absolute top-[38px] left-[10%] hidden h-[2px] rounded-full bg-emerald-700 sm:block',
-            !prefersReduced && 'transition-[width] duration-200',
+            !prefersReduced && 'transition-[width] duration-(--motion-standard)',
           )}
           aria-hidden="true"
           style={{
@@ -150,7 +150,7 @@ export function OrderTimeline({
                   transition={prefersReduced ? { duration: 0 } : LUMEX_SPRING.snappy}
                   className={cn(
                     'flex size-11 shrink-0 items-center justify-center rounded-full border',
-                    !prefersReduced && 'transition-colors duration-200',
+                    !prefersReduced && 'transition-colors duration-(--motion-standard)',
                     isCurrent
                       ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
                       : isDone

@@ -854,7 +854,7 @@ export function ProductPage() {
                           onClick={() => setSelectedVariantId(variant.id)}
                           aria-pressed={active}
                           className={cn(
-                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-all duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
                             active
                               ? 'border-brand-800 bg-brand-800 text-white shadow-1'
                               : 'border-border-strong bg-surface text-ink hover:border-emerald-400 hover:bg-surface-soft',

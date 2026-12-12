@@ -164,7 +164,7 @@ export function ModerationPage() {
                 onClick={() => setTab(item.key)}
                 aria-pressed={active}
                 className={cn(
-                  'relative flex min-h-11 max-w-full items-center gap-2 rounded-control border px-3 py-2 text-small font-medium transition-colors duration-150 active:scale-[0.98] motion-reduce:transition-none',
+                  'relative flex min-h-11 max-w-full items-center gap-2 rounded-control border px-3 py-2 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none',
                   active
                     ? 'border-emerald-200 text-emerald-900'
                     : 'border-transparent text-ink-muted hover:text-ink',

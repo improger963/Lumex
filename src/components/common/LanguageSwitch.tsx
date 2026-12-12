@@ -76,7 +76,7 @@ export function LanguageSwitch({ tone = 'light', compact = false }: LanguageSwit
           onClick={handleSelect(language.code)}
           aria-current={lang === language.code ? 'true' : undefined}
           className={cn(
-            'inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 py-2 text-center font-sans text-caption font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
+            'inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 py-2 text-center font-sans text-caption font-semibold whitespace-nowrap transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
             lang === language.code
               ? isDark
                 ? 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-600'

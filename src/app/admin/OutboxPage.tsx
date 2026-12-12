@@ -417,7 +417,7 @@ export function OutboxPage() {
                       <tr
                         key={row.id}
                         data-testid={`outbox-row-${row.id}`}
-                        className="transition-colors duration-150 hover:bg-surface-muted/40"
+                        className="transition-colors duration-(--motion-button) hover:bg-surface-muted/40"
                       >
                         <td className="whitespace-nowrap px-4 py-3 text-caption text-ink-muted tabular-nums">
                           {formatDateTime(row.createdAt, lang)}
@@ -539,7 +539,7 @@ export function OutboxPage() {
                         aria-pressed={active}
                         disabled={updateTemplateMutation.isPending}
                         className={cn(
-                          'flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-left text-small transition-all duration-150 active:scale-[0.99] motion-reduce:transform-none',
+                          'flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.99] motion-reduce:transform-none',
                           active
                             ? 'bg-emerald-50 font-semibold text-emerald-800'
                             : 'text-ink-muted hover:bg-surface-muted hover:text-ink',

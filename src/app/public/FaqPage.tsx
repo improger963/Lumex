@@ -133,14 +133,14 @@ export function FaqPage() {
                     aria-controls={`${accordionId}-panel-${idx}`}
                     aria-expanded={isOpen}
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-150 hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
+                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-(--motion-button) hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
                   >
                     <span className="flex min-w-0 items-center gap-3 font-heading text-body font-semibold text-ink">
                       <HelpCircle className="size-5 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
                       <span className="min-w-0 break-words">{item.q}</span>
                     </span>
                     <ChevronDown
-                      className={cn('size-5 shrink-0 text-ink-muted transition-transform duration-200 motion-reduce:transition-none', isOpen && 'rotate-180')}
+                      className={cn('size-5 shrink-0 text-ink-muted transition-transform duration-(--motion-standard) motion-reduce:transition-none', isOpen && 'rotate-180')}
                       aria-hidden="true"
                     />
                   </button>

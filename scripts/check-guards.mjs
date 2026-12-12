@@ -218,6 +218,27 @@ const RULES = [
     message:
       'Off-scale text size — use the type ramp (text-micro … text-display, text-price*). `text-base` is the only allowed Tailwind size (16px control floor).',
   },
+  // Motion has one clock (src/lib/motion.ts → --motion-* custom properties).
+  // A raw millisecond duration silently forks that clock: the interaction keeps
+  // its old speed after a token change, and reduced-motion overrides read the
+  // token, not the literal. Every transition must name a token instead.
+  {
+    id: 'raw-duration',
+    pattern: /\bduration-\d+/,
+    allow: (rel) => !isTokenScanTarget(rel),
+    message:
+      'Raw transition duration — use a motion token, e.g. duration-(--motion-button), duration-(--motion-hover), duration-(--motion-image).',
+  },
+  // `transition-all` animates every property, including ones that trigger
+  // layout. Interactive surfaces should name colours, transform, shadow opacity
+  // or an explicit arbitrary property list so hover/press stays compositor-only.
+  {
+    id: 'transition-all',
+    pattern: /\btransition-all\b/,
+    allow: (rel) => !isTokenScanTarget(rel),
+    message:
+      'transition-all — name the animated properties (`transition-[colors,transform,box-shadow]`, `transition-colors`) to keep interaction compositor-only.',
+  },
 ];
 
 function collectFiles(dir, acc = []) {

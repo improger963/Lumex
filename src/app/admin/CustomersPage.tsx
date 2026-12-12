@@ -86,7 +86,7 @@ export function CustomersPage() {
           <button
             type="button"
             onClick={() => setSearchParams((prev) => { prev.delete('group'); return prev; })}
-            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-150 active:scale-[0.98] ${!groupFilter ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] ${!groupFilter ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
           >
             {!groupFilter && (
               <SelectionIndicator
@@ -101,7 +101,7 @@ export function CustomersPage() {
               key={g}
               type="button"
               onClick={() => setSearchParams((prev) => { prev.set('group', g); return prev; })}
-              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-150 active:scale-[0.98] ${groupFilter === g ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] ${groupFilter === g ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
             >
               {groupFilter === g && (
                 <SelectionIndicator

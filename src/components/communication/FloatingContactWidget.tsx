@@ -205,7 +205,7 @@ export function FloatingContactWidget() {
                   setChatOpen(false);
                   setMenuOpen((prev) => !prev);
                 }}
-                className="inline-flex size-11 items-center justify-center rounded-full border border-border-subtle bg-surface text-small font-semibold text-ink shadow-2 transition-all duration-(--motion-hover) hover:border-emerald-600 hover:bg-emerald-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:active:scale-100"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-border-subtle bg-surface text-small font-semibold text-ink shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-hover) hover:border-emerald-600 hover:bg-emerald-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:active:scale-100"
               >
                 {menuOpen ? (
                   <X className="size-5 text-ink" aria-hidden="true" />
@@ -227,7 +227,7 @@ export function FloatingContactWidget() {
                 setMenuOpen(false);
                 setChatOpen((prev) => !prev);
               }}
-              className="relative inline-flex size-11 items-center justify-center rounded-full bg-emerald-700 text-small font-semibold text-white shadow-2 transition-all duration-(--motion-hover) hover:bg-emerald-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:active:scale-100"
+              className="relative inline-flex size-11 items-center justify-center rounded-full bg-emerald-700 text-small font-semibold text-white shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-hover) hover:bg-emerald-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:active:scale-100"
             >
               <MessagesSquare className="size-5 shrink-0" aria-hidden="true" />
               <span className="sr-only">{t('comm.chat.openButton')}</span>

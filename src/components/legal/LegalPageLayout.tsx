@@ -55,7 +55,7 @@ export function LegalPageLayout({
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-small font-semibold text-ink">
             <span className="text-overline uppercase">{t('legal.tocTitle')}</span>
             <ChevronDown
-              className="size-4 shrink-0 text-ink-muted transition-transform duration-200 group-open:rotate-180"
+              className="size-4 shrink-0 text-ink-muted transition-transform duration-(--motion-standard) group-open:rotate-180"
               aria-hidden="true"
             />
           </summary>
@@ -92,7 +92,7 @@ export function LegalPageLayout({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="flex min-h-11 items-start rounded-control px-2 py-3 text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    className="flex min-h-11 items-start rounded-control px-2 py-3 text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
                     <span className="mr-2 text-caption font-bold text-emerald-800 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}.

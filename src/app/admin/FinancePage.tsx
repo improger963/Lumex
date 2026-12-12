@@ -59,7 +59,7 @@ function KpiGrid({ cards, onDrill }: { cards: KpiCard[]; onDrill: (target: Drill
   const { t } = useTranslation();
   const renderCard = (card: KpiCard) => (
     <button key={card.label} type="button" onClick={() => onDrill(card.drill)}
-      className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-600/50 hover:shadow-2 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+      className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:-translate-y-0.5 hover:border-emerald-600/50 hover:shadow-2 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <span className="text-small text-ink-muted">{card.label}</span>
         <DeltaTag value={card.delta} />
@@ -509,7 +509,7 @@ export function FinancePage() {
       <Skeleton className="h-72 rounded-card" />
     </div>
   ) : (
-    <div className={cn('space-y-6 transition-opacity duration-200 motion-reduce:transition-none', financeQuery.isFetching && 'opacity-75')}>
+    <div className={cn('space-y-6 transition-opacity duration-(--motion-standard) motion-reduce:transition-none', financeQuery.isFetching && 'opacity-75')}>
       <InlineProgressTrack active={Boolean(financeQuery.isFetching && !financeQuery.isLoading)} />
       <div className="flex items-start gap-3 rounded-card border border-border-subtle bg-surface-muted/60 p-4">
         <Info className="mt-0.5 size-5 shrink-0 text-emerald-700" aria-hidden="true" />

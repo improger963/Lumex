@@ -168,7 +168,7 @@ export function ForgotPasswordPage() {
             <div className="pt-2 text-center">
               <Link
                 to="/login"
-                className="inline-flex min-h-11 items-center gap-2 text-small font-medium text-emerald-800 underline-offset-4 transition-colors duration-150 hover:underline"
+                className="inline-flex min-h-11 items-center gap-2 text-small font-medium text-emerald-800 underline-offset-4 transition-colors duration-(--motion-button) hover:underline"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 <span>{t('auth.forgot.backToLogin')}</span>

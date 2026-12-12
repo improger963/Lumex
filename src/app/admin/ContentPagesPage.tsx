@@ -118,7 +118,7 @@ export function ContentPagesPage() {
                       to={`/admin/content/pages/${encodeURIComponent(entrySlug)}`}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-small transition-all duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none',
+                        'flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none',
                         active
                           ? 'bg-emerald-50 font-semibold text-emerald-900'
                           : 'text-ink hover:bg-surface-muted',

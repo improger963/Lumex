@@ -157,7 +157,7 @@ export function CategoryPage() {
                   <Link
                     key={sub.id}
                     to={`/category/${sub.slug}`}
-                    className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-all duration-150 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-11"
+                    className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-11"
                   >
                     {getLocalized(sub.name, lang)}
                   </Link>

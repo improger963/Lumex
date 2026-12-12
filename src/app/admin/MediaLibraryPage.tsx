@@ -182,14 +182,14 @@ export function MediaLibraryPage() {
           {assets.map((asset) => (
             <li
               key={asset.id}
-              className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 motion-reduce:transform-none"
+              className="group flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:-translate-y-0.5 hover:border-border-strong hover:shadow-2 motion-reduce:transform-none"
             >
               <div className="overflow-hidden">
                 <LumexImage
                   src={asset.url}
                   alt={getLocalized(asset.alt, lang) || asset.filename}
                   fit="contain"
-                  className="aspect-[4/3] w-full transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none"
+                  className="aspect-[4/3] w-full transition-transform duration-(--motion-drawer) group-hover:scale-[1.03] motion-reduce:transform-none"
                   sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
                 />
               </div>

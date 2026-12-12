@@ -1212,7 +1212,7 @@ export function CheckoutPage() {
                           <label
                             key={m.id}
                             className={cn(
-                              'flex items-start gap-3 rounded-control border p-4 transition-all duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                              'flex items-start gap-3 rounded-control border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
                               unavailable ? 'cursor-not-allowed border-border-subtle bg-surface-muted text-ink-muted' : 'cursor-pointer active:scale-[0.99] motion-reduce:transform-none',
                               selectedMethod === m.id
                                 ? 'border-brand-800 bg-surface-sage ring-1 ring-brand-800'
@@ -1519,7 +1519,7 @@ export function CheckoutPage() {
                       <label
                         key={p.id}
                         className={cn(
-                          'flex items-start gap-3 rounded-control border p-4 transition-all duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                          'flex items-start gap-3 rounded-control border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
                           unavailable ? 'cursor-not-allowed bg-surface-muted text-ink-muted' : 'cursor-pointer active:scale-[0.99] motion-reduce:transform-none',
                           watchedValues.payment === p.id
                             ? 'border-brand-800 bg-surface-sage ring-1 ring-brand-800'

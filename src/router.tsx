@@ -332,6 +332,15 @@ export const routes: RouteObject[] = [
             },
           },
           {
+            path: 'action-center',
+            lazy: async () => {
+              const { ActionCenterPage } = await import(
+                './app/admin/ActionCenterPage'
+              );
+              return { Component: ActionCenterPage };
+            },
+          },
+          {
             path: 'products',
             lazy: async () => {
               const { ProductsListPage } = await import(

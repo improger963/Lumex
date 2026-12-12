@@ -312,7 +312,7 @@ export function CategoriesPage() {
                     }}
                     onDrop={() => void handleDropReorder(roots, null, root.id)}
                     className={cn(
-                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-surface-muted/70',
+                      'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors duration-(--motion-button) hover:bg-surface-muted/70',
                       dragId === root.id && 'border-y border-emerald-600 bg-emerald-50/70 opacity-75',
                       dragOverId === root.id && dragId !== root.id && 'border-t-2 border-t-emerald-600 bg-emerald-50/40',
                     )}
@@ -329,13 +329,13 @@ export function CategoriesPage() {
                         }
                         disabled={children.length === 0}
                         aria-expanded={children.length > 0 ? isExpanded : undefined}
-                        className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-control text-ink-muted transition-all duration-150 hover:bg-surface-muted active:scale-95 disabled:opacity-30"
+                        className="flex size-8 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-control text-ink-muted transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-surface-muted active:scale-95 disabled:opacity-30"
                         aria-label={t('admin.common.toggleChildren')}
                         title={t('admin.common.toggleChildren')}
                       >
                         <ChevronRight
                           className={cn(
-                            'size-4 transition-transform duration-150 motion-reduce:transition-none',
+                            'size-4 transition-transform duration-(--motion-button) motion-reduce:transition-none',
                             isExpanded && 'rotate-90',
                           )}
                         />
@@ -444,7 +444,7 @@ export function CategoriesPage() {
                               void handleDropReorder(children, root.id, child.id)
                             }
                             className={cn(
-                              'flex min-h-12 flex-wrap items-center justify-between gap-3 border-l-2 border-emerald-200 bg-surface-muted/45 py-3 pr-4 pl-5 transition-colors duration-150 hover:bg-surface-muted sm:pl-12',
+                              'flex min-h-12 flex-wrap items-center justify-between gap-3 border-l-2 border-emerald-200 bg-surface-muted/45 py-3 pr-4 pl-5 transition-colors duration-(--motion-button) hover:bg-surface-muted sm:pl-12',
                               dragId === child.id && 'border-y border-emerald-600 bg-emerald-50/70 opacity-75',
                               dragOverId === child.id && dragId !== child.id && 'border-t-2 border-t-emerald-600 bg-emerald-50/40',
                             )}

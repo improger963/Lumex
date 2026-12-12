@@ -266,7 +266,7 @@ export function ProfilePage() {
       </div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {overviewItems.map(({ to, label, icon: Icon, value, ready }) => (
-          <Link key={to} to={to} className="group min-w-0 space-y-3 border-b border-border-default p-4 transition-all duration-(--motion-hover) hover:-translate-y-0.5 hover:border-brand-800 hover:bg-surface-warm motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+          <Link key={to} to={to} className="group min-w-0 space-y-3 border-b border-border-default p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-hover) hover:-translate-y-0.5 hover:border-brand-800 hover:bg-surface-warm motion-reduce:transition-none motion-reduce:hover:translate-y-0">
             <div className="flex items-center justify-between gap-2">
               <Icon className="size-5 text-emerald-800 transition-transform duration-(--motion-micro) group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" aria-hidden="true" strokeWidth={1.75} />
               <ArrowRight className="size-4 text-ink-muted transition-transform duration-(--motion-micro) group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" aria-hidden="true" />

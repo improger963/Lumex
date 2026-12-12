@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog';
-import { useAdminStats } from '../../features/admin';
+import { useActionCenter } from '../../features/admin';
 import { useLogout } from '../../hooks/useAuth';
 import { useCrossTabSync } from '../../hooks/useCommunication';
 import { useScrollThreshold } from '../../hooks/useScrollThreshold';
@@ -58,7 +58,9 @@ export function AdminLayout() {
   const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
   const logoutMutation = useLogout();
-  const statsQuery = useAdminStats();
+  // The header bell and the Action Center read the same list of open work, so a
+  // cleared queue removes the dot everywhere at once.
+  const actionCenter = useActionCenter();
   const { status: realtimeStatus, mode: realtimeMode } = useRealtimeStatus();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -152,6 +154,7 @@ export function AdminLayout() {
       const titleKey = segment ? CONTENT_TITLE_KEYS[segment] : undefined;
       return titleKey ? t(`admin.cms.kinds.${titleKey}`) : t('admin.sidebar.cms');
     }
+    if (pathname.startsWith('/admin/action-center')) return t('adminActionCenter.title');
     if (pathname.startsWith('/admin/products/new')) return t('admin.products.form.newTitle');
     if (pathname.startsWith('/admin/products/')) return t('admin.products.form.editTitle');
     if (pathname.startsWith('/admin/products')) return t('admin.sidebar.products');
@@ -214,10 +217,10 @@ export function AdminLayout() {
 
   const roleLabel =
     role === 'admin' ? t('admin.roleAdmin') : t('admin.roleManager');
-  const lowStockCount = statsQuery.data?.products.lowStock ?? 0;
+  const attentionCount = actionCenter.summary.total;
   const notificationTitle =
-    lowStockCount > 0
-      ? t('admin.notifications.lowStock', { count: lowStockCount })
+    attentionCount > 0
+      ? t('admin.notifications.attention', { count: attentionCount })
       : t('admin.notifications.allGood');
 
   return (
@@ -279,14 +282,14 @@ export function AdminLayout() {
               nativeButton={false}
               render={
                 <Link
-                  to="/admin/products?stock=low"
+                  to="/admin/action-center"
                   title={notificationTitle}
                   aria-label={`${t('admin.notifications.label')}: ${notificationTitle}`}
                 />
               }
             >
               <Bell className="size-4 text-ink-muted" aria-hidden="true" />
-              {lowStockCount > 0 && (
+              {attentionCount > 0 && (
                 <span
                   aria-hidden="true"
                   className="absolute top-2 right-2 size-2 rounded-full bg-status-warning ring-2 ring-surface"

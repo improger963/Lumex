@@ -78,6 +78,7 @@ export {
   useAdminDeleteUser,
 } from '../../hooks/admin/useAdminUsers';
 export { useAdminStats } from '../../hooks/admin/useAdminStats';
+export { useActionCenter } from '../../hooks/admin/useActionCenter';
 export {
   useAdminFinance,
   useFinanceSimulator,

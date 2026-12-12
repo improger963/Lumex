@@ -39,6 +39,7 @@ const VIEWPORTS = [
 const PUBLIC_ROUTES = ['/', '/catalog', '/cart', '/checkout', '/track-order', '/contact', '/login', '/faq', '/legal/privacy', '/legal/delivery'];
 const ADMIN_ROUTES = [
   '/admin',
+  '/admin/action-center',
   '/admin/orders',
   '/admin/products',
   '/admin/settings',

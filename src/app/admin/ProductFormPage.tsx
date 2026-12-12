@@ -814,25 +814,25 @@ export function ProductFormPage() {
           </div>
         </PresenceFade>
         <nav aria-label={t('adminWorkspace.editorSections')} className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-2">
-          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.mainInfo')}
           </a>
-          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.imagesTitle')}
           </a>
-          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.identityTitle')}
           </a>
-          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.specsTitle')}
           </a>
-          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('adminExtra.variantsTitle')}
           </a>
-          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.pricingTitle')}
           </a>
-          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-all duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.stockTitle')}
           </a>
         </nav>

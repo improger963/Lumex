@@ -640,7 +640,7 @@ export function LiveChatWidget({
                 type="button"
                 onClick={() => scrollToBottom(true)}
                 aria-label={t('comm.chat.scrollToLatest')}
-                className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-all duration-(--motion-button) hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-95 motion-reduce:active:scale-100"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-95 motion-reduce:active:scale-100"
               >
                 <ArrowDown className="size-4" aria-hidden="true" />
               </button>
@@ -656,7 +656,7 @@ export function LiveChatWidget({
                   type="button"
                   disabled={sendMessage.isPending}
                   onClick={() => void sendPlainText(chip)}
-                  className="min-h-11 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-all duration-(--motion-button) hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] disabled:opacity-50 motion-reduce:active:scale-100"
+                  className="min-h-11 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] disabled:opacity-50 motion-reduce:active:scale-100"
                 >
                   {chip}
                 </button>

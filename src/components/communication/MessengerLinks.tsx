@@ -72,7 +72,7 @@ export function MessengerLinks({
       return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-obsidian-700 bg-obsidian-800 px-4 py-2 text-caption font-semibold text-white transition-colors hover:border-emerald-500 hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
     }
     if (variant === 'compact') {
-      return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors duration-150 hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600';
+      return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors duration-(--motion-button) hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600';
     }
     const accent = 'hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800';
     return cn(

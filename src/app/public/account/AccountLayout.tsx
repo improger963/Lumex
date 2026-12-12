@@ -144,7 +144,7 @@ export function AccountLayout() {
               end={item.end}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'relative inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-all duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100',
+                'relative inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100',
                 active
                   ? 'border-brand-800 bg-surface-sage font-semibold text-brand-800'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
@@ -196,7 +196,7 @@ export function AccountLayout() {
                   end={item.end}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-all duration-(--motion-button) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
+                    'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
                     active
                       ? 'bg-surface-sage font-semibold text-brand-800'
                       : 'text-ink-muted hover:bg-surface-muted hover:text-ink',

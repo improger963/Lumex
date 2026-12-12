@@ -1,6 +1,7 @@
 import { getOrCreateVisitorId } from '../lib/notifications';
 import { broadcastDomainEvent } from '../lib/queryKeys';
 import * as mock from './mockApi';
+import { categoriesTransport } from './http/categoriesTransport';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -746,56 +747,71 @@ export const api = {
   },
 
   // ---------------- CATEGORIES & BRANDS ----------------
+  // Categories are the first slice served by the backend. The transport selector
+  // decides between IndexedDB (default) and `/api/v1/categories`; when the server
+  // answered, IT publishes `category.changed`, so the facade must not echo it.
+
+  async getCategories() {
+    return (await categoriesTransport.getCategories()).value;
+  },
 
   async adminCreateCategory(
     ...args: Parameters<typeof mock.adminCreateCategory>
   ) {
-    const cat = await mock.adminCreateCategory(...args);
-    publishRealtime({
-      type: 'category.changed',
-      topic: 'public',
-      entityIds: [cat.id],
-      version: cat.version,
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
-    return cat;
+    const result = await categoriesTransport.adminCreateCategory(...args);
+    if (result.source === 'mock') {
+      publishRealtime({
+        type: 'category.changed',
+        topic: 'public',
+        entityIds: [result.value.id],
+        version: result.value.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return result.value;
   },
 
   async adminUpdateCategory(
     ...args: Parameters<typeof mock.adminUpdateCategory>
   ) {
-    const cat = await mock.adminUpdateCategory(...args);
-    publishRealtime({
-      type: 'category.changed',
-      topic: 'public',
-      entityIds: [cat.id],
-      version: cat.version,
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
-    return cat;
+    const result = await categoriesTransport.adminUpdateCategory(...args);
+    if (result.source === 'mock') {
+      publishRealtime({
+        type: 'category.changed',
+        topic: 'public',
+        entityIds: [result.value.id],
+        version: result.value.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return result.value;
   },
 
   async adminDeleteCategory(
     ...args: Parameters<typeof mock.adminDeleteCategory>
   ) {
-    await mock.adminDeleteCategory(...args);
-    publishRealtime({
-      type: 'category.changed',
-      topic: 'public',
-      entityIds: [args[0]],
-      changedFields: ['deleted'],
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const result = await categoriesTransport.adminDeleteCategory(...args);
+    if (result.source === 'mock') {
+      publishRealtime({
+        type: 'category.changed',
+        topic: 'public',
+        entityIds: [args[0]],
+        changedFields: ['deleted'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
   },
 
   async adminReorderCategories(
     ...args: Parameters<typeof mock.adminReorderCategories>
   ) {
-    const categories = await mock.adminReorderCategories(...args);
-    publishRealtime({
-      type: 'category.changed',
-      topic: 'public',
-      entityIds: args[1],
-      changedFields: ['order'],
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
-    return categories;
+    const result = await categoriesTransport.adminReorderCategories(...args);
+    if (result.source === 'mock') {
+      publishRealtime({
+        type: 'category.changed',
+        topic: 'public',
+        entityIds: args[1],
+        changedFields: ['order'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    return result.value;
   },
 
   async adminCreateBrand(...args: Parameters<typeof mock.adminCreateBrand>) {

@@ -291,6 +291,15 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // Dev console for the backend integration slice; also useful with
+            // transport = 'mock' because it then exercises the IndexedDB path.
+            path: 'dev/backend-sync',
+            lazy: async () => ({
+              Component: (await import('./app/public/BackendSyncPage'))
+                .BackendSyncPage,
+            }),
+          },
+          {
             path: '403',
             lazy: async () => ({
               Component: (await import('./app/public/ForbiddenPage'))

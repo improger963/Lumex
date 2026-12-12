@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { getBackendToken } from '../http/client';
 import {
   applyDomainInvalidation,
   type DomainEvent,
@@ -22,6 +23,7 @@ import type {
   RealtimeTopic,
   RealtimeTransport,
 } from './types';
+import { LazySocketIoTransport } from './LazySocketIoTransport';
 import { WebSocketTransport } from './WebSocketTransport';
 
 const DEFAULT_LRU_SIZE = 500;
@@ -508,6 +510,14 @@ export class RealtimeClient {
     void this.queryClient.invalidateQueries({ type: 'active' });
   }
 
+  /**
+   * Public refetch hook for transports that cannot replay missed events
+   * (Socket.IO has no server-side replay buffer yet).
+   */
+  invalidateActiveQueries(): void {
+    this.invalidateAllActiveQueries();
+  }
+
   private enqueueInvalidationsForEvent(event: RealtimeEvent): void {
     if (!this.queryClient) return;
 
@@ -697,13 +707,45 @@ export class RealtimeClient {
 
 let singletonClient: RealtimeClient | null = null;
 
+function envString(key: string): string {
+  try {
+    const env = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env;
+    const value = env?.[key];
+    return typeof value === 'string' ? value.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Transport selection:
+ *
+ * - `VITE_REALTIME_TRANSPORT=socketio` → the LUMEX backend gateway
+ *   (`/realtime`, authenticated with the backend session token). Local mock
+ *   mutations keep syncing across tabs through the composed BroadcastChannel.
+ * - otherwise → unchanged behaviour: `VITE_WS_URL` (dev relay) or the in-browser
+ *   `BroadcastChannel`.
+ */
+function buildTransport(): Pick<RealtimeClientOptions, 'transport' | 'wsUrl'> {
+  const wsUrl = envString('VITE_WS_URL');
+  if (envString('VITE_REALTIME_TRANSPORT').toLowerCase() === 'socketio') {
+    const url =
+      envString('VITE_REALTIME_URL') || envString('VITE_API_BASE_URL') || 'http://localhost:4000';
+    return {
+      transport: new LazySocketIoTransport({
+        url,
+        getToken: getBackendToken,
+        onResyncRequired: () => singletonClient?.invalidateActiveQueries(),
+        crossTab: new BroadcastChannelTransport(),
+      }),
+    };
+  }
+  return { wsUrl };
+}
+
 export function getRealtimeClient(): RealtimeClient {
   if (!singletonClient) {
-    const wsUrl =
-      typeof import.meta !== 'undefined' && import.meta.env?.VITE_WS_URL
-        ? String(import.meta.env.VITE_WS_URL)
-        : '';
-    singletonClient = new RealtimeClient({ wsUrl });
+    singletonClient = new RealtimeClient(buildTransport());
   }
   return singletonClient;
 }

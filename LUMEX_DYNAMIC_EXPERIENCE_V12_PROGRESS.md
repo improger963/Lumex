@@ -6,6 +6,8 @@ Not merged. Not deployed.
 Status: **audited, implemented, verified**. Motion contract, admin information
 architecture and the Action Center shipped; everything else in the brief was
 found already implemented and was verified rather than rewritten (details below).
+One gate is blocked by a feature that `main` removed before this branch
+(`test:e2e:delivery`); it is reported, not hidden — see §4.
 
 ---
 
@@ -130,6 +132,11 @@ V12 starts from the delivered product rather than a fork.
 | Full responsive suite | `npm run test:responsive` (includes the new route) | PASS — 382 route/viewport/locale states, 0 overflows, 0 console/page errors, 0 sub-16px inputs, 0 sub-44px touch targets |
 | Action Center a11y | axe-core WCAG 2.0/2.1/2.2 A+AA at 390 px and 1280 px, hy + ru | PASS — 0 violations |
 | Dashboard slice | hy/ru at 375 px and 1440 px | PASS — 4/4 states: card present, Action Center link, bell → `/admin/action-center`, no overflow, no untranslated keys |
+| Storefront/admin E2E | `npm run test:e2e` | PASS — storefront, order, admin RBAC, communication pack, XSS, persistence, multi-viewport (320/375/768/1280) |
+| Cross-tab sync | `npm run test:sync` | PASS — 22/22 rows (hy + ru, two tabs, no reload, reload persistence) |
+| Realtime | `npm run test:realtime-e2e` | PASS — WS relay RBAC, BroadcastChannel scenarios a–f in hy+ru, WS relay + cross-context presence |
+| Full a11y sweep | `npm run test:a11y` (`verify-ux --mode=after`, 8 locale×viewport contexts) | PASS — 176 captures, 0 serious/critical axe violations, 0 console/page errors |
+| Delivery E2E | `npm run test:e2e:delivery` | **BLOCKED — pre-existing, not caused by V12** (see below) |
 
 Viewport widths covered: 320, 360, 375, 390, 414, 480, 640, 768, 820, 1024,
 1280, 1440, 1536, 1920, 2560.
@@ -137,6 +144,28 @@ Viewport widths covered: 320, 360, 375, 390, 414, 480, 640, 768, 820, 1024,
 Screenshots: `docs/ux/v12/` (`action-center-<locale>-<width>.png`,
 `dashboard-<locale>-<width>.png`, 34 files). `docs/ux/` is gitignored, so the
 images are local evidence rather than part of the commit.
+
+### One gate is blocked by a removed feature (pre-existing on `main`)
+`npm run test:e2e:delivery` fails at its second step: it waits for
+`main button[aria-controls="pdp-delivery-panel"]` and times out. The accordion
+was deleted from the product page on `main` in `a3d4a0c` *("refactor(product):
+remove delivery section and related state from product page")* — before this
+branch existed. Evidence:
+- `pdp-delivery-panel` and `product-delivery-block` have **0 matches** in `src/`
+  and **0 matches** in the built `dist/assets/*.js` (a control string,
+  `admin-action-center-summary`, matches in the same build).
+- `src/components/delivery/ProductDeliveryBlock.tsx` still exists but nothing
+  imports it, so it is tree-shaken out of the bundle — dead code left behind by
+  that refactor.
+- `git diff main -- src/app/public/ProductPage.tsx src/components/delivery`
+  contains only one `transition-all` → explicit-property change from DX02;
+  no delivery markup was touched by V12.
+
+The 920-line runner (PDP region memory, method switch, watch/preorder tabs) now
+tests a UI that no longer ships. Restoring the section or rewriting the suite is
+a product decision, so the gate is reported as blocked rather than silently
+skipped or rewritten to pass. Sync, realtime, storefront E2E and the delivery
+*cart/checkout* assertions inside `test:e2e` and `test:sync` still pass.
 
 ### Defects found and fixed during verification
 - **axe `label-content-name-mismatch` (6 nodes, both locales, both breakpoints).**
@@ -148,13 +177,21 @@ images are local evidence rather than part of the commit.
   one row (out of stock) was missing from the dashboard card. This was a capture
   bug, not a data bug: after waiting for all skeletons the row appears with 20
   records. Recorded because it shows why "no skeleton" is not "no pending query".
+- **First full a11y sweep attempt aborted at `home-hy-1920`** with
+  `document-title` and `html-has-lang` on `<html>` — both attributes exist in
+  `index.html` and neither head nor SEO code is in this change set, so the audit
+  had sampled a transient document during `reload`. Re-run: 176 captures clean.
+  Harness race, not a regression; recorded because a flaky a11y gate is
+  indistinguishable from a real one unless the cause is named.
 
 ---
 
 ## 5. Report
 
-**PASS — 7** gates: types, guards, unit/integration, production build, full
-responsive suite (382 states), Action Center matrix (30 states), axe (4 scans).
+**PASS — 12** gates: types, guards, unit/integration (366 tests), production
+build, full responsive suite (382 states), Action Center matrix (30 states),
+Action Center axe (4 scans), dashboard slice (4 states), storefront/admin E2E,
+cross-tab sync (22/22 rows), realtime (3 suites), full a11y sweep (176 captures).
 
 **FIXED — 4**:
 1. Motion contract drift (39 durations, 54 `transition-all`, 38 files).
@@ -163,7 +200,10 @@ responsive suite (382 states), Action Center matrix (30 states), axe (4 scans).
    destination with localized label and count semantics.
 4. `label-content-name-mismatch` on the new action rows.
 
-**BLOCKED — 0.**
+**BLOCKED — 1**: `npm run test:e2e:delivery` — its PDP delivery accordion was
+removed from `main` in `a3d4a0c`; the runner and one orphaned component were
+left behind. Pre-existing, unrelated to this change set, and deliberately not
+papered over.
 
 ---
 
@@ -173,12 +213,14 @@ responsive suite (382 states), Action Center matrix (30 states), axe (4 scans).
   low-stock threshold, so the Action Center legitimately opens with ~391 records
   across 6 areas and the largest queue dominates the list. Numbers are the API's
   numbers; nothing is synthesized or capped.
-- `/admin/action-center` and the dashboard slice were verified in a headless
-  Chromium run with axe; a full `verify-ux.mjs` sweep of every public page was
-  not re-run for this change set.
-- Existing e2e/sync/delivery/realtime runners were not modified; the only test
-  harness change is adding `/admin/action-center` to the responsive admin route
-  list.
+- The delivery E2E suite is a live trap: `npm run test:e2e:delivery` currently
+  fails against shipped code because its product-page accordion was removed on
+  `main` before this branch. Either restore the section or retire the runner and
+  `src/components/delivery/ProductDeliveryBlock.tsx`; V12 does neither, because
+  both are product decisions, not refactors.
+- No test runner was modified by V12 except adding `/admin/action-center` to the
+  responsive admin route list. `test:e2e`, `test:sync`, `test:realtime-e2e` and
+  `test:a11y` were executed unmodified against this branch.
 
 ---
 

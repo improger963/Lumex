@@ -371,10 +371,11 @@ async function runSharedTabScenarios({ browser, baseUrl, modeLabel, consoleError
     // (c) Live Chat in Russian (`ru`): typing, message delivery, read receipt, XSS safe
     await storefrontPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     // The footer carries its own language switch, so scope the header (banner).
+    // The switch renders links (hreflang alternates), so the role is `link`.
     await storefrontPage
       .getByRole('banner')
       .getByRole('group', { name: /Լեզու|Язык/ })
-      .getByRole('button', { name: 'РУС' })
+      .getByRole('link', { name: 'РУС' })
       .click();
     await storefrontPage.waitForFunction(() => document.documentElement.lang === 'ru');
     await storefrontPage.locator('[data-testid="floating-chat-trigger"]').click();

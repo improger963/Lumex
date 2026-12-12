@@ -453,9 +453,10 @@ async function run() {
     await secondTab.close();
 
     // Russian must render the same grid and no raw keys. The footer carries its
-    // own language switch, so the header (banner) scope is required.
+    // own language switch, so the header (banner) scope is required. The switch
+    // renders links (hreflang alternates), so the role is `link`.
     const headerLangSwitch = page.getByRole('banner').getByRole('group', { name: /Լեզու|Язык/ });
-    await headerLangSwitch.getByRole('button', { name: 'РУС' }).click();
+    await headerLangSwitch.getByRole('link', { name: 'РУС' }).click();
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
     await page.waitForFunction(
       () => document.querySelectorAll('main article a[href^="/product/"]').length > 0,

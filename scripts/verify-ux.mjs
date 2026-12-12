@@ -233,10 +233,12 @@ async function captureMatrixForLangAndViewport(browser, lang, viewport, suffix) 
     auditRoute(`home-${lang}-${suffix}`, true),
   );
 
-  // Discover a real category href from Home or fallback
+  // Discover a real category href from Home or fallback. The homepage tiles
+  // link into the catalog, so the fallback must be a seeded slug — the old
+  // '/category/drills' never existed and every run audited a 404 page.
   const categoryHref = await page.evaluate(() => {
     const a = document.querySelector('a[href^="/category/"]');
-    return a ? a.getAttribute('href') : '/category/drills';
+    return a ? a.getAttribute('href') : '/category/drills-drivers';
   });
 
   // 2. Category

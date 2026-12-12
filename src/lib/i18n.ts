@@ -340,9 +340,9 @@ export const resources = {
         orderConfirmedTitle: 'Պատվերը հաստատված է',
         trackOrderTitle: 'Պատվերի կարգավիճակի ստուգում',
         steps: {
-          contact: '1. Կոնտակտային տվյալներ',
-          shipping: '2. Առաքում',
-          payment: '3. Վճարում',
+          contact: 'Կոնտակտային տվյալներ',
+          shipping: 'Առաքում',
+          payment: 'Վճարում',
         },
         fields: {
           name: 'Անուն Ազգանուն',
@@ -3575,9 +3575,9 @@ export const resources = {
         orderConfirmedTitle: 'Заказ подтверждён',
         trackOrderTitle: 'Отслеживание заказа',
         steps: {
-          contact: '1. Контактные данные',
-          shipping: '2. Доставка',
-          payment: '3. Оплата',
+          contact: 'Контактные данные',
+          shipping: 'Доставка',
+          payment: 'Оплата',
         },
         fields: {
           name: 'Имя и фамилия',

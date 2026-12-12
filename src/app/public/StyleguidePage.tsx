@@ -321,7 +321,7 @@ export function StyleguidePage() {
               ].map(([token, className]) => (
                 <div key={token} className={cn('rounded-control border border-border-subtle p-4', className)}>
                   <p className="font-heading text-h3 font-bold">{token}</p>
-                  <p className="mt-1 font-mono text-micro opacity-70">{`text-${token}`}</p>
+                  <p className="mt-1 font-mono text-micro">{`text-${token}`}</p>
                 </div>
               ))}
             </div>

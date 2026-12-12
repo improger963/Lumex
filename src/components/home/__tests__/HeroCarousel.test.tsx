@@ -67,7 +67,7 @@ const CONFIG: HeroSlidesContent = {
   slides: SLIDES,
 };
 
-function renderCarousel() {
+function renderCarousel(props: { headingLevel?: 1 | 2 } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -75,7 +75,7 @@ function renderCarousel() {
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
         <MemoryRouter>
-          <HeroCarousel config={CONFIG} slides={SLIDES} />
+          <HeroCarousel config={CONFIG} slides={SLIDES} {...props} />
         </MemoryRouter>
       </I18nextProvider>
     </QueryClientProvider>,
@@ -150,6 +150,26 @@ describe('HeroCarousel autoplay, pause controls, and reduced motion', () => {
       vi.advanceTimersByTime(5000);
     });
     expect(slideDots[0]?.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('hoists only the live slide headline to the page h1 on request', () => {
+    installMatchMedia(false);
+    const { container } = renderCarousel({ headingLevel: 1 });
+
+    // The homepage passes headingLevel=1 so the outline starts at h1; the
+    // slides that are aria-hidden must keep the lower level.
+    const h1s = container.querySelectorAll('h1');
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]?.textContent).toMatch(/Առաջին արշավ|Первая кампания/);
+    expect(container.querySelectorAll('h2')).toHaveLength(1);
+
+    // Autoplay moves the h1 to the next slide without duplicating it.
+    act(() => {
+      vi.advanceTimersByTime(4050);
+    });
+    const afterAdvance = container.querySelectorAll('h1');
+    expect(afterAdvance).toHaveLength(1);
+    expect(afterAdvance[0]?.textContent).toMatch(/Երկրորդ արշավ|Вторая кампания/);
   });
 
   it('disables autoplay completely when prefers-reduced-motion is enabled', () => {

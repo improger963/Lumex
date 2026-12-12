@@ -202,7 +202,7 @@ function ProductCardInner({
         className={cn(
           'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
           compared
-            ? 'bg-emerald-800 text-white shadow-2'
+            ? 'bg-brand-800 text-white shadow-2'
             : 'bg-surface text-ink-secondary shadow-1 hover:bg-surface hover:text-ink hover:shadow-2',
         )}
       >

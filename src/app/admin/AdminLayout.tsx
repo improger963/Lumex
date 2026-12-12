@@ -250,14 +250,11 @@ export function AdminLayout() {
             >
               <Menu className="size-5" />
             </Button>
-            <div className="min-w-0">
-              <AdminBreadcrumb items={breadcrumbs} className="hidden sm:block" />
-              {breadcrumbs.length > 0 && (
-                <p className="truncate text-caption font-medium text-ink-muted sm:hidden">
-                  {breadcrumbs[breadcrumbs.length - 1].label}
-                </p>
-              )}
-            </div>
+            {/* The page `h1` right below the bar names the current screen, so a
+                second label here only repeated it — and, squeezed between the
+                header buttons, collapsed the long Armenian titles to two letters
+                and an ellipsis. Full breadcrumbs return at sm+. */}
+            <AdminBreadcrumb items={breadcrumbs} className="hidden sm:block" />
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">

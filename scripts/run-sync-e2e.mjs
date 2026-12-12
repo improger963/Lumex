@@ -433,7 +433,7 @@ async function runLocale(browser, locale) {
       if (msg.type() !== 'error') return;
       const text = msg.text();
       if (text.includes('picsum.photos') || text.includes('WebSocket')) return;
-      consoleErrors.push(`[${label}] ${text}`);
+      consoleErrors.push(`[${label}] ${text} @ ${msg.location()?.url ?? '?'}`);
     });
     p.on('pageerror', (err) => pageErrors.push(`[${label}] ${err.message}`));
   };

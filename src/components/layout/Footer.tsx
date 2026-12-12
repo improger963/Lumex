@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useContentTranslator,
@@ -28,7 +28,6 @@ import { Logo } from './Logo';
 
 export function Footer() {
   const { t } = useTranslation();
-  const location = useLocation();
   const queryClient = useQueryClient();
   const lang = useUiStore((s) => s.lang) as Locale;
   const { data: settings } = useStoreSettings();
@@ -75,11 +74,6 @@ export function Footer() {
   const copyrightText = (
     tr(siteInfo?.copyright, '') || t('footer.copyright', { year })
   ).replace(/\{\{\s*year\s*\}\}/g, String(year));
-  // Product and cart routes stack a sticky action bar above the mobile bottom
-  // nav; reserve that height so the newsletter form stays tappable.
-  const hasStickyBar =
-    location.pathname.startsWith('/product/') || location.pathname === '/cart';
-
   const cmsColumns = (navigation?.footerColumns ?? [])
     .map((column) => ({
       ...column,
@@ -93,12 +87,13 @@ export function Footer() {
   return (
     <footer className="no-print relative mt-8 overflow-hidden border-t border-champagne-500/40 bg-surface-dark text-white">
       <div
-        style={{ paddingBottom: 'max(6rem, calc(var(--lumex-floating-bottom, 0px) + var(--lumex-support-height, 0px) + 68px))' }}
-        className={cn(
-          'lumex-container pt-12 pb-24 sm:pt-14 md:pb-16 lg:pt-16',
-          hasStickyBar &&
-            'pb-[calc(9.75rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]',
-        )}
+        style={
+          {
+            '--lumex-footer-pad':
+              'max(6rem, calc(var(--lumex-floating-bottom, 0px) + var(--lumex-support-height, 0px) + 16px))',
+          } as CSSProperties
+        }
+        className="lumex-container pt-12 pb-[var(--lumex-footer-pad)] sm:pt-14 md:pb-10 lg:pt-16"
       >
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12 lg:gap-10">
           <div className="space-y-4 md:col-span-2 lg:col-span-4 lg:pr-6">
@@ -179,9 +174,12 @@ export function Footer() {
                 )}
               />
             </button>
-            <p className="hidden text-caption font-semibold text-champagne-300 md:mb-4 md:block">
+            <Link
+              to="/catalog"
+              className="hidden text-caption font-semibold text-champagne-300 transition-colors hover:text-white md:mb-4 md:inline-block"
+            >
               {t('footer.catalogGroup')}
-            </p>
+            </Link>
             <ul
               className={cn(
                 'mt-2 space-y-1 text-small md:mt-0 md:block md:space-y-3',
@@ -191,11 +189,6 @@ export function Footer() {
               <li>
                 <Link to="/" className={linkClass}>
                   {t('nav.home')}
-                </Link>
-              </li>
-              <li>
-                <Link to="/catalog" className={linkClass}>
-                  {t('nav.catalog')}
                 </Link>
               </li>
               <li>
@@ -310,24 +303,18 @@ export function Footer() {
                 )}
               />
             </button>
-            <p className="hidden text-caption font-semibold text-champagne-300 md:mb-4 md:block">
+            <Link
+              to="/contact"
+              className="hidden text-caption font-semibold text-champagne-300 transition-colors hover:text-white md:mb-4 md:inline-block"
+            >
               {t('footer.contactGroup')}
-            </p>
+            </Link>
             <ul
               className={cn(
                 'mt-2 space-y-2 text-small text-ink-inverse-secondary md:mt-0 md:block md:space-y-3',
                 openSection === 'contact' ? 'block' : 'hidden',
               )}
             >
-              <li>
-                <Link
-                  to="/contact"
-                  className="inline-flex min-h-11 items-center gap-2 font-semibold text-white transition-colors hover:text-champagne-300 md:min-h-0"
-                >
-                  <span>{t('nav.contact')}</span>
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              </li>
               <li>{address}</li>
               <li>
                 <a
@@ -398,17 +385,11 @@ export function Footer() {
           </div>
         )}
 
-        <div className="mt-10 flex flex-col gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center sm:justify-between sm:pr-16 md:pr-20">
           <p className="text-caption text-ink-inverse-secondary">
             {copyrightText}
           </p>
           <div className="flex flex-wrap items-center gap-4">
-            <Link
-              to="/track-order"
-              className="text-caption font-semibold text-white transition-colors hover:text-emerald-400"
-            >
-              {t('nav.trackOrder')}
-            </Link>
             <LanguageSwitch tone="dark" />
           </div>
         </div>

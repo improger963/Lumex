@@ -241,3 +241,54 @@ final repository cleanup on 2026-12-06.
   record.
 - Verified: `tsc --noEmit` clean, `check:guards` PASS (26 rules), full Vitest
   suite unchanged, production build succeeds.
+
+## 2026-12-11 — V10 technical SEO: one metadata engine
+
+- `src/lib/seoConfig.ts` is now the single source for the approved origin
+  (`VITE_SITE_URL`, https only, `https://lumex.am` fallback), deployment
+  classification (production / preview / development / local / test),
+  canonical and hreflang builders, filter detection and route families. No page
+  builds its own SEO URL any more.
+- `usePageSeo()` was rewritten on top of it: one robots policy computed from
+  environment × route family × requested directive × filters; canonicals are
+  normalized onto the approved production origin and keep only `page` > 1 and
+  `lang=ru`; hreflang is emitted only on `index,follow` pages; `og:locale` /
+  `og:locale:alternate` follow the active language; the default 1200 × 630 card
+  is absolute; JSON-LD is deduplicated by `@type`, serialized safely and
+  re-written from scratch on every navigation.
+- `crawlerImageUrl()` drops session-scoped `blob:` media (IndexedDB uploads)
+  and inline `data:` payloads and absolutizes build/public assets, so
+  structured data and Open Graph never publish unfetchable images.
+- Bilingual URLs are crawlable: Armenian stays on the clean URL, Russian
+  self-canonicalizes on `?lang=ru`. `useUiStore` and the i18n bootstrap prefer
+  the URL over localStorage, `LanguageUrlSync` keeps the parameter in history
+  across SPA navigation, and `LanguageSwitch` renders real anchors with
+  `hreflang` and `aria-current` while still intercepting plain left clicks.
+- Page metadata: product pages honor CMS `seo.title` / `seo.description`
+  overrides and emit ProductGroup with one Offer per variant; brand, CMS, FAQ
+  and contact pages gained WebPage/Breadcrumb/Brand JSON-LD; CMS canonicals
+  derive from the real pathname (so `/legal/*` no longer canonicalizes to
+  `/page/*`); wishlist and compare are `noindex,nofollow`; filtering is
+  detected through `hasSeoFilterParams`, which ignores `utms` and the language
+  switch.
+- Sitemaps are an index (`/sitemap.xml`) plus typed children
+  (`/sitemaps/{pages,categories,brands,products}.xml`), generated before every
+  build with reciprocal `hy` / `ru` / `x-default` alternates and no fabricated
+  `lastmod`. Only active products are emitted; account, commerce, auth,
+  `/search`, `/wishlist` and `/compare` are excluded.
+- `robots.txt` keeps `/search` crawlable so its `noindex` is discoverable and
+  adds `/invoice`, `/payment-simulator` and `/dev/` to the private set.
+- Preview indexing protection: `vercel.json` returns
+  `X-Robots-Tag: noindex, nofollow` for every `*.vercel.app` host, alongside
+  the runtime exclusion. `VITE_SITE_URL` and `VITE_GOOGLE_SITE_VERIFICATION`
+  are documented in `.env.example`.
+- Admin: the product SEO panel gained recommended-length hints (60 / 155) and
+  non-blocking warnings when a field exceeds the engine's truncation point,
+  with hy/ru strings.
+- `index.html` now declares absolute Open Graph / Twitter image URLs; the
+  approved multidisciplinary identity copy is unchanged.
+- `LUMEX_SEO_GUIDELINES.md`, `LUMEX_SEO_KEYWORD_MAP.md` and
+  `LUMEX_SEO_INDEXING_POLICY.md` document the engine, the published keyword
+  map and the indexing matrix.
+- Verified: `check:guards` PASS (27 rules), `tsc --noEmit` clean, all 356
+  Vitest tests pass, production build succeeds with 334 sitemap URLs.

@@ -21,11 +21,16 @@ import { useDailyOfferProduct } from '../../hooks/useProducts';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import {
   buildOrganizationJsonLd,
+  buildWebPageJsonLd,
   buildWebSiteJsonLd,
+  resolveCanonicalUrl,
   usePageSeo,
 } from '../../lib/seo';
+import { PRODUCTION_ORIGIN } from '../../lib/seoConfig';
 import { STUDIO_HERO_IMAGE } from '../../lib/studioImages';
 import { cn } from '../../lib/utils';
+import type { Locale } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
 
 const HomeBelowFold = lazy(() =>
   import('../../components/home/HomeBelowFold').then((m) => ({
@@ -49,6 +54,7 @@ export function HomePage() {
   const { seo: seoDefaults } = useSeoDefaults();
   const { brandName } = useSiteBrand();
   const tr = useContentTranslator();
+  const lang = useUiStore((s) => s.lang) as Locale;
 
   // Manual selection falls back to the administrator's replacement, then an
   // automatic discount. Auto mode prefers a live discount before the replacement.
@@ -73,9 +79,8 @@ export function HomePage() {
   );
   const resolvedOgImg = seoOgMediaUrl || STUDIO_HERO_IMAGE;
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = `${origin}/`;
+  const canonical = resolveCanonicalUrl('/', lang);
+  const siteUrl = `${PRODUCTION_ORIGIN}/`;
 
   const jsonLd = useMemo(() => {
     const sameAs = [
@@ -87,19 +92,28 @@ export function HomePage() {
     return [
       buildOrganizationJsonLd({
         name: brandName,
-        url: canonical,
-        logo: `${origin}/favicon.svg`,
+        url: siteUrl,
+        logo: `${siteUrl}favicon.svg`,
         telephone: settings?.contactPhone,
         email: settings?.contactEmail,
         sameAs,
       }),
       buildWebSiteJsonLd({
         name: brandName,
-        url: canonical,
-        searchUrlTemplate: `${origin}/catalog?q={search_term_string}`,
+        url: siteUrl,
+        searchUrlTemplate: `${siteUrl}catalog?q={search_term_string}`,
+        inLanguage: lang,
+      }),
+      buildWebPageJsonLd({
+        name: t('pages.homeSeoTitle'),
+        url: canonical ?? siteUrl,
+        siteUrl,
+        siteName: brandName,
+        inLanguage: lang,
+        primaryImage: resolvedOgImg,
       }),
     ];
-  }, [brandName, canonical, origin, settings]);
+  }, [brandName, canonical, siteUrl, settings, lang, t, resolvedOgImg]);
 
   usePageSeo({
     title: t('pages.homeSeoTitle'),

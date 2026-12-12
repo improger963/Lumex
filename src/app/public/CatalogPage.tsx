@@ -3,7 +3,8 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
-import { buildItemListJsonLd, usePageSeo } from '../../lib/seo';
+import { buildItemListJsonLd, resolveCanonicalUrl, usePageSeo } from '../../lib/seo';
+import { buildCanonicalUrl, hasSeoFilterParams } from '../../lib/seoConfig';
 import { getLocalized } from '../../lib/utils';
 import type { Locale, PublicProduct } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -26,10 +27,9 @@ export function CatalogPage() {
     [],
   );
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = `${origin}/catalog`;
-  const hasFilters = seoMeta.activeFilterCount > 0 || Boolean(location.search);
+  const canonical = resolveCanonicalUrl('/catalog', lang);
+  const hasFilters =
+    seoMeta.activeFilterCount > 0 || hasSeoFilterParams(location.search);
 
   const jsonLd = useMemo(() => {
     if (seoMeta.page !== 1 || seoMeta.products.length === 0) return undefined;
@@ -37,11 +37,11 @@ export function CatalogPage() {
       seoMeta.products.slice(0, 24).map((p, idx) => ({
         position: idx + 1,
         name: getLocalized(p.name, lang),
-        url: `${origin}/product/${p.slug}`,
+        url: buildCanonicalUrl(`/product/${p.slug}`, '', lang),
         image: p.images[0],
       })),
     );
-  }, [seoMeta.page, seoMeta.products, lang, origin]);
+  }, [seoMeta.page, seoMeta.products, lang]);
 
   usePageSeo({
     title: t('catalog.seoTitle'),

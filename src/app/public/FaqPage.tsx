@@ -9,7 +9,8 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { useContentLang, useContentTranslator, useFaq } from '../../hooks/useContent';
 import { resolveLocalizedRichText, richTextToPlainText } from '../../lib/richText';
-import { buildBreadcrumbJsonLd, usePageSeo, type JsonLdSchema } from '../../lib/seo';
+import { buildBreadcrumbJsonLd, resolveCanonicalUrl, usePageSeo, type JsonLdSchema } from '../../lib/seo';
+import { buildCanonicalUrl } from '../../lib/seoConfig';
 import { cn } from '../../lib/utils';
 import type { RichText as RichTextAst } from '../../services/types';
 
@@ -67,9 +68,8 @@ export function FaqPage() {
     return Array.isArray(raw) ? (raw as FaqEntry[]) : [];
   }, [faq, lang, t, tr]);
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = `${origin}/faq`;
+  const canonical = resolveCanonicalUrl('/faq', lang);
+  const homeUrl = buildCanonicalUrl('/', '', lang);
 
   const faqSchema: JsonLdSchema = useMemo(
     () => ({
@@ -94,8 +94,8 @@ export function FaqPage() {
     jsonLd: [
       faqSchema,
       buildBreadcrumbJsonLd([
-        { name: t('common.breadcrumbHome'), url: `${origin}/` },
-        { name: t('trust.faqTitle'), url: canonical },
+        { name: t('common.breadcrumbHome'), url: homeUrl },
+        { name: t('trust.faqTitle'), url: canonical ?? homeUrl },
       ]),
     ],
   });

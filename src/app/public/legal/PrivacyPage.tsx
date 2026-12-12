@@ -9,7 +9,8 @@ import {
 } from '../../../hooks/useContent';
 import { legalHy, legalRu } from '../../../lib/legalContent';
 import { extractRichTextHeadings } from '../../../lib/richText';
-import { buildBreadcrumbJsonLd, usePageSeo } from '../../../lib/seo';
+import { buildBreadcrumbJsonLd, resolveCanonicalUrl, usePageSeo } from '../../../lib/seo';
+import { buildCanonicalUrl } from '../../../lib/seoConfig';
 import type { Locale } from '../../../services/types';
 import { useUiStore } from '../../../store/uiStore';
 
@@ -20,9 +21,8 @@ export function PrivacyPage() {
   const tr = useContentTranslator();
   const mediaMap = useMediaMap();
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = `${origin}/legal/privacy`;
+  const canonical = resolveCanonicalUrl('/legal/privacy', lang);
+  const homeUrl = buildCanonicalUrl('/', '', lang);
   const content = lang === 'ru' ? legalRu.privacy : legalHy.privacy;
   const cms = useCmsPageOverride('privacy');
   const title = cms?.title || content.title;
@@ -36,8 +36,8 @@ export function PrivacyPage() {
     canonical,
     siteName: brandName,
     jsonLd: buildBreadcrumbJsonLd([
-      { name: t('common.breadcrumbHome'), url: `${origin}/` },
-      { name: title, url: canonical },
+      { name: t('common.breadcrumbHome'), url: homeUrl },
+      { name: title, url: canonical ?? homeUrl },
     ]),
   });
 

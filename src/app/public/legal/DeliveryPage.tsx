@@ -16,7 +16,8 @@ import { REGIONS } from '../../../lib/constants';
 import { resolveShippingMethodConfig } from '../../../lib/delivery';
 import { legalHy, legalRu } from '../../../lib/legalContent';
 import { extractRichTextHeadings } from '../../../lib/richText';
-import { buildBreadcrumbJsonLd, usePageSeo } from '../../../lib/seo';
+import { buildBreadcrumbJsonLd, resolveCanonicalUrl, usePageSeo } from '../../../lib/seo';
+import { buildCanonicalUrl } from '../../../lib/seoConfig';
 import { getLocalized } from '../../../lib/utils';
 import type { Locale } from '../../../services/types';
 import { useUiStore } from '../../../store/uiStore';
@@ -29,9 +30,8 @@ export function DeliveryPage() {
   const tr = useContentTranslator();
   const mediaMap = useMediaMap();
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = `${origin}/legal/delivery`;
+  const canonical = resolveCanonicalUrl('/legal/delivery', lang);
+  const homeUrl = buildCanonicalUrl('/', '', lang);
   const content = lang === 'ru' ? legalRu.delivery : legalHy.delivery;
   const cms = useCmsPageOverride('delivery');
   const title = cms?.title || content.title;
@@ -72,8 +72,8 @@ export function DeliveryPage() {
     canonical,
     siteName: brandName,
     jsonLd: buildBreadcrumbJsonLd([
-      { name: t('common.breadcrumbHome'), url: `${origin}/` },
-      { name: title, url: canonical },
+      { name: t('common.breadcrumbHome'), url: homeUrl },
+      { name: title, url: canonical ?? homeUrl },
     ]),
   });
 

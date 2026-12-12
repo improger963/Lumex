@@ -10,7 +10,19 @@ const savedLang =
     ? (window.localStorage.getItem(LANG_STORAGE_KEY) as Locale | null)
     : null;
 
-const initialLang: Locale = savedLang === 'ru' ? 'ru' : 'hy';
+// `?lang=` is the crawlable/sharable language URL; it wins over the stored
+// preference so a linked or indexed Russian page always renders in Russian.
+const urlLang =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('lang')
+    : null;
+
+const initialLang: Locale =
+  urlLang === 'ru' || urlLang === 'hy'
+    ? urlLang
+    : savedLang === 'ru'
+      ? 'ru'
+      : 'hy';
 
 export const resources = {
   hy: {
@@ -1158,6 +1170,14 @@ export const resources = {
             metaTitleRu: 'Meta վերնագիր (RU)',
             metaDescHy: 'Meta նկարագրություն (HY)',
             metaDescRu: 'Meta նկարագրություն (RU)',
+            seoTitleHint:
+              'Խորհուրդ է տրվում մինչև 60 նշան։ Դատարկ թողնելու դեպքում օգտագործվում է էջի հիմնական վերնագիրը։',
+            seoDescHint:
+              'Խորհուրդ է տրվում մինչև 155 նշան։ Դատարկ թողնելու դեպքում օգտագործվում է ապրանքի նկարագրությունը։',
+            seoTitleTooLong:
+              'Meta վերնագիրը {{length}} նշան է. առաջարկվող սահմանը՝ {{max}}։ Ավելորդ մասը կկտրվի որոնման արդյունքում։',
+            seoDescTooLong:
+              'Meta նկարագրությունը {{length}} նշան է. առաջարկվող սահմանը՝ {{max}}։ Ավելորդ մասը կկտրվի որոնման արդյունքում։',
             imagesTitle: 'Նկարներ (1–6)',
             dropImages: 'Քաշեք նկարները այստեղ կամ սեղմեք ընտրելու համար',
             imageLimitHint: 'Առավելագույնը 6 նկար։ 1ՄԲ-ից մեծ ֆայլերը խորհուրդ է տրվում սեղմել։',
@@ -4387,6 +4407,14 @@ export const resources = {
             metaTitleRu: 'Meta-заголовок (RU)',
             metaDescHy: 'Meta-описание (HY)',
             metaDescRu: 'Meta-описание (RU)',
+            seoTitleHint:
+              'Рекомендуется до 60 символов. Если оставить пустым, будет использован основной заголовок страницы.',
+            seoDescHint:
+              'Рекомендуется до 155 символов. Если оставить пустым, будет использовано описание товара.',
+            seoTitleTooLong:
+              'Meta-заголовок — {{length}} символов; рекомендуемый предел — {{max}}. В результатах поиска лишняя часть будет обрезана.',
+            seoDescTooLong:
+              'Meta-описание — {{length}} символов; рекомендуемый предел — {{max}}. В результатах поиска лишняя часть будет обрезана.',
             imagesTitle: 'Изображения (1–6)',
             dropImages: 'Перетащите фото сюда или нажмите для выбора',
             imageLimitHint: 'Максимум 6 фото. Файлы >1 МБ желательно сжать.',

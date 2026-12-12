@@ -38,13 +38,12 @@ export function ComparePage() {
   const brandsQuery = useBrands();
   const productsQuery = useProductsByIds(compareIds, true);
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
+  // User-state page: canonical stays self-referencing but it is never indexed.
   usePageSeo({
     title: t('compare.title'),
     description: t('compare.subtitle'),
-    canonical: `${origin}/compare`,
-    robots: 'noindex,follow',
+    canonical: '/compare',
+    robots: 'noindex,nofollow',
   });
 
   const brandsById = useMemo(() => {

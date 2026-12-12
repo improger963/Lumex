@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs';
 import { PageLoader } from '../../components/common/PageLoader';
@@ -13,21 +13,34 @@ import {
   useSiteBrand,
 } from '../../hooks/useContent';
 import { richTextToPlainText } from '../../lib/richText';
-import { buildBreadcrumbJsonLd, DEFAULT_BRAND_NAME, usePageSeo } from '../../lib/seo';
+import {
+  buildBreadcrumbJsonLd,
+  buildWebPageJsonLd,
+  DEFAULT_BRAND_NAME,
+  resolveCanonicalUrl,
+  usePageSeo,
+} from '../../lib/seo';
+import { buildCanonicalUrl } from '../../lib/seoConfig';
+import type { Locale } from '../../services/types';
+import { useUiStore } from '../../store/uiStore';
 import { NotFoundPage } from './NotFoundPage';
 
 export function CmsPage() {
   const { slug = '' } = useParams();
   const { t } = useTranslation();
+  const location = useLocation();
+  const lang = useUiStore((s) => s.lang) as Locale;
   const { page, isLoading } = usePage(slug);
   const cms = useCmsPageOverride(slug);
   const mediaMap = useMediaMap();
   const tr = useContentTranslator();
   const { brandName, formatTitle } = useSiteBrand();
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = slug ? `${origin}/page/${slug}` : `${origin}/`;
+  // CMS pages are reachable as /page/:slug and as /legal/:slug; the canonical
+  // must describe the URL that actually rendered.
+  const canonicalPath = location.pathname;
+  const canonical = cms ? resolveCanonicalUrl(canonicalPath, lang) : null;
+  const homeUrl = buildCanonicalUrl('/', '', lang);
 
   const resolvedTitle = useMemo(() => {
     if (!cms) return '';
@@ -43,18 +56,40 @@ export function CmsPage() {
     return bodyExcerpt || t('pages.homeSeoDesc');
   }, [cms, t, tr]);
 
+  const jsonLd = useMemo(() => {
+    if (!cms || !canonical) return undefined;
+    return [
+      buildBreadcrumbJsonLd([
+        { name: t('common.breadcrumbHome'), url: homeUrl },
+        { name: cms.title, url: canonical },
+      ]),
+      buildWebPageJsonLd({
+        name: resolvedTitle || cms.title,
+        description: resolvedDescription || undefined,
+        url: canonical,
+        siteUrl: homeUrl,
+        siteName: brandName,
+        inLanguage: lang,
+      }),
+    ];
+  }, [
+    cms,
+    canonical,
+    homeUrl,
+    resolvedTitle,
+    resolvedDescription,
+    brandName,
+    lang,
+    t,
+  ]);
+
   usePageSeo({
     title: resolvedTitle || DEFAULT_BRAND_NAME,
     description: resolvedDescription || undefined,
-    canonical: cms ? canonical : null,
+    canonical,
     siteName: brandName,
     robots: !isLoading && !cms ? 'noindex,nofollow' : 'index,follow',
-    jsonLd: cms
-      ? buildBreadcrumbJsonLd([
-          { name: t('common.breadcrumbHome'), url: `${origin}/` },
-          { name: cms.title, url: canonical },
-        ])
-      : undefined,
+    jsonLd,
   });
 
   if (isLoading && !page) {

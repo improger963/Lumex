@@ -72,9 +72,12 @@ import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/mo
 import { resolveCatalogPricing } from '../../lib/pricing';
 import {
   buildBreadcrumbJsonLd,
+  buildProductGroupJsonLd,
   buildProductJsonLd,
+  resolveCanonicalUrl,
   usePageSeo,
 } from '../../lib/seo';
+import { buildCanonicalUrl } from '../../lib/seoConfig';
 import { cn, formatShortDate, getLocalized } from '../../lib/utils';
 import {
   backInStockSchema,
@@ -284,10 +287,24 @@ export function ProductPage() {
   const productDescription = product
     ? getLocalized(product.description, lang)
     : '';
+  // Administrator-authored SEO overrides win over generated copy; every
+  // fallback still derives from published product content.
+  const seoTitle = product?.seo?.title
+    ? getLocalized(product.seo.title, lang)
+    : '';
+  const seoDescription = product?.seo?.description
+    ? getLocalized(product.seo.description, lang)
+    : '';
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = product ? `${origin}/product/${product.slug}` : null;
+  const canonical = product
+    ? resolveCanonicalUrl(`/product/${product.slug}`, lang)
+    : null;
+  // Structured data reflects the public (anonymous) price only, never the
+  // viewer's wholesale tier, and matches the price rendered in the offer UI.
+  const publicPrice = product ? resolveCatalogPricing(product).price : 0;
+  const schemaPrice = publicPrice
+    ? Math.max(10, publicPrice + (selectedVariant?.priceDelta ?? 0))
+    : undefined;
 
   useEffect(() => {
     if (!product) {
@@ -307,7 +324,7 @@ export function ProductPage() {
   }, [product, selectedVariant?.skuSuffix, productName, canonical, setContactContext]);
 
   const jsonLd = useMemo(() => {
-    if (!product || !canonical) return undefined;
+    if (!product || !canonical || schemaPrice === undefined) return undefined;
     const deliverySettings = resolveDeliverySettings(settings);
     const yerevanMethod = resolveShippingMethodConfig('yerevan_courier', settings);
     const handlingMin = Math.max(
@@ -331,7 +348,7 @@ export function ProductPage() {
       transitMaxDays: Math.max(0, Math.round(yerevanMethod.transitDays?.max ?? 1)),
     };
     const schemaAvailability = !deliveryEstimate
-      ? product.stock > 0
+      ? availableStock > 0
         ? 'InStock'
         : 'OutOfStock'
       : deliveryEstimate.mode === 'discontinued'
@@ -343,57 +360,92 @@ export function ProductPage() {
             ? 'PreOrder'
             : 'InStock';
     const breadcrumbItems = [
-      { name: t('common.breadcrumbHome'), url: `${origin}/` },
-      { name: t('nav.catalog'), url: `${origin}/catalog` },
+      { name: t('common.breadcrumbHome'), url: buildCanonicalUrl('/', '', lang) },
+      { name: t('nav.catalog'), url: buildCanonicalUrl('/catalog', '', lang) },
       ...(category
         ? [
             {
               name: getLocalized(category.name, lang),
-              url: `${origin}/category/${category.slug}`,
+              url: buildCanonicalUrl(`/category/${category.slug}`, '', lang),
             },
           ]
         : []),
       { name: productName, url: canonical },
     ];
+    const allowOnOrder = settings?.delivery?.allowOnOrderPurchases ?? true;
     return [
       buildProductJsonLd({
         name: productName,
         description: productDescription,
         images: product.images,
-        sku: product.sku,
+        sku: `${product.sku}${selectedVariant?.skuSuffix ?? ''}`,
         brandName: brand?.name,
-        price: product.price,
+        price: schemaPrice,
         priceCurrency: 'AMD',
-        inStock: product.stock > 0,
+        inStock: availableStock > 0,
         availability: schemaAvailability,
         shippingDetails: schemaShipping,
         url: canonical,
         ratingValue: product.ratingAvg,
         reviewCount: product.reviewCount,
       }),
+      ...(product.variants && product.variants.length > 0
+        ? [
+            buildProductGroupJsonLd({
+              name: productName,
+              url: canonical,
+              productGroupID: product.id,
+              description: productDescription,
+              images: product.images,
+              brandName: brand?.name,
+              variants: product.variants.map((variant) => {
+                const stock = variant.stock ?? product.stock;
+                return {
+                  name: `${productName} — ${getLocalized(variant.label, lang)}`,
+                  sku: `${product.sku}${variant.skuSuffix ?? ''}`,
+                  url: canonical,
+                  price: Math.max(10, publicPrice + (variant.priceDelta ?? 0)),
+                  priceCurrency: 'AMD',
+                  inStock: stock > 0,
+                  availability:
+                    stock > 0
+                      ? 'InStock'
+                      : allowOnOrder
+                        ? 'PreOrder'
+                        : 'OutOfStock',
+                  image: product.images[0],
+                };
+              }),
+            }),
+          ]
+        : []),
       buildBreadcrumbJsonLd(breadcrumbItems),
     ];
   }, [
     product,
     canonical,
+    schemaPrice,
     productName,
     productDescription,
     brand,
     category,
     lang,
-    origin,
     t,
     deliveryEstimate,
     settings,
+    selectedVariant,
+    availableStock,
+    publicPrice,
   ]);
 
   usePageSeo({
-    title: productName || t('pages.productTitle'),
-    description: productDescription || t('catalog.seoDescription'),
+    title: seoTitle || productName || t('pages.productTitle'),
+    description:
+      seoDescription || productDescription || t('catalog.seoDescription'),
     canonical,
     ogType: product ? 'product' : 'website',
     ogImage: product?.images[0],
-    productPriceAmount: product?.price,
+    productPriceAmount: schemaPrice,
     productPriceCurrency: 'AMD',
     robots:
       productQuery.isError &&

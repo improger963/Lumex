@@ -9,6 +9,7 @@ import {
 import { RequireAdminRole } from './components/admin/RequireAdminRole';
 import { RequireAuth } from './components/auth/RequireAuth';
 import { PageLoader } from './components/common/PageLoader';
+import { LanguageUrlSync } from './components/common/LanguageUrlSync';
 import { RouteErrorFallback } from './components/common/RouteErrorFallback';
 import { RouteProgressBar } from './components/common/RouteProgressBar';
 import { RouteScrollManager } from './components/common/RouteScrollManager';
@@ -17,6 +18,7 @@ import { PublicLayout } from './app/public/PublicLayout';
 function RootLayout() {
   return (
     <>
+      <LanguageUrlSync />
       <RouteProgressBar />
       <RouteScrollManager />
       <Outlet />

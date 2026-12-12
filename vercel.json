@@ -8,5 +8,23 @@
       "source": "/((?!assets/|src/assets/|api/).*)",
       "destination": "/index.html"
     }
+  ],
+  "headers": [
+    {
+      "//": "Preview deployments must never enter the index. Runtime robots metas handle custom staging domains; this header covers every *.vercel.app host. Production is served from the approved origin (https://lumex.am).",
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "^.*\\.vercel\\.app$"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
   ]
 }

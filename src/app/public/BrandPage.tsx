@@ -9,10 +9,13 @@ import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
 import { Skeleton } from '../../components/ui/skeleton';
 import { useBrands } from '../../hooks/useBrands';
 import {
+  buildBrandJsonLd,
   buildBreadcrumbJsonLd,
   buildItemListJsonLd,
+  resolveCanonicalUrl,
   usePageSeo,
 } from '../../lib/seo';
+import { buildCanonicalUrl, hasSeoFilterParams } from '../../lib/seoConfig';
 import { getLocalized } from '../../lib/utils';
 import type { Locale, PublicProduct } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -41,21 +44,22 @@ export function BrandPage() {
   const brands = brandsQuery.data ?? [];
   const brand = slug ? brands.find((b) => b.slug === slug) : undefined;
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
   const canonical = !slug
-    ? `${origin}/brands`
+    ? resolveCanonicalUrl('/brands', lang)
     : brand
-      ? `${origin}/brand/${brand.slug}`
+      ? resolveCanonicalUrl(`/brand/${brand.slug}`, lang)
       : null;
-  const hasFilters = seoMeta.activeFilterCount > 0 || Boolean(location.search);
+  const hasFilters =
+    seoMeta.activeFilterCount > 0 || hasSeoFilterParams(location.search);
+  const homeUrl = buildCanonicalUrl('/', '', lang);
+  const brandsUrl = buildCanonicalUrl('/brands', '', lang);
 
   const jsonLd = useMemo(() => {
     if (!canonical) return undefined;
     if (!slug) {
       return [
         buildBreadcrumbJsonLd([
-          { name: t('common.breadcrumbHome'), url: `${origin}/` },
+          { name: t('common.breadcrumbHome'), url: homeUrl },
           { name: t('nav.brands'), url: canonical },
         ]),
         ...(brands.length > 0
@@ -64,7 +68,7 @@ export function BrandPage() {
                 brands.map((b, idx) => ({
                   position: idx + 1,
                   name: b.name,
-                  url: `${origin}/brand/${b.slug}`,
+                  url: buildCanonicalUrl(`/brand/${b.slug}`, '', lang),
                 })),
               ),
             ]
@@ -74,10 +78,16 @@ export function BrandPage() {
     if (!brand) return undefined;
     const schemas = [
       buildBreadcrumbJsonLd([
-        { name: t('common.breadcrumbHome'), url: `${origin}/` },
-        { name: t('nav.brands'), url: `${origin}/brands` },
+        { name: t('common.breadcrumbHome'), url: homeUrl },
+        { name: t('nav.brands'), url: brandsUrl },
         { name: brand.name, url: canonical },
       ]),
+      buildBrandJsonLd({
+        name: brand.name,
+        url: canonical,
+        logo: brand.logo,
+        description: t('brandPage.seoDescription', { brand: brand.name }),
+      }),
     ];
     if (seoMeta.page === 1 && seoMeta.products.length > 0) {
       schemas.push(
@@ -85,14 +95,25 @@ export function BrandPage() {
           seoMeta.products.slice(0, 24).map((p, idx) => ({
             position: idx + 1,
             name: getLocalized(p.name, lang),
-            url: `${origin}/product/${p.slug}`,
+            url: buildCanonicalUrl(`/product/${p.slug}`, '', lang),
             image: p.images[0],
           })),
         ),
       );
     }
     return schemas;
-  }, [canonical, slug, brands, brand, origin, seoMeta.page, seoMeta.products, lang, t]);
+  }, [
+    canonical,
+    slug,
+    brands,
+    brand,
+    homeUrl,
+    brandsUrl,
+    seoMeta.page,
+    seoMeta.products,
+    lang,
+    t,
+  ]);
 
   usePageSeo({
     title: slug

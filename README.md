@@ -94,6 +94,12 @@ Admin login lives at `/admin/login`.
 - [docs/DELIVERY.md](docs/DELIVERY.md) — delivery-estimate rules.
 - [docs/CONTENT.md](docs/CONTENT.md) — CMS content engine.
 - [docs/ADMIN.md](docs/ADMIN.md) — admin roles and capabilities.
+- [LUMEX_SEO_GUIDELINES.md](LUMEX_SEO_GUIDELINES.md) — metadata engine,
+  structured data, sitemaps and verification.
+- [LUMEX_SEO_INDEXING_POLICY.md](LUMEX_SEO_INDEXING_POLICY.md) — robots,
+  canonical and environment matrix.
+- [LUMEX_SEO_KEYWORD_MAP.md](LUMEX_SEO_KEYWORD_MAP.md) — category, brand and
+  page keyword ownership.
 - [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — design tokens and primitives.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — dated phase history.
 - [docs/README.md](docs/README.md) — how to regenerate screenshots and reports.

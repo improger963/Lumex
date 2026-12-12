@@ -6,13 +6,39 @@ import {
   SEED_CATEGORIES,
 } from '../src/services/catalogSeedData.mjs';
 
+/**
+ * Builds the XML sitemap architecture described in LUMEX_SEO_GUIDELINES.md:
+ * one sitemap index plus typed child sitemaps, every URL emitted as the
+ * canonical production URL with reciprocal Armenian/Russian hreflang
+ * alternates. `lastmod` is intentionally omitted: the demo store has no
+ * trustworthy per-resource modification timestamps and fabricated dates are
+ * worse than none.
+ */
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 const publicDir = path.resolve(rootDir, 'public');
+const sitemapsDir = path.resolve(publicDir, 'sitemaps');
 
-const BASE_URL = (process.env.SITE_URL || 'https://lumex.am').replace(/\/+$/, '');
-const REFERENCE_NOW_MS = new Date('2026-01-01T00:00:00.000Z').getTime();
+const RAW_ORIGIN =
+  process.env.VITE_SITE_URL || process.env.SITE_URL || 'https://lumex.am';
+const BASE_URL = resolveOrigin(RAW_ORIGIN);
+
+function resolveOrigin(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') {
+      throw new Error('SITE_URL must use https');
+    }
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    console.warn(
+      `[sitemap] Ignoring invalid site origin "${value}"; using https://lumex.am`,
+    );
+    return 'https://lumex.am';
+  }
+}
 
 function escapeXml(value) {
   return String(value)
@@ -23,77 +49,95 @@ function escapeXml(value) {
     .replace(/'/g, '&apos;');
 }
 
-function buildEntry(loc, lastmod, changefreq, priority) {
+/** Armenian is the default URL, Russian self-canonicalizes on ?lang=ru. */
+function languageUrls(loc) {
+  const path = loc.startsWith('/') ? loc : `/${loc}`;
+  const hy = `${BASE_URL}${path}`;
+  const ru = `${BASE_URL}${path}${path.includes('?') ? '&' : '?'}lang=ru`;
+  return { hy, ru };
+}
+
+function buildUrlEntry(loc) {
+  const { hy, ru } = languageUrls(loc);
   return [
     '  <url>',
-    `    <loc>${escapeXml(`${BASE_URL}${loc}`)}</loc>`,
-    `    <lastmod>${escapeXml(lastmod)}</lastmod>`,
-    `    <changefreq>${escapeXml(changefreq)}</changefreq>`,
-    `    <priority>${escapeXml(priority)}</priority>`,
+    `    <loc>${escapeXml(hy)}</loc>`,
+    `    <xhtml:link rel="alternate" hreflang="hy" href="${escapeXml(hy)}" />`,
+    `    <xhtml:link rel="alternate" hreflang="ru" href="${escapeXml(ru)}" />`,
+    `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(hy)}" />`,
     '  </url>',
   ].join('\n');
 }
 
-const staticDate = '2026-01-01';
-const entries = [];
+function writeUrlset(name, locations) {
+  const unique = Array.from(new Set(locations));
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ...unique.map(buildUrlEntry),
+    '</urlset>',
+    '',
+  ].join('\n');
+  const file = path.resolve(sitemapsDir, `${name}.xml`);
+  fs.writeFileSync(file, xml, 'utf8');
+  console.log(`[sitemap] ${name}.xml: ${unique.length} URLs`);
+  return unique.length;
+}
 
-// Core static public routes
-entries.push(buildEntry('/', staticDate, 'daily', '1.0'));
-entries.push(buildEntry('/catalog', staticDate, 'daily', '0.9'));
-entries.push(buildEntry('/brands', staticDate, 'weekly', '0.8'));
-entries.push(buildEntry('/wishlist', staticDate, 'weekly', '0.6'));
-entries.push(buildEntry('/compare', staticDate, 'weekly', '0.6'));
-entries.push(buildEntry('/faq', staticDate, 'monthly', '0.6'));
-entries.push(buildEntry('/contact', staticDate, 'monthly', '0.5'));
+function writeSitemapIndex(names) {
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...names.map(
+      (name) =>
+        `  <sitemap><loc>${escapeXml(`${BASE_URL}/sitemaps/${name}.xml`)}</loc></sitemap>`,
+    ),
+    '</sitemapindex>',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.resolve(publicDir, 'sitemap.xml'), xml, 'utf8');
+  console.log(`[sitemap] sitemap.xml index: ${names.length} child sitemaps`);
+}
 
-// Legal pages
-for (const legalPath of [
+// Only crawlable, indexable public routes belong here. User-state pages
+// (/wishlist, /compare, /cart), checkout/auth flows, admin and the internal
+// search results are excluded by policy.
+const PAGES = [
+  '/',
+  '/catalog',
+  '/brands',
+  '/faq',
+  '/contact',
   '/legal/delivery',
   '/legal/returns',
   '/legal/privacy',
   '/legal/terms',
-]) {
-  entries.push(buildEntry(legalPath, staticDate, 'monthly', '0.3'));
-}
+];
 
-// Categories
-for (const cat of SEED_CATEGORIES) {
-  entries.push(buildEntry(`/category/${cat.slug}`, staticDate, 'weekly', '0.8'));
-}
+const CATEGORIES = SEED_CATEGORIES.map((category) => `/category/${category.slug}`);
+const BRANDS = SEED_BRANDS.map((brand) => `/brand/${brand.slug}`);
 
-// Brands
-for (const brand of SEED_BRANDS) {
-  entries.push(buildEntry(`/brand/${brand.slug}`, staticDate, 'weekly', '0.8'));
-}
-
-// Active seeded products (290 active out of 300; i >= 290 are inactive)
-for (let i = 0; i < 290; i++) {
+// Active seeded products (290 of 300; index >= 290 is inactive) follow the
+// documented slug pattern `${brand.slug}-${category.slug}-${num}`.
+const PRODUCTS = [];
+for (let i = 0; i < 290; i += 1) {
   const num = i + 1;
   const category = SEED_CATEGORIES[i % SEED_CATEGORIES.length];
   const brand =
     SEED_BRANDS[(i * 3 + Math.floor(i / 20)) % SEED_BRANDS.length];
-  const slug = `${brand.slug}-${category.slug}-${num}`;
-  const createdOffsetDays = i % 90;
-  const lastmod = new Date(
-    REFERENCE_NOW_MS - createdOffsetDays * 24 * 60 * 60 * 1000,
-  )
-    .toISOString()
-    .slice(0, 10);
-  entries.push(buildEntry(`/product/${slug}`, lastmod, 'weekly', '0.7'));
+  PRODUCTS.push(`/product/${brand.slug}-${category.slug}-${num}`);
 }
 
-const xml = [
-  '<?xml version="1.0" encoding="UTF-8"?>',
-  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  ...entries,
-  '</urlset>',
-  '',
-].join('\n');
+fs.mkdirSync(sitemapsDir, { recursive: true });
 
-if (!fs.existsSync(publicDir)) {
-  fs.mkdirSync(publicDir, { recursive: true });
+const children = [
+  ['pages', PAGES],
+  ['categories', CATEGORIES],
+  ['brands', BRANDS],
+  ['products', PRODUCTS],
+];
+
+for (const [name, locations] of children) {
+  writeUrlset(name, locations);
 }
-
-const outFile = path.resolve(publicDir, 'sitemap.xml');
-fs.writeFileSync(outFile, xml, 'utf8');
-console.log(`Generated sitemap.xml with ${entries.length} URLs at ${outFile}`);
+writeSitemapIndex(children.map(([name]) => name));

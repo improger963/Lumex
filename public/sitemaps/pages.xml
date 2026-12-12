@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://lumex.am/</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/" />
+  </url>
+  <url>
+    <loc>https://lumex.am/catalog</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/catalog" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/catalog?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/catalog" />
+  </url>
+  <url>
+    <loc>https://lumex.am/brands</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/brands" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/brands?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/brands" />
+  </url>
+  <url>
+    <loc>https://lumex.am/faq</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/faq" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/faq?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/faq" />
+  </url>
+  <url>
+    <loc>https://lumex.am/contact</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/contact" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/contact?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/contact" />
+  </url>
+  <url>
+    <loc>https://lumex.am/legal/delivery</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/legal/delivery" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/legal/delivery?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/legal/delivery" />
+  </url>
+  <url>
+    <loc>https://lumex.am/legal/returns</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/legal/returns" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/legal/returns?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/legal/returns" />
+  </url>
+  <url>
+    <loc>https://lumex.am/legal/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/legal/privacy" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/legal/privacy?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/legal/privacy" />
+  </url>
+  <url>
+    <loc>https://lumex.am/legal/terms</loc>
+    <xhtml:link rel="alternate" hreflang="hy" href="https://lumex.am/legal/terms" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://lumex.am/legal/terms?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lumex.am/legal/terms" />
+  </url>
+</urlset>

@@ -1,10 +1,18 @@
 import { create } from 'zustand';
 import type { ContactContext } from '../lib/contact';
 import i18n, { LANG_STORAGE_KEY, persistLanguage } from '../lib/i18n';
+import { getLanguageFromSearch } from '../lib/seoConfig';
 import type { Locale } from '../services/types';
 
+/**
+ * A crawlable `?lang=` value on the current URL is authoritative, so a shared
+ * or indexed Russian link always opens in Russian. The stored preference is
+ * only a fallback for clean URLs.
+ */
 function getInitialLang(): Locale {
   if (typeof window === 'undefined') return 'hy';
+  const fromUrl = getLanguageFromSearch(window.location.search);
+  if (fromUrl) return fromUrl;
   const stored = window.localStorage.getItem(LANG_STORAGE_KEY);
   return stored === 'ru' ? 'ru' : 'hy';
 }

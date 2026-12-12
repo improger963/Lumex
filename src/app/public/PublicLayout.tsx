@@ -24,7 +24,7 @@ import {
 import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { BrandProvider } from '../../lib/brandContext';
 import { resolveLocalized } from '../../lib/richText';
-import { truncateSeoText } from '../../lib/seo';
+import { crawlerImageUrl, truncateSeoText } from '../../lib/seo';
 import { cn } from '../../lib/utils';
 import { useRealtimeEvent } from '../../services/realtime';
 import type { Locale } from '../../services/types';
@@ -164,8 +164,8 @@ export function PublicLayout() {
 
   // Apply CMS SEO overrides and brand/media metadata for the current path.
   const { seo: seoDefaults } = useSeoDefaults();
-  const defaultOgImageUrl = useMediaUrl(
-    seoDefaults?.ogImageMediaId || siteInfo?.ogImageMediaId,
+  const defaultOgImageUrl = crawlerImageUrl(
+    useMediaUrl(seoDefaults?.ogImageMediaId || siteInfo?.ogImageMediaId),
   );
   const faviconUrl = useMediaUrl(siteInfo?.faviconMediaId);
 

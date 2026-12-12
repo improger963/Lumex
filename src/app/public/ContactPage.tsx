@@ -23,7 +23,8 @@ import {
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { useFocusHeading } from '../../hooks/useFocusHeading';
 import { formatTelHref } from '../../lib/contact';
-import { buildBreadcrumbJsonLd, usePageSeo } from '../../lib/seo';
+import { buildBreadcrumbJsonLd, resolveCanonicalUrl, usePageSeo } from '../../lib/seo';
+import { buildCanonicalUrl } from '../../lib/seoConfig';
 import { formatPhone, getLocalized } from '../../lib/utils';
 import { callbackFormSchema, type CallbackFormValues } from '../../lib/validation';
 import { api } from '../../services/apiClient';
@@ -45,9 +46,8 @@ export function ContactPage() {
   const submittingRef = useRef(false);
   const headingRef = useFocusHeading();
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = `${origin}/contact`;
+  const canonical = resolveCanonicalUrl('/contact', lang);
+  const homeUrl = buildCanonicalUrl('/', '', lang);
   const pageTitle = cms?.title || t('pages.contactTitle');
   const pageDescription = tr(siteInfo?.description, t('brand.about'));
 
@@ -59,8 +59,8 @@ export function ContactPage() {
     canonical,
     siteName: brandName,
     jsonLd: buildBreadcrumbJsonLd([
-      { name: t('common.breadcrumbHome'), url: `${origin}/` },
-      { name: pageTitle, url: canonical },
+      { name: t('common.breadcrumbHome'), url: homeUrl },
+      { name: pageTitle, url: canonical ?? homeUrl },
     ]),
   });
 

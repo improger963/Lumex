@@ -207,6 +207,21 @@ export function ProductFormPage() {
     formState: { errors, dirtyFields, isDirty, isSubmitting },
   } = form;
 
+  // Live SEO lengths drive the guidance warnings below; the runtime engine
+  // truncates at the same limits, so an over-long field is a preview of the
+  // cut, not an error that blocks saving.
+  const seoWatch = watch('seo');
+  const seoTitleMax = 60;
+  const seoDescMax = 155;
+  const seoTitleLength = Math.max(
+    (seoWatch?.title?.hy ?? '').length,
+    (seoWatch?.title?.ru ?? '').length,
+  );
+  const seoDescLength = Math.max(
+    (seoWatch?.description?.hy ?? '').length,
+    (seoWatch?.description?.ru ?? '').length,
+  );
+
   const { viewers, editingPeers } = useAdminPresence(
     'product',
     isEdit ? id : undefined,
@@ -1126,7 +1141,22 @@ export function ProductFormPage() {
                     labelRu={t('admin.products.form.metaTitleRu')}
                     registerHy={register('seo.title.hy')}
                     registerRu={register('seo.title.ru')}
+                    hint={t('admin.products.form.seoTitleHint')}
                   />
+                  {seoTitleLength > seoTitleMax && (
+                    <p
+                      role="status"
+                      className="flex items-start gap-2 rounded-control bg-status-warning-soft p-2.5 text-caption text-lumex-warning-text"
+                    >
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        {t('admin.products.form.seoTitleTooLong', {
+                          length: seoTitleLength,
+                          max: seoTitleMax,
+                        })}
+                      </span>
+                    </p>
+                  )}
                   <BilingualInput
                     idPrefix="seo-desc"
                     labelHy={t('admin.products.form.metaDescHy')}
@@ -1135,7 +1165,22 @@ export function ProductFormPage() {
                     registerRu={register('seo.description.ru')}
                     multiline
                     rows={3}
+                    hint={t('admin.products.form.seoDescHint')}
                   />
+                  {seoDescLength > seoDescMax && (
+                    <p
+                      role="status"
+                      className="flex items-start gap-2 rounded-control bg-status-warning-soft p-2.5 text-caption text-lumex-warning-text"
+                    >
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        {t('admin.products.form.seoDescTooLong', {
+                          length: seoDescLength,
+                          max: seoDescMax,
+                        })}
+                      </span>
+                    </p>
+                  )}
                 </CardContent>
               </CollapseRegion>
             </Card>

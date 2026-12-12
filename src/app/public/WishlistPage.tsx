@@ -26,13 +26,12 @@ export function WishlistPage() {
   const brandsQuery = useBrands();
   const productsQuery = useProductsByIds(wishlistIds, true);
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
+  // User-state page: canonical stays self-referencing but it is never indexed.
   usePageSeo({
     title: t('wishlist.title'),
     description: t('wishlist.emptyDesc'),
-    canonical: `${origin}/wishlist`,
-    robots: 'noindex,follow',
+    canonical: '/wishlist',
+    robots: 'noindex,nofollow',
   });
 
   const brandsById = useMemo(() => {

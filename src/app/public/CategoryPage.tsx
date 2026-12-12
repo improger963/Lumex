@@ -9,8 +9,10 @@ import { useCategories } from '../../hooks/useCategories';
 import {
   buildBreadcrumbJsonLd,
   buildItemListJsonLd,
+  resolveCanonicalUrl,
   usePageSeo,
 } from '../../lib/seo';
+import { buildCanonicalUrl, hasSeoFilterParams } from '../../lib/seoConfig';
 import { getLocalized } from '../../lib/utils';
 import type { Locale, PublicProduct } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
@@ -50,17 +52,20 @@ export function CategoryPage() {
         ? t('categoryPage.seoDescription', { name: categoryName })
         : t('catalog.seoDescription');
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://lumex.am';
-  const canonical = category ? `${origin}/category/${category.slug}` : null;
-  const hasFilters = seoMeta.activeFilterCount > 0 || Boolean(location.search);
+  const canonical = category
+    ? resolveCanonicalUrl(`/category/${category.slug}`, lang)
+    : null;
+  const hasFilters =
+    seoMeta.activeFilterCount > 0 || hasSeoFilterParams(location.search);
+  const homeUrl = buildCanonicalUrl('/', '', lang);
+  const catalogUrl = buildCanonicalUrl('/catalog', '', lang);
 
   const jsonLd = useMemo(() => {
     if (!category || !canonical) return undefined;
     const schemas = [
       buildBreadcrumbJsonLd([
-        { name: t('common.breadcrumbHome'), url: `${origin}/` },
-        { name: t('nav.catalog'), url: `${origin}/catalog` },
+        { name: t('common.breadcrumbHome'), url: homeUrl },
+        { name: t('nav.catalog'), url: catalogUrl },
         { name: categoryName, url: canonical },
       ]),
     ];
@@ -70,14 +75,24 @@ export function CategoryPage() {
           seoMeta.products.slice(0, 24).map((p, idx) => ({
             position: idx + 1,
             name: getLocalized(p.name, lang),
-            url: `${origin}/product/${p.slug}`,
+            url: buildCanonicalUrl(`/product/${p.slug}`, '', lang),
             image: p.images[0],
           })),
         ),
       );
     }
     return schemas;
-  }, [category, canonical, categoryName, origin, seoMeta.page, seoMeta.products, lang, t]);
+  }, [
+    category,
+    canonical,
+    categoryName,
+    homeUrl,
+    catalogUrl,
+    seoMeta.page,
+    seoMeta.products,
+    lang,
+    t,
+  ]);
 
   usePageSeo({
     title: categoryName || t('pages.categoryTitle'),

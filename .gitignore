@@ -1,43 +1,53 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+auth.json
+*.pem
+*.key
+composer.phar
+
 # Dependencies
 node_modules/
+vendor/
 
-# Build output
-build/
+# Build and cache
 dist/
+build/
 .vite/
-*.tsbuildinfo
-
-# Test & audit output
 coverage/
-test-results/
-playwright-report/
-blob-report/
-.nyc_output/
-docs/ux/
-.evidence/
+*.tsbuildinfo
+.phpunit.cache/
+.phpunit.result.cache
 
-# Environment
-.env*
-!.env.example
-
-# Logs
-*.log
-npm-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# Editors & OS
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
-desktop.ini
+# Laravel
+/server/public/storage
+/server/public/hot
+/server/database/*.sqlite
+/server/storage/logs/*.log
 
 # Temporary files
-*.tmp
+*.log
 *.bak
-*.orig
-*.swp
+*.tmp
 
-# Generated artwork masters (regenerate with `npm run assets:studio`)
-.artwork/
+# Local dev runtime state (PID files + service logs written by ./scripts)
+.run/
+*.pid
+
+# Backups and database dumps (never commit data)
+backups/
+*.dump
+*.sql
+*.sql.gz
+/server/database/database.sqlite
+
+# Vercel (deployment tooling output; config stays in client/vercel.json)
+.vercel/
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

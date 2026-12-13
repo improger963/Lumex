@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output
+build/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Test & audit output
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.nyc_output/
+docs/ux/
+.evidence/
+
+# Environment
+.env*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editors & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
+*.orig
+*.swp
+
+# Generated artwork masters (regenerate with `npm run assets:studio`)
+.artwork/

@@ -77,7 +77,7 @@ Implemented in `src/services/realtime/RealtimeClient.ts`:
 
 ## 4. Topic Access Control & Server-Side Rules (`permissions.ts`)
 
-Both client (`src/services/realtime/permissions.ts`) and server (`server/dev-relay.mjs`) enforce identical topic and payload rules:
+Both client (`src/services/realtime/permissions.ts`) and server (`client/devtools/dev-relay.mjs`) enforce identical topic and payload rules:
 
 | Topic | Guest / Visitor | Customer | Manager | Admin |
 |---|---|---|---|---|
@@ -94,9 +94,9 @@ Both client (`src/services/realtime/permissions.ts`) and server (`server/dev-rel
 
 ---
 
-## 5. Local Development WebSocket Relay (`server/dev-relay.mjs`)
+## 5. Local Development WebSocket Relay (`client/devtools/dev-relay.mjs`)
 
-> **Warning:** `server/dev-relay.mjs` is for **local development and Playwright verification only** — do not deploy it to production.
+> **Warning:** `client/devtools/dev-relay.mjs` is for **local development and Playwright verification only** — do not deploy it to production.
 
 1. Configure `.env`:
    ```bash

@@ -13,13 +13,13 @@ export interface RealtimeSessionContext {
 
 /**
  * DEV/DEMO ONLY — NOT FOR PRODUCTION.
- * Used solely to sign demo tokens between WebSocketTransport and server/dev-relay.mjs.
+ * Used solely to sign demo tokens between WebSocketTransport and devtools/dev-relay.mjs.
  * In production, replace with an HTTP-issued JWT/session cookie signed on your real backend.
  */
 export const DEV_DEMO_RELAY_SECRET = 'lumex-dev-relay-demo-secret-not-for-prod';
 
 /**
- * Permission rules mirrored on client AND server (`server/dev-relay.mjs`):
+ * Permission rules mirrored on client AND server (`devtools/dev-relay.mjs`):
  * 1. `public`: open to all guests, customers, managers, and admins.
  * 2. `customer:<id>` or `customer:visitor:<visitorId>`: accessible only to the owning customer/visitor or staff (orders/notifications).
  * 3. `chat:<conversationId>`: accessible only to staff (`admin`/`manager`) or the customer/visitor who owns that conversation.
@@ -229,7 +229,7 @@ function encodeUtf8(str: string): Uint8Array {
 }
 
 /**
- * Creates a compact HMAC-SHA256 signed demo token verified by `server/dev-relay.mjs`.
+ * Creates a compact HMAC-SHA256 signed demo token verified by `devtools/dev-relay.mjs`.
  * Not for production use.
  */
 export async function createSignedDemoToken(

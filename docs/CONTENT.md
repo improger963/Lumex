@@ -15,7 +15,7 @@ no backend. Consequences that are true and must never be hidden:
   or a cleared browser profile starts from the seed defaults again.
 - Cross-tab sync is real (BroadcastChannel + the `contentChanged` invalidation
   domain). Cross-**device** sync would require a real server; the WebSocket
-  transport (`server/dev-relay.mjs`, enabled by `VITE_WS_URL`) only relays
+  transport (`client/devtools/dev-relay.mjs`, enabled by `VITE_WS_URL`) only relays
   events between tabs of the same relay, it does not persist content.
 - Backups/exports (`BackupPage`) are the durable artifact: they serialize the
   content + media stores so a shop can move data between browsers.

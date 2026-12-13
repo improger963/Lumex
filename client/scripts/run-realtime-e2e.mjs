@@ -527,7 +527,7 @@ async function run() {
   const pageErrors = [];
   const executablePath = resolveExecutablePath();
 
-  const relayProc = spawn(process.execPath, ['server/dev-relay.mjs'], {
+  const relayProc = spawn(process.execPath, ['devtools/dev-relay.mjs'], {
     env: { ...process.env, RELAY_PORT: String(RELAY_PORT), RELAY_HOST: '127.0.0.1' },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,

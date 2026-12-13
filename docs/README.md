@@ -1,19 +1,63 @@
-# Documentation & tooling
+# LUMEX Documentation Index
 
-## Guides
+All project documentation lives under `docs/`. The repository root `README.md`
+is the central entry point for setup and daily commands; this file indexes the
+reference material.
+
+## Architecture & contracts (living reference)
 
 - [API_CONTRACT.md](API_CONTRACT.md) — API boundary, IndexedDB schema, RBAC.
 - [REALTIME.md](REALTIME.md) — realtime topics, transports and the dev relay.
 - [DELIVERY.md](DELIVERY.md) — single-source delivery estimate rules.
 - [CONTENT.md](CONTENT.md) — CMS content engine (draft/publish/schedule).
 - [ADMIN.md](ADMIN.md) — admin roles, permissions and capabilities.
+- [FINANCE.md](FINANCE.md) — pricing, tax and finance rules.
 - [CHANGELOG.md](CHANGELOG.md) — dated summary of every phase.
-- [../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) — design tokens and primitives.
+- [SYNC_MATRIX.md](SYNC_MATRIX.md) — authoritative sync/invalidation matrix.
+
+## Design & brand — `design/`
+
+- [design/DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) — design tokens and primitives.
+- [design/LUMEX_BRAND_GUIDELINES.md](design/LUMEX_BRAND_GUIDELINES.md) — strategic brand reference.
+- [design/LUMEX_CONTENT_GLOSSARY.md](design/LUMEX_CONTENT_GLOSSARY.md) — messaging hierarchy and voice.
+- [design/LUMEX_MERCHANDISING.md](design/LUMEX_MERCHANDISING.md) — merchandising engine and claim rules.
+- [design/LUMEX_VISUAL_ASSET_MANIFEST.md](design/LUMEX_VISUAL_ASSET_MANIFEST.md) — asset id/path/rights manifest.
+- [brand/README.md](brand/README.md) — social/brand template assets.
+
+## SEO — `seo/`
+
+- [seo/LUMEX_SEO_GUIDELINES.md](seo/LUMEX_SEO_GUIDELINES.md) — metadata engine, structured data, sitemaps.
+- [seo/LUMEX_SEO_INDEXING_POLICY.md](seo/LUMEX_SEO_INDEXING_POLICY.md) — robots, canonical and environment matrix.
+- [seo/LUMEX_SEO_KEYWORD_MAP.md](seo/LUMEX_SEO_KEYWORD_MAP.md) — category, brand and page keyword ownership.
+
+## Progress — `progress/` (historical phase logs)
+
+- [progress/PROGRESS.md](progress/PROGRESS.md)
+- [progress/LUMEX_V8_PROGRESS.md](progress/LUMEX_V8_PROGRESS.md)
+- [progress/LUMEX_UIUX_V11_PROGRESS.md](progress/LUMEX_UIUX_V11_PROGRESS.md)
+- [progress/LUMEX_DYNAMIC_EXPERIENCE_V12_PROGRESS.md](progress/LUMEX_DYNAMIC_EXPERIENCE_V12_PROGRESS.md)
+- [progress/INTERACTION_PROGRESS.md](progress/INTERACTION_PROGRESS.md)
+
+## Ledgers & reports — `ledgers/` (point-in-time audit records)
+
+- [ledgers/BUG_LEDGER.md](ledgers/BUG_LEDGER.md)
+- [ledgers/FINAL_LEDGER.md](ledgers/FINAL_LEDGER.md)
+- [ledgers/FINAL_QA_LEDGER.md](ledgers/FINAL_QA_LEDGER.md)
+- [ledgers/FINAL_AUDIT_NOTES.md](ledgers/FINAL_AUDIT_NOTES.md)
+- [ledgers/CLEANUP_REPORT.md](ledgers/CLEANUP_REPORT.md)
+- [ledgers/SYNC_LEDGER.md](ledgers/SYNC_LEDGER.md)
+- [ledgers/SYNC_NOTES.md](ledgers/SYNC_NOTES.md)
+- [ledgers/SYNC_MATRIX.md](ledgers/SYNC_MATRIX.md) — earlier snapshot; see [../SYNC_MATRIX.md](../SYNC_MATRIX.md) for the live matrix.
+
+> Note: `ledgers/` and `progress/` files are historical records. Their inline
+> prose may reference older paths (for example the relay at
+> `client/server/dev-relay.mjs`, now `client/devtools/dev-relay.mjs`). The
+> living reference guides describe the current layout.
 
 ## Generated artifacts
 
 Screenshots and reports are **not committed**; they are produced on demand and
-ignored by git.
+ignored by git (`client/` is the working directory for these npm scripts).
 
 | Command                      | Output                                                    |
 | ---------------------------- | --------------------------------------------------------- |
@@ -28,8 +72,9 @@ ignored by git.
 
 Notes:
 
-- Browser-driven scripts (verify-ux, test-responsive, E2E) serve `dist/`, so
-  run `npm run build` first or they audit stale assets.
+- Run npm scripts from `client/` (or use the root `make` targets, which do this
+  for you). Browser-driven scripts serve `dist/`, so build first or they audit
+  stale assets.
 - `docs/ux/` is regenerated output and is git-ignored.
 - The WebP studio images are build inputs; regenerate them with
   `npm run assets:studio` only when the JPEG originals change.

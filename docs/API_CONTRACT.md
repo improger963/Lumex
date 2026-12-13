@@ -230,7 +230,7 @@ These contracts describe the current source shape only. Vitest, Playwright and b
   - `PublicLayout` and `AdminLayout` automatically clear client auth state and preserve the intended `location.pathname + search` across redirect to `/login` or `/admin/login`.
   - Non-staff accounts authenticating on `/admin/login` have their token revoked immediately via `api.logout()`.
 - **Delivery Invalidation (`deliveryChanged`)**: `product.changed` carrying any of `availabilityType`, `leadTimeDays`, `handlingDays`, `pickupReady`, `stock` and `settings.changed` carrying `delivery` both invalidate the `deliveryChanged` domain — catalog chips, filter counts, product page, cart and an open checkout refresh without a reload. `order.status` with `changedFields: ['promisedDate']` refreshes order/tracking views for the customer topic as well.
-- **Reference**: See `docs/REALTIME.md` for full transport specs, topic RBAC matrix, `server/dev-relay.mjs`, and production WebSocket integration steps.
+- **Reference**: See `docs/REALTIME.md` for full transport specs, topic RBAC matrix, `client/devtools/dev-relay.mjs`, and production WebSocket integration steps.
 
 ---
 

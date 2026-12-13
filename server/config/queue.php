@@ -70,7 +70,9 @@ return [
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
             'block_for' => null,
-            'after_commit' => false,
+            // Jobs are dispatched only after the surrounding DB transaction
+            // commits, so workers never read uncommitted business records.
+            'after_commit' => true,
         ],
 
         'deferred' => [

@@ -47,6 +47,26 @@ return [
             'report' => false,
         ],
 
+        // Private documents (invoices, technical docs, import files). Never
+        // exposed through the public storage symlink; served only through
+        // authorized controller responses.
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
+        // Short-lived scratch space pruned by the scheduler (lumex:prune-temp).
+        'tmp' => [
+            'driver' => 'local',
+            'root' => storage_path('app/tmp'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

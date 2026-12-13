@@ -1,0 +1,143 @@
+openapi: 3.1.0
+info:
+  title: LUMEX Backend API
+  version: 1.0.0-foundation
+  description: |
+    LUMEX Laravel backend — foundation phase (V1).
+
+    Only infrastructure endpoints are implemented. Business modules
+    (auth, catalog, orders, finance, CMS, ...) arrive in Backend V2 and are
+    NOT documented here as available functionality.
+
+    ## Error contract
+    Every non-2xx `/api/v1` response uses the shared machine-readable shape
+    consumed by `client/src/services/http/client.ts`:
+
+    ```json
+    {
+      "statusCode": 422,
+      "code": "VALIDATION_ERROR",
+      "message": "The given data was invalid.",
+      "details": { "errors": { "field": ["..."] } },
+      "requestId": "uuid"
+    }
+    ```
+
+    `X-Request-Id` is returned on every response and exposed through CORS.
+
+    ## Conventions for future endpoints
+    - JSON request bodies; Form Request validation (422 `VALIDATION_ERROR`).
+    - Entities returned unwrapped; collections as bare arrays or
+      `{ items, page, pageSize, total, totalPages }` pages.
+    - Cookie session auth (Sanctum stateful) + `lumex_csrf` double-submit
+      header `x-csrf-token` on unsafe methods. No tokens in localStorage.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development (make dev / artisan serve)
+paths:
+  /health/live:
+    get:
+      operationId: healthLive
+      summary: Liveness probe
+      description: Reflects application availability only; no dependency checks.
+      tags: [Health]
+      security: []
+      responses:
+        "200":
+          description: Application is alive.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  service:
+                    type: string
+                    const: lumex-backend
+  /health/ready:
+    get:
+      operationId: healthReady
+      summary: Readiness probe
+      description: |
+        Reflects required MySQL and Redis connectivity. Returns 503 when a
+        dependency is unreachable. Never exposes credentials or hosts.
+      tags: [Health]
+      security: []
+      responses:
+        "200":
+          description: All required dependencies are reachable.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: At least one required dependency is unreachable.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+components:
+  headers:
+    RequestId:
+      description: Unique identifier of the request, echoed in error bodies and logs.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        checks:
+          type: object
+          required: [database, redis]
+          properties:
+            database:
+              type: string
+              enum: [ok, fail]
+            redis:
+              type: string
+              enum: [ok, fail]
+    ApiError:
+      type: object
+      required: [statusCode, code, message, requestId]
+      properties:
+        statusCode:
+          type: integer
+        code:
+          type: string
+          description: Stable machine-readable error code (e.g. NOT_FOUND, VALIDATION_ERROR, RATE_LIMITED).
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        requestId:
+          type: string
+          format: uuid
+  securitySchemes:
+    sanctumCookie:
+      type: apiKey
+      in: cookie
+      name: lumex_session
+      description: |
+        First-party SPA session cookie (HttpOnly). Unsafe requests must also
+        echo the readable `lumex_csrf` cookie through the `x-csrf-token`
+        header. Authentication endpoints themselves land in Backend V2.
+security:
+  - sanctumCookie: []

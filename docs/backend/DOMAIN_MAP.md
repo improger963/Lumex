@@ -1,0 +1,102 @@
+# LUMEX Backend Domain Map
+
+The modular monolith is partitioned into bounded areas that share one Laravel
+process, one MySQL schema and one deployment. Boundaries are enforced by
+convention, not by network calls: a domain owns its tables, models, actions
+and events; it never writes another domain's tables directly.
+
+Rules of engagement (full rationale in [ARCHITECTURE.md](ARCHITECTURE.md)):
+
+- **Sync calls only downward** in the dependency graph below, via another
+  domain's Action or Domain service. Never upward, never sideways into tables.
+- **Cross-domain reactions go through events** (`App\Events\DomainEvent`,
+  dispatched after commit).
+- **One transaction = one aggregate owner**: an action writes its own domain's
+  rows and dispatches events; listeners write their own.
+- **Shared vocabulary** (Money, Currency, locale, pagination) lives in
+  `app/Domain`, `app/Enums`, `app/Http/Resources` — the cross-cutting kernel.
+
+## 1. Dependency graph
+
+```
+                    ┌───────────────────┐
+                    │  Identity & RBAC  │  (no domain dependencies)
+                    └─────────┬─────────┘
+          ┌───────────────────┼───────────────────────┐
+          ▼                   ▼                       ▼
+    ┌──────────┐        ┌───────────┐           ┌──────────────┐
+    │ Catalog  │◀───────│ Customers │           │ Content/Media│
+    └────┬─────┘        └─────┬─────┘           └──────────────┘
+         │                    │
+    ┌────▼─────┐   ┌──────────▼─────────┐
+    │ Pricing  │◀──┤     Promotions     │
+    └────┬─────┘   └──────────┬─────────┘
+         │                    │
+    ┌────▼────────────────────▼─────┐   ┌───────────┐   ┌──────────┐
+    │        Cart & Checkout        │──▶│ Delivery  │   │Inventory │
+    └────────────┬──────────────────┘   └───────────┘   └────▲─────┘
+                 │                                           │
+          ┌──────▼──────┐                        ┌───────────┴──────┐
+          │   Orders    │───────────────────────▶│     Suppliers    │
+          └──┬───────┬──┘                        │   / Purchases    │
+             │       │                           └──────────┬───────┘
+      ┌──────▼──┐ ┌──▼──────┐                              │
+      │Payments │ │ Returns │◀─────────────────────────────┘
+      └────┬────┘ └──┬──────┘
+           │         │
+      ┌────▼─────────▼────┐
+      │      Finance      │
+      └───────────────────┘
+
+  Supporting (depend on the above, nothing depends on them):
+  Notifications · Communication · Merchandising · Analytics · Audit
+```
+
+## 2. Domains
+
+| # | Domain | Owns (future tables) | Laravel entry points | Emits (stable events) | Consumes |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Identity & Access | `users`, `sessions`, `roles`, `permissions`, `user_consents` | `AuthController`, `LoginUser` action, `UserPolicy`, Sanctum guards | `user.changed`, `session.revoked` | — |
+| 2 | Customers | `customers`, `customer_groups`, `addresses` | `AddressController`, `CustomerPolicy` | `customer.changed` | Identity |
+| 3 | Catalog | `products`, `categories`, `brands`, `attributes`, `variants`, `product_compatibilities` | `CategoryController` + `StoreCategoryRequest` + `CategoryResource`, `CatalogPolicy` | `product.changed`, `category.changed`, `brand.changed` | Identity |
+| 4 | Inventory | `warehouses`, `stock_levels`, `stock_movements`, `reservations` | `AdjustStock` action, `InventoryPolicy`, `StockChanged` event | `stock.changed` | Catalog |
+| 5 | Pricing | `price_rules`, `volume_tiers`, `pricing_group_rates` | `PricingService` (`app/Domain`), price resolution in Resources | `price.changed` | Catalog, Customers |
+| 6 | Promotions | `promo_rules`, `coupons`, `coupon_redemptions` | `PromotionService`, Scheduler (activation/expiry), `PromotionPolicy` | `coupon.changed`, `discount.changed` | Catalog, Pricing |
+| 7 | Cart & Checkout | `carts`, `cart_lines` (server-side quote only) | `CheckoutController`, `QuoteCart` action, `CartPolicy` | `cart.updated` | Catalog, Inventory, Customers, Pricing, Promotions, Delivery |
+| 8 | Orders | `orders`, `order_items`, `order_status_history` | `PlaceOrder` action, `OrderPolicy`, order state machine in `app/Domain` | `order.created`, `order.status` | Checkout, Catalog, Customers, Inventory, Payments |
+| 9 | Payments | `payments`, `payment_attempts`, `refunds` | `RecordPayment` action, `PaymentPolicy` | `payment.status` | Orders |
+| 10 | Delivery | `delivery_zones`, `delivery_methods`, `delivery_estimates` | `DeliveryService` (parity with `client/src/lib/delivery.ts`) | `settings.changed` (delivery) | Catalog, Customers |
+| 11 | Procurement & Suppliers | `suppliers`, `purchases`, `purchase_lines`, `purchase_receipts` | `ReceivePurchase` action → Inventory + Finance via listeners | `supplier.changed`, `purchase.changed` | Suppliers→Catalog (cost), Inventory, Finance |
+| 12 | Returns | `returns`, `return_items` | `ApproveReturn`/`RefundReturn` actions, `ReturnPolicy` | `return.changed` | Orders, Inventory, Finance |
+| 13 | Finance | `financial_adjustments`, `finance_settings`, ledger views | `FinanceService` (exact `Money` math only) | — (reporting reads) | Orders, Payments, Purchases, Returns |
+| 14 | Content & Media | `pages`, `banners`, `media`, `content_versions` | `ContentController`, draft/publish/schedule/revert actions, `private`/`public` disks | `content.changed` | Identity |
+| 15 | Communication & Notifications | `notification_templates`, `notification_preferences`, `in_app_notifications`, `outbox`, `callbacks`, `newsletter_subscribers`, `chat_conversations`, `chat_messages` | Laravel `Notification` classes, queued fan-out, Reverb channels | `notification.new`, `chat.message`, `chat.read` | Identity, Customers, Communication |
+| 16 | Administration & Audit | `audit_logs`, `settings`, `saved_views`, `extensions` | `Admin\*` controllers (RBAC-gated), append-only audit writer | `settings.changed`, `user.changed` | Identity (read-only actor) |
+| — | Merchandising (analytics input) | `bundles`, `offer_rotations` | Scheduler (daily offer rotation), recommendation reads | `product.changed` (hint only) | Catalog, Promotions, Pricing |
+| — | Analytics | aggregates, `admin_stats` snapshots | `Admin\StatsController`, read-only queries | — | Orders, Catalog, Customers, Finance |
+
+## 3. Layering inside a domain
+
+```
+routes/api.php                → /api/v1 prefix, group + rate limit
+Http/Controllers/Api/V1       → thin: authorize, delegate, serialize
+Http/Requests/Api/V1          → validation (422 VALIDATION_ERROR)
+Http/Resources                → response shape (PaginatedResource for lists)
+Policies / Gates              → authorization (403 FORBIDDEN)
+Actions                       → one business operation, one transaction
+Domain services               → rules shared by several actions (PricingService…)
+Models                        → persistence, casts, scopes (no business rules)
+Events / Listeners / Jobs     → cross-domain reactions, async work, broadcast
+```
+
+`Support/` and `Domain/` value objects (`Money`) are the only intentionally
+cross-cutting code; they hold no domain policy.
+
+## 4. What is real today
+
+Implemented in the V1 foundation: the transport contract, error contract,
+request correlation, security middleware, health/readiness, `Money`/`Currency`,
+`PaginatedResource`, `DomainEvent`/`DomainJob` bases, broadcast channel
+authorization and the scheduler. Everything else in this map is a boundary
+plan; no speculative tables or placeholder classes were generated. See
+[IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for the build order.

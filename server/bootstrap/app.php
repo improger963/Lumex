@@ -1,20 +1,63 @@
 <?php
 
+use App\Exceptions\ApiExceptionRenderer;
+use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\IssueCsrfCookie;
+use App\Http\Middleware\LimitRequestSize;
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\VerifyCsrfDoubleSubmit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
+        apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // First-party SPA cookie authentication (Sanctum stateful guard).
+        $middleware->statefulApi();
+
+        // Behind the local Docker network / a future TLS terminator only the
+        // addresses listed in TRUSTED_PROXIES may set forwarding headers.
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES', null));
+
+        // Global stack: these must also cover unrouted requests (404/405),
+        // which never reach route middleware.
+        $middleware->prepend([
+            AssignRequestId::class,
+            SecurityHeaders::class,
+            LimitRequestSize::class,
+        ]);
+
+        $middleware->api(prepend: [
+            IssueCsrfCookie::class,
+            SetLocale::class,
+        ]);
+
+        $middleware->api(append: [
+            'throttle:api',
+        ]);
+
+        $middleware->alias([
+            'csrf.double' => VerifyCsrfDoubleSubmit::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Every API failure answers with the shared machine-readable error
+        // contract; traces and infrastructure details stay in the logs.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return ApiExceptionRenderer::render($e, $request);
+            }
+
+            return null;
+        });
     })->create();

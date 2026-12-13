@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "lumex/backend",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "LUMEX e-commerce / ERP / CRM / CMS backend foundation (Laravel modular monolith).",
+    "keywords": ["laravel", "lumex", "ecommerce"],
     "license": "MIT",
     "require": {
         "php": "^8.2",

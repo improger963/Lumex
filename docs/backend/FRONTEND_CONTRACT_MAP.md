@@ -1,0 +1,111 @@
+# LUMEX Frontend → Backend Contract Mapping
+
+Foundation-phase map of the existing React application
+(`client/src/services/`) onto the Laravel backend. The frontend is the
+business-requirements reference for established behavior; nothing in
+`client/` was modified during Backend V1, and the `apiClient.ts` facade,
+IndexedDB demo mode and demo data all remain intact.
+
+## 1. Transport & auth plumbing (already wired in the frontend)
+
+| Frontend module | Expectation from the backend |
+| --- | --- |
+| `services/http/client.ts` | Base URL `VITE_API_BASE_URL` + `/api/v1`; `credentials: include`; error body `{ statusCode, code, message, details?, requestId }`; `X-Request-Id` response header exposed via CORS; CSRF cookie `lumex_csrf` echoed as `x-csrf-token` on POST/PUT/PATCH/DELETE; 204 for empty deletes. V1 status: **fully implemented** (renderer, middleware, CORS). |
+| `services/http/auth.ts` | `/auth/login`, `/auth/register`, `/auth/me`, `/auth/logout`, `/auth/logout-all`, `/auth/password/change`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`, `/auth/email/resend`, `/auth/sessions`, `/auth/sessions/{id}` (DELETE), `/account/profile` (GET/PATCH). Codes: `SESSION_EXPIRED`, `USER_BLOCKED`. V1 status: routes not created (Backend V2 scope). |
+| `services/http/categories.ts` | `/categories` GET (bare array, public), POST, PATCH `/{id}`, DELETE `/{id}` (204), POST `/reorder` `{ parentId, orderedIds }`. Codes: `SLUG_TAKEN`, `MAX_DEPTH`, `CATEGORY_IN_USE`, `INVALID_PARENT`, `VERSION_CONFLICT`, `NOT_FOUND`. Server publishes `category.changed` when it answers (facade must not echo). V1 status: contract frozen; slice is first V2 candidate (selector already wired). |
+| `services/http/adminUsers.ts` | `/admin/users` GET → `{ items, page, pageSize, total, totalPages }`; PATCH `/{id}` (`role` / `status` / `adminNote`); POST `/{id}/revoke-sessions` → `{ revoked }`. Role/status changes revoke all target sessions. V1 status: pagination shape adopted as the API convention and implemented as `App\Http\Resources\PaginatedResource`. |
+| `services/apiClient.ts` | Facade over IndexedDB mock; transport selectors `VITE_API_TRANSPORT=http` and `VITE_AUTH_MODE=backend` opt slices in. Post-commit realtime publishing is the facade's job in mock mode; backend-owned slices publish server-side. V1 status: untouched. |
+
+User projection (`BackendAuthUser`): `id, name, email, phone, role, roles[],
+blocked, emailVerified, adminNote?, lastLoginAt, createdAt`. Roles:
+`admin | manager | customer`.
+
+## 2. Realtime contract (`services/realtime/types.ts`)
+
+Topics: `public`, `admin`, `customer:{userId}`, `customer:visitor:{visitorId}`,
+`chat:{conversationId}`. Event envelope: `{ id, type, topic, ts, actor, seq,
+serverSeq?, version?, entityIds?, changedFields?, hint?, payload? }`.
+
+Event types the backend must eventually emit (after commit, typed events):
+`product.changed`, `price.changed`, `stock.changed`, `discount.changed`,
+`coupon.changed`, `category.changed`, `brand.changed`, `settings.changed`,
+`content.changed`, `order.created`, `order.status`, `payment.status`,
+`return.changed`, `customer.changed`, `supplier.changed`, `purchase.changed`,
+`user.changed`, `review.changed`, `notification.new`, `chat.message`,
+`chat.read`.
+
+Hints are public-safe only (`slug`, `active`, `price`, `stock`, …);
+`adminOnly: true` hints stay on the admin topic. Max message 64 KiB.
+V1 prepares Reverb + channel authorization (`routes/channels.php`,
+`App\Events\DomainEvent`); it does not replace the frontend's existing
+BroadcastChannel/socket transports.
+
+## 3. Domain map (IndexedDB store → future Laravel module)
+
+| Frontend store / module | Laravel domain (V2+) | Notes |
+| --- | --- | --- |
+| `users`, `sessions`, `authApi` | Identity & RBAC | Sanctum cookie sessions; session list/revoke; password reset via notifications |
+| `lib/permissions.ts` | Identity & RBAC | Policies + Gates; roles admin/manager/customer |
+| `customers`, `mockApiCustomers` | Customers | Pricing groups, wholesale/VIP discounts |
+| `products`, `productOperations` | Catalog | String ids preserved; `version` optimistic concurrency; soft delete + restore |
+| `categories` | Catalog | Tree depth limit (`MAX_DEPTH`), reorder, in-use guard |
+| `brands` | Catalog | Slug uniqueness |
+| attributes/variants/compatibility (`types.ts`) | Catalog | Variant-level stock (`variantId` in stock events) |
+| `stockMovements`, `mockApiInventory` | Inventory | Idempotent `operationId`, `expectedVersion`, row locks |
+| `lib/pricing.ts` | Pricing | Integer minor units (AMD luma); markup, volume tiers |
+| `promoRules`, `coupons`, `lib/promotions.ts` | Promotions | Scheduled activation/expiry via Scheduler |
+| cart/checkout (hooks + `mockApi`) | Cart & Checkout | Server-side quote parity with `adminQuoteOrder` |
+| `orders`, `orderTransactions`, `mockApiOrders` | Orders / Payments | Order state machine, payment status events, receipts |
+| `lib/delivery.ts` | Delivery | Delivery settings flow through `settings.changed` |
+| `returns`, `mockApiReturns` | Returns | Eligibility, approve/reject/receive/refund |
+| `suppliers`, `purchases`, `purchaseReceipts` | Suppliers / Purchases | Receive → stock; cost application (`product.changed` cost hint, admin only) |
+| `financialAdjustments`, `lib/finance.ts`, `mockApiFinance` | Finance | Exact decimal math; VAT; never float |
+| `content`, `mockApiContent` | Content & Media | Draft/publish/schedule/revert versions; `content.changed` |
+| `media` | Content & Media | Public disk; alt text; `content.changed` kind=media |
+| `reviews`, `callbacks`, `newsletter`, `backInStock` | Communication / Merchandising | Moderation queue events |
+| `chatConversations`, `chatMessages` | Communication | Private `chat:{id}` channels |
+| `outbox`, `notificationTemplates`, `notificationPreferences`, `inAppNotifications` | Notifications | Laravel Notifications; database + mail channels; Mailpit in dev |
+| `settings` | Settings (per-domain) | Public-safe vs admin-only split (`publicSafe` / `adminOnly` hints) |
+| `auditLogs` | Audit & Security | Append-only audit trail |
+| `retailBackup.ts`, `adminImportDatabase` | Audit & Security / imports | Export/import commands; never demo-as-real data |
+| `lib/merchandising.ts`, `lib/recommendations.ts`, `lib/offerSource.ts` | Merchandising / Analytics inputs | Daily offer rotation via Scheduler |
+| `lib/queryKeys.ts` | — | Frontend cache invalidation map; backend events must keep the same domain keys |
+
+## 4. Incomplete or conflicting contracts (identified, not silently changed)
+
+1. **Login response `token`** — `services/http/auth.ts` documents that the
+   SPA itself never stores a token (HttpOnly Sanctum cookie is the session
+   source of truth); the response's raw `token` field exists "for machine
+   clients". The backend must keep cookie auth authoritative and return the
+   field only for non-browser clients — no localStorage credentials anywhere.
+   Semantics preserved; which machine clients actually need it is a V2
+   decision.
+2. **`customer:visitor:{visitorId}` topic** — the frontend defines anonymous
+   visitor realtime topics, but there is no server-side identity for
+   visitors yet (no `visitorId` claim to authorize against).
+   `routes/channels.php` intentionally does not open it; design (signed
+   visitor tokens or public-safe-only payloads) is a V2 decision.
+3. **Reorder + pagination semantics** — `categories.ts` sends whole-tree
+   `orderedIds`; `adminUsers.ts` uses the paged shape. Both are accepted as
+   conventions (bulk action vs list read), but sorting/filtering query
+   parameters are not yet exercised by any frontend caller — the V2 list
+   endpoints define them first, then the client adopts them.
+4. **Realtime sequence model** — frontend events carry client-generated
+   `id`/`seq` in mock mode; server events will use `serverSeq` after commit.
+   The resync contract (`resync(topic, lastEventId)`) needs a server replay
+   window per topic — bounded retention to be specified in V2.
+5. **Demo ids vs backend ids** — IndexedDB ids are string ULID-like already;
+   no conflict, but the backend must not assume UUID v4 format validation.
+
+## 5. Implementation order recommended for V2
+
+1. Auth + users + RBAC (frontend `VITE_AUTH_MODE=backend` already wired).
+2. Categories (transport selector already wired, server-published events).
+3. Admin users directory.
+4. Products / brands / pricing / inventory (largest facade surface).
+5. Orders / checkout / payments / delivery / returns.
+6. Purchases / suppliers / finance.
+7. CMS / media / notifications / support / marketing / analytics.
+
+Each slice: Form Requests → Actions/Domain services → Resources → policies →
+after-commit events → OpenAPI update. Demo mode stays available throughout.

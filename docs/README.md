@@ -6,6 +6,12 @@ reference material.
 
 ## Architecture & contracts (living reference)
 
+- [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md) — Laravel modular monolith (Backend V1 foundation): domains, layers, security, queues, realtime, storage.
+- [backend/API_CONVENTIONS.md](backend/API_CONVENTIONS.md) — `/api/v1` request/response, error contract and stable codes.
+- [backend/DATABASE_CONVENTIONS.md](backend/DATABASE_CONVENTIONS.md) — MySQL/InnoDB migration, money, locking and idempotency rules.
+- [backend/DOMAIN_MAP.md](backend/DOMAIN_MAP.md) — bounded domains, dependency graph and layer ownership.
+- [backend/FRONTEND_CONTRACT_MAP.md](backend/FRONTEND_CONTRACT_MAP.md) — client service/IndexedDB contracts mapped to Laravel domains.
+- [backend/IMPLEMENTATION_ROADMAP.md](backend/IMPLEMENTATION_ROADMAP.md) — Backend V2+ slice order, scope and exit criteria.
 - [API_CONTRACT.md](API_CONTRACT.md) — API boundary, IndexedDB schema, RBAC.
 - [REALTIME.md](REALTIME.md) — realtime topics, transports and the dev relay.
 - [DELIVERY.md](DELIVERY.md) — single-source delivery estimate rules.

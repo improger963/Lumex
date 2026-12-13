@@ -38,7 +38,7 @@ export function ContentPagesPage() {
   const backLink = (
     <Link
       to="/admin/content"
-      className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+      className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       {t('admin.cms.backToContent')}
@@ -118,9 +118,9 @@ export function ContentPagesPage() {
                       to={`/admin/content/pages/${encodeURIComponent(entrySlug)}`}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none',
+                        'flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transform-none',
                         active
-                          ? 'bg-emerald-50 font-semibold text-emerald-900'
+                          ? 'bg-lime-50 font-semibold text-lime-800'
                           : 'text-ink hover:bg-surface-muted',
                       )}
                     >

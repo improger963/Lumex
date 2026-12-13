@@ -80,10 +80,10 @@ export function RouteProgressBar({
         opacity: phase === 'completing' ? 0 : 1,
         transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
       }}
-      className="no-print pointer-events-none fixed inset-x-0 top-0 z-(--lumex-z-progress) h-[3px] overflow-hidden bg-brand-500/15 sm:h-0.5"
+      className="no-print pointer-events-none fixed inset-x-0 top-0 z-(--lumex-z-progress) h-[3px] overflow-hidden bg-lime-500/15 sm:h-0.5"
     >
       <div
-        className="lumex-route-progress-segment h-full w-1/3 bg-brand-600"
+        className="lumex-route-progress-segment h-full w-1/3 bg-lime-600"
       />
     </div>
   );

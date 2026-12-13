@@ -287,11 +287,11 @@ export function HeroCarousel({
           const scrimTone =
             theme === 'dark'
               ? 'from-white via-white/97 via-62% to-transparent to-94%'
-              : 'from-obsidian-900 to-obsidian-900/45';
+              : 'from-graphite-900 to-graphite-900/45';
           const sideScrimTone =
             theme === 'dark'
               ? 'from-white via-white/60 to-transparent'
-              : 'from-obsidian-900 via-obsidian-900/75 to-transparent';
+              : 'from-graphite-900 via-graphite-900/75 to-transparent';
           // Only the visible slide can own the `h1`; the rest carry `aria-hidden`
           // and stay `h2`, so the document never exposes more than one `h1`.
           const Heading = headingLevel === 1 && active ? 'h1' : 'h2';
@@ -389,7 +389,7 @@ export function HeroCarousel({
                     <p
                       className={cn(
                         'text-caption font-semibold',
-                        theme === 'dark' ? 'text-brand-800' : 'text-champagne-300',
+                        theme === 'dark' ? 'text-ink' : 'text-lime-400',
                         // On a phone the eyebrow reaches the part of the frame the
                         // scrim no longer covers, so it carries its own surface.
                         theme === 'dark' && !isDesktop
@@ -426,7 +426,7 @@ export function HeroCarousel({
                         <SlideCta
                           to={slide.primaryCta.url}
                           tabIndex={active ? undefined : -1}
-                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-800 px-5 py-2.5 text-center text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-brand-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900 motion-reduce:transform-none"
+                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-lime-400 px-5 py-2.5 text-center text-small font-bold text-graphite-900 shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-graphite-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-graphite-900 motion-reduce:transform-none"
                         >
                           <span className="min-w-0 break-words">{primaryLabel}</span>
                           <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -437,7 +437,7 @@ export function HeroCarousel({
                           to={slide.secondaryCta.url}
                           tabIndex={active ? undefined : -1}
                           className={cn(
-                            'inline-flex min-h-11 items-center justify-center rounded-control px-5 py-2.5 text-center text-small font-semibold transition-colors duration-(--motion-button) active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transform-none',
+                            'inline-flex min-h-11 items-center justify-center rounded-control px-5 py-2.5 text-center text-small font-semibold transition-colors duration-(--motion-button) active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600 motion-reduce:transform-none',
                             theme === 'dark'
                               ? 'border border-ink/25 text-ink hover:border-ink/45 hover:bg-white/40'
                               : 'border border-white/45 bg-white/5 text-white hover:border-white/80 hover:bg-white/15',
@@ -564,7 +564,7 @@ export function HeroCarouselFallback({
       <div className="relative z-10 flex w-full flex-col justify-center gap-4 p-5 sm:p-8 lg:p-10">
         <div className="flex max-w-xl flex-col gap-4 lg:max-w-[54%]">
           {eyebrow && (
-            <p className="text-caption font-semibold text-champagne-300">{eyebrow}</p>
+            <p className="text-caption font-semibold text-lime-400">{eyebrow}</p>
           )}
           <Heading className="text-balance font-heading text-hero">{heading}</Heading>
           {subtext && (
@@ -575,7 +575,7 @@ export function HeroCarouselFallback({
           <div className="mt-1 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             <SlideCta
               to={primaryUrl}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-brand-800 px-5 py-2.5 text-small font-bold text-white shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-brand-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian-900 motion-reduce:transition-none motion-reduce:transform-none"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-lime-400 px-5 py-2.5 text-small font-bold text-graphite-900 shadow-1 transition-[background-color,transform] duration-(--motion-button) hover:bg-graphite-900 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-graphite-900 motion-reduce:transition-none motion-reduce:transform-none"
             >
               <span className="min-w-0 break-words">{primaryLabel}</span>
               <ArrowRight className="size-4 shrink-0" aria-hidden="true" />

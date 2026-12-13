@@ -29,7 +29,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        'fixed inset-0 isolate z-(--lumex-z-drawer) bg-obsidian-900/45 duration-(--motion-dialog) motion-reduce:animate-none motion-reduce:transition-none supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        'fixed inset-0 isolate z-(--lumex-z-drawer) bg-graphite-900/45 duration-(--motion-dialog) motion-reduce:animate-none motion-reduce:transition-none supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
         className,
       )}
       {...props}

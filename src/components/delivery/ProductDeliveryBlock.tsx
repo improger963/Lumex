@@ -125,7 +125,7 @@ export function ProductDeliveryBlock({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+          <Truck className="size-4 shrink-0 text-lime-700" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-small font-semibold text-ink">
               {t('delivery.product.title')}
@@ -157,7 +157,7 @@ export function ProductDeliveryBlock({
             value={region}
             onChange={(event) => handleRegionChange(event.target.value)}
             data-testid="product-delivery-region"
-            className="h-11 w-full min-w-0 rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25"
+            className="h-11 w-full min-w-0 rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/25"
           >
             {regions.map((reg) => (
               <option key={reg.id} value={reg.id}>
@@ -189,9 +189,9 @@ export function ProductDeliveryBlock({
               data-testid={`product-delivery-method-${method.id}`}
               className={cn(
                 'flex min-h-11 w-full items-center justify-between gap-3 rounded-control border px-3 py-2 text-left transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
                 selected
-                  ? 'border-emerald-600 bg-emerald-50/70'
+                  ? 'border-lime-700 bg-lime-50/70'
                   : 'border-border-subtle bg-surface hover:border-border-strong',
                 disabled && 'cursor-not-allowed opacity-50',
               )}
@@ -229,7 +229,7 @@ export function ProductDeliveryBlock({
 
       <div className="space-y-1 text-caption text-ink-muted">
         {pickupReady && (
-          <p className="inline-flex items-center gap-2 font-medium text-emerald-800">
+          <p className="inline-flex items-center gap-2 font-medium text-lime-700">
             <Store className="size-3.5 shrink-0" aria-hidden="true" />
             {t('delivery.product.pickupReadyToday')}
           </p>

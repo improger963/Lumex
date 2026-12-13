@@ -172,9 +172,9 @@ function ProductCardInner({
         aria-busy={wishlistPending}
         disabled={wishlistPending}
         className={cn(
-          'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
+          'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
           wishlisted
-            ? 'bg-brand-800 text-white shadow-2'
+            ? 'bg-lime-400 text-graphite-900 shadow-2'
             : 'bg-surface text-ink-secondary shadow-1 hover:bg-surface hover:text-ink hover:shadow-2',
         )}
       >
@@ -200,9 +200,9 @@ function ProductCardInner({
         title={compared ? t('compare.remove') : t('compare.add')}
         aria-pressed={compared}
         className={cn(
-          'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
+          'inline-flex size-9 items-center justify-center rounded-full transition-[background-color,color,box-shadow] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-1 [@media(pointer:coarse)]:size-11',
           compared
-            ? 'bg-brand-800 text-white shadow-2'
+            ? 'bg-lime-400 text-graphite-900 shadow-2'
             : 'bg-surface text-ink-secondary shadow-1 hover:bg-surface hover:text-ink hover:shadow-2',
         )}
       >
@@ -228,7 +228,7 @@ function ProductCardInner({
         className="group/card grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 rounded-card bg-surface p-3 shadow-1 ring-1 ring-border-subtle transition-[transform,box-shadow] duration-(--motion-image) ease-out hover:-translate-y-0.5 hover:shadow-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4 sm:p-4 xl:grid-cols-[9rem_minmax(0,1fr)_11rem] xl:items-center"
       >
         <div className="relative aspect-square w-full overflow-hidden rounded-control bg-surface-muted">
-          <Link to={productUrl} className="block h-full w-full rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600">
+          <Link to={productUrl} className="block h-full w-full rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700">
             <LumexImage
               src={primaryImage}
               alt={name}
@@ -240,7 +240,7 @@ function ProductCardInner({
             />
           </Link>
           {discountPercent > 0 && (
-            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center rounded-small bg-champagne-100 px-2 py-1 font-sans text-caption font-bold leading-none text-ink tabular-nums">
+            <span className="pointer-events-none absolute top-2 left-2 inline-flex items-center rounded-small bg-lime-100 px-2 py-1 font-sans text-caption font-bold leading-none text-ink tabular-nums">
               -{discountPercent}%
             </span>
           )}
@@ -273,7 +273,7 @@ function ProductCardInner({
           <Link
             to={productUrl}
             title={name}
-            className="line-clamp-2 break-words rounded-control font-heading text-product text-ink transition-colors hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="line-clamp-2 break-words rounded-control font-heading text-product text-ink transition-colors hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
           >
             {name}
           </Link>
@@ -298,7 +298,7 @@ function ProductCardInner({
               className="xl:items-end"
             />
             {wholesaleApplied && (
-              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-micro font-semibold text-emerald-800">
+              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-lime-50 px-2 py-0.5 text-micro font-semibold text-lime-700">
                 {wholesaleLabel}
               </span>
             )}
@@ -334,10 +334,10 @@ function ProductCardInner({
       onMouseLeave={handleMouseLeave}
       className="group group/card flex h-full min-w-0 flex-col overflow-hidden rounded-card bg-surface shadow-1 ring-1 ring-border-subtle/70 transition-[transform,box-shadow] duration-(--motion-hover) ease-out hover:-translate-y-0.5 hover:shadow-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
-      <div className="relative aspect-square w-full overflow-hidden bg-surface-warm">
+      <div className="relative aspect-square w-full overflow-hidden bg-surface-muted">
         <Link
           to={productUrl}
-          className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+          className="relative block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700"
         >
           <LumexImage
             src={primaryImage}
@@ -368,7 +368,7 @@ function ProductCardInner({
         </Link>
 
         {discountPercent > 0 && (
-          <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center rounded-small bg-champagne-100 px-2 py-1 font-sans text-caption font-bold leading-none text-ink tabular-nums">
+          <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center rounded-small bg-lime-100 px-2 py-1 font-sans text-caption font-bold leading-none text-ink tabular-nums">
             -{discountPercent}%
           </span>
         )}
@@ -408,7 +408,7 @@ function ProductCardInner({
           <Link
             to={productUrl}
             title={name}
-            className="line-clamp-2 block min-h-[2.9em] rounded-small font-heading text-product text-ink transition-colors duration-(--motion-button) hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            className="line-clamp-2 block min-h-[2.9em] rounded-small font-heading text-product text-ink transition-colors duration-(--motion-button) hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
           >
             {name}
           </Link>
@@ -421,7 +421,7 @@ function ProductCardInner({
           <div
             className={cn(
               'rounded-small transition-colors duration-(--motion-standard) motion-reduce:transition-none',
-              priceHighlighted && 'bg-emerald-50/80 ring-1 ring-emerald-500/40 px-1.5 -mx-1.5',
+              priceHighlighted && 'bg-lime-50/80 ring-1 ring-lime-600/40 px-1.5 -mx-1.5',
             )}
           >
             <PriceBlock
@@ -434,7 +434,7 @@ function ProductCardInner({
           </div>
           {wholesaleApplied && (
             <div className="-mt-1">
-              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-micro font-semibold text-emerald-800">
+              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-lime-50 px-2 py-0.5 text-micro font-semibold text-lime-700">
                 {wholesaleLabel}
               </span>
             </div>

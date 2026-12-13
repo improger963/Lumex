@@ -45,7 +45,7 @@ export function PageLoader({
 
       {fullScreen && (
         <div className="mt-6 h-1.5 w-48 overflow-hidden rounded-full bg-surface-muted">
-          <div className="lumex-shimmer h-full w-full rounded-full bg-emerald-600/60 motion-reduce:animate-none" />
+          <div className="lumex-shimmer h-full w-full rounded-full bg-surface-muted motion-reduce:animate-none" />
         </div>
       )}
     </div>

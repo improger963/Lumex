@@ -72,16 +72,16 @@ export function StickySaveBar({
           aria-label={savedJustNow ? t('retail.saved') : hint ?? t('admin.perfection.unsavedHint')}
           className={cn(
             'sticky bottom-0 z-20 flex flex-col gap-3 rounded-card border bg-surface/95 p-3 shadow-2 backdrop-blur-md safe-bottom-bar sm:bottom-3 sm:flex-row sm:items-center sm:justify-between sm:p-4',
-            savedJustNow ? 'border-emerald-300' : 'border-emerald-200',
+            savedJustNow ? 'border-lime-300' : 'border-lime-200',
             keyboardOpen && 'hidden sm:flex',
             className,
           )}
         >
           <p role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 text-small font-medium text-ink">
             {savedJustNow ? (
-              <Check className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />
+              <Check className="size-5 shrink-0 text-lime-700" aria-hidden="true" />
             ) : (
-              <CircleAlert className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />
+              <CircleAlert className="size-5 shrink-0 text-lime-700" aria-hidden="true" />
             )}
             <span className="min-w-0 break-words">
               {savedJustNow

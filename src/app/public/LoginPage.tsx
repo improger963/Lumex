@@ -104,13 +104,13 @@ export function LoginPage() {
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
           >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="rounded-dialog border-t-2 border-t-brand-800 shadow-1">
+        <Card className="rounded-dialog border-t-2 border-t-lime-400 shadow-1">
           <CardHeader className="space-y-3 p-5 pb-2 text-left sm:p-8 sm:pb-2">
             <h1 ref={headingRef} tabIndex={-1} className="font-heading text-section font-bold text-balance text-ink outline-none">
               {t('auth.login.title')}
@@ -163,7 +163,7 @@ export function LoginPage() {
                   </Label>
                   <Link
                     to="/forgot-password"
-                    className="inline-flex min-h-11 items-center text-caption font-medium text-emerald-800 underline-offset-4 transition-colors duration-(--motion-button) hover:underline"
+                    className="inline-flex min-h-11 items-center text-caption font-medium text-lime-700 underline-offset-4 transition-colors duration-(--motion-button) hover:underline"
                   >
                     {t('auth.login.forgot')}
                   </Link>
@@ -207,7 +207,7 @@ export function LoginPage() {
                       ? `/register?next=${encodeURIComponent(nextPath)}`
                       : '/register'
                   }
-                  className="inline-flex min-h-11 items-center font-semibold text-emerald-800 underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center font-semibold text-lime-700 underline-offset-4 hover:underline"
                 >
                   {t('nav.register')}
                 </Link>
@@ -218,7 +218,7 @@ export function LoginPage() {
 
         {import.meta.env.DEV && (
           <div className="border-t border-border-default px-4 py-3 text-center">
-            <p className="font-mono text-caption text-emerald-800">
+            <p className="font-mono text-caption text-lime-700">
               {t('auth.login.demoHint')}
             </p>
           </div>

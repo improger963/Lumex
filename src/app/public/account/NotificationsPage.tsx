@@ -230,7 +230,7 @@ export function NotificationsPage() {
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4 sm:p-6">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Bell className="size-5 text-emerald-800" aria-hidden="true" />
+            <Bell className="size-5 text-lime-700" aria-hidden="true" />
             <CardTitle>
               {t('comm.account.inAppTitle')}
             </CardTitle>
@@ -279,17 +279,17 @@ export function NotificationsPage() {
                   key={item.id}
                   className={cn(
                     'space-y-3 rounded-control border p-4 transition-colors duration-(--motion-standard) motion-reduce:transition-none',
-                    item.read ? 'border-border-subtle bg-surface' : 'border-emerald-200 bg-emerald-50/40',
+                    item.read ? 'border-border-subtle bg-surface' : 'border-lime-200 bg-lime-50/40',
                   )}
                 >
                   <div className="flex items-start gap-3">
-                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-control transition-colors duration-(--motion-standard) motion-reduce:transition-none', item.read ? 'bg-surface-muted text-ink-muted' : 'bg-emerald-100 text-emerald-800')}><NotificationIcon type={item.type} /></span>
+                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-control transition-colors duration-(--motion-standard) motion-reduce:transition-none', item.read ? 'bg-surface-muted text-ink-muted' : 'bg-lime-100 text-lime-700')}><NotificationIcon type={item.type} /></span>
                     <div className="min-w-0 flex-1 space-y-2">
                       <p className="break-words text-small font-semibold text-ink">{item.title[lang] || item.title.hy}</p>
                       <p className="whitespace-pre-wrap break-words text-small text-ink-muted">{item.body[lang] || item.body.hy}</p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
                         <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>
-                        <span className={cn('transition-colors duration-(--motion-micro) motion-reduce:transition-none', !item.read && 'font-semibold text-emerald-800')}>{t(item.read ? 'comm.chat.readStatus' : 'customerSpace.unread')}</span>
+                        <span className={cn('transition-colors duration-(--motion-micro) motion-reduce:transition-none', !item.read && 'font-semibold text-lime-700')}>{t(item.read ? 'comm.chat.readStatus' : 'customerSpace.unread')}</span>
                       </div>
                     </div>
                   </div>

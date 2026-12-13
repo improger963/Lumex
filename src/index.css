@@ -16,29 +16,43 @@
   --font-sans: 'Manrope', 'Noto Sans Armenian', 'ManropeFallback', 'NotoArmenianFallback', sans-serif;
   --font-mono: 'JetBrains Mono', 'JetBrainsMonoFallback', 'Noto Sans Armenian', monospace;
 
-  /* Premium Industrial Luxury: semantic palette and compatible v5 aliases. */
-  --color-brand-950: var(--brand-950);
-  --color-brand-900: var(--brand-900);
-  --color-brand-800: var(--brand-800);
-  --color-brand-700: var(--brand-700);
-  --color-brand-600: var(--brand-600);
-  --color-brand-500: var(--brand-500);
-  --color-brand-400: var(--brand-400);
-  --color-brand-300: var(--brand-300);
-  --color-brand-200: var(--brand-200);
-  --color-brand-100: var(--brand-100);
-  --color-brand-50: var(--brand-50);
-  --color-champagne-700: var(--champagne-700);
-  --color-champagne-600: var(--champagne-600);
-  --color-champagne-500: var(--champagne-500);
-  --color-champagne-400: var(--champagne-400);
-  --color-champagne-300: var(--champagne-300);
-  --color-champagne-100: var(--champagne-100);
-  --color-champagne-50: var(--champagne-50);
+  /* LUMEX v13 — Lime Green × Graphite.
+     One centralized colour system: raw `lime` / `graphite` ramps first, then
+     semantic surfaces, ink, borders and status pairs that alias them. Raw hex
+     lives only in :root, so a palette revision never touches a component. */
+  --color-lime-950: var(--lime-950);
+  --color-lime-900: var(--lime-900);
+  --color-lime-800: var(--lime-800);
+  --color-lime-700: var(--lime-700);
+  --color-lime-600: var(--lime-600);
+  --color-lime-500: var(--lime-500);
+  --color-lime-400: var(--lime-400);
+  --color-lime-300: var(--lime-300);
+  --color-lime-200: var(--lime-200);
+  --color-lime-100: var(--lime-100);
+  --color-lime-50: var(--lime-50);
+
+  --color-graphite-950: var(--graphite-950);
+  --color-graphite-900: var(--graphite-900);
+  --color-graphite-800: var(--graphite-800);
+  --color-graphite-700: var(--graphite-700);
+  --color-graphite-600: var(--graphite-600);
+  --color-graphite-500: var(--graphite-500);
+  --color-graphite-400: var(--graphite-400);
+  --color-graphite-300: var(--graphite-300);
+  --color-graphite-200: var(--graphite-200);
+  --color-graphite-100: var(--graphite-100);
+  --color-graphite-50: var(--graphite-50);
+
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-foreground: var(--action-foreground);
+  --color-action-soft: var(--action-soft);
+  --color-action-soft-foreground: var(--action-soft-foreground);
+
   --color-page: var(--bg-page);
   --color-surface-soft: var(--surface-soft);
-  --color-surface-sage: var(--surface-sage);
-  --color-surface-warm: var(--surface-warm);
+  --color-surface-select: var(--surface-select);
   --color-surface-dark: var(--surface-dark);
   --color-surface-dark-elevated: var(--surface-dark-elevated);
   --color-ink-primary: var(--ink-primary);
@@ -52,21 +66,6 @@
   --color-surface-muted: var(--surface-muted);
   --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);
-
-  --color-obsidian-900: var(--obsidian-900);
-  --color-obsidian-800: var(--obsidian-800);
-  --color-obsidian-700: var(--obsidian-700);
-
-  --color-emerald-900: var(--emerald-900);
-  --color-emerald-800: var(--emerald-800);
-  --color-emerald-700: var(--emerald-700);
-  --color-emerald-600: var(--emerald-600);
-  --color-emerald-500: var(--emerald-500);
-  --color-emerald-400: var(--emerald-400);
-  --color-emerald-300: var(--emerald-300);
-  --color-emerald-200: var(--emerald-200);
-  --color-emerald-100: var(--emerald-100);
-  --color-emerald-50: var(--emerald-50);
 
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
@@ -87,12 +86,12 @@
   --color-lumex-graphite: var(--ink);
   --color-lumex-stone: var(--ink-muted);
   --color-lumex-silver: var(--ink-subtle);
-  --color-lumex-mint: var(--emerald-600);
-  --color-lumex-mint-hover: var(--emerald-700);
-  --color-lumex-mint-soft: var(--emerald-100);
-  --color-lumex-mint-deep: var(--emerald-800);
+  --color-lumex-lime: var(--lime-400);
+  --color-lumex-lime-hover: var(--lime-500);
+  --color-lumex-lime-soft: var(--lime-100);
+  --color-lumex-lime-deep: var(--lime-600);
   --color-lumex-success: var(--status-success);
-  --color-lumex-success-text: var(--emerald-800);
+  --color-lumex-success-text: var(--status-success);
   --color-lumex-warning: var(--status-warning);
   --color-lumex-warning-text: var(--lumex-warning-text);
   --color-lumex-error: var(--status-danger);
@@ -162,79 +161,70 @@
 }
 
 :root {
-  --brand-950: #032C23;
-  --brand-900: #043D30;
-  --brand-800: #05503D;
-  --brand-700: #075C46;
-  --brand-600: #087557;
-  --brand-500: #15916C;
-  --brand-400: #40AA86;
-  --brand-300: #7AC7AB;
-  --brand-200: #AFE0CE;
-  --brand-100: #D4EDE3;
-  --brand-50: #EAF5EF;
-  --champagne-700: #806038;
-  --champagne-600: #9C7948;
-  --champagne-500: #C6A875;
-  --champagne-400: #D7BE92;
-  --champagne-300: #E5D3B4;
-  --champagne-100: #F5EDDF;
-  --champagne-50: #FBF7F0;
+  /* ── Raw ramps: lime (brand energy) and graphite (neutral structure) ── */
+  --lime-50: #F7FEE7;
+  --lime-100: #ECFCCB; /* Soft Lime — selection wash, quiet brand surface */
+  --lime-200: #D9F99D;
+  --lime-300: #BEF264;
+  --lime-400: #A3E635; /* Primary Lime — primary action surface */
+  --lime-500: #84CC16; /* Primary Hover */
+  --lime-600: #65A30D; /* Deep Lime — accent text/border/focus on light */
+  --lime-700: #4D7C0F;
+  --lime-800: #3F6212;
+  --lime-900: #365314;
+  --lime-950: #1A2E05;
 
-  --bg-page: #F8F8F5;
+  --graphite-50: #FAFAFA;
+  --graphite-100: #F4F4F5;
+  --graphite-200: #E4E4E7; /* Border */
+  --graphite-300: #D4D4D8;
+  --graphite-400: #A1A1AA;
+  --graphite-500: #71717A; /* Muted Text */
+  --graphite-600: #52525B;
+  --graphite-700: #3F3F46;
+  --graphite-800: #27272A; /* Secondary Graphite */
+  --graphite-900: #18181B; /* Graphite — typography and premium sections */
+  --graphite-950: #09090B;
+
+  --bg-page: #F5F5F5;
   --surface: #FFFFFF;
-  --surface-soft: #F3F5F2;
-  --surface-sage: #EAF2EE;
-  --surface-warm: #F5F2EC;
-  --surface-dark: #101614;
-  --surface-dark-elevated: #19221E;
-  --surface-muted: var(--surface-soft);
-  --border-subtle: #E7EBE6;
-  --border-default: #DDE4DE;
-  --border-strong: #BDC9C0;
-  --border-focus: var(--brand-600);
+  --surface-soft: #FAFAFA;
+  --surface-select: var(--lime-100);
+  --surface-dark: var(--graphite-900);
+  --surface-dark-elevated: var(--graphite-800);
+  --surface-muted: var(--graphite-100);
+  --border-subtle: var(--graphite-200);
+  --border-default: var(--graphite-300);
+  --border-strong: var(--graphite-400);
+  --border-focus: var(--lime-600);
 
-  --obsidian-900: var(--surface-dark);
-  --obsidian-800: var(--surface-dark-elevated);
-  --obsidian-700: var(--ink-secondary);
-  --emerald-900: var(--brand-900);
-  --emerald-800: var(--brand-800);
-  --emerald-700: var(--brand-700);
-  --emerald-600: var(--brand-600);
-  --emerald-500: var(--brand-500);
-  --emerald-400: var(--brand-400);
-  --emerald-300: var(--brand-300);
-  --emerald-200: var(--brand-200);
-  --emerald-100: var(--brand-100);
-  --emerald-50: var(--brand-50);
-
-  --ink-primary: #151D19;
-  --ink-secondary: #46544C;
-  --ink-muted: #606D65;
+  --ink-primary: var(--graphite-900);
+  --ink-secondary: var(--graphite-600);
+  --ink-muted: var(--graphite-500);
   --ink-inverse: #FFFFFF;
-  --ink-inverse-secondary: #D8E1DC;
+  --ink-inverse-secondary: var(--graphite-300);
   --ink: var(--ink-primary);
   --ink-subtle: var(--ink-muted);
 
-  --status-success: #087557;
-  --status-success-soft: #E8F5EE;
-  --status-warning: #986111;
-  --status-warning-soft: #FFF5E2;
+  --status-success: #15803D;
+  --status-success-soft: #F0FDF4;
+  --status-warning: #B45309;
+  --status-warning-soft: #FFFBEB;
   --lumex-warning-text: var(--status-warning);
-  --status-danger: #B42332;
-  --status-danger-soft: #FDEDEF;
+  --status-danger: #B91C1C;
+  --status-danger-soft: #FEF2F2;
   --lumex-error-text: var(--status-danger);
   /* Inverse error copy remains distinct from light-surface danger text. */
-  --lumex-error-on-dark: #F2A6A6;
-  --status-info: #245CA6;
-  --status-info-soft: #EDF4FF;
+  --lumex-error-on-dark: #FCA5A5;
+  --status-info: #1D4ED8;
+  --status-info-soft: #EFF6FF;
   --lumex-info-text: var(--status-info);
 
-  --shadow-level-1: 0 2px 4px -2px rgba(21, 29, 25, 0.06);
-  --shadow-level-2: 0 6px 18px -8px rgba(21, 29, 25, 0.12);
-  --shadow-level-3: 0 14px 32px -12px rgba(21, 29, 25, 0.16);
-  --shadow-level-4: 0 20px 48px -12px rgba(21, 29, 25, 0.18);
-  --shadow-level-5: 0 32px 80px -16px rgba(21, 29, 25, 0.22);
+  --shadow-level-1: 0 2px 4px -2px rgba(24, 24, 27, 0.06);
+  --shadow-level-2: 0 6px 18px -8px rgba(24, 24, 27, 0.12);
+  --shadow-level-3: 0 14px 32px -12px rgba(24, 24, 27, 0.16);
+  --shadow-level-4: 0 20px 48px -12px rgba(24, 24, 27, 0.18);
+  --shadow-level-5: 0 32px 80px -16px rgba(24, 24, 27, 0.22);
 
   --lumex-container: 1440px;
 
@@ -245,41 +235,50 @@
   --lumex-z-progress: 70;
   --lumex-z-skip-link: 100;
 
+  /* Semantic action slots. Bright lime is always paired with graphite text:
+     white on #A3E635 is 1.7:1 and must never be used. */
+  --action: var(--lime-400);
+  --action-hover: var(--lime-500);
+  --action-foreground: var(--graphite-900);
+  --action-soft: var(--lime-100);
+  --action-soft-foreground: var(--lime-800);
+
   --background: var(--bg-page);
   --foreground: var(--ink);
   --card: var(--surface);
   --card-foreground: var(--ink);
   --popover: var(--surface);
   --popover-foreground: var(--ink);
-  --primary: var(--emerald-700);
-  --primary-foreground: #FFFFFF;
+  --primary: var(--action);
+  --primary-foreground: var(--action-foreground);
   --secondary: var(--surface-muted);
   --secondary-foreground: var(--ink);
   --muted: var(--surface-muted);
   --muted-foreground: var(--ink-muted);
-  --accent: var(--emerald-50);
-  --accent-foreground: var(--emerald-800);
+  --accent: var(--action-soft);
+  --accent-foreground: var(--action-soft-foreground);
   --destructive: var(--status-danger);
   --border: var(--border-default);
   --input: var(--border-strong);
-  --ring: var(--emerald-600);
+  --ring: var(--border-focus);
 
-  --chart-1: var(--emerald-600);
-  --chart-2: var(--brand-400);
-  --chart-3: var(--obsidian-900);
-  --chart-4: var(--ink-muted);
-  --chart-5: var(--champagne-600);
+  --chart-1: var(--lime-500);
+  --chart-2: var(--graphite-700);
+  --chart-3: var(--graphite-900);
+  --chart-4: var(--graphite-400);
+  --chart-5: var(--lime-700);
 
   --radius: 12px;
 
-  --sidebar: var(--surface);
-  --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--emerald-600);
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: var(--emerald-50);
-  --sidebar-accent-foreground: var(--emerald-800);
-  --sidebar-border: var(--border-subtle);
-  --sidebar-ring: var(--emerald-600);
+  /* Administration shell: graphite chrome, lime active indicator. */
+  --sidebar: var(--surface-dark);
+  --sidebar-foreground: var(--ink-inverse-secondary);
+  --sidebar-primary: var(--action);
+  --sidebar-primary-foreground: var(--action-foreground);
+  --sidebar-accent: var(--surface-dark-elevated);
+  --sidebar-accent-foreground: var(--ink-inverse);
+  --sidebar-border: var(--graphite-800);
+  --sidebar-ring: var(--lime-500);
 }
 
 /* Size-adjusted system font fallbacks to avoid CLS when Cyrillic/Armenian webfonts swap */
@@ -368,7 +367,7 @@
   }
 
   ::selection {
-    background-color: var(--emerald-100);
+    background-color: var(--lime-200);
     color: var(--ink);
   }
 
@@ -455,7 +454,7 @@
     [role="checkbox"],
     [tabindex]:not([tabindex="-1"])
   ):focus-visible {
-    outline: 2px solid var(--emerald-600);
+    outline: 2px solid var(--border-focus);
     outline-offset: 2px;
   }
 }
@@ -473,7 +472,7 @@
 }
 
 .lumex-fallback-surface {
-  background: var(--surface-warm);
+  background: var(--surface-muted);
 }
 
 .lumex-shimmer {

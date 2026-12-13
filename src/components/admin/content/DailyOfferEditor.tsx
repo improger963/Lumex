@@ -169,7 +169,7 @@ export function DailyOfferEditor({
               <p className="min-w-0 truncate text-small font-medium text-ink">
                 {getLocalized(previewProduct.name, lang)}
               </p>
-              <StatusPill tone={promotionActive ? 'emerald' : 'neutral'}>
+              <StatusPill tone={promotionActive ? 'lime' : 'neutral'}>
                 {promotionActive
                   ? t('admin.cms.offer.promotionActive', { percent: promotionPercent })
                   : t('admin.cms.offer.promotionNone')}
@@ -452,7 +452,7 @@ export function DailyOfferEditor({
               {t('admin.cms.offer.previewHidden')}
             </p>
           ) : (
-            <div className={cn('w-full rounded-hero bg-surface-warm p-3', previewMobile ? 'max-w-[390px]' : 'max-w-[344px]')}>
+            <div className={cn('w-full rounded-hero bg-surface-muted p-3', previewMobile ? 'max-w-[390px]' : 'max-w-[344px]')}>
               <DailyOfferCard
                 offer={displayOffer ?? previewOffer}
                 product={previewProduct}

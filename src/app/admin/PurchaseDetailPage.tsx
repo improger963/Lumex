@@ -65,7 +65,7 @@ export function PurchaseDetailPage() {
     <RetailFormGuard dirty={Object.values(quantities).some((value) => value !== '')} busy={busy} />
     <div className="space-y-5">
       <InlineProgressTrack active={query.isFetching && !query.isLoading} />
-      <Link to="/admin/purchases" className="inline-flex min-h-11 items-center text-emerald-700">{t('retail.purchases')}</Link>
+      <Link to="/admin/purchases" className="inline-flex min-h-11 items-center text-lime-700">{t('retail.purchases')}</Link>
       <OperationRecovery pending={Boolean(operation.pending)} busy={busy} onRecover={() => void operation.recover().then((result) => { if (result) { setQuantities({}); setReceiptVersion(undefined); setReview(null); } })} />
       <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-4">
         <p className="break-all font-mono text-caption text-ink-muted">{purchase.id}</p>
@@ -87,7 +87,7 @@ export function PurchaseDetailPage() {
       }}>
         <fieldset disabled={busy} className="space-y-3">
           {purchase.lines.map((line) => <div key={line.id} className="grid gap-3 rounded-card border border-border-subtle bg-surface p-4 sm:grid-cols-[1fr_auto_auto]">
-            <div><Link className="inline-flex min-h-11 items-center font-medium text-emerald-700" to={`/admin/products/${line.productId}/edit`}>{getLocalized(line.name, lang)}</Link>
+            <div><Link className="inline-flex min-h-11 items-center font-medium text-lime-700" to={`/admin/products/${line.productId}/edit`}>{getLocalized(line.name, lang)}</Link>
               <p className="text-caption text-ink-muted">{line.sku}{line.variantId ? ` · ${line.variantId}` : ''}</p></div>
             <div className="text-small"><p>{t('retail.received')}: {line.received} / {line.quantity}</p>
               {isAdmin && line.unitCost !== undefined && <p>{t('retail.unitCost')}: {formatAmd(line.unitCost)}</p>}</div>

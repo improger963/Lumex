@@ -94,8 +94,8 @@ export function SavedViews({
                   className={cn(
                     'inline-flex items-center rounded-control border text-caption font-medium transition-colors duration-(--motion-button) motion-reduce:transition-none',
                     isActive
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                      : 'border-border-subtle bg-surface text-ink-muted hover:border-emerald-600',
+                      ? 'border-lime-700 bg-lime-50 text-lime-800'
+                      : 'border-border-subtle bg-surface text-ink-muted hover:border-lime-700',
                   )}
                 >
                   <button
@@ -103,7 +103,7 @@ export function SavedViews({
                     onClick={() => onApply(view.query)}
                     aria-label={`${t('admin.savedViews.apply')}: ${view.name}`}
                     aria-pressed={isActive}
-                    className="inline-flex min-h-9 items-center gap-1.5 py-1 pr-1 pl-3 whitespace-nowrap transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
+                    className="inline-flex min-h-9 items-center gap-1.5 py-1 pr-1 pl-3 whitespace-nowrap transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
                   >
                     {isActive ? (
                       <Check className="size-3.5 shrink-0" aria-hidden="true" />
@@ -116,7 +116,7 @@ export function SavedViews({
                     type="button"
                     onClick={() => handleRemove(view.id)}
                     aria-label={`${t('admin.savedViews.remove')}: ${view.name}`}
-                    className="inline-flex size-8 items-center justify-center rounded-r-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-status-danger motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:size-11"
+                    className="inline-flex size-8 items-center justify-center rounded-r-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-status-danger motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 [@media(pointer:coarse)]:size-11"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
@@ -144,7 +144,7 @@ export function SavedViews({
           <button
             type="submit"
             disabled={!name.trim()}
-            className="inline-flex min-h-9 items-center rounded-control bg-emerald-700 px-3 text-caption font-semibold text-white transition-colors duration-(--motion-button) hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
+            className="inline-flex min-h-9 items-center rounded-control bg-lime-400 px-3 text-caption font-semibold text-graphite-900 transition-colors duration-(--motion-button) hover:bg-lime-500 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
           >
             {t('common.save')}
           </button>
@@ -155,7 +155,7 @@ export function SavedViews({
               setName('');
               restoreTriggerFocus();
             }}
-            className="inline-flex min-h-9 items-center rounded-control px-2 text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
+            className="inline-flex min-h-9 items-center rounded-control px-2 text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 [@media(pointer:coarse)]:min-h-11"
           >
             {t('common.cancel')}
           </button>
@@ -171,7 +171,7 @@ export function SavedViews({
               ? t('admin.savedViews.limit', { count: SAVED_VIEWS_MAX })
               : undefined
           }
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-dashed border-border-strong px-3 text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:border-emerald-600 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-dashed border-border-strong px-3 text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:border-lime-700 hover:text-lime-700 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-1 [@media(pointer:coarse)]:min-h-11"
         >
           <BookmarkPlus className="size-3.5 shrink-0" aria-hidden="true" />
           <span>{t('admin.savedViews.save')}</span>

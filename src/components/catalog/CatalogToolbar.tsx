@@ -71,7 +71,7 @@ export function CatalogToolbar({
             <SlidersHorizontal className="size-4" />
             <span>{t('catalog.filters.mobileButton')}</span>
             {activeFilterCount > 0 && (
-              <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-small bg-brand-800 px-2 text-caption font-bold text-white tabular-nums">
+              <span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-small bg-lime-400 px-2 text-caption font-bold text-graphite-900 tabular-nums">
                 {activeFilterCount}
               </span>
             )}
@@ -159,9 +159,9 @@ export function CatalogToolbar({
             aria-label={t('common.gridView')}
             aria-pressed={viewMode === 'grid'}
             className={cn(
-              'inline-flex size-11 items-center justify-center rounded-control transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+              'inline-flex size-11 items-center justify-center rounded-control transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
               viewMode === 'grid'
-                ? 'bg-brand-800 text-white'
+                ? 'bg-lime-400 text-graphite-900'
                 : 'text-ink-muted hover:text-ink',
             )}
           >
@@ -173,9 +173,9 @@ export function CatalogToolbar({
             aria-label={t('common.listView')}
             aria-pressed={viewMode === 'list'}
             className={cn(
-              'inline-flex size-11 items-center justify-center rounded-control transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+              'inline-flex size-11 items-center justify-center rounded-control transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-95 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
               viewMode === 'list'
-                ? 'bg-brand-800 text-white'
+                ? 'bg-lime-400 text-graphite-900'
                 : 'text-ink-muted hover:text-ink',
             )}
           >

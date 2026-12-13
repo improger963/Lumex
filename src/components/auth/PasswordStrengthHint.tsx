@@ -35,11 +35,7 @@ export function PasswordStrengthHint({
             key={idx}
             className={cn(
               'h-1.5 rounded-full transition-colors duration-(--motion-standard)',
-              idx < score
-                ? score === 3
-                  ? 'bg-emerald-700'
-                  : 'bg-emerald-500'
-                : 'bg-border-subtle',
+              idx < score ? 'bg-lime-600' : 'bg-border-subtle',
             )}
           />
         ))}
@@ -54,7 +50,7 @@ export function PasswordStrengthHint({
             )}
           >
             {rule.ok ? (
-              <Check className="size-3 shrink-0 text-emerald-700" />
+              <Check className="size-3 shrink-0 text-lime-700" />
             ) : (
               <Circle className="size-3 shrink-0" />
             )}

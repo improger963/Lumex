@@ -41,11 +41,11 @@ export function Stepper({
               disabled={!onStepClick}
               aria-current={active ? 'step' : undefined}
               className={cn(
-                'inline-flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                'inline-flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 [@media(pointer:coarse)]:min-h-11',
                 active
-                  ? 'bg-brand-800 text-white'
+                  ? 'bg-lime-400 text-graphite-900'
                   : done
-                    ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                    ? 'bg-lime-50 text-lime-700 hover:bg-lime-100'
                     : 'text-ink-muted hover:text-ink',
                 !onStepClick && 'cursor-default',
               )}

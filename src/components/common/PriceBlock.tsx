@@ -8,7 +8,7 @@ export type PriceBlockProps = {
   unitLabel?: string;
   size?: 'sm' | 'md' | 'lg' | 'card' | 'detail';
   layout?: 'row' | 'column';
-  badgeTone?: 'emerald' | 'danger';
+  badgeTone?: 'lime' | 'danger';
   align?: 'start' | 'end';
   className?: string;
 };
@@ -20,7 +20,7 @@ export function PriceBlock({
   unitLabel,
   size = 'md',
   layout = 'row',
-  badgeTone = 'emerald',
+  badgeTone = 'lime',
   align = 'start',
   className,
 }: PriceBlockProps) {
@@ -71,7 +71,7 @@ export function PriceBlock({
             'inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0 font-sans text-caption font-bold tabular-nums',
             badgeTone === 'danger'
               ? 'border-status-danger/20 bg-status-danger-soft text-status-danger'
-              : 'border-champagne-300 bg-champagne-100 text-ink',
+              : 'border-lime-200 bg-lime-100 text-ink',
           )}
         >
           -{discountPercent}%

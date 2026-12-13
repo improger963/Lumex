@@ -43,7 +43,7 @@ export function MobileBottomNav() {
       // their gap and inner padding: at 320px each label then fits on one line
       // instead of being cut with an ellipsis (which read as a broken word).
       'flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control py-1 text-center text-micro font-semibold leading-tight transition-colors duration-(--motion-button) motion-reduce:transition-none',
-      active ? 'bg-emerald-50 text-emerald-800' : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+      active ? 'bg-lime-50 text-lime-700' : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
     );
 
   // "Անձնական էջ" is the one label that wraps; without a shared slot the taller
@@ -56,14 +56,14 @@ export function MobileBottomNav() {
   );
 
   const iconForPath = (url: string, active: boolean) => {
-    const cls = cn('size-5', active && 'text-emerald-600');
+    const cls = cn('size-5', active && 'text-lime-700');
     if (url === '/') return <Home className={cls} aria-hidden="true" />;
     if (url.startsWith('/cart')) {
       return (
         <span className="relative inline-flex">
           <ShoppingCart className={cls} aria-hidden="true" />
           {cartCount > 0 && (
-            <span aria-hidden="true" className="absolute -top-1 -right-2 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
+            <span aria-hidden="true" className="absolute -top-1 -right-2 inline-flex min-w-4 items-center justify-center rounded-full bg-lime-400 px-1 font-sans text-micro font-bold text-graphite-900 tabular-nums">
               {cartCount}
             </span>
           )}
@@ -109,12 +109,12 @@ export function MobileBottomNav() {
         ) : (
           <>
             <Link to="/" aria-current={isHome ? 'page' : undefined} className={itemClass(isHome)}>
-              <Home className={cn('size-5', isHome && 'text-emerald-600')} aria-hidden="true" />
+              <Home className={cn('size-5', isHome && 'text-lime-700')} aria-hidden="true" />
               <span className={labelClass}>{t('nav.home')}</span>
             </Link>
 
             <Link to="/catalog" aria-current={isCatalog ? 'page' : undefined} className={itemClass(isCatalog)}>
-              <LayoutGrid className={cn('size-5', isCatalog && 'text-emerald-600')} aria-hidden="true" />
+              <LayoutGrid className={cn('size-5', isCatalog && 'text-lime-700')} aria-hidden="true" />
               <span className={labelClass}>{t('nav.catalog')}</span>
             </Link>
 
@@ -129,9 +129,9 @@ export function MobileBottomNav() {
 
             <Link to="/cart" aria-current={isCart ? 'page' : undefined} className={cn(itemClass(isCart), 'relative')}>
               <span className="relative inline-flex">
-                <ShoppingCart className={cn('size-5', isCart && 'text-emerald-600')} aria-hidden="true" />
+                <ShoppingCart className={cn('size-5', isCart && 'text-lime-700')} aria-hidden="true" />
                 {cartCount > 0 && (
-                  <span aria-hidden="true" className="absolute -top-1 -right-2 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums">
+                  <span aria-hidden="true" className="absolute -top-1 -right-2 inline-flex min-w-4 items-center justify-center rounded-full bg-lime-400 px-1 font-sans text-micro font-bold text-graphite-900 tabular-nums">
                     {cartCount}
                   </span>
                 )}
@@ -141,7 +141,7 @@ export function MobileBottomNav() {
             </Link>
 
             <Link to={user ? '/account' : '/login'} aria-current={isAccount ? 'page' : undefined} className={itemClass(isAccount)}>
-              <User className={cn('size-5', isAccount && 'text-emerald-600')} aria-hidden="true" />
+              <User className={cn('size-5', isAccount && 'text-lime-700')} aria-hidden="true" />
               <span className={labelClass}>{t('nav.account')}</span>
             </Link>
           </>

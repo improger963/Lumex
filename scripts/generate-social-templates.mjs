@@ -46,19 +46,19 @@ const THEMES = {
     background: 'surface-dark',
     title: 'ink-inverse',
     subtitle: 'ink-inverse-secondary',
-    accent: 'champagne-500',
-    plate: 'brand-800',
-    star: 'champagne-300',
-    guide: 'champagne-500',
+    accent: 'lime-400',
+    plate: 'lime-400',
+    star: 'graphite-900',
+    guide: 'lime-400',
   },
   light: {
     background: 'bg-page',
     title: 'ink-primary',
     subtitle: 'ink-secondary',
-    accent: 'champagne-700',
-    plate: 'brand-800',
-    star: 'champagne-300',
-    guide: 'champagne-700',
+    accent: 'lime-700',
+    plate: 'lime-400',
+    star: 'graphite-900',
+    guide: 'lime-600',
   },
 };
 
@@ -136,10 +136,18 @@ const FORMATS = [
   },
 ];
 
-function readToken(css, name) {
-  const match = css.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`));
+/** Resolves a raw hex or a semantic alias (`var(--graphite-900)`) from :root. */
+function readToken(css, name, depth = 0) {
+  if (depth > 4) {
+    throw new Error(`Token --${name} resolves through too many aliases`);
+  }
+  const match = css.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{3,8}|var\\(--[a-z0-9-]+\\))`, 'i'));
   if (!match) {
     throw new Error(`Token --${name} is missing from src/index.css`);
+  }
+  const alias = match[1].match(/^var\(--([a-z0-9-]+)\)$/i);
+  if (alias) {
+    return readToken(css, alias[1], depth + 1);
   }
   return match[1].toUpperCase();
 }
@@ -275,16 +283,16 @@ Current token values on this run: ${Object.entries(colors).map(([role, hex]) => 
 
 ## The mark
 
-The identity tile (emerald plate + champagne four-point star) is the same drawing
+The identity tile (lime plate + graphite four-point star) is the same drawing
 as \`src/components/brand/BrandMark.tsx\` and the generated favicon/install icons.
 Copy the \`#lockup\` group; never redraw the star by hand, and never recolor the
-star — it stays champagne on the emerald plate.
+star — it stays graphite on the lime plate.
 
 ## Rules
 
 - Background is \`surface-dark\` or \`bg-page\`. No third surface.
 - Text is \`ink-inverse\` / \`ink-inverse-secondary\` on dark, \`ink-primary\` /
-  \`ink-secondary\` on light. Champagne is the accent rule only — never body text.
+  \`ink-secondary\` on light. Lime is the accent rule only — never body text.
 - One campaign message per post, set in Manrope (Latin/digits) and Noto Sans
   Armenian (Armenian), max two lines inside the copy slot.
 - Keep the outer dashed margin and the copy slot free of platform UI (avatars,

@@ -65,7 +65,7 @@ function CollapsibleFilterGroup({
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-controls={contentId}
-        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control text-left text-small font-semibold text-ink transition-colors duration-(--motion-button) hover:text-emerald-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control text-left text-small font-semibold text-ink transition-colors duration-(--motion-button) hover:text-lime-700 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
       >
         <span className="min-w-0 break-words">{title}</span>
         <ChevronDown
@@ -113,7 +113,7 @@ export function FilterSidebar({
   const countBadgeClass =
     'shrink-0 text-caption font-medium text-ink-muted tabular-nums';
   const filterRowClass =
-    'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50';
+    'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-lime-50 has-[[data-checked]]:bg-lime-50';
 
   const topCategories = categories.filter((c) => !c.parentId);
   const childrenByParent = new Map<string, Category[]>();
@@ -147,7 +147,7 @@ export function FilterSidebar({
               variant="ghost"
               size="xs"
               onClick={onClearAll}
-              className="min-h-11 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+              className="min-h-11 text-lime-700 hover:bg-lime-50 hover:text-lime-700"
             >
               {t('catalog.clearAll')}
             </Button>
@@ -170,10 +170,10 @@ export function FilterSidebar({
                 key={category.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small leading-snug text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50',
+                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small leading-snug text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-lime-50 has-[[data-checked]]:bg-lime-50',
                   depth > 0 && 'pl-5',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
-                  isLocked && 'font-semibold text-emerald-800',
+                  isLocked && 'font-semibold text-lime-700',
                 )}
               >
                 <span className="flex min-w-0 items-start gap-3">
@@ -215,9 +215,9 @@ export function FilterSidebar({
                 key={brand.id}
                 htmlFor={checkboxId}
                 className={cn(
-                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50',
+                  'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-lime-50 has-[[data-checked]]:bg-lime-50',
                   disabled && !isLocked && 'cursor-not-allowed opacity-50',
-                  isLocked && 'font-semibold text-emerald-800',
+                  isLocked && 'font-semibold text-lime-700',
                 )}
               >
                 <span className="flex min-w-0 items-center gap-3">
@@ -244,7 +244,7 @@ export function FilterSidebar({
             onClick={() => setShowAllBrands((value) => !value)}
             aria-expanded={showAllBrands}
             aria-controls={`${idPrefix}-brand-options`}
-            className="mt-1 min-h-11 rounded-control px-2 text-left text-caption font-semibold text-emerald-800 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="mt-1 min-h-11 rounded-control px-2 text-left text-caption font-semibold text-lime-700 hover:bg-lime-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
           >
             {showAllBrands ? t('catalog.filters.showLess') : t('catalog.filters.showMore', { count: brands.length - collapsedBrands.length })}
           </button>
@@ -300,7 +300,7 @@ export function FilterSidebar({
                         <label
                           key={opt.specKey}
                           htmlFor={checkboxId}
-                          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50"
+                          className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-2 text-small text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-lime-50 has-[[data-checked]]:bg-lime-50"
                         >
                           <span className="flex min-w-0 items-center gap-3">
                             <Checkbox
@@ -330,7 +330,7 @@ export function FilterSidebar({
         <legend className="sr-only">{t('catalog.filterDiscounted')}</legend>
         <label
           htmlFor={`${idPrefix}-filter-discounted`}
-          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2 py-2 text-small font-medium text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-emerald-50 has-[[data-checked]]:bg-emerald-50"
+          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2 py-2 text-small font-medium text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none select-none sm:min-h-10 sm:py-1 [@media(pointer:coarse)]:min-h-11 has-[[data-state=checked]]:bg-lime-50 has-[[data-checked]]:bg-lime-50"
         >
           <Checkbox
             id={`${idPrefix}-filter-discounted`}

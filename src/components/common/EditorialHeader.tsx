@@ -30,7 +30,7 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
       )}
     >
       {eyebrow && (
-        <p className="font-sans text-overline uppercase text-emerald-800">
+        <p className="font-sans text-overline uppercase text-lime-700">
           {eyebrow}
         </p>
       )}

@@ -88,7 +88,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item relative flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-small outline-hidden select-none transition-colors duration-(--motion-micro) motion-reduce:transition-none focus:bg-surface-sage focus:text-brand-800 data-highlighted:bg-surface-sage data-inset:pl-7 data-[variant=destructive]:text-status-danger data-[variant=destructive]:focus:bg-status-danger/10 data-[variant=destructive]:focus:text-status-danger data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-status-danger",
+        "group/dropdown-menu-item relative flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-small outline-hidden select-none transition-colors duration-(--motion-micro) motion-reduce:transition-none focus:bg-surface-select focus:text-ink data-highlighted:bg-surface-select data-inset:pl-7 data-[variant=destructive]:text-status-danger data-[variant=destructive]:focus:bg-status-danger/10 data-[variant=destructive]:focus:text-status-danger data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-status-danger",
         className
       )}
       {...props}
@@ -113,7 +113,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-small outline-hidden select-none transition-colors duration-(--motion-micro) motion-reduce:transition-none focus:bg-surface-sage focus:text-brand-800 data-highlighted:bg-surface-sage data-inset:pl-7 data-popup-open:bg-emerald-50 data-popup-open:text-emerald-800 data-open:bg-emerald-50 data-open:text-emerald-800 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "flex cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-small outline-hidden select-none transition-colors duration-(--motion-micro) motion-reduce:transition-none focus:bg-surface-select focus:text-ink data-highlighted:bg-surface-select data-inset:pl-7 data-popup-open:bg-lime-50 data-popup-open:text-lime-700 data-open:bg-lime-50 data-open:text-lime-700 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
@@ -159,14 +159,14 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-pointer items-center gap-2 rounded-control py-2 pr-8 pl-3 text-small outline-hidden select-none transition-colors duration-(--motion-micro) motion-reduce:transition-none focus:bg-surface-sage focus:text-brand-800 data-highlighted:bg-surface-sage data-inset:pl-7 data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex cursor-pointer items-center gap-2 rounded-control py-2 pr-8 pl-3 text-small outline-hidden select-none transition-colors duration-(--motion-micro) motion-reduce:transition-none focus:bg-surface-select focus:text-ink data-highlighted:bg-surface-select data-inset:pl-7 data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       checked={checked}
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-3 flex items-center justify-center text-emerald-600"
+        className="pointer-events-none absolute right-3 flex items-center justify-center text-lime-700"
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
         <MenuPrimitive.CheckboxItemIndicator>
@@ -200,13 +200,13 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-pointer items-center gap-2 rounded-control py-2 pr-8 pl-3 text-small outline-hidden select-none transition-colors duration-(--motion-micro) motion-reduce:transition-none focus:bg-surface-sage focus:text-brand-800 data-highlighted:bg-surface-sage data-inset:pl-7 data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex cursor-pointer items-center gap-2 rounded-control py-2 pr-8 pl-3 text-small outline-hidden select-none transition-colors duration-(--motion-micro) motion-reduce:transition-none focus:bg-surface-select focus:text-ink data-highlighted:bg-surface-select data-inset:pl-7 data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-3 flex items-center justify-center text-emerald-600"
+        className="pointer-events-none absolute right-3 flex items-center justify-center text-lime-700"
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <MenuPrimitive.RadioItemIndicator>

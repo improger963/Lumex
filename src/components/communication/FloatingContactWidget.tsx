@@ -161,9 +161,9 @@ export function FloatingContactWidget() {
                     onClick={(e) =>
                       handleChannelClick(e, ch.id, ch.rawValue, ch.displayValue)
                     }
-                    className="inline-flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-small font-medium text-ink transition-colors duration-(--motion-button) hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="inline-flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-small font-medium text-ink transition-colors duration-(--motion-button) hover:bg-lime-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                   >
-                    <span className="text-emerald-800"><ChannelIcon id={ch.id} /></span>
+                    <span className="text-lime-700"><ChannelIcon id={ch.id} /></span>
                     <span>{t(`comm.messengers.${ch.id}`)}</span>
                   </a>
                 ))}
@@ -173,15 +173,15 @@ export function FloatingContactWidget() {
                     href={formatTelHref(rawPhone)}
                     data-testid="floating-messenger-phone"
                     onClick={() => setMenuOpen(false)}
-                    className="inline-flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-small font-medium text-ink transition-colors duration-(--motion-button) hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="inline-flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-small font-medium text-ink transition-colors duration-(--motion-button) hover:bg-lime-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                   >
-                    <Phone className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                    <Phone className="size-4 shrink-0 text-lime-700" aria-hidden="true" />
                     <span className="tabular-nums">
                       {t('comm.messengers.callUs')} · {formatPhone(rawPhone)}
                     </span>
                   </a>
                 )}
-                <Link to="/contact" onClick={() => setMenuOpen(false)} className="inline-flex min-h-11 items-center gap-3 rounded-control border-t border-border-subtle px-3 py-3 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50">
+                <Link to="/contact" onClick={() => setMenuOpen(false)} className="inline-flex min-h-11 items-center gap-3 rounded-control border-t border-border-subtle px-3 py-3 text-small font-semibold text-lime-700 transition-colors duration-(--motion-button) hover:bg-lime-50">
                   <PhoneCall className="size-4 shrink-0" aria-hidden="true" />
                   <span>{t('trust.callbackTitle')}</span>
                 </Link>
@@ -205,12 +205,12 @@ export function FloatingContactWidget() {
                   setChatOpen(false);
                   setMenuOpen((prev) => !prev);
                 }}
-                className="inline-flex size-11 items-center justify-center rounded-full border border-border-subtle bg-surface text-small font-semibold text-ink shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-hover) hover:border-emerald-600 hover:bg-emerald-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:active:scale-100"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-border-subtle bg-surface text-small font-semibold text-ink shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-hover) hover:border-lime-700 hover:bg-lime-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:active:scale-100"
               >
                 {menuOpen ? (
                   <X className="size-5 text-ink" aria-hidden="true" />
                 ) : (
-                  <PhoneCall className="size-5 text-emerald-700" aria-hidden="true" />
+                  <PhoneCall className="size-5 text-lime-700" aria-hidden="true" />
                 )}
                 <span className="sr-only">
                   {t('comm.messengers.floatingLabel')}
@@ -227,7 +227,7 @@ export function FloatingContactWidget() {
                 setMenuOpen(false);
                 setChatOpen((prev) => !prev);
               }}
-              className="relative inline-flex size-11 items-center justify-center rounded-full bg-emerald-700 text-small font-semibold text-white shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-hover) hover:bg-emerald-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:active:scale-100"
+              className="relative inline-flex size-11 items-center justify-center rounded-full bg-lime-400 text-small font-semibold text-graphite-900 shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-hover) hover:bg-lime-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:active:scale-100"
             >
               <MessagesSquare className="size-5 shrink-0" aria-hidden="true" />
               <span className="sr-only">{t('comm.chat.openButton')}</span>

@@ -279,7 +279,7 @@ export function OutboxPage() {
       }
     >
 
-      <p className="rounded-control border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900">{t('customerSpace.simulatedDelivery')}</p>
+      <p className="rounded-control border border-lime-200 bg-lime-50 px-4 py-3 text-small text-lime-800">{t('customerSpace.simulatedDelivery')}</p>
       <Tabs defaultValue="log" className="space-y-5">
         <TabsList>
           <TabsTrigger value="log" data-testid="outbox-tab-log">
@@ -541,7 +541,7 @@ export function OutboxPage() {
                         className={cn(
                           'flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-control px-3 py-3 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.99] motion-reduce:transform-none',
                           active
-                            ? 'bg-emerald-50 font-semibold text-emerald-800'
+                            ? 'bg-lime-50 font-semibold text-lime-700'
                             : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                         )}
                       >

@@ -36,7 +36,7 @@ function toLocalInput(iso: string | undefined): string {
 }
 
 function statusTone(status: ContentRecord['status']): string {
-  if (status === 'published') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+  if (status === 'published') return 'border-lime-200 bg-lime-50 text-lime-700';
   if (status === 'scheduled') return 'border-status-warning/30 bg-status-warning-soft text-lumex-warning-text';
   return 'border-border-strong bg-surface-muted text-ink-muted';
 }
@@ -224,7 +224,7 @@ export function ContentEditorShell({
         </div>
       </div>
 
-      <p className="rounded-control border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900">
+      <p className="rounded-control border border-lime-200 bg-lime-50 px-4 py-3 text-small text-lime-800">
         {t('adminWorkspace.draftHint')} {dirty && t('adminWorkspace.saveBeforePublish')}
       </p>
       <fieldset disabled={busy} className="min-w-0">{children}</fieldset>

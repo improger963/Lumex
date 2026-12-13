@@ -96,7 +96,7 @@ export function SessionsPage() {
     <div className="w-full max-w-3xl space-y-4">
       <Card>
         <CardHeader className="space-y-3 border-b border-border-subtle p-4 sm:p-6">
-          <span className="flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800">
+          <span className="flex size-12 items-center justify-center rounded-control bg-lime-50 text-lime-700">
             <MonitorSmartphone className="size-6" aria-hidden="true" strokeWidth={1.75} />
           </span>
           <h1
@@ -154,7 +154,7 @@ export function SessionsPage() {
                         {describeDevice(session.userAgent, t('account.sessions.unknownDevice'))}
                       </span>
                       {session.current ? (
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-micro font-bold text-emerald-800">
+                        <span className="rounded-full bg-lime-50 px-2 py-0.5 text-micro font-bold text-lime-700">
                           {t('account.sessions.current')}
                         </span>
                       ) : null}

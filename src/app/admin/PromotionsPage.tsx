@@ -79,7 +79,7 @@ const TAB_VALUES: PromotionTab[] = [
 function lifecycleTone(lifecycle: PromotionLifecycle): StatusPillTone {
   switch (lifecycle) {
     case 'active':
-      return 'emerald';
+      return 'lime';
     case 'scheduled':
       return 'info';
     case 'paused':
@@ -759,7 +759,7 @@ export function PromotionsPage() {
             value={kindFilter}
             onChange={(event) => setParam('kind', event.target.value)}
             aria-label={t('admin.promotions.kindFilter')}
-            className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:h-10 sm:w-auto sm:text-small"
+            className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 sm:h-10 sm:w-auto sm:text-small"
           >
             <option value="all">{t('admin.promotions.kindFilterAll')}</option>
             <option value="product">{t('admin.promotions.kind.product')}</option>
@@ -815,9 +815,9 @@ export function PromotionsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-600/40 hover:shadow-2 motion-reduce:transition-none">
+        <div className="rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-lime-700/40 hover:shadow-2 motion-reduce:transition-none">
           <div className="flex items-start gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-control bg-lime-50 text-lime-700">
               <TicketPercent className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0 space-y-1">
@@ -829,7 +829,7 @@ export function PromotionsPage() {
               </p>
               <Link
                 to="/admin/coupons"
-                className="inline-flex min-h-11 items-center text-small font-semibold text-emerald-800 hover:underline"
+                className="inline-flex min-h-11 items-center text-small font-semibold text-lime-700 hover:underline"
               >
                 {t('admin.promotions.couponsCta')}
               </Link>
@@ -850,7 +850,7 @@ export function PromotionsPage() {
               </p>
               <Link
                 to="/admin/settings"
-                className="inline-flex min-h-11 items-center text-small font-semibold text-emerald-800 hover:underline"
+                className="inline-flex min-h-11 items-center text-small font-semibold text-lime-700 hover:underline"
               >
                 {t('admin.promotions.wholesaleCta')}
               </Link>

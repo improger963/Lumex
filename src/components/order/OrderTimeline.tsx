@@ -69,7 +69,7 @@ export function OrderTimeline({
       data-testid="order-timeline-delivery"
       className="flex items-start gap-3 rounded-card border border-border-subtle bg-surface-muted/70 p-4"
     >
-      <Truck className="mt-1 size-5 shrink-0 text-emerald-700" strokeWidth={1.75} aria-hidden="true" />
+      <Truck className="mt-1 size-5 shrink-0 text-lime-700" strokeWidth={1.75} aria-hidden="true" />
       <div className="min-w-0 space-y-1">
         <p className="text-caption font-semibold uppercase tracking-wider text-ink-muted">
           {t(promisedAdjusted ? 'delivery.order.promisedAdjusted' : 'delivery.order.promisedTitle')}
@@ -122,7 +122,7 @@ export function OrderTimeline({
         <div aria-hidden="true" className="absolute top-[38px] right-[10%] left-[10%] hidden h-[2px] rounded-full bg-border-subtle sm:block" />
         <div
           className={cn(
-            'absolute top-[38px] left-[10%] hidden h-[2px] rounded-full bg-emerald-700 sm:block',
+            'absolute top-[38px] left-[10%] hidden h-[2px] rounded-full bg-lime-600 sm:block',
             !prefersReduced && 'transition-[width] duration-(--motion-standard)',
           )}
           aria-hidden="true"
@@ -152,13 +152,13 @@ export function OrderTimeline({
                     'flex size-11 shrink-0 items-center justify-center rounded-full border',
                     !prefersReduced && 'transition-colors duration-(--motion-standard)',
                     isCurrent
-                      ? 'border-emerald-700 bg-emerald-700 text-white shadow-1'
+                      ? 'border-lime-700 bg-lime-400 text-graphite-900 shadow-1'
                       : isDone
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        ? 'border-lime-200 bg-lime-50 text-lime-700'
                         : 'border-border-strong bg-surface text-ink-muted',
                     isCurrent &&
                       status !== 'delivered' &&
-                      'ring-4 ring-emerald-500/20',
+                      'ring-4 ring-lime-600/20',
                   )}
                 >
                   <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
@@ -197,7 +197,7 @@ function OrderHistoryList({
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
-        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-caption font-semibold uppercase tracking-wider text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-caption font-semibold uppercase tracking-wider text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
       >
         <span>{t('accountExtra.statusTimelineTitle')}</span>
         <ChevronDown
@@ -218,7 +218,7 @@ function OrderHistoryList({
                 className="flex flex-wrap items-start justify-between gap-2 py-3 first:pt-0 last:pb-0"
               >
                 <span className={cn('font-medium', isDelivery && 'inline-flex items-center gap-2')}>
-                  {isDelivery && <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
+                  {isDelivery && <Truck className="size-4 shrink-0 text-lime-700" aria-hidden="true" />}
                   <span>
                     {isDelivery
                       ? entry.note

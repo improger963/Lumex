@@ -208,7 +208,7 @@ function HomeProductRails({ rails, brandsById }: { rails: ProductRailBlock[]; br
               <p className="mt-1 text-micro uppercase text-ink-muted">{t(plan.badgeKey)}</p>
             )}
           </div>
-          <Link to={plan.href} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none">
+          <Link to={plan.href} className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-lime-700 transition-colors duration-(--motion-button) hover:bg-lime-50 motion-reduce:transition-none">
             <span>{t('home.featured.viewAll')}</span>
             <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
           </Link>
@@ -276,7 +276,7 @@ function BannerPromotionBadge({ productId }: { productId: string }) {
   if (!resolved || resolved.discountStatus !== 'active') return null;
   if (resolved.pricing.basePrice <= resolved.price) return null;
   return (
-    <span className="inline-flex w-fit items-center rounded-small bg-champagne-100 px-2.5 py-1 font-sans text-caption font-bold text-ink tabular-nums">
+    <span className="inline-flex w-fit items-center rounded-small bg-lime-100 px-2.5 py-1 font-sans text-caption font-bold text-ink tabular-nums">
       -{Math.round(resolved.discountPercent)}%
     </span>
   );
@@ -432,7 +432,7 @@ export function HomeBelowFold() {
               <BannerLink
                 key={banner.id}
                 href={banner.link}
-                className="group relative isolate flex min-h-64 items-end overflow-hidden rounded-hero bg-surface-dark p-6 text-white sm:min-h-80 sm:p-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                className="group relative isolate flex min-h-64 items-end overflow-hidden rounded-hero bg-surface-dark p-6 text-white sm:min-h-80 sm:p-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
               >
                 {mediaUrl && <div aria-hidden="true" className="absolute inset-0 -z-10">
                   <LumexImage src={mediaUrl} alt="" width={2400} height={800} sizes="(max-width: 767px) 100vw, 1280px" className="h-full w-full" imgClassName="transition-transform duration-(--motion-image) group-hover:scale-[1.03] motion-reduce:transform-none" />
@@ -451,7 +451,7 @@ export function HomeBelowFold() {
                     </p>
                   )}
                   {banner.link && (
-                    <span className="inline-flex min-h-11 items-center gap-2 border-b border-champagne-500 pt-1 text-small font-semibold text-white">
+                    <span className="inline-flex min-h-11 items-center gap-2 border-b border-lime-300 pt-1 text-small font-semibold text-white">
                       <span>{t('common.viewAll')}</span>
                       <ArrowRight className="size-3.5" aria-hidden="true" />
                     </span>
@@ -491,10 +491,10 @@ export function HomeBelowFold() {
               />
               <Link
                 to="/catalog"
-                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none"
+                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-lime-700 transition-colors duration-(--motion-button) hover:bg-lime-50 motion-reduce:transition-none"
               >
                 <span>{t('nav.allProducts')}</span>
-                <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
+                <ArrowRight className="size-4 text-lime-700" aria-hidden="true" />
               </Link>
             </div>
 
@@ -523,7 +523,7 @@ export function HomeBelowFold() {
                     <StaggerItem key={cat.id} immediate className={cn(featured && 'lg:col-span-2')}>
                       <Link
                         to={`/catalog?category=${cat.slug}`}
-                        className="group/cat relative flex h-full flex-col overflow-hidden rounded-category bg-surface-warm shadow-1 transition-[transform,box-shadow] duration-(--motion-hover) hover:-translate-y-0.5 hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 motion-reduce:transform-none"
+                        className="group/cat relative flex h-full flex-col overflow-hidden rounded-category bg-surface-muted shadow-1 transition-[transform,box-shadow] duration-(--motion-hover) hover:-translate-y-0.5 hover:shadow-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600 motion-reduce:transform-none"
                       >
                         <div className={cn('relative aspect-[4/3] w-full overflow-hidden', featured && 'lg:aspect-[2/1]')}>
                           {studioSrc ? (
@@ -539,7 +539,7 @@ export function HomeBelowFold() {
                               imgClassName="transition-transform duration-(--motion-image) ease-out group-hover/cat:scale-[1.03] motion-reduce:transform-none"
                             />
                           ) : (
-                            <div className="flex h-full w-full items-start justify-center bg-surface-warm pt-6 text-ink-muted sm:pt-10">
+                            <div className="flex h-full w-full items-start justify-center bg-surface-muted pt-6 text-ink-muted sm:pt-10">
                               <CategoryIcon className="size-12 sm:size-16" strokeWidth={1.25} aria-hidden="true" />
                             </div>
                           )}
@@ -606,10 +606,10 @@ export function HomeBelowFold() {
                   </div>
                   <Link
                     to="/brands"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-lime-700 transition-colors duration-(--motion-button) hover:bg-lime-50 motion-reduce:transition-none"
                   >
                     <span>{t('common.viewAll')}</span>
-                    <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
+                    <ArrowRight className="size-4 text-lime-700" aria-hidden="true" />
                   </Link>
                 </div>
               </div>
@@ -632,7 +632,7 @@ export function HomeBelowFold() {
                   tabIndex={0}
                   role="region"
                   aria-label={tr(block.title, t('home.brands.title'))}
-                  className="flex min-w-0 touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain rounded-control pb-3 select-none cursor-grab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 active:cursor-grabbing"
+                  className="flex min-w-0 touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain rounded-control pb-3 select-none cursor-grab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 active:cursor-grabbing"
                 >
                   {brands.map((brand) => (
                     <Link
@@ -644,9 +644,9 @@ export function HomeBelowFold() {
                         }
                       }}
                       draggable={false}
-                      className="group/brand flex min-h-20 min-w-40 shrink-0 snap-start items-center justify-center border-r border-border-default px-8 py-4 transition-colors duration-(--motion-hover) hover:bg-surface-warm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                      className="group/brand flex min-h-20 min-w-40 shrink-0 snap-start items-center justify-center border-r border-border-default px-8 py-4 transition-colors duration-(--motion-hover) hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
                     >
-                      <span className="whitespace-nowrap font-heading text-h3 font-bold text-ink-secondary transition-colors group-hover/brand:text-brand-800">
+                      <span className="whitespace-nowrap font-heading text-h3 font-bold text-ink-secondary transition-colors group-hover/brand:text-ink">
                         {brand.name}
                       </span>
                     </Link>
@@ -691,7 +691,7 @@ export function HomeBelowFold() {
                 return (
                   <StaggerItem key={item.key}>
                     <div className="flex h-full flex-col gap-4 border-t border-border-default py-5">
-                      <div className="text-brand-800">
+                      <div className="text-ink">
                         <Icon className="size-7" strokeWidth={1.75} aria-hidden="true" />
                       </div>
                       <div className="space-y-2">
@@ -732,10 +732,10 @@ export function HomeBelowFold() {
               />
               <Link
                 to="/faq"
-                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:bg-emerald-50 motion-reduce:transition-none"
+                className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-small font-semibold text-lime-700 transition-colors duration-(--motion-button) hover:bg-lime-50 motion-reduce:transition-none"
               >
                 <span>{t('common.viewAll')}</span>
-                <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
+                <ArrowRight className="size-4 text-lime-700" aria-hidden="true" />
               </Link>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -745,7 +745,7 @@ export function HomeBelowFold() {
                   className="border-t border-border-default py-5"
                 >
                   <p className="flex items-start gap-2.5 font-heading text-h4 font-bold text-ink">
-                    <HelpCircle className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                    <HelpCircle className="mt-0.5 size-4 shrink-0 text-lime-700" aria-hidden="true" />
                     <span>{item.q}</span>
                   </p>
                   <div className="mt-2 pl-6.5 text-small text-ink-muted">
@@ -780,7 +780,7 @@ export function HomeBelowFold() {
       case 'newsletter':
         return (
           <Section key={unit.key} className="border-t border-border-subtle bg-bg-page">
-            <div className="flex flex-col justify-between gap-5 rounded-hero bg-surface-warm p-5 sm:p-8 lg:flex-row lg:items-center">
+            <div className="flex flex-col justify-between gap-5 rounded-hero bg-surface-muted p-5 sm:p-8 lg:flex-row lg:items-center">
               <div className="max-w-xl space-y-1.5">
                 <h2 className="font-heading text-h3 font-bold text-ink">
                   {tr(block.title, t('trust.newsletterTitle'))}
@@ -854,8 +854,8 @@ export function HomeBelowFold() {
               <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-6 text-white shadow-2 sm:p-8 lg:p-10">
                 <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
                   <div className="max-w-xl space-y-4">
-                    <p className="inline-flex items-center gap-2 text-overline uppercase text-emerald-400">
-                      <Spark size={12} className="text-emerald-400" />
+                    <p className="inline-flex items-center gap-2 text-overline uppercase text-lime-500">
+                      <Spark size={12} className="text-lime-500" />
                       <span>{t('home.ctaBanner.eyebrow')}</span>
                     </p>
                     <h2 className="font-heading text-section font-bold text-white">
@@ -879,7 +879,7 @@ export function HomeBelowFold() {
                           onChange={(e) => setBannerQuery(e.target.value)}
                           placeholder={t('home.ctaBanner.placeholder')}
                           aria-label={ctaBtnLabel}
-                          className="h-12 rounded-control border-transparent bg-surface pl-11 text-base text-ink focus-visible:ring-emerald-500 md:text-base"
+                          className="h-12 rounded-control border-transparent bg-surface pl-11 text-base text-ink focus-visible:ring-lime-600 md:text-base"
                         />
                       </div>
                       <Button
@@ -893,7 +893,7 @@ export function HomeBelowFold() {
                   ) : (
                     <BannerLink
                       href={ctaUrl}
-                      className="inline-flex min-h-12 max-w-full shrink-0 items-center justify-center gap-2 rounded-control bg-emerald-700 px-6 py-3 text-center text-small font-semibold text-white transition-colors duration-(--motion-button) hover:bg-emerald-800 motion-reduce:transition-none"
+                      className="inline-flex min-h-12 max-w-full shrink-0 items-center justify-center gap-2 rounded-control bg-lime-400 px-6 py-3 text-center text-small font-semibold text-graphite-900 transition-colors duration-(--motion-button) hover:bg-lime-500 motion-reduce:transition-none"
                     >
                       <span>{ctaBtnLabel}</span>
                       <ArrowRight className="size-4" aria-hidden="true" />

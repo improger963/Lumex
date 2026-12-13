@@ -36,7 +36,7 @@ function renderInlines(
         <a
           key={key}
           href={inline.href}
-          className="text-emerald-700 underline underline-offset-2 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="text-lime-700 underline underline-offset-2 hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
           {...(external
             ? { target: '_blank', rel: 'noopener noreferrer' }
             : {})}

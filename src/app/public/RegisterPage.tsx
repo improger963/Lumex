@@ -113,13 +113,13 @@ export function RegisterPage() {
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
           >
             <Logo size="lg" />
           </Link>
         </div>
 
-        <Card className="rounded-dialog border-t-2 border-t-brand-800 shadow-1">
+        <Card className="rounded-dialog border-t-2 border-t-lime-400 shadow-1">
           <CardHeader className="space-y-3 p-5 pb-2 text-left sm:p-8 sm:pb-2">
             <h1
               ref={headingRef}
@@ -259,7 +259,7 @@ export function RegisterPage() {
                     <span>{t('auth.register.terms')} — </span>
                     <Link
                       to="/legal/terms"
-                      className="font-medium text-emerald-800 underline-offset-4 hover:underline"
+                      className="font-medium text-lime-700 underline-offset-4 hover:underline"
                     >
                       {t('auth.register.termsLink')}
                     </Link>
@@ -294,7 +294,7 @@ export function RegisterPage() {
                       ? `/login?next=${encodeURIComponent(nextPath)}`
                       : '/login'
                   }
-                  className="inline-flex min-h-11 items-center font-semibold text-emerald-800 underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center font-semibold text-lime-700 underline-offset-4 hover:underline"
                 >
                   {t('nav.login')}
                 </Link>

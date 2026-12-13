@@ -164,7 +164,7 @@ export function TrackOrderPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-card border border-border-default border-t-2 border-t-lime-400 bg-surface-muted p-4 sm:p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FieldWrapper label={t('order.track.idLabel')} htmlFor="track-id">
             <Input
@@ -220,7 +220,7 @@ export function TrackOrderPage() {
         <div
           className={cn(
             'min-w-0 space-y-6 rounded-card border bg-surface p-4 transition-colors duration-(--motion-hover) motion-reduce:transition-none sm:p-6',
-            liveUpdated ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-border-subtle',
+            liveUpdated ? 'border-lime-600 ring-2 ring-lime-600/20' : 'border-border-subtle',
           )}
         >
           <div className="flex flex-col items-start justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-center">
@@ -238,7 +238,7 @@ export function TrackOrderPage() {
                 className="inline-flex"
               >
                 <StatusPill
-                  tone="emerald"
+                  tone="lime"
                   dot
                   data-testid="order-live-updated-badge"
                   className="text-micro"
@@ -257,7 +257,7 @@ export function TrackOrderPage() {
                 'inline-flex max-w-full flex-col items-center gap-1 rounded-control border px-4 py-2 text-center text-small font-semibold',
                 order.promisedAdjustedAt
                   ? 'border-status-warning/40 bg-status-warning/10 text-lumex-warning-text'
-                  : 'border-border-default bg-surface-warm text-brand-800',
+                  : 'border-border-default bg-surface-muted text-ink',
               )}
             >
               <span className="inline-flex items-center gap-2">
@@ -333,7 +333,7 @@ export function TrackOrderPage() {
             </ul>
             <dl className="space-y-2 border-t border-border-subtle pt-4 text-small">
               <div className="flex flex-wrap justify-between gap-2"><dt className="text-ink-muted">{t('checkout.summary.subtotal')}</dt><dd><Money amount={order.subtotal} /></dd></div>
-              {order.discount > 0 && <div className="flex flex-wrap justify-between gap-2 text-emerald-800"><dt>{t('checkout.summary.discount')}</dt><dd>−<Money amount={order.discount} /></dd></div>}
+              {order.discount > 0 && <div className="flex flex-wrap justify-between gap-2 text-lime-700"><dt>{t('checkout.summary.discount')}</dt><dd>−<Money amount={order.discount} /></dd></div>}
               <div className="flex flex-wrap justify-between gap-2"><dt className="text-ink-muted">{t('checkout.summary.shipping')}</dt><dd>{order.shipping.cost === 0 ? t('checkout.summary.free') : <Money amount={order.shipping.cost} />}</dd></div>
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border-subtle pt-3"><dt className="font-semibold">{t('checkout.summary.total')}</dt><dd><Money amount={order.total} className="text-price-lg" /></dd></div>
               {order.vatAmount !== undefined && order.vatRate !== undefined && <div className="flex flex-wrap justify-between gap-2 text-caption text-ink-muted"><dt>{t('checkoutExtra.invoiceVatNote', { rate: order.vatRate })}</dt><dd><Money amount={order.vatAmount} /></dd></div>}

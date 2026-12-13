@@ -227,7 +227,7 @@ export function AdminLayout() {
     <div className="lumex-admin-surface flex min-h-dvh bg-bg-page text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--lumex-z-skip-link) focus:rounded-control focus:bg-emerald-700 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--lumex-z-skip-link) focus:rounded-control focus:bg-lime-400 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-graphite-900 focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
       >
         {t('accessibility.skipToContent')}
       </a>
@@ -309,7 +309,7 @@ export function AdminLayout() {
                 className={cn(
                   'size-2 shrink-0 rounded-full transition-colors duration-(--motion-hover) motion-reduce:transition-none',
                   realtimeStatus === 'online'
-                    ? 'bg-emerald-500'
+                    ? 'bg-status-success'
                     : realtimeStatus === 'reconnecting' || realtimeStatus === 'connecting'
                       ? 'bg-status-warning motion-safe:animate-pulse'
                       : 'bg-status-danger',
@@ -335,7 +335,7 @@ export function AdminLayout() {
                 }
               >
                 <span className="sr-only md:hidden">{user.name} {roleLabel}</span>
-                <span className="flex size-8 items-center justify-center rounded-small bg-surface-soft text-brand-800"><UserRound className="size-5" aria-hidden="true" /></span>
+                <span className="flex size-8 items-center justify-center rounded-small bg-surface-soft text-ink"><UserRound className="size-5" aria-hidden="true" /></span>
                 <span className="hidden max-w-36 text-left md:block">
                   <span className="block truncate text-caption font-semibold">{user.name}</span>
                   <span className="block text-micro text-ink-muted">{roleLabel}</span>

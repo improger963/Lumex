@@ -152,7 +152,7 @@ export function ManualOrderPage() {
     <AdminPage
       title={t('retail.manualOrderTitle')}
       subtitle={t('retail.manualOrderHint')}
-      actions={<Link to="/admin/orders" className="inline-flex min-h-11 items-center gap-2 text-small text-emerald-700"><ArrowLeft className="size-4" />{t('retail.backToOrders')}</Link>}
+      actions={<Link to="/admin/orders" className="inline-flex min-h-11 items-center gap-2 text-small text-lime-700"><ArrowLeft className="size-4" />{t('retail.backToOrders')}</Link>}
     >
       <RetailFormGuard dirty={dirty} busy={operation.busy || createMutation.isPending} />
       <OperationRecovery pending={Boolean(operation.pending)} busy={operation.busy} onRecover={() => void operation.recover().then((entityId) => { if (entityId) navigate(`/admin/orders/${entityId}`); })} />

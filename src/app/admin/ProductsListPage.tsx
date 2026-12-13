@@ -732,7 +732,7 @@ export function ProductsListPage() {
                 })();
               }}
               title={t('admin.products.fields.internalCode')}
-              className="group inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 whitespace-nowrap rounded-control px-2 py-1 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-emerald-800"
+              className="group inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 whitespace-nowrap rounded-control px-2 py-1 font-mono text-small font-medium text-ink tabular-nums transition-colors hover:bg-surface-muted hover:text-lime-700"
             >
               <span className="whitespace-nowrap">{code}</span>
               <Copy className="size-3 text-ink-muted opacity-70 transition-opacity duration-(--motion-button) group-hover:opacity-100 motion-reduce:transition-none" aria-hidden="true" />
@@ -760,7 +760,7 @@ export function ProductsListPage() {
               <div className="min-w-0">
                 <Link
                   to={`/admin/products/${p.id}/edit`}
-                  className="line-clamp-2 max-w-[240px] font-medium text-ink transition-colors hover:text-emerald-800"
+                  className="line-clamp-2 max-w-[240px] font-medium text-ink transition-colors hover:text-lime-700"
                 >
                   {getLocalized(p.name, lang)}
                 </Link>
@@ -1331,7 +1331,7 @@ export function ProductsListPage() {
                 value={categoryId}
                 onChange={(e) => updateParam('categoryId', e.target.value)}
                 aria-label={t('admin.products.filters.category')}
-                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
               >
                 <option value="">{t('admin.products.filters.category')}</option>
                 {(categoriesQuery.data ?? []).map((c) => (
@@ -1345,7 +1345,7 @@ export function ProductsListPage() {
                 value={brandId}
                 onChange={(e) => updateParam('brandId', e.target.value)}
                 aria-label={t('admin.products.filters.brand')}
-                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
               >
                 <option value="">{t('admin.products.filters.brand')}</option>
                 {(brandsQuery.data ?? []).map((b) => (
@@ -1359,7 +1359,7 @@ export function ProductsListPage() {
                 value={statusParam}
                 onChange={(e) => updateParam('status', e.target.value)}
                 aria-label={t('admin.products.filters.status')}
-                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
               >
                 <option value="all">
                   {t('admin.products.filters.status')}: {t('admin.common.all')}
@@ -1372,7 +1372,7 @@ export function ProductsListPage() {
                 value={stockParam}
                 onChange={(e) => updateParam('stock', e.target.value)}
                 aria-label={t('admin.products.filters.stock')}
-                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full sm:w-auto rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
               >
                 <option value="all">{t('admin.products.filters.stockAll')}</option>
                 <option value="low">{t('admin.products.filters.stockLow')}</option>
@@ -1445,7 +1445,7 @@ export function ProductsListPage() {
                     <div className="min-w-0">
                       <Link
                         to={`/admin/products/${prod.id}/edit`}
-                        className="font-medium text-ink hover:text-emerald-800"
+                        className="font-medium text-ink hover:text-lime-700"
                       >
                         <p className="break-words">{getLocalized(prod.name, lang)}</p>
                       </Link>
@@ -1553,11 +1553,11 @@ export function ProductsListPage() {
               exit="exit"
               aria-live="polite"
               className={cn(
-                'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
+                'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-lime-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
                 keyboardOpen && 'hidden sm:flex',
               )}
             >
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800 tabular-nums">
+              <span className="rounded-full bg-lime-50 px-3 py-1 text-small font-semibold text-lime-700 tabular-nums">
                 {t('admin.common.selected', { count: selectedIds.length })}
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -1797,7 +1797,7 @@ export function ProductsListPage() {
                   id="bulk-category-select"
                   value={bulkCategoryId}
                   onChange={(e) => setBulkCategoryId(e.target.value)}
-                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                 >
                   {(categoriesQuery.data ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1839,7 +1839,7 @@ export function ProductsListPage() {
                   id="bulk-brand-select"
                   value={bulkBrandId}
                   onChange={(e) => setBulkBrandId(e.target.value)}
-                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                 >
                   {(brandsQuery.data ?? []).map((b) => (
                     <option key={b.id} value={b.id}>
@@ -1884,7 +1884,7 @@ export function ProductsListPage() {
                   onChange={(e) =>
                     setBulkAvailability(e.target.value as ProductAvailabilityType | '')
                   }
-                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                 >
                   <option value="">{t('delivery.admin.bulkUnchanged')}</option>
                   <option value="in_stock">
@@ -1969,7 +1969,7 @@ export function ProductsListPage() {
                         e.target.value as 'percent' | 'fixed' | 'none',
                       )
                     }
-                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                   >
                     <option value="percent">{t('discount.percent')}</option>
                     <option value="fixed">{t('discount.fixed')}</option>
@@ -2020,8 +2020,8 @@ export function ProductsListPage() {
                 {t('adminExtra.csvImportHint')}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600">
-                  <Upload className="size-4 text-emerald-700" />
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-2 text-small font-medium text-ink transition-colors hover:border-lime-700">
+                  <Upload className="size-4 text-lime-700" />
                   <span>{t('adminExtra.csvImportPaste')}</span>
                   <input
                     type="file"
@@ -2061,7 +2061,7 @@ export function ProductsListPage() {
               {csvValidationResult && (
                 <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-4 text-small">
                   <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
-                    <span className="text-emerald-800">
+                    <span className="text-lime-700">
                       {t('admin.perfection.csvValidCount', {
                         count: csvValidationResult.validRows.length,
                       })}

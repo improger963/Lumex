@@ -290,7 +290,7 @@ export function OrderDetailPage() {
               data-testid="presence-viewers"
               className="flex flex-wrap items-center gap-2 text-caption text-ink-muted"
             >
-              <Users className="size-3.5 text-emerald-800" aria-hidden="true" />
+              <Users className="size-3.5 text-lime-700" aria-hidden="true" />
               <span>{t('admin.realtime.activeViewers')}:</span>
               {viewers.map((peer) => (
                 <Badge
@@ -364,7 +364,7 @@ export function OrderDetailPage() {
                                     {getLocalized(item.name, lang)}
                                   </p>
                                   {item.variantLabel && (
-                                    <p className="text-caption font-medium text-emerald-800">
+                                    <p className="text-caption font-medium text-lime-700">
                                       {getLocalized(item.variantLabel, lang)}
                                     </p>
                                   )}
@@ -403,7 +403,7 @@ export function OrderDetailPage() {
                     <span className="font-sans tabular-nums">{formatAmd(order.subtotal)}</span>
                   </div>
                   {order.discount > 0 && (
-                    <div className="flex items-center justify-between text-emerald-800">
+                    <div className="flex items-center justify-between text-lime-700">
                       <span className="flex items-center gap-2">
                         <span>{t('checkout.summary.discount')}</span>
                         {order.couponCode && (
@@ -437,7 +437,7 @@ export function OrderDetailPage() {
                       return (
                         <div
                           data-testid="order-wholesale-tier"
-                          className="flex items-center justify-between text-caption text-emerald-800"
+                          className="flex items-center justify-between text-caption text-lime-700"
                         >
                           <span>
                             {t('adminExtra.orderWholesaleTierLine', {
@@ -449,7 +449,7 @@ export function OrderDetailPage() {
                             })}
                           </span>
                           {modeLabel && (
-                            <span className="ml-2 shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-micro font-medium text-emerald-800">
+                            <span className="ml-2 shrink-0 rounded-full bg-lime-100 px-2 py-0.5 text-micro font-medium text-lime-700">
                               {modeLabel}
                             </span>
                           )}
@@ -497,18 +497,18 @@ export function OrderDetailPage() {
                   </p>
                   <a
                     href={`tel:${order.customer.phone}`}
-                    className="inline-flex min-h-11 items-center gap-2 font-mono text-emerald-800 hover:underline sm:min-h-9"
+                    className="inline-flex min-h-11 items-center gap-2 font-mono text-lime-700 hover:underline sm:min-h-9"
                   >
                     <Phone className="size-4" aria-hidden="true" />
                     <span>{formatPhone(order.customer.phone)}</span>
                   </a>
                   {order.customer.email && (
-                    <a href={`mailto:${order.customer.email}`} className="flex min-h-11 items-center break-all text-emerald-700 hover:underline">{order.customer.email}</a>
+                    <a href={`mailto:${order.customer.email}`} className="flex min-h-11 items-center break-all text-lime-700 hover:underline">{order.customer.email}</a>
                   )}
                   {order.customerId && (
                     <Link
                       to={`/admin/customers/${order.customerId}`}
-                      className="inline-flex min-h-11 items-center gap-1 text-small text-emerald-700 hover:underline"
+                      className="inline-flex min-h-11 items-center gap-1 text-small text-lime-700 hover:underline"
                     >
                       <Users className="size-4" aria-hidden="true" />
                       <span>{t('crm.viewProfile')}</span>
@@ -627,7 +627,7 @@ export function OrderDetailPage() {
                         className={
                           orderProfit.contribution < 0
                             ? 'font-sans font-bold tabular-nums text-lumex-error-text'
-                            : 'font-sans font-bold tabular-nums text-emerald-800'
+                            : 'font-sans font-bold tabular-nums text-lime-700'
                         }
                       >
                         {formatAmd(orderProfit.contribution)}
@@ -686,7 +686,7 @@ export function OrderDetailPage() {
                         onChange={(e) =>
                           setSelectedStatus(e.target.value as OrderStatus)
                         }
-                        className="h-11 min-w-0 flex-1 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:text-small"
+                        className="h-11 min-w-0 flex-1 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 sm:h-10 sm:text-small"
                       >
                         {allowedNext.map((st) => (
                           <option key={st} value={st}>
@@ -721,7 +721,7 @@ export function OrderDetailPage() {
                         disabled={updatePaymentStatusMutation.isPending}
                         onClick={() => void handlePaymentStatusChange('paid')}
                       >
-                        <CheckCircle2 className="size-3.5 text-emerald-800" />
+                        <CheckCircle2 className="size-3.5 text-lime-700" />
                         <span>{t('adminExtra.markPaid')}</span>
                       </Button>
                     )}
@@ -750,7 +750,7 @@ export function OrderDetailPage() {
                       {t('admin.orders.detail.internalNote')}
                     </label>
                     {noteSavedAt && (
-                      <span className="text-micro font-medium text-emerald-800">
+                      <span className="text-micro font-medium text-lime-700">
                         {t('admin.orders.detail.noteSavedAt', { date: noteSavedAt })}
                       </span>
                     )}

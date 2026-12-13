@@ -59,7 +59,7 @@ function KpiGrid({ cards, onDrill }: { cards: KpiCard[]; onDrill: (target: Drill
   const { t } = useTranslation();
   const renderCard = (card: KpiCard) => (
     <button key={card.label} type="button" onClick={() => onDrill(card.drill)}
-      className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:-translate-y-0.5 hover:border-emerald-600/50 hover:shadow-2 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+      className="min-w-0 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:-translate-y-0.5 hover:border-lime-700/50 hover:shadow-2 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <span className="text-small text-ink-muted">{card.label}</span>
         <DeltaTag value={card.delta} />
@@ -100,18 +100,18 @@ function DailyChart({ points }: { points: FinanceDailyPoint[] }) {
             <YAxis width={66} domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]} tickFormatter={(value: number) => new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'hy-AM', { notation: 'compact' }).format(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
             <ReferenceLine y={0} stroke={CHART_COLORS.inkMuted} />
             <Tooltip labelFormatter={(value) => formatShortDate(String(value), lang)} formatter={(value) => formatAmd(Number(value))} contentStyle={CHART_TOOLTIP_STYLE} />
-            <Bar dataKey="revenue" name={t('finance.chart.revenue')} fill={CHART_COLORS.emerald100} maxBarSize={28} isAnimationActive={!reducedMotion} animationDuration={200} />
-            <Line dataKey="contribution" name={t('finance.chart.contribution')} stroke={CHART_COLORS.emerald700} strokeWidth={2} dot={points.length === 1} isAnimationActive={!reducedMotion} animationDuration={200} />
+            <Bar dataKey="revenue" name={t('finance.chart.revenue')} fill={CHART_COLORS.lime100} maxBarSize={28} isAnimationActive={!reducedMotion} animationDuration={200} />
+            <Line dataKey="contribution" name={t('finance.chart.contribution')} stroke={CHART_COLORS.lime600} strokeWidth={2} dot={points.length === 1} isAnimationActive={!reducedMotion} animationDuration={200} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
       <div className="flex flex-wrap items-center gap-4 text-caption text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-emerald-200" aria-hidden="true" />
+          <span className="size-2.5 rounded-full bg-lime-200" aria-hidden="true" />
           {t('finance.chart.revenue')}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full bg-emerald-700" aria-hidden="true" />
+          <span className="h-0.5 w-4 rounded-full bg-lime-600" aria-hidden="true" />
           {t('finance.chart.contribution')}
         </span>
       </div>
@@ -153,7 +153,7 @@ function AlertList({
                 {href ? (
                   <Link
                     to={href}
-                    className="min-w-0 truncate text-small text-ink underline-offset-2 hover:text-emerald-800 hover:underline"
+                    className="min-w-0 truncate text-small text-ink underline-offset-2 hover:text-lime-700 hover:underline"
                   >
                     {label}
                   </Link>
@@ -217,7 +217,7 @@ function OrdersTable({
               <Link
                 key={row.id}
                 to={`/admin/orders/${row.id}`}
-                className="block rounded-control border border-border-subtle bg-surface p-3 transition-colors hover:border-emerald-600/50"
+                className="block rounded-control border border-border-subtle bg-surface p-3 transition-colors hover:border-lime-700/50"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-caption font-semibold text-ink">{row.id}</span>
@@ -257,11 +257,11 @@ function OrdersTable({
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {rows.map((row) => (
-                  <tr key={row.id} className="transition-colors hover:bg-emerald-50/45">
+                  <tr key={row.id} className="transition-colors hover:bg-lime-50/45">
                     <td className="px-3 py-2">
                       <Link
                         to={`/admin/orders/${row.id}`}
-                        className="font-mono text-caption font-semibold text-ink underline-offset-2 hover:text-emerald-800 hover:underline"
+                        className="font-mono text-caption font-semibold text-ink underline-offset-2 hover:text-lime-700 hover:underline"
                       >
                         {row.id}
                       </Link>
@@ -286,7 +286,7 @@ function OrdersTable({
                     <td className="px-3 py-2 text-right">
                       <Link
                         to={`/admin/orders/${row.id}`}
-                        className="text-caption font-semibold text-emerald-800 hover:underline"
+                        className="text-caption font-semibold text-lime-700 hover:underline"
                       >
                         {t('finance.orders.open')}
                       </Link>
@@ -359,7 +359,7 @@ function DimensionPanel({ report, lang }: { report: FinanceReport; lang: Locale 
                     {row.productId ? (
                       <Link
                         to={`/admin/products/${row.productId}/edit`}
-                        className="font-semibold text-ink underline-offset-2 hover:text-emerald-800 hover:underline"
+                        className="font-semibold text-ink underline-offset-2 hover:text-lime-700 hover:underline"
                       >
                         {dimensionLabel(row, lang)}
                       </Link>
@@ -512,7 +512,7 @@ export function FinancePage() {
     <div className={cn('space-y-6 transition-opacity duration-(--motion-standard) motion-reduce:transition-none', financeQuery.isFetching && 'opacity-75')}>
       <InlineProgressTrack active={Boolean(financeQuery.isFetching && !financeQuery.isLoading)} />
       <div className="flex items-start gap-3 rounded-card border border-border-subtle bg-surface-muted/60 p-4">
-        <Info className="mt-0.5 size-5 shrink-0 text-emerald-700" aria-hidden="true" />
+        <Info className="mt-0.5 size-5 shrink-0 text-lime-700" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
           <p className="text-small font-bold text-ink">{t('finance.disclaimer.title')}</p>
           <p className="text-caption text-ink-muted">{t('finance.disclaimer.body')}</p>
@@ -679,7 +679,7 @@ export function FinancePage() {
                     <li key={row.key} className="flex items-center justify-between gap-3 py-2">
                       <Link
                         to={`/admin/orders/${row.key}`}
-                        className="min-w-0 truncate font-mono text-caption font-semibold text-ink hover:text-emerald-800 hover:underline"
+                        className="min-w-0 truncate font-mono text-caption font-semibold text-ink hover:text-lime-700 hover:underline"
                       >
                         {row.key}
                       </Link>

@@ -151,7 +151,7 @@ export function BrandPage() {
           />
           <section className="rounded-hero border border-border-subtle bg-surface bg-lumex-hero-soft p-6 shadow-1 sm:p-8">
             <div className="space-y-3">
-              <p className="text-overline uppercase text-emerald-800">
+              <p className="text-overline uppercase text-lime-700">
                 {t('nav.brands')}
               </p>
               <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
@@ -176,13 +176,13 @@ export function BrandPage() {
               <StaggerItem key={item.id}>
                 <Link
                   to={`/brand/${item.slug}`}
-                  className="group/brand flex h-24 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-5 shadow-1 transition-[transform,box-shadow,border-color] duration-(--motion-button) hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  className="group/brand flex h-24 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-5 shadow-1 transition-[transform,box-shadow,border-color] duration-(--motion-button) hover:-translate-y-0.5 hover:border-lime-300 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   <span className="font-heading text-small font-bold tracking-[0.1em] uppercase text-ink">
                     {item.name}
                   </span>
                   <ArrowRight
-                    className="size-4 shrink-0 text-ink-muted transition-transform group-hover/brand:translate-x-0.5 group-hover/brand:text-emerald-800"
+                    className="size-4 shrink-0 text-ink-muted transition-transform group-hover/brand:translate-x-0.5 group-hover/brand:text-lime-700"
                     aria-hidden="true"
                   />
                 </Link>

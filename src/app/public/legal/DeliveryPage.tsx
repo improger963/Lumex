@@ -171,7 +171,7 @@ export function DeliveryPage() {
 
           <section className="space-y-3 rounded-card border border-border-subtle bg-surface-muted/70 p-5">
             <div className="flex items-center gap-2 font-heading text-h4 text-ink">
-              <MapPin className="size-4 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+              <MapPin className="size-4 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
               <h2>{t('legal.delivery.pickupTitle')}</h2>
             </div>
             <p className="text-small text-ink-muted">

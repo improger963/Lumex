@@ -126,7 +126,7 @@ export function AuditLogPage() {
         id: 'action',
         header: t('adminExtra.auditAction'),
         cell: ({ row }) => (
-          <span className="break-words font-mono text-caption text-emerald-700">
+          <span className="break-words font-mono text-caption text-lime-700">
             {row.original.action}
           </span>
         ),
@@ -181,7 +181,7 @@ export function AuditLogPage() {
               setPage(1);
             }}
             aria-label={t('adminExtra.auditEntityFilter')}
-            className="h-11 min-w-0 max-w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+            className="h-11 min-w-0 max-w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
           >
             <option value="">{t('adminExtra.auditFilterAll')}</option>
             {ENTITY_TYPES.map((type) => (

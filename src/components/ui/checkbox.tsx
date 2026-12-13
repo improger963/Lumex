@@ -47,7 +47,7 @@ function Checkbox({ className, id, ref, ...props }: CheckboxPrimitive.Root.Props
       {...props}
     >
       <span
-        className="flex size-5 items-center justify-center rounded-checkbox border border-border-strong bg-surface transition-[background-color,border-color,transform] duration-(--motion-instant) group-hover/checkbox:border-ink-muted group-active/checkbox:scale-95 group-focus-visible/checkbox:border-emerald-600 group-focus-visible/checkbox:ring-2 group-focus-visible/checkbox:ring-emerald-600/25 group-aria-invalid/checkbox:border-status-danger group-aria-invalid/checkbox:ring-2 group-aria-invalid/checkbox:ring-status-danger/25 group-data-checked/checkbox:border-brand-800 group-data-checked/checkbox:bg-brand-800 group-data-checked/checkbox:text-white motion-reduce:transform-none motion-reduce:transition-none"
+        className="flex size-5 items-center justify-center rounded-checkbox border border-border-strong bg-surface transition-[background-color,border-color,transform] duration-(--motion-instant) group-hover/checkbox:border-ink-muted group-active/checkbox:scale-95 group-focus-visible/checkbox:border-lime-700 group-focus-visible/checkbox:ring-2 group-focus-visible/checkbox:ring-lime-700/25 group-aria-invalid/checkbox:border-status-danger group-aria-invalid/checkbox:ring-2 group-aria-invalid/checkbox:ring-status-danger/25 group-data-checked/checkbox:border-lime-400 group-data-checked/checkbox:bg-lime-400 group-data-checked/checkbox:text-graphite-900 motion-reduce:transform-none motion-reduce:transition-none"
       >
         <CheckboxPrimitive.Indicator
           data-slot="checkbox-indicator"

@@ -16,7 +16,7 @@ export function StatusBadge({ status, dot = false, className }: StatusBadgeProps
 
   return (
     <StatusPill
-      tone={ORDER_STATUS_TONES[status] ?? 'emerald'}
+      tone={ORDER_STATUS_TONES[status] ?? 'lime'}
       dot={dot}
       className={className}
     >

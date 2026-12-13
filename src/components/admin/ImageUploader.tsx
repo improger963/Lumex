@@ -147,10 +147,10 @@ export function ImageUploader({
           }
         }}
         className={cn(
-          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-[colors,transform] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+          'flex cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-6 text-center transition-[colors,transform] duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
           draggingOver
-            ? 'scale-[1.01] border-emerald-600 bg-emerald-50/70 motion-reduce:scale-100'
-            : 'border-border-strong bg-surface-muted/60 hover:border-emerald-600',
+            ? 'scale-[1.01] border-lime-700 bg-lime-50/70 motion-reduce:scale-100'
+            : 'border-border-strong bg-surface-muted/60 hover:border-lime-700',
         )}
       >
         <input
@@ -165,7 +165,7 @@ export function ImageUploader({
             e.target.value = '';
           }}
         />
-        <div className="mb-3 text-brand-800">
+        <div className="mb-3 text-ink">
           <Upload className="size-5" />
         </div>
         <p className="text-small font-semibold text-ink">
@@ -209,7 +209,7 @@ export function ImageUploader({
         </Button>
       </div>
 
-      <p className="border-l-2 border-champagne-500 pl-3 text-caption text-ink-secondary">
+      <p className="border-l-2 border-lime-300 pl-3 text-caption text-ink-secondary">
         {t('admin.products.form.photoGuidance')}
       </p>
 
@@ -225,11 +225,11 @@ export function ImageUploader({
               onDrop={() => handleItemDrop(idx)}
               className={cn(
                 'group relative overflow-hidden rounded-card border bg-surface shadow-1 transition-[transform,opacity,border-color] duration-(--motion-button)',
-                idx === 0 ? 'border-emerald-600 ring-2 ring-emerald-600/20' : 'border-border-subtle',
-                dragIdx === idx && 'scale-[0.98] opacity-60 ring-2 ring-emerald-500 motion-reduce:scale-100',
+                idx === 0 ? 'border-lime-700 ring-2 ring-lime-700/20' : 'border-border-subtle',
+                dragIdx === idx && 'scale-[0.98] opacity-60 ring-2 ring-lime-600 motion-reduce:scale-100',
               )}
             >
-              <div className="aspect-square w-full bg-surface-warm">
+              <div className="aspect-square w-full bg-surface-muted">
                 <LumexImage
                   src={src}
                   alt={`#${idx + 1}`}
@@ -294,7 +294,7 @@ export function ImageUploader({
                       title={t('admin.products.form.setPrimary')}
                       aria-label={t('admin.products.form.setPrimary')}
                     >
-                      <Star className="size-4 text-emerald-700" />
+                      <Star className="size-4 text-lime-700" />
                     </Button>
                   )}
                 </div>
@@ -318,7 +318,7 @@ export function ImageUploader({
       <Dialog open={replaceIndex !== null} onOpenChange={(open) => { if (!open) setReplaceIndex(null); }}>
         <DialogContent className="lumex-admin-surface sm:max-w-lg">
           <DialogHeader><DialogTitle>{t('admin.cms.mediaPicker.replace')}</DialogTitle></DialogHeader>
-          <LumexImage src={replacementUrl} alt={t('admin.cms.mediaPicker.replace')} fit="contain" className="aspect-square max-h-64 w-full bg-surface-warm" />
+          <LumexImage src={replacementUrl} alt={t('admin.cms.mediaPicker.replace')} fit="contain" className="aspect-square max-h-64 w-full bg-surface-muted" />
           <Input type="url" value={replacementUrl} onChange={(event) => setReplacementUrl(event.target.value)} aria-label={t('admin.products.form.imageUrlPlaceholder')} />
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => setReplaceIndex(null)}>{t('common.cancel')}</Button>

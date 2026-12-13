@@ -127,9 +127,9 @@ export function PaymentSimulatorPage() {
         ]}
       />
 
-      <div className="space-y-6 rounded-dialog border border-border-default border-t-2 border-t-brand-800 bg-surface p-5 shadow-1 sm:p-8">
+      <div className="space-y-6 rounded-dialog border border-border-default border-t-2 border-t-lime-400 bg-surface p-5 shadow-1 sm:p-8">
         <div className="flex items-start gap-4 border-b border-border-subtle pb-5">
-          <div className="shrink-0 pt-1 text-brand-800">
+          <div className="shrink-0 pt-1 text-ink">
             <CreditCard className="size-6" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div className="min-w-0 space-y-1">
@@ -190,7 +190,7 @@ export function PaymentSimulatorPage() {
         </div>
 
         <div className="flex items-center gap-2 border-t border-border-subtle pt-4 text-caption text-ink-muted">
-          <UserRound className="size-5 shrink-0 text-emerald-700" strokeWidth={1.75} aria-hidden="true" />
+          <UserRound className="size-5 shrink-0 text-lime-700" strokeWidth={1.75} aria-hidden="true" />
           <span>{order.customer.name} · {order.customer.phone}</span>
         </div>
       </div>

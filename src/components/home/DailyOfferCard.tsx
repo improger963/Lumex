@@ -159,7 +159,7 @@ export function DailyOfferCard({
     return (
       <div
         className={cn(
-          'flex min-h-[460px] flex-col gap-4 rounded-hero border border-champagne-300 bg-champagne-50 p-5 lg:h-full',
+          'flex min-h-[460px] flex-col gap-4 rounded-hero border border-lime-200 bg-lime-50 p-5 lg:h-full',
           className,
         )}
       >
@@ -179,11 +179,11 @@ export function DailyOfferCard({
           className,
         )}
       >
-        <span className="text-overline uppercase text-emerald-800">{label}</span>
+        <span className="text-overline uppercase text-lime-700">{label}</span>
         <p className="font-heading text-h4 font-bold text-ink">{heading}</p>
         <Link
           to="/catalog?discounted=true"
-          className="inline-flex items-center gap-2 text-small font-semibold text-emerald-800 hover:underline"
+          className="inline-flex items-center gap-2 text-small font-semibold text-lime-700 hover:underline"
         >
           {t('home.offer.browse')}
           <ArrowRight className="size-4" aria-hidden="true" />
@@ -210,20 +210,20 @@ export function DailyOfferCard({
   return (
     <article
       className={cn(
-        'group flex h-full min-h-[460px] flex-col overflow-hidden rounded-hero border border-champagne-300 bg-champagne-50 shadow-1 transition-[border-color,box-shadow] duration-(--motion-hover) hover:border-champagne-400 hover:shadow-2',
+        'group flex h-full min-h-[460px] flex-col overflow-hidden rounded-hero border border-lime-200 bg-lime-50 shadow-1 transition-[border-color,box-shadow] duration-(--motion-hover) hover:border-lime-200 hover:shadow-2',
         className,
       )}
     >
       <div className="space-y-1 px-5 pt-5">
         <p className="flex items-center gap-2 text-caption font-semibold text-ink-secondary">
-          <span aria-hidden="true" className="h-px w-6 bg-champagne-500" />{label}
+          <span aria-hidden="true" className="h-px w-6 bg-lime-600" />{label}
         </p>
         <h2 className="font-heading text-body font-semibold text-ink">{heading}</h2>
       </div>
       <div className="relative flex min-h-44 w-full flex-1">
         <Link
           to={productUrl}
-          className="relative block h-full min-h-44 w-full flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600"
+          className="relative block h-full min-h-44 w-full flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-600"
         >
           <LumexImage
             src={imageSrc}
@@ -238,7 +238,7 @@ export function DailyOfferCard({
           />
         </Link>
         {discountPercent > 0 && (
-          <span className="pointer-events-none absolute top-3 left-3 inline-flex items-baseline gap-0.5 rounded-small bg-champagne-100 px-2.5 py-1 font-sans text-caption font-bold leading-none text-ink tabular-nums">
+          <span className="pointer-events-none absolute top-3 left-3 inline-flex items-baseline gap-0.5 rounded-small bg-lime-100 px-2.5 py-1 font-sans text-caption font-bold leading-none text-ink tabular-nums">
             -{discountPercent}%
           </span>
         )}
@@ -247,7 +247,7 @@ export function DailyOfferCard({
       <div className="flex flex-col gap-3 px-5 pb-5">
         <Link
           to={productUrl}
-          className="line-clamp-2 min-h-[2.9em] font-heading text-product text-ink transition-colors hover:text-brand-800"
+          className="line-clamp-2 min-h-[2.9em] font-heading text-product text-ink transition-colors hover:text-ink"
         >
           {name}
         </Link>
@@ -255,7 +255,7 @@ export function DailyOfferCard({
         <div className="mt-auto space-y-2">
           {showCountdown && countdown && (
             <div className="flex flex-wrap items-center gap-x-2 text-caption text-ink-secondary">
-              <Timer className="size-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+              <Timer className="size-3.5 shrink-0 text-lime-700" aria-hidden="true" />
               <span className="shrink-0">{t('home.offer.endsIn')}</span>
               <span className="font-mono text-small font-semibold text-ink tabular-nums">
                 {countdown.hours}:{countdown.minutes}:{countdown.seconds}
@@ -266,7 +266,7 @@ export function DailyOfferCard({
           <div
             className={cn(
               'rounded-control px-1.5 py-0.5 -mx-1.5 transition-colors duration-(--motion-hover) motion-reduce:transition-none',
-              priceFlash && 'bg-emerald-50 ring-1 ring-emerald-500/40',
+              priceFlash && 'bg-lime-50 ring-1 ring-lime-600/40',
             )}
           >
             <PriceBlock
@@ -305,13 +305,13 @@ export function DailyOfferCard({
               to={productUrl}
               aria-label={`${ctaLabel}: ${name}`}
               title={ctaLabel}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-strong text-ink transition-[border-color,color,transform] duration-(--motion-button) hover:border-emerald-600 hover:text-emerald-800 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-border-strong text-ink transition-[border-color,color,transform] duration-(--motion-button) hover:border-lime-700 hover:text-lime-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transform-none"
             >
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
           <PresenceFade show={inCart} itemKey="daily-offer-in-cart">
-            <p className="text-micro font-medium text-emerald-800">
+            <p className="text-micro font-medium text-lime-700">
               {t('home.offer.inCart')}
             </p>
           </PresenceFade>

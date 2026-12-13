@@ -166,7 +166,7 @@ export function OrdersPage() {
               className={cn(
                 'relative inline-flex max-w-full min-h-11 min-w-0 items-center gap-2 rounded-control px-3 py-2 text-left text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
                 active
-                  ? 'font-semibold text-emerald-800'
+                  ? 'font-semibold text-lime-700'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
               )}
             >
@@ -174,12 +174,12 @@ export function OrdersPage() {
                 prefersReduced ? (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-0 rounded-control bg-emerald-50 ring-1 ring-emerald-200"
+                    className="absolute inset-0 rounded-control bg-lime-50 ring-1 ring-lime-200"
                   />
                 ) : (
                   <SelectionIndicator
                     layoutId="account-orders-filter-pill"
-                    className="absolute inset-0 rounded-control bg-emerald-50 ring-1 ring-emerald-200"
+                    className="absolute inset-0 rounded-control bg-lime-50 ring-1 ring-lime-200"
                   />
                 )
               )}
@@ -189,7 +189,7 @@ export function OrdersPage() {
                   className={cn(
                     'relative z-10 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-control px-1 text-micro font-bold leading-none tabular-nums transition-colors duration-(--motion-micro) motion-reduce:transition-none',
                     active
-                      ? 'bg-emerald-700 text-white'
+                      ? 'bg-lime-400 text-graphite-900'
                       : 'bg-surface-muted text-ink-muted',
                   )}
                 >
@@ -261,7 +261,7 @@ export function OrdersPage() {
                       duration: prefersReduced ? 0 : MOTION_DURATION.standard,
                       ease: LUMEX_EASE,
                     }}
-                    className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors duration-(--motion-hover) hover:border-emerald-200 motion-reduce:transition-none sm:p-5"
+                    className="space-y-4 rounded-card border border-border-subtle bg-surface p-4 shadow-1 transition-colors duration-(--motion-hover) hover:border-lime-200 motion-reduce:transition-none sm:p-5"
                   >
                     <div className="flex min-w-0 items-start gap-4">
                       <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
@@ -298,7 +298,7 @@ export function OrdersPage() {
                       <StatusPill tone={getPaymentStatusTone(order.paymentStatus)} dot>{getLocalized(PAYMENT_STATUSES[order.paymentStatus ?? 'unpaid'].label, lang)}</StatusPill>
                     </div>
                     <div className="flex items-start gap-2 rounded-control bg-surface-muted px-3 py-3 text-caption text-ink-muted">
-                      <Truck className="size-5 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
+                      <Truck className="size-5 shrink-0 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
                       <div className="min-w-0 space-y-1">
                         <p className="break-words font-medium text-ink">{shippingMethod ? getLocalized(shippingMethod.label, lang) : order.shipping.method} · {order.shipping.city}</p>
                         {!closedOrder && <PromisedDates minDate={order.promisedMinDate} maxDate={order.promisedMaxDate} />}
@@ -354,7 +354,7 @@ export function OrdersPage() {
                             <span className="font-medium text-ink tabular-nums"><Money amount={order.subtotal} /></span>
                           </div>
                           {order.discount > 0 && (
-                            <div className="flex justify-between gap-2 text-emerald-800">
+                            <div className="flex justify-between gap-2 text-lime-700">
                               <span>{t('checkout.summary.discount')}</span>
                               <span className="font-medium tabular-nums">- <Money amount={order.discount} /></span>
                             </div>
@@ -398,7 +398,7 @@ export function OrdersPage() {
                         </button>
                         <Link
                           to={`/account/orders/${order.id}`}
-                          className="inline-flex min-h-11 items-center gap-2 rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-100 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-control bg-lime-50 px-3 py-2 text-small font-semibold text-lime-700 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-100 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
                         >
                           <span>{t('account.orders.view')}</span>
                           <ArrowRight className="size-4" aria-hidden="true" strokeWidth={1.75} />

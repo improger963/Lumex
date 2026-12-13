@@ -239,7 +239,7 @@ export function InlineProgressTrack({
             ease: LUMEX_EASE,
           }}
           className={cn(
-            'pointer-events-none h-0.5 w-full overflow-hidden rounded-full bg-emerald-500/15',
+            'pointer-events-none h-0.5 w-full overflow-hidden rounded-full bg-lime-600/15',
             !reserveSpace && className,
           )}
         >
@@ -256,7 +256,7 @@ export function InlineProgressTrack({
               duration: prefersReduced ? 0 : 1.1,
               ease: LUMEX_EASE,
             }}
-            className="h-full w-full origin-left bg-emerald-600"
+            className="h-full w-full origin-left bg-lime-600"
           />
         </motion.div>
       )}

@@ -110,7 +110,7 @@ export function CmsPage() {
       />
 
       <header className="space-y-3 border-b border-border-subtle pb-5">
-        <p className="text-overline uppercase text-emerald-800">{brandName}</p>
+        <p className="text-overline uppercase text-lime-700">{brandName}</p>
         <h1 className="font-heading text-h2 font-extrabold tracking-tight text-ink sm:text-h1">
           {cms.title}
         </h1>

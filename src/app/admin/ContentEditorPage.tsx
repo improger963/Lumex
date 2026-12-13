@@ -121,7 +121,7 @@ export function ContentEditorPage() {
   const backLink = (
     <Link
       to="/admin/content"
-      className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+      className="inline-flex min-h-11 items-center gap-1.5 text-small font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       {t('admin.cms.backToContent')}

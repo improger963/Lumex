@@ -135,7 +135,7 @@ export function PriceRange({ minPrice, maxPrice, priceCeiling, onChange }: Price
               setMinText(String(Math.min(Number(event.target.value), sliderMaxValue ?? sliderMax)));
               setError(false);
             }}
-            className="h-11 w-full min-w-0 cursor-pointer accent-emerald-700"
+            className="h-11 w-full min-w-0 cursor-pointer accent-lime-700"
           />
           <input
             type="range"
@@ -149,7 +149,7 @@ export function PriceRange({ minPrice, maxPrice, priceCeiling, onChange }: Price
               setMaxText(String(Math.max(Number(event.target.value), sliderMinValue)));
               setError(false);
             }}
-            className="h-11 w-full min-w-0 cursor-pointer accent-emerald-700"
+            className="h-11 w-full min-w-0 cursor-pointer accent-lime-700"
           />
         </div>
       )}

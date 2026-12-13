@@ -1,93 +1,117 @@
-# LUMEX Design System v6.0 — Premium Industrial Luxury
+# LUMEX Design System v13.0 — Lime Green × Graphite
 
 ## Status and scope
-This document supersedes the v5 visual contracts. Source implementation covers the shared foundation, storefront, customer purchase surfaces, administration and CMS editors. Overall delivery remains **PARTIAL**: SKU-specific photography and representative rendered verification are outstanding. Historical workstream passes in `PROGRESS.md` and `FINAL_QA_LEDGER.md` are not evidence for this new visual tree.
+This document supersedes the v6 emerald/champagne contracts and the intermediate brand passes. Source implementation covers the shared foundation, storefront, customer purchase surfaces, administration and CMS editors. Overall delivery remains **PARTIAL**: SKU-specific photography and representative rendered verification are outstanding. Historical workstream passes in `PROGRESS.md` and `FINAL_QA_LEDGER.md` are not evidence for this new visual tree.
 
 ## 1. Art direction
-- Deep emerald identity, warm neutral backgrounds, restrained champagne details and graphite campaign/footer surfaces.
-- Product-first photography, editorial hierarchy, architectural geometry and controlled negative space.
-- Flat content sections and separators replace unnecessary nested cards and decorative icon containers. Operational tables remain light and efficient.
-- Champagne is an accent for premium labels and thin rules, not body text on white or the primary purchase button.
+- Bright lime identity over a graphite type system: modern, energetic, architectural, commercially professional.
+- Lime is an **interaction colour**: primary actions, selected states, active navigation, progress, focus rings and small emphasis rules. It is not a page background and not body copy.
+- Graphite carries typography and the premium/dark chrome: footer, campaign blocks, dark hero text panels and the administration sidebar.
+- Almost every storefront surface is white or light grey (`#F5F5F5` page, `#FFFFFF` surface). Dark surfaces are deliberate sections, not the default.
+- Architectural geometry, controlled negative space, flat content sections and separators instead of nested cards. Operational tables remain light and efficient.
+- Restrained gradients only where they add depth (chart area fills, hero scrims). No neon glow, no coloured drop shadows; depth is graphite-neutral.
 - Never fabricate product photography, pricing, discounts, inventory, delivery promises or campaign content.
 
 ## 2. Semantic palette
-Raw colors live in `src/index.css`. Its Tailwind v4 `@theme inline` registration and `tailwind.config.ts` expose the same tokens. `index.html` mirrors the page background and foreground before hydration and uses brand-900 for the theme color.
+Raw hexadecimal values live only in `:root` inside `src/index.css`. Its Tailwind v4 `@theme inline` registration and `tailwind.config.ts` expose the same tokens. `index.html` and `public/site.webmanifest` mirror `bg-page` for the pre-hydration paint and `graphite-900` for the theme colour.
 
-| Brand token | Hex | Typical use |
+### Lime ramp
+| Token | Hex | Typical use |
 | --- | --- | --- |
-| brand-950 | #032C23 | Deep campaign accent |
-| brand-900 | #043D30 | Primary hover, brand identity |
-| brand-800 | #05503D | Primary purchase actions, selected controls |
-| brand-700 | #075C46 | Compatible emphasis |
-| brand-600 | #087557 | Focus and semantic success |
-| brand-500 | #15916C | Decorative emphasis |
-| brand-400 | #40AA86 | Charts and decorative accents |
-| brand-300 | #7AC7AB | Interactive borders |
-| brand-200 | #AFE0CE | Tinted borders |
-| brand-100 | #D4EDE3 | Selection tint |
-| brand-50 | #EAF5EF | Subtle brand surface |
+| lime-950 | #1A2E05 | Reserved, dark decorative only |
+| lime-900 | #365314 | Reserved |
+| lime-800 | #3F6212 | Soft-accent label text (`action-soft-foreground`) |
+| lime-700 | #4D7C0F | Lime copy on white, icons, links (4.99:1) |
+| lime-600 | #65A30D | Deep lime: focus/border on light, thin indicators, checked switch, chart strokes (3.09:1 non-text) |
+| lime-500 | #84CC16 | Primary hover, chart series, progress fills |
+| lime-400 | #A3E635 | **Primary lime**: buttons, selected pills, badges, active nav rule |
+| lime-300 | #BEF264 | Tinted rules on dark surfaces |
+| lime-200 | #D9F99D | Section tint borders |
+| lime-100 | #ECFCCB | Soft lime surface, selected row, badge plate |
+| lime-50 | #F7FEE7 | Quietest lime wash (daily offer, hover wash) |
 
-| Champagne token | Hex |
-| --- | --- |
-| champagne-700 | #806038 |
-| champagne-600 | #9C7948 |
-| champagne-500 | #C6A875 |
-| champagne-400 | #D7BE92 |
-| champagne-300 | #E5D3B4 |
-| champagne-100 | #F5EDDF |
-| champagne-50 | #FBF7F0 |
-
-| Semantic token | Hex / alias | Use |
+### Graphite ramp
+| Token | Hex | Typical use |
 | --- | --- | --- |
-| page / bg-page | #F8F8F5 | Page canvas |
+| graphite-950 | #09090B | Reserved |
+| graphite-900 | #18181B | **Graphite**: headings, body, primary dark chrome, button label on lime |
+| graphite-800 | #27272A | Secondary graphite: elevated dark surface, hover on dark chrome |
+| graphite-700 | #3F3F46 | Chart slot, strong dark border |
+| graphite-600 | #52525B | Supporting copy (`ink-secondary`, 7.73:1) |
+| graphite-500 | #71717A | **Muted text** (`ink-muted`, 4.83:1 on white) |
+| graphite-400 | #A1A1AA | Control boundary (`border-strong`), icons on dark (6.91:1) |
+| graphite-300 | #D4D4D8 | Default border, inverse supporting copy (11.99:1 on graphite) |
+| graphite-200 | #E4E4E7 | **Border**: quiet separation, table rules |
+| graphite-100 | #F4F4F5 | Muted surface: table headers, toolbars, chips |
+| graphite-50 | #FAFAFA | Soft surface |
+
+### Semantic tokens
+| Semantic token | Value | Use |
+| --- | --- | --- |
+| bg-page / page | #F5F5F5 | Page canvas |
 | surface | #FFFFFF | Main surfaces |
-| surface-soft / surface-muted | #F3F5F2 | Table headers and quiet surfaces |
-| surface-sage | #EAF2EE | Selected operational states |
-| surface-warm | #F5F2EC | Photo regions and order summaries |
-| surface-dark | #101614 | Graphite footer and campaign base |
-| surface-dark-elevated | #19221E | Elevated dark surface |
-| ink / ink-primary | #151D19 | Body and headings |
-| ink-secondary | #46544C | Supporting copy |
-| ink-muted / ink-subtle | #606D65 | Metadata |
+| surface-soft | #FAFAFA | Quiet inset surface |
+| surface-muted | graphite-100 | Table headers, segmented tracks, skeletons |
+| surface-select | lime-100 | Selected operational state |
+| surface-dark | graphite-900 | Footer, dark hero, admin sidebar |
+| surface-dark-elevated | graphite-800 | Elevated dark surface, dark hover |
+| ink / ink-primary | graphite-900 | Headings and body |
+| ink-secondary | graphite-600 | Supporting copy |
+| ink-muted / ink-subtle | graphite-500 | Metadata |
 | ink-inverse | #FFFFFF | Dark-surface foreground |
-| ink-inverse-secondary | #D8E1DC | Dark-surface supporting copy |
-| border-subtle | #E7EBE6 | Quiet separation |
-| border-default | #DDE4DE | Surface separation |
-| border-strong | #BDC9C0 | Control boundaries |
-| border-focus | brand-600 | Focus indication |
-| status-success / success-soft | #087557 / #E8F5EE | Success |
-| status-warning / warning-soft | #986111 / #FFF5E2 | Warning |
-| status-danger / danger-soft | #B42332 / #FDEDEF | Error and destructive state |
-| status-info / info-soft | #245CA6 / #EDF4FF | Information |
-| lumex-error-on-dark | #F2A6A6 | Error copy on dark surfaces |
+| ink-inverse-secondary | graphite-300 | Dark-surface supporting copy |
+| border-subtle | graphite-200 | Quiet separation |
+| border-default | graphite-300 | Surface separation |
+| border-strong | graphite-400 | Control boundaries |
+| border-focus | lime-600 | Focus indication |
+| status-success / success-soft | #15803D / #F0FDF4 | Success |
+| status-warning / warning-soft | #B45309 / #FFFBEB | Warning |
+| status-danger / danger-soft | #B91C1C / #FEF2F2 | Error and destructive state |
+| status-info / info-soft | #1D4ED8 / #EFF6FF | Information |
+| lumex-error-on-dark | #FCA5A5 | Error copy on dark surfaces |
 
-Compatibility: `emerald-*` aliases the corresponding brand step; `obsidian-900/800` alias the dark surfaces; existing `lumex-*`, Base UI and chart slots remain registered. Aliases preserve callers, not old v5 colors. Do not introduce raw color literals in components.
+### Action slots
+| Slot | Value | Rule |
+| --- | --- | --- |
+| action | lime-400 | Bright lime surface |
+| action-hover | lime-500 | Hover of a primary action |
+| action-foreground | graphite-900 | **Only** text colour allowed on `action` |
+| action-soft | lime-100 | Soft lime wash behind lime-800 copy |
+| action-soft-foreground | lime-800 | Copy on soft lime |
+
+`--primary`, `--primary-foreground`, `--accent`, `--accent-foreground`, `--ring`, `--input`, `--sidebar-*` and `--chart-*` map onto these slots so Base UI/shadcn primitives inherit the palette without per-component overrides.
+
+### Retired vocabulary
+`brand-*`, `champagne-*`, `emerald-*`, `obsidian-*`, `surface-sage`, `surface-warm` and `lumex-mint*` are removed from the theme, `tailwind.config.ts` and every call site; `shadow-emerald`, `bg-obsidian` and the `obsidian` button variant (now `graphite`) are gone. `check:guards` additionally rejects `emerald|green|teal|brand|champagne|obsidian` utilities so a retired class can never silently fall back to a stock Tailwind ramp. Do not introduce raw colour literals in components.
 
 ### Contrast evidence and limits
-The following opaque pairs were calculated using WCAG relative luminance during this implementation:
+Opaque pairs calculated with WCAG relative luminance during this pass:
 
-| Foreground / background | Ratio |
-| --- | --- |
-| white / brand-800 | 9.45:1 |
-| white / brand-900 | 12.24:1 |
-| ink-primary / page | 16.16:1 |
-| ink-secondary / white | 7.98:1 |
-| ink-muted / surface-warm | 4.85:1 |
-| success / success-soft | 5.07:1 |
-| warning / warning-soft | 4.79:1 |
-| danger / danger-soft | 5.74:1 |
-| info / info-soft | 6.01:1 |
-| inverse-secondary / surface-dark | 13.71:1 |
-| champagne-300 / surface-dark | 12.48:1 |
+| Foreground / background | Ratio | Verdict |
+| --- | --- | --- |
+| graphite-900 / lime-400 (primary button label) | 11.75:1 | AAA |
+| graphite-900 / bg-page | 16.25:1 | AAA |
+| white / graphite-900 | 17.72:1 | AAA |
+| graphite-600 / surface | 7.73:1 | AAA |
+| lime-800 / lime-50 | 6.84:1 | AA+ |
+| lime-700 / surface | 4.99:1 | AA |
+| graphite-500 / surface | 4.83:1 | AA |
+| graphite-400 / graphite-900 | 6.91:1 | AA (dark chrome icons) |
+| graphite-300 / graphite-900 | 11.99:1 | AAA |
+| success / success-soft | 4.79:1 | AA |
+| warning / warning-soft | 4.84:1 | AA |
+| danger / danger-soft | 5.91:1 | AA |
+| info / info-soft | 6.16:1 | AA |
+| lime-600 / surface | 3.09:1 | Non-text only (3:1) |
+| white / lime-400 | 1.51:1 | **Forbidden** |
+| graphite-500 / bg-page | 4.43:1 | Marginal — see limits |
 
-These calculations are not a rendered WCAG audit. Opacity, photography, CMS overlay strength, focus boundaries and inactive/conditional states require separate inspection. Do not assume an `/opacity` text modifier preserves these ratios.
+Limits: these calculations are not a rendered WCAG audit. Opacity modifiers, photography, CMS scrim strength, focus boundaries and inactive/conditional states require separate inspection, and an `/opacity` text modifier does not preserve a ratio. Two deliberate constraints follow from the table: (a) bright lime never carries white text — buttons, pills, segmented thumbs, badges and nav pills pair lime-400 with graphite-900; (b) `ink-muted` on the bare page canvas measures 4.43:1, so long secondary copy on `bg-page` uses `ink-secondary` (7.73:1), while `ink-muted` is reserved for short metadata on white surfaces. Thin indicators (tab underlines, progress fills, hairlines, timeline dots, presence dots) use lime-600 or `status-*`, never lime-400 on white.
 
 ### Brand surfaces outside the application
-`src/components/brand/BrandMark.tsx` owns the mark geometry (`MARK`: 64 viewBox, plate radius 14/64, star radius 22/64, cubic control 0.6096) and is the only in-app renderer — `BrandTile` for the plate plus star, `BrandStar` for loading and editorial accents. `Logo`, `Spark` and `SparkSpinner` consume it, so the header badge, page loader and section accents are the same drawing as the generated files.
+`src/components/brand/BrandMark.tsx` owns the mark geometry (`MARK`: 64 viewBox, plate radius 14/64, star radius 22/64, cubic control 0.6096) and is the only in-app renderer — `BrandTile` for the plate plus star, `BrandStar` for loading and editorial accents. `Logo`, `Spark` and `SparkSpinner` consume it, so the header badge, page loader and section accents are the same drawing as the generated files. The v13 mark is a **lime-400 plate holding a graphite-900 star** — one mark across light and dark surfaces, the header badge, the footer and the app icon.
 
-`scripts/generate-brand-assets.mjs` (`npm run assets:brand`) renders `public/favicon.svg`, `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png` and the 1200×630 `public/og-image.png` from the tokens above plus `brand.name` / `brand.tagline` in `src/lib/i18n.ts`. The identity tile is a `brand-800` plate (radius 14/64) holding a `champagne-300` four-point star (radius 22/64, astroid arc) — the same pair as the in-app `Logo` badge. `scripts/generate-social-templates.mjs` (`npm run assets:social`) writes the editable 1:1, 4:5 and 9:16 vector templates plus a usage README to `docs/brand/social/`, using the same geometry, tokens and approved copy; the campaign copy slot is intentionally empty. `site.webmanifest` uses `brand-900` for `theme_color` and `bg-page` for `background_color`; `index.html` repeats both values for the pre-hydration paint and points `og:image` at the generated card. `check:guards` validates all three surfaces against `src/index.css`, so a color change is made in the token and regenerated, never edited inside an asset.
-
-Correction record: the previous `favicon.svg` used `#6BAF6B` on `#1F1F1D`, and the manifest used `#6BAF6B` / `#FAFAF8`. None of those were registered tokens. They now resolve to `brand-800` / `champagne-300` and `brand-900` / `bg-page`, the `Logo` fallback star uses `champagne-300` in both variants so the badge and the tile are the same mark, and the manifest description no longer positions LUMEX as a tool-only store.
+`scripts/generate-brand-assets.mjs` (`npm run assets:brand`) renders `public/favicon.svg`, `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png` and the 1200×630 `public/og-image.png` from the tokens above plus `brand.name` / `brand.tagline` in `src/lib/i18n.ts`. `scripts/generate-social-templates.mjs` (`npm run assets:social`) writes the editable 1:1, 4:5 and 9:16 vector templates plus a usage README to `docs/brand/social/`; dark templates use the lime plate with a graphite star and lime accents, light templates use lime-700 accents on white. `site.webmanifest` uses `graphite-900` for `theme_color` and `bg-page` for `background_color`; `index.html` repeats both values for the pre-hydration paint, sets the pre-hydration `background-color`/`color` to `#f5f5f5`/`#18181b` and points `og:image` at the generated card. `check:guards` validates all three surfaces against `src/index.css`, so a colour change is made in the token and regenerated, never edited inside an asset.
 
 ## 3. Typography
 Manrope is the primary UI face, Noto Sans Armenian supplies Armenian glyphs, and JetBrains Mono is reserved for technical identifiers. Existing font loading and metric-adjusted fallbacks are retained; this pass adds no font dependency or request.
@@ -120,7 +144,7 @@ The ramp is closed. Tailwind's default sizes (`text-xs`, `text-sm`, `text-lg`, `
 ## 4. Geometry, layout and depth
 - `.lumex-container`: centered, 1440px maximum, `clamp(16px, 3vw, 48px)` side padding; 12px below 360px. Administration allows 1600px. Existing support-dock gutter calculation uses the same storefront maximum.
 - Existing section rhythm remains approximately 32px mobile, 40px tablet and 56px desktop. Avoid compounded parent/child padding.
-- Breakpoints: base 0–479px, sm 480px, md 768px, lg 1024px, xl 1280px, 2xl 1536px. Target support is 320–2560px; that range has not been revalidated for v6.
+- Breakpoints: base 0–479px, sm 480px, md 768px, lg 1024px, xl 1280px, 2xl 1536px. Target support is 320–2560px; that range has not been revalidated for v13.
 - Controls: at least 44px on coarse pointers; safe-area padding, `100dvh` sheets, keyboard suppression, fixed-layer coordination and intentional table scrolling remain in place.
 
 | Radius | Value |
@@ -136,39 +160,40 @@ The ramp is closed. Tailwind's default sizes (`text-xs`, `text-sm`, `text-lg`, `
 | Depth | CSS shadow / purpose |
 | --- | --- |
 | shadow-0 | none; flat sections and metrics |
-| shadow-1 | `0 2px 4px -2px rgba(21,29,25,.06)`; resting separation |
-| shadow-2 | `0 6px 18px -8px rgba(21,29,25,.12)`; interactive/featured surfaces |
-| shadow-3 | `0 14px 32px -12px rgba(21,29,25,.16)`; hovered cards |
-| shadow-4 | `0 20px 48px -12px rgba(21,29,25,.18)`; menus/popovers |
-| shadow-5 | `0 32px 80px -16px rgba(21,29,25,.22)`; dialogs/drawers |
+| shadow-1 | `0 2px 4px -2px rgba(24,24,27,.06)`; resting separation |
+| shadow-2 | `0 6px 18px -8px rgba(24,24,27,.12)`; interactive/featured surfaces |
+| shadow-3 | `0 14px 32px -12px rgba(24,24,27,.16)`; hovered cards |
+| shadow-4 | `0 20px 48px -12px rgba(24,24,27,.18)`; menus/popovers |
+| shadow-5 | `0 32px 80px -16px rgba(24,24,27,.22)`; dialogs/drawers |
 
-`shadow-edge` remains available for sticky table columns. Compatible shadow/radius aliases remain registered. `src/lib/utils.ts` registers custom font sizes, `radius` names and shadows with tailwind-merge; register additions there as well as in the theme. The design guard allowlists include approved v6 geometry and depth, not unrestricted arbitrary styling.
+Shadows are graphite-tinted rather than brand-tinted, so elevation never reads as a coloured glow. `shadow-edge` remains available for sticky table columns. `src/lib/utils.ts` registers custom font sizes, `radius` names and shadows with tailwind-merge; register additions there as well as in the theme. The design guard allowlists include approved geometry and depth, not unrestricted arbitrary styling.
 
 ## 5. Shared components and administration
-- Buttons: default deep emerald, obsidian, secondary, outline, ghost and destructive; xs/sm/md/lg and icon sizes; loading, disabled, keyboard focus and reduced-motion states.
-- Inputs, textarea and select use architectural control geometry, neutral surfaces and semantic validation. Checkbox, radio and switch use deep-brand selection.
-- Cards, badges, status pills, tabs, tables, dialogs, sheets, tooltips, dropdowns, skeletons, empty states, breadcrumbs, pagination, steppers and prices consume the same tokens. Shared primitives own their defaults; avoid copying their implementation into pages.
-- The administration shell is light, with a sage active navigation row and a left brand rule. Metrics are flat, use unboxed Lucide icons, tabular values and a 152px minimum matching the dashboard loading floor. Long content can still grow; CLS is unmeasured.
+- Buttons: `default` (lime-400 surface, graphite-900 label, lime-500 hover), `graphite` (dark secondary action), `secondary`, `outline`, `ghost` and `destructive`; xs/sm/md/lg and icon sizes; loading, disabled, keyboard focus (`ring-lime-600`) and reduced-motion states.
+- Inputs, textarea and select use architectural control geometry, white surfaces, graphite-400 boundaries and semantic validation. Checkbox and radio use a lime-400 plate with a graphite glyph; switch uses a lime-600 checked track so the 20×40px control keeps 3:1 against the page. Segmented controls animate a lime-400 thumb under a graphite-900 label.
+- Cards, badges, status pills, tabs, tables, dialogs, sheets, tooltips, dropdowns, skeletons, empty states, breadcrumbs, pagination, steppers and prices consume the same tokens. Skeletons use the neutral `lumex-shimmer` gradient (surface-muted ↔ border-subtle) — no lime skeleton. Shared primitives own their defaults; avoid copying their implementation into pages.
+- Status pills use semantic tones: `lime` (new/selected work), `success`, `warning`, `danger`, `info`, `neutral`; the dot is one step deeper than the tint so it stays visible on white.
+- The administration shell has a **graphite sidebar** (`surface-dark`, graphite-800 rules, graphite-300 labels) with a lime-400 left rule plus graphite-800 pill for the active row, a white top bar with graphite borders and a `bg-page` content canvas. Metrics are flat, use unboxed Lucide icons, tabular values and a 152px minimum matching the dashboard loading floor. Long content can still grow; CLS is unmeasured. Lime appears only on primary actions, active navigation, badges and genuine positive telemetry; status colours stay semantic.
 - DataTable retains compact/comfortable density, mobile cards, sorting, selection, virtualization and sticky-column edge shadows. Operational tables do not receive decorative photography.
-- Customer pages use clearer headings, warm transaction summaries, flatter item rows and solid sticky action bars. Existing financial logic, validation and demo-payment messaging remain.
-- `/dev/styleguide` is the internal brand and component showcase. Identity: the vector `BrandTile`, the generated app icon, wordmark variants on light and dark surfaces, a clear-space specimen and brand voice copy. Foundations: brand and champagne ramps, surfaces and ink samples, semantic status pairs, the full type ramp (with a real `Money` row), radius and depth specimens, and the motion durations with the easing curve — palette hexes resolve from CSS variables at runtime, so the page cannot drift from `src/index.css`. Components: all button and badge visual variants, form validation/disabled examples, default/line tabs, DataTable, all four sheet directions, dialog, tooltip, dropdown, toast and commerce examples. It is a manual inspection surface, not a claim that every state has been runtime tested.
+- Customer pages use clearer headings, white transaction summaries, flatter item rows and solid sticky action bars. Existing financial logic, validation and demo-payment messaging remain.
+- `/dev/styleguide` is the internal brand and component showcase. Identity: the vector `BrandTile`, the generated app icon, wordmark variants on light and dark surfaces, a clear-space specimen and brand voice copy. Foundations: the lime and graphite ramps, surfaces and ink samples, semantic status pairs, the full type ramp (with a real `Money` row), radius and depth specimens, and the motion durations with the easing curve — palette hexes resolve from CSS variables at runtime, so the page cannot drift from `src/index.css`. Components: all button and badge visual variants, form validation/disabled examples, default/line tabs, DataTable, all four sheet directions, dialog, tooltip, dropdown, toast and commerce examples. It is a manual inspection surface, not a claim that every state has been runtime tested.
 
 ## 6. Storefront and campaigns
 ### Header and footer
-The solid desktop header is 80px, compacting to 68px; mobile retains 60/56px and landscape suppression. Branding, flexible search, catalog, notifications, language, account and cart remain. The footer uses graphite, inverse supporting copy and a thin champagne rule without a rounded outer top. CMS contact/legal/navigation data and current-year substitution are preserved.
+The solid desktop header is 80px, compacting to 68px; mobile retains 60/56px and landscape suppression. Branding, flexible search, catalog, notifications, language, account and cart remain. The cart action is a lime-400 pill with a graphite label and a graphite count badge; its hover deepens to lime-500. Search chips and mega-menu selections use a lime-50 wash with lime-700 copy; the active nav item is graphite. The footer uses graphite, inverse supporting copy, a lime-400 heading accent and a thin lime rule without a rounded outer top. CMS contact/legal/navigation data and current-year substitution are preserved.
 
 ### Homepage and hero
 - Desktop composition: 9/12 campaign and 3/12 offer, with a 24px gap (20px below lg). No eligible offer means a full-width campaign.
 - Full-bleed photography, 24px geometry, shared 700ms transitions and horizontal progress indicators.
 - Adaptive content has a 380px mobile / 460px desktop minimum. Grid-stacked slide content reserves the tallest copy, avoiding per-slide height jumps. Long translations, CMS copy or offer content can exceed the 420–480px desktop target; actual panel heights remain unmeasured.
 - CMS artwork, mobile images, localized text, image-only mode, alignment, focal position, intensity, URLs, ordering, enable flags and schedules remain authoritative.
-- A directional neutral/white scrim follows text alignment and uses configured intensity without an added opacity boost. Image-only slides have no copy scrim. Administrators must inspect legibility against actual artwork.
+- A directional neutral/white scrim follows text alignment and uses configured intensity without an added opacity boost. Image-only slides have no copy scrim. Administrators must inspect legibility against actual artwork. Slide CTAs are lime-400 pills with graphite-900 labels.
 - Only the active/visited slides mount images. The first slide is priority-loaded; responsive bundled variants and reserved dimensions remain. Default autoplay is 6000ms, with pause on hover/focus/hidden document/manual pause and disabled autoplay under reduced motion. Keyboard and swipe controls remain.
 - The editor reuses the adaptive carousel without old fixed-height overrides. Its narrow preview selects mobile artwork; it is not a substitute for a real device viewport test.
 - Homepage categories combine featured and compact photography, regular 4:3 and featured 2:1 desktop regions. CMS ordering/visibility and product-rail selection remain; empty successful product rails are omitted. Benefits, brands and supporting sections use flatter compositions.
 
 ### Daily Offer
-Warm champagne-50 merchandising surface, thin champagne border, large contain-fit photo, localized heading, real discount, price, optional genuine countdown and emerald purchase action. No CMS price is invented: `resolveProductPricing` remains the source.
+Soft lime merchandising surface (lime-50 plate, lime-200 border, graphite-900 copy, lime-600 hairline eyebrow rule), large contain-fit photo, localized heading, real discount, price, optional genuine countdown and a lime purchase action. No CMS price is invented: `resolveProductPricing` remains the source. The feature does not depend on lime being a background: the photography and typography still carry the block.
 
 `DailyOfferContent.fallbackProductId` is an optional compatible extension. Shared selection is:
 - Manual: active selected product → active administrator fallback → automatic live-discount product.
@@ -177,15 +202,15 @@ Warm champagne-50 merchandising surface, thin champagne border, large contain-fi
 - Replacement products do not inherit the primary product's dedicated artwork.
 - A scheduled explicit product selects manual mode, but cannot override hidden mode. Existing deterministic schedule conflict resolution remains.
 
-Editor controls retain search/manual selection, artwork, dates/countdown, scheduled entries, order/duplicate/remove, publishing/history through the existing editor shell, and desktop/mobile width previews. Schedule/publication and cross-tab flows were not executed during v6.
+Editor controls retain search/manual selection, artwork, dates/countdown, scheduled entries, order/duplicate/remove, publishing/history through the existing editor shell, and desktop/mobile width previews. Schedule/publication and cross-tab flows were not executed during v13.
 
 ### Product cards, listings and details
-Product cards use white 16px surfaces, warm square contain-fit photography, 2px hover lift, up to 1.04 image zoom and crossfade only for a real alternate photo. Neutral photo actions become deep emerald when selected. Genuine discounts use restrained champagne labels. Two-line titles and aligned price/purchase areas replace nested merchandising boxes.
+Product cards use white 16px surfaces, neutral square contain-fit photography, 2px hover lift, up to 1.04 image zoom and crossfade only for a real alternate photo. Photo actions are neutral until selected, then lime-400 with a graphite glyph. Genuine discounts keep a lime-100 plate with lime-800 numerals; a price flash uses a lime-50 wash with a lime-600 ring. Two-line titles and aligned price/purchase areas replace nested merchandising boxes.
 
-Catalog URL-backed filters, sorting, counts, mobile sheet and pagination remain. The PDP uses a large warm gallery, thumbnails/fullscreen/zoom and an open editorial purchase column. Cart, checkout, saved items, account, support, payment, order documents and tracking consume the v6 foundation without a change to transaction calculations.
+Catalog URL-backed filters, sorting, counts, mobile sheet and pagination remain. Selected filter chips use lime-50 with lime-700 copy and a lime-700 border; the applied-filter count is a lime-400 pill. The PDP uses a large neutral gallery, thumbnails/fullscreen/zoom and an open editorial purchase column. Cart, checkout, saved items, account, support, payment, order documents and tracking consume the v13 foundation without a change to transaction calculations.
 
 ## 7. Photography and management
-All rendering continues through `LumexImage` / `studioImages.ts`. Seed `picsum.photos` markers resolve to an explicit missing-image state; they are not replaced with unrelated category photos. Stored URLs are unchanged. Product cards, galleries and the offer skip placeholder markers when a later real photo exists. Other thumbnail consumers retain the first stored primary image; use the editor's primary selection to make the intended real photograph first.
+All rendering continues through `LumexImage` / `studioImages.ts`. Seed `picsum.photos` markers resolve to an explicit missing-image state; they are not replaced with unrelated category photos. Stored URLs are unchanged. Product cards, galleries and the offer skip placeholder markers when a later real photo exists. Other thumbnail consumers retain the first stored primary image; use the editor's primary selection to make the intended real photograph first. Product photography colours are never tinted or filtered by the palette.
 
 `LumexImage` handles fit, source variants, priority/lazy loading, decoding and missing/error display. It does **not** re-encode uploaded files. Existing media-library MIME, 2MB and reference-delete protections remain. The product editor retains its separate data-URL/upload and URL workflow, up to six photographs, primary selection and drag/arrow ordering; it now adds position-preserving URL replacement with preview. Generic studio photos are no longer offered as SKU photography.
 
@@ -239,25 +264,23 @@ There are six unique bundled category photographs and one hero photograph. Thirt
 | Shared media and localized alt | Admin → Content → Media library: `/admin/content/media` |
 
 ## 8. Motion and preservation
-`src/lib/motion.ts` owns duration values: instant 120ms; micro/button 160ms; hover 240ms; image 360ms; dialog/page/standard 260ms; drawer 300ms; hero 700ms. Easing is `[0.22, 1, 0.36, 1]`. `src/main.tsx` exports the values as CSS custom properties. Reduced-motion CSS and component behavior remain; avoid continuous decorative animation and heavy parallax.
+`src/lib/motion.ts` owns duration values: instant 120ms; micro/button 160ms; hover 240ms; image 360ms; dialog/page/standard 260ms; drawer 300ms; hero 700ms. Easing is `[0.22, 1, 0.36, 1]`. `src/main.tsx` exports the values as CSS custom properties. Reduced-motion CSS and component behavior remain (`prefers-reduced-motion` disables transforms, the travelling route-progress segment, skeleton shimmer and typing-dot bounce); avoid continuous decorative animation and heavy parallax. Palette transitions reuse the existing duration tokens, so colour feedback is never slower than the interaction it confirms.
 
 Preserved boundaries: React/TypeScript, API access through `apiClient.ts`, routes, stores, IndexedDB data, pricing/finance/inventory, auth/RBAC, Zod rules, query keys, audit/invalidation/realtime and CMS localized fallback. System strings stay in `src/lib/i18n.ts` with hy/ru parity. Lucide supplies interface SVG; `RouteScrollManager` owns scrolling. No seed reset, publication, product save, account write, payment or deployment was executed for this transformation.
 
 ## 9. Verification and remaining work
-- TypeScript (`npm run lint`, `tsc --noEmit`) passed after the v6 source edits.
-- Direct dictionary comparison passed: 2,325 keys in each locale, identical sets. TypeScript found no duplicate object-key errors.
-- The focused existing `i18nKeys.test.ts` run failed before collecting tests: Vitest could not find the current suite at `src/test/setup.ts:18` (`afterEach`). Tests/setup/configuration were not weakened or changed. Literal-key coverage from that suite remains unverified.
-- Eleven opaque contrast pairs are calculated above. Photographic overlays and complete accessibility are unverified.
-- Browser capture is blocked by `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`: the native preview was hidden/unattached at 788×421 on `http://127.0.0.1:3001/`. No completed v6 desktop/mobile screenshot inspection is claimed.
-- Deferred: long hy/ru wrapping, hero/offer height and fold, 320–2560px geometry, 788px dock clearance, populated transaction/saved-item states, gallery/media/dialog interactions, print, keyboard/virtual keyboard, reduced motion, CMS scheduling/publication/history and realtime persistence.
-- No production build, comprehensive suite, full guard/audit run, screenshot matrix, deployment, commit or push. Existing tests remain unchanged; guard allowlists changed only for the registered v6 tokens.
-- Performance is unmeasured for this visual tree. QA issue LX-1010 remains OPEN (structural startup gate); LX-1011 remains separately recorded as historically FIXED in WS08, not revalidated here. Accurate photography (LX-1015), host verification (LX-1016) and field CWV (LX-1017) remain separate limitations.
-
-### V10 identity consolidation — checks run
-- `src/components/brand/BrandMark.tsx` added; `Logo`, `Spark` and `SparkSpinner` now draw the same star as the generated assets (three divergent star shapes before).
-- Admin token drift removed: undefined `text-ink-mute` → `text-ink-muted`, off-scale `text-xs` → `text-caption` in four admin files.
+### V13 lime identity — checks run
+- Token foundation rewritten in `src/index.css` (`:root` + `@theme inline`) and `tailwind.config.ts`: lime/graphite ramps, semantic surfaces, ink, borders, status pairs and action slots. `brand-*`, `champagne-*`, `emerald-*`, `obsidian-*`, `surface-sage`, `surface-warm` and `lumex-mint*` removed from both theme registries.
+- Mechanical migration of 150 source files through an ordered mapping (temporary script, deleted afterwards): emerald/`brand-*` fills → lime-400/500, `bg-emerald-900` → graphite-900, soft tints → lime-50/100/200, accent copy → lime-700/800, borders → graphite, status tone `emerald` → `lime`, `surface-sage` → `surface-select`, `surface-warm` → `surface-muted`.
+- Manual curation of primitives and high-visibility surfaces: button variants (default lime with graphite label, `obsidian` → `graphite`), `BrandMark`/`Logo` (lime-400 plate, graphite-900 star), checkbox/radio/switch/tabs/pagination/stepper/badge, `StatusPill` tones, `chartTheme.ts` plus all call sites, header (cart pill, count badge, search chips, mega menu, mobile drawer, Track Order card), footer, hero CTAs, daily offer, product cards, mobile bottom nav, admin sidebar (graphite chrome, lime active rule), admin top bar, segmented controls, chat typing dots, skeletons and progress bars.
+- Contrast defects fixed during the sweep: four admin segmented-control labels and the mobile Track Order icon were white-on-lime; radio and switch state indicators and the tabs underline were below 3:1; thin indicators (route progress, providers progress, account nav rule, gallery ticks, order timeline connector, inventory card rule, offer hairline, chart legend, return/action dots, typing dots, cart progress fills) moved to lime-600 or the semantic status colour; the footer messenger button had a graphite label on a graphite surface; the header cart button lost its label on hover.
 - `npx tsc --noEmit` — passed.
-- `npm run check:guards` — passed, 27 rules across `src/` (26 before; new `off-scale-type`), i18n parity included.
-- `npx vitest run src/__tests__` — 2 files / 11 tests passed (`routeCoverage`, `interactions`).
-- `npm run assets:social` — wrote four editable SVG templates and `docs/brand/social/README.md`; `npm run assets:brand` was not re-run, and its `MARK` values are unchanged.
-- Headless captures of `/dev/styleguide` at 1440×1000 and 390×844 (Playwright, reduced motion) are stored in `docs/ux/ws1/v10-*.png` (local only — `docs/ux/` is git-ignored); the identity and foundations sections render with no horizontal overflow (`document.scrollWidth === innerWidth` at 390). No axe run, measured contrast pass or cross-browser check was performed on these new sections.
+- `npm run check:guards` — passed, 29 hygiene & token rules across `src/`, including the extended `palette-default` rule that rejects retired/stock ramps and the brand-surface token check against the new lime/graphite tokens.
+- `npm run assets:brand` / `npm run assets:social` regenerate the app icon, favicon, OG card and social templates from the new tokens.
+- Not re-run for v13: the full vitest suite beyond the guard/type check, a production build, a rendered axe/contrast audit, and a hy/ru screenshot matrix.
+
+### Outstanding
+- Rendered verification is limited: photographic overlays, CMS scrim strength, long hy/ru wrapping, hero and offer heights, 320–2560px geometry, populated transaction/saved-item states, gallery/media/dialog interactions, print, keyboard/virtual keyboard and reduced motion still require inspection against real content.
+- `ink-muted` on the raw `bg-page` canvas measures 4.43:1 (0.07 under AA for normal-size text); it is used for short metadata, and long secondary copy on the canvas uses `ink-secondary`.
+- Accurate SKU photography (LX-1015), host verification (LX-1016) and field CWV (LX-1017) remain separate limitations; performance is unmeasured for this visual tree.
+- No merge to `main` and no production deployment were performed. Work is committed on the v13 feature branch only.

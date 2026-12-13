@@ -180,7 +180,7 @@ export function UsersPage() {
           const u = row.original;
           return (
             <div className="flex min-w-[200px] items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 font-sans text-caption font-bold text-emerald-800">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-lime-50 font-sans text-caption font-bold text-lime-700">
                 {getInitials(u.name)}
               </div>
               <div className="min-w-0">
@@ -215,7 +215,7 @@ export function UsersPage() {
                 if (role !== u.role) setRoleTarget({ user: u, role });
               }}
               aria-label={`${t('admin.users.changeRole')}: ${u.name}`}
-              className="h-11 sm:h-9 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-caption font-medium text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 disabled:opacity-60"
+              className="h-11 sm:h-9 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-caption font-medium text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 disabled:opacity-60"
             >
               <option value="customer">{t('admin.roleCustomer')}</option>
               <option value="manager">{t('admin.roleManager')}</option>
@@ -356,7 +356,7 @@ export function UsersPage() {
           value={roleParam}
           onChange={(e) => updateParam('role', e.target.value)}
           aria-label={t('admin.users.columns.role')}
-          className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+          className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
         >
           <option value="">
             {t('admin.users.columns.role')}: {t('admin.common.all')}
@@ -371,7 +371,7 @@ export function UsersPage() {
             value={statusParam}
             onChange={(e) => updateParam('status', e.target.value)}
             aria-label={t('admin.users.columns.status')}
-            className="h-11 sm:h-10 min-w-0 flex-1 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+            className="h-11 sm:h-10 min-w-0 flex-1 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
           >
             <option value="all">{t('admin.common.all')}</option>
             <option value="active">{t('admin.common.active')}</option>

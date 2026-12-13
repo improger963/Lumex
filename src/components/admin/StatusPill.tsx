@@ -4,7 +4,7 @@ import type { OrderStatus, PaymentStatus } from '../../services/types';
 import { Badge } from '../ui/badge';
 
 export type StatusPillTone =
-  | 'emerald'
+  | 'lime'
   | 'success'
   | 'warning'
   | 'danger'
@@ -19,7 +19,7 @@ type StatusPillProps = Omit<ComponentProps<typeof Badge>, 'variant' | 'children'
 };
 
 const TONE_CLASSES: Record<StatusPillTone, string> = {
-  emerald: 'border-emerald-100 bg-emerald-50 text-emerald-800',
+  lime: 'border-lime-200 bg-lime-50 text-lime-700',
   success: 'border-status-success/20 bg-status-success-soft text-status-success',
   warning: 'border-status-warning/25 bg-status-warning-soft text-lumex-warning-text',
   danger: 'border-status-danger/25 bg-status-danger-soft text-lumex-error-text',
@@ -28,7 +28,7 @@ const TONE_CLASSES: Record<StatusPillTone, string> = {
 };
 
 const DOT_CLASSES: Record<StatusPillTone, string> = {
-  emerald: 'bg-emerald-600',
+  lime: 'bg-lime-600',
   success: 'bg-status-success',
   warning: 'bg-status-warning',
   danger: 'bg-status-danger',
@@ -37,7 +37,7 @@ const DOT_CLASSES: Record<StatusPillTone, string> = {
 };
 
 export const ORDER_STATUS_TONES: Record<OrderStatus, StatusPillTone> = {
-  new: 'emerald',
+  new: 'lime',
   confirmed: 'info',
   packed: 'warning',
   shipped: 'warning',
@@ -59,13 +59,13 @@ export function getPaymentStatusTone(status?: PaymentStatus): StatusPillTone {
 export function getStockStatusTone(stock: number, threshold = 3): StatusPillTone {
   if (stock <= 0) return 'neutral';
   if (stock <= threshold) return 'warning';
-  return 'emerald';
+  return 'lime';
 }
 
 export function getDeliveryModeTone(mode: string | undefined, maxDays: number): StatusPillTone {
   if (mode === 'discontinued') return 'neutral';
   if (mode === 'on_order' || mode === 'out_of_stock') return 'warning';
-  if (maxDays <= 1) return 'emerald';
+  if (maxDays <= 1) return 'lime';
   if (maxDays <= 3) return 'info';
   return 'neutral';
 }
@@ -79,7 +79,7 @@ export function getReviewStatusTone(status?: string): StatusPillTone {
 export function getChatStatusTone(status?: string): StatusPillTone {
   if (status === 'closed' || status === 'resolved') return 'neutral';
   if (status === 'waiting' || status === 'pending' || status === 'waiting_admin') return 'warning';
-  return 'emerald';
+  return 'lime';
 }
 
 export function StatusPill({

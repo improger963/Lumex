@@ -42,7 +42,7 @@ function ProductRow({
     <button
       type="button"
       onClick={onPick}
-      className="flex w-full min-w-0 items-center gap-3 rounded-control border border-border-subtle bg-surface p-2 text-left transition-colors hover:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+      className="flex w-full min-w-0 items-center gap-3 rounded-control border border-border-subtle bg-surface p-2 text-left transition-colors hover:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
     >
       <span className="size-12 shrink-0 overflow-hidden rounded-control bg-surface-muted">
         <LumexImage
@@ -68,7 +68,7 @@ function ProductRow({
           {formatAmd(product.price)}
         </span>
         {showPromo && product.discountPercent ? (
-          <span className="block text-micro font-semibold text-emerald-800 tabular-nums">
+          <span className="block text-micro font-semibold text-lime-700 tabular-nums">
             -{product.discountPercent}%
           </span>
         ) : (
@@ -147,7 +147,7 @@ export function ProductPickerField({
                 <p className="text-small font-semibold text-ink tabular-nums">
                   {formatAmd(selected.price)}
                   {selected.discountPercent ? (
-                    <span className="ml-2 text-micro font-semibold text-emerald-800">
+                    <span className="ml-2 text-micro font-semibold text-lime-700">
                       -{selected.discountPercent}%
                     </span>
                   ) : null}
@@ -230,7 +230,7 @@ export function ProductPickerField({
           {promos.length > 0 && (
             <div className="space-y-2">
               <p className="flex items-center gap-1.5 text-caption font-medium text-ink-muted">
-                <Star className="size-3.5 text-emerald-700" aria-hidden="true" />
+                <Star className="size-3.5 text-lime-700" aria-hidden="true" />
                 {t('admin.cms.productPicker.promotions')}
               </p>
               <ul className={cn('space-y-2')}>

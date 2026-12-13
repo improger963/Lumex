@@ -155,7 +155,7 @@ export function ContentHubPage() {
       actions={
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center text-small font-semibold text-emerald-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="inline-flex min-h-11 items-center text-small font-semibold text-lime-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
         >
           {t('admin.cms.viewStore')}
         </Link>
@@ -221,7 +221,7 @@ export function ContentHubPage() {
                   <Link
                     key={entry.segment}
                     to={`/admin/content/${entry.segment}`}
-                    className="group flex min-h-11 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-muted/40 hover:shadow-2 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none"
+                    className="group flex min-h-11 items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-muted/40 hover:shadow-2 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transform-none"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       {Icon && (

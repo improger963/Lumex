@@ -156,7 +156,7 @@ export function MediaLibraryPage() {
         aria-label={t('admin.cms.media.upload')}
         onChange={(e) => void handleFiles(e.target.files)}
       />
-      <div className="space-y-3 border-l-2 border-champagne-500 pl-4">
+      <div className="space-y-3 border-l-2 border-lime-300 pl-4">
         <p className="text-small text-ink-secondary">{t('admin.cms.media.dimensionGuide')}</p>
         <p className="text-caption text-ink-muted">{t('admin.cms.media.sizeHint')}</p>
       </div>

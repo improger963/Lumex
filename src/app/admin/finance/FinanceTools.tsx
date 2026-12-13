@@ -71,7 +71,7 @@ function SimulatorPanel({ period }: { period: AdminStatsPeriod }) {
                 id="finance-sim-category"
                 value={categoryId}
                 onChange={(event) => setCategoryId(event.target.value)}
-                className="h-11 min-h-11 w-full min-w-40 rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25 md:text-small"
+                className="h-11 min-h-11 w-full min-w-40 rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/25 md:text-small"
               >
                 <option value="">{t('finance.common.none')}</option>
                 {categories.map((category) => (
@@ -88,7 +88,7 @@ function SimulatorPanel({ period }: { period: AdminStatsPeriod }) {
                 id="finance-sim-band"
                 value={band}
                 onChange={(event) => setBand(event.target.value as FinancePriceBandKey)}
-                className="h-11 min-h-11 w-full min-w-40 rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/25 md:text-small"
+                className="h-11 min-h-11 w-full min-w-40 rounded-control border border-border-strong bg-surface px-3 text-base text-ink shadow-1 focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/25 md:text-small"
               >
                 {BANDS.map((key) => (
                   <option key={key} value={key}>
@@ -200,11 +200,11 @@ function FreeShippingPanel({ report }: { report: FinanceReport }) {
               {formatAmd(report.freeShipping.currentThreshold)}
             </p>
           </div>
-          <div className="rounded-control border border-emerald-200 bg-emerald-50 p-3">
-            <p className="text-caption text-emerald-800">
+          <div className="rounded-control border border-lime-200 bg-lime-50 p-3">
+            <p className="text-caption text-lime-700">
               {t('finance.tools.freeShipping.recommended')}
             </p>
-            <p className="mt-1 font-sans text-small font-bold tabular-nums text-emerald-900">
+            <p className="mt-1 font-sans text-small font-bold tabular-nums text-lime-800">
               {formatAmd(report.freeShipping.recommendedThreshold)}
             </p>
           </div>
@@ -218,7 +218,7 @@ function FreeShippingPanel({ report }: { report: FinanceReport }) {
                 <XAxis dataKey="threshold" tickFormatter={(value: number) => formatAmd(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} minTickGap={36} />
                 <YAxis width={56} domain={[0, 'auto']} tickFormatter={(value: number) => formatPercent(value)} tick={{ fill: CHART_COLORS.inkMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
                 <Tooltip labelFormatter={(value) => formatAmd(Number(value))} formatter={(value) => formatPercent(Number(value))} contentStyle={CHART_TOOLTIP_STYLE} />
-                <Line dataKey="requiredUpliftPercent" name={t('finance.tools.freeShipping.requiredUplift')} stroke={CHART_COLORS.emerald700} strokeWidth={2} dot={false} isAnimationActive={!reducedMotion} animationDuration={200} />
+                <Line dataKey="requiredUpliftPercent" name={t('finance.tools.freeShipping.requiredUplift')} stroke={CHART_COLORS.lime600} strokeWidth={2} dot={false} isAnimationActive={!reducedMotion} animationDuration={200} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -241,7 +241,7 @@ function FreeShippingPanel({ report }: { report: FinanceReport }) {
                   key={point.threshold}
                   className={cn(
                     point.threshold === report.freeShipping.recommendedThreshold &&
-                      'bg-emerald-50/70',
+                      'bg-lime-50/70',
                   )}
                 >
                   <td className="px-3 py-2 font-semibold tabular-nums text-ink">
@@ -301,7 +301,7 @@ function BundlesPanel({ report }: { report: FinanceReport }) {
                   <td className="px-3 py-2">
                     <Link
                       to={`/admin/products/${bundle.productId}/edit`}
-                      className="font-semibold text-ink underline-offset-2 hover:text-emerald-800 hover:underline"
+                      className="font-semibold text-ink underline-offset-2 hover:text-lime-700 hover:underline"
                     >
                       {getLocalized(bundle.name, lang)}
                     </Link>
@@ -324,7 +324,7 @@ function BundlesPanel({ report }: { report: FinanceReport }) {
                   <td className="px-3 py-2 text-right tabular-nums text-ink-muted">
                     {formatPercent(bundle.suggestedDiscountPercent)}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums font-semibold text-emerald-800">
+                  <td className="px-3 py-2 text-right tabular-nums font-semibold text-lime-700">
                     {formatAmd(bundle.projectedAovLift)}
                   </td>
                 </tr>
@@ -347,7 +347,7 @@ export function FinanceTools({
   const { t } = useTranslation();
   return (
     <div className="space-y-6">
-      <p className="rounded-control border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900">{t('adminWorkspace.estimates')}</p>
+      <p className="rounded-control border border-lime-200 bg-lime-50 px-4 py-3 text-small text-lime-800">{t('adminWorkspace.estimates')}</p>
       <SimulatorPanel period={period} />
       <FreeShippingPanel report={report} />
       <BundlesPanel report={report} />

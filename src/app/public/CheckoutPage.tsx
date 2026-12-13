@@ -739,7 +739,7 @@ export function CheckoutPage() {
         </div>
 
         {coupon && (
-          <div className="flex items-center justify-between text-emerald-800">
+          <div className="flex items-center justify-between text-lime-700">
             <span>
               {t('checkout.summary.discount')} ({coupon.code})
             </span>
@@ -755,7 +755,7 @@ export function CheckoutPage() {
             className="flex items-center justify-between text-ink-muted"
           >
             <span>{t('checkout.summary.wholesale', { percent: wholesaleTier.group === 'vip' ? (settings?.vipDiscountPercent ?? 0) : (settings?.wholesaleDiscountPercent ?? 0) })}</span>
-            <span className="font-semibold text-emerald-800">
+            <span className="font-semibold text-lime-700">
               - <Money amount={wholesaleSavings} />
             </span>
           </div>
@@ -864,7 +864,7 @@ export function CheckoutPage() {
           <h1 className="font-heading text-h1 font-bold text-ink">
             {t('checkout.title')}
           </h1>
-          <span className="shrink-0 whitespace-nowrap text-caption font-semibold text-emerald-800 tabular-nums sm:hidden">
+          <span className="shrink-0 whitespace-nowrap text-caption font-semibold text-lime-700 tabular-nums sm:hidden">
             {t('checkout.stepCounter', { current: activeStep, total: 3 })}
           </span>
         </div>
@@ -882,7 +882,7 @@ export function CheckoutPage() {
       </div>
 
       {/* Mobile / Tablet Collapsible Order Summary Accordion */}
-      <div className="overflow-hidden rounded-card border border-border-default bg-surface-warm lg:hidden">
+      <div className="overflow-hidden rounded-card border border-border-default bg-surface-muted lg:hidden">
         <button
           type="button"
           onClick={() => setMobileSummaryOpen((prev) => !prev)}
@@ -989,9 +989,9 @@ export function CheckoutPage() {
                     className={cn(
                       'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button) motion-reduce:transition-none',
                       completedSteps.includes(1)
-                        ? 'bg-surface-sage text-brand-800'
+                        ? 'bg-surface-select text-ink'
                         : activeStep === 1
-                          ? 'bg-brand-800 text-white'
+                          ? 'bg-lime-400 text-graphite-900'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -1010,7 +1010,7 @@ export function CheckoutPage() {
                 </div>
                 {activeStep !== 1 &&
                   (completedSteps.includes(1) ? (
-                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-800 underline underline-offset-4">
+                    <span className="shrink-0 font-sans text-small font-semibold text-lime-700 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
@@ -1027,7 +1027,7 @@ export function CheckoutPage() {
                       </span>
                       <Link
                         to="/login?next=/checkout"
-                        className="inline-flex min-h-11 items-center font-semibold text-emerald-800 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
+                        className="inline-flex min-h-11 items-center font-semibold text-lime-700 underline decoration-lime-700 underline-offset-4 hover:text-ink"
                       >
                         {t('checkout.changeAccount')}
                       </Link>
@@ -1105,7 +1105,7 @@ export function CheckoutPage() {
                             setCreateAccount(e.target.checked);
                             if (!e.target.checked) setAccountPasswordError(null);
                           }}
-                          className="accent-emerald-600"
+                          className="accent-lime-700"
                         />
                         <span>{t('checkoutExtra.createAccountCheck')}</span>
                       </label>
@@ -1152,7 +1152,7 @@ export function CheckoutPage() {
                 ref={step2HeaderRef}
                 type="button"
                 onClick={() => setActiveStep(2)}
-                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted/50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
+                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted/50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-inset"
                 aria-expanded={activeStep === 2}
               >
                 <div className="flex min-w-0 items-center gap-3">
@@ -1160,9 +1160,9 @@ export function CheckoutPage() {
                     className={cn(
                       'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button) motion-reduce:transition-none',
                       completedSteps.includes(2)
-                        ? 'bg-surface-sage text-brand-800'
+                        ? 'bg-surface-select text-ink'
                         : activeStep === 2
-                          ? 'bg-brand-800 text-white'
+                          ? 'bg-lime-400 text-graphite-900'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -1190,7 +1190,7 @@ export function CheckoutPage() {
                 </div>
                 {activeStep !== 2 &&
                   (completedSteps.includes(2) ? (
-                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-800 underline underline-offset-4">
+                    <span className="shrink-0 font-sans text-small font-semibold text-lime-700 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
@@ -1212,10 +1212,10 @@ export function CheckoutPage() {
                           <label
                             key={m.id}
                             className={cn(
-                              'flex items-start gap-3 rounded-control border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                              'flex items-start gap-3 rounded-control border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-lime-700',
                               unavailable ? 'cursor-not-allowed border-border-subtle bg-surface-muted text-ink-muted' : 'cursor-pointer active:scale-[0.99] motion-reduce:transform-none',
                               selectedMethod === m.id
-                                ? 'border-brand-800 bg-surface-sage ring-1 ring-brand-800'
+                                ? 'border-lime-400 bg-surface-select ring-1 ring-lime-500'
                                 : 'border-border-subtle bg-surface hover:border-border-strong',
                             )}
                           >
@@ -1226,11 +1226,11 @@ export function CheckoutPage() {
                               aria-invalid={Boolean(errors.shipping?.method)}
                               aria-describedby={errors.shipping?.method ? 'checkout-method-error' : undefined}
                               {...register('shipping.method')}
-                              className="mt-1 size-4 shrink-0 accent-emerald-700"
+                              className="mt-1 size-4 shrink-0 accent-lime-700"
                             />
                             <div className="min-w-0 flex-1 space-y-2">
                               <span className="flex items-start gap-2 text-small font-semibold text-ink">
-                                <MethodIcon className="size-5 shrink-0 text-emerald-700" strokeWidth={1.75} aria-hidden="true" />
+                                <MethodIcon className="size-5 shrink-0 text-lime-700" strokeWidth={1.75} aria-hidden="true" />
                                 {getLocalized(m.label, lang)}
                               </span>
                               <p className="text-caption text-ink-muted">{unavailable ? t('purchase.unavailable') : estimate?.label}</p>
@@ -1283,7 +1283,7 @@ export function CheckoutPage() {
                             });
                           }
                         }}
-                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
+                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600 focus-visible:ring-offset-2 md:text-small"
                       >
                         <option value="">
                           {t('checkout.pickAddressPlaceholder')}
@@ -1318,7 +1318,7 @@ export function CheckoutPage() {
                         aria-invalid={Boolean(errors.shipping?.region)}
                         aria-describedby={errors.shipping?.region ? 'checkout-region-error' : undefined}
                         {...register('shipping.region')}
-                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 md:text-small"
+                        className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink shadow-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600 focus-visible:ring-offset-2 md:text-small"
                       >
                         {regions.map((reg) => (
                           <option key={reg.id} value={reg.id}>
@@ -1459,7 +1459,7 @@ export function CheckoutPage() {
                 ref={step3HeaderRef}
                 type="button"
                 onClick={() => setActiveStep(3)}
-                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted/50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
+                className="flex w-full items-center justify-between gap-4 bg-surface p-5 text-left font-heading text-h4 font-bold text-ink transition-colors duration-(--motion-button) hover:bg-surface-muted/50 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-inset"
                 aria-expanded={activeStep === 3}
               >
                 <div className="flex min-w-0 items-center gap-3">
@@ -1467,9 +1467,9 @@ export function CheckoutPage() {
                     className={cn(
                       'flex size-8 shrink-0 items-center justify-center rounded-small text-caption font-bold tabular-nums transition-colors duration-(--motion-button) motion-reduce:transition-none',
                       completedSteps.includes(3)
-                        ? 'bg-surface-sage text-brand-800'
+                        ? 'bg-surface-select text-ink'
                         : activeStep === 3
-                          ? 'bg-brand-800 text-white'
+                          ? 'bg-lime-400 text-graphite-900'
                           : 'bg-surface-muted text-ink-muted',
                     )}
                   >
@@ -1493,7 +1493,7 @@ export function CheckoutPage() {
                 </div>
                 {activeStep !== 3 &&
                   (completedSteps.includes(3) ? (
-                    <span className="shrink-0 font-sans text-small font-semibold text-emerald-800 underline underline-offset-4">
+                    <span className="shrink-0 font-sans text-small font-semibold text-lime-700 underline underline-offset-4">
                       {t('account.addresses.edit')}
                     </span>
                   ) : (
@@ -1504,7 +1504,7 @@ export function CheckoutPage() {
               <CollapseRegion open={activeStep === 3} keepMounted>
                 <div className="space-y-4 border-t border-border-subtle p-4 sm:p-6">
                   <div className="flex items-start gap-3 rounded-control border border-border-subtle bg-surface-muted p-4 text-small">
-                    <Info className="mt-0.5 size-5 shrink-0 text-emerald-700" aria-hidden="true" />
+                    <Info className="mt-0.5 size-5 shrink-0 text-lime-700" aria-hidden="true" />
                     <div className="space-y-1">
                       <p className="font-semibold text-ink">{t('purchase.demoLabel')}</p>
                       <p className="text-ink-muted">{t('purchase.demoDescription')}</p>
@@ -1519,10 +1519,10 @@ export function CheckoutPage() {
                       <label
                         key={p.id}
                         className={cn(
-                          'flex items-start gap-3 rounded-control border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-emerald-600',
+                          'flex items-start gap-3 rounded-control border p-4 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) motion-reduce:transition-none focus-within:ring-2 focus-within:ring-lime-700',
                           unavailable ? 'cursor-not-allowed bg-surface-muted text-ink-muted' : 'cursor-pointer active:scale-[0.99] motion-reduce:transform-none',
                           watchedValues.payment === p.id
-                            ? 'border-brand-800 bg-surface-sage ring-1 ring-brand-800'
+                            ? 'border-lime-400 bg-surface-select ring-1 ring-lime-500'
                             : 'border-border-subtle bg-surface hover:border-border-strong',
                         )}
                       >
@@ -1533,11 +1533,11 @@ export function CheckoutPage() {
                           aria-invalid={Boolean(errors.payment)}
                           aria-describedby={errors.payment ? 'checkout-payment-error' : undefined}
                           {...register('payment')}
-                          className="mt-1 size-4 shrink-0 accent-emerald-700"
+                          className="mt-1 size-4 shrink-0 accent-lime-700"
                         />
                         <div className="min-w-0 space-y-2">
                           <span className="flex items-start gap-2 text-small font-semibold text-ink">
-                            <PaymentIcon className="size-5 shrink-0 text-emerald-700" strokeWidth={1.75} aria-hidden="true" />
+                            <PaymentIcon className="size-5 shrink-0 text-lime-700" strokeWidth={1.75} aria-hidden="true" />
                             {getLocalized(p.label, lang)}
                           </span>
                           <p className="text-caption text-ink-muted">
@@ -1596,7 +1596,7 @@ export function CheckoutPage() {
         </div>
 
         {/* Right Summary Column (Desktop) */}
-        <div className="hidden min-w-0 space-y-4 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)] lg:block">
+        <div className="hidden min-w-0 space-y-4 rounded-card border border-border-default border-t-2 border-t-lime-400 bg-surface-muted p-4 sm:p-6 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)] lg:block">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-heading text-h4 font-bold text-ink">{t('purchase.summaryTitle')}</h2>
             <span className="text-caption text-ink-muted">{t('cart.itemsCount', { count: validItems.reduce((count, item) => count + item.qty, 0) })}</span>

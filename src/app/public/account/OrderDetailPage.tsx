@@ -256,7 +256,7 @@ export function OrderDetailPage() {
         />
         <Link
           to="/account/orders"
-          className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-emerald-800 underline-offset-4 transition-colors duration-(--motion-button) hover:underline motion-reduce:transition-none"
+          className="inline-flex min-h-11 items-center gap-2 text-small font-semibold text-lime-700 underline-offset-4 transition-colors duration-(--motion-button) hover:underline motion-reduce:transition-none"
         >
           <ArrowLeft className="size-4" aria-hidden="true" strokeWidth={1.75} />
           <span>{t('account.order.backToOrders')}</span>
@@ -289,7 +289,7 @@ export function OrderDetailPage() {
                 data-testid="account-order-promised-delivery"
                 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small font-semibold text-ink"
               >
-                <Truck className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
+                <Truck className="size-4 shrink-0 text-lime-700" aria-hidden="true" />
                 <span>
                   {t(order.promisedAdjustedAt ? 'delivery.order.promisedAdjusted' : 'delivery.order.promisedTitle')}: {promisedLabel}
                 </span>
@@ -401,7 +401,7 @@ export function OrderDetailPage() {
                     {product ? (
                       <Link
                         to={`/product/${product.slug}`}
-                        className="line-clamp-2 break-words text-small font-semibold text-ink decoration-emerald-600 underline-offset-4 transition-colors duration-(--motion-button) hover:text-emerald-800 hover:underline motion-reduce:transition-none"
+                        className="line-clamp-2 break-words text-small font-semibold text-ink decoration-lime-700 underline-offset-4 transition-colors duration-(--motion-button) hover:text-lime-700 hover:underline motion-reduce:transition-none"
                       >
                         {itemName}
                       </Link>
@@ -441,7 +441,7 @@ export function OrderDetailPage() {
             </span>
           </div>
           {order.discount > 0 && (
-            <div className="flex flex-wrap justify-between gap-2 break-words text-emerald-800">
+            <div className="flex flex-wrap justify-between gap-2 break-words text-lime-700">
               <span>
                 {t('checkout.summary.discount')}
                 {order.couponCode ? ` (${order.couponCode})` : ''}
@@ -481,7 +481,7 @@ export function OrderDetailPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
           <h2 className="flex items-center gap-2 font-heading text-h4 text-ink">
-            <Truck className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
+            <Truck className="size-5 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
             {t('account.order.delivery')}
           </h2>
           <div className="space-y-2 break-words text-small text-ink-muted">
@@ -513,7 +513,7 @@ export function OrderDetailPage() {
 
         <div className="space-y-2 rounded-card border border-border-subtle bg-surface p-5 shadow-1">
           <h2 className="flex items-center gap-2 font-heading text-h4 text-ink">
-            <CreditCard className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
+            <CreditCard className="size-5 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
             {t('account.order.payment')}
           </h2>
           <div className="space-y-2 break-words text-small text-ink-muted">
@@ -528,7 +528,7 @@ export function OrderDetailPage() {
                 {getLocalized(paymentStatusCfg.label, lang)}
               </StatusPill>
             </div>
-            {paymentMethodObj?.isOnline && <p className="rounded-control bg-emerald-50 p-3 text-caption text-emerald-900">{t('purchase.demoDescription')}</p>}
+            {paymentMethodObj?.isOnline && <p className="rounded-control bg-lime-50 p-3 text-caption text-lime-800">{t('purchase.demoDescription')}</p>}
             {order.note && <p className="pt-1 text-caption">{order.note}</p>}
           </div>
         </div>

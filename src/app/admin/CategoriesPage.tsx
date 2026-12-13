@@ -313,8 +313,8 @@ export function CategoriesPage() {
                     onDrop={() => void handleDropReorder(roots, null, root.id)}
                     className={cn(
                       'flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors duration-(--motion-button) hover:bg-surface-muted/70',
-                      dragId === root.id && 'border-y border-emerald-600 bg-emerald-50/70 opacity-75',
-                      dragOverId === root.id && dragId !== root.id && 'border-t-2 border-t-emerald-600 bg-emerald-50/40',
+                      dragId === root.id && 'border-y border-lime-700 bg-lime-50/70 opacity-75',
+                      dragOverId === root.id && dragId !== root.id && 'border-t-2 border-t-lime-700 bg-lime-50/40',
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -342,7 +342,7 @@ export function CategoriesPage() {
                       </button>
                       {root.image ? (
                         <LumexImage src={root.image} alt="" fit="contain" sizes="44px" className="size-11 shrink-0 rounded-control bg-surface-muted" />
-                      ) : <FolderTree className="size-5 shrink-0 text-emerald-700" aria-hidden="true" />}
+                      ) : <FolderTree className="size-5 shrink-0 text-lime-700" aria-hidden="true" />}
                       <div className="min-w-0">
                         <p className="font-medium text-ink">
                           {getLocalized(root.name, lang)}
@@ -444,9 +444,9 @@ export function CategoriesPage() {
                               void handleDropReorder(children, root.id, child.id)
                             }
                             className={cn(
-                              'flex min-h-12 flex-wrap items-center justify-between gap-3 border-l-2 border-emerald-200 bg-surface-muted/45 py-3 pr-4 pl-5 transition-colors duration-(--motion-button) hover:bg-surface-muted sm:pl-12',
-                              dragId === child.id && 'border-y border-emerald-600 bg-emerald-50/70 opacity-75',
-                              dragOverId === child.id && dragId !== child.id && 'border-t-2 border-t-emerald-600 bg-emerald-50/40',
+                              'flex min-h-12 flex-wrap items-center justify-between gap-3 border-l-2 border-lime-200 bg-surface-muted/45 py-3 pr-4 pl-5 transition-colors duration-(--motion-button) hover:bg-surface-muted sm:pl-12',
+                              dragId === child.id && 'border-y border-lime-700 bg-lime-50/70 opacity-75',
+                              dragOverId === child.id && dragId !== child.id && 'border-t-2 border-t-lime-700 bg-lime-50/40',
                             )}
                           >
                           <div className="flex min-w-0 items-center gap-3">
@@ -583,7 +583,7 @@ export function CategoriesPage() {
                 disabled={Boolean(
                   editing && (childrenByParent.get(editing.id)?.length ?? 0) > 0,
                 )}
-                className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 disabled:opacity-60"
+                className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 disabled:opacity-60"
               >
                 <option value="">{t('admin.categories.noParent')}</option>
                 {roots
@@ -608,7 +608,7 @@ export function CategoriesPage() {
                 {...register('image')}
               />
               <p className="text-caption text-ink-muted">{t('admin.categories.artworkHint')}</p>
-              <LumexImage src={artworkUrl} alt={nameHy || t('admin.categories.image')} fallbackIcon={FolderTree} fit="cover" width={1200} height={900} className="aspect-[4/3] w-full max-w-sm rounded-category bg-surface-warm" />
+              <LumexImage src={artworkUrl} alt={nameHy || t('admin.categories.image')} fallbackIcon={FolderTree} fit="cover" width={1200} height={900} className="aspect-[4/3] w-full max-w-sm rounded-category bg-surface-muted" />
             </FieldWrapper>
 
             <DialogFooter>

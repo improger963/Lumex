@@ -81,7 +81,7 @@ const RULES = [
   },
   {
     id: 'arbitrary-color',
-    pattern: /\b(?:bg|text|border|ring|fill|stroke|from|to|via|outline|decoration|shadow)-\[(?:#|rgb|hsl|oklch|var\(--(?!(?:shadow|radius|lumex|emerald|ink|bg|surface|border|status|obsidian)))/i,
+    pattern: /\b(?:bg|text|border|ring|fill|stroke|from|to|via|outline|decoration|shadow)-\[(?:#|rgb|hsl|oklch|var\(--(?!(?:shadow|radius|lumex|lime|graphite|ink|bg|surface|border|status)))/i,
     allow: (rel) => COLOR_ALLOWLIST.some((a) => rel.endsWith(a)),
     message: 'Arbitrary color utility — use a semantic LUMEX token.',
   },
@@ -99,9 +99,9 @@ const RULES = [
   },
   {
     id: 'palette-default',
-    pattern: /\b(?:bg|text|border|from|to|via|ring|fill|stroke|divide|outline|decoration|shadow)-(?:gray|slate|zinc|neutral|stone)-\d/,
+    pattern: /\b(?:bg|text|border|from|to|via|ring|fill|stroke|divide|outline|decoration|shadow)-(?:gray|slate|zinc|neutral|stone|emerald|green|teal|brand|champagne|obsidian)-\d/,
     allow: () => false,
-    message: 'Stock Tailwind palette class — use a LUMEX colour token.',
+    message: 'Stock or retired Tailwind palette class — use a LUMEX lime/graphite/semantic token.',
   },
   {
     id: 'inline-style-color',
@@ -345,7 +345,7 @@ function scan() {
             if (/^shadow(?:-[a-z0-9\[\]_-]+)*$/.test(tok)) {
               if (
                 !ALLOWED_SHADOW.has(tok) &&
-                !/^shadow-(?:emerald|status|ink|obsidian|border|lumex)/.test(tok)
+                !/^shadow-(?:lime|status|ink|graphite|border|lumex)/.test(tok)
               ) {
                 violations.push({
                   rule: 'stray-shadow',
@@ -527,9 +527,9 @@ function checkBrandSurfaces(violations) {
 
   const html = fs.readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8');
   const expectations = [
-    { label: 'manifest theme_color', actual: manifest?.theme_color, token: 'brand-900', file: `../${manifestRel}` },
+    { label: 'manifest theme_color', actual: manifest?.theme_color, token: 'graphite-900', file: `../${manifestRel}` },
     { label: 'manifest background_color', actual: manifest?.background_color, token: 'bg-page', file: `../${manifestRel}` },
-    { label: 'document theme-color', actual: html.match(/<meta name="theme-color" content="(#[0-9A-Fa-f]{6})"/i)?.[1], token: 'brand-900', file: '../index.html' },
+    { label: 'document theme-color', actual: html.match(/<meta name="theme-color" content="(#[0-9A-Fa-f]{6})"/i)?.[1], token: 'graphite-900', file: '../index.html' },
     { label: 'pre-hydration background', actual: html.match(/background-color:\s*(#[0-9A-Fa-f]{6})/i)?.[1], token: 'bg-page', file: '../index.html' },
   ];
   for (const { label, actual, token, file } of expectations) {

@@ -23,10 +23,10 @@ export function InventoryPlanning({ incomingOnly }: { incomingOnly: boolean }) {
   const [draft, setDraft] = useState({ lookbackDays: '30', coverDays: '14', safetyUnits: '0' });
   const query = useQuery({ queryKey: queryKeys.admin.inventoryPlanningFor(assumptions), queryFn: () => api.adminGetInventoryPlanning(assumptions) });
   const columns: ColumnDef<Row, unknown>[] = [
-    { id: 'product', header: t('retail.product'), cell: ({ row }) => <Link className="inline-flex min-h-11 items-center text-emerald-700" to={`/admin/products/${row.original.productId}/edit`}>{getLocalized(row.original.name, lang)} · {row.original.sku}</Link> },
+    { id: 'product', header: t('retail.product'), cell: ({ row }) => <Link className="inline-flex min-h-11 items-center text-lime-700" to={`/admin/products/${row.original.productId}/edit`}>{getLocalized(row.original.name, lang)} · {row.original.sku}</Link> },
     { accessorKey: 'available', header: t('admin.products.columns.stock') },
     { accessorKey: 'incoming', header: t('retail.incoming') },
-    ...(incomingOnly ? [{ id: 'purchases', header: t('retail.purchases'), cell: ({ row }) => <div>{row.original.purchases.map((purchase) => <Link key={purchase.id} to={`/admin/purchases/${purchase.id}`} className="flex min-h-11 items-center text-emerald-700">{purchase.supplierName} · {purchase.id}</Link>)}</div> } satisfies ColumnDef<Row, unknown>] : [
+    ...(incomingOnly ? [{ id: 'purchases', header: t('retail.purchases'), cell: ({ row }) => <div>{row.original.purchases.map((purchase) => <Link key={purchase.id} to={`/admin/purchases/${purchase.id}`} className="flex min-h-11 items-center text-lime-700">{purchase.supplierName} · {purchase.id}</Link>)}</div> } satisfies ColumnDef<Row, unknown>] : [
       { accessorKey: 'sold', header: t('retail.sold') },
       { accessorKey: 'leadDays', header: t('retail.leadDays') },
       { accessorKey: 'threshold', header: t('adminExtra.inventoryThresholdLabel') },

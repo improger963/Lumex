@@ -151,7 +151,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
                   className={cn(
                     'min-h-11 rounded-control border px-3 py-2 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
                     currentLabel === preset
-                      ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-800'
+                      ? 'border-lime-300 bg-lime-50 font-semibold text-lime-700'
                       : 'border-border-subtle bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
                   )}
                 >
@@ -215,7 +215,7 @@ const AddressFormDialog = memo(function AddressFormDialog({
                 aria-invalid={Boolean(errors.region)}
                 aria-describedby={errors.region ? 'addr-region-error' : undefined}
                 {...register('region')}
-                className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink outline-none transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-500/30 sm:h-10 sm:text-small"
+                className="flex h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-ink outline-none transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:border-lime-700 focus-visible:ring-2 focus-visible:ring-lime-600/30 sm:h-10 sm:text-small"
               >
                 {regions.map((reg) => (
                   <option key={reg.id} value={reg.id}>
@@ -436,13 +436,13 @@ export function AddressesPage() {
                   }}
                   className={cn(
                     'flex min-w-0 flex-col justify-between gap-4 rounded-card border bg-surface p-4 shadow-1 transition-colors duration-(--motion-standard) motion-reduce:transition-none sm:p-5',
-                    addr.isDefault ? 'border-emerald-300' : 'border-border-subtle hover:border-border-strong',
+                    addr.isDefault ? 'border-lime-300' : 'border-border-subtle hover:border-border-strong',
                   )}
                 >
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-50"><MapPin className="size-5 text-emerald-800" aria-hidden="true" strokeWidth={1.75} /></span>
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-control bg-lime-50"><MapPin className="size-5 text-lime-700" aria-hidden="true" strokeWidth={1.75} /></span>
                         <span className="break-words font-heading text-h4 text-ink">
                           {addr.label}
                         </span>

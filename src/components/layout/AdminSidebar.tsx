@@ -377,10 +377,10 @@ export function AdminSidebar({
     const isCompact = !isMobile && collapsed;
 
     return (
-      <div className="flex h-full min-h-0 flex-col bg-surface text-ink">
+      <div className="flex h-full min-h-0 flex-col bg-surface-dark text-ink-inverse">
         <div
           className={cn(
-            'flex h-16 shrink-0 items-center border-b border-border-subtle px-4',
+            'flex h-16 shrink-0 items-center border-b border-graphite-800 px-4',
             isCompact ? 'justify-center' : 'justify-between gap-2',
           )}
         >
@@ -390,9 +390,9 @@ export function AdminSidebar({
               onClick={() => {
                 if (isMobile) onMobileOpenChange(false);
               }}
-              className="flex min-w-0 shrink-0 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex min-w-0 shrink-0 items-center gap-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
             >
-              <Logo size="sm" variant="dark" />
+              <Logo size="sm" variant="light" />
             </Link>
           )}
           <div className="flex shrink-0 items-center gap-2">
@@ -405,7 +405,7 @@ export function AdminSidebar({
                 aria-label={t(isCompact ? 'adminWorkspace.expandNav' : 'adminWorkspace.collapseNav')}
                 title={t(isCompact ? 'adminWorkspace.expandNav' : 'adminWorkspace.collapseNav')}
                 aria-expanded={!isCompact}
-                className="text-ink-muted hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:size-11"
+                className="text-ink-inverse-secondary hover:bg-surface-dark-elevated hover:text-ink-inverse [@media(pointer:coarse)]:size-11"
               >
                 {isCompact ? (
                   <PanelLeftOpen className="size-4" />
@@ -415,7 +415,7 @@ export function AdminSidebar({
               </Button>
             )}
             {isMobile && (
-              <Button variant="ghost" size="icon" onClick={() => onMobileOpenChange(false)} aria-label={t('common.close')}>
+              <Button variant="ghost" size="icon" onClick={() => onMobileOpenChange(false)} aria-label={t('common.close')} className="text-ink-inverse-secondary hover:bg-surface-dark-elevated hover:text-ink-inverse">
                 <X className="size-5" aria-hidden="true" />
               </Button>
             )}
@@ -446,7 +446,7 @@ export function AdminSidebar({
               <div
                 key={group.id}
                 className={cn(
-                  groupIdx > 0 && 'mt-3 border-t border-border-subtle pt-3'
+                  groupIdx > 0 && 'mt-3 border-t border-graphite-800 pt-3'
                 )}
               >
                 {showGroupLabel && (
@@ -455,7 +455,7 @@ export function AdminSidebar({
                       aria-expanded={groupOpen}
                       aria-controls={groupId}
                       onClick={() => setClosedGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
-                      className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-semibold text-ink-secondary transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
+                      className="mb-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-semibold text-ink-inverse-secondary transition-colors duration-(--motion-button) hover:bg-surface-dark-elevated motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
                     >
                       <span>{t(group.labelKey)}</span>
                       <ChevronDown className={cn('size-4 shrink-0 transition-transform duration-(--motion-button) motion-reduce:transition-none', !groupOpen && '-rotate-90')} aria-hidden="true" />
@@ -482,12 +482,12 @@ export function AdminSidebar({
                             if (isMobile) onMobileOpenChange(false);
                           }}
                           className={cn(
-                            'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-[colors,transform] duration-(--motion-button) active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            'relative flex min-h-11 items-center rounded-control py-2 text-small font-medium transition-[colors,transform] duration-(--motion-button) active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
                             isMobile && 'min-h-11 py-3',
                             isCompact ? 'justify-center px-2' : 'gap-3 px-3',
                             active
-                              ? 'text-emerald-800 font-semibold'
-                              : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                              ? 'text-lime-400 font-semibold'
+                              : 'text-ink-inverse-secondary hover:bg-surface-dark-elevated hover:text-ink-inverse',
                           )}
                         >
                           {active && !isMobile && (
@@ -498,20 +498,20 @@ export function AdminSidebar({
                                   ? { duration: 0 }
                                   : { duration: MOTION_DURATION.micro, ease: LUMEX_EASE }
                               }
-                              className="absolute inset-0 rounded-control border-l-2 border-brand-800 bg-surface-sage"
+                              className="absolute inset-0 rounded-control border-l-2 border-lime-400 bg-surface-dark-elevated"
                               aria-hidden="true"
                             />
                           )}
                           {active && isMobile && (
                             <span
-                              className="absolute inset-0 rounded-control border-l-2 border-brand-800 bg-surface-sage"
+                              className="absolute inset-0 rounded-control border-l-2 border-lime-400 bg-surface-dark-elevated"
                               aria-hidden="true"
                             />
                           )}
                           <Icon
                             className={cn(
                               'relative z-10 size-5 shrink-0',
-                              active ? 'text-emerald-700' : 'text-ink-muted',
+                              active ? 'text-lime-400' : 'text-graphite-400',
                             )}
                             aria-hidden="true"
                           />
@@ -525,7 +525,7 @@ export function AdminSidebar({
                                 initial={prefersReduced ? false : { scale: 0.85, opacity: 0.6 }}
                                 animate={{ scale: 1, opacity: 1 }}
                                 transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.micro, ease: LUMEX_EASE }}
-                                className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-700 px-2 py-1 text-micro font-bold leading-none text-white tabular-nums"
+                                className="relative z-10 ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-lime-400 px-2 py-1 text-micro font-bold leading-none text-graphite-900 tabular-nums"
                               >
                                 {getBadgeCount(item.badgeKey)}
                               </motion.span>
@@ -533,7 +533,7 @@ export function AdminSidebar({
                           )}
                           {isCompact && getBadgeCount(item.badgeKey) > 0 && (
                             <span
-                              className="absolute top-2 right-2 size-2 rounded-full bg-emerald-600 ring-2 ring-surface"
+                              className="absolute top-2 right-2 size-2 rounded-full bg-lime-400 ring-2 ring-surface-dark"
                               aria-hidden="true"
                             />
                           )}
@@ -550,7 +550,7 @@ export function AdminSidebar({
                                   [item.to]: !(current[item.to] ?? childActive),
                                 }))
                               }
-                              className="mt-0.5 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
+                              className="mt-0.5 flex min-h-9 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-caption font-medium text-graphite-400 transition-colors duration-(--motion-button) hover:bg-surface-dark-elevated hover:text-ink-inverse motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
                             >
                               <span>{t('admin.sidebar.byStatus')}</span>
                               <ChevronDown
@@ -565,7 +565,7 @@ export function AdminSidebar({
                               id={viewsId}
                               open={viewsOpen}
                               keepMounted
-                              className="mt-1 mb-1 ml-5 space-y-0.5 border-l border-border-subtle pl-2"
+                              className="mt-1 mb-1 ml-5 space-y-0.5 border-l border-graphite-800 pl-2"
                             >
                               {children.map((child) => {
                                 const childIsActive = isItemActive(child.to, true);
@@ -579,10 +579,10 @@ export function AdminSidebar({
                                       if (isMobile) onMobileOpenChange(false);
                                     }}
                                     className={cn(
-                                      'flex min-h-9 items-center rounded-small px-2 py-1 text-caption transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                                      'flex min-h-9 items-center rounded-small px-2 py-1 text-caption transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 [@media(pointer:coarse)]:min-h-11',
                                       childIsActive
-                                        ? 'bg-surface-sage font-semibold text-emerald-800'
-                                        : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                                        ? 'bg-surface-dark-elevated font-semibold text-lime-400'
+                                        : 'text-graphite-400 hover:bg-surface-dark-elevated hover:text-ink-inverse',
                                     )}
                                   >
                                     {t(child.labelKey)}
@@ -603,7 +603,7 @@ export function AdminSidebar({
 
         <div
           className={cn(
-            'space-y-2 border-t border-border-subtle p-3',
+            'space-y-2 border-t border-graphite-800 p-3',
             isMobile && 'safe-bottom-bar',
           )}
         >
@@ -615,26 +615,26 @@ export function AdminSidebar({
               if (isMobile) onMobileOpenChange(false);
             }}
             className={cn(
-              'flex min-h-11 items-center rounded-control py-2 text-small font-medium text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none',
+              'flex min-h-11 items-center rounded-control py-2 text-small font-medium text-ink-inverse-secondary transition-colors duration-(--motion-button) hover:bg-surface-dark-elevated hover:text-ink-inverse motion-reduce:transition-none',
               isMobile && 'min-h-11',
               isCompact ? 'justify-center px-2' : 'gap-3 px-3',
             )}
           >
-            <Store className="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+            <Store className="size-5 shrink-0 text-graphite-400" aria-hidden="true" />
             {!isCompact && <span>{t('admin.backToStore')}</span>}
           </Link>
 
           {user && !isCompact && (
-            <div className="flex items-center justify-between gap-2 border-t border-border-subtle px-3 pt-3">
+            <div className="flex items-center justify-between gap-2 border-t border-graphite-800 px-3 pt-3">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-small bg-brand-800 font-heading text-caption font-bold text-white">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-small bg-lime-400 font-heading text-caption font-bold text-graphite-900">
                   {getInitials(user.name)}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-caption font-semibold text-ink">
+                  <p className="truncate text-caption font-semibold text-ink-inverse">
                     {user.name}
                   </p>
-                  <p className="truncate text-micro text-ink-muted">{roleLabel}</p>
+                  <p className="truncate text-micro text-graphite-400">{roleLabel}</p>
                 </div>
               </div>
               <Button
@@ -645,7 +645,7 @@ export function AdminSidebar({
                 disabled={logoutMutation.isPending}
                 aria-label={t('auth.logout')}
                 title={t('auth.logout')}
-                className="shrink-0 text-ink-muted hover:bg-surface hover:text-ink [@media(pointer:coarse)]:size-11"
+                className="shrink-0 text-graphite-400 hover:bg-surface-dark-elevated hover:text-ink-inverse [@media(pointer:coarse)]:size-11"
               >
                 <LogOut className="size-4" />
               </Button>
@@ -662,7 +662,7 @@ export function AdminSidebar({
                 disabled={logoutMutation.isPending}
                 aria-label={t('auth.logout')}
                 title={t('auth.logout')}
-                className="text-ink-muted hover:bg-surface-muted hover:text-ink [@media(pointer:coarse)]:size-11"
+                className="text-graphite-400 hover:bg-surface-dark-elevated hover:text-ink-inverse [@media(pointer:coarse)]:size-11"
               >
                 <LogOut className="size-4" />
               </Button>
@@ -678,7 +678,7 @@ export function AdminSidebar({
       <aside
         data-admin-chrome
         className={cn(
-          'hidden shrink-0 flex-col border-r border-border-subtle bg-surface transition-[width] duration-(--motion-hover) motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-dvh',
+          'hidden shrink-0 flex-col border-r border-graphite-800 bg-surface-dark transition-[width] duration-(--motion-hover) motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-dvh',
           collapsed ? 'w-[72px]' : 'w-64',
         )}
       >
@@ -688,7 +688,7 @@ export function AdminSidebar({
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
         <SheetContent
           side="left"
-          className="lumex-admin-surface w-[min(90vw,320px)] gap-0 border-r border-border-subtle bg-surface p-0 sm:max-w-[320px]"
+          className="lumex-admin-surface w-[min(90vw,320px)] gap-0 border-r border-graphite-800 bg-surface-dark p-0 sm:max-w-[320px]"
           showCloseButton={false}
         >
           <SheetTitle className="sr-only">{t('admin.panelTitle')}</SheetTitle>

@@ -103,13 +103,13 @@ const CartRow = memo(function CartRow({
   return (
     <div className="space-y-3 border-b border-border-subtle pb-4 last:border-0">
       <div className="flex items-start gap-3">
-        <div className="size-20 shrink-0 overflow-hidden rounded-control bg-surface-warm p-1">
+        <div className="size-20 shrink-0 overflow-hidden rounded-control bg-surface-muted p-1">
           <LumexImage
             src={product.images[0] || ''}
             alt={name}
             fit="contain"
             sizes="80px"
-            className="size-full bg-surface-warm"
+            className="size-full bg-surface-muted"
           />
         </div>
 
@@ -118,7 +118,7 @@ const CartRow = memo(function CartRow({
             to={`/product/${product.slug}`}
             onClick={() => setCartOpen(false)}
             title={name}
-            className="line-clamp-2 font-heading text-product text-ink underline-offset-4 hover:underline hover:decoration-brand-800"
+            className="line-clamp-2 font-heading text-product text-ink underline-offset-4 hover:underline hover:decoration-lime-500"
           >
             {name}
           </Link>
@@ -400,7 +400,7 @@ export function CartDrawer() {
       <SheetContent side="right" showCloseButton={false} className="flex flex-col gap-0 overflow-hidden p-0 duration-(--motion-drawer) motion-reduce:transition-none data-[side=right]:w-full data-[side=right]:rounded-none data-[side=right]:sm:max-w-[440px] data-[side=right]:sm:rounded-l-hero [&_button]:min-h-11">
         <SheetHeader className="flex shrink-0 flex-row items-center justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-5">
           <SheetTitle className="flex items-center gap-2 font-heading text-h4 text-ink">
-            <ShoppingCart className="size-5 shrink-0 text-emerald-800" aria-hidden="true" />
+            <ShoppingCart className="size-5 shrink-0 text-lime-700" aria-hidden="true" />
             <span>{t('cart.title')}</span>
             <motion.span
               key={items.reduce((count, item) => count + item.qty, 0)}
@@ -408,7 +408,7 @@ export function CartDrawer() {
               animate={{ scale: 1 }}
               transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.instant, ease: LUMEX_EASE }}
               aria-live="polite"
-              className="rounded-small bg-brand-800 px-2 py-1 text-micro font-bold text-white tabular-nums"
+              className="rounded-small bg-lime-400 px-2 py-1 text-micro font-bold text-graphite-900 tabular-nums"
             >
               {items.reduce((count, item) => count + item.qty, 0)}
             </motion.span>
@@ -427,9 +427,9 @@ export function CartDrawer() {
         </SheetHeader>
 
         {items.length > 0 && freeShipping.threshold > 0 && (
-          <div className="shrink-0 space-y-2 border-b border-border-subtle bg-surface-warm px-4 py-3 sm:px-5">
+          <div className="shrink-0 space-y-2 border-b border-border-subtle bg-surface-muted px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2 text-caption font-medium text-ink">
-              <Truck className="size-4 shrink-0 text-emerald-800" aria-hidden="true" />
+              <Truck className="size-4 shrink-0 text-lime-700" aria-hidden="true" />
               <span>
                 {freeShipping.qualified
                   ? t('cartExtra.freeShippingUnlocked')
@@ -440,7 +440,7 @@ export function CartDrawer() {
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-border-subtle">
               <div
-                className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none"
+                className="h-full w-full origin-left rounded-full bg-lime-600 transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none"
                 style={{
                   transform: `scaleX(${Math.max(0, Math.min(100, freeShipping.percent)) / 100})`,
                 }}
@@ -537,7 +537,7 @@ export function CartDrawer() {
                 </span>
               </div>
               {anyWholesaleLine && (
-                <p className="text-caption text-emerald-800">
+                <p className="text-caption text-lime-700">
                   {t('cart.wholesaleNote')}
                 </p>
               )}
@@ -552,7 +552,7 @@ export function CartDrawer() {
                 </p>
               )}
               {coupon && discount > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-small text-emerald-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-small text-lime-700">
                     <span>
                       {t('checkout.summary.discount')} ({coupon.code})
                     </span>

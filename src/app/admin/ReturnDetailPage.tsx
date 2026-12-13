@@ -57,7 +57,7 @@ function ReturnSummary({ record, lang }: { record: ReturnRecord; lang: Locale })
       <h2 className="text-body font-semibold text-ink mb-3">{t('retail.returnSummary')}</h2>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-small">
         <dt className="text-ink-muted">{t('retail.orderId')}</dt>
-        <dd><Link to={`/admin/orders/${record.orderId}`} className="text-emerald-700 underline">{record.orderId}</Link></dd>
+        <dd><Link to={`/admin/orders/${record.orderId}`} className="text-lime-700 underline">{record.orderId}</Link></dd>
         <dt className="text-ink-muted">{t('retail.returnStatus')}</dt>
         <dd>{t(`retail.returnStatusMap.${record.status}`)}</dd>
         <dt className="text-ink-muted">{t('retail.refundStatus')}</dt>
@@ -67,7 +67,7 @@ function ReturnSummary({ record, lang }: { record: ReturnRecord; lang: Locale })
         )}
         {record.replacementOrderId && (
           <><dt className="text-ink-muted">{t('retail.replacementOrder')}</dt>
-          <dd><Link to={`/admin/orders/${record.replacementOrderId}`} className="text-emerald-700 underline">{record.replacementOrderId}</Link></dd></>
+          <dd><Link to={`/admin/orders/${record.replacementOrderId}`} className="text-lime-700 underline">{record.replacementOrderId}</Link></dd></>
         )}
         <dt className="text-ink-muted">{t('retail.returnReason')}</dt><dd>{record.reason}</dd>
         <dt className="text-ink-muted">{t('retail.date')}</dt><dd>{formatDateTime(record.createdAt, lang)}</dd>
@@ -127,7 +127,7 @@ function ReturnHistory({ record, lang }: { record: ReturnRecord; lang: Locale })
       <ul className="space-y-2 text-small">
         {record.history.map((h, i) => (
           <li key={i} className="flex items-start gap-2">
-            <span className="mt-0.5 size-2 shrink-0 rounded-full bg-emerald-500" />
+            <span className="mt-0.5 size-2 shrink-0 rounded-full bg-lime-600" />
             <div>
               <span className="font-medium">{t(`retail.returnActionMap.${h.action}`)}</span>
               {' · '}{formatDateTime(h.createdAt, lang)}

@@ -78,36 +78,40 @@ import {
 } from '../../components/ui/tooltip';
 import { usePageSeo } from '../../lib/seo';
 
-const BRAND_RAMP = [
-  ['brand-50', 'bg-brand-50'],
-  ['brand-100', 'bg-brand-100'],
-  ['brand-200', 'bg-brand-200'],
-  ['brand-300', 'bg-brand-300'],
-  ['brand-400', 'bg-brand-400'],
-  ['brand-500', 'bg-brand-500'],
-  ['brand-600', 'bg-brand-600'],
-  ['brand-700', 'bg-brand-700'],
-  ['brand-800', 'bg-brand-800'],
-  ['brand-900', 'bg-brand-900'],
-  ['brand-950', 'bg-brand-950'],
+const LIME_RAMP = [
+  ['lime-50', 'bg-lime-50'],
+  ['lime-100', 'bg-lime-100'],
+  ['lime-200', 'bg-lime-200'],
+  ['lime-300', 'bg-lime-300'],
+  ['lime-400', 'bg-lime-400'],
+  ['lime-500', 'bg-lime-500'],
+  ['lime-600', 'bg-lime-600'],
+  ['lime-700', 'bg-lime-700'],
+  ['lime-800', 'bg-lime-800'],
+  ['lime-900', 'bg-lime-900'],
+  ['lime-950', 'bg-lime-950'],
 ] as const;
 
-const CHAMPAGNE_RAMP = [
-  ['champagne-50', 'bg-champagne-50'],
-  ['champagne-100', 'bg-champagne-100'],
-  ['champagne-300', 'bg-champagne-300'],
-  ['champagne-400', 'bg-champagne-400'],
-  ['champagne-500', 'bg-champagne-500'],
-  ['champagne-600', 'bg-champagne-600'],
-  ['champagne-700', 'bg-champagne-700'],
+const GRAPHITE_RAMP = [
+  ['graphite-50', 'bg-graphite-50'],
+  ['graphite-100', 'bg-graphite-100'],
+  ['graphite-200', 'bg-graphite-200'],
+  ['graphite-300', 'bg-graphite-300'],
+  ['graphite-400', 'bg-graphite-400'],
+  ['graphite-500', 'bg-graphite-500'],
+  ['graphite-600', 'bg-graphite-600'],
+  ['graphite-700', 'bg-graphite-700'],
+  ['graphite-800', 'bg-graphite-800'],
+  ['graphite-900', 'bg-graphite-900'],
+  ['graphite-950', 'bg-graphite-950'],
 ] as const;
 
 const SURFACE_TOKENS = [
   ['bg-page', 'bg-page'],
   ['surface', 'bg-surface'],
   ['surface-soft', 'bg-surface-soft'],
-  ['surface-sage', 'bg-surface-sage'],
-  ['surface-warm', 'bg-surface-warm'],
+  ['surface-select', 'bg-surface-select'],
+  ['surface-muted', 'bg-surface-muted'],
   ['surface-dark', 'bg-surface-dark'],
 ] as const;
 
@@ -172,8 +176,8 @@ export function StyleguidePage() {
   const [page, setPage] = useState(2);
 
   const typeRows: Array<{ utility: string; className: string; text?: string; price?: boolean }> = [
-    { utility: 'text-display', className: 'font-heading text-display font-extrabold text-brand-900', text: t('styleguide.sampleHeading') },
-    { utility: 'text-hero', className: 'font-heading text-hero font-extrabold text-brand-900', text: t('styleguide.sampleHeading') },
+    { utility: 'text-display', className: 'font-heading text-display font-extrabold text-ink', text: t('styleguide.sampleHeading') },
+    { utility: 'text-hero', className: 'font-heading text-hero font-extrabold text-ink', text: t('styleguide.sampleHeading') },
     { utility: 'text-h1', className: 'font-heading text-h1 font-bold text-ink', text: t('styleguide.sampleHeading') },
     { utility: 'text-h2', className: 'font-heading text-h2 font-bold text-ink', text: t('styleguide.sampleHeading') },
     { utility: 'text-section', className: 'font-heading text-section font-bold text-ink', text: t('styleguide.sampleHeading') },
@@ -186,7 +190,7 @@ export function StyleguidePage() {
     { utility: 'text-small', className: 'text-small text-ink-secondary', text: t('styleguide.sampleBody') },
     { utility: 'text-caption', className: 'text-caption text-ink-muted', text: t('styleguide.sampleBody') },
     { utility: 'text-micro', className: 'text-micro text-ink-muted', text: t('styleguide.sampleBody') },
-    { utility: 'text-overline', className: 'text-overline uppercase text-champagne-700', text: t('brand.name') },
+    { utility: 'text-overline', className: 'text-overline uppercase text-lime-700', text: t('brand.name') },
   ];
 
   usePageSeo({
@@ -271,7 +275,7 @@ export function StyleguidePage() {
               </p>
               <p className="mt-4 font-heading text-h4 font-bold text-ink">{t('brand.tagline')}</p>
               <p className="mt-2 text-small text-ink-secondary">{t('brand.about')}</p>
-              <div className="mt-5 rounded-control border border-dashed border-champagne-500/60 p-5">
+              <div className="mt-5 rounded-control border border-dashed border-lime-300/60 p-5">
                 <Logo size="md" />
               </div>
               <p className="mt-2 text-caption text-ink-muted">{t('styleguide.clearSpace')}</p>
@@ -288,18 +292,18 @@ export function StyleguidePage() {
           </div>
 
           <div className="space-y-3">
-            <h3 className="font-heading text-h3">{t('styleguide.paletteBrand')}</h3>
+            <h3 className="font-heading text-h3">{t('styleguide.paletteLime')}</h3>
             <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(6,minmax(0,1fr))] lg:grid-cols-[repeat(11,minmax(0,1fr))]">
-              {BRAND_RAMP.map(([token, className]) => (
+              {LIME_RAMP.map(([token, className]) => (
                 <TokenSwatch key={token} token={token} className={className} />
               ))}
             </div>
           </div>
 
           <div className="space-y-3">
-            <h3 className="font-heading text-h3">{t('styleguide.paletteChampagne')}</h3>
-            <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(7,minmax(0,1fr))]">
-              {CHAMPAGNE_RAMP.map(([token, className]) => (
+            <h3 className="font-heading text-h3">{t('styleguide.paletteGraphite')}</h3>
+            <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(6,minmax(0,1fr))] lg:grid-cols-[repeat(11,minmax(0,1fr))]">
+              {GRAPHITE_RAMP.map(([token, className]) => (
                 <TokenSwatch key={token} token={token} className={className} />
               ))}
             </div>
@@ -363,7 +367,7 @@ export function StyleguidePage() {
             <div className="flex flex-wrap items-end gap-5">
               {RADIUS_TOKENS.map((radius) => (
                 <div key={radius} className="space-y-1.5 text-center">
-                  <div className={cn('size-16 border border-border-strong bg-surface-warm', radius)} />
+                  <div className={cn('size-16 border border-border-strong bg-surface-muted', radius)} />
                   <p className="font-mono text-micro text-ink-muted">{radius}</p>
                 </div>
               ))}
@@ -395,7 +399,7 @@ export function StyleguidePage() {
             {(['hy', 'ru'] as const).map((language) => (
               <div key={language} lang={language} className="min-w-0 space-y-4">
                 <p className="font-mono text-caption text-ink-muted">{language.toUpperCase()}</p>
-                <h3 className="font-heading text-hero text-brand-900">{t('styleguide.sampleHeading', { lng: language })}</h3>
+                <h3 className="font-heading text-hero text-ink">{t('styleguide.sampleHeading', { lng: language })}</h3>
                 <p className="text-body text-ink-secondary">{t('styleguide.sampleBody', { lng: language })}</p>
                 <PriceBlock price={98000} originalPrice={115000} discountPercent={15} size="detail" />
                 <Button>{t('product.addToCart', { lng: language })}</Button>
@@ -415,7 +419,7 @@ export function StyleguidePage() {
           <CardContent className="space-y-6">
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="default">{t('common.save')}</Button>
-              <Button variant="obsidian">{t('styleguide.graphite')}</Button>
+              <Button variant="graphite">{t('styleguide.graphite')}</Button>
               <Button variant="secondary">{t('common.cancel')}</Button>
               <Button variant="outline">{t('common.viewAll')}</Button>
               <Button variant="ghost">{t('common.backHome')}</Button>
@@ -460,7 +464,7 @@ export function StyleguidePage() {
               {(['success', 'warning', 'destructive', 'info'] as const).map((variant) => (
                 <Badge key={variant} variant={variant}>{t(`styleguide.${variant === 'destructive' ? 'danger' : variant}`)}</Badge>
               ))}
-              {(['emerald', 'success', 'warning', 'danger', 'info', 'neutral'] as const).map((tone) => (
+              {(['lime', 'success', 'warning', 'danger', 'info', 'neutral'] as const).map((tone) => (
                 <StatusPill key={tone} tone={tone} dot>{t(`styleguide.${tone}`)}</StatusPill>
               ))}
               <StockBadge stock={10} />
@@ -640,7 +644,7 @@ export function StyleguidePage() {
 
             <Tabs defaultValue="selected">
               <TabsList variant="line" className="h-auto w-full flex-wrap justify-start">
-                <TabsTrigger value="selected">{t('styleguide.emerald')}</TabsTrigger>
+                <TabsTrigger value="selected">{t('styleguide.lime')}</TabsTrigger>
                 <TabsTrigger value="available">{t('styleguide.neutral')}</TabsTrigger>
                 <TabsTrigger value="disabled" disabled>{t('styleguide.sampleDisabled')}</TabsTrigger>
               </TabsList>

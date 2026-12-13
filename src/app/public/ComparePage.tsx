@@ -110,7 +110,7 @@ export function ComparePage() {
           <p className="text-small text-ink-muted">{t('compare.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link to="/catalog" className="inline-flex min-h-11 items-center gap-2 rounded-control text-small font-semibold text-emerald-800 hover:underline">
+          <Link to="/catalog" className="inline-flex min-h-11 items-center gap-2 rounded-control text-small font-semibold text-lime-700 hover:underline">
             {t('nav.catalog')}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
@@ -173,7 +173,7 @@ export function ComparePage() {
           aria-label={t('compare.title')}
           aria-describedby={orderedProducts.length > 1 ? 'compare-scroll-hint' : undefined}
           tabIndex={0}
-          className="max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-border-subtle bg-surface [--compare-label:6rem] [--compare-product:12.5rem] sm:[--compare-label:10rem] sm:[--compare-product:15rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-border-subtle bg-surface [--compare-label:6rem] [--compare-product:12.5rem] sm:[--compare-label:10rem] sm:[--compare-product:15rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
         >
           <table
             className="w-full table-fixed border-collapse text-small [&_td]:break-words [&_th]:break-words"
@@ -196,14 +196,14 @@ export function ComparePage() {
                         <div className="relative">
                           <Link
                             to={`/product/${product.slug}`}
-                            className="mx-auto block aspect-square w-full max-w-60 overflow-hidden rounded-control bg-surface-warm"
+                            className="mx-auto block aspect-square w-full max-w-60 overflow-hidden rounded-control bg-surface-muted"
                           >
                             <LumexImage
                               src={product.images[0] ?? ''}
                               alt={name}
                               fit="contain"
                               sizes="240px"
-                              className="size-full bg-surface-warm"
+                              className="size-full bg-surface-muted"
                               imgClassName="p-3 sm:p-4"
                             />
                           </Link>
@@ -220,7 +220,7 @@ export function ComparePage() {
                         <Link
                           to={`/product/${product.slug}`}
                           title={name}
-                          className="line-clamp-2 block min-h-[2.9em] font-heading text-product text-ink hover:text-brand-800"
+                          className="line-clamp-2 block min-h-[2.9em] font-heading text-product text-ink hover:text-ink"
                         >
                           {name}
                         </Link>
@@ -330,7 +330,7 @@ export function ComparePage() {
                       key={`${row.hyKey}-${idx}`}
                       className={cn(
                         'border-l border-border-subtle px-4 py-4 align-top leading-relaxed text-ink tabular-nums',
-                        row.differs && orderedProducts.length > 1 && 'bg-surface-sage font-semibold',
+                        row.differs && orderedProducts.length > 1 && 'bg-surface-select font-semibold',
                       )}
                     >
                       {val}

@@ -47,12 +47,12 @@ const MARK = {
 
 /** Colors come from these tokens only. */
 const TOKENS = {
-  plate: 'brand-800',
-  star: 'champagne-300',
+  plate: 'lime-400',
+  star: 'graphite-900',
   socialSurface: 'surface-dark',
   socialInk: 'ink-inverse',
   socialInkSecondary: 'ink-inverse-secondary',
-  socialAccent: 'champagne-500',
+  socialAccent: 'lime-400',
 };
 
 const ICONS = [
@@ -68,10 +68,18 @@ const FONT_FILES = {
   armenian: 'noto-sans-armenian-armenian-wght-normal.woff2',
 };
 
-function readToken(css, name) {
-  const match = css.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`));
+/** Resolves a raw hex or a semantic alias (`var(--graphite-900)`) from :root. */
+function readToken(css, name, depth = 0) {
+  if (depth > 4) {
+    throw new Error(`Token --${name} resolves through too many aliases`);
+  }
+  const match = css.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{3,8}|var\\(--[a-z0-9-]+\\))`, 'i'));
   if (!match) {
     throw new Error(`Token --${name} is missing from src/index.css`);
+  }
+  const alias = match[1].match(/^var\(--([a-z0-9-]+)\)$/i);
+  if (alias) {
+    return readToken(css, alias[1], depth + 1);
   }
   return match[1].toUpperCase();
 }

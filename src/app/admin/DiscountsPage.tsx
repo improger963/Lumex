@@ -44,7 +44,7 @@ import { useUiStore } from '../../store/uiStore';
 function getDiscountStatusTone(status: DiscountStatus): StatusPillTone {
   switch (status) {
     case 'active':
-      return 'emerald';
+      return 'lime';
     case 'scheduled':
       return 'info';
     case 'expired':
@@ -277,7 +277,7 @@ export function DiscountsPage() {
           if (!d) return <span className="text-ink-muted">—</span>;
           return (
             <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-              <span className="font-sans font-semibold text-emerald-800 tabular-nums">
+              <span className="font-sans font-semibold text-lime-700 tabular-nums">
                 {d.type === 'percent' ? `-${d.value}%` : `-${formatAmd(d.value)}`}
               </span>
               <span className="text-caption text-ink-muted">
@@ -423,7 +423,7 @@ export function DiscountsPage() {
             value={typeParam}
             onChange={(e) => updateParam('type', e.target.value)}
             aria-label={t('admin.discounts.filters.type')}
-            className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
+            className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 lg:col-span-2"
           >
             <option value="all">{t('admin.discounts.filters.typeAll')}</option>
             <option value="percent">{t('discount.percent')}</option>
@@ -434,7 +434,7 @@ export function DiscountsPage() {
             value={statusParam}
             onChange={(e) => updateParam('status', e.target.value)}
             aria-label={t('admin.discounts.filters.status')}
-            className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:col-span-2"
+            className="h-11 sm:h-10 rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 lg:col-span-2"
           >
             <option value="all">{t('admin.discounts.filters.statusAll')}</option>
             <option value="active">{t('admin.discounts.status.active')}</option>
@@ -540,11 +540,11 @@ export function DiscountsPage() {
             exit="exit"
             aria-live="polite"
             className={cn(
-              'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
+              'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-lime-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
               keyboardOpen && 'hidden sm:flex',
             )}
           >
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-small font-semibold text-emerald-800">
+            <span className="rounded-full bg-lime-50 px-3 py-1 text-small font-semibold text-lime-700">
               {t('admin.common.selected', { count: selectedIds.length })}
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -631,7 +631,7 @@ export function DiscountsPage() {
                       setPickerOpen(false);
                       navigate(`/admin/products/${prod.id}?focus=discount`);
                     }}
-                    className="flex min-h-14 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:transform-none"
+                    className="flex min-h-14 w-full flex-wrap items-center justify-between gap-3 px-3 py-3 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700 motion-reduce:transition-none motion-reduce:transform-none"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="size-9 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
@@ -657,7 +657,7 @@ export function DiscountsPage() {
                         {formatAmd(prod.originalPrice ?? prod.price)}
                       </span>
                       {prod.discount && (
-                        <span className="block text-caption font-semibold text-emerald-800">
+                        <span className="block text-caption font-semibold text-lime-700">
                           {prod.discount.type === 'percent'
                             ? `-${prod.discount.value}%`
                             : `-${formatAmd(prod.discount.value)}`}

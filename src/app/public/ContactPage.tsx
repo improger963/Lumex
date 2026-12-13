@@ -110,7 +110,7 @@ export function ContactPage() {
       />
 
       <div className="space-y-3 border-b border-border-subtle pb-6">
-        <p className="text-caption font-semibold text-brand-800">
+        <p className="text-caption font-semibold text-ink">
           {brandName}
         </p>
         <h1 ref={headingRef} tabIndex={-1} className="font-heading text-h1 font-bold text-ink outline-none">
@@ -135,35 +135,35 @@ export function ContactPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card className="rounded-none border-0 border-b border-border-default bg-transparent shadow-0">
           <CardContent className="flex items-start gap-3 p-4 sm:p-6">
-            <div className="shrink-0 pt-0.5 text-brand-800">
+            <div className="shrink-0 pt-0.5 text-ink">
               <Phone className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
             <div className="min-w-0 space-y-1">
               <p className="text-caption font-medium text-ink-muted">
                 {t('auth.phoneLabel')}
               </p>
-              {rawPhone ? <a href={formatTelHref(rawPhone)} className="inline-flex min-h-11 items-center break-words text-small font-semibold text-emerald-800 tabular-nums hover:underline">{phone}</a> : <p className="text-small text-ink-muted">{phone}</p>}
+              {rawPhone ? <a href={formatTelHref(rawPhone)} className="inline-flex min-h-11 items-center break-words text-small font-semibold text-lime-700 tabular-nums hover:underline">{phone}</a> : <p className="text-small text-ink-muted">{phone}</p>}
             </div>
           </CardContent>
         </Card>
 
         <Card className="rounded-none border-0 border-b border-border-default bg-transparent shadow-0">
           <CardContent className="flex items-start gap-4 p-4 sm:p-6">
-            <div className="shrink-0 pt-0.5 text-brand-800">
+            <div className="shrink-0 pt-0.5 text-ink">
               <Mail className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
             <div className="min-w-0 space-y-1">
               <p className="text-caption font-medium text-ink-muted">
                 {t('auth.emailLabel')}
               </p>
-              {email ? <a href={`mailto:${email}`} className="inline-flex min-h-11 items-center break-all text-small font-semibold text-emerald-800 hover:underline">{email}</a> : <p className="text-small text-ink-muted">{t('customerSpace.dataUnavailable')}</p>}
+              {email ? <a href={`mailto:${email}`} className="inline-flex min-h-11 items-center break-all text-small font-semibold text-lime-700 hover:underline">{email}</a> : <p className="text-small text-ink-muted">{t('customerSpace.dataUnavailable')}</p>}
             </div>
           </CardContent>
         </Card>
 
         <Card className="rounded-none border-0 border-b border-border-default bg-transparent shadow-0">
           <CardContent className="flex items-start gap-4 p-4 sm:p-6">
-            <div className="shrink-0 pt-0.5 text-brand-800">
+            <div className="shrink-0 pt-0.5 text-ink">
               <MapPin className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
             <div className="min-w-0 space-y-1">
@@ -177,7 +177,7 @@ export function ContactPage() {
 
         <Card className="rounded-none border-0 border-b border-border-default bg-transparent shadow-0">
           <CardContent className="flex items-start gap-4 p-4 sm:p-6">
-            <div className="shrink-0 pt-0.5 text-brand-800">
+            <div className="shrink-0 pt-0.5 text-ink">
               <Clock className="size-5" aria-hidden="true" strokeWidth={1.75} />
             </div>
             <div className="min-w-0 space-y-1">
@@ -211,7 +211,7 @@ export function ContactPage() {
       </div>
 
       {/* Callback Request Form */}
-      <Card className="min-w-0 border-t-2 border-t-brand-800 bg-surface-warm shadow-0">
+      <Card className="min-w-0 border-t-2 border-t-lime-400 bg-surface-muted shadow-0">
         <CardHeader className="space-y-2 p-4 pb-2 sm:p-6 sm:pb-2">
           <h2 className="font-heading text-h4 font-bold text-ink">
             {t('trust.callbackTitle')}
@@ -220,7 +220,7 @@ export function ContactPage() {
         </CardHeader>
         <CardContent className="p-4 pt-4 sm:p-6 sm:pt-4">
           {submitted ? (
-            <div role="status" className="flex items-start gap-3 rounded-control border border-emerald-200 bg-emerald-50 p-5 text-small font-medium text-emerald-800">
+            <div role="status" className="flex items-start gap-3 rounded-control border border-lime-200 bg-lime-50 p-5 text-small font-medium text-lime-700">
               <CheckCircle2 className="size-6 shrink-0" aria-hidden="true" />
               <span>{t('trust.callbackSuccess')}</span>
             </div>

@@ -164,7 +164,7 @@ export function InventoryPage() {
           <div className="min-w-[200px]">
             <Link
               to={`/admin/products/${row.original.id}/edit`}
-              className="inline-flex min-h-11 items-center break-words font-medium text-ink hover:text-emerald-700"
+              className="inline-flex min-h-11 items-center break-words font-medium text-ink hover:text-lime-700"
             >
               {getLocalized(row.original.name, lang)}
             </Link>
@@ -361,7 +361,7 @@ export function InventoryPage() {
             {tab === 'stock' && (
               <SelectionIndicator
                 layoutId="inventory-tab-indicator"
-                className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-emerald-600"
+                className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-lime-600"
               />
             )}
             <Boxes className="size-4" aria-hidden="true" />
@@ -381,7 +381,7 @@ export function InventoryPage() {
             {tab === 'ledger' && (
               <SelectionIndicator
                 layoutId="inventory-tab-indicator"
-                className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-emerald-600"
+                className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-lime-600"
               />
             )}
             <ArrowDownUp className="size-4" aria-hidden="true" />
@@ -403,7 +403,7 @@ export function InventoryPage() {
               {tab === value && (
                 <SelectionIndicator
                   layoutId="inventory-tab-indicator"
-                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-emerald-600"
+                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-lime-600"
                 />
               )}
               <span>{t(`retail.${value}`)}</span>
@@ -553,7 +553,7 @@ export function InventoryPage() {
                   <select
                     id="adjust-reason"
                     {...adjustForm.register('reason')}
-                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                   >
                     <option value="restock">
                       {t('adminExtra.inventoryReasonRestock')}

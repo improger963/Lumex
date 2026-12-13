@@ -784,7 +784,7 @@ export function ProductFormPage() {
               data-testid="presence-viewers"
               className="flex flex-wrap items-center gap-2 text-caption text-ink-muted"
             >
-              <Users className="size-3.5 text-emerald-700" aria-hidden="true" />
+              <Users className="size-3.5 text-lime-700" aria-hidden="true" />
               <span>{t('admin.realtime.activeViewers')}:</span>
               {viewers.map((peer) => (
                 <Badge
@@ -814,25 +814,25 @@ export function ProductFormPage() {
           </div>
         </PresenceFade>
         <nav aria-label={t('adminWorkspace.editorSections')} className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface p-2">
-          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-main" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.mainInfo')}
           </a>
-          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-images" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.imagesTitle')}
           </a>
-          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-identity" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.identityTitle')}
           </a>
-          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-specs" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.specsTitle')}
           </a>
-          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-variants" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('adminExtra.variantsTitle')}
           </a>
-          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-pricing" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.pricingTitle')}
           </a>
-          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
+          <a href="#sec-stock" className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface-muted px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none">
             {t('admin.products.form.stockTitle')}
           </a>
         </nav>
@@ -905,7 +905,7 @@ export function ProductFormPage() {
                       aria-label={t('admin.products.form.slugAuto')}
                       title={t('admin.products.form.slugAuto')}
                     >
-                      <Wand2 className="size-3.5 text-emerald-700" aria-hidden="true" />
+                      <Wand2 className="size-3.5 text-lime-700" aria-hidden="true" />
                       <span className="hidden sm:inline">{t('admin.products.form.slugAuto')}</span>
                     </Button>
                   </div>
@@ -980,7 +980,7 @@ export function ProductFormPage() {
                       aria-label={t('adminV7.suggestSku')}
                       title={t('adminV7.suggestSku')}
                     >
-                      <Wand2 className="size-3.5 text-emerald-700" aria-hidden="true" />
+                      <Wand2 className="size-3.5 text-lime-700" aria-hidden="true" />
                       <span className="hidden sm:inline">{t('adminV7.suggestSku')}</span>
                     </Button>
                   </div>
@@ -1246,7 +1246,7 @@ export function ProductFormPage() {
                   <select
                     id="product-category"
                     {...register('categoryId')}
-                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                   >
                     <option value="">{t('admin.products.filters.category')}</option>
                     {orderedCategories.map((c) => (
@@ -1280,7 +1280,7 @@ export function ProductFormPage() {
                               render={
                                 <span
                                   tabIndex={0}
-                                  className="inline-flex cursor-help items-center rounded-full text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                  className="inline-flex cursor-help items-center rounded-full text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                                   aria-label={t('admin.products.pricing.costHint')}
                                 />
                               }
@@ -1497,7 +1497,7 @@ export function ProductFormPage() {
                             setReverseCostHint(true);
                           }
                         }}
-                        className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 text-caption font-semibold text-emerald-800 transition-colors hover:underline"
+                        className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-2 text-caption font-semibold text-lime-700 transition-colors hover:underline"
                       >
                         <Calculator className="size-4" aria-hidden="true" />
                         <span>{t('admin.products.pricing.reverseMode')}</span>
@@ -1583,8 +1583,8 @@ export function ProductFormPage() {
                               : t('admin.promotions.productSection.none')}
                           </dd>
                         </div>
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border-subtle bg-emerald-50 px-3 py-2">
-                          <dt className="flex min-w-0 items-center gap-2 text-caption font-semibold text-emerald-800">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border-subtle bg-lime-50 px-3 py-2">
+                          <dt className="flex min-w-0 items-center gap-2 text-caption font-semibold text-lime-700">
                             <span>{t('admin.promotions.productSection.finalPrice')}</span>
                             {summaryDiscountPercent > 0 && (
                               <Badge
@@ -1600,7 +1600,7 @@ export function ProductFormPage() {
                           <dd className="flex shrink-0 flex-wrap items-baseline justify-end gap-2">
                             <span
                               data-testid="computed-selling-price"
-                              className="font-sans text-price font-bold text-emerald-800 tabular-nums"
+                              className="font-sans text-price font-bold text-lime-700 tabular-nums"
                             >
                               {summaryFinalPrice > 0 ? formatAmd(summaryFinalPrice) : '—'}
                             </span>
@@ -1680,7 +1680,7 @@ export function ProductFormPage() {
                             type="button"
                             variant="secondary"
                             size="sm"
-                            className="border-emerald-600/40 text-emerald-800 hover:bg-emerald-50"
+                            className="border-lime-700/40 text-lime-700 hover:bg-lime-50"
                             nativeButton={false}
                             render={
                               <Link to={`/admin/promotions?product=${encodeURIComponent(id)}`} />
@@ -1785,7 +1785,7 @@ export function ProductFormPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Truck className="h-4 w-4 text-emerald-700" aria-hidden />
+                  <Truck className="h-4 w-4 text-lime-700" aria-hidden />
                   {t('delivery.admin.sectionTitle')}
                 </CardTitle>
                 <p className="text-small text-ink-muted">
@@ -1801,7 +1801,7 @@ export function ProductFormPage() {
                     <select
                       id="product-availability"
                       {...register('availabilityType')}
-                      className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                      className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                     >
                       <option value="in_stock">
                         {t('delivery.admin.availabilityInStock')}
@@ -1848,7 +1848,7 @@ export function ProductFormPage() {
                   {receiptsQuery.isError && <Button type="button" variant="secondary" onClick={() => void receiptsQuery.refetch()}>{t('common.retry')}</Button>}
                   {receiptsQuery.data?.[0] && <p className="text-small">{t('retail.lastReceipt')}: {formatDateTime(receiptsQuery.data[0].createdAt, lang)}</p>}
                   {receiptsQuery.data?.map((receipt) => <div key={receipt.id} className="text-small">
-                    <Link to={`/admin/purchases/${receipt.purchaseId}`} className="inline-flex min-h-11 items-center text-emerald-700">{formatDateTime(receipt.createdAt, lang)}</Link>
+                    <Link to={`/admin/purchases/${receipt.purchaseId}`} className="inline-flex min-h-11 items-center text-lime-700">{formatDateTime(receipt.createdAt, lang)}</Link>
                     {receipt.lines.map((line) => <p key={line.lineId}>{line.variantId} · {line.quantity}{canSeeCost && line.unitCost !== undefined ? ` × ${formatAmd(line.unitCost)}` : ''}</p>)}
                   </div>)}
                 </details>}

@@ -47,24 +47,24 @@ export function NotFoundPage() {
             className="fill-surface-muted stroke-border-subtle"
             strokeWidth="1.5"
           />
-          {/* Emerald light ray cone */}
+          {/* Lime light ray cone */}
           <path
             d="M120 26L68 134H172L120 26Z"
-            className="fill-emerald-100"
+            className="fill-lime-100"
             opacity="0.9"
           />
-          {/* Emerald light spark */}
+          {/* Lime light spark */}
           <path
             d="M120 18L124.2 29.8L136 34L124.2 38.2L120 50L115.8 38.2L104 34L115.8 29.8L120 18Z"
-            className="fill-emerald-600"
+            className="fill-lime-700"
           />
           {/* Wrench silhouette inside beam */}
           <g transform="translate(88, 62)">
             <path
               d="M52.5 11.2a13 13 0 0 0-17.2 17.2L13.6 50.1a4.5 4.5 0 0 0 6.4 6.4l21.7-21.7a13 13 0 0 0 17.2-17.2l-6.8 6.8-6.4-6.4 6.8-6.8Z"
-              className="fill-obsidian-900"
+              className="fill-graphite-900"
             />
-            <circle cx="17.5" cy="52.6" r="2.2" className="fill-emerald-500" />
+            <circle cx="17.5" cy="52.6" r="2.2" className="fill-lime-600" />
           </g>
           {/* Subtle grid/ruler tick marks */}
           <path

@@ -142,12 +142,12 @@ const config: Config = {
         edge: '2px 0 6px -2px rgba(12, 18, 16, 0.08)',
       },
       backgroundImage: {
+        // Soft neutral wash for auth and brand hero areas. Composed only from
+        // tokens that exist after the V13 migration: a reference to a retired
+        // variable (e.g. `--surface-warm`) invalidates the whole gradient and
+        // the element falls back to a transparent background.
         'lumex-hero-soft':
-          'linear-gradient(120deg, var(--surface-warm), var(--surface))',
-        'lumex-dark-cta':
-          'linear-gradient(120deg, var(--surface-dark), var(--brand-950))',
-        'lumex-emerald-glow':
-          'radial-gradient(circle at 75% 25%, var(--surface-sage), transparent 60%)',
+          'linear-gradient(120deg, var(--surface-muted), var(--surface))',
       },
     },
   },

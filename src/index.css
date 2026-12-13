@@ -200,15 +200,23 @@
 
   --ink-primary: var(--graphite-900);
   --ink-secondary: var(--graphite-600);
-  --ink-muted: var(--graphite-500);
+  /* Metadata must stay readable on every neutral surface, not just pure white:
+     graphite-500 (#71717A) reaches only 4.43:1 on bg-page and 4.39:1 on
+     surface-muted, so the muted step shares the graphite-600 value that clears
+     AA on both. */
+  --ink-muted: var(--graphite-600);
   --ink-inverse: #FFFFFF;
   --ink-inverse-secondary: var(--graphite-300);
   --ink: var(--ink-primary);
-  --ink-subtle: var(--ink-muted);
+  /* Decorative only: icon strokes and placeholders that sit on `surface`. */
+  --ink-subtle: var(--graphite-500);
 
   --status-success: #15803D;
   --status-success-soft: #F0FDF4;
-  --status-warning: #B45309;
+  /* Warning text is also printed on 10-15% amber tints over white
+     (`bg-status-warning/10`), where amber-700 dropped to 4.38:1. Amber-800
+     keeps 6.9:1 on warning-soft and 6.2:1 on those tints. */
+  --status-warning: #92400E;
   --status-warning-soft: #FFFBEB;
   --lumex-warning-text: var(--status-warning);
   --status-danger: #B91C1C;

@@ -83,7 +83,11 @@ export function AnnouncementBar() {
           aria-label={t('common.close')}
           className={cn(
             'inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
-            isDark ? 'text-white/80 hover:bg-white/15 hover:text-white' : 'text-ink-muted hover:bg-surface hover:text-ink',
+            // The success tone paints a lime plate, so its controls must stay on
+            // graphite: white on lime-400 is 1.7:1 and never a valid pair.
+            isDark
+              ? 'text-graphite-900/80 hover:bg-graphite-900/10 hover:text-graphite-900'
+              : 'text-ink-muted hover:bg-surface hover:text-ink',
           )}
         >
           <X className="size-3.5" aria-hidden="true" />

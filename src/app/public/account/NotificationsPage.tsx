@@ -172,7 +172,7 @@ export function NotificationsPage() {
               }
             >
               {savedJustNow ? (
-                <Check className="size-4 text-white" aria-hidden="true" />
+                <Check className="size-4 text-action-foreground" aria-hidden="true" />
               ) : (
                 <Save className="size-4" aria-hidden="true" />
               )}

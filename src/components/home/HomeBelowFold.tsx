@@ -850,42 +850,45 @@ export function HomeBelowFold() {
               </Section>
             )}
 
-            <Section className="bg-bg-page">
-              <div className="relative overflow-hidden rounded-hero bg-lumex-dark-cta p-6 text-white shadow-2 sm:p-8 lg:p-10">
-                <div className="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
-                  <div className="max-w-xl space-y-4">
-                    <p className="inline-flex items-center gap-2 text-overline uppercase text-lime-500">
-                      <Spark size={12} className="text-lime-500" />
+            <Section className="bg-bg-page py-6 md:py-8">
+              <div className="rounded-hero bg-surface-dark px-5 py-6 sm:px-7 sm:py-7 lg:px-9 lg:py-8">
+                <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-8">
+                  <div className="max-w-2xl space-y-3">
+                    <p className="inline-flex items-center gap-2 text-overline uppercase text-action">
+                      <Spark size={12} aria-hidden="true" />
                       <span>{t('home.ctaBanner.eyebrow')}</span>
                     </p>
-                    <h2 className="font-heading text-section font-bold text-white">
+                    <h2 className="text-balance font-heading text-section font-bold text-ink-inverse">
                       {ctaTitle}
                     </h2>
-                    <p className="text-body text-white/80">{ctaText}</p>
+                    <p className="max-w-prose text-pretty text-body text-ink-inverse-secondary">
+                      {ctaText}
+                    </p>
                   </div>
 
                   {ctaUrl === '/catalog' ? (
                     <form
                       onSubmit={handleBannerSubmit}
-                      className="flex w-full min-w-0 max-w-lg flex-wrap gap-3"
+                      className="flex w-full flex-col gap-3 sm:flex-row sm:items-center"
                     >
-                      <div className="relative min-w-0 flex-1 basis-48">
+                      <div className="relative min-w-0 flex-1">
                         <Search
-                          className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-muted"
+                          className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
                           aria-hidden="true"
                         />
                         <Input
                           value={bannerQuery}
                           onChange={(e) => setBannerQuery(e.target.value)}
                           placeholder={t('home.ctaBanner.placeholder')}
-                          aria-label={ctaBtnLabel}
-                          className="h-12 rounded-control border-transparent bg-surface pl-11 text-base text-ink focus-visible:ring-lime-600 md:text-base"
+                          aria-label={t('home.ctaBanner.button')}
+                          enterKeyHint="search"
+                          className="h-12 rounded-control border-transparent bg-surface pl-10 text-base text-ink placeholder:text-ink-muted focus-visible:border-action focus-visible:ring-2 focus-visible:ring-action/40"
                         />
                       </div>
                       <Button
                         type="submit"
                         size="lg"
-                        className="h-12 shrink-0 px-8 font-semibold"
+                        className="h-12 w-full shrink-0 px-5 focus-visible:ring-action focus-visible:ring-offset-surface-dark sm:w-auto"
                       >
                         {ctaBtnLabel}
                       </Button>
@@ -893,7 +896,7 @@ export function HomeBelowFold() {
                   ) : (
                     <BannerLink
                       href={ctaUrl}
-                      className="inline-flex min-h-12 max-w-full shrink-0 items-center justify-center gap-2 rounded-control bg-lime-400 px-6 py-3 text-center text-small font-semibold text-graphite-900 transition-colors duration-(--motion-button) hover:bg-lime-500 motion-reduce:transition-none"
+                      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-action px-6 text-small font-semibold text-action-foreground transition-[background-color,transform] duration-(--motion-button) hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 sm:w-auto"
                     >
                       <span>{ctaBtnLabel}</span>
                       <ArrowRight className="size-4" aria-hidden="true" />

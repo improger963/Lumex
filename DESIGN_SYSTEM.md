@@ -37,8 +37,8 @@ Raw hexadecimal values live only in `:root` inside `src/index.css`. Its Tailwind
 | graphite-900 | #18181B | **Graphite**: headings, body, primary dark chrome, button label on lime |
 | graphite-800 | #27272A | Secondary graphite: elevated dark surface, hover on dark chrome |
 | graphite-700 | #3F3F46 | Chart slot, strong dark border |
-| graphite-600 | #52525B | Supporting copy (`ink-secondary`, 7.73:1) |
-| graphite-500 | #71717A | **Muted text** (`ink-muted`, 4.83:1 on white) |
+| graphite-600 | #52525B | Supporting copy and metadata (`ink-secondary`, `ink-muted`, 7.73:1 on white) |
+| graphite-500 | #71717A | `ink-subtle`: icon strokes and placeholders on `surface` (4.83:1) |
 | graphite-400 | #A1A1AA | Control boundary (`border-strong`), icons on dark (6.91:1) |
 | graphite-300 | #D4D4D8 | Default border, inverse supporting copy (11.99:1 on graphite) |
 | graphite-200 | #E4E4E7 | **Border**: quiet separation, table rules |
@@ -57,7 +57,7 @@ Raw hexadecimal values live only in `:root` inside `src/index.css`. Its Tailwind
 | surface-dark-elevated | graphite-800 | Elevated dark surface, dark hover |
 | ink / ink-primary | graphite-900 | Headings and body |
 | ink-secondary | graphite-600 | Supporting copy |
-| ink-muted / ink-subtle | graphite-500 | Metadata |
+| ink-muted | graphite-600 | Metadata — shares the secondary step so it clears AA on the page canvas too |
 | ink-inverse | #FFFFFF | Dark-surface foreground |
 | ink-inverse-secondary | graphite-300 | Dark-surface supporting copy |
 | border-subtle | graphite-200 | Quiet separation |
@@ -65,7 +65,7 @@ Raw hexadecimal values live only in `:root` inside `src/index.css`. Its Tailwind
 | border-strong | graphite-400 | Control boundaries |
 | border-focus | lime-600 | Focus indication |
 | status-success / success-soft | #15803D / #F0FDF4 | Success |
-| status-warning / warning-soft | #B45309 / #FFFBEB | Warning |
+| status-warning / warning-soft | #92400E / #FFFBEB | Warning |
 | status-danger / danger-soft | #B91C1C / #FEF2F2 | Error and destructive state |
 | status-info / info-soft | #1D4ED8 / #EFF6FF | Information |
 | lumex-error-on-dark | #FCA5A5 | Error copy on dark surfaces |
@@ -95,11 +95,12 @@ Opaque pairs calculated with WCAG relative luminance during this pass:
 | graphite-600 / surface | 7.73:1 | AAA |
 | lime-800 / lime-50 | 6.84:1 | AA+ |
 | lime-700 / surface | 4.99:1 | AA |
-| graphite-500 / surface | 4.83:1 | AA |
+| graphite-500 / surface | 4.83:1 | AA — placeholders and icon strokes only; on bg-page it drops to 4.43:1 |
+| graphite-600 / bg-page | 7.09:1 | AAA (metadata on the page canvas) |
 | graphite-400 / graphite-900 | 6.91:1 | AA (dark chrome icons) |
 | graphite-300 / graphite-900 | 11.99:1 | AAA |
 | success / success-soft | 4.79:1 | AA |
-| warning / warning-soft | 4.84:1 | AA |
+| warning / warning-soft | 6.89:1 | AA (survives the 10-15% amber tints used by admin alert rows) |
 | danger / danger-soft | 5.91:1 | AA |
 | info / info-soft | 6.16:1 | AA |
 | lime-600 / surface | 3.09:1 | Non-text only (3:1) |

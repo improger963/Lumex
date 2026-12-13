@@ -21,7 +21,7 @@ export const Spark: React.FC<SparkProps> = ({
     <BrandStar
       size={size}
       className={cn(
-        'text-emerald-500',
+        'text-lime-600',
         shouldAnimate && 'animate-spin',
         className,
       )}

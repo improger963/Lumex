@@ -8,7 +8,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     <div
       data-slot="table-container"
       tabIndex={0}
-      className="relative w-full overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-inset"
+      className="relative w-full overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-inset"
     >
       <table
         data-slot="table"
@@ -57,7 +57,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border-subtle transition-colors duration-(--motion-instant) hover:bg-surface-soft has-aria-expanded:bg-surface-soft data-[state=selected]:bg-surface-sage",
+        "border-b border-border-subtle transition-colors duration-(--motion-instant) hover:bg-surface-soft has-aria-expanded:bg-surface-soft data-[state=selected]:bg-surface-select",
         className
       )}
       {...props}

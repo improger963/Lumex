@@ -74,7 +74,7 @@ function highlightMatch(text: string, query: string) {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-emerald-100 px-1 font-bold text-emerald-900">
+      <mark className="bg-lime-100 px-1 font-bold text-lime-800">
         {text.slice(idx, idx + q.length)}
       </mark>
       {text.slice(idx + q.length)}
@@ -481,7 +481,7 @@ export function Header() {
           <div className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4">
             <Link
               to="/"
-              className="flex min-h-11 shrink-0 items-center rounded-control transition-opacity duration-(--motion-standard) hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex min-h-11 shrink-0 items-center rounded-control transition-opacity duration-(--motion-standard) hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
             >
               <Logo size="sm" className="md:hidden" />
               <Logo size="md" className="hidden md:inline-flex" />
@@ -498,10 +498,10 @@ export function Header() {
               aria-expanded={megaOpen}
               aria-controls={megaOpen ? 'header-catalog-panel' : undefined}
               className={cn(
-                'hidden h-11 shrink-0 items-center gap-2 rounded-control px-3 lg:px-4 text-small font-semibold shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
+                'hidden h-11 shrink-0 items-center gap-2 rounded-control px-3 lg:px-4 text-small font-semibold shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) whitespace-nowrap md:inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-1',
                 megaOpen
-                  ? 'bg-emerald-900 text-white'
-                  : 'bg-emerald-800 text-white hover:bg-emerald-900 hover:shadow-2',
+                  ? 'bg-graphite-900 text-white'
+                  : 'bg-lime-400 text-graphite-900 hover:bg-lime-500 hover:shadow-2',
               )}
             >
               <LayoutGrid className="size-5 shrink-0" aria-hidden="true" />
@@ -520,7 +520,7 @@ export function Header() {
           <div ref={searchBoxRef} className="relative hidden min-w-0 max-w-3xl flex-1 md:block">
             <form onSubmit={handleSearch} className="group relative flex items-center">
               <Search
-                className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-muted transition-colors group-focus-within:text-emerald-600"
+                className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-muted transition-colors group-focus-within:text-lime-700"
                 aria-hidden="true"
               />
               <Input
@@ -541,7 +541,7 @@ export function Header() {
                 aria-controls={showSearchDropdown ? 'header-search-listbox' : undefined}
                 aria-activedescendant={showQueryDropdown && hasSuggestions && activeSuggestionIdx >= 0 ? `header-search-option-${activeSuggestionIdx}` : undefined}
                 placeholder={t('nav.searchPlaceholder')}
-                className={cn('h-12 rounded-control border-border-default bg-surface-soft pl-11 text-base transition-colors duration-(--motion-button) hover:border-border-strong focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-brand-600/20', searchTerm ? 'pr-24' : 'pr-12 xl:pr-28')}
+                className={cn('h-12 rounded-control border-border-default bg-surface-soft pl-11 text-base transition-colors duration-(--motion-button) hover:border-border-strong focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-lime-600/20', searchTerm ? 'pr-24' : 'pr-12 xl:pr-28')}
                 aria-label={t('nav.searchButton')}
               />
               <div className="absolute inset-y-0 right-0 flex items-center">
@@ -550,7 +550,7 @@ export function Header() {
                     type="button"
                     onClick={handleClearSearch}
                     aria-label={t('searchExtra.clearQuery')}
-                    className="inline-flex size-11 items-center justify-center rounded-control text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="inline-flex size-11 items-center justify-center rounded-control text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>
@@ -562,7 +562,7 @@ export function Header() {
                 <button
                   type="submit"
                   aria-label={t('nav.searchButton')}
-                                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-control bg-emerald-800 text-white transition-colors hover:bg-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-control bg-lime-400 text-graphite-900 transition-colors hover:bg-lime-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                 >
                   <Search className="size-5" aria-hidden="true" />
                 </button>
@@ -612,7 +612,7 @@ export function Header() {
                                 setSearchFocused(false);
                                 navigate(`/catalog?q=${encodeURIComponent(q)}`);
                               }}
-                              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50"
+                              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-lime-700/45 hover:bg-lime-50"
                             >
                               <Clock className="size-3 text-ink-muted" />
                               <span>{q}</span>
@@ -638,7 +638,7 @@ export function Header() {
                               key={cat.id}
                               to={`/catalog?category=${cat.slug}`}
                               onClick={() => setSearchFocused(false)}
-                              className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50 hover:text-emerald-800"
+                              className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-lime-700/45 hover:bg-lime-50 hover:text-lime-700"
                             >
                               {getLocalized(cat.name, lang)}
                             </Link>
@@ -685,7 +685,7 @@ export function Header() {
                                   onClick={() => setSearchFocused(false)}
                                   className={cn(
                                     'flex items-center gap-3 rounded-control px-3 py-2 transition-colors hover:bg-surface-muted',
-                                    isSelected && 'bg-emerald-50 ring-1 ring-emerald-600/50',
+                                    isSelected && 'bg-lime-50 ring-1 ring-lime-700/50',
                                   )}
                                 >
                                   <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
@@ -734,8 +734,8 @@ export function Header() {
                                     aria-selected={isSelected}
                                     onClick={() => setSearchFocused(false)}
                                     className={cn(
-                                      'min-h-11 inline-flex items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50',
-                                      isSelected && 'border-emerald-600 bg-emerald-50 text-emerald-800',
+                                      'min-h-11 inline-flex items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-lime-700/45 hover:bg-lime-50',
+                                      isSelected && 'border-lime-700 bg-lime-50 text-lime-700',
                                     )}
                                   >
                                     {highlightMatch(getLocalized(cat.name, lang), debouncedQuery)}
@@ -767,8 +767,8 @@ export function Header() {
                                     aria-selected={isSelected}
                                     onClick={() => setSearchFocused(false)}
                                     className={cn(
-                                      'min-h-11 inline-flex items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 font-sans text-caption font-semibold text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50',
-                                      isSelected && 'border-emerald-600 bg-emerald-50 text-emerald-800',
+                                      'min-h-11 inline-flex items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 font-sans text-caption font-semibold text-ink transition-colors hover:border-lime-700/45 hover:bg-lime-50',
+                                      isSelected && 'border-lime-700 bg-lime-50 text-lime-700',
                                     )}
                                   >
                                     {highlightMatch(b.name, debouncedQuery)}
@@ -790,9 +790,9 @@ export function Header() {
                               setSearchFocused(false);
                             }}
                             className={cn(
-                              'flex min-h-11 items-center justify-between rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-100',
+                              'flex min-h-11 items-center justify-between rounded-control bg-lime-50 px-3 py-2 text-small font-semibold text-lime-700 transition-colors hover:bg-lime-100',
                               activeSuggestionIdx === keyboardNavItems.length - 1 &&
-                                'ring-2 ring-emerald-600',
+                                'ring-2 ring-lime-700',
                             )}
                           >
                             <span className="truncate">
@@ -827,7 +827,7 @@ export function Header() {
                                   setSearchTerm(term);
                                   setDebouncedQuery(term);
                                 }}
-                                className="min-h-11 inline-flex items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-emerald-600/45 hover:bg-emerald-50"
+                                className="min-h-11 inline-flex items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-lime-700/45 hover:bg-lime-50"
                               >
                                 {term}
                               </button>
@@ -837,7 +837,7 @@ export function Header() {
                                 key={cat.id}
                                 to={`/catalog?category=${cat.slug}`}
                                 onClick={() => setSearchFocused(false)}
-                                className="inline-flex min-h-11 items-center rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-caption font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
+                                className="inline-flex min-h-11 items-center rounded-control border border-lime-200 bg-lime-50 px-3 py-2 text-caption font-medium text-lime-700 transition-colors hover:bg-lime-100"
                               >
                                 {getLocalized(cat.name, lang)}
                               </Link>
@@ -874,7 +874,7 @@ export function Header() {
               className={cn(
                 'inline-flex size-11 items-center justify-center rounded-full transition-colors md:hidden',
                 mobileSearchOpen
-                  ? 'bg-emerald-50 text-emerald-800'
+                  ? 'bg-lime-50 text-lime-700'
                   : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
               )}
             >
@@ -920,7 +920,7 @@ export function Header() {
                       duration: prefersReduced ? 0 : MOTION_DURATION.micro,
                       ease: LUMEX_EASE,
                     }}
-                    className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums"
+                    className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-lime-400 px-1 font-sans text-micro font-bold text-graphite-900 tabular-nums"
                   >
                     {compareIds.length}
                   </motion.span>
@@ -956,7 +956,7 @@ export function Header() {
                       duration: prefersReduced ? 0 : MOTION_DURATION.micro,
                       ease: LUMEX_EASE,
                     }}
-                    className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-emerald-700 px-1 font-sans text-micro font-bold text-white tabular-nums"
+                    className="absolute top-0 right-0 inline-flex min-w-4 items-center justify-center rounded-full bg-lime-400 px-1 font-sans text-micro font-bold text-graphite-900 tabular-nums"
                   >
                     {wishlistItems.length}
                   </motion.span>
@@ -1042,8 +1042,8 @@ export function Header() {
             <Link
               to="/cart"
               className={cn(
-                'relative inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-brand-800 bg-brand-800 text-small font-semibold text-white transition-colors duration-(--motion-button) hover:bg-brand-900 md:w-auto md:px-3',
-                cartBump && 'ring-2 ring-brand-400 ring-offset-2',
+                'relative inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-lime-400 bg-lime-400 text-small font-semibold text-graphite-900 transition-colors duration-(--motion-button) hover:bg-lime-500 md:w-auto md:px-3',
+                cartBump && 'ring-2 ring-lime-600 ring-offset-2',
               )}
             >
               <ShoppingCart className="size-5" strokeWidth={1.75} />
@@ -1062,7 +1062,7 @@ export function Header() {
                     ? { duration: 0 }
                     : { duration: 0.3, ease: LUMEX_EASE }
                 }
-                className="absolute top-0.5 right-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-champagne-100 px-1 font-sans text-micro font-bold text-ink tabular-nums md:static"
+                className="absolute top-0.5 right-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-graphite-900 px-1 font-sans text-micro font-bold text-white tabular-nums md:static"
               >
                 {cartCount}
               </motion.span>
@@ -1137,7 +1137,7 @@ export function Header() {
                         <button
                           type="button"
                           onClick={() => setMobileOpenCatId(null)}
-                          className="inline-flex min-h-11 items-center gap-2 self-start rounded-control px-2 text-small font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                          className="inline-flex min-h-11 items-center gap-2 self-start rounded-control px-2 text-small font-semibold text-lime-700 transition-colors hover:bg-lime-50"
                         >
                           <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
                           <span>{t('common.back')}</span>
@@ -1169,7 +1169,7 @@ export function Header() {
                         <Link
                           to={`/catalog?category=${activeMobileCat.slug}`}
                           onClick={() => setMobileMenuOpen(false)}
-                          className="flex min-h-11 items-center justify-between rounded-card bg-emerald-700 px-4 py-3 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
+                          className="flex min-h-11 items-center justify-between rounded-card bg-lime-400 px-4 py-3 text-small font-semibold text-graphite-900 shadow-1 transition-colors hover:bg-lime-500"
                         >
                           <span>{t('nav.openCategory')}</span>
                           <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -1184,7 +1184,7 @@ export function Header() {
                                   key={sub.id}
                                   to={`/catalog?category=${sub.slug}`}
                                   onClick={() => setMobileMenuOpen(false)}
-                                  className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface px-3 py-2.5 text-small font-medium text-ink transition-colors hover:border-emerald-600/40 hover:bg-surface-muted"
+                                  className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle bg-surface px-3 py-2.5 text-small font-medium text-ink transition-colors hover:border-lime-700/40 hover:bg-surface-muted"
                                 >
                                   <span className="flex min-w-0 items-center gap-3">
                                     <span className="size-8 shrink-0 overflow-hidden rounded-small border border-border-subtle bg-surface-muted">
@@ -1213,7 +1213,7 @@ export function Header() {
                             className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-bg-page px-3 py-2 text-caption font-semibold text-ink transition-colors hover:bg-surface-muted"
                           >
                             <span>{t('catalog.filters.inStockOnly')}</span>
-                            <ArrowRight className="size-3.5 text-emerald-600" aria-hidden="true" />
+                            <ArrowRight className="size-3.5 text-lime-700" aria-hidden="true" />
                           </Link>
                           <Link
                             to={`/catalog?category=${activeMobileCat.slug}&discounted=true`}
@@ -1221,7 +1221,7 @@ export function Header() {
                             className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-bg-page px-3 py-2 text-caption font-semibold text-ink transition-colors hover:bg-surface-muted"
                           >
                             <span>{t('catalog.filterDiscounted')}</span>
-                            <ArrowRight className="size-3.5 text-emerald-600" aria-hidden="true" />
+                            <ArrowRight className="size-3.5 text-lime-700" aria-hidden="true" />
                           </Link>
                           <Link
                             to={`/catalog?category=${activeMobileCat.slug}&sort=new`}
@@ -1229,7 +1229,7 @@ export function Header() {
                             className="flex min-h-11 items-center justify-between rounded-control border border-border-subtle bg-bg-page px-3 py-2 text-caption font-semibold text-ink transition-colors hover:bg-surface-muted"
                           >
                             <span>{t('home.featured.tabNew')}</span>
-                            <ArrowRight className="size-3.5 text-emerald-600" aria-hidden="true" />
+                            <ArrowRight className="size-3.5 text-lime-700" aria-hidden="true" />
                           </Link>
                         </div>
                       </motion.div>
@@ -1263,7 +1263,7 @@ export function Header() {
                           <Link
                             to="/catalog"
                             onClick={() => setMobileMenuOpen(false)}
-                            className="flex min-h-11 items-center justify-between rounded-card bg-emerald-700 px-4 py-3 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
+                            className="flex min-h-11 items-center justify-between rounded-card bg-lime-400 px-4 py-3 text-small font-semibold text-graphite-900 shadow-1 transition-colors hover:bg-lime-500"
                           >
                             <span className="inline-flex items-center gap-3">
                               <LayoutGrid className="size-4" aria-hidden="true" />
@@ -1324,13 +1324,13 @@ export function Header() {
                           className={cn(
                             'flex min-h-11 items-center justify-between rounded-card border px-4 py-3 text-small font-semibold shadow-1 transition-colors',
                             isTrackActive
-                              ? 'border-emerald-700 bg-emerald-700 text-white'
-                              : 'border-emerald-100 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
+                              ? 'border-lime-700 bg-lime-400 text-graphite-900'
+                              : 'border-lime-200 bg-lime-50 text-lime-700 hover:bg-lime-100',
                           )}
                         >
                           <span className="inline-flex items-center gap-3">
                             <PackageSearch
-                              className={cn('size-4', isTrackActive ? 'text-white' : 'text-emerald-600')}
+                              className={cn('size-4', isTrackActive ? 'text-graphite-900' : 'text-lime-700')}
                               aria-hidden="true"
                             />
                             <span>{t('nav.trackOrder')}</span>
@@ -1363,14 +1363,14 @@ export function Header() {
                               cn(
                                 'flex min-h-11 items-center justify-between rounded-control px-4 py-2.5 text-small font-medium transition-colors',
                                 isActive
-                                  ? 'bg-emerald-50 font-semibold text-emerald-800'
+                                  ? 'bg-lime-50 font-semibold text-lime-700'
                                   : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                               )
                             }
                           >
                             <span>{t('wishlist.title')}</span>
                             {wishlistItems.length > 0 && (
-                              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-100 px-2 text-caption font-bold text-emerald-800 tabular-nums">
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-lime-100 px-2 text-caption font-bold text-lime-700 tabular-nums">
                                 {wishlistItems.length}
                               </span>
                             )}
@@ -1382,7 +1382,7 @@ export function Header() {
                               cn(
                                 'flex min-h-11 items-center justify-between rounded-control px-4 py-2.5 text-small font-medium transition-colors',
                                 isActive
-                                  ? 'bg-emerald-50 font-semibold text-emerald-800'
+                                  ? 'bg-lime-50 font-semibold text-lime-700'
                                   : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                               )
                             }
@@ -1432,7 +1432,7 @@ export function Header() {
                                 <Link
                                   to="/admin"
                                   onClick={() => setMobileMenuOpen(false)}
-                                  className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-semibold text-emerald-800 hover:bg-emerald-50"
+                                  className="flex min-h-11 items-center rounded-control px-4 py-2 text-small font-semibold text-lime-700 hover:bg-lime-50"
                                 >
                                   {t('admin.panelTitle')}
                                 </Link>
@@ -1518,7 +1518,7 @@ export function Header() {
                     <Link
                       to="/catalog"
                       onClick={() => setMegaOpen(false)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-control bg-emerald-700 px-4 py-2 text-small font-semibold text-white shadow-1 transition-colors hover:bg-emerald-800"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-control bg-lime-400 px-4 py-2 text-small font-semibold text-graphite-900 shadow-1 transition-colors hover:bg-lime-500"
                     >
                       <LayoutGrid className="size-3.5" aria-hidden="true" />
                       <span>{t('nav.allProducts')}</span>
@@ -1527,14 +1527,14 @@ export function Header() {
                     <Link
                       to="/catalog?sort=new"
                       onClick={() => setMegaOpen(false)}
-                      className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
+                      className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-lime-700/40 hover:bg-lime-50 hover:text-lime-700"
                     >
                       {t('home.featured.tabNew')}
                     </Link>
                     <Link
                       to="/catalog?discounted=true"
                       onClick={() => setMegaOpen(false)}
-                      className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
+                      className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-lime-700/40 hover:bg-lime-50 hover:text-lime-700"
                     >
                       {t('home.featured.tabDiscounts')}
                     </Link>
@@ -1544,7 +1544,7 @@ export function Header() {
                         label={tr(item.label)}
                         url={item.url}
                         onNavigate={() => setMegaOpen(false)}
-                        className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
+                        className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-ink transition-colors hover:border-lime-700/40 hover:bg-lime-50 hover:text-lime-700"
                       />
                     ))}
                   </div>
@@ -1579,7 +1579,7 @@ export function Header() {
                           className={cn(
                             'relative flex items-center justify-between gap-3 rounded-control px-3 py-2.5 text-small font-medium transition-colors',
                             isActive
-                              ? 'font-semibold text-emerald-800'
+                              ? 'font-semibold text-lime-700'
                               : 'text-ink hover:bg-surface',
                           )}
                         >
@@ -1591,7 +1591,7 @@ export function Header() {
                                 duration: prefersReduced ? 0 : MOTION_DURATION.micro,
                                 ease: LUMEX_EASE,
                               }}
-                              className="absolute inset-0 rounded-control bg-emerald-50"
+                              className="absolute inset-0 rounded-control bg-lime-50"
                             />
                           )}
                           <span className="relative z-10 flex min-w-0 items-center gap-3">
@@ -1610,7 +1610,7 @@ export function Header() {
                           <ChevronRight
                             className={cn(
                               'relative z-10 size-4 shrink-0 transition-transform duration-(--motion-micro)',
-                              isActive ? 'translate-x-0.5 text-emerald-600' : 'text-ink-subtle',
+                              isActive ? 'translate-x-0.5 text-lime-700' : 'text-ink-subtle',
                             )}
                             aria-hidden="true"
                           />
@@ -1661,10 +1661,10 @@ export function Header() {
                           <Link
                             to={`/catalog?category=${activeParent.slug}`}
                             onClick={() => setMegaOpen(false)}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-emerald-50 hover:text-emerald-800"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-semibold text-ink transition-colors hover:border-lime-700/40 hover:bg-lime-50 hover:text-lime-700"
                           >
                             <span>{t('nav.openCategory')}</span>
-                            <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
+                            <ArrowRight className="size-4 text-lime-700" aria-hidden="true" />
                           </Link>
                         </div>
 
@@ -1677,7 +1677,7 @@ export function Header() {
                                   key={sub.id}
                                   to={`/catalog?category=${sub.slug}`}
                                   onClick={() => setMegaOpen(false)}
-                                  className="group/sub flex items-center justify-between gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
+                                  className="group/sub flex items-center justify-between gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-lime-700/40 hover:bg-surface hover:shadow-1"
                                 >
                                   <span className="flex min-w-0 items-center gap-3">
                                     <span className="size-11 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
@@ -1690,12 +1690,12 @@ export function Header() {
                                         className="size-full"
                                       />
                                     </span>
-                                    <span className="break-words text-small font-semibold text-ink group-hover/sub:text-emerald-700">
+                                    <span className="break-words text-small font-semibold text-ink group-hover/sub:text-lime-700">
                                       {subName}
                                     </span>
                                   </span>
                                   <ArrowRight
-                                    className="size-4 shrink-0 text-ink-subtle transition-colors group-hover/sub:text-emerald-600"
+                                    className="size-4 shrink-0 text-ink-subtle transition-colors group-hover/sub:text-lime-700"
                                     aria-hidden="true"
                                   />
                                 </Link>
@@ -1708,26 +1708,26 @@ export function Header() {
                           <Link
                             to={`/catalog?category=${activeParent.slug}&inStock=true`}
                             onClick={() => setMegaOpen(false)}
-                            className="flex items-center justify-between rounded-card border border-border-subtle bg-bg-page px-4 py-3 text-small font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-surface"
+                            className="flex items-center justify-between rounded-card border border-border-subtle bg-bg-page px-4 py-3 text-small font-semibold text-ink transition-colors hover:border-lime-700/40 hover:bg-surface"
                           >
                             <span>{t('catalog.filters.inStockOnly')}</span>
-                            <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
+                            <ArrowRight className="size-4 text-lime-700" aria-hidden="true" />
                           </Link>
                           <Link
                             to={`/catalog?category=${activeParent.slug}&discounted=true`}
                             onClick={() => setMegaOpen(false)}
-                            className="flex items-center justify-between rounded-card border border-border-subtle bg-bg-page px-4 py-3 text-small font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-surface"
+                            className="flex items-center justify-between rounded-card border border-border-subtle bg-bg-page px-4 py-3 text-small font-semibold text-ink transition-colors hover:border-lime-700/40 hover:bg-surface"
                           >
                             <span>{t('catalog.filterDiscounted')}</span>
-                            <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
+                            <ArrowRight className="size-4 text-lime-700" aria-hidden="true" />
                           </Link>
                           <Link
                             to={`/catalog?category=${activeParent.slug}&sort=new`}
                             onClick={() => setMegaOpen(false)}
-                            className="flex items-center justify-between rounded-card border border-border-subtle bg-bg-page px-4 py-3 text-small font-semibold text-ink transition-colors hover:border-emerald-600/40 hover:bg-surface"
+                            className="flex items-center justify-between rounded-card border border-border-subtle bg-bg-page px-4 py-3 text-small font-semibold text-ink transition-colors hover:border-lime-700/40 hover:bg-surface"
                           >
                             <span>{t('home.featured.tabNew')}</span>
-                            <ArrowRight className="size-4 text-emerald-600" aria-hidden="true" />
+                            <ArrowRight className="size-4 text-lime-700" aria-hidden="true" />
                           </Link>
                         </div>
 
@@ -1744,7 +1744,7 @@ export function Header() {
                                     key={prod.id}
                                     to={`/product/${prod.slug}`}
                                     onClick={() => setMegaOpen(false)}
-                                    className="group/prod flex items-center gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-600/40 hover:bg-surface hover:shadow-1"
+                                    className="group/prod flex items-center gap-3 rounded-card border border-border-subtle bg-bg-page p-3 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-lime-700/40 hover:bg-surface hover:shadow-1"
                                   >
                                     <span className="size-14 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                                       <LumexImage
@@ -1759,7 +1759,7 @@ export function Header() {
                                       />
                                     </span>
                                     <div className="min-w-0 flex-1">
-                                      <p className="line-clamp-1 text-small font-semibold text-ink transition-colors group-hover/prod:text-emerald-700">
+                                      <p className="line-clamp-1 text-small font-semibold text-ink transition-colors group-hover/prod:text-lime-700">
                                         {prodName}
                                       </p>
                                       <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -1776,7 +1776,7 @@ export function Header() {
                                       </div>
                                     </div>
                                     <ArrowRight
-                                      className="size-4 shrink-0 text-ink-subtle transition-colors group-hover/prod:text-emerald-600"
+                                      className="size-4 shrink-0 text-ink-subtle transition-colors group-hover/prod:text-lime-700"
                                       aria-hidden="true"
                                     />
                                   </Link>
@@ -1810,7 +1810,7 @@ export function Header() {
                   ease: LUMEX_EASE,
                 }}
                 onClick={() => setMobileSearchOpen(false)}
-                className="absolute inset-x-0 top-full z-40 h-dvh bg-obsidian-900/35 md:hidden"
+                className="absolute inset-x-0 top-full z-40 h-dvh bg-graphite-900/35 md:hidden"
               />
               <motion.div
                 key="mobile-search-panel"
@@ -1827,7 +1827,7 @@ export function Header() {
             <form onSubmit={handleSearch} className="relative flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-emerald-600"
+                  className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-lime-700"
                   aria-hidden="true"
                 />
                 <Input
@@ -1876,7 +1876,7 @@ export function Header() {
                           setMobileSearchOpen(false);
                           navigate(`/catalog?q=${encodeURIComponent(q)}`);
                         }}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:bg-emerald-50"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:bg-lime-50"
                       >
                         <Clock className="size-3.5 text-ink-muted" />
                         <span>{q}</span>
@@ -1891,7 +1891,7 @@ export function Header() {
                         key={cat.id}
                         to={`/catalog?category=${cat.slug}`}
                         onClick={() => setMobileSearchOpen(false)}
-                        className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:bg-emerald-50"
+                        className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-colors hover:bg-lime-50"
                       >
                         {getLocalized(cat.name, lang)}
                       </Link>
@@ -1920,7 +1920,7 @@ export function Header() {
                       aria-selected={activeSuggestionIdx === idx}
                       to={`/product/${prod.slug}`}
                       onClick={() => setMobileSearchOpen(false)}
-                      className={cn('flex min-h-11 items-center gap-3 rounded-control px-2 py-2 hover:bg-surface-muted', activeSuggestionIdx === idx && 'bg-emerald-50 ring-1 ring-emerald-600')}
+                      className={cn('flex min-h-11 items-center gap-3 rounded-control px-2 py-2 hover:bg-surface-muted', activeSuggestionIdx === idx && 'bg-lime-50 ring-1 ring-lime-700')}
                     >
                       <div className="size-10 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface">
                         <LumexImage
@@ -1948,7 +1948,7 @@ export function Header() {
                       aria-selected={activeSuggestionIdx === suggestions.products.length + idx}
                       to={`/catalog?category=${cat.slug}`}
                       onClick={() => setMobileSearchOpen(false)}
-                      className="flex min-h-11 items-center rounded-control px-3 py-2 text-small text-ink hover:bg-surface-muted aria-selected:bg-emerald-50"
+                      className="flex min-h-11 items-center rounded-control px-3 py-2 text-small text-ink hover:bg-surface-muted aria-selected:bg-lime-50"
                     >
                       {getLocalized(cat.name, lang)}
                     </Link>
@@ -1961,7 +1961,7 @@ export function Header() {
                       aria-selected={activeSuggestionIdx === suggestions.products.length + suggestions.categories.length + idx}
                       to={`/catalog?brand=${brand.slug}`}
                       onClick={() => setMobileSearchOpen(false)}
-                      className="flex min-h-11 items-center rounded-control px-3 py-2 text-small text-ink hover:bg-surface-muted aria-selected:bg-emerald-50"
+                      className="flex min-h-11 items-center rounded-control px-3 py-2 text-small text-ink hover:bg-surface-muted aria-selected:bg-lime-50"
                     >
                       {brand.name}
                     </Link>
@@ -1975,7 +1975,7 @@ export function Header() {
                       pushRecentSearch(debouncedQuery);
                       setMobileSearchOpen(false);
                     }}
-                    className="flex min-h-11 items-center justify-between rounded-control bg-emerald-50 px-3 py-2 text-small font-semibold text-emerald-800 aria-selected:ring-2 aria-selected:ring-emerald-600"
+                    className="flex min-h-11 items-center justify-between rounded-control bg-lime-50 px-3 py-2 text-small font-semibold text-lime-700 aria-selected:ring-2 aria-selected:ring-lime-700"
                   >
                     <span className="truncate">
                       {t('searchExtra.viewAllResults', { query: debouncedQuery })}

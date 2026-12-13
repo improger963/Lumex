@@ -110,7 +110,7 @@ export function FaqPage() {
       />
 
       <header className="space-y-3 border-b border-border-subtle pb-6">
-        <span className="flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800"><HelpCircle className="size-6" aria-hidden="true" strokeWidth={1.75} /></span>
+        <span className="flex size-12 items-center justify-center rounded-control bg-lime-50 text-lime-700"><HelpCircle className="size-6" aria-hidden="true" strokeWidth={1.75} /></span>
         <h1 ref={headingRef} tabIndex={-1} className="font-heading text-section font-bold text-ink outline-none">{t('trust.faqTitle')}</h1>
         <p className="text-body leading-relaxed text-ink-muted">{t('trust.faqSubtitle')}</p>
       </header>
@@ -125,7 +125,7 @@ export function FaqPage() {
                   {item.topic}
                 </h2>
               ) : null}
-              <Card className={cn('overflow-hidden', isOpen && 'border-emerald-200')}>
+              <Card className={cn('overflow-hidden', isOpen && 'border-lime-200')}>
                 <h2>
                   <button
                     type="button"
@@ -133,10 +133,10 @@ export function FaqPage() {
                     aria-controls={`${accordionId}-panel-${idx}`}
                     aria-expanded={isOpen}
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-(--motion-button) hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 sm:gap-4 sm:px-6"
+                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-4 text-left transition-colors duration-(--motion-button) hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600 sm:gap-4 sm:px-6"
                   >
                     <span className="flex min-w-0 items-center gap-3 font-heading text-body font-semibold text-ink">
-                      <HelpCircle className="size-5 shrink-0 text-emerald-700" aria-hidden="true" strokeWidth={1.75} />
+                      <HelpCircle className="size-5 shrink-0 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
                       <span className="min-w-0 break-words">{item.q}</span>
                     </span>
                     <ChevronDown

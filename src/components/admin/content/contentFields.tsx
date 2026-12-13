@@ -307,7 +307,7 @@ export function ToggleField({
           type="checkbox"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
-          className="size-4 shrink-0 accent-emerald-600"
+          className="size-4 shrink-0 accent-lime-700"
         />
         <span>{label}</span>
       </label>

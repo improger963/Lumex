@@ -18,7 +18,7 @@ export const SparkSpinner: React.FC<SparkSpinnerProps> = ({
     <BrandStar
       size={size}
       className={cn(
-        'text-emerald-700',
+        'text-lime-700',
         !prefersReduced && 'animate-spin',
         className,
       )}

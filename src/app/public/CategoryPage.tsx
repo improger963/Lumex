@@ -142,7 +142,7 @@ export function CategoryPage() {
               </p>
             </div>
             <details className="max-w-3xl text-small text-ink-muted">
-              <summary className="w-fit cursor-pointer py-3 font-medium text-emerald-800">{t('product.tabs.description')}</summary>
+              <summary className="w-fit cursor-pointer py-3 font-medium text-lime-700">{t('product.tabs.description')}</summary>
               <p className="whitespace-pre-line break-words pb-2 leading-relaxed">{categoryDescription}</p>
             </details>
           </section>
@@ -157,7 +157,7 @@ export function CategoryPage() {
                   <Link
                     key={sub.id}
                     to={`/category/${sub.slug}`}
-                    className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-800 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:min-h-11"
+                    className="inline-flex min-h-11 items-center rounded-control border border-border-subtle bg-surface px-4 py-2 text-small font-medium text-ink shadow-1 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-lime-300 hover:bg-lime-50/50 hover:text-lime-700 hover:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 sm:min-h-11"
                   >
                     {getLocalized(sub.name, lang)}
                   </Link>

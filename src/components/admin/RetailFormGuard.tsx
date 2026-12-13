@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Button } from '../ui/button';
 
-export const retailSelectClass = 'min-h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600';
+export const retailSelectClass = 'min-h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-small text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700';
 
 export function RetailFormGuard({ dirty, busy }: { dirty: boolean; busy: boolean }) {
   const { t } = useTranslation();

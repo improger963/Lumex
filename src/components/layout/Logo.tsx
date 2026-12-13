@@ -67,11 +67,10 @@ export function Logo({
       ) : (
         <span
           className={cn(
-            'inline-flex shrink-0 items-center justify-center rounded-small border',
-            // One star tone across the header badge, the footer variant and the
-            // generated app icon, so the mark reads the same everywhere.
-            'text-champagne-300',
-            variant === 'light' ? 'border-champagne-500/50' : 'border-brand-800 bg-brand-800',
+            'inline-flex shrink-0 items-center justify-center rounded-small border border-lime-400 bg-lime-400',
+            // Lime plate + graphite star: one mark across the header badge, the
+            // footer variant and the generated app icon.
+            'text-graphite-900',
             styles.badge,
           )}
         >

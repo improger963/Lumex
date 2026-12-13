@@ -166,14 +166,14 @@ export function ModerationPage() {
                 className={cn(
                   'relative flex min-h-11 max-w-full items-center gap-2 rounded-control border px-3 py-2 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none',
                   active
-                    ? 'border-emerald-200 text-emerald-900'
+                    ? 'border-lime-200 text-lime-800'
                     : 'border-transparent text-ink-muted hover:text-ink',
                 )}
               >
                 {active && (
                   <SelectionIndicator
                     layoutId="moderation-tab-pill"
-                    className="absolute inset-0 rounded-control bg-emerald-50"
+                    className="absolute inset-0 rounded-control bg-lime-50"
                   />
                 )}
                 <Icon className="relative z-10 size-4" aria-hidden="true" />
@@ -236,7 +236,7 @@ export function ModerationPage() {
                           )}
                         </div>
                       {prod && (
-                        <p className="text-caption font-medium text-emerald-800">
+                        <p className="text-caption font-medium text-lime-700">
                           {getLocalized(prod.name, lang)} ({prod.sku})
                         </p>
                       )}
@@ -314,7 +314,7 @@ export function ModerationPage() {
                       <span className="font-semibold text-ink">{cb.name}</span>
                       <a
                         href={`tel:${cb.phone}`}
-                        className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center font-mono text-small text-emerald-800 hover:underline"
+                        className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center font-mono text-small text-lime-700 hover:underline"
                       >
                         {formatPhone(cb.phone)}
                       </a>

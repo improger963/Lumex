@@ -494,7 +494,7 @@ export function PromotionEditor({
                 value={targetId}
                 disabled={Boolean(record) || busy}
                 onChange={(event) => setTargetId(event.target.value)}
-                className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:h-10 sm:text-small"
+                className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 sm:h-10 sm:text-small"
               >
                 {kind === 'category'
                   ? categories.map((category) => (
@@ -587,7 +587,7 @@ export function PromotionEditor({
                 value={valueMode}
                 disabled={busy}
                 onChange={(event) => setValueMode(event.target.value as ValueMode)}
-                className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:h-10 sm:text-small"
+                className="h-11 w-full rounded-control border border-border-subtle bg-surface px-3 text-base text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 sm:h-10 sm:text-small"
               >
                 <option value="percent">
                   {t('admin.promotions.editor.type.percent')}

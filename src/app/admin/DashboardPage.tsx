@@ -58,7 +58,7 @@ function OrderStatusSummary({ status }: { status: OrderStatus }) {
   const { t } = useTranslation();
   const query = useAdminOrders({ status, page: 1, pageSize: 1 });
   return (
-    <Link to={`/admin/orders?status=${status}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:bg-emerald-50 active:scale-[0.99] motion-reduce:active:scale-100">
+    <Link to={`/admin/orders?status=${status}`} className="flex min-h-11 items-center justify-between gap-3 rounded-control px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:bg-lime-50 active:scale-[0.99] motion-reduce:active:scale-100">
       <StatusBadge status={status} dot />
       <div className="text-small font-semibold tabular-nums text-ink">
         {query.isLoading ? <Skeleton className="h-5 w-8" /> : query.isError ? t('customerSpace.dataUnavailable') : formatNumber(query.data?.total ?? 0)}
@@ -167,7 +167,7 @@ export function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex flex-wrap items-center gap-2 text-small">
             <span>{t('adminV7.range')}</span>
-            <select value={preset} onChange={(event) => { setPreset(event.target.value as PeriodPreset); setRangeError(false); }} className="h-11 rounded-control border border-border-subtle bg-surface px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+            <select value={preset} onChange={(event) => { setPreset(event.target.value as PeriodPreset); setRangeError(false); }} className="h-11 rounded-control border border-border-subtle bg-surface px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700">
               {PERIOD_OPTIONS.map((value) => <option key={value} value={value}>{t(`adminV7.periods.${value}`)}</option>)}
             </select>
           </label>
@@ -194,10 +194,10 @@ export function DashboardPage() {
       {!onboardingDismissed && (
         <div
           data-testid="admin-onboarding-banner"
-          className="flex flex-col gap-3 rounded-card border border-emerald-200 bg-emerald-50/75 p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-card border border-lime-200 bg-lime-50/75 p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-control bg-emerald-700 text-white">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-control bg-lime-400 text-graphite-900">
               <Sparkles className="size-4" aria-hidden="true" />
             </div>
             <div className="space-y-1">
@@ -226,7 +226,7 @@ export function DashboardPage() {
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <CardTitle>{t('adminV7.tasks')}</CardTitle>
-            <Link to="/admin/action-center" className="inline-flex min-h-9 items-center gap-1 rounded-control text-caption font-semibold text-emerald-800 transition-colors duration-(--motion-button) hover:text-emerald-700 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11">
+            <Link to="/admin/action-center" className="inline-flex min-h-9 items-center gap-1 rounded-control text-caption font-semibold text-lime-700 transition-colors duration-(--motion-button) hover:text-lime-700 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11">
               <span>{t('adminActionCenter.openActionCenter')}</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
@@ -241,7 +241,7 @@ export function DashboardPage() {
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {taskLinks.map((item) => (
-                <Link key={item.id} to={item.to} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:border-brand-300 hover:bg-surface-muted active:scale-[0.99] motion-reduce:active:scale-100">
+                <Link key={item.id} to={item.to} className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-border-subtle px-3 py-2 transition-[colors,transform] duration-(--motion-button) hover:border-lime-200 hover:bg-surface-muted active:scale-[0.99] motion-reduce:active:scale-100">
                   <span>{t(`adminActionCenter.items.${item.id}.label`)}</span>
                   <span className="font-semibold tabular-nums">{formatNumber(item.count)}</span>
                 </Link>
@@ -280,7 +280,7 @@ export function DashboardPage() {
                     <Link
                       key={p.id}
                       to={`/admin/products/${p.id}/edit`}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption text-ink transition-colors hover:border-emerald-600 [@media(pointer:coarse)]:min-h-11"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption text-ink transition-colors hover:border-lime-700 [@media(pointer:coarse)]:min-h-11"
                     >
                       <span className="max-w-[160px] truncate">
                         {getLocalized(p.name, lang)}
@@ -297,7 +297,7 @@ export function DashboardPage() {
 
           <Link
             to="/admin/inventory?low=1"
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-emerald-800 shadow-1 transition-colors hover:border-emerald-600 hover:bg-emerald-50 sm:min-h-9"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-4 py-2 text-caption font-semibold text-lime-700 shadow-1 transition-colors hover:border-lime-700 hover:bg-lime-50 sm:min-h-9"
           >
             <span>{t('admin.dashboard.lowStockViewAll')}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -327,9 +327,9 @@ export function DashboardPage() {
           {totalOutboxQueued > 0 && (
             <Link
               to="/admin/outbox"
-              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-medium text-ink transition-colors hover:border-emerald-600 sm:min-h-9"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted px-4 py-2 text-small font-medium text-ink transition-colors hover:border-lime-700 sm:min-h-9"
             >
-              <Clock className="size-4 shrink-0 text-emerald-600" />
+              <Clock className="size-4 shrink-0 text-lime-700" />
               <span>{t('adminExtra.outboxQueuedCount', { count: totalOutboxQueued })}</span>
             </Link>
           )}
@@ -414,19 +414,19 @@ export function DashboardPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
             <span className="text-small text-ink-muted">{t('adminExtra.conversionPaidRate')}</span>
-            <span className="font-sans font-bold tabular-nums text-emerald-800">
+            <span className="font-sans font-bold tabular-nums text-lime-700">
               {stats.conversionProxy.paidOrdersRate}%
             </span>
           </div>
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
             <span className="text-small text-ink-muted">{t('adminExtra.conversionRepeatRate')}</span>
-            <span className="font-sans font-bold tabular-nums text-emerald-800">
+            <span className="font-sans font-bold tabular-nums text-lime-700">
               {stats.conversionProxy.repeatCustomersRate}%
             </span>
           </div>
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
             <span className="text-small text-ink-muted">{t('adminExtra.conversionFulfillmentRate')}</span>
-            <span className="font-sans font-bold tabular-nums text-emerald-800">
+            <span className="font-sans font-bold tabular-nums text-lime-700">
               {stats.conversionProxy.fulfillmentRate}%
             </span>
           </div>
@@ -472,7 +472,7 @@ export function DashboardPage() {
             </CardTitle>
             <Link
               to="/admin/orders"
-              className="shrink-0 text-caption font-semibold text-emerald-700 transition-colors hover:underline"
+              className="shrink-0 text-caption font-semibold text-lime-700 transition-colors hover:underline"
             >
               {t('common.viewAll')}
             </Link>
@@ -495,7 +495,7 @@ export function DashboardPage() {
                     <Link
                       key={order.id}
                       to={`/admin/orders/${order.id}`}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-emerald-50/45"
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-lime-50/45"
                     >
                       <div className="min-w-0">
                         <p className="font-mono text-caption font-semibold text-ink">
@@ -536,7 +536,7 @@ export function DashboardPage() {
                               navigate(`/admin/orders/${order.id}`);
                             }
                           }}
-                          className="cursor-pointer transition-colors hover:bg-emerald-50/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+                          className="cursor-pointer transition-colors hover:bg-lime-50/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700"
                         >
                           <td className="px-4 py-3">
                             <p className="font-mono text-caption font-semibold text-ink">
@@ -577,7 +577,7 @@ export function DashboardPage() {
               </CardTitle>
               <Link
                 to="/admin/products"
-                className="text-caption font-semibold text-emerald-800 transition-colors hover:underline"
+                className="text-caption font-semibold text-lime-700 transition-colors hover:underline"
               >
                 {t('common.viewAll')}
               </Link>
@@ -593,7 +593,7 @@ export function DashboardPage() {
                     <Link
                       key={tp.productId}
                       to={`/admin/products/${tp.productId}/edit`}
-                      className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-emerald-50/45"
+                      className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-lime-50/45"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-small font-semibold text-ink">
@@ -625,7 +625,7 @@ export function DashboardPage() {
               </CardTitle>
               <Link
                 to="/admin/categories"
-                className="text-caption font-semibold text-emerald-800 transition-colors hover:underline"
+                className="text-caption font-semibold text-lime-700 transition-colors hover:underline"
               >
                 {t('common.viewAll')}
               </Link>
@@ -669,7 +669,7 @@ export function DashboardPage() {
               </CardTitle>
               <Link
                 to="/admin/orders?status=new"
-                className="text-caption font-semibold text-emerald-800 transition-colors hover:underline"
+                className="text-caption font-semibold text-lime-700 transition-colors hover:underline"
               >
                 {t('common.viewAll')}
               </Link>
@@ -685,7 +685,7 @@ export function DashboardPage() {
                     <Link
                       key={po.id}
                       to={`/admin/orders/${po.id}`}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-emerald-50/45 sm:flex-nowrap sm:px-5"
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-lime-50/45 sm:flex-nowrap sm:px-5"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-warning/15 text-lumex-warning-text">
@@ -723,7 +723,7 @@ export function DashboardPage() {
             </CardTitle>
             <Link
               to="/admin/audit"
-              className="text-caption font-semibold text-emerald-800 transition-colors hover:underline"
+              className="text-caption font-semibold text-lime-700 transition-colors hover:underline"
             >
               {t('common.viewAll')}
             </Link>
@@ -734,7 +734,7 @@ export function DashboardPage() {
                 <div key={log.id} className="flex items-center justify-between gap-3 px-5 py-3 text-small">
                   <div className="min-w-0">
                     <p className="font-medium text-ink truncate">
-                      <span className="font-semibold text-emerald-800">{log.actorName}</span>{' '}
+                      <span className="font-semibold text-lime-700">{log.actorName}</span>{' '}
                       <span className="text-ink-muted">({log.actorRole})</span> — {log.summary}
                     </p>
                     <p className="font-mono text-caption text-ink-muted">

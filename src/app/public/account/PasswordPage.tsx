@@ -89,7 +89,7 @@ export function PasswordPage() {
     <div className="w-full max-w-2xl">
       <Card>
         <CardHeader className="space-y-3 border-b border-border-subtle p-4 sm:p-6">
-          <span className="flex size-12 items-center justify-center rounded-control bg-emerald-50 text-emerald-800">
+          <span className="flex size-12 items-center justify-center rounded-control bg-lime-50 text-lime-700">
             <KeyRound className="size-6" aria-hidden="true" strokeWidth={1.75} />
           </span>
           <h1

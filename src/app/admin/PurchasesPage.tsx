@@ -79,7 +79,7 @@ export function PurchaseDraftEditor({ initial, onDone }: { initial?: PurchaseVie
             <option value="">{t('retail.select')}</option>
             {(suppliers.data ?? []).filter((supplier) => supplier.active || supplier.id === supplierId).map((supplier) => <option key={supplier.id} value={supplier.id} disabled={!supplier.active}>{supplier.name}</option>)}
           </select>
-          <Link className="inline-flex min-h-11 items-center text-small text-emerald-700" to="/admin/suppliers">{t('retail.suppliers')}</Link>
+          <Link className="inline-flex min-h-11 items-center text-small text-lime-700" to="/admin/suppliers">{t('retail.suppliers')}</Link>
         </FieldWrapper>
         <div className="grid gap-3 sm:grid-cols-2">
           <FieldWrapper htmlFor="purchase-search" label={t('retail.search')}><Input id="purchase-search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); setProductId(''); setVariantId(''); }} /></FieldWrapper>
@@ -133,7 +133,7 @@ export function PurchasesPage() {
   const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState('');
   const columns: ColumnDef<PurchaseView, unknown>[] = [
-    { id: 'id', header: t('retail.document'), cell: ({ row }) => <Link className="inline-flex min-h-11 items-center text-emerald-700" to={`/admin/purchases/${row.original.id}`}>{row.original.id}</Link> },
+    { id: 'id', header: t('retail.document'), cell: ({ row }) => <Link className="inline-flex min-h-11 items-center text-lime-700" to={`/admin/purchases/${row.original.id}`}>{row.original.id}</Link> },
     { accessorKey: 'supplierName', header: t('retail.supplier') },
     { id: 'status', header: t('retail.status'), cell: ({ row }) => t(`retail.purchaseStatus.${row.original.status}`) },
     { id: 'progress', header: t('retail.received'), cell: ({ row }) => `${row.original.lines.reduce((sum, line) => sum + line.received, 0)} / ${row.original.lines.reduce((sum, line) => sum + line.quantity, 0)}` },
@@ -147,7 +147,7 @@ export function PurchasesPage() {
         <select aria-label={t('retail.status')} value={status} onChange={(event) => setStatus(event.target.value)} className={`${retailSelectClass} sm:max-w-xs`}>
           <option value="">{t('admin.common.all')}</option>{['draft', 'ordered', 'partially_received', 'received', 'cancelled'].map((value) => <option value={value} key={value}>{t(`retail.purchaseStatus.${value}`)}</option>)}
         </select>
-        <Link to="/admin/inventory" className="inline-flex min-h-11 items-center text-small text-emerald-700">{t('adminExtra.inventoryTitle')}</Link>
+        <Link to="/admin/inventory" className="inline-flex min-h-11 items-center text-small text-lime-700">{t('adminExtra.inventoryTitle')}</Link>
       </div>
       <p className="text-small text-ink-muted">{t(isAdmin ? 'retail.purchaseHint' : 'retail.managerPurchaseHint')}</p>
       <DataTable data={(query.data ?? []).filter((entry) => !status || entry.status === status)} columns={columns} getRowId={(row) => row.id} isLoading={query.isLoading} isFetching={query.isFetching} />

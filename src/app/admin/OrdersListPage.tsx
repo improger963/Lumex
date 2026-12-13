@@ -419,7 +419,7 @@ export function OrdersListPage() {
           <Link
             to={`/admin/orders/${row.original.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="font-mono font-semibold whitespace-nowrap text-emerald-800 hover:underline"
+            className="font-mono font-semibold whitespace-nowrap text-lime-700 hover:underline"
           >
             {row.original.id}
           </Link>
@@ -566,7 +566,7 @@ export function OrdersListPage() {
               aria-label={t('admin.perfection.quickView')}
               title={t('admin.perfection.quickView')}
             >
-              <Eye className="size-4 text-emerald-800" />
+              <Eye className="size-4 text-lime-700" />
             </Button>
             <Button
               type="button"
@@ -762,16 +762,16 @@ export function OrdersListPage() {
                 onClick={() => updateParam('status', st)}
                 aria-pressed={active}
                 className={cn(
-                  'relative flex min-h-10 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) whitespace-nowrap active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11',
+                  'relative flex min-h-10 shrink-0 items-center gap-2 rounded-control px-4 py-2 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) whitespace-nowrap active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 [@media(pointer:coarse)]:min-h-11',
                   active
-                    ? 'font-semibold text-emerald-800'
+                    ? 'font-semibold text-lime-700'
                     : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                 )}
               >
                 {active && (
                   <SelectionIndicator
                     layoutId="admin-orders-status-pill"
-                    className="absolute inset-0 rounded-control bg-emerald-50"
+                    className="absolute inset-0 rounded-control bg-lime-50"
                   />
                 )}
                 <span className="relative z-10">{label}</span>
@@ -779,7 +779,7 @@ export function OrdersListPage() {
                   className={cn(
                     'relative z-10 rounded-full px-2 py-1 font-sans text-micro font-semibold leading-none tabular-nums',
                     active
-                      ? 'bg-emerald-700 text-white'
+                      ? 'bg-lime-400 text-graphite-900'
                       : 'bg-surface-muted text-ink-muted',
                   )}
                 >
@@ -818,7 +818,7 @@ export function OrdersListPage() {
                 value={statusParam}
                 onChange={(e) => updateParam('status', e.target.value)}
                 aria-label={t('admin.orders.columns.status')}
-                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:w-auto sm:text-small"
+                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 sm:h-10 sm:w-auto sm:text-small"
               >
                 <option value="">
                   {t('admin.orders.columns.status')}: {t('admin.common.all')}
@@ -834,7 +834,7 @@ export function OrdersListPage() {
                 value={paymentParam}
                 onChange={(e) => updateParam('payment', e.target.value)}
                 aria-label={t('adminExtra.paymentFilter')}
-                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:w-auto sm:text-small"
+                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 sm:h-10 sm:w-auto sm:text-small"
               >
                 <option value="">
                   {t('adminExtra.paymentFilter')}: {t('admin.common.all')}
@@ -850,7 +850,7 @@ export function OrdersListPage() {
                 value={paymentStatusParam}
                 onChange={(e) => updateParam('paymentStatus', e.target.value)}
                 aria-label={t('adminExtra.paymentStatusFilter')}
-                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-10 sm:w-auto sm:text-small"
+                className="h-11 w-full max-w-full rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 sm:h-10 sm:w-auto sm:text-small"
               >
                 <option value="">
                   {t('adminExtra.paymentStatusFilter')}: {t('admin.common.all')}
@@ -885,7 +885,7 @@ export function OrdersListPage() {
                   type="checkbox"
                   checked={lateParam}
                   onChange={(e) => updateParam('late', e.target.checked ? '1' : '')}
-                  className="size-4 accent-emerald-700"
+                  className="size-4 accent-lime-700"
                   data-testid="orders-filter-late"
                 />
                 <span>{t('delivery.order.lateFilter')}</span>
@@ -896,7 +896,7 @@ export function OrdersListPage() {
                   type="checkbox"
                   checked={atRiskParam}
                   onChange={(e) => updateParam('atRisk', e.target.checked ? '1' : '')}
-                  className="size-4 accent-emerald-700"
+                  className="size-4 accent-lime-700"
                   data-testid="orders-filter-at-risk"
                 />
                 <span>{t('delivery.order.atRiskOnly')}</span>
@@ -909,7 +909,7 @@ export function OrdersListPage() {
           <div
             role="status"
             data-testid="new-orders-banner"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900 shadow-1"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-lime-200 bg-lime-50 px-4 py-3 text-small text-lime-800 shadow-1"
           >
             <span className="font-medium">
               {t('admin.realtime.newOrdersBanner', { count: pendingNewOrders })}
@@ -954,7 +954,7 @@ export function OrdersListPage() {
               </div>
               <Link
                 to={`/admin/orders/${order.id}`}
-                className="font-semibold text-emerald-800 hover:underline"
+                className="font-semibold text-lime-700 hover:underline"
               >
                 {t('admin.perfection.fullDetail')} →
               </Link>
@@ -979,7 +979,7 @@ export function OrdersListPage() {
                       <button
                         type="button"
                         onClick={() => setQuickViewOrder(order)}
-                        className="inline-flex min-h-11 items-center font-mono text-small font-bold text-emerald-800 hover:underline sm:min-h-9"
+                        className="inline-flex min-h-11 items-center font-mono text-small font-bold text-lime-700 hover:underline sm:min-h-9"
                       >
                         {order.id}
                       </button>
@@ -1065,7 +1065,7 @@ export function OrdersListPage() {
               exit="exit"
               aria-live="polite"
               className={cn(
-                'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-emerald-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
+                'safe-bottom-bar sticky bottom-0 z-20 flex max-h-[45dvh] flex-wrap items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-card border border-lime-200 bg-surface px-4 py-3 text-ink shadow-2 sm:bottom-3',
                 keyboardOpen && 'hidden sm:flex',
               )}
             >
@@ -1080,7 +1080,7 @@ export function OrdersListPage() {
                   value={bulkStatus}
                   onChange={(e) => setBulkStatus(e.target.value as OrderStatus)}
                   aria-label={t('admin.orders.bulkStatus')}
-                  className="h-11 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:h-9 sm:text-small"
+                  className="h-11 rounded-control border border-border-strong bg-surface px-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 sm:h-9 sm:text-small"
                 >
                   {(['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'] as OrderStatus[]).map(
                     (st) => (
@@ -1191,7 +1191,7 @@ export function OrdersListPage() {
                     <p className="font-semibold text-ink">{quickViewOrder.customer.name}</p>
                     <p className="font-mono text-caption text-ink-muted">{quickViewOrder.customer.phone}</p>
                     {quickViewOrder.customer.email && (
-                      <a href={`mailto:${quickViewOrder.customer.email}`} className="inline-flex min-h-11 items-center break-all text-caption text-emerald-800 hover:underline">{quickViewOrder.customer.email}</a>
+                      <a href={`mailto:${quickViewOrder.customer.email}`} className="inline-flex min-h-11 items-center break-all text-caption text-lime-700 hover:underline">{quickViewOrder.customer.email}</a>
                     )}
                   </div>
 

@@ -96,14 +96,14 @@ export function Segmented<T extends string | number>({
             className={cn(
               'relative min-h-11 max-w-full rounded-control px-3 py-2 text-small font-semibold transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none',
               selected
-                ? 'text-white'
+                ? 'text-graphite-900'
                 : 'text-ink-muted hover:text-ink',
             )}
           >
             {selected && (
               <SelectionIndicator
                 layoutId={`segmented-${indicatorId}`}
-                className="absolute inset-0 rounded-control bg-emerald-700 shadow-1"
+                className="absolute inset-0 rounded-control bg-lime-400 shadow-1"
               />
             )}
             <span className="relative z-10">{option.label}</span>
@@ -217,7 +217,7 @@ export function DeltaTag({
     <span
       className={cn(
         'inline-flex items-center gap-1 text-caption font-semibold tabular-nums',
-        positive && 'text-emerald-700',
+        positive && 'text-lime-700',
         negative && 'text-lumex-error-text',
         !positive && !negative && 'text-ink-muted',
       )}

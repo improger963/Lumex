@@ -40,7 +40,7 @@ export default function DashboardRevenueChart({
     >
       <div className="flex flex-wrap items-center gap-4 text-caption text-ink-muted">
         <span className="inline-flex items-center gap-2 font-medium text-ink">
-          <span className="size-2.5 rounded-full bg-emerald-700" aria-hidden="true" />
+          <span className="size-2.5 rounded-full bg-lime-500" aria-hidden="true" />
           <span>{t('adminWorkspace.revenue')}:</span>
           <span className="font-sans font-semibold tabular-nums">{formatAmd(totalRevenue)}</span>
         </span>
@@ -58,8 +58,8 @@ export default function DashboardRevenueChart({
           >
             <defs>
               <linearGradient id="lumexRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={CHART_COLORS.emerald600} stopOpacity={0.28} />
-                <stop offset="95%" stopColor={CHART_COLORS.emerald600} stopOpacity={0.02} />
+                <stop offset="5%" stopColor={CHART_COLORS.lime500} stopOpacity={0.28} />
+                <stop offset="95%" stopColor={CHART_COLORS.lime500} stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid
@@ -84,7 +84,7 @@ export default function DashboardRevenueChart({
               width={64}
             />
             <Tooltip
-              cursor={{ stroke: CHART_COLORS.emerald600, strokeWidth: 1, strokeDasharray: '3 3' }}
+              cursor={{ stroke: CHART_COLORS.lime500, strokeWidth: 1, strokeDasharray: '3 3' }}
               contentStyle={{
                 backgroundColor: CHART_COLORS.surface,
                 borderColor: CHART_COLORS.borderSubtle,
@@ -101,11 +101,11 @@ export default function DashboardRevenueChart({
             <Area
               type="monotone"
               dataKey="revenue"
-              stroke={CHART_COLORS.emerald700}
+              stroke={CHART_COLORS.lime600}
               strokeWidth={2.25}
               fillOpacity={1}
               fill="url(#lumexRevenueFill)"
-              activeDot={{ r: 5, fill: CHART_COLORS.emerald700, stroke: CHART_COLORS.surface, strokeWidth: 2 }}
+              activeDot={{ r: 5, fill: CHART_COLORS.lime600, stroke: CHART_COLORS.surface, strokeWidth: 2 }}
               isAnimationActive={!prefersReducedMotion}
               animationDuration={200}
             />

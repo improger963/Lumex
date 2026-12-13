@@ -200,11 +200,11 @@ export function CouponsPage() {
           <button
             type="button"
             onClick={() => void handleCopyCode(row.original.code)}
-            className="group inline-flex min-h-11 max-w-full items-center gap-2 rounded-control px-2 py-1 font-mono font-bold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-emerald-50 hover:text-emerald-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none"
+            className="group inline-flex min-h-11 max-w-full items-center gap-2 rounded-control px-2 py-1 font-mono font-bold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transition-none"
           >
             <span className="break-all">{row.original.code}</span>
             <Copy
-              className="size-4 text-ink-muted opacity-70 transition-opacity group-hover:text-emerald-700 group-hover:opacity-100"
+              className="size-4 text-ink-muted opacity-70 transition-opacity group-hover:text-lime-700 group-hover:opacity-100"
               aria-hidden="true"
             />
           </button>
@@ -214,7 +214,7 @@ export function CouponsPage() {
         id: 'type',
         header: t('admin.coupons.columns.type'),
         cell: ({ row }) => (
-          <StatusPill tone={row.original.type === 'percent' ? 'emerald' : 'neutral'}>
+          <StatusPill tone={row.original.type === 'percent' ? 'lime' : 'neutral'}>
             {row.original.type === 'percent'
               ? t('admin.coupons.types.percent')
               : t('admin.coupons.types.fixed')}
@@ -412,9 +412,9 @@ export function CouponsPage() {
                     <label
                       key={optionType}
                       className={cn(
-                        'flex min-h-11 sm:min-h-10 cursor-pointer items-center justify-center rounded-control border px-3 py-2 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.98] focus-within:ring-2 focus-within:ring-emerald-600 motion-reduce:transition-none',
+                        'flex min-h-11 sm:min-h-10 cursor-pointer items-center justify-center rounded-control border px-3 py-2 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.98] focus-within:ring-2 focus-within:ring-lime-700 motion-reduce:transition-none',
                         selected
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-1'
+                          ? 'border-lime-700 bg-lime-50 text-lime-700 shadow-1'
                           : 'border-border-subtle bg-surface text-ink hover:bg-surface-muted',
                       )}
                     >

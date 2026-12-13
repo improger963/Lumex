@@ -72,7 +72,7 @@ export function NotificationBell() {
             type="button"
             data-testid="notification-bell-trigger"
             aria-label={totalUnread > 0 ? t('customerSpace.unreadCount', { count: totalUnread }) : t('comm.bell.ariaLabel')}
-            className="relative inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-[background-color,color,transform] duration-(--motion-button) hover:bg-surface-muted hover:text-ink active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transform-none"
+            className="relative inline-flex size-11 items-center justify-center rounded-full text-ink-muted transition-[background-color,color,transform] duration-(--motion-button) hover:bg-surface-muted hover:text-ink active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transform-none"
           />
         }
       >
@@ -86,7 +86,7 @@ export function NotificationBell() {
               animate={{ opacity: 1, scale: 1 }}
               exit={prefersReduced ? undefined : { opacity: 0, scale: 0.72 }}
               transition={getReducedTransition(prefersReduced, LUMEX_SPRING.tactile)}
-              className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-brand-800 px-1 font-sans text-micro font-bold text-white tabular-nums"
+              className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-lime-400 px-1 font-sans text-micro font-bold text-graphite-900 tabular-nums"
             >
               {totalUnread > 99 ? '99+' : totalUnread}
             </motion.span>
@@ -108,7 +108,7 @@ export function NotificationBell() {
               data-testid="notification-mark-all-read"
               onClick={() => markAllRead.mutate(undefined, { onError: () => toast.error(t('common.errorDescription')) })}
               disabled={markAllRead.isPending}
-              className="min-h-11 gap-2 px-2 text-caption font-semibold text-emerald-800 hover:bg-emerald-50"
+              className="min-h-11 gap-2 px-2 text-caption font-semibold text-lime-700 hover:bg-lime-50"
             >
               <CheckCheck className="size-4" aria-hidden="true" />
               <span>{t('comm.bell.markAllRead')}</span>
@@ -128,13 +128,13 @@ export function NotificationBell() {
           ) : notificationsQuery.isError ? (
             <div className="space-y-2 p-4 text-small text-ink-muted">
               <p role="alert">{t('common.errorDescription')}</p>
-              <DropdownMenuItem closeOnClick={false} onClick={() => void notificationsQuery.refetch()} className="min-h-11 justify-center font-semibold text-emerald-800">
+              <DropdownMenuItem closeOnClick={false} onClick={() => void notificationsQuery.refetch()} className="min-h-11 justify-center font-semibold text-lime-700">
                 {t('common.retry')}
               </DropdownMenuItem>
             </div>
           ) : notifications.length === 0 ? (
             <div className="space-y-3 px-5 py-8 text-center">
-              <span className="mx-auto flex size-12 items-center justify-center text-brand-800"><Bell className="size-6" aria-hidden="true" strokeWidth={1.75} /></span>
+              <span className="mx-auto flex size-12 items-center justify-center text-ink"><Bell className="size-6" aria-hidden="true" strokeWidth={1.75} /></span>
               <p className="text-small font-semibold text-ink">{t('comm.bell.empty')}</p>
               <p className="text-caption text-ink-muted">{t('customerSpace.notificationsHint')}</p>
             </div>
@@ -145,15 +145,15 @@ export function NotificationBell() {
                 data-testid={`notification-item-${item.id}`}
                 onClick={() => handleNotificationClick(item)}
                 className={cn(
-                  'flex min-h-11 w-full items-start gap-3 rounded-none px-4 py-4 text-left transition-colors duration-(--motion-button) hover:bg-surface-muted data-highlighted:bg-emerald-50',
-                  !item.read && 'border-l-2 border-brand-800 bg-surface-sage'
+                  'flex min-h-11 w-full items-start gap-3 rounded-none px-4 py-4 text-left transition-colors duration-(--motion-button) hover:bg-surface-muted data-highlighted:bg-lime-50',
+                  !item.read && 'border-l-2 border-lime-400 bg-surface-select'
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
                     'flex size-10 shrink-0 items-center justify-center rounded-control',
-                    item.read ? 'text-ink-muted' : 'text-brand-800'
+                    item.read ? 'text-ink-muted' : 'text-ink'
                   )}
                 >
                   <NotificationIcon type={item.type} />
@@ -169,7 +169,7 @@ export function NotificationBell() {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-ink-muted tabular-nums">
                     <time dateTime={item.createdAt}>{formatDateTime(item.createdAt, lang)}</time>
                     {item.linkUrl && (
-                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
+                      <span className="inline-flex items-center gap-1 font-semibold text-lime-700">
                         <span>{t('comm.bell.openItem')}</span>
                         <ExternalLink className="size-3" aria-hidden="true" />
                       </span>
@@ -185,7 +185,7 @@ export function NotificationBell() {
           <div className="shrink-0 border-t border-border-subtle bg-surface-muted/40 p-2">
             <DropdownMenuItem
               render={<Link to="/account/notifications" />}
-              className="min-h-11 justify-center text-caption font-semibold text-emerald-800"
+              className="min-h-11 justify-center text-caption font-semibold text-lime-700"
             >
               {t('comm.bell.viewAllInAccount')}
             </DropdownMenuItem>

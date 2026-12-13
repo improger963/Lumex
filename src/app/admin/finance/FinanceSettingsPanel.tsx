@@ -71,7 +71,7 @@ export function FinanceSettingsPanel({
         if (dirty && !mutation.isPending) save();
       }}
     >
-      <p className="rounded-control border border-emerald-200 bg-emerald-50 px-4 py-3 text-small text-emerald-900">{t('adminWorkspace.financialAccess')}</p>
+      <p className="rounded-control border border-lime-200 bg-lime-50 px-4 py-3 text-small text-lime-800">{t('adminWorkspace.financialAccess')}</p>
       <fieldset disabled={mutation.isPending} className="min-w-0 space-y-5">
       <SectionCard title={t('finance.settings.title')} hint={t('finance.settings.hint')}>
         <div className="space-y-5">
@@ -331,7 +331,7 @@ export function FinanceSettingsPanel({
       </fieldset>
       <div role="status" aria-live="polite" className="space-y-1">
         {mutation.isSuccess && !dirty && (
-          <p className="text-small font-medium text-emerald-800">{t('finance.settings.saved')}</p>
+          <p className="text-small font-medium text-lime-700">{t('finance.settings.saved')}</p>
         )}
         {mutation.isError && (
           <p className="text-small font-medium text-lumex-error-text">

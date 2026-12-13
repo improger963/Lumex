@@ -6,8 +6,8 @@
   "display": "standalone",
   "lang": "hy",
   "dir": "ltr",
-  "background_color": "#F8F8F5",
-  "theme_color": "#043D30",
+  "background_color": "#F5F5F5",
+  "theme_color": "#18181B",
   "icons": [
     {
       "src": "/icon-192.png",

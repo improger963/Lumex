@@ -75,7 +75,7 @@ export function ForgotPasswordPage() {
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
           >
             <Logo size="lg" />
           </Link>
@@ -107,10 +107,10 @@ export function ForgotPasswordPage() {
                     duration: prefersReduced ? 0 : MOTION_DURATION.component,
                     ease: LUMEX_EASE,
                   }}
-                  className="space-y-4 rounded-card border border-emerald-200 bg-emerald-50 p-5 text-center"
+                  className="space-y-4 rounded-card border border-lime-200 bg-lime-50 p-5 text-center"
                 >
-                  <Mail className="mx-auto size-10 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
-                  <p className="text-small leading-relaxed text-emerald-900">{t('auth.forgot.success')}</p>
+                  <Mail className="mx-auto size-10 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
+                  <p className="text-small leading-relaxed text-lime-800">{t('auth.forgot.success')}</p>
                 </motion.div>
               ) : (
                 <motion.form
@@ -168,7 +168,7 @@ export function ForgotPasswordPage() {
             <div className="pt-2 text-center">
               <Link
                 to="/login"
-                className="inline-flex min-h-11 items-center gap-2 text-small font-medium text-emerald-800 underline-offset-4 transition-colors duration-(--motion-button) hover:underline"
+                className="inline-flex min-h-11 items-center gap-2 text-small font-medium text-lime-700 underline-offset-4 transition-colors duration-(--motion-button) hover:underline"
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 <span>{t('auth.forgot.backToLogin')}</span>

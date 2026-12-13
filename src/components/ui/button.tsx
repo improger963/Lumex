@@ -6,14 +6,15 @@ import { cn } from '../../lib/utils';
 import { SparkSpinner } from '../common/SparkSpinner';
 
 const buttonVariants = cva(
-  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control text-small font-semibold transition-[background-color,color,border-color,box-shadow,transform] duration-(--motion-button) motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control text-small font-semibold transition-[background-color,color,border-color,box-shadow,transform] duration-(--motion-button) motion-reduce:transform-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
+        /* Bright lime surface, graphite label: white on lime is 1.7:1. */
         default:
-          'bg-brand-800 text-white shadow-1 hover:bg-brand-900 hover:shadow-2 active:scale-[0.98] disabled:hover:bg-brand-800 disabled:hover:shadow-1 aria-disabled:hover:bg-brand-800',
-        obsidian:
-          'bg-obsidian-900 text-white shadow-1 hover:bg-obsidian-800 hover:shadow-2 active:translate-y-0 active:scale-[0.98]',
+          'bg-action text-action-foreground shadow-1 hover:bg-action-hover hover:shadow-2 active:scale-[0.98] disabled:hover:bg-action disabled:hover:shadow-1 aria-disabled:hover:bg-action',
+        graphite:
+          'bg-graphite-900 text-white shadow-1 hover:bg-graphite-800 hover:shadow-2 active:translate-y-0 active:scale-[0.98]',
         secondary:
           'border border-border-strong bg-surface text-ink shadow-1 hover:border-ink hover:bg-surface-muted active:scale-[0.98] disabled:hover:border-border-strong disabled:hover:bg-surface',
         outline:

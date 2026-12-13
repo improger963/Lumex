@@ -107,7 +107,7 @@ export function ProductOperationDialog({ request, onClose }: { request: ProductO
               <div><p className="font-semibold">{t('adminV7.before')}</p>{describe(row.before)}</div>
               <div><p className="font-semibold">{t('adminV7.after')}</p>{describe(row.after)}</div>
             </div>
-            {committed && <p className="text-emerald-800">{t('adminV7.applied')} {row.after && <Link className="underline" to={`/admin/products/${row.after.id}/edit`}>{t('admin.common.edit')}</Link>}</p>}
+            {committed && <p className="text-lime-700">{t('adminV7.applied')} {row.after && <Link className="underline" to={`/admin/products/${row.after.id}/edit`}>{t('admin.common.edit')}</Link>}</p>}
           </>}
         </li>)}
       </ul>}

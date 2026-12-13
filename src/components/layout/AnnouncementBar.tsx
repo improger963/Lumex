@@ -20,7 +20,7 @@ function isLive(announcement: AnnouncementContent, now = Date.now()): boolean {
 
 const TONE_CLASSES: Record<NonNullable<AnnouncementContent['tone']>, string> = {
   info: 'border-border-subtle bg-surface-muted text-ink',
-  success: 'border-emerald-800 bg-emerald-800 text-white',
+  success: 'border-lime-700 bg-lime-400 text-graphite-900',
   warning: 'border-status-warning/35 bg-status-warning/15 text-ink',
 };
 
@@ -82,7 +82,7 @@ export function AnnouncementBar() {
           onClick={() => setDismissed(true)}
           aria-label={t('common.close')}
           className={cn(
-            'inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+            'inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
             isDark ? 'text-white/80 hover:bg-white/15 hover:text-white' : 'text-ink-muted hover:bg-surface hover:text-ink',
           )}
         >

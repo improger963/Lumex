@@ -728,7 +728,7 @@ export function ProductPage() {
                   {brand ? (
                     <Link
                       to={`/brand/${brand.slug}`}
-                      className="text-caption font-semibold text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                      className="text-caption font-semibold text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                     >
                       {brand.name}
                     </Link>
@@ -755,7 +755,7 @@ export function ProductPage() {
                         block: 'start',
                       });
                     }}
-                    className="inline-flex min-h-11 flex-wrap items-center gap-2 rounded-control text-caption text-ink-muted tabular-nums hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="inline-flex min-h-11 flex-wrap items-center gap-2 rounded-control text-caption text-ink-muted tabular-nums hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                   >
                     <Star className="size-4 fill-status-warning text-status-warning" aria-hidden="true" />
                     <span className="font-semibold text-ink">{ratingAvg.toFixed(1)}</span>
@@ -773,7 +773,7 @@ export function ProductPage() {
               <div
                 className={cn(
                   'space-y-2 border-t border-border-subtle pt-4 transition-colors duration-(--motion-hover) motion-reduce:transition-none',
-                  liveUpdated && 'rounded-control bg-emerald-50/60 px-3 -mx-3 ring-1 ring-emerald-500/40',
+                  liveUpdated && 'rounded-control bg-lime-50/60 px-3 -mx-3 ring-1 ring-lime-600/40',
                 )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -784,7 +784,7 @@ export function ProductPage() {
                     size="detail"
                   />
                   {wholesaleApplied && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-micro font-semibold text-emerald-800">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-lime-50 px-2.5 py-1 text-micro font-semibold text-lime-700">
                       {wholesaleLabel}
                     </span>
                   )}
@@ -794,7 +794,7 @@ export function ProductPage() {
                     className="inline-flex"
                   >
                     <StatusPill
-                      tone="emerald"
+                      tone="lime"
                       dot
                       data-testid="live-updated-badge"
                       className="text-micro"
@@ -804,7 +804,7 @@ export function ProductPage() {
                   </PresenceFade>
                 </div>
                 {wholesaleApplied && (
-                  <p className="text-caption text-emerald-800">
+                  <p className="text-caption text-lime-700">
                     {t('product.wholesalePriceNote')}
                   </p>
                 )}
@@ -854,10 +854,10 @@ export function ProductPage() {
                           onClick={() => setSelectedVariantId(variant.id)}
                           aria-pressed={active}
                           className={cn(
-                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                            'inline-flex min-h-11 max-w-full items-center gap-2 break-words rounded-control border px-4 py-2 text-left text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
                             active
-                              ? 'border-brand-800 bg-brand-800 text-white shadow-1'
-                              : 'border-border-strong bg-surface text-ink hover:border-emerald-400 hover:bg-surface-soft',
+                              ? 'border-lime-400 bg-lime-400 text-graphite-900 shadow-1'
+                              : 'border-border-strong bg-surface text-ink hover:border-lime-500 hover:bg-surface-soft',
                             variantOut && 'opacity-55',
                           )}
                         >
@@ -871,9 +871,9 @@ export function ProductPage() {
 
               {/* Quantity + Primary Actions OR Back-in-Stock Notify */}
               {needsBackInStock ? (
-                <div className="space-y-3 rounded-card bg-surface-warm p-4">
+                <div className="space-y-3 rounded-card bg-surface-muted p-4">
                   <div className="flex items-start gap-3">
-                    <Bell className="mt-1 size-4 shrink-0 text-emerald-800" />
+                    <Bell className="mt-1 size-4 shrink-0 text-lime-700" />
                     <div className="space-y-1">
                       <p className="text-small font-semibold text-ink">
                         {t('productExtra.notifyMeTitle')}
@@ -885,7 +885,7 @@ export function ProductPage() {
                   </div>
                   {backInStockSubmitted ? (
                     <div className="space-y-3">
-                      <div className="flex items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-caption font-medium text-emerald-800">
+                      <div className="flex items-center gap-2 rounded-control border border-lime-200 bg-lime-50 px-3 py-2 text-caption font-medium text-lime-700">
                         <CheckCircle2 className="size-4 shrink-0" />
                         <span>{t('productExtra.notifyMeSuccess')}</span>
                       </div>
@@ -897,7 +897,7 @@ export function ProductPage() {
                           {t('comm.push.promptTitle')}
                         </p>
                         {pushPermission === 'granted' ? (
-                          <p className="text-caption font-medium text-emerald-800">
+                          <p className="text-caption font-medium text-lime-700">
                             {t('comm.push.enabledBadge')}
                           </p>
                         ) : pushPermission === 'denied' ? (
@@ -1026,7 +1026,7 @@ export function ProductPage() {
                     variant="secondary"
                     onClick={() => setQuickOrderOpen(true)}
                   >
-                    <Zap className="size-4 text-emerald-800" aria-hidden="true" />
+                    <Zap className="size-4 text-lime-700" aria-hidden="true" />
                     <span>{t('product.quickOrder')}</span>
                   </Button>
                 )}
@@ -1040,7 +1040,7 @@ export function ProductPage() {
                   <Heart
                     className={cn(
                       'size-4',
-                      wishlisted && 'fill-brand-800 text-brand-800'
+                      wishlisted && 'fill-lime-400 text-ink'
                     )}
                     aria-hidden="true"
                   />
@@ -1152,7 +1152,7 @@ export function ProductPage() {
                   className={cn(
                     'flex cursor-pointer items-center gap-3 rounded-control border p-3 transition-colors duration-(--motion-button) motion-reduce:transition-none',
                     checked
-                      ? 'border-emerald-300 bg-emerald-50/50'
+                      ? 'border-lime-300 bg-lime-50/50'
                       : 'border-border-subtle bg-surface-muted/60',
                   )}
                 >
@@ -1201,7 +1201,7 @@ export function ProductPage() {
               aria-expanded={descOpen}
               aria-controls="pdp-tab-description"
               onClick={() => setDescOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
             >
               <span>{t('product.tabs.description')}</span>
               <ChevronDown
@@ -1226,7 +1226,7 @@ export function ProductPage() {
               aria-expanded={specsOpen}
               aria-controls="pdp-tab-specs"
               onClick={() => setSpecsOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
             >
               <span>{t('product.tabs.specs')}</span>
               <ChevronDown
@@ -1294,7 +1294,7 @@ export function ProductPage() {
               aria-expanded={shippingOpen}
               aria-controls="pdp-tab-shipping"
               onClick={() => setShippingOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
             >
               <span>{t('product.tabs.delivery')}</span>
               <ChevronDown
@@ -1321,7 +1321,7 @@ export function ProductPage() {
               aria-expanded={reviewsOpen}
               aria-controls="pdp-tab-reviews"
               onClick={() => setReviewsOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="flex w-full items-center justify-between gap-3 py-5 text-left font-heading text-h4 font-semibold text-ink transition-colors duration-(--motion-button) hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
             >
               <span>{t('product.tabs.reviews')} ({reviewCount})</span>
               <ChevronDown
@@ -1420,7 +1420,7 @@ export function ProductPage() {
                             onClick={() => reviewForm.setValue('rating', star)}
                             aria-label={`${t('productExtra.ratingLabel')}: ${star}/5`}
                             aria-pressed={reviewForm.watch('rating') === star}
-                            className="inline-flex size-11 items-center justify-center rounded-control transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                            className="inline-flex size-11 items-center justify-center rounded-control transition-colors duration-(--motion-button) hover:bg-surface-muted motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                           >
                             <Star
                               className={cn(

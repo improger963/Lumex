@@ -450,7 +450,7 @@ function BackToTopButton({ visible }: { visible: boolean }) {
           'calc(max(var(--lumex-floating-bottom, 16px), env(safe-area-inset-bottom, 0px)) + var(--lumex-support-height, 0px) + 12px)',
       }}
       className={cn(
-        'lumex-back-to-top no-print fixed right-4 z-(--lumex-z-sticky) flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink shadow-2 backdrop-blur-md transition-[opacity,transform,background-color] duration-(--motion-hover) motion-reduce:transition-none motion-reduce:transform-none hover:border-emerald-600 hover:bg-emerald-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+        'lumex-back-to-top no-print fixed right-4 z-(--lumex-z-sticky) flex size-11 items-center justify-center rounded-control border border-border-subtle bg-surface/95 text-ink shadow-2 backdrop-blur-md transition-[opacity,transform,background-color] duration-(--motion-hover) motion-reduce:transition-none motion-reduce:transform-none hover:border-lime-700 hover:bg-lime-400 hover:text-graphite-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
         shouldShow
           ? 'translate-y-0 opacity-100 pointer-events-auto'
           : 'translate-y-3 opacity-0 pointer-events-none',

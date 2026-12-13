@@ -218,8 +218,8 @@ export function DataTable<TData>({
                   onRowClick(row.original);
                 }}
                 className={cn(
-                  'p-4 transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
-                  isSelected && 'bg-surface-sage',
+                  'p-4 transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700',
+                  isSelected && 'bg-surface-select',
                   onRowClick && 'cursor-pointer active:bg-surface-soft',
                 )}
               >
@@ -259,8 +259,8 @@ export function DataTable<TData>({
                 onRowClick(row.original);
               }}
               className={cn(
-                'space-y-3 p-4 transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
-                isSelected && 'bg-surface-sage',
+                'space-y-3 p-4 transition-colors duration-(--motion-button) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700',
+                isSelected && 'bg-surface-select',
                 onRowClick && 'cursor-pointer active:bg-surface-soft',
               )}
             >
@@ -326,7 +326,7 @@ export function DataTable<TData>({
           // whole page scrolls, taking the sticky header, filters and pagination
           // out of view. With a max-height the region owns the vertical scroll
           // and the sticky <thead> works; short tables show no scrollbar.
-          'hidden w-full overflow-auto overscroll-contain transition-opacity duration-(--motion-hover) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 sm:block',
+          'hidden w-full overflow-auto overscroll-contain transition-opacity duration-(--motion-hover) motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700 sm:block',
           isFetching && !isLoading && 'opacity-75',
           maxHeightClassName,
         )}
@@ -388,9 +388,9 @@ export function DataTable<TData>({
                           </span>
                           {isSorted ? (
                             sort?.dir === 'asc' ? (
-                              <ArrowUp className="size-3.5 text-emerald-600" />
+                              <ArrowUp className="size-3.5 text-lime-700" />
                             ) : (
-                              <ArrowDown className="size-3.5 text-emerald-600" />
+                              <ArrowDown className="size-3.5 text-lime-700" />
                             )
                           ) : (
                             <ArrowUpDown className="size-3.5 opacity-45" />
@@ -437,8 +437,8 @@ export function DataTable<TData>({
                     }}
                     className={cn(
                       'group transition-colors duration-(--motion-button) motion-reduce:transition-none hover:bg-surface-soft',
-                      row.getIsSelected() && 'bg-surface-sage',
-                      onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600',
+                      row.getIsSelected() && 'bg-surface-select',
+                      onRowClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-700',
                     )}
                   >
                     {renderSubRow && (
@@ -451,7 +451,7 @@ export function DataTable<TData>({
                           }}
                           aria-expanded={isExpanded}
                           aria-label={t('admin.common.toggleChildren')}
-                          className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                          className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                         >
                           <ChevronDown
                             className={cn(
@@ -477,7 +477,7 @@ export function DataTable<TData>({
                               cn(
                                 'sticky left-0 z-10 shadow-edge transition-colors motion-reduce:transition-none',
                                 row.getIsSelected()
-                                  ? 'bg-surface-sage'
+                                  ? 'bg-surface-select'
                                   : 'bg-surface group-hover:bg-surface-soft',
                               ),
                             meta?.align === 'right' && 'text-right tabular-nums',

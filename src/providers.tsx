@@ -206,11 +206,11 @@ function AuthHydrator() {
     <div
       role="progressbar"
       aria-label="Session verification"
-      className="pointer-events-none fixed inset-x-0 top-0 z-(--lumex-z-dropdown) h-0.5 overflow-hidden bg-emerald-500/20"
+      className="pointer-events-none fixed inset-x-0 top-0 z-(--lumex-z-dropdown) h-0.5 overflow-hidden bg-lime-600/20"
     >
       <div
         className={cn(
-          'h-full w-1/2 bg-emerald-600',
+          'h-full w-1/2 bg-lime-600',
           !prefersReduced && 'animate-pulse motion-reduce:animate-none',
         )}
       />

@@ -301,14 +301,14 @@ export function ChatsPage() {
                     className={cn(
                       'relative flex min-h-11 flex-1 items-center justify-center overflow-hidden rounded-control px-3 py-2 text-caption font-semibold transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none',
                       isActive
-                        ? 'text-emerald-900'
+                        ? 'text-lime-800'
                         : 'bg-surface-muted text-ink-muted hover:text-ink',
                     )}
                   >
                     {isActive && (
                       <SelectionIndicator
                         layoutId="chats-status-filter"
-                        className="absolute inset-0 rounded-control bg-emerald-100"
+                        className="absolute inset-0 rounded-control bg-lime-100"
                       />
                     )}
                     <span className="relative z-10">
@@ -356,7 +356,7 @@ export function ChatsPage() {
                     aria-pressed={active}
                     className={cn(
                       'flex w-full flex-col gap-2 p-4 text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:bg-surface-muted/60 active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none',
-                      active && 'bg-emerald-50/70',
+                      active && 'bg-lime-50/70',
                     )}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -365,7 +365,7 @@ export function ChatsPage() {
                       </span>
                       <div className="flex items-center gap-2">
                         {conv.unreadByAdmin > 0 && (
-                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-800 px-2 py-1 text-caption font-bold text-white tabular-nums">
+                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-lime-400 px-2 py-1 text-caption font-bold text-graphite-900 tabular-nums">
                             {conv.unreadByAdmin}
                           </span>
                         )}
@@ -449,7 +449,7 @@ export function ChatsPage() {
                     value={selectedConversation.assignedManagerId ?? ''}
                     onChange={(e) => void handleAssignManager(e.target.value)}
                     disabled={updateConvMutation.isPending || !staffQuery.isSuccess}
-                    className="h-11 sm:h-9 rounded-control border border-border-strong bg-surface px-3 text-base sm:text-caption text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    className="h-11 sm:h-9 rounded-control border border-border-strong bg-surface px-3 text-base sm:text-caption text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                   >
                     <option value="">{t('comm.chatsAdmin.unassigned')}</option>
                     {staff.map((member) => (
@@ -519,7 +519,7 @@ export function ChatsPage() {
                           className={cn(
                             'min-w-0 max-w-[92%] rounded-card px-4 py-3 text-small shadow-1 sm:max-w-[85%]',
                             isStaff
-                              ? 'bg-emerald-800 text-white'
+                              ? 'bg-lime-400 text-graphite-900'
                               : msg.senderRole === 'system'
                                 ? 'border border-border-subtle bg-surface-muted text-ink-muted'
                                 : 'border border-border-subtle bg-surface text-ink',
@@ -539,7 +539,7 @@ export function ChatsPage() {
                           {showRead && (
                             <span
                               data-testid="admin-chat-read-receipt"
-                              className="inline-flex items-center gap-1 font-medium text-emerald-700"
+                              className="inline-flex items-center gap-1 font-medium text-lime-700"
                             >
                               <CheckCheck className="size-3" aria-hidden="true" />
                               <span>{t('comm.chat.readStatus')}</span>
@@ -565,7 +565,7 @@ export function ChatsPage() {
                           'min-w-0 max-w-[92%] rounded-card px-4 py-3 text-small shadow-1 sm:max-w-[85%]',
                           pm.status === 'failed'
                             ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
-                            : 'border border-emerald-200 bg-emerald-50 text-emerald-900',
+                            : 'border border-lime-200 bg-lime-50 text-lime-800',
                         )}
                       >
                         <p className="whitespace-pre-wrap break-words">{pm.text}</p>
@@ -581,7 +581,7 @@ export function ChatsPage() {
                             type="button"
                             onClick={() => void submitReplyText(pm.text, pm.localId)}
                             disabled={replyMutation.isPending}
-                            className="inline-flex min-h-11 items-center gap-1 font-semibold text-emerald-700 hover:underline disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center gap-1 font-semibold text-lime-700 hover:underline disabled:opacity-50"
                           >
                             <RotateCcw className="size-3" aria-hidden="true" />
                             <span>{t('comm.chat.retrySend')}</span>

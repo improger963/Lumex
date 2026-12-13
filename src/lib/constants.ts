@@ -83,7 +83,7 @@ export const ORDER_STATUSES: Record<OrderStatus, OrderStatusConfig> = {
   new: {
     value: 'new',
     label: { hy: 'Նոր պատվեր', ru: 'Новый заказ' },
-    colorClass: 'bg-emerald-50 text-emerald-800 border-emerald-100',
+    colorClass: 'bg-lime-50 text-lime-700 border-lime-200',
   },
   confirmed: {
     value: 'confirmed',
@@ -103,7 +103,7 @@ export const ORDER_STATUSES: Record<OrderStatus, OrderStatusConfig> = {
   delivered: {
     value: 'delivered',
     label: { hy: 'Առաքված', ru: 'Доставлен' },
-    colorClass: 'bg-emerald-100 text-emerald-800 border-emerald-100',
+    colorClass: 'bg-lime-100 text-lime-700 border-lime-200',
   },
   cancelled: {
     value: 'cancelled',
@@ -139,7 +139,7 @@ export const PAYMENT_STATUSES: Record<
   paid: {
     value: 'paid',
     label: { hy: 'Վճարված', ru: 'Оплачен' },
-    colorClass: 'bg-emerald-100 text-emerald-800 border-emerald-100',
+    colorClass: 'bg-lime-100 text-lime-700 border-lime-200',
   },
   refunded: {
     value: 'refunded',

@@ -30,7 +30,7 @@ export function ReturnsPage() {
   const columns: ColumnDef<ReturnRecord>[] = [
     { accessorKey: 'id', header: t('retail.returnId') },
     { accessorKey: 'orderId', header: t('retail.orderId'), cell: ({ row }) => (
-      <Link to={`/admin/orders/${row.original.orderId}`} className="text-emerald-700 underline">{row.original.orderId}</Link>
+      <Link to={`/admin/orders/${row.original.orderId}`} className="text-lime-700 underline">{row.original.orderId}</Link>
     )},
     { accessorKey: 'status', header: t('retail.returnStatus'), cell: ({ row }) => (
       <span className={`inline-flex rounded-full px-2 py-0.5 text-caption font-medium ${statusClass(row.original.status)}`}>
@@ -61,12 +61,12 @@ export function ReturnsPage() {
           <button
             type="button"
             onClick={() => setFilter(undefined)}
-            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none ${!filter ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none ${!filter ? 'text-graphite-900' : 'text-ink-muted hover:text-ink'}`}
           >
             {!filter && (
               <SelectionIndicator
                 layoutId="returns-status-filter"
-                className="absolute inset-0 rounded-control bg-emerald-800 shadow-1"
+                className="absolute inset-0 rounded-control bg-lime-400 shadow-1"
               />
             )}
             <span className="relative z-10">{t('retail.allStatuses')}</span>
@@ -76,12 +76,12 @@ export function ReturnsPage() {
               key={s}
               type="button"
               onClick={() => setFilter(s)}
-              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none ${filter === s ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none ${filter === s ? 'text-graphite-900' : 'text-ink-muted hover:text-ink'}`}
             >
               {filter === s && (
                 <SelectionIndicator
                   layoutId="returns-status-filter"
-                  className="absolute inset-0 rounded-control bg-emerald-800 shadow-1"
+                  className="absolute inset-0 rounded-control bg-lime-400 shadow-1"
                 />
               )}
               <span className="relative z-10">{t(`retail.returnStatusMap.${s}`)}</span>
@@ -111,7 +111,7 @@ function statusClass(status: string) {
   switch (status) {
     case 'requested': return 'bg-amber-100 text-amber-800';
     case 'approved': return 'bg-blue-100 text-blue-800';
-    case 'received': return 'bg-emerald-100 text-emerald-800';
+    case 'received': return 'bg-lime-100 text-lime-700';
     case 'rejected': return 'bg-red-100 text-red-800';
     default: return 'bg-surface-muted text-ink-muted';
   }

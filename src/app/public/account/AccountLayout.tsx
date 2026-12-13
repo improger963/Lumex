@@ -108,7 +108,7 @@ export function AccountLayout() {
       {/* Account Header */}
       <header className="flex flex-col gap-4 border-b border-border-default pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-2">
-          <p className="text-caption font-semibold text-brand-800">
+          <p className="text-caption font-semibold text-ink">
             {t('account.eyebrow')}
           </p>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -152,14 +152,14 @@ export function AccountLayout() {
               className={cn(
                 'relative inline-flex min-h-12 min-w-0 items-center gap-2 rounded-control border border-border-subtle px-3 py-2 text-small transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100',
                 active
-                  ? 'border-brand-800 bg-surface-sage font-semibold text-brand-800'
+                  ? 'border-lime-400 bg-surface-select font-semibold text-ink'
                   : 'font-medium text-ink-muted hover:bg-surface-muted hover:text-ink',
               )}
             >
               <Icon
                 className={cn(
                   'size-5 shrink-0',
-                  active ? 'text-emerald-800' : 'text-ink-muted',
+                  active ? 'text-lime-700' : 'text-ink-muted',
                 )}
                 aria-hidden="true"
                 strokeWidth={1.75}
@@ -177,7 +177,7 @@ export function AccountLayout() {
           <div className="mb-3 flex items-center gap-3 py-3">
             <span
               aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-small bg-brand-800 text-small font-bold text-white tabular-nums"
+              className="flex size-10 shrink-0 items-center justify-center rounded-small bg-lime-400 text-small font-bold text-graphite-900 tabular-nums"
             >
               {initials}
             </span>
@@ -204,7 +204,7 @@ export function AccountLayout() {
                   className={cn(
                     'relative flex min-h-12 items-center gap-3 rounded-control px-3 py-3 text-small font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
                     active
-                      ? 'bg-surface-sage font-semibold text-brand-800'
+                      ? 'bg-surface-select font-semibold text-ink'
                       : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                   )}
                 >
@@ -215,13 +215,13 @@ export function AccountLayout() {
                           ? 'account-sidebar-static'
                           : 'account-sidebar-active'
                       }
-                      className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-emerald-600"
+                      className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-lime-600"
                     />
                   )}
                   <Icon
                     className={cn(
                       'size-5 shrink-0',
-                      active ? 'text-emerald-800' : 'text-ink-muted',
+                      active ? 'text-lime-700' : 'text-ink-muted',
                     )}
                     aria-hidden="true"
                     strokeWidth={1.75}

@@ -245,10 +245,10 @@ export function MediaPickerField({
                     onClick={() => pick(asset)}
                     aria-pressed={asset.id === value}
                     className={cn(
-                      'group block w-full overflow-hidden rounded-control border bg-surface text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600',
+                      'group block w-full overflow-hidden rounded-control border bg-surface text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700',
                       asset.id === value
-                        ? 'border-emerald-600 ring-2 ring-emerald-600/25'
-                        : 'border-border-subtle hover:border-emerald-600',
+                        ? 'border-lime-700 ring-2 ring-lime-700/25'
+                        : 'border-border-subtle hover:border-lime-700',
                     )}
                   >
                     <span className="block aspect-[4/3] w-full bg-surface-muted">

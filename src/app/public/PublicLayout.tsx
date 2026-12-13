@@ -289,7 +289,7 @@ export function PublicLayout() {
     <div className="flex min-h-dvh flex-col bg-bg-page text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--lumex-z-skip-link) focus:rounded-control focus:bg-obsidian-900 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--lumex-z-skip-link) focus:rounded-control focus:bg-graphite-900 focus:px-4 focus:py-2 focus:text-small focus:font-semibold focus:text-white focus:shadow-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
       >
         {t('accessibility.skipToContent')}
       </a>
@@ -342,7 +342,7 @@ export function PublicLayout() {
             {tr(consent?.cookieBanner.text, t('trust.cookieText'))}{' '}
             <Link
               to={consent?.cookieBanner.policyLink?.trim() || '/legal/privacy'}
-              className="font-semibold text-emerald-700 underline decoration-emerald-600/40 underline-offset-4 hover:text-emerald-800"
+              className="font-semibold text-lime-700 underline decoration-lime-700/40 underline-offset-4 hover:text-lime-700"
             >
               {t('trust.cookieDetails')}
             </Link>

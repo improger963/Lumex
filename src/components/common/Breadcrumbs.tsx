@@ -34,7 +34,7 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
                 {item.to && !isLast ? (
                   <Link
                     to={item.to}
-                    className="inline-flex items-center rounded-control px-1 py-1 font-medium text-ink-muted transition-colors hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    className="inline-flex items-center rounded-control px-1 py-1 font-medium text-ink-muted transition-colors hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
                   >
                     {item.label}
                   </Link>

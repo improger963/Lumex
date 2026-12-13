@@ -132,7 +132,7 @@ export function BackupPage() {
         <Card>
           <CardHeader className="border-b border-border-subtle">
             <CardTitle className="flex items-center gap-2">
-              <Download className="size-4 text-emerald-700" aria-hidden="true" />
+              <Download className="size-4 text-lime-700" aria-hidden="true" />
               {t('adminExtra.backupExportBtn')}
             </CardTitle>
           </CardHeader>
@@ -259,7 +259,7 @@ export function BackupPage() {
               {restoredCounts && (
                 <div
                   role="status"
-                  className="rounded-control border border-emerald-600/30 bg-emerald-50 p-3 text-caption text-emerald-800"
+                  className="rounded-control border border-lime-700/30 bg-lime-50 p-3 text-caption text-lime-700"
                 >
                   <p className="font-semibold">{t('adminExtra.backupSuccess')}</p>
                   <p className="mt-1 font-sans tabular-nums">

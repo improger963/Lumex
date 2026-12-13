@@ -30,8 +30,8 @@ const SEVERITY_STYLES: Record<
     border: 'border-status-warning/35',
   },
   info: {
-    dot: 'bg-emerald-600',
-    text: 'text-emerald-800',
+    dot: 'bg-lime-600',
+    text: 'text-lime-700',
     border: 'border-border-subtle',
   },
 };
@@ -51,7 +51,7 @@ function ActionRow({ item, threshold }: { item: ActionItem; threshold: number })
       <Link
         to={item.to}
         className={cn(
-          'group flex h-full flex-col gap-2 rounded-card border bg-surface p-4 shadow-1 transition-[color,background-color,border-color,box-shadow,transform] duration-(--motion-button) hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 active:scale-[0.995] motion-reduce:transition-none motion-reduce:active:scale-100',
+          'group flex h-full flex-col gap-2 rounded-card border bg-surface p-4 shadow-1 transition-[color,background-color,border-color,box-shadow,transform] duration-(--motion-button) hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 active:scale-[0.995] motion-reduce:transition-none motion-reduce:active:scale-100',
           style.border,
         )}
       >
@@ -234,7 +234,7 @@ export function ActionCenterPage() {
       ) : (
         <Card data-testid="admin-action-center-empty">
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <span className="flex size-12 items-center justify-center rounded-card bg-surface-sage text-emerald-700">
+            <span className="flex size-12 items-center justify-center rounded-card bg-surface-select text-lime-700">
               <CheckCircle2 className="size-6" aria-hidden="true" />
             </span>
             <p className="text-h4 font-heading font-bold text-ink">

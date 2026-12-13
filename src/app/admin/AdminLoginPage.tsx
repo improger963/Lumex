@@ -104,7 +104,7 @@ export function AdminLoginPage() {
           <Link
             to="/"
             aria-label={t('common.brandName')}
-            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
           >
             <Logo size="lg" variant="dark" />
           </Link>
@@ -174,7 +174,7 @@ export function AdminLoginPage() {
                 {t('auth.submitLogin')}
               </Button>
 
-              <div className="space-y-1 rounded-control border border-emerald-100 bg-emerald-50 p-3 font-mono text-caption text-emerald-800">
+              <div className="space-y-1 rounded-control border border-lime-200 bg-lime-50 p-3 font-mono text-caption text-lime-700">
                 <p>{t('auth.demoHint')}</p>
                 <p>{t('admin.login.managerHint')}</p>
               </div>

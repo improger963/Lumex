@@ -33,7 +33,7 @@ export function CustomersPage() {
       header: t('crm.name'),
       cell: ({ row }) => (
         <div className="min-w-0">
-          <Link to={`/admin/customers/${row.original.id}`} className="block truncate font-medium text-emerald-700 underline">
+          <Link to={`/admin/customers/${row.original.id}`} className="block truncate font-medium text-lime-700 underline">
             {row.original.name}
           </Link>
           <span className="text-micro text-ink-muted">{row.original.phone}</span>
@@ -86,12 +86,12 @@ export function CustomersPage() {
           <button
             type="button"
             onClick={() => setSearchParams((prev) => { prev.delete('group'); return prev; })}
-            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] ${!groupFilter ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+            className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] ${!groupFilter ? 'text-graphite-900' : 'text-ink-muted hover:text-ink'}`}
           >
             {!groupFilter && (
               <SelectionIndicator
                 layoutId="customers-group-filter"
-                className="absolute inset-0 rounded-control bg-emerald-800 shadow-1"
+                className="absolute inset-0 rounded-control bg-lime-400 shadow-1"
               />
             )}
             <span className="relative z-10">{t('retail.allStatuses')}</span>
@@ -101,12 +101,12 @@ export function CustomersPage() {
               key={g}
               type="button"
               onClick={() => setSearchParams((prev) => { prev.set('group', g); return prev; })}
-              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] ${groupFilter === g ? 'text-white' : 'text-ink-muted hover:text-ink'}`}
+              className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] ${groupFilter === g ? 'text-graphite-900' : 'text-ink-muted hover:text-ink'}`}
             >
               {groupFilter === g && (
                 <SelectionIndicator
                   layoutId="customers-group-filter"
-                  className="absolute inset-0 rounded-control bg-emerald-800 shadow-1"
+                  className="absolute inset-0 rounded-control bg-lime-400 shadow-1"
                 />
               )}
               <span className="relative z-10">{t(`crm.groupMap.${g}`)}</span>

@@ -104,7 +104,7 @@ export function OrderPromiseCard({ order }: OrderPromiseCardProps) {
     >
       <CardHeader className="border-b border-border-subtle pb-3">
         <CardTitle className="flex items-center gap-2">
-          <Truck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+          <Truck className="size-4 shrink-0 text-lime-700" aria-hidden="true" />
           <span>{t('delivery.order.promisedTitle')}</span>
         </CardTitle>
       </CardHeader>

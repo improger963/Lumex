@@ -125,7 +125,7 @@ export function AdminFilters({
                   transition={{ duration: prefersReduced ? 0 : MOTION_DURATION.micro, ease: LUMEX_EASE }}
                   type="button"
                   onClick={filter.onRemove}
-                  className="inline-flex max-w-full min-h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-muted px-2.5 py-1 text-caption font-medium text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [@media(pointer:coarse)]:min-h-11"
+                  className="inline-flex max-w-full min-h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-muted px-2.5 py-1 text-caption font-medium text-ink transition-colors duration-(--motion-button) hover:bg-surface-soft active:scale-95 motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 [@media(pointer:coarse)]:min-h-11"
                 >
                   <span className="sr-only">{t('admin.perfection.removeFilter')} </span>
                   <span className="max-w-[26ch] truncate">{filter.label}</span>

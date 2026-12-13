@@ -69,7 +69,7 @@ export function WishlistPage() {
           )}
         </div>
         {wishlistIds.length > 0 && (
-          <Link to="/catalog" className="inline-flex min-h-11 items-center gap-2 rounded-control text-small font-semibold text-emerald-700 hover:text-emerald-800">
+          <Link to="/catalog" className="inline-flex min-h-11 items-center gap-2 rounded-control text-small font-semibold text-lime-700 hover:text-lime-700">
             {t('nav.catalog')}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>

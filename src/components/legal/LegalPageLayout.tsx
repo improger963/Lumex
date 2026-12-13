@@ -65,9 +65,9 @@ export function LegalPageLayout({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="flex min-h-11 items-center rounded-control px-2 py-2 text-ink-muted transition-colors hover:bg-surface-muted hover:text-emerald-800"
+                    className="flex min-h-11 items-center rounded-control px-2 py-2 text-ink-muted transition-colors hover:bg-surface-muted hover:text-lime-700"
                   >
-                    <span className="mr-2 text-caption font-bold text-emerald-800 tabular-nums">
+                    <span className="mr-2 text-caption font-bold text-lime-700 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
                     <span className="min-w-0 break-words">{section.title}</span>
@@ -92,9 +92,9 @@ export function LegalPageLayout({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="flex min-h-11 items-start rounded-control px-2 py-3 text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    className="flex min-h-11 items-start rounded-control px-2 py-3 text-ink-muted transition-colors duration-(--motion-button) hover:bg-surface-muted hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
                   >
-                    <span className="mr-2 text-caption font-bold text-emerald-800 tabular-nums">
+                    <span className="mr-2 text-caption font-bold text-lime-700 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}.
                     </span>
                     <span className="min-w-0 break-words">{section.title}</span>
@@ -151,7 +151,7 @@ export function LegalPageLayout({
                   </p>
                 ))}
                 {section.bullets && section.bullets.length > 0 && (
-                  <ul className="list-disc space-y-2 pl-5 text-body leading-relaxed text-ink/90 marker:text-emerald-600">
+                  <ul className="list-disc space-y-2 pl-5 text-body leading-relaxed text-ink/90 marker:text-lime-700">
                     {section.bullets.map((bullet, idx) => (
                       <li key={idx}>{bullet}</li>
                     ))}
@@ -170,15 +170,15 @@ export function LegalPageLayout({
             </h2>
             <div className="grid grid-cols-1 gap-3 text-small text-ink-muted sm:grid-cols-2">
               <p className="flex min-w-0 items-center gap-2 text-ink">
-                <Phone className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
-                {rawPhone ? <a href={formatTelHref(rawPhone)} className="inline-flex min-h-11 items-center break-words font-semibold text-emerald-800 tabular-nums hover:underline">{storePhone}</a> : <span>{storePhone}</span>}
+                <Phone className="size-4 shrink-0 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
+                {rawPhone ? <a href={formatTelHref(rawPhone)} className="inline-flex min-h-11 items-center break-words font-semibold text-lime-700 tabular-nums hover:underline">{storePhone}</a> : <span>{storePhone}</span>}
               </p>
               <p className="flex min-w-0 items-center gap-2 text-ink">
-                <Mail className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
-                {storeEmail ? <a href={`mailto:${storeEmail}`} className="inline-flex min-h-11 min-w-0 items-center break-all font-semibold text-emerald-800 hover:underline">{storeEmail}</a> : <span>{t('customerSpace.dataUnavailable')}</span>}
+                <Mail className="size-4 shrink-0 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
+                {storeEmail ? <a href={`mailto:${storeEmail}`} className="inline-flex min-h-11 min-w-0 items-center break-all font-semibold text-lime-700 hover:underline">{storeEmail}</a> : <span>{t('customerSpace.dataUnavailable')}</span>}
               </p>
               <p className="flex min-w-0 items-center gap-2 text-ink sm:col-span-2">
-                <MapPin className="size-4 shrink-0 text-emerald-800" aria-hidden="true" strokeWidth={1.75} />
+                <MapPin className="size-4 shrink-0 text-lime-700" aria-hidden="true" strokeWidth={1.75} />
                 <span className="min-w-0 break-words">{storeAddress || t('customerSpace.dataUnavailable')}</span>
               </p>
             </div>

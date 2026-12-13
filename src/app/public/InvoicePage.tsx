@@ -148,10 +148,10 @@ export function InvoicePage() {
         </Button>
       </div>
 
-      <article className="min-w-0 space-y-6 rounded-small border border-border-default border-t-2 border-t-brand-800 bg-surface p-4 shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
+      <article className="min-w-0 space-y-6 rounded-small border border-border-default border-t-2 border-t-lime-400 bg-surface p-4 shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <header className="flex flex-col justify-between gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-start print:break-inside-avoid print:flex-row">
           <div className="space-y-1">
-            <p className="font-heading text-h2 font-extrabold text-brand-900 print:text-ink">
+            <p className="font-heading text-h2 font-extrabold text-ink print:text-ink">
               {brandName}
             </p>
             <p className="text-small text-ink-muted">
@@ -301,7 +301,7 @@ export function InvoicePage() {
             <Money amount={order.subtotal} className="font-medium text-ink" />
           </div>
           {order.discount > 0 && (
-            <div className="flex justify-between text-emerald-800">
+            <div className="flex justify-between text-lime-700">
               <span>{t('checkout.summary.discount')}</span>
               <span className="font-medium">
                 - <Money amount={order.discount} />

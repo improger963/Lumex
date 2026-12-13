@@ -49,7 +49,7 @@ export function StatusDropdown({
             <button
               type="button"
               data-stop-row-click
-              className="group inline-flex min-h-9 items-center gap-1 rounded-full pr-2 transition-colors duration-(--motion-button) hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
+              className="group inline-flex min-h-9 items-center gap-1 rounded-full pr-2 transition-colors duration-(--motion-button) hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11"
             />
           }
         >
@@ -89,7 +89,7 @@ export function StatusDropdown({
               >
                 <span className="truncate">{label}</span>
                 {isCurrent && (
-                  <Check className="size-3.5 shrink-0 text-emerald-700" />
+                  <Check className="size-3.5 shrink-0 text-lime-700" />
                 )}
               </DropdownMenuItem>
             );

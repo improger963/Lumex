@@ -170,7 +170,7 @@ export function BrandsPage() {
           const b = row.original;
           return (
             <div className="flex items-center gap-3">
-              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1 font-sans text-small font-bold text-emerald-700">
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-control border border-border-subtle bg-surface p-1 font-sans text-small font-bold text-lime-700">
                 {b.logo ? (
                   <LumexImage
                     src={b.logo}

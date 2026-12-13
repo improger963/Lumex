@@ -107,7 +107,7 @@ function SettingsSection({
         <fieldset disabled={disabled} className="min-w-0">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-700">
+            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control bg-lime-50 text-lime-700">
               <Icon className="size-[18px]" aria-hidden="true" />
             </span>
             <div className="min-w-0 space-y-1">
@@ -646,13 +646,13 @@ export function SettingsPage() {
             <li key={id} className="min-w-0 max-w-full">
               <a
                 href={`#${id}`}
-                className="group flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none motion-reduce:transform-none"
+                className="group flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-2 text-caption font-semibold text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-lime-700 hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 motion-reduce:transition-none motion-reduce:transform-none"
               >
-                <span className="text-micro font-semibold tabular-nums text-ink-muted group-hover:text-emerald-700">
+                <span className="text-micro font-semibold tabular-nums text-ink-muted group-hover:text-lime-700">
                   {index + 1}
                 </span>
                 <Icon
-                  className="size-4 shrink-0 text-ink-muted group-hover:text-emerald-700"
+                  className="size-4 shrink-0 text-ink-muted group-hover:text-lime-700"
                   aria-hidden="true"
                 />
                 <span className="min-w-0 break-words">{t(labelKey)}</span>
@@ -1089,9 +1089,9 @@ export function SettingsPage() {
                       aria-pressed={active}
                       onClick={() => toggleWorkingDay(day)}
                       className={cn(
-                        'min-h-11 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none',
+                        'min-h-11 min-w-11 rounded-control border px-3 text-small font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:outline-none',
                         active
-                          ? 'border-emerald-700 bg-emerald-50 text-emerald-800'
+                          ? 'border-lime-700 bg-lime-50 text-lime-700'
                           : 'border-border-subtle bg-surface text-ink-muted hover:text-ink',
                       )}
                     >
@@ -1138,7 +1138,7 @@ export function SettingsPage() {
                       type="button"
                       onClick={() => removeHoliday(day)}
                       aria-label={`${t('delivery.admin.holidayRemove')} ${day}`}
-                      className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors hover:text-lumex-error-text focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none [@media(pointer:coarse)]:size-11"
+                      className="inline-flex size-8 items-center justify-center rounded-control text-ink-muted transition-colors hover:text-lumex-error-text focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:outline-none [@media(pointer:coarse)]:size-11"
                     >
                       <X className="size-4" aria-hidden="true" />
                     </button>
@@ -1449,8 +1449,8 @@ export function SettingsPage() {
                 className={cn(
                   'flex cursor-pointer items-start gap-3 rounded-control border p-3 transition-colors',
                   checked
-                    ? 'border-emerald-600 bg-emerald-50'
-                    : 'border-border-subtle bg-surface-muted/50 hover:border-emerald-600/50',
+                    ? 'border-lime-700 bg-lime-50'
+                    : 'border-border-subtle bg-surface-muted/50 hover:border-lime-700/50',
                 )}
               >
                 <Checkbox
@@ -1742,7 +1742,7 @@ export function SettingsPage() {
           {t('admin.settings.pricing.financeHint')}{' '}
           <Link
             to="/admin/finance?tab=settings"
-            className="font-semibold text-emerald-700 underline-offset-2 hover:underline"
+            className="font-semibold text-lime-700 underline-offset-2 hover:underline"
           >
             {t('admin.settings.pricing.financeLink')}
           </Link>

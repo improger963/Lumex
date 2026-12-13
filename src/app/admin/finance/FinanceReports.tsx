@@ -145,7 +145,7 @@ export function FinanceReports({
                   <td className="px-3 py-2 text-right tabular-nums text-ink-muted">
                     {formatAmd(row.fixedCosts)}
                   </td>
-                  <td className={cn('px-3 py-2 text-right tabular-nums font-semibold', row.netProfit < 0 ? 'text-lumex-error-text' : 'text-emerald-800')}>
+                  <td className={cn('px-3 py-2 text-right tabular-nums font-semibold', row.netProfit < 0 ? 'text-lumex-error-text' : 'text-lime-700')}>
                     {formatAmd(row.netProfit)}
                   </td>
                 </tr>
@@ -256,7 +256,7 @@ export function FinanceReports({
                       >
                         <Link
                           to={`/admin/products/${row.productId}/edit`}
-                          className="min-w-0 break-words text-small text-ink underline-offset-2 hover:text-emerald-800 hover:underline"
+                          className="min-w-0 break-words text-small text-ink underline-offset-2 hover:text-lime-700 hover:underline"
                         >
                           {getLocalized(row.name, lang)}
                         </Link>
@@ -298,7 +298,7 @@ export function FinanceReports({
                     <td className="px-3 py-2">
                       <Link
                         to={`/admin/products/${row.productId}/edit`}
-                        className="font-semibold text-ink underline-offset-2 hover:text-emerald-800 hover:underline"
+                        className="font-semibold text-ink underline-offset-2 hover:text-lime-700 hover:underline"
                       >
                         {getLocalized(row.name, lang)}
                       </Link>

@@ -1,9 +1,9 @@
 # LUMEX social & external templates
 
 Editable, token-derived artwork for social posts, stories and external placement.
-Every file here is a vector source: open it, fill the campaign copy slot, export.
-Nothing in this folder is a finished campaign — the copy slot is intentionally
-empty so no unapproved claim ships.
+Everything here is a vector source file: open it, replace the campaign copy slot,
+export. Nothing in this folder is a finished campaign — the copy slot is
+intentionally empty so no unapproved claim ships.
 
 ## Files
 
@@ -24,20 +24,20 @@ The generator reads color values from `src/index.css` and the wordmark/slogan
 from `src/lib/i18n.ts` (hy `brand.name` / `brand.tagline`). Never hand-edit the
 fill values in the SVGs: change the token, re-run the script, re-export.
 
-Current token values on this run: `background` #101614 · `title` #FFFFFF · `subtitle` #D8E1DC · `accent` #C6A875 · `plate` #05503D · `star` #E5D3B4 · `guide` #C6A875.
+Current token values on this run: `background` #18181B · `title` #FFFFFF · `subtitle` #D4D4D8 · `accent` #A3E635 · `plate` #A3E635 · `star` #18181B · `guide` #A3E635.
 
 ## The mark
 
-The identity tile (emerald plate + champagne four-point star) is the same drawing
+The identity tile (lime plate + graphite four-point star) is the same drawing
 as `src/components/brand/BrandMark.tsx` and the generated favicon/install icons.
 Copy the `#lockup` group; never redraw the star by hand, and never recolor the
-star — it stays champagne on the emerald plate.
+star — it stays graphite on the lime plate.
 
 ## Rules
 
 - Background is `surface-dark` or `bg-page`. No third surface.
 - Text is `ink-inverse` / `ink-inverse-secondary` on dark, `ink-primary` /
-  `ink-secondary` on light. Champagne is the accent rule only — never body text.
+  `ink-secondary` on light. Lime is the accent rule only — never body text.
 - One campaign message per post, set in Manrope (Latin/digits) and Noto Sans
   Armenian (Armenian), max two lines inside the copy slot.
 - Keep the outer dashed margin and the copy slot free of platform UI (avatars,

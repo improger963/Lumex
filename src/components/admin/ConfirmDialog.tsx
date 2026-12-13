@@ -44,7 +44,7 @@ export function ConfirmDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!loading) onOpenChange(next); }}>
       <DialogContent className="lumex-admin-surface max-h-[90dvh] sm:max-w-lg" showCloseButton={!loading}>
-        <div className={variant === 'destructive' ? 'flex size-11 items-center justify-center rounded-control bg-status-danger-soft text-lumex-error-text' : 'flex size-11 items-center justify-center rounded-control bg-emerald-50 text-emerald-700'}>
+        <div className={variant === 'destructive' ? 'flex size-11 items-center justify-center rounded-control bg-status-danger-soft text-lumex-error-text' : 'flex size-11 items-center justify-center rounded-control bg-lime-50 text-lime-700'}>
           {variant === 'destructive' ? <AlertTriangle className="size-5" aria-hidden="true" /> : <CircleHelp className="size-5" aria-hidden="true" />}
         </div>
         <DialogHeader>

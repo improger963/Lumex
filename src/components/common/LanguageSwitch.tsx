@@ -45,7 +45,7 @@ export function LanguageSwitch({ tone = 'light', compact = false }: LanguageSwit
         value={lang}
         onChange={(event) => setLang(event.target.value === 'ru' ? 'ru' : 'hy')}
         aria-label={t('common.language')}
-        className="h-11 w-20 rounded-control border border-border-subtle bg-surface px-2 font-sans text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+        className="h-11 w-20 rounded-control border border-border-subtle bg-surface px-2 font-sans text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
       >
         {LANGUAGES.map((language) => (
           <option key={language.code} value={language.code} lang={language.code}>
@@ -61,7 +61,7 @@ export function LanguageSwitch({ tone = 'light', compact = false }: LanguageSwit
       className={cn(
         'inline-flex items-center rounded-control border',
         isDark
-          ? 'border-obsidian-700 bg-obsidian-800'
+          ? 'border-graphite-600 bg-graphite-800'
           : 'border-border-subtle bg-surface-muted',
       )}
       role="group"
@@ -76,13 +76,13 @@ export function LanguageSwitch({ tone = 'light', compact = false }: LanguageSwit
           onClick={handleSelect(language.code)}
           aria-current={lang === language.code ? 'true' : undefined}
           className={cn(
-            'inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 py-2 text-center font-sans text-caption font-semibold whitespace-nowrap transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1',
+            'inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-2 py-2 text-center font-sans text-caption font-semibold whitespace-nowrap transition-colors duration-(--motion-button) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-1',
             lang === language.code
               ? isDark
-                ? 'bg-emerald-700 text-white shadow-1 hover:bg-emerald-600'
-                : 'bg-surface text-ink shadow-1 hover:bg-emerald-50'
+                ? 'bg-lime-400 text-graphite-900 shadow-1 hover:bg-lime-500'
+                : 'bg-surface text-ink shadow-1 hover:bg-lime-50'
               : isDark
-                ? 'text-white/70 hover:bg-obsidian-700 hover:text-white'
+                ? 'text-white/70 hover:bg-graphite-600 hover:text-white'
                 : 'text-ink-muted hover:bg-surface/80 hover:text-ink',
           )}
         >

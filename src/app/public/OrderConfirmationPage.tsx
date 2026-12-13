@@ -191,7 +191,7 @@ export function OrderConfirmationPage() {
         />
       </div>
 
-      <div className="space-y-6 rounded-dialog border border-border-default border-t-2 border-t-brand-800 bg-surface p-5 text-center shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
+      <div className="space-y-6 rounded-dialog border border-border-default border-t-2 border-t-lime-400 bg-surface p-5 text-center shadow-1 sm:p-8 print:border-none print:p-0 print:shadow-none">
         <motion.div
           variants={checkVariants}
           initial={prefersReduced ? false : 'hidden'}
@@ -227,7 +227,7 @@ export function OrderConfirmationPage() {
         {promisedLabel && !closedOrder && (
           <div
             data-testid="order-promised-delivery"
-            className="mx-auto inline-flex max-w-full flex-col items-center gap-1 border-y border-border-default px-4 py-4 text-center text-small font-semibold text-brand-800"
+            className="mx-auto inline-flex max-w-full flex-col items-center gap-1 border-y border-border-default px-4 py-4 text-center text-small font-semibold text-ink"
           >
             <span data-testid="order-promised-inline" className="inline-flex items-center gap-2">
               <Truck className="size-5 shrink-0" aria-hidden="true" />
@@ -238,7 +238,7 @@ export function OrderConfirmationPage() {
             <PromisedDates
               minDate={order.promisedMinDate}
               maxDate={order.promisedMaxDate}
-              className="text-emerald-800"
+              className="text-lime-700"
             />
           </div>
         )}
@@ -250,7 +250,7 @@ export function OrderConfirmationPage() {
             </span>
             <Link
               to={`/account/orders/${order.id}`}
-              className="inline-flex min-h-11 items-center gap-2 font-semibold text-emerald-800 underline decoration-emerald-600 underline-offset-4 hover:text-ink"
+              className="inline-flex min-h-11 items-center gap-2 font-semibold text-lime-700 underline decoration-lime-700 underline-offset-4 hover:text-ink"
             >
               <span>{t('orderConfirmation.viewInAccount')}</span>
               <ArrowRight className="size-4" aria-hidden="true" />
@@ -349,7 +349,7 @@ export function OrderConfirmationPage() {
               <span className="font-medium text-ink"><Money amount={order.subtotal} /></span>
             </div>
             {order.discount > 0 && (
-              <div className="flex justify-between text-emerald-800">
+              <div className="flex justify-between text-lime-700">
                 <span>{t('checkout.summary.discount')}</span>
                 <span className="font-medium">- <Money amount={order.discount} /></span>
               </div>

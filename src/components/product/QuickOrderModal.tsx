@@ -164,7 +164,7 @@ export function QuickOrderModal({
 
         {successOrder ? (
           <div className="space-y-6 py-6 text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-lime-200 bg-lime-50 text-lime-700">
               <CheckCircle2 className="size-9" strokeWidth={1.75} />
             </div>
             <div className="space-y-2">

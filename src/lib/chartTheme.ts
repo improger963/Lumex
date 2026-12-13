@@ -1,10 +1,11 @@
 export const CHART_COLORS = {
-  emerald600: '#1F9D6B',
-  emerald700: '#178358',
-  emerald100: '#CFEDDF',
-  obsidian900: '#0E1512',
-  borderSubtle: '#E4E9E5',
-  inkMuted: '#5B6762',
+  lime400: '#A3E635',
+  lime500: '#84CC16',
+  lime600: '#65A30D',
+  lime100: '#ECFCCB',
+  graphite900: '#18181B',
+  borderSubtle: '#E4E4E7',
+  inkMuted: '#71717A',
   surface: '#FFFFFF',
 } as const;
 

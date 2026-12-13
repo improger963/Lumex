@@ -188,7 +188,7 @@ export function Pagination({
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="h-11 rounded-control border border-border-default bg-surface px-3 font-sans text-base font-medium tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+              className="h-11 rounded-control border border-border-default bg-surface px-3 font-sans text-base font-medium tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>

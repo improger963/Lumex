@@ -362,7 +362,7 @@ export function CartPage() {
             {freeShipping.threshold > 0 && (
               <div className="space-y-3 border-b border-border-default py-5">
                 <div className="flex items-center gap-2 text-small font-medium text-ink">
-                  <Truck className="size-5 shrink-0 text-emerald-800" aria-hidden="true" />
+                  <Truck className="size-5 shrink-0 text-lime-700" aria-hidden="true" />
                   <span>
                     {freeShipping.qualified
                       ? t('cartExtra.freeShippingUnlocked')
@@ -387,7 +387,7 @@ export function CartPage() {
                   }
                 >
                   <div
-                    className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none"
+                    className="h-full w-full origin-left rounded-full bg-lime-600 transition-transform duration-(--motion-standard) ease-out motion-reduce:transition-none"
                     style={{
                       transform: `scaleX(${Math.max(0, Math.min(100, freeShipping.percent)) / 100})`,
                     }}
@@ -483,13 +483,13 @@ export function CartPage() {
                     >
                       <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
                         <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-                          <div className="size-20 shrink-0 overflow-hidden rounded-control bg-surface-warm p-1 sm:size-24">
+                          <div className="size-20 shrink-0 overflow-hidden rounded-control bg-surface-muted p-1 sm:size-24">
                             <LumexImage
                               src={product.images[0] || ''}
                               alt={name}
                               fit="contain"
                               sizes="(min-width: 640px) 96px, 80px"
-                              className="size-full bg-surface-warm"
+                              className="size-full bg-surface-muted"
                             />
                           </div>
                           <div className="min-w-0 space-y-1">
@@ -501,7 +501,7 @@ export function CartPage() {
                             <Link
                               to={`/product/${product.slug}`}
                               title={name}
-                              className="line-clamp-2 font-heading text-product text-ink underline-offset-4 hover:underline hover:decoration-brand-800"
+                              className="line-clamp-2 font-heading text-product text-ink underline-offset-4 hover:underline hover:decoration-lime-500"
                             >
                               {name}
                             </Link>
@@ -649,7 +649,7 @@ export function CartPage() {
               )}
           </div>
 
-          <div className="min-w-0 space-y-5 rounded-card border border-border-default border-t-2 border-t-brand-800 bg-surface-warm p-4 sm:p-6 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
+          <div className="min-w-0 space-y-5 rounded-card border border-border-default border-t-2 border-t-lime-400 bg-surface-muted p-4 sm:p-6 lg:sticky lg:top-[calc(var(--lumex-header-offset,96px)+0.5rem)]">
             <h2 className="font-heading text-h4 font-bold text-ink">
               {t('purchase.summaryTitle')}
             </h2>
@@ -661,9 +661,9 @@ export function CartPage() {
                 aria-expanded={couponOpen}
                 aria-controls="cart-coupon-panel"
                 onClick={() => setCouponOpen((v) => !v)}
-                className="flex min-h-11 w-full items-center gap-2 text-left text-small font-semibold text-ink transition-colors duration-(--motion-button) hover:text-brand-800 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="flex min-h-11 w-full items-center gap-2 text-left text-small font-semibold text-ink transition-colors duration-(--motion-button) hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700"
               >
-                <TicketPercent className="size-5 text-emerald-700" aria-hidden="true" />
+                <TicketPercent className="size-5 text-lime-700" aria-hidden="true" />
                 <span>{t('cart.coupon.inputAriaLabel')}</span>
                 <ChevronDown
                   className={cn(
@@ -711,7 +711,7 @@ export function CartPage() {
 
                   <PresenceFade show={Boolean(coupon)} itemKey={coupon?.code ?? 'coupon-applied'}>
                     {coupon && (
-                      <div role="status" className="mt-3 flex items-center justify-between gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-small text-emerald-800">
+                      <div role="status" className="mt-3 flex items-center justify-between gap-2 rounded-control border border-lime-200 bg-lime-50 px-3 py-2 text-small text-lime-700">
                         <div className="flex min-w-0 items-start gap-2 font-medium">
                           <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                           <span className="min-w-0 break-words">
@@ -725,7 +725,7 @@ export function CartPage() {
                           size="icon"
                           onClick={handleRemoveCoupon}
                           aria-label={t('cart.coupon.removeAriaLabel')}
-                          className="size-11 shrink-0 rounded-control text-emerald-800 hover:bg-emerald-100 sm:size-11 [&_svg]:size-5"
+                          className="size-11 shrink-0 rounded-control text-lime-700 hover:bg-lime-100 sm:size-11 [&_svg]:size-5"
                         >
                           <X className="size-5" aria-hidden="true" />
                         </Button>
@@ -745,7 +745,7 @@ export function CartPage() {
               </div>
 
               {coupon && (
-                <div className="flex items-center justify-between text-emerald-800">
+                <div className="flex items-center justify-between text-lime-700">
                   <span>{t('checkout.summary.discount')}</span>
                   <span className="font-semibold">
                     - <Money amount={discount} />

@@ -381,7 +381,7 @@ export function LiveChatWidget({
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3 py-3 text-ink md:rounded-t-hero">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-emerald-50 text-emerald-800">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-lime-50 text-lime-700">
             <MessagesSquare className="size-5" aria-hidden="true" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
@@ -403,7 +403,7 @@ export function LiveChatWidget({
             onClick={() => onOpenChange(false)}
             aria-label={t('comm.chat.close')}
             data-testid="live-chat-close"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-emerald-50 hover:text-ink motion-reduce:transition-none"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-ink-muted transition-colors duration-(--motion-button) hover:bg-lime-50 hover:text-ink motion-reduce:transition-none"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -541,7 +541,7 @@ export function LiveChatWidget({
                       className={cn(
                         'max-w-[85%] rounded-card px-4 py-3 text-small shadow-1',
                         isVisitor
-                          ? 'bg-emerald-700 text-white'
+                          ? 'bg-lime-400 text-graphite-900'
                           : 'border border-border-subtle bg-surface text-ink',
                       )}
                     >
@@ -556,7 +556,7 @@ export function LiveChatWidget({
                       {showRead && (
                         <span
                           data-testid="chat-read-receipt"
-                          className="inline-flex items-center gap-1 font-medium text-emerald-700"
+                          className="inline-flex items-center gap-1 font-medium text-lime-700"
                         >
                           <CheckCheck className="size-3" aria-hidden="true" />
                           <span>{t('comm.chat.readStatus')}</span>
@@ -584,7 +584,7 @@ export function LiveChatWidget({
                       'max-w-[85%] rounded-card px-4 py-3 text-small shadow-1',
                       pm.status === 'failed'
                         ? 'border border-status-danger/40 bg-status-danger/10 text-ink'
-                        : 'bg-emerald-700/85 text-white',
+                        : 'bg-lime-400/85 text-graphite-900',
                     )}
                   >
                     <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{pm.text}</p>
@@ -600,7 +600,7 @@ export function LiveChatWidget({
                         type="button"
                         data-testid="chat-retry-btn"
                         onClick={() => void sendPlainText(pm.text, pm.localId)}
-                        className="inline-flex min-h-11 items-center gap-1 font-semibold text-emerald-700 hover:underline"
+                        className="inline-flex min-h-11 items-center gap-1 font-semibold text-lime-700 hover:underline"
                         disabled={sendMessage.isPending}
                       >
                         <RotateCcw className="size-3" aria-hidden="true" />
@@ -619,9 +619,9 @@ export function LiveChatWidget({
                   className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 py-2 text-caption text-ink-muted shadow-1"
                 >
                   <span className="inline-flex items-center gap-1" aria-hidden="true">
-                    <span className="size-2 animate-bounce rounded-full bg-emerald-600 [animation-delay:0ms] motion-reduce:animate-none" />
-                    <span className="size-2 animate-bounce rounded-full bg-emerald-600 [animation-delay:150ms] motion-reduce:animate-none" />
-                    <span className="size-2 animate-bounce rounded-full bg-emerald-600 [animation-delay:300ms] motion-reduce:animate-none" />
+                    <span className="size-2 animate-bounce rounded-full bg-lime-600 [animation-delay:0ms] motion-reduce:animate-none" />
+                    <span className="size-2 animate-bounce rounded-full bg-lime-600 [animation-delay:150ms] motion-reduce:animate-none" />
+                    <span className="size-2 animate-bounce rounded-full bg-lime-600 [animation-delay:300ms] motion-reduce:animate-none" />
                   </span>
                   <span className="italic">
                     {t('comm.chat.typingIndicator', { name: remoteTypingName })}
@@ -640,7 +640,7 @@ export function LiveChatWidget({
                 type="button"
                 onClick={() => scrollToBottom(true)}
                 aria-label={t('comm.chat.scrollToLatest')}
-                className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-95 motion-reduce:active:scale-100"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-caption font-semibold text-ink shadow-2 transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-lime-600 hover:bg-lime-50 hover:text-lime-700 active:scale-95 motion-reduce:active:scale-100"
               >
                 <ArrowDown className="size-4" aria-hidden="true" />
               </button>
@@ -656,7 +656,7 @@ export function LiveChatWidget({
                   type="button"
                   disabled={sendMessage.isPending}
                   onClick={() => void sendPlainText(chip)}
-                  className="min-h-11 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-[0.98] disabled:opacity-50 motion-reduce:active:scale-100"
+                  className="min-h-11 rounded-control border border-border-subtle bg-surface-muted px-3 py-2 text-caption font-medium text-ink transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-(--motion-button) hover:border-lime-600 hover:bg-lime-50 hover:text-lime-700 active:scale-[0.98] disabled:opacity-50 motion-reduce:active:scale-100"
                 >
                   {chip}
                 </button>
@@ -699,7 +699,7 @@ export function LiveChatWidget({
                       void msgForm.handleSubmit(handleSendSubmit)();
                     }
                   }}
-                  className="w-full resize-none rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:border-emerald-600 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="w-full resize-none rounded-control border border-border-strong bg-surface-muted px-3 py-2 text-base text-ink placeholder:text-ink-subtle focus-visible:border-lime-700 focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                   {...textFieldReg}
                   onChange={(e) => {
                     void textFieldReg.onChange(e);

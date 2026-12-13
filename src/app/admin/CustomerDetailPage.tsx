@@ -223,7 +223,7 @@ function ContactCard({ profile }: { profile: CustomerProfile }) {
           <div className="flex items-center gap-2">
             <Input id="edit-customer-phone" value={phone} disabled={!profile.linked} onChange={(e) => setPhone(e.target.value)} />
             {phone && (
-              <a href={formatTelHref(phone)} className="shrink-0 text-emerald-700" aria-label={t('crm.call')}>
+              <a href={formatTelHref(phone)} className="shrink-0 text-lime-700" aria-label={t('crm.call')}>
                 <Phone className="size-4" />
               </a>
             )}
@@ -274,7 +274,7 @@ function GroupEditor({ profile }: { profile: CustomerProfile }) {
         <PresenceFade show={currentGroup === 'wholesale' || currentGroup === 'vip'}>
           <div
             data-testid="customer-wholesale-banner"
-            className="flex items-start gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-small text-emerald-900"
+            className="flex items-start gap-2 rounded-control border border-lime-200 bg-lime-50 px-3 py-2 text-small text-lime-800"
           >
             <span>{t('adminExtra.wholesaleTierBanner')}</span>
           </div>
@@ -391,7 +391,7 @@ function OrderHistory({ profile, lang }: { profile: CustomerProfile; lang: Local
               {profile.orders.map((o) => (
                 <tr key={o.id} className="border-t border-border-subtle transition-colors duration-(--motion-button) hover:bg-surface-muted/40">
                   <td className="py-1">
-                    <Link to={`/admin/orders/${o.id}`} className="text-emerald-700 underline">{o.id}</Link>
+                    <Link to={`/admin/orders/${o.id}`} className="text-lime-700 underline">{o.id}</Link>
                   </td>
                   <td className="py-1">{t(`order.status.${o.status}`)}</td>
                   <td className="py-1 text-right">{formatAmd(o.total)}</td>
@@ -440,7 +440,7 @@ function ReturnHistory({ profile, lang }: { profile: CustomerProfile; lang: Loca
       <CardContent className="space-y-2 pt-4 text-small">
         {profile.returns.map((r) => (
           <div key={r.id} className="flex items-center justify-between gap-2">
-            <Link to={`/admin/returns/${r.id}`} className="text-emerald-700 underline">{r.id}</Link>
+            <Link to={`/admin/returns/${r.id}`} className="text-lime-700 underline">{r.id}</Link>
             <span className="text-ink-muted">
               {formatShortDate(r.createdAt, lang)} · {t(`retail.returnStatusMap.${r.status}`)}
             </span>

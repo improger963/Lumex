@@ -32,7 +32,7 @@ export function StatsCard({
       className={cn(
         'relative h-full min-h-[9.5rem] min-w-0 shadow-0',
         to &&
-          'transition-[transform,border-color,box-shadow] duration-(--motion-hover) hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-1 focus-within:ring-2 focus-within:ring-emerald-600 motion-reduce:hover:translate-y-0',
+          'transition-[transform,border-color,box-shadow] duration-(--motion-hover) hover:-translate-y-0.5 hover:border-lime-200 hover:shadow-1 focus-within:ring-2 focus-within:ring-lime-700 motion-reduce:hover:translate-y-0',
       )}
     >
       <CardContent className="min-w-0 p-4 2xl:p-5">
@@ -40,7 +40,7 @@ export function StatsCard({
           <p className="min-w-0 flex-1 break-words text-small font-medium text-ink-secondary">
             {label}
           </p>
-          <div className="shrink-0 pt-0.5 text-brand-800">
+          <div className="shrink-0 pt-0.5 text-ink">
             <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
           </div>
         </div>

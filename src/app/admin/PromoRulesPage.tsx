@@ -157,7 +157,7 @@ export function PromoRulesPage() {
         id: 'targetType',
         header: t('adminExtra.promoTargetType'),
         cell: ({ row }) => (
-          <StatusPill tone={row.original.targetType === 'category' ? 'emerald' : 'info'}>
+          <StatusPill tone={row.original.targetType === 'category' ? 'lime' : 'info'}>
             {row.original.targetType === 'category'
               ? t('adminExtra.promoTargetCategory')
               : t('adminExtra.promoTargetBrand')}
@@ -181,7 +181,7 @@ export function PromoRulesPage() {
         header: t('admin.discounts.columns.discount'),
         meta: { align: 'right' },
         cell: ({ row }) => (
-          <span className="font-sans font-semibold text-emerald-800 tabular-nums">
+          <span className="font-sans font-semibold text-lime-700 tabular-nums">
             {row.original.discount.type === 'percent'
               ? `-${row.original.discount.value}%`
               : `-${formatAmd(row.original.discount.value)}`}
@@ -319,7 +319,7 @@ export function PromoRulesPage() {
                 id="promo-target-id"
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
-                className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
               >
                 {targetType === 'category'
                   ? (categoriesQuery.data ?? []).map((c) => (
@@ -346,7 +346,7 @@ export function PromoRulesPage() {
                   onChange={(e) =>
                     setDiscountType(e.target.value as 'percent' | 'fixed')
                   }
-                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                  className="h-11 sm:h-10 w-full rounded-control border border-border-subtle bg-surface px-3 text-base sm:text-small text-ink transition-colors focus-visible:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20"
                 >
                   <option value="percent">{t('admin.coupons.types.percent')}</option>
                   <option value="fixed">{t('admin.coupons.types.fixed')}</option>

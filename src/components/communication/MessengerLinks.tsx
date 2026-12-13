@@ -69,14 +69,14 @@ export function MessengerLinks({
 
   const buttonClass = () => {
     if (variant === 'footer') {
-      return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-obsidian-700 bg-obsidian-800 px-4 py-2 text-caption font-semibold text-white transition-colors hover:border-emerald-500 hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500';
+      return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-graphite-600 bg-graphite-800 px-4 py-2 text-caption font-semibold text-white transition-colors hover:border-lime-400 hover:bg-lime-400 hover:text-graphite-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600';
     }
     if (variant === 'compact') {
-      return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors duration-(--motion-button) hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600';
+      return 'inline-flex min-h-11 items-center gap-2 rounded-control border border-border-subtle bg-surface px-3 py-1 text-caption font-semibold text-ink transition-colors duration-(--motion-button) hover:border-lime-700/50 hover:bg-lime-50 hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700';
     }
-    const accent = 'hover:border-emerald-600/50 hover:bg-emerald-50 hover:text-emerald-800';
+    const accent = 'hover:border-lime-700/50 hover:bg-lime-50 hover:text-lime-700';
     return cn(
-      'inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+      'inline-flex min-h-11 items-center gap-2 rounded-full border border-border-subtle bg-surface px-4 py-2 text-small font-semibold text-ink shadow-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-600',
       accent,
     );
   };

@@ -72,20 +72,20 @@ type BrandTileProps = {
   /** Rendered size in pixels. */
   size?: number;
   className?: string;
-  /** Plate tone; the star stays champagne across every variant. */
+  /** Plate tone; the star stays graphite across every variant. */
   plateClassName?: string;
   starClassName?: string;
 };
 
 /**
- * Identity tile: the emerald plate plus champagne star used by the in-app
+ * Identity tile: the lime plate plus graphite star used by the in-app
  * badge, the generated favicon/install icons and the share card.
  */
 export function BrandTile({
   size = 36,
   className,
-  plateClassName = 'fill-brand-800',
-  starClassName = 'fill-champagne-300',
+  plateClassName = 'fill-lime-400',
+  starClassName = 'fill-graphite-900',
 }: BrandTileProps) {
   return (
     <svg

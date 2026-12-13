@@ -1,6 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
+import { isBackendAuthMode } from '../services/http/client';
 import type { RegisterPayload, UpdateProfilePayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
@@ -63,9 +64,10 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: (payload: UpdateProfilePayload) => api.updateProfile(payload),
     onSuccess: (updatedUser) => {
-      const currentToken = useAuthStore.getState().token;
-      if (currentToken) {
-        setAuth(updatedUser, currentToken);
+      const current = useAuthStore.getState();
+      // Backend mode has no token in JS; the identity itself is what updates.
+      if (current.user) {
+        setAuth(updatedUser, current.token, current.permissions);
       }
       invalidateDomain(queryClient, 'userChanged');
       void queryClient.invalidateQueries({ queryKey: queryKeys.myOrders() });
@@ -91,6 +93,39 @@ export function useRequestPasswordReset() {
     mutationFn: (email: string) => api.requestPasswordReset(email),
     onSuccess: () => {
       invalidateDomain(queryClient, 'outboxChanged');
+    },
+  });
+}
+
+const SESSIONS_KEY = ['account', 'sessions'] as const;
+
+/** Active sessions of the caller. Backend-only; the demo store has no equivalent. */
+export function useSessions() {
+  return useQuery({
+    queryKey: SESSIONS_KEY,
+    queryFn: () => api.listSessions(),
+    enabled: isBackendAuthMode(),
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useRevokeSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.revokeSession(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: SESSIONS_KEY });
+    },
+  });
+}
+
+/** Signs out of every device, including this one. */
+export function useLogoutAll() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.logoutAll(),
+    onSuccess: () => {
+      queryClient.clear();
     },
   });
 }

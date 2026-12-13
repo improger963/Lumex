@@ -215,6 +215,13 @@ export const routes: RouteObject[] = [
                     .PasswordPage,
                 }),
               },
+              {
+                path: 'sessions',
+                lazy: async () => ({
+                  Component: (await import('./app/public/account/SessionsPage'))
+                    .SessionsPage,
+                }),
+              },
             ],
           },
           {

@@ -1,4 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
+import { isBackendAuthMode } from '../http/client';
 import {
   MAX_REALTIME_MESSAGE_BYTES,
   type RealtimeEvent,
@@ -113,8 +114,10 @@ export class SocketIoTransport implements RealtimeTransport {
     // disconnects them, which would turn the status pill into a permanent
     // reconnect loop on a visitor page. Stay offline until a backend session
     // exists: local mock mutations keep flowing through the cross-tab channel,
-    // and `RealtimeClient` calls `connect()` again after a sign-in.
-    if (this.getToken() === null) {
+    // and `RealtimeClient` calls `connect()` again after a sign-in. In backend
+    // auth mode the session is an HttpOnly cookie, so there is no token to test
+    // for — the handshake itself answers whether the socket is authenticated.
+    if (this.getToken() === null && !isBackendAuthMode()) {
       this.shouldStayConnected = false;
       this.setStatus('offline');
       return;
@@ -203,6 +206,9 @@ export class SocketIoTransport implements RealtimeTransport {
     const socket = io(`${this.url}${this.namespace}`, {
       autoConnect: true,
       transports: ['websocket', 'polling'],
+      // Backend sessions are cookies; the browser only sends them cross-origin
+      // when the Socket.IO client opts in.
+      withCredentials: true,
       reconnection: true,
       reconnectionDelay: this.reconnectionDelayMs,
       reconnectionDelayMax: this.reconnectionDelayMaxMs,

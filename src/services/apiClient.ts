@@ -1,7 +1,9 @@
 import { getOrCreateVisitorId } from '../lib/notifications';
 import { broadcastDomainEvent } from '../lib/queryKeys';
+import { authApi } from './authApi';
 import * as mock from './mockApi';
 import { categoriesTransport } from './http/categoriesTransport';
+import { adminUsersTransport } from './http/adminUsersTransport';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -117,6 +119,21 @@ async function inventoryMutation(input: Parameters<typeof inventory.adminCommitI
 export const api = {
   ...mock,
   adminGetOperationReceipt,
+
+  // ---------------- AUTHENTICATION ----------------
+  // Selected by `VITE_AUTH_MODE`. `backend` uses the HttpOnly cookie + CSRF
+  // token against `/api/v1/auth`; `demo` keeps the IndexedDB mock. The two are
+  // never mixed and there is no silent fallback from one to the other.
+  login: authApi.login,
+  register: authApi.register,
+  logout: authApi.logout,
+  logoutAll: authApi.logoutAll,
+  me: authApi.me,
+  restoreSession: authApi.restoreSession,
+  changePassword: authApi.changePassword,
+  listSessions: authApi.listSessions,
+  revokeSession: authApi.revokeSession,
+
   adminGetInventoryPlanning: inventory.adminGetInventoryPlanning,
   adminCommitInventory: inventoryMutation,
   adminQuoteOrder: orders.adminQuoteOrder,
@@ -894,10 +911,14 @@ export const api = {
     return next;
   },
 
+  async adminGetUsers(...args: Parameters<typeof mock.adminGetUsers>) {
+    return adminUsersTransport.list(...args);
+  },
+
   async adminUpdateUserRole(
     ...args: Parameters<typeof mock.adminUpdateUserRole>
   ) {
-    const updated = await mock.adminUpdateUserRole(...args);
+    const updated = await adminUsersTransport.updateRole(...args);
     publishRealtime({
       type: 'user.changed',
       topic: 'admin',
@@ -912,7 +933,7 @@ export const api = {
   async adminToggleUserBlock(
     ...args: Parameters<typeof mock.adminToggleUserBlock>
   ) {
-    const updated = await mock.adminToggleUserBlock(...args);
+    const updated = await adminUsersTransport.toggleBlock(...args);
     publishRealtime({
       type: 'user.changed',
       topic: 'admin',
@@ -925,7 +946,7 @@ export const api = {
   },
 
   async adminDeleteUser(...args: Parameters<typeof mock.adminDeleteUser>) {
-    await mock.adminDeleteUser(...args);
+    await adminUsersTransport.remove(...args);
     publishRealtime({
       type: 'user.changed',
       topic: 'admin',
@@ -939,7 +960,7 @@ export const api = {
   async adminUpdateUserNote(
     ...args: Parameters<typeof mock.adminUpdateUserNote>
   ) {
-    const updated = await mock.adminUpdateUserNote(...args);
+    const updated = await adminUsersTransport.updateNote(...args);
     publishRealtime({
       type: 'user.changed',
       topic: 'admin',
@@ -952,13 +973,13 @@ export const api = {
   },
 
   async updateProfile(...args: Parameters<typeof mock.updateProfile>) {
-    const updated = await mock.updateProfile(...args);
+    const updated = await authApi.updateProfile(...args);
     broadcastDomainEvent('userChanged', updated.id);
     return updated;
   },
 
   async deleteMyAccount(...args: Parameters<typeof mock.deleteMyAccount>) {
-    const res = await mock.deleteMyAccount(...args);
+    const res = await authApi.deleteMyAccount(...args);
     broadcastDomainEvent('userChanged');
     return res;
   },
@@ -966,7 +987,7 @@ export const api = {
   async requestPasswordReset(
     ...args: Parameters<typeof mock.requestPasswordReset>
   ) {
-    const res = await mock.requestPasswordReset(...args);
+    const res = await authApi.requestPasswordReset(...args);
     broadcastDomainEvent('outboxChanged');
     return res;
   },

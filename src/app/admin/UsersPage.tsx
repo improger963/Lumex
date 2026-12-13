@@ -22,6 +22,7 @@ import {
   useAdminUsers,
 } from '../../features/admin';
 import { formatAmd, formatPhone, formatShortDate } from '../../lib/utils';
+import { isBackendAuthMode } from '../../services/http/client';
 import { ApiError, type Locale, type User, type UserRole } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
@@ -37,6 +38,9 @@ export function UsersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const lang = useUiStore((s) => s.lang) as Locale;
   const currentUser = useAuthStore((s) => s.user);
+  // Account deletion has no backend endpoint yet; the action stays hidden in
+  // backend mode instead of writing into the local mock identity store.
+  const backendAuth = isBackendAuthMode();
 
   const qParam = searchParams.get('q') ?? '';
   const roleParam = (searchParams.get('role') ?? '') as UserRole | '';
@@ -302,23 +306,25 @@ export function UsersPage() {
                   <Ban className="size-4 text-status-warning" />
                 )}
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                disabled={isSelf || mutationPending}
-                onClick={() => setDeleteTarget(u)}
-                aria-label={t('admin.common.delete')}
-                className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              {!backendAuth && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={isSelf || mutationPending}
+                  onClick={() => setDeleteTarget(u)}
+                  aria-label={t('admin.common.delete')}
+                  className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              )}
             </div>
           );
         },
       },
     ],
-    [t, lang, currentUser?.id, orderCounts, orderStats,
+    [t, lang, currentUser?.id, orderCounts, orderStats, backendAuth,
       orderCountsQuery.isSuccess, orderStatsQuery.isSuccess, mutationPending],
   );
 

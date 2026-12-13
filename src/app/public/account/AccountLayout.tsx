@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bell, Heart, KeyRound, LogOut, MapPin, ShoppingBag, User } from 'lucide-react';
+import { Bell, Heart, KeyRound, LogOut, MapPin, MonitorSmartphone, ShoppingBag, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { Breadcrumbs } from '../../../components/common/Breadcrumbs';
 import { SelectionIndicator } from '../../../components/common/MotionPrimitives';
@@ -60,6 +60,12 @@ export function AccountLayout() {
       to: '/account/password',
       label: t('account.sidebar.password'),
       icon: KeyRound,
+      end: false,
+    },
+    {
+      to: '/account/sessions',
+      label: t('account.sidebar.sessions'),
+      icon: MonitorSmartphone,
       end: false,
     },
   ];

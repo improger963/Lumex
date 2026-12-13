@@ -14,10 +14,24 @@ import { ApiError } from '../types';
 
 export type ApiTransport = 'mock' | 'http';
 
+/**
+ * Which authentication system owns the identity.
+ *
+ * - `demo` (default): the IndexedDB mock, exactly as before.
+ * - `backend`: `/api/v1/auth` with an HttpOnly session cookie plus the CSRF
+ *   synchronizer token. There is deliberately no fallback between the two —
+ *   an identity must never silently switch systems mid-session.
+ */
+export type AuthMode = 'demo' | 'backend';
+
 const API_PREFIX = '/api/v1';
 const DEFAULT_BASE_URL = 'http://localhost:4000';
 const DEFAULT_TIMEOUT_MS = 8_000;
-const SESSION_STORAGE_KEY = 'lumex.backend-session';
+/** Key used by earlier builds; purged because it held a bearer token. */
+const LEGACY_SESSION_STORAGE_KEY = 'lumex.backend-session';
+const DEFAULT_CSRF_COOKIE = 'lumex_csrf';
+const DEFAULT_CSRF_HEADER = 'x-csrf-token';
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export interface BackendUser {
   id: string;
@@ -69,6 +83,45 @@ export function getApiTransport(): ApiTransport {
   return envValue('VITE_API_TRANSPORT').toLowerCase() === 'http' ? 'http' : 'mock';
 }
 
+/**
+ * Authentication transport selector. Independent of `VITE_API_TRANSPORT`: the
+ * categories slice may run on HTTP while login still runs on the demo store, or
+ * vice versa. `backend` is opt-in and never silently degrades to `demo`.
+ */
+export function getAuthMode(): AuthMode {
+  return envValue('VITE_AUTH_MODE').toLowerCase() === 'backend' ? 'backend' : 'demo';
+}
+
+export function isBackendAuthMode(): boolean {
+  return getAuthMode() === 'backend';
+}
+
+/** Cookie that carries the readable CSRF synchronizer token. */
+export function getCsrfCookieName(): string {
+  return envValue('VITE_CSRF_COOKIE_NAME') || DEFAULT_CSRF_COOKIE;
+}
+
+/** Header the CSRF guard expects on every unsafe request. */
+export function getCsrfHeaderName(): string {
+  return envValue('VITE_CSRF_HEADER_NAME') || DEFAULT_CSRF_HEADER;
+}
+
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(';')) {
+    const entry = part.trim();
+    if (!entry.startsWith(prefix)) continue;
+    const raw = entry.slice(prefix.length);
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  }
+  return null;
+}
+
 export function getApiBaseUrl(): string {
   const configured = envValue('VITE_API_BASE_URL') || DEFAULT_BASE_URL;
   return configured.replace(/\/+$/, '');
@@ -85,46 +138,49 @@ export function buildApiUrl(path: string, query?: Record<string, unknown>): stri
 }
 
 // -----------------------------------------------------------------------------
-// Backend session (separate from the storefront's own mock auth store)
+// Backend session (dev console only; never persisted)
 // -----------------------------------------------------------------------------
 
-export function readBackendSession(): BackendSession | null {
+/**
+ * The storefront authenticates with the HttpOnly session cookie, so no token
+ * needs to live in JavaScript. This in-memory session exists purely for the
+ * `/dev/backend-sync` console, which exercises the bearer path by hand; it is
+ * intentionally not written to storage (no credential in localStorage).
+ */
+let inMemorySession: BackendSession | null = null;
+let inMemoryToken: string | null = null;
+
+// Earlier builds stored the token; remove it from returning browsers.
+if (typeof window !== 'undefined') {
   try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<BackendSession>;
-    if (typeof parsed.token !== 'string' || parsed.token === '') return null;
-    if (typeof parsed.expiresAt === 'string' && Date.parse(parsed.expiresAt) <= Date.now()) {
-      return null;
-    }
-    return parsed as BackendSession;
+    window.localStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
   } catch {
-    return null;
+    // Storage may be unavailable (private mode) — nothing to purge.
   }
 }
 
-export function saveBackendSession(session: BackendSession): void {
-  try {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-  } catch {
-    // Storage may be unavailable (private mode); the in-memory token still works.
+export function readBackendSession(): BackendSession | null {
+  if (!inMemorySession) return null;
+  if (Date.parse(inMemorySession.expiresAt) <= Date.now()) {
+    inMemorySession = null;
+    inMemoryToken = null;
+    return null;
   }
+  return inMemorySession;
+}
+
+export function saveBackendSession(session: BackendSession): void {
+  inMemorySession = session;
   inMemoryToken = session.token;
 }
 
 export function clearBackendSession(): void {
-  try {
-    window.localStorage.removeItem(SESSION_STORAGE_KEY);
-  } catch {
-    // ignore
-  }
+  inMemorySession = null;
   inMemoryToken = null;
 }
 
-let inMemoryToken: string | null = null;
-
 export function getBackendToken(): string | null {
-  return inMemoryToken ?? readBackendSession()?.token ?? null;
+  return inMemoryToken;
 }
 
 // -----------------------------------------------------------------------------
@@ -173,6 +229,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
+  // CSRF double-submit: the readable cookie is echoed on mutating requests.
+  // Only backend sessions rely on it; the values are harmless otherwise.
+  if (isBackendAuthMode() && UNSAFE_METHODS.has(method)) {
+    const csrf = readCookie(getCsrfCookieName());
+    if (csrf) headers[getCsrfHeaderName()] = csrf;
+  }
 
   let response: Response;
   try {
@@ -182,7 +244,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: controller.signal,
       mode: 'cors',
-      credentials: 'omit',
+      // Cookies carry the session; the server CORS allowlist echoes the origin
+      // and enables credentials.
+      credentials: 'include',
     });
   } catch (error) {
     clearTimeout(timeout);

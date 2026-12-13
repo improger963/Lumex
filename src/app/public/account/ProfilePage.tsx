@@ -42,6 +42,7 @@ import {
   type ProfileFormValues,
 } from '../../../lib/validation';
 import { api } from '../../../services/apiClient';
+import { isBackendAuthMode } from '../../../services/http/client';
 import { ApiError, type Locale, type User } from '../../../services/types';
 import { useAuthStore } from '../../../store/authStore';
 import { useUiStore } from '../../../store/uiStore';
@@ -192,6 +193,9 @@ export function ProfilePage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const lang = useUiStore((s) => s.lang) as Locale;
+  // Account deletion is not part of the backend contract yet; hide the danger
+  // zone in backend mode rather than deleting a local mock identity.
+  const backendAuth = isBackendAuthMode();
   const ordersQuery = useMyOrders();
   const addressesQuery = useMyAddresses();
   const notificationsQuery = useInAppNotifications();
@@ -312,86 +316,90 @@ export function ProfilePage() {
         <div className="space-y-1"><dt className="text-ink-muted">{t('account.stats.memberSince')}</dt><dd className="font-semibold text-ink">{memberSince}</dd></div>
       </dl>
 
-      {/* Danger zone: delete account */}
-      <Card className="border-status-danger/30">
-        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="space-y-1">
-            <h2 className="flex items-center gap-2 font-heading text-h4 font-bold text-status-danger">
-              <AlertTriangle className="size-4" aria-hidden="true" />
-              <span>{t('accountExtra.deleteAccountTitle')}</span>
-            </h2>
-            <p className="text-small text-ink-muted">
-              {t('accountExtra.deleteAccountDesc')}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              deleteForm.reset({ password: '' });
-              setDeleteDialogOpen(true);
-            }}
-            className="w-full shrink-0 border-status-danger/40 text-status-danger hover:bg-status-danger/10 sm:w-auto"
-          >
-            {t('accountExtra.deleteAccountConfirm')}
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent className="lumex-customer-surface max-h-[90dvh] overflow-y-auto sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="pr-10">
-              {t('accountExtra.deleteAccountTitle')}
-            </DialogTitle>
-            <DialogDescription>
-              {t('accountExtra.deleteAccountDesc')}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form
-            onSubmit={deleteForm.handleSubmit(handleDeleteAccount)}
-            className="space-y-4"
-            noValidate
-          >
-            <FieldWrapper
-              htmlFor="delete-account-password"
-              label={t('auth.passwordLabel')}
-              error={
-                deleteForm.formState.errors.password?.message
-                  ? t(deleteForm.formState.errors.password.message)
-                  : undefined
-              }
-            >
-              <PasswordInput
-                id="delete-account-password"
-                autoComplete="current-password"
-                aria-invalid={Boolean(deleteForm.formState.errors.password)}
-                aria-describedby={deleteForm.formState.errors.password ? 'delete-account-password-error' : undefined}
-                {...deleteForm.register('password')}
-              />
-            </FieldWrapper>
-
-            <DialogFooter>
+      {/* Danger zone: delete account (demo store only) */}
+      {!backendAuth && (
+        <>
+          <Card className="border-status-danger/30">
+            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+              <div className="space-y-1">
+                <h2 className="flex items-center gap-2 font-heading text-h4 font-bold text-status-danger">
+                  <AlertTriangle className="size-4" aria-hidden="true" />
+                  <span>{t('accountExtra.deleteAccountTitle')}</span>
+                </h2>
+                <p className="text-small text-ink-muted">
+                  {t('accountExtra.deleteAccountDesc')}
+                </p>
+              </div>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setDeleteDialogOpen(false)}
-                disabled={deleteForm.formState.isSubmitting}
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button
-                type="submit"
-                variant="destructive"
-                loading={deleteForm.formState.isSubmitting}
+                onClick={() => {
+                  deleteForm.reset({ password: '' });
+                  setDeleteDialogOpen(true);
+                }}
+                className="w-full shrink-0 border-status-danger/40 text-status-danger hover:bg-status-danger/10 sm:w-auto"
               >
                 {t('accountExtra.deleteAccountConfirm')}
               </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+            </CardContent>
+          </Card>
+
+          <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+            <DialogContent className="lumex-customer-surface max-h-[90dvh] overflow-y-auto sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle className="pr-10">
+                  {t('accountExtra.deleteAccountTitle')}
+                </DialogTitle>
+                <DialogDescription>
+                  {t('accountExtra.deleteAccountDesc')}
+                </DialogDescription>
+              </DialogHeader>
+
+              <form
+                onSubmit={deleteForm.handleSubmit(handleDeleteAccount)}
+                className="space-y-4"
+                noValidate
+              >
+                <FieldWrapper
+                  htmlFor="delete-account-password"
+                  label={t('auth.passwordLabel')}
+                  error={
+                    deleteForm.formState.errors.password?.message
+                      ? t(deleteForm.formState.errors.password.message)
+                      : undefined
+                  }
+                >
+                  <PasswordInput
+                    id="delete-account-password"
+                    autoComplete="current-password"
+                    aria-invalid={Boolean(deleteForm.formState.errors.password)}
+                    aria-describedby={deleteForm.formState.errors.password ? 'delete-account-password-error' : undefined}
+                    {...deleteForm.register('password')}
+                  />
+                </FieldWrapper>
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDeleteDialogOpen(false)}
+                    disabled={deleteForm.formState.isSubmitting}
+                  >
+                    {t('common.cancel')}
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    loading={deleteForm.formState.isSubmitting}
+                  >
+                    {t('accountExtra.deleteAccountConfirm')}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
     </div>
   );
 }

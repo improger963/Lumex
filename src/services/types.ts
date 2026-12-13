@@ -350,6 +350,11 @@ export type User = {
   blocked?: boolean;
   adminNote?: string;
   createdAt: string;
+  /** Every role assignment; `role` is the effective (highest-ranked) one. */
+  roles?: UserRole[];
+  /** Server truth for the verification badge; absent in the demo store. */
+  emailVerified?: boolean;
+  lastLoginAt?: string | null;
   passwordHash?: string;
   passwordSalt?: string;
 };
@@ -1366,6 +1371,17 @@ export type DatabaseBackupPayload = {
 export type AuthResponse = {
   user: User;
   token: string;
+};
+
+/** One active session as listed by `GET /api/v1/auth/sessions`. */
+export type AccountSession = {
+  id: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  current: boolean;
 };
 
 export type NotificationChannel = 'email' | 'sms';

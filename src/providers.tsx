@@ -26,6 +26,7 @@ import {
 } from './lib/queryKeys';
 import { cn } from './lib/utils';
 import { api } from './services/apiClient';
+import { isBackendAuthMode } from './services/http/client';
 import { getRealtimeClient } from './services/realtime';
 import { ApiError } from './services/types';
 import { useAuthStore } from './store/authStore';
@@ -46,7 +47,9 @@ function isExpectedClientError(error: unknown): boolean {
 function handleUnauthorizedError(error: unknown) {
   if (error instanceof ApiError && error.status === 401) {
     const auth = useAuthStore.getState();
-    if (auth.token) {
+    // Backend mode holds the identity without a JS-readable token, so the
+    // presence of a user is the signal that a session existed.
+    if (auth.user || auth.token) {
       auth.logout();
       notifySessionExpired();
     }
@@ -166,20 +169,22 @@ function AuthHydrator() {
 
   useEffect(() => {
     let active = true;
-    const token = useAuthStore.getState().token;
-    if (token) {
-      setHydrating(true);
-    }
+    const state = useAuthStore.getState();
+    // Backend mode verifies the HttpOnly cookie even though no token is visible;
+    // demo mode only has something to restore when a local token exists.
+    const shouldRestore = isBackendAuthMode() || Boolean(state.token);
+    if (shouldRestore) setHydrating(true);
+    else return;
 
     void api
-      .me()
-      .then((user) => {
+      .restoreSession()
+      .then((session) => {
         if (!active) return;
-        const currentToken = useAuthStore.getState().token;
-        if (user && currentToken) {
-          useAuthStore.getState().setAuth(user, currentToken);
+        const current = useAuthStore.getState();
+        if (session) {
+          current.setAuth(session.user, current.token, session.permissions);
         } else {
-          useAuthStore.getState().logout();
+          current.logout();
         }
       })
       .catch(() => {
@@ -232,24 +237,25 @@ function RealtimeBridge() {
 
     const unsubDomain = subscribeCrossTabDomainSync(queryClient);
     const syncSessionFromRemote = () => {
-      const currentToken = useAuthStore.getState().token;
-      if (!currentToken) return;
+      const { token, user } = useAuthStore.getState();
+      if (!token && !user) return;
       void api
-        .me()
-        .then((nextUser) => {
-          const latestToken = useAuthStore.getState().token;
-          if (!latestToken) return;
-          if (nextUser) {
-            useAuthStore.getState().setAuth(nextUser, latestToken);
+        .restoreSession()
+        .then((session) => {
+          const latest = useAuthStore.getState();
+          if (!latest.token && !latest.user) return;
+          if (session) {
+            latest.setAuth(session.user, latest.token, session.permissions);
           } else {
-            useAuthStore.getState().logout();
+            latest.logout();
             notifySessionExpired();
             queryClient.clear();
           }
         })
         .catch(() => {
-          if (useAuthStore.getState().token) {
-            useAuthStore.getState().logout();
+          const latest = useAuthStore.getState();
+          if (latest.token || latest.user) {
+            latest.logout();
             notifySessionExpired();
             queryClient.clear();
           }

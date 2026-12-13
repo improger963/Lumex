@@ -18,8 +18,10 @@ import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
 import {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '../ui/sheet';
@@ -386,9 +388,9 @@ export function CatalogBrowser({
           side="bottom"
           showCloseButton={false}
           finalFocus={mobileFilterTriggerRef}
-          className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 data-[side=bottom]:h-[92dvh]"
+          className="data-[side=bottom]:h-[92dvh]"
         >
-          <SheetHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b border-border-subtle bg-surface px-5 py-3">
+          <SheetHeader className="flex-row items-center justify-between gap-3 py-3">
             <SheetTitle>
               {t('catalog.filters.title')}{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
             </SheetTitle>
@@ -396,10 +398,10 @@ export function CatalogBrowser({
               <X className="size-5" aria-hidden="true" />
             </SheetClose>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+          <SheetBody className="pb-5">
             {renderSidebar(false)}
-          </div>
-          <div className="safe-bottom-bar flex shrink-0 flex-wrap items-center gap-3 border-t border-border-subtle bg-surface px-5 pt-4">
+          </SheetBody>
+          <SheetFooter className="flex-row flex-wrap items-center gap-3 bg-surface">
             {activeFilterCount > 0 && (
               <Button
                 type="button"
@@ -417,7 +419,7 @@ export function CatalogBrowser({
             >
               {productsQuery.isFetching ? t('common.loading') : productsQuery.isError ? t('common.close') : t('catalog.applyFiltersCount', { count: total })}
             </Button>
-          </div>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
     </div>

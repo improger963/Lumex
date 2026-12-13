@@ -13,6 +13,7 @@ import { Button } from '../../../components/ui/button';
 import { Checkbox } from '../../../components/ui/checkbox';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -125,15 +126,16 @@ const AddressFormDialog = memo(function AddressFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!isSaving) onOpenChange(next); }}>
-      <DialogContent fullScreenMobile className="lumex-customer-surface content-start pt-[max(1.25rem,env(safe-area-inset-top))] sm:max-w-lg">
-        <DialogHeader className="pr-10">
+      <DialogContent fullScreenMobile width="lg" className="lumex-customer-surface">
+        <DialogHeader>
           <DialogTitle>
             {editing ? t('account.addresses.edit') : t('account.addresses.add')}
           </DialogTitle>
           <DialogDescription>{t('customerSpace.addressHint')}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSave)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit(onSave)} className="flex min-h-0 flex-1 flex-col" noValidate>
+          <DialogBody className="pt-0">
           <FieldWrapper
             htmlFor="addr-label"
             label={t('account.addresses.label')}
@@ -273,6 +275,8 @@ const AddressFormDialog = memo(function AddressFormDialog({
               {t('account.addresses.isDefault')}
             </Label>
           </div>
+
+          </DialogBody>
 
           <DialogFooter>
             <Button
@@ -527,14 +531,16 @@ export function AddressesPage() {
         open={Boolean(deleting)}
         onOpenChange={(open) => !open && setDeleting(null)}
       >
-        <DialogContent className="lumex-customer-surface">
-          <DialogHeader className="pr-10">
+        <DialogContent width="sm" className="lumex-customer-surface">
+          <DialogHeader>
             <DialogTitle>{t('account.addresses.deleteConfirm')}</DialogTitle>
             <DialogDescription>
               {t('account.addresses.deleteConfirmDesc')}
             </DialogDescription>
-            {deleting && <p className="break-words rounded-control bg-surface-muted p-3 text-small text-ink"><strong>{deleting.label}</strong><br />{deleting.city}, {deleting.address}</p>}
           </DialogHeader>
+          <DialogBody className="pt-0">
+            {deleting && <p className="break-words rounded-control bg-surface-muted p-3 text-small text-ink"><strong>{deleting.label}</strong><br />{deleting.city}, {deleting.address}</p>}
+          </DialogBody>
           <DialogFooter>
             <Button
               type="button"

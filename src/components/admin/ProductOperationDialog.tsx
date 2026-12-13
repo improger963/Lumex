@@ -11,7 +11,7 @@ import { formatAmd, getLocalized } from '../../lib/utils';
 import { canViewCostPrice } from '../../lib/permissions';
 import { useAuthStore } from '../../store/authStore';
 import { Button } from '../ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 
 export function ProductOperationDialog({ request, onClose }: { request: ProductOperationRequest; onClose: () => void }) {
   const { t } = useTranslation();
@@ -93,8 +93,9 @@ export function ProductOperationDialog({ request, onClose }: { request: ProductO
   };
   const successCount = previousSuccesses + (committed ? rows.filter((r) => !r.errorCode).length : 0);
   return <Dialog open onOpenChange={(open) => { if (!open && !mutation.isPending && !loading) onClose(); }}>
-    <DialogContent fullScreenMobile className="sm:max-w-3xl max-h-[90dvh] overflow-y-auto">
+    <DialogContent fullScreenMobile width="2xl">
       <DialogHeader><DialogTitle>{t(committed ? 'adminV7.results' : 'adminV7.previewChanges')}</DialogTitle></DialogHeader>
+      <DialogBody>
       <p>{t('admin.common.selected', { count: request.ids.length })}</p>
       <p className="text-caption text-ink-muted">{t('adminV7.operationHint')}</p>
       {successCount > 0 && <p role="status">{t('adminV7.successCount', { count: successCount })}</p>}
@@ -111,6 +112,7 @@ export function ProductOperationDialog({ request, onClose }: { request: ProductO
           </>}
         </li>)}
       </ul>}
+      </DialogBody>
       <DialogFooter>
         <Button variant="secondary" onClick={onClose} disabled={loading || mutation.isPending}>{t('common.close')}</Button>
         {!commitError && (rows.some((r) => r.errorCode) || (!rows.length && error)) && <Button variant="secondary" disabled={loading || mutation.isPending} onClick={() => void refreshFailed()}>{t('adminV7.retryFailed')}</Button>}

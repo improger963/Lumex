@@ -124,11 +124,16 @@ export function PurchaseDetailPage() {
       onConfirm={() => { setQuantities({}); setReceiptVersion(undefined); setReview(null); setError(false); setResetReceipt(false); void query.refetch(); }} />
     <ConfirmDialog open={Boolean(review)} onOpenChange={(open) => { if (!open) setReview(null); }} loading={busy}
       title={t(review?.kind === 'cost' ? 'retail.useCurrentCost' : review?.kind === 'receive' ? 'retail.reviewReceipt' : review?.status === 'cancelled' ? 'retail.cancelRemainder' : 'retail.orderPurchase')}
-      description={review && <div className="space-y-2">
-        <p>{t(review.kind === 'cost' ? 'retail.costHint' : review.kind === 'receive' ? 'retail.receiptHint' : review.status === 'cancelled' ? 'retail.cancelHint' : 'retail.orderHint')}</p>
-        {review.kind === 'cost' && <p>{review.label}: {formatAmd(review.before)} → {formatAmd(review.after)}</p>}
-        {review.kind === 'receive' && review.lines.map((line) => <p key={line.lineId}>{line.label}: +{line.quantity}</p>)}
-        {review.kind === 'status' && review.purchase.lines.map((line) => <p key={line.id}>{line.sku}: {line.quantity} × {formatAmd(line.unitCost ?? 0)}</p>)}
-      </div>} onConfirm={() => void confirm()} />
+      description={review
+        ? t(review.kind === 'cost' ? 'retail.costHint' : review.kind === 'receive' ? 'retail.receiptHint' : review.status === 'cancelled' ? 'retail.cancelHint' : 'retail.orderHint')
+        : undefined} onConfirm={() => void confirm()}>
+      {review && (
+        <>
+          {review.kind === 'cost' && <p>{review.label}: {formatAmd(review.before)} → {formatAmd(review.after)}</p>}
+          {review.kind === 'receive' && review.lines.map((line) => <p key={line.lineId}>{line.label}: +{line.quantity}</p>)}
+          {review.kind === 'status' && review.purchase.lines.map((line) => <p key={line.id}>{line.sku}: {line.quantity} × {formatAmd(line.unitCost ?? 0)}</p>)}
+        </>
+      )}
+    </ConfirmDialog>
   </AdminPage>;
 }

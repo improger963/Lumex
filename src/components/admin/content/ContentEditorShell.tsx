@@ -7,6 +7,7 @@ import { Button } from '../../ui/button';
 import { Badge } from '../../ui/badge';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -231,10 +232,11 @@ export function ContentEditorShell({
       <StickySaveBar dirty={dirty} saving={busy} saveLabel={t('admin.cms.saveDraft')} onSave={() => void handleSave()} />
 
       <Dialog open={scheduleOpen} onOpenChange={(open) => { if (!busy) setScheduleOpen(open); }}>
-        <DialogContent showCloseButton={!busy} className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-md">
+        <DialogContent width="md" showCloseButton={!busy} className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>{t('admin.cms.schedule')}</DialogTitle>
           </DialogHeader>
+          <DialogBody className="pt-0">
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="cms-publish-at">{t('admin.cms.publishAt')}</Label>
@@ -256,6 +258,7 @@ export function ContentEditorShell({
             </div>
             <p className="text-caption text-ink-muted">{t('admin.cms.scheduleHint')}</p>
           </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => setScheduleOpen(false)} disabled={busy}>
               {t('admin.common.cancel')}
@@ -268,10 +271,11 @@ export function ContentEditorShell({
       </Dialog>
 
       <Dialog open={historyOpen} onOpenChange={(open) => { if (!busy) setHistoryOpen(open); }}>
-        <DialogContent showCloseButton={!busy} className="lumex-admin-surface max-h-[85dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
+        <DialogContent width="lg" showCloseButton={!busy} className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>{t('admin.cms.versions')}</DialogTitle>
           </DialogHeader>
+          <DialogBody className="pt-0">
           {record.history.length === 0 ? (
             <p className="py-4 text-small text-ink-muted">{t('admin.cms.noVersions')}</p>
           ) : (
@@ -299,6 +303,7 @@ export function ContentEditorShell({
               ))}
             </ul>
           )}
+          </DialogBody>
         </DialogContent>
       </Dialog>
       <ConfirmDialog

@@ -236,10 +236,12 @@
 
   --lumex-container: 1440px;
 
-  /* Documented layering scale (sticky headers < dropdowns < drawers < top progress bar < skip link) */
+  /* Documented layering scale (sticky headers < drawers < dropdowns < top progress bar < skip link) */
   --lumex-z-sticky: 45;
-  --lumex-z-dropdown: 50;
   --lumex-z-drawer: 55;
+  /* Menus, selects and tooltips are portalled, so they must outrank the
+     drawer layer to stay visible when opened from inside a dialog. */
+  --lumex-z-dropdown: 60;
   --lumex-z-progress: 70;
   --lumex-z-skip-link: 100;
 

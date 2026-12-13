@@ -17,6 +17,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -297,14 +298,15 @@ export function BrandsPage() {
       />
 
       <Dialog open={modalOpen} onOpenChange={(open) => { if (!saving) setModalOpen(open); }}>
-        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!saving}>
+        <DialogContent width="lg" showCloseButton={!saving} className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>
               {editing ? t('admin.brands.editTitle') : t('admin.brands.newTitle')}
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+            <DialogBody className="pt-0">
             <FieldWrapper
               htmlFor="brand-name"
               label={t('admin.brands.name')}
@@ -376,6 +378,7 @@ export function BrandsPage() {
                 )}
               </div>
             </FieldWrapper>
+            </DialogBody>
 
             <DialogFooter>
               <Button
@@ -401,31 +404,28 @@ export function BrandsPage() {
         }}
         title={t('admin.brands.deleteTitle')}
         description={
-          deleteTarget ? (
-            <div className="space-y-2">
-              <p>
-                {t('admin.brands.deleteDesc', { name: deleteTarget.name })}
-              </p>
-              {deleteProductsCount > 0 && (
-                <div className="space-y-2 rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-caption text-status-danger">
-                  <p className="font-medium">{t('admin.brands.cannotDelete')}</p>
-                  <Link
-                    to={`/admin/products?brandId=${deleteTarget.id}`}
-                    onClick={() => setDeleteTarget(null)}
-                    className="inline-block font-semibold underline"
-                  >
-                    {t('admin.brands.viewProducts')} ({deleteProductsCount})
-                  </Link>
-                </div>
-              )}
-            </div>
-          ) : null
+          deleteTarget
+            ? t('admin.brands.deleteDesc', { name: deleteTarget.name })
+            : undefined
         }
         variant="destructive"
         confirmLabel={t('admin.common.delete')}
         loading={deleteMutation.isPending}
         onConfirm={() => void handleConfirmDelete()}
-      />
+      >
+        {deleteTarget && deleteProductsCount > 0 && (
+          <div className="space-y-2 rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-caption text-status-danger">
+            <p className="font-medium">{t('admin.brands.cannotDelete')}</p>
+            <Link
+              to={`/admin/products?brandId=${deleteTarget.id}`}
+              onClick={() => setDeleteTarget(null)}
+              className="inline-block font-semibold underline"
+            >
+              {t('admin.brands.viewProducts')} ({deleteProductsCount})
+            </Link>
+          </div>
+        )}
+      </ConfirmDialog>
     </AdminPage>
   );
 }

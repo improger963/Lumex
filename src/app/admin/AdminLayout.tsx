@@ -18,6 +18,7 @@ import { AdminSidebar } from '../../components/layout/AdminSidebar';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -378,7 +379,8 @@ export function AdminLayout() {
         <DialogContent
           data-testid="admin-shortcuts-dialog"
           finalFocus={accountMenuTriggerRef}
-          className="lumex-admin-surface sm:max-w-md"
+          width="md"
+          className="lumex-admin-surface"
         >
           <DialogHeader>
             <DialogTitle>{t('admin.perfection.shortcutsTitle')}</DialogTitle>
@@ -386,6 +388,7 @@ export function AdminLayout() {
               {t('admin.perfection.shortcutsSubtitle')}
             </DialogDescription>
           </DialogHeader>
+          <DialogBody className="pt-0">
           <div className="divide-y divide-border-subtle text-small">
             {[
               { keys: 'Ctrl / ⌘ + K', label: t('admin.perfection.shortcutGlobalSearch') },
@@ -404,6 +407,7 @@ export function AdminLayout() {
               </div>
             ))}
           </div>
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </div>

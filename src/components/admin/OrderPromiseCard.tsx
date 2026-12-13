@@ -13,6 +13,7 @@ import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -160,12 +161,13 @@ export function OrderPromiseCard({ order }: OrderPromiseCardProps) {
       </CardContent>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent width="md">
           <DialogHeader>
             <DialogTitle>{t('delivery.order.adjustTitle')}</DialogTitle>
             <DialogDescription>{order.id}</DialogDescription>
           </DialogHeader>
 
+          <DialogBody className="pt-0">
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FieldWrapper
@@ -218,6 +220,7 @@ export function OrderPromiseCard({ order }: OrderPromiseCardProps) {
 
             {error && <p className="text-caption text-status-danger">{error}</p>}
           </div>
+          </DialogBody>
 
           <DialogFooter>
             <Button

@@ -16,6 +16,7 @@ import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -379,14 +380,15 @@ export function CouponsPage() {
       />
 
       <Dialog open={modalOpen} onOpenChange={(open) => { if (!saving) setModalOpen(open); }}>
-        <DialogContent showCloseButton={!saving} className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
+        <DialogContent width="lg" showCloseButton={!saving} className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>
               {editing ? t('admin.coupons.editTitle') : t('admin.coupons.newTitle')}
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+            <DialogBody className="pt-0">
             <FieldWrapper
               htmlFor="coupon-code"
               label={t('admin.coupons.codeLabel')}
@@ -534,6 +536,7 @@ export function CouponsPage() {
                 onCheckedChange={(val) => setValue('active', Boolean(val))}
               />
             </div>
+            </DialogBody>
 
             <DialogFooter>
               <Button

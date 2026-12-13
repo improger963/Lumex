@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Replace, Star, Trash2, Upload } from 
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { cn } from '../../lib/utils';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { LumexImage } from '../common/LumexImage';
 import { InlineProgressTrack } from '../common/MotionPrimitives';
 import { Badge } from '../ui/badge';
@@ -316,10 +316,12 @@ export function ImageUploader({
 
       {error && <p className="text-caption text-lumex-error-text">{error}</p>}
       <Dialog open={replaceIndex !== null} onOpenChange={(open) => { if (!open) setReplaceIndex(null); }}>
-        <DialogContent className="lumex-admin-surface sm:max-w-lg">
+        <DialogContent width="lg" className="lumex-admin-surface">
           <DialogHeader><DialogTitle>{t('admin.cms.mediaPicker.replace')}</DialogTitle></DialogHeader>
+          <DialogBody className="pt-0">
           <LumexImage src={replacementUrl} alt={t('admin.cms.mediaPicker.replace')} fit="contain" className="aspect-square max-h-64 w-full bg-surface-muted" />
           <Input type="url" value={replacementUrl} onChange={(event) => setReplacementUrl(event.target.value)} aria-label={t('admin.products.form.imageUrlPlaceholder')} />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => setReplaceIndex(null)}>{t('common.cancel')}</Button>
             <Button type="button" onClick={() => {

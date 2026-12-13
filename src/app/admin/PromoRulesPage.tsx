@@ -15,6 +15,7 @@ import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -278,11 +279,12 @@ export function PromoRulesPage() {
       />
 
       <Dialog open={modalOpen} onOpenChange={(open) => { if (!createMutation.isPending) setModalOpen(open); }}>
-        <DialogContent showCloseButton={!createMutation.isPending} className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
+        <DialogContent width="lg" showCloseButton={!createMutation.isPending} className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>{t('adminExtra.promoRulesCreate')}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-4">
+          <form onSubmit={handleCreate} className="flex min-h-0 flex-1 flex-col">
+            <DialogBody className="pt-0">
             <FieldWrapper label={t('adminExtra.promoTargetType')}>
               <div className="grid grid-cols-2 gap-2">
                 {(['category', 'brand'] as const).map((typeOption) => (
@@ -392,6 +394,8 @@ export function PromoRulesPage() {
                 onCheckedChange={(v) => setActive(Boolean(v))}
               />
             </div>
+
+            </DialogBody>
 
             <DialogFooter>
               <Button

@@ -10,7 +10,7 @@ import { useUiStore } from '../../store/uiStore';
 import { ApiError } from '../../services/types';
 import { BilingualInput } from './BilingualInput';
 import { FieldWrapper } from '../common/FieldWrapper';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 
@@ -24,7 +24,7 @@ export function QuickCategoryDialog({ onClose, onCreated }: { onClose: () => voi
   });
   const saving = isSubmitting || create.isPending;
   return <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-    <DialogContent>
+    <DialogContent width="md">
       <form noValidate onSubmit={handleSubmit(async (values) => {
         try {
           const category = await create.mutateAsync(values);
@@ -34,8 +34,9 @@ export function QuickCategoryDialog({ onClose, onCreated }: { onClose: () => voi
           if (error instanceof ApiError && error.code === 'SLUG_TAKEN') setError('slug', { message: 'admin.products.errors.slugTaken' });
           else toast.error(t('common.error'));
         }
-      })} className="space-y-4">
+      })} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader><DialogTitle>{t('adminV7.addCategory')}</DialogTitle></DialogHeader>
+        <DialogBody>
         <BilingualInput idPrefix="quick-category-name" labelHy={t('admin.products.form.nameHy')} labelRu={t('admin.products.form.nameRu')} registerHy={register('name.hy')} registerRu={register('name.ru')} errorHy={errors.name?.hy?.message && t(errors.name.hy.message)} errorRu={errors.name?.ru?.message && t(errors.name.ru.message)} required />
         <FieldWrapper htmlFor="quick-category-slug" label={t('admin.products.form.slug')} error={errors.slug?.message && t(errors.slug.message)} required>
           <Input id="quick-category-slug" {...register('slug')} />
@@ -47,6 +48,7 @@ export function QuickCategoryDialog({ onClose, onCreated }: { onClose: () => voi
             {categories.data?.map((c) => <option key={c.id} value={c.id}>{getLocalized(c.name, lang)}</option>)}
           </select>
         </FieldWrapper>
+        </DialogBody>
         <DialogFooter><Button type="button" variant="secondary" onClick={onClose} disabled={saving}>{t('common.cancel')}</Button><Button type="submit" loading={saving} disabled={saving}>{t('common.save')}</Button></DialogFooter>
       </form>
     </DialogContent>

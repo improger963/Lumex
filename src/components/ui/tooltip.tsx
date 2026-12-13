@@ -44,6 +44,7 @@ function TooltipContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        collisionPadding={8}
         className="isolate z-(--lumex-z-dropdown)"
       >
         <TooltipPrimitive.Popup

@@ -17,6 +17,7 @@ import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardHeader } from '../../../components/ui/card';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -345,9 +346,9 @@ export function ProfilePage() {
           </Card>
 
           <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-            <DialogContent className="lumex-customer-surface max-h-[90dvh] overflow-y-auto sm:max-w-md">
+            <DialogContent width="md" className="lumex-customer-surface">
               <DialogHeader>
-                <DialogTitle className="pr-10">
+                <DialogTitle>
                   {t('accountExtra.deleteAccountTitle')}
                 </DialogTitle>
                 <DialogDescription>
@@ -357,9 +358,10 @@ export function ProfilePage() {
 
               <form
                 onSubmit={deleteForm.handleSubmit(handleDeleteAccount)}
-                className="space-y-4"
+                className="flex min-h-0 flex-1 flex-col"
                 noValidate
               >
+                <DialogBody className="pt-0">
                 <FieldWrapper
                   htmlFor="delete-account-password"
                   label={t('auth.passwordLabel')}
@@ -377,6 +379,8 @@ export function ProfilePage() {
                     {...deleteForm.register('password')}
                   />
                 </FieldWrapper>
+
+                </DialogBody>
 
                 <DialogFooter>
                   <Button

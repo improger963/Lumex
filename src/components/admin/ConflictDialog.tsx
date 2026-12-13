@@ -4,6 +4,7 @@ import { ApiError } from '../../services/types';
 import { Button } from '../ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -36,7 +37,7 @@ export function ConflictDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent fullScreenMobile className="sm:max-w-md">
+      <DialogContent fullScreenMobile width="lg">
         <DialogHeader>
           <div className="flex items-center gap-2 text-lumex-warning-text">
             <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
@@ -48,9 +49,11 @@ export function ConflictDialog({
         </DialogHeader>
 
         {latestSummary && (
-          <div className="rounded-control border border-border-subtle bg-surface-muted p-3 text-caption text-ink">
-            {latestSummary}
-          </div>
+          <DialogBody className="pt-0">
+            <div className="rounded-control border border-border-subtle bg-surface-muted p-3 text-caption text-ink">
+              {latestSummary}
+            </div>
+          </DialogBody>
         )}
 
         <DialogFooter>

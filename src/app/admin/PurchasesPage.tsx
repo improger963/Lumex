@@ -118,9 +118,12 @@ export function PurchaseDraftEditor({ initial, onDone }: { initial?: PurchaseVie
       </fieldset>
     </form>
     <ConfirmDialog open={confirm} onOpenChange={setConfirm} loading={operation.busy} title={t('retail.reviewDraft')}
-      description={<div className="space-y-2"><p>{t('retail.draftHint')}</p><p>{suppliers.data?.find((supplier) => supplier.id === supplierId)?.name}</p>
-        {lines.map((line, index) => <p key={index}>{line.label}: {line.quantity} × {formatAmd(line.unitCost)}</p>)}<p>{t('retail.total')}: {formatAmd(total)}</p></div>}
-      onConfirm={() => void save()} />
+      description={t('retail.draftHint')}
+      onConfirm={() => void save()}>
+      <p>{suppliers.data?.find((supplier) => supplier.id === supplierId)?.name}</p>
+      {lines.map((line, index) => <p key={index}>{line.label}: {line.quantity} × {formatAmd(line.unitCost)}</p>)}
+      <p className="font-semibold">{t('retail.total')}: {formatAmd(total)}</p>
+    </ConfirmDialog>
     <ConfirmDialog open={discard} onOpenChange={setDiscard} title={t('retail.unsaved')} description={t('retail.unsavedHint')} onConfirm={onDone} />
   </div>;
 }

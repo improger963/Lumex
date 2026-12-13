@@ -688,7 +688,7 @@ export function AdminSidebar({
       <Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
         <SheetContent
           side="left"
-          className="lumex-admin-surface w-[min(90vw,320px)] gap-0 border-r border-graphite-800 bg-surface-dark p-0 sm:max-w-[320px]"
+          className="lumex-admin-surface border-r border-graphite-800 bg-surface-dark data-[side=left]:w-[min(90vw,320px)] data-[side=left]:sm:max-w-[320px]"
           showCloseButton={false}
         >
           <SheetTitle className="sr-only">{t('admin.panelTitle')}</SheetTitle>

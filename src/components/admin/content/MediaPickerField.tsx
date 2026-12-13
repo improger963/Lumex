@@ -7,6 +7,7 @@ import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -206,7 +207,7 @@ export function MediaPickerField({
       />
 
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent width="2xl">
           <DialogHeader>
             <DialogTitle>{t('admin.cms.mediaPicker.title')}</DialogTitle>
             <DialogDescription>
@@ -214,7 +215,8 @@ export function MediaPickerField({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="relative">
+          <DialogBody className="overflow-y-hidden pt-0">
+          <div className="relative shrink-0">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
               aria-hidden="true"
@@ -237,7 +239,7 @@ export function MediaPickerField({
               {t('admin.cms.mediaPicker.empty')}
             </p>
           ) : (
-            <ul className="grid max-h-[52vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 md:grid-cols-4">
+            <ul className="grid min-h-0 flex-1 grid-cols-2 gap-3 overflow-y-auto overscroll-contain sm:grid-cols-3 md:grid-cols-4">
               {filtered.map((asset) => (
                 <li key={asset.id}>
                   <button
@@ -270,6 +272,7 @@ export function MediaPickerField({
               ))}
             </ul>
           )}
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </div>

@@ -26,7 +26,9 @@ import type {
 import { Button } from '../ui/button';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '../ui/sheet';
@@ -397,8 +399,8 @@ export function CartDrawer() {
 
   return (
     <Sheet open={cartOpen} onOpenChange={setCartOpen}>
-      <SheetContent side="right" showCloseButton={false} className="flex flex-col gap-0 overflow-hidden p-0 duration-(--motion-drawer) motion-reduce:transition-none data-[side=right]:w-full data-[side=right]:rounded-none data-[side=right]:sm:max-w-[440px] data-[side=right]:sm:rounded-l-hero [&_button]:min-h-11">
-        <SheetHeader className="flex shrink-0 flex-row items-center justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-5">
+      <SheetContent side="right" showCloseButton={false} className="data-[side=right]:w-full data-[side=right]:rounded-none data-[side=right]:sm:max-w-[440px] data-[side=right]:sm:rounded-l-hero [&_button]:min-h-11">
+        <SheetHeader className="flex-row items-center justify-between gap-3 px-4 py-4 sm:px-5">
           <SheetTitle className="flex items-center gap-2 font-heading text-h4 text-ink">
             <ShoppingCart className="size-5 shrink-0 text-lime-700" aria-hidden="true" />
             <span>{t('cart.title')}</span>
@@ -449,7 +451,7 @@ export function CartDrawer() {
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+        <SheetBody className="p-4 sm:p-5">
           {items.length === 0 ? (
             <div className="py-3">
               <EmptyState
@@ -520,10 +522,10 @@ export function CartDrawer() {
               </AnimatePresence>
             </div>
           )}
-        </div>
+        </SheetBody>
 
         {items.length > 0 && (
-          <div className="safe-bottom-bar max-h-[50dvh] shrink-0 space-y-3 overflow-y-auto overscroll-contain border-t border-border-subtle bg-surface px-4 pt-4 sm:px-5">
+          <SheetFooter className="max-h-[60dvh] shrink gap-3 overflow-y-auto overscroll-contain bg-surface">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-small text-ink-muted">
@@ -613,7 +615,7 @@ export function CartDrawer() {
                 </Button>
               </div>
             </div>
-          </div>
+          </SheetFooter>
         )}
       </SheetContent>
     </Sheet>

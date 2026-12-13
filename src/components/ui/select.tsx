@@ -77,6 +77,7 @@ function SelectContent({
         align={align}
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
+        collisionPadding={8}
         className="isolate z-(--lumex-z-dropdown)"
       >
         <SelectPrimitive.Popup

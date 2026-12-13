@@ -21,6 +21,7 @@ import { cn, formatAmd, formatShortDate, getLocalized } from '../../lib/utils';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -590,7 +591,7 @@ export function DiscountsPage() {
       </AnimatePresence>
 
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
-        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
+        <DialogContent width="lg" className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>{t('admin.discounts.pickerTitle')}</DialogTitle>
             <DialogDescription>
@@ -598,8 +599,9 @@ export function DiscountsPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
-            <div className="relative">
+          <DialogBody className="overflow-y-hidden pt-0">
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
+            <div className="relative shrink-0">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
               <Input
                 value={pickerSearch}
@@ -611,7 +613,7 @@ export function DiscountsPage() {
               />
             </div>
 
-            <div className="max-h-80 divide-y divide-border-subtle overflow-y-auto rounded-control border border-border-subtle">
+            <div className="min-h-0 flex-1 divide-y divide-border-subtle overflow-y-auto rounded-control border border-border-subtle">
               {pickerProductsQuery.isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <SparkSpinner size={22} />
@@ -669,6 +671,7 @@ export function DiscountsPage() {
               )}
             </div>
           </div>
+          </DialogBody>
         </DialogContent>
       </Dialog>
 

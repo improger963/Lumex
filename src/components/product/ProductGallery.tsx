@@ -256,10 +256,11 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
       <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
         <DialogContent
           fullScreenMobile
+          width="3xl"
           showCloseButton={false}
           finalFocus={openerRef}
           onKeyDown={handleKeyDown}
-          className="flex flex-col gap-3 overflow-hidden bg-surface p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:h-[min(52rem,calc(100dvh-2rem))] sm:max-w-5xl sm:p-5"
+          className="gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:h-[min(52rem,calc(100dvh-2rem))] sm:p-5"
         >
           <div className="flex shrink-0 items-center justify-between gap-3">
             <DialogTitle className="line-clamp-2 min-w-0 text-small">{productName}</DialogTitle>

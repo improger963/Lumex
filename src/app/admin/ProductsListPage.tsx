@@ -49,6 +49,7 @@ import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -1684,20 +1685,11 @@ export function ProductsListPage() {
           }}
           title={t('admin.products.delete.title')}
           description={
-            deleteTarget ? (
-              <div className="space-y-2">
-                <p>
-                  {t('admin.products.delete.desc', {
-                    name: getLocalized(deleteTarget.name, lang),
-                  })}
-                </p>
-                {deleteTargetUsedInOrders && (
-                  <p className="rounded-control border border-status-warning/30 bg-status-warning-soft p-3 text-caption font-medium text-ink">
-                    {t('admin.products.delete.usedInOrdersWarning')}
-                  </p>
-                )}
-              </div>
-            ) : null
+            deleteTarget
+              ? t('admin.products.delete.desc', {
+                  name: getLocalized(deleteTarget.name, lang),
+                })
+              : undefined
           }
           variant="destructive"
           confirmLabel={t(deleteTargetUsedInOrders ? 'adminV7.archive' : 'admin.common.delete')}
@@ -1711,14 +1703,22 @@ export function ProductsListPage() {
                 }
               : undefined
           }
-        />
+        >
+          {deleteTargetUsedInOrders && (
+            <p className="rounded-control border border-status-warning/30 bg-status-warning-soft p-3 text-caption font-medium text-ink">
+              {t('admin.products.delete.usedInOrdersWarning')}
+            </p>
+          )}
+        </ConfirmDialog>
 
         {operationRequest && <ProductOperationDialog key={operationRequest.operationId} request={operationRequest} onClose={() => { setOperationRequest(null); setRowSelection({}); }} />}
         <Dialog open={bulkValueKind !== null} onOpenChange={(open) => { if (!open) setBulkValueKind(null); }}>
-          <DialogContent>
+          <DialogContent width="sm">
             <DialogHeader><DialogTitle>{t(bulkValueKind === 'price' ? 'adminV7.bulkPrice' : 'adminV7.bulkStock')}</DialogTitle></DialogHeader>
-            <Label htmlFor="bulk-value">{t('adminV7.newValue')}</Label>
-            <Input id="bulk-value" type="number" min={bulkValueKind === 'price' ? 10 : 0} step={bulkValueKind === 'price' ? 10 : 1} value={bulkValue} onChange={(e) => setBulkValue(e.target.value)} />
+            <DialogBody className="pt-0">
+              <Label htmlFor="bulk-value">{t('adminV7.newValue')}</Label>
+              <Input id="bulk-value" type="number" min={bulkValueKind === 'price' ? 10 : 0} step={bulkValueKind === 'price' ? 10 : 1} value={bulkValue} onChange={(e) => setBulkValue(e.target.value)} />
+            </DialogBody>
             <DialogFooter><Button onClick={() => {
               const value = Number(bulkValue);
               if (!bulkValue.trim() || !Number.isFinite(value) || (bulkValueKind === 'stock' ? value < 0 || !Number.isSafeInteger(value) : value < 10)) { toast.error(t('adminV7.invalidValue')); return; }
@@ -1729,11 +1729,12 @@ export function ProductsListPage() {
         </Dialog>
 
         <Dialog open={bulkMarkupOpen} onOpenChange={setBulkMarkupOpen}>
-          <DialogContent className="max-h-[90dvh] overflow-y-auto">
-            <form noValidate onSubmit={handleBulkMarkupSubmit} className="space-y-4">
+          <DialogContent width="md">
+            <form noValidate onSubmit={handleBulkMarkupSubmit} className="flex min-h-0 flex-1 flex-col">
               <DialogHeader>
                 <DialogTitle>{t('admin.products.bulk.changeMarkup')}</DialogTitle>
               </DialogHeader>
+              <DialogBody className="pt-0">
               <div className="space-y-2">
                 <Label htmlFor="bulk-markup-input">
                   {t('admin.products.pricing.markup')}
@@ -1765,6 +1766,7 @@ export function ProductsListPage() {
                   </p>
                 )}
               </div>
+              </DialogBody>
               <DialogFooter>
                 <Button
                   type="button"
@@ -1784,11 +1786,12 @@ export function ProductsListPage() {
         </Dialog>
 
         <Dialog open={bulkCategoryOpen} onOpenChange={setBulkCategoryOpen}>
-          <DialogContent>
-            <form onSubmit={handleBulkCategorySubmit} className="space-y-4">
+          <DialogContent width="md">
+            <form onSubmit={handleBulkCategorySubmit} className="flex min-h-0 flex-1 flex-col">
               <DialogHeader>
                 <DialogTitle>{t('adminExtra.bulkChangeCategory')}</DialogTitle>
               </DialogHeader>
+              <DialogBody className="pt-0">
               <div className="space-y-2">
                 <Label htmlFor="bulk-category-select">
                   {t('adminExtra.selectCategoryPrompt')}
@@ -1808,6 +1811,7 @@ export function ProductsListPage() {
                   ))}
                 </select>
               </div>
+              </DialogBody>
               <DialogFooter>
                 <Button
                   type="button"
@@ -1826,11 +1830,12 @@ export function ProductsListPage() {
         </Dialog>
 
         <Dialog open={bulkBrandOpen} onOpenChange={setBulkBrandOpen}>
-          <DialogContent className="max-h-[90dvh] overflow-y-auto">
-            <form onSubmit={handleBulkBrandSubmit} className="space-y-4">
+          <DialogContent width="md">
+            <form onSubmit={handleBulkBrandSubmit} className="flex min-h-0 flex-1 flex-col">
               <DialogHeader>
                 <DialogTitle>{t('adminExtra.bulkChangeBrand')}</DialogTitle>
               </DialogHeader>
+              <DialogBody className="pt-0">
               <div className="space-y-2">
                 <Label htmlFor="bulk-brand-select">
                   {t('adminExtra.selectBrandPrompt')}
@@ -1848,6 +1853,7 @@ export function ProductsListPage() {
                   ))}
                 </select>
               </div>
+              </DialogBody>
               <DialogFooter>
                 <Button
                   type="button"
@@ -1866,11 +1872,12 @@ export function ProductsListPage() {
         </Dialog>
 
         <Dialog open={bulkDeliveryOpen} onOpenChange={setBulkDeliveryOpen}>
-          <DialogContent className="max-h-[90dvh] overflow-y-auto">
-            <form onSubmit={handleBulkDeliverySubmit} className="space-y-4">
+          <DialogContent width="md">
+            <form onSubmit={handleBulkDeliverySubmit} className="flex min-h-0 flex-1 flex-col">
               <DialogHeader>
                 <DialogTitle>{t('delivery.admin.bulkTitle')}</DialogTitle>
               </DialogHeader>
+              <DialogBody className="pt-0">
               <p className="text-caption text-ink-muted">
                 {t('delivery.admin.bulkSelected', { count: selectedIds.length })}
               </p>
@@ -1928,6 +1935,7 @@ export function ProductsListPage() {
                   />
                 </div>
               </div>
+              </DialogBody>
               <DialogFooter>
                 <Button
                   type="button"
@@ -1951,11 +1959,12 @@ export function ProductsListPage() {
         </Dialog>
 
         <Dialog open={bulkDiscountOpen} onOpenChange={setBulkDiscountOpen}>
-          <DialogContent className="max-h-[90dvh] overflow-y-auto">
-            <form onSubmit={handleBulkDiscountSubmit} className="space-y-4">
+          <DialogContent width="md">
+            <form onSubmit={handleBulkDiscountSubmit} className="flex min-h-0 flex-1 flex-col">
               <DialogHeader>
                 <DialogTitle>{t('adminExtra.bulkApplyDiscount')}</DialogTitle>
               </DialogHeader>
+              <DialogBody className="pt-0">
               <div className="space-y-3">
                 <div className="space-y-1">
                   <Label htmlFor="bulk-discount-type">
@@ -1993,6 +2002,7 @@ export function ProductsListPage() {
                   </div>
                 )}
               </div>
+              </DialogBody>
               <DialogFooter>
                 <Button
                   type="button"
@@ -2011,11 +2021,11 @@ export function ProductsListPage() {
         </Dialog>
 
         <Dialog open={csvImportOpen} onOpenChange={setCsvImportOpen}>
-          <DialogContent fullScreenMobile className="sm:max-w-xl">
+          <DialogContent fullScreenMobile width="xl">
             <DialogHeader>
               <DialogTitle>{t('adminExtra.csvImportTitle')}</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
+            <DialogBody>
               <p className="text-caption text-ink-muted">
                 {t('adminExtra.csvImportHint')}
               </p>
@@ -2076,7 +2086,7 @@ export function ProductsListPage() {
                   </div>
 
                   {csvValidationResult.errors.length > 0 && (
-                    <div className="max-h-40 overflow-y-auto space-y-2 pt-1 font-mono text-caption">
+                    <div className="space-y-2 pt-1 font-mono text-caption">
                       {csvValidationResult.errors.map((err, idx) => (
                         <div key={idx} className="flex items-center justify-between rounded-control bg-surface p-2 text-status-danger">
                           <span>
@@ -2095,7 +2105,7 @@ export function ProductsListPage() {
                           count: csvProfitWarnings.length,
                         })}
                       </p>
-                      <ul className="max-h-32 space-y-1 overflow-y-auto font-mono text-caption text-ink-muted">
+                      <ul className="space-y-1 font-mono text-caption text-ink-muted">
                         {csvProfitWarnings.slice(0, 6).map((entry, idx) => (
                           <li key={`${entry.sku}-${idx}`}>
                             {t('admin.perfection.csvMarginRow', {
@@ -2110,7 +2120,7 @@ export function ProductsListPage() {
                   )}
                 </div>
               )}
-            </div>
+            </DialogBody>
             <DialogFooter>
               <Button
                 type="button"

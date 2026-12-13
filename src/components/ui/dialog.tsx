@@ -5,6 +5,22 @@ import { XIcon } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
 import { cn } from '@/src/lib/utils';
 
+/**
+ * Width by content complexity. Below `sm` every dialog is a full-bleed
+ * 24px-inset surface, so a page never hand-rolls its own `max-w-*` again.
+ */
+const DIALOG_WIDTH = {
+  xs: 'sm:max-w-xs',
+  sm: 'sm:max-w-sm',
+  md: 'sm:max-w-md',
+  lg: 'sm:max-w-lg',
+  xl: 'sm:max-w-2xl',
+  '2xl': 'sm:max-w-3xl',
+  '3xl': 'sm:max-w-5xl',
+} as const;
+
+type DialogWidth = keyof typeof DIALOG_WIDTH;
+
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
@@ -37,15 +53,24 @@ function DialogOverlay({
   );
 }
 
+/**
+ * The dialog shell is one fixed frame with three rows: a `shrink-0` header, a
+ * single scrollable body and a `shrink-0` footer. The popup itself never
+ * scrolls, so a short dialog cannot grow a scrollbar and a long one never
+ * scrolls its own actions out of reach. Bottom safe-area padding lives inside
+ * the footer, which is why the shell carries no padding of its own.
+ */
 function DialogContent({
   className,
   children,
   showCloseButton = true,
   fullScreenMobile = false,
+  width = 'md',
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
   fullScreenMobile?: boolean;
+  width?: DialogWidth;
 }) {
   const { t } = useTranslation();
   return (
@@ -54,10 +79,10 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed z-(--lumex-z-drawer) grid gap-4 border border-border-subtle bg-surface p-5 text-small text-ink shadow-5 duration-(--motion-dialog) motion-reduce:animate-none motion-reduce:transition-none outline-none overscroll-contain overflow-y-auto safe-bottom-bar sm:p-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-1/2 left-1/2 z-(--lumex-z-drawer) flex max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-border-subtle bg-surface text-small text-ink shadow-5 outline-none duration-(--motion-dialog) motion-reduce:animate-none motion-reduce:transition-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           fullScreenMobile
-            ? 'inset-0 h-dvh max-h-dvh w-full max-w-none rounded-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-dialog'
-            : 'top-1/2 left-1/2 max-h-[calc(100dvh-1.5rem)] w-full max-w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 rounded-dialog sm:max-w-md',
+            ? 'h-dvh max-h-dvh w-full max-w-none rounded-none sm:h-auto sm:max-h-[calc(100dvh-2.5rem)] sm:w-[calc(100%-2.5rem)] sm:rounded-dialog'
+            : cn('sm:max-h-[calc(100dvh-2.5rem)]', DIALOG_WIDTH[width]),
           className,
         )}
         {...props}
@@ -69,7 +94,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-3 right-3 size-11 rounded-full sm:size-11 [&_svg]:size-5"
+                className="absolute top-2.5 right-2.5 z-10 size-11 rounded-full [&_svg]:size-5"
                 size="icon-sm"
               />
             }
@@ -87,7 +112,28 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col gap-2 pr-10 pb-2', className)}
+      className={cn(
+        // Right padding clears the 44px close button at every breakpoint.
+        'flex shrink-0 flex-col gap-1.5 px-5 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pr-14 pb-3 sm:gap-2 sm:px-6 sm:pt-6 sm:pr-16 sm:pb-4',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/**
+ * The only scroll region of a dialog. `min-h-0` lets it shrink inside the
+ * flex shell instead of pushing the footer past the viewport edge.
+ */
+function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn(
+        'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 sm:px-6 sm:pb-6',
+        className,
+      )}
       {...props}
     />
   );
@@ -106,7 +152,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        '-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-hero border-t border-border-subtle bg-surface-muted p-4 safe-bottom-bar sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end',
+        'flex shrink-0 flex-col-reverse gap-2 border-t border-border-subtle bg-surface-muted px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:flex-row sm:items-center sm:justify-end sm:px-6 sm:py-4 sm:pb-[max(1rem,env(safe-area-inset-bottom,0px))]',
         className,
       )}
       {...props}
@@ -126,7 +172,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        'font-heading text-h4 leading-snug font-bold text-ink',
+        'font-heading text-h4 leading-snug font-bold text-ink break-words',
         className,
       )}
       {...props}
@@ -141,7 +187,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('text-small text-ink-muted', className)}
+      className={cn('text-small text-ink-muted break-words', className)}
       {...props}
     />
   );
@@ -149,6 +195,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -159,3 +206,4 @@ export {
   DialogTitle,
   DialogTrigger,
 };
+export type { DialogWidth };

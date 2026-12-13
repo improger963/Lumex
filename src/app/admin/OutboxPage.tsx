@@ -26,6 +26,7 @@ import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -717,7 +718,7 @@ export function OutboxPage() {
           if (!open) setPreviewItem(null);
         }}
       >
-        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-xl">
+        <DialogContent width="xl" className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>{t('comm.outbox.previewTitle')}</DialogTitle>
             <DialogDescription className="font-mono text-caption">
@@ -725,7 +726,7 @@ export function OutboxPage() {
             </DialogDescription>
           </DialogHeader>
           {previewItem && (
-            <div className="space-y-3 text-small">
+            <DialogBody className="pt-0">
               <div className="grid grid-cols-1 gap-3 rounded-control border border-border-subtle bg-surface-muted/50 p-3 text-caption sm:grid-cols-2">
                 <div>
                   <span className="text-ink-muted">
@@ -760,7 +761,7 @@ export function OutboxPage() {
                   {previewItem.body}
                 </div>
               </div>
-            </div>
+            </DialogBody>
           )}
         </DialogContent>
       </Dialog>

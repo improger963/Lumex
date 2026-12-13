@@ -12,7 +12,7 @@ import { ErrorState } from '../../components/common/ErrorState';
 import { FieldWrapper } from '../../components/common/FieldWrapper';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import { queryKeys } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
@@ -68,9 +68,10 @@ export function SuppliersPage() {
         columns={columns} getRowId={(row) => row.id} isLoading={query.isLoading} isFetching={query.isFetching} />
     </div>
     <Dialog open={open} onOpenChange={(value) => { if (!value) close(); }}>
-      <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto" showCloseButton={!operation.busy}>
+      <DialogContent width="lg" className="lumex-admin-surface" showCloseButton={!operation.busy}>
         <DialogHeader><DialogTitle>{t(editing ? 'retail.editSupplier' : 'retail.newSupplier')}</DialogTitle></DialogHeader>
-        <form onSubmit={form.handleSubmit(submit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(submit)} className="flex min-h-0 flex-1 flex-col">
+          <DialogBody className="pt-0">
           <fieldset disabled={operation.busy} className="space-y-4">
             {fields.map((field) => <FieldWrapper key={field} htmlFor={`supplier-${field}`} label={t(`retail.${field}`)} required={field === 'name'}
               error={form.formState.errors[field] ? t('retail.fieldError') : undefined} hint={field === 'notes' ? t('retail.operationalNotes') : undefined}>
@@ -80,8 +81,9 @@ export function SuppliersPage() {
             </FieldWrapper>)}
             <label className="flex min-h-11 items-center gap-3 text-small"><input type="checkbox" {...form.register('active')} />{t('retail.active')}</label>
           </fieldset>
-          <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={close} disabled={operation.busy}>{t('admin.common.cancel')}</Button>
-            <Button type="submit" loading={operation.busy} disabled={operation.busy}>{t('admin.common.save')}</Button></div>
+          </DialogBody>
+          <DialogFooter><Button type="button" variant="secondary" onClick={close} disabled={operation.busy}>{t('admin.common.cancel')}</Button>
+            <Button type="submit" loading={operation.busy} disabled={operation.busy}>{t('admin.common.save')}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

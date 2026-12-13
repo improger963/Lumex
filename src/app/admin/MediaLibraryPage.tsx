@@ -15,6 +15,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -244,19 +245,21 @@ export function MediaLibraryPage() {
       )}
 
       <Dialog open={altTarget !== null} onOpenChange={(open) => { if (!open && !updateAltMutation.isPending) setAltTarget(null); }}>
-        <DialogContent showCloseButton={!updateAltMutation.isPending} className="lumex-admin-surface max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
+        <DialogContent width="lg" showCloseButton={!updateAltMutation.isPending} className="lumex-admin-surface">
           <DialogHeader>
             <DialogTitle>{t('admin.cms.media.editAlt')}</DialogTitle>
             <DialogDescription className="break-all">{altTarget?.filename}</DialogDescription>
           </DialogHeader>
-          <LocalizedField
-            idPrefix="media-alt"
-            label={t('admin.cms.media.alt')}
-            value={altDraft}
-            onChange={setAltDraft}
-            multiline
-            rows={2}
-          />
+          <DialogBody className="pt-0">
+            <LocalizedField
+              idPrefix="media-alt"
+              label={t('admin.cms.media.alt')}
+              value={altDraft}
+              onChange={setAltDraft}
+              multiline
+              rows={2}
+            />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => setAltTarget(null)} disabled={updateAltMutation.isPending}>
               {t('admin.common.cancel')}

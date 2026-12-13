@@ -57,6 +57,7 @@ import {
 import { Input } from '../ui/input';
 import {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
   SheetHeader,
@@ -1093,9 +1094,8 @@ export function Header() {
                 side="right"
                 showCloseButton={false}
                 initialFocus={mobileMenuCloseRef}
-                className="gap-0 overflow-hidden p-0"
               >
-                <SheetHeader className="flex min-h-14 shrink-0 flex-row items-center justify-between gap-2 border-b border-border-subtle px-3 py-3 sm:px-4">
+                <SheetHeader className="flex-row items-center justify-between gap-2 px-3 py-3 sm:px-4">
                   <SheetTitle className="min-w-0">
                     <Logo size="sm" />
                   </SheetTitle>
@@ -1116,9 +1116,9 @@ export function Header() {
                     </SheetClose>
                   </div>
                 </SheetHeader>
-                <div
+                <SheetBody
                   ref={mobileDrawerBodyRef}
-                  className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain p-4"
+                  className="overflow-x-hidden p-4"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                     {activeMobileCat ? (
@@ -1470,7 +1470,7 @@ export function Header() {
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </div>
+                </SheetBody>
               </SheetContent>
             </Sheet>
           </div>

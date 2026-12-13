@@ -21,6 +21,7 @@ import { ErrorState } from '../common/ErrorState';
 import { Badge } from '../ui/badge';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -87,7 +88,7 @@ export function GlobalSearchModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent fullScreenMobile className="lumex-admin-surface gap-4 p-4 sm:max-w-2xl sm:p-6">
+      <DialogContent fullScreenMobile width="xl" className="lumex-admin-surface">
         <DialogHeader>
           <DialogTitle>{t('admin.perfection.globalSearchTitle')}</DialogTitle>
           <DialogDescription>
@@ -95,7 +96,8 @@ export function GlobalSearchModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="relative">
+        <DialogBody className="overflow-y-hidden pt-0">
+        <div className="relative shrink-0">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
             aria-hidden="true"
@@ -116,7 +118,7 @@ export function GlobalSearchModal({
           )}
         </div>
 
-        <div className="max-h-[55dvh] space-y-4 overflow-y-auto pr-1">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1">
           <AnimatePresence mode="wait" initial={false}>
             {!debouncedQuery ? (
               <motion.div
@@ -289,6 +291,7 @@ export function GlobalSearchModal({
             )}
           </AnimatePresence>
         </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

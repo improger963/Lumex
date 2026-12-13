@@ -6,7 +6,7 @@ import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/mo
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../ui/sheet';
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '../ui/sheet';
 
 export type AdminFilterChip = {
   key: string;
@@ -147,15 +147,15 @@ export function AdminFilters({
           <SheetContent
             side="bottom"
             finalFocus={mobileFilterTriggerRef}
-            className="lumex-admin-surface max-h-[90dvh] gap-0 rounded-t-hero border-t border-border-subtle bg-surface p-4 safe-bottom-bar"
+            className="lumex-admin-surface"
           >
-            <SheetHeader className="px-0 pb-4 pt-0 pr-12">
+            <SheetHeader>
               <SheetTitle>{t('admin.perfection.filtersTitle')}</SheetTitle>
             </SheetHeader>
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain py-1 [&>*]:w-full">
+            <SheetBody className="[&>*]:w-full">
               {filters}
-            </div>
-            <div className="mt-4 flex items-center justify-end gap-2 border-t border-border-subtle pt-3">
+            </SheetBody>
+            <SheetFooter className="flex-row items-center justify-end gap-2">
               {onReset && (
                 <Button
                   type="button"
@@ -171,7 +171,7 @@ export function AdminFilters({
               <Button type="button" onClick={() => setSheetOpen(false)}>
                 {t('admin.perfection.applyFilters')}
               </Button>
-            </div>
+            </SheetFooter>
           </SheetContent>
         </Sheet>
       )}

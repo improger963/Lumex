@@ -39,7 +39,9 @@ import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '../../components/ui/sheet';
@@ -1139,31 +1141,28 @@ export function OrdersListPage() {
           open={bulkConfirmOpen}
           onOpenChange={(next) => { setBulkConfirmOpen(next); if (!next) setBulkCancelReason(''); }}
           title={t('admin.orders.bulkConfirmTitle')}
-          description={
-            <div className="space-y-2">
-              <p>{t('admin.orders.bulkConfirmDesc', {
-                count: selectedIds.length,
-                status: getLocalized(ORDER_STATUSES[bulkStatus].label, lang),
-              })}</p>
-              {bulkStatus === 'cancelled' && (
-                <label className="block text-caption font-medium text-ink-muted">
-                  {t('admin.orders.detail.cancelReasonLabel')}
-                  <Textarea
-                    value={bulkCancelReason}
-                    onChange={(e) => setBulkCancelReason(e.target.value)}
-                    placeholder={t('admin.orders.detail.cancelReasonPlaceholder')}
-                    rows={3}
-                    className="mt-1"
-                    disabled={bulkUpdateMutation.isPending}
-                  />
-                </label>
-              )}
-            </div>
-          }
+          description={t('admin.orders.bulkConfirmDesc', {
+            count: selectedIds.length,
+            status: getLocalized(ORDER_STATUSES[bulkStatus].label, lang),
+          })}
           variant={bulkStatus === 'cancelled' ? 'destructive' : 'default'}
           loading={bulkUpdateMutation.isPending}
           onConfirm={() => void handleConfirmBulkStatus()}
-        />
+        >
+          {bulkStatus === 'cancelled' && (
+            <label className="block text-caption font-medium text-ink-muted">
+              {t('admin.orders.detail.cancelReasonLabel')}
+              <Textarea
+                value={bulkCancelReason}
+                onChange={(e) => setBulkCancelReason(e.target.value)}
+                placeholder={t('admin.orders.detail.cancelReasonPlaceholder')}
+                rows={3}
+                className="mt-1"
+                disabled={bulkUpdateMutation.isPending}
+              />
+            </label>
+          )}
+        </ConfirmDialog>
 
         <Sheet
           open={Boolean(quickViewOrder)}
@@ -1171,10 +1170,10 @@ export function OrdersListPage() {
             if (!open) setQuickViewOrder(null);
           }}
         >
-          <SheetContent side="right" className="lumex-admin-surface w-full gap-5 overflow-y-auto overscroll-contain p-4 sm:max-w-lg sm:p-6">
+          <SheetContent side="right" className="lumex-admin-surface data-[side=right]:sm:max-w-lg">
             {quickViewOrder && (
               <>
-                <SheetHeader className="p-0 pr-10">
+                <SheetHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <SheetTitle className="font-mono text-h4">
                       {quickViewOrder.id}
@@ -1186,6 +1185,7 @@ export function OrdersListPage() {
                   </p>
                 </SheetHeader>
 
+                <SheetBody className="pt-1">
                 <div className="space-y-4 text-small">
                   <div className="rounded-control border border-border-subtle bg-surface-muted p-3 space-y-1">
                     <p className="font-semibold text-ink">{quickViewOrder.customer.name}</p>
@@ -1216,27 +1216,28 @@ export function OrdersListPage() {
                     <span className="font-sans tabular-nums">{formatAmd(quickViewOrder.total)}</span>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-end gap-2 pt-4">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      nativeButton={false}
-                      render={<Link to={`/admin/orders/${quickViewOrder.id}`} />}
-                    >
-                      <span>{t('admin.perfection.fullDetail')}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      nativeButton={false}
-                      render={<Link to={`/invoice/${quickViewOrder.id}`} />}
-                    >
-                      <FileText className="size-4" />
-                      <span>{t('adminExtra.printInvoice')}</span>
-                    </Button>
                   </div>
-                </div>
+                </SheetBody>
+                <SheetFooter className="flex-row flex-wrap items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    nativeButton={false}
+                    render={<Link to={`/admin/orders/${quickViewOrder.id}`} />}
+                  >
+                    <span>{t('admin.perfection.fullDetail')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    nativeButton={false}
+                    render={<Link to={`/invoice/${quickViewOrder.id}`} />}
+                  >
+                    <FileText className="size-4" />
+                    <span>{t('adminExtra.printInvoice')}</span>
+                  </Button>
+                </SheetFooter>
               </>
             )}
           </SheetContent>

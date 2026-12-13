@@ -24,6 +24,7 @@ import { OrderTimeline } from '../../../components/order/OrderTimeline';
 import { Button } from '../../../components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -545,14 +546,16 @@ export function OrderDetailPage() {
 
       {/* Cancel confirmation dialog */}
       <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
-        <DialogContent className="lumex-customer-surface">
-          <DialogHeader className="pr-10">
+        <DialogContent width="sm" className="lumex-customer-surface">
+          <DialogHeader>
             <DialogTitle>{t('account.orders.cancelConfirm')}</DialogTitle>
             <DialogDescription>
               {t('account.orders.cancelConfirmDesc')}
             </DialogDescription>
-            <p className="break-all font-mono text-small font-semibold text-ink">{order.id}</p>
           </DialogHeader>
+          <DialogBody className="pt-0">
+            <p className="break-all font-mono text-small font-semibold text-ink">{order.id}</p>
+          </DialogBody>
           <DialogFooter>
             <Button
               type="button"

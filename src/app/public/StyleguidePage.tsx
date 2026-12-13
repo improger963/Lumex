@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, Info, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTable } from '../../components/admin/DataTable';
+import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { StatusBadge } from '../../components/admin/StatusBadge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu';
 import { cn } from '../../lib/utils';
@@ -34,6 +35,7 @@ import {
 import { Checkbox } from '../../components/ui/checkbox';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -53,6 +55,7 @@ import {
 } from '../../components/ui/select';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -174,6 +177,7 @@ export function StyleguidePage() {
   const [qty, setQty] = useState(2);
   const [stepId, setStepId] = useState<string | number>(2);
   const [page, setPage] = useState(2);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const typeRows: Array<{ utility: string; className: string; text?: string; price?: boolean }> = [
     { utility: 'text-display', className: 'font-heading text-display font-extrabold text-ink', text: t('styleguide.sampleHeading') },
@@ -673,7 +677,7 @@ export function StyleguidePage() {
                 <DialogTrigger render={<Button variant="secondary" />}>
                   {t('styleguide.openDialog')}
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent width="md">
                   <DialogHeader>
                     <DialogTitle>{t('styleguide.dialogTitle')}</DialogTitle>
                     <DialogDescription>{t('styleguide.dialogDesc')}</DialogDescription>
@@ -684,6 +688,23 @@ export function StyleguidePage() {
                 </DialogContent>
               </Dialog>
 
+              {/* Canonical confirmation: contextual icon, short header, pinned actions. */}
+              <Button
+                id="confirm-dialog-demo"
+                variant="outline"
+                onClick={() => setConfirmOpen(true)}
+              >
+                {t('styleguide.dialogTitle')}
+              </Button>
+              <ConfirmDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                title={t('styleguide.dialogTitle')}
+                description={t('styleguide.dialogDesc')}
+                confirmLabel={t('common.save')}
+                onConfirm={() => setConfirmOpen(false)}
+              />
+
               {(['right', 'left', 'top', 'bottom'] as const).map((side) => (
                 <Sheet key={side}>
                   <SheetTrigger render={<Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal py-2" />}>
@@ -693,9 +714,11 @@ export function StyleguidePage() {
                     <SheetHeader>
                       <SheetTitle>{t('styleguide.drawerTitle')}</SheetTitle>
                     </SheetHeader>
-                    <div className="p-4 text-small text-ink-muted">
+                    <SheetBody className="gap-0 py-0">
+                    <div className="p-0 text-small text-ink-muted">
                       {t('styleguide.dialogDesc')}
                     </div>
+                    </SheetBody>
                   </SheetContent>
                 </Sheet>
               ))}

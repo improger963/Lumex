@@ -818,27 +818,24 @@ export function OrderDetailPage() {
           open={cancelConfirmOpen}
           onOpenChange={(next) => { setCancelConfirmOpen(next); if (!next) setCancelReason(''); }}
           title={t('admin.orders.detail.cancelConfirmTitle')}
-          description={
-            <div className="space-y-2">
-              <p>{t('admin.orders.detail.cancelConfirmDesc')}</p>
-              <label className="block text-caption font-medium text-ink-muted">
-                {t('admin.orders.detail.cancelReasonLabel')}
-                <Textarea
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder={t('admin.orders.detail.cancelReasonPlaceholder')}
-                  rows={3}
-                  className="mt-1"
-                  disabled={cancelOrderMutation.isPending}
-                />
-              </label>
-            </div>
-          }
+          description={t('admin.orders.detail.cancelConfirmDesc')}
           variant="destructive"
           confirmLabel={t('admin.orders.detail.cancelOrder')}
           loading={cancelOrderMutation.isPending}
           onConfirm={() => void handleCancelOrder()}
-        />
+        >
+          <label className="block text-caption font-medium text-ink-muted">
+            {t('admin.orders.detail.cancelReasonLabel')}
+            <Textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder={t('admin.orders.detail.cancelReasonPlaceholder')}
+              rows={3}
+              className="mt-1"
+              disabled={cancelOrderMutation.isPending}
+            />
+          </label>
+        </ConfirmDialog>
 
         <ConflictDialog
           open={conflictOpen}

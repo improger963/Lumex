@@ -6,6 +6,7 @@ import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -410,8 +411,9 @@ export function PromotionEditor({
     >
       <DialogContent
         fullScreenMobile
+        width="2xl"
         showCloseButton={!busy}
-        className="lumex-admin-surface max-h-[92dvh] overflow-y-auto overscroll-contain sm:max-w-3xl"
+        className="lumex-admin-surface"
       >
         <DialogHeader>
           <DialogTitle>
@@ -427,12 +429,13 @@ export function PromotionEditor({
         </DialogHeader>
 
         <form
-          className="space-y-5"
+          className="flex min-h-0 flex-1 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
             void handleSave('active');
           }}
         >
+          <DialogBody className="gap-5 pt-0">
           {/* Name */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-2">
@@ -796,7 +799,9 @@ export function PromotionEditor({
             </p>
           )}
 
-          <DialogFooter className="-mx-5 -mb-5 sm:-mx-6 sm:-mb-6">
+          </DialogBody>
+
+          <DialogFooter>
             <Button
               type="button"
               variant="secondary"

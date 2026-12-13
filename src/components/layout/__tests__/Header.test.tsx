@@ -114,7 +114,7 @@ describe('Header mobile navigation & responsive transitions', () => {
 
     const sheetContent = document.querySelector('[data-slot="sheet-content"]');
     expect(sheetContent?.className).toContain('fixed');
-    expect(sheetContent?.className).toContain('z-[55]');
+    expect(sheetContent?.className).toContain('z-(--lumex-z-drawer)');
     expect(sheetContent?.className).toContain('transition-[translate,transform,opacity]');
     expect(sheetContent?.getAttribute('data-side')).toBe('right');
 

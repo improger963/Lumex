@@ -22,6 +22,7 @@ import { StockBadge } from '../../components/common/StockBadge';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -490,7 +491,7 @@ export function InventoryPage() {
           }
         }}
       >
-        <DialogContent className="lumex-admin-surface max-h-[90dvh] overflow-y-auto sm:max-w-md" showCloseButton={!operation.busy}>
+        <DialogContent width="md" className="lumex-admin-surface" showCloseButton={!operation.busy}>
           <DialogHeader>
             <DialogTitle>{t('adminExtra.inventoryAdjust')}</DialogTitle>
           </DialogHeader>
@@ -499,8 +500,9 @@ export function InventoryPage() {
               <form
                 noValidate
                 onSubmit={adjustForm.handleSubmit(handleAdjustSubmit)}
-                className={reviewAdjustment ? 'hidden' : 'space-y-4'}
+                className={reviewAdjustment ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}
               >
+                <DialogBody className="pt-0">
                 <div className="rounded-control border border-border-subtle bg-surface-muted/60 p-3 text-small">
                   <p className="font-medium text-ink">
                     {getLocalized(adjustTarget.name, lang)}
@@ -576,6 +578,7 @@ export function InventoryPage() {
                 >
                   <Input id="adjust-note" {...adjustForm.register('note')} />
                 </FieldWrapper>
+                </DialogBody>
 
                 <DialogFooter>
                   <Button
@@ -593,7 +596,8 @@ export function InventoryPage() {
               </form>
 
               {reviewAdjustment && (
-                <div className="space-y-4">
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <DialogBody className="pt-0">
                   <div className="space-y-2 rounded-control border border-border-subtle bg-surface-muted/60 p-3 text-small">
                     <p className="font-medium text-ink">
                       {getLocalized(adjustTarget.name, lang)}
@@ -607,6 +611,7 @@ export function InventoryPage() {
                       {t(getReasonLabelKey(reviewAdjustment.reason))}: {reviewAdjustment.note}
                     </p>
                   </div>
+                  </DialogBody>
                   <DialogFooter>
                     <Button
                       type="button"

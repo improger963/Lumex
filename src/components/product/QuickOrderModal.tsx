@@ -15,7 +15,9 @@ import { useUiStore } from '../../store/uiStore';
 import { Button } from '../ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog';
@@ -155,7 +157,7 @@ export function QuickOrderModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent fullScreenMobile finalFocus={finalFocus} className="sm:max-w-lg">
+      <DialogContent fullScreenMobile width="lg" finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle className="font-heading text-h4 text-ink">
             {t('quickOrder.title')}
@@ -163,7 +165,8 @@ export function QuickOrderModal({
         </DialogHeader>
 
         {successOrder ? (
-          <div className="space-y-6 py-6 text-center">
+          <>
+          <DialogBody className="items-center gap-6 py-6 text-center">
             <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-lime-200 bg-lime-50 text-lime-700">
               <CheckCircle2 className="size-9" strokeWidth={1.75} />
             </div>
@@ -183,9 +186,11 @@ export function QuickOrderModal({
                 {t('common.close')}
               </Button>
             </div>
-          </div>
+          </DialogBody>
+          </>
         ) : (
-          <div className="space-y-5">
+          <>
+          <DialogBody className="gap-5 pt-0">
             <div className="flex items-center gap-3 rounded-card border border-border-subtle bg-surface-muted p-3">
               <div className="size-16 shrink-0 overflow-hidden rounded-control border border-border-subtle bg-surface p-1">
                 <LumexImage
@@ -238,7 +243,7 @@ export function QuickOrderModal({
               </div>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <form id="quick-order-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="quick-name">{t('quickOrder.name')}</Label>
                 <Input
@@ -283,22 +288,22 @@ export function QuickOrderModal({
                   {serverError}
                 </div>
               )}
-
-              <div className="safe-bottom-bar flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handleClose}
-                  disabled={submitting}
-                >
-                  {t('common.cancel')}
-                </Button>
-                <Button type="submit" loading={submitting}>
-                  {t('quickOrder.submit')}
-                </Button>
-              </div>
             </form>
-          </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleClose}
+              disabled={submitting}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" form="quick-order-form" loading={submitting}>
+              {t('quickOrder.submit')}
+            </Button>
+          </DialogFooter>
+          </>
         )}
       </DialogContent>
     </Dialog>

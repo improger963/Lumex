@@ -2,8 +2,10 @@
 
 use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\IssueCsrfCookie;
 use App\Http\Middleware\LimitRequestSize;
+use App\Http\Middleware\PermissionMiddleware;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\VerifyCsrfDoubleSubmit;
@@ -48,6 +50,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'csrf.double' => VerifyCsrfDoubleSubmit::class,
+            'active' => EnsureAccountActive::class,
+            'can.permission' => PermissionMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Enums;
+
+/**
+ * Canonical server-side permission names.
+ *
+ * Mirrors client/src/lib/permissions.ts (single source of truth on the
+ * frontend). Adding a new backend capability here must be paired with the
+ * matching frontend Capability so UI visibility and API authorization stay
+ * aligned (identity §08).
+ *
+ * RolesAndPermissionsSeeder owns the initial role → permission mapping.
+ * RbacResolver is the only place the server translates a user's roles into
+ * a flat permission set (see docs/backend/IDENTITY_AND_SECURITY.md).
+ */
+final class Permission
+{
+    // Cockpit
+    public const DASHBOARD = 'dashboard';
+
+    // Orders / fulfilment
+    public const ORDERS = 'orders';
+
+    public const ORDERS_FULFILL = 'orders.fulfill';
+
+    public const ORDERS_DOCUMENTS = 'orders.documents';
+
+    // Inventory & supply
+    public const INVENTORY = 'inventory';
+
+    public const SUPPLIERS = 'suppliers';
+
+    public const PURCHASES = 'purchases';
+
+    public const PURCHASES_MANAGE = 'purchases.manage';
+
+    public const RETURNS = 'returns';
+
+    public const RETURNS_REFUND = 'returns.refund';
+
+    // Catalog
+    public const PRODUCTS = 'products';
+
+    public const PRODUCTS_COST_PRICE = 'products.costPrice';
+
+    public const PRODUCTS_MARGIN = 'products.margin';
+
+    public const CATEGORIES = 'categories';
+
+    public const BRANDS = 'brands';
+
+    // Merchandising / promotions / pricing
+    public const DISCOUNTS = 'discounts';
+
+    public const COUPONS = 'coupons';
+
+    public const PROMO_RULES = 'promoRules';
+
+    public const PRICE_LIST_IMPORT = 'priceListImport';
+
+    // Communication
+    public const CHATS = 'chats';
+
+    public const INBOX = 'inbox';
+
+    public const OUTBOX = 'outbox';
+
+    public const MODERATION = 'moderation';
+
+    // Customers
+    public const CUSTOMERS = 'customers';
+
+    // CMS — merchandising (manager-editable)
+    public const CONTENT_BANNERS = 'content.banners';
+
+    public const CONTENT_ANNOUNCEMENT = 'content.announcement';
+
+    public const CONTENT_FAQ = 'content.faq';
+
+    public const CONTENT_CTA = 'content.cta';
+
+    public const CONTENT_BENEFITS = 'content.benefits';
+
+    public const CONTENT_HOME_RAILS = 'content.homeRails';
+
+    public const CONTENT_MEDIA = 'content.media';
+
+    public const CONTENT_MERCHANDISING = 'content.merchandising';
+
+    // CMS — structural (admin only)
+    public const CONTENT_SITE_INFO = 'content.siteInfo';
+
+    public const CONTENT_NAVIGATION = 'content.navigation';
+
+    public const CONTENT_PAGES = 'content.pages';
+
+    public const CONTENT_LEGAL = 'content.legal';
+
+    public const CONTENT_SEO = 'content.seo';
+
+    public const CONTENT_HOME_BUILDER = 'content.homeBuilder';
+
+    // Identity, settings, audit, backup, finance (admin only)
+    public const USERS = 'users';
+
+    public const ROLES = 'roles';
+
+    public const SETTINGS = 'settings';
+
+    public const AUDIT = 'audit';
+
+    public const BACKUP = 'backup';
+
+    public const FINANCE = 'finance';
+
+    /**
+     * Capabilities granted to `manager` by default. Mirrors
+     * MANAGER_CAPABILITIES in client/src/lib/permissions.ts.
+     *
+     * @return list<string>
+     */
+    public static function managerDefaults(): array
+    {
+        return [
+            self::DASHBOARD,
+            self::ORDERS,
+            self::ORDERS_FULFILL,
+            self::ORDERS_DOCUMENTS,
+            self::INVENTORY,
+            self::SUPPLIERS,
+            self::PURCHASES,
+            self::RETURNS,
+            self::PRODUCTS,
+            self::CATEGORIES,
+            self::BRANDS,
+            self::DISCOUNTS,
+            self::COUPONS,
+            self::PROMO_RULES,
+            self::PRICE_LIST_IMPORT,
+            self::CHATS,
+            self::INBOX,
+            self::MODERATION,
+            self::OUTBOX,
+            self::CUSTOMERS,
+            self::CONTENT_BANNERS,
+            self::CONTENT_ANNOUNCEMENT,
+            self::CONTENT_FAQ,
+            self::CONTENT_CTA,
+            self::CONTENT_BENEFITS,
+            self::CONTENT_HOME_RAILS,
+            self::CONTENT_MEDIA,
+            self::CONTENT_MERCHANDISING,
+        ];
+    }
+
+    /**
+     * Every capability the server recognizes. Admin receives all of them.
+     *
+     * @return list<string>
+     */
+    public static function all(): array
+    {
+        return [
+            ...self::managerDefaults(),
+            self::PURCHASES_MANAGE,
+            self::RETURNS_REFUND,
+            self::PRODUCTS_COST_PRICE,
+            self::PRODUCTS_MARGIN,
+            self::CONTENT_SITE_INFO,
+            self::CONTENT_NAVIGATION,
+            self::CONTENT_PAGES,
+            self::CONTENT_LEGAL,
+            self::CONTENT_SEO,
+            self::CONTENT_HOME_BUILDER,
+            self::USERS,
+            self::ROLES,
+            self::SETTINGS,
+            self::AUDIT,
+            self::BACKUP,
+            self::FINANCE,
+        ];
+    }
+
+    /**
+     * Domain grouping for the admin permission browser.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function groupedByDomain(): array
+    {
+        return [
+            'cockpit' => [self::DASHBOARD],
+            'orders' => [self::ORDERS, self::ORDERS_FULFILL, self::ORDERS_DOCUMENTS],
+            'inventory' => [self::INVENTORY, self::SUPPLIERS, self::PURCHASES, self::PURCHASES_MANAGE, self::RETURNS, self::RETURNS_REFUND],
+            'catalog' => [self::PRODUCTS, self::PRODUCTS_COST_PRICE, self::PRODUCTS_MARGIN, self::CATEGORIES, self::BRANDS],
+            'pricing' => [self::DISCOUNTS, self::COUPONS, self::PROMO_RULES, self::PRICE_LIST_IMPORT],
+            'communication' => [self::CHATS, self::INBOX, self::OUTBOX, self::MODERATION],
+            'customers' => [self::CUSTOMERS],
+            'content' => [
+                self::CONTENT_BANNERS, self::CONTENT_ANNOUNCEMENT, self::CONTENT_FAQ,
+                self::CONTENT_CTA, self::CONTENT_BENEFITS, self::CONTENT_HOME_RAILS,
+                self::CONTENT_MEDIA, self::CONTENT_MERCHANDISING, self::CONTENT_SITE_INFO,
+                self::CONTENT_NAVIGATION, self::CONTENT_PAGES, self::CONTENT_LEGAL,
+                self::CONTENT_SEO, self::CONTENT_HOME_BUILDER,
+            ],
+            'identity' => [self::USERS, self::ROLES, self::SETTINGS],
+            'finance' => [self::FINANCE],
+            'operations' => [self::AUDIT, self::BACKUP],
+        ];
+    }
+}

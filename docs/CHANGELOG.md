@@ -292,3 +292,48 @@ final repository cleanup on 2026-12-06.
   map and the indexing matrix.
 - Verified: `check:guards` PASS (27 rules), `tsc --noEmit` clean, all 356
   Vitest tests pass, production build succeeds with 334 sitemap URLs.
+
+## 2026-12-16 — Backend V1 & V2: core architecture + identity
+
+- **Backend V1 foundation** already on `main`: modular Laravel 12 skeleton,
+  `/api/v1` versioned API, centralized `ApiExceptionRenderer` with
+  machine-readable codes, `AssignRequestId` + `LogRedactor` +
+  `SecurityHeaders` + `LimitRequestSize` middleware, health probes, Redis
+  queue/cache/session defaults, Money VO, `PaginatedResource`, `SetLocale`
+  promoted to global stack so unrouted 404/405 also localize. Added
+  `lang/{hy,ru,en}/api.php` for error message localization.
+- **Backend V2 — Identity, Authentication, Security & RBAC** (this session):
+  - 6 additive migrations extend `users` and introduce `customer_profiles`,
+    `roles`, `permissions`, `role_permission`, `user_role`, `user_sessions`,
+    `audit_logs`, `identity_tokens`.
+  - Argon2id hashing (`config/hashing.php`), transparent rehash on login.
+  - Sanctum stateful cookie auth; `AuthSessionRecorder` mirrors session
+    metadata and destroys Redis rows on revoke.
+  - `RbacResolver` is the single authoritative permission source (Redis
+    cached, invalidated on role / permission changes). 45 capability strings
+    mirror `client/src/lib/permissions.ts` verbatim.
+  - Actions: `RegisterCustomer`, `LoginUser`, `LogoutUser`,
+    `LogoutAllDevices`, `ChangePassword`, `RequestPasswordReset`,
+    `ResetPassword`, `VerifyEmailAction`, `RevokeSession`,
+    `UpdateCustomerProfile`, `CreateStaffUser`, `UpdateUser`, `UpsertRole`.
+  - Controllers under `Api/V1`: `AuthController`, `PasswordController`,
+    `EmailVerificationController`, `SessionController`, `AccountController`
+    plus `Api/V1/Admin/{UserController,RoleController,PermissionController,AuditLogController}`.
+  - Policies (`UserPolicy`, `RolePolicy`, `PermissionPolicy`,
+    `AuditLogPolicy`), `PermissionMiddleware` (route alias
+    `can.permission:{name}`), `EnsureAccountActive` (`active`).
+  - Notifications `ResetPasswordNotification`, `VerifyEmailNotification`
+    (queued) + `lang/{hy,ru,en}/auth.php` catalogs.
+  - `RolesAndPermissionsSeeder` (idempotent, no user creation),
+    `php artisan lumex:admin:create` (no default credentials, refuses
+    production unless `LUMEX_BOOTSTRAP_ADMIN=true`).
+  - Reverb channels are permission-aware: `admin` requires staff, `chat`
+    requires `chats` or `inbox`, `customer.{id}` extends to staff with
+    `customers`.
+  - New feature suite `IdentityContractTest` (9 scenarios) exercises the
+    registration, enumeration defense, RBAC denial, last-admin guard,
+    password change, audit immutability and forgot-password enumeration.
+  - Documentation: `docs/backend/IDENTITY_AND_SECURITY.md`;
+    `ARCHITECTURE.md §7` and `FRONTEND_CONTRACT_MAP.md` updated to reflect
+    implemented state.
+  - Verified: 27 phpunit tests / 83 assertions green, `pint --test` clean.

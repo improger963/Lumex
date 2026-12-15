@@ -2,9 +2,21 @@
 
 namespace App\Providers;
 
+use App\Events\IdentityEvent;
+use App\Listeners\RecordAuditEvent;
+use App\Models\AuditLog;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use App\Policies\AuditLogPolicy;
+use App\Policies\PermissionPolicy;
+use App\Policies\RolePolicy;
+use App\Policies\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -32,14 +44,80 @@ class AppServiceProvider extends ServiceProvider
             URL::forceHttps();
         }
 
-        // Baseline API rate limit: 60 requests/minute per user (or IP).
+        $this->registerRateLimiters();
+        $this->registerPolicies();
+        $this->registerEventListeners();
+    }
+
+    /**
+     * Baseline API throttle + identity §14 buckets (login/register/…​).
+     *
+     * All numbers are read from config/lumex.php so deployments can override
+     * via env without touching code.
+     */
+    private function registerRateLimiters(): void
+    {
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
-        // Stricter limit for future authentication endpoints (Backend V2).
         RateLimiter::for('auth', function (Request $request) {
-            return Limit::perMinute(10)->by($request->ip());
+            $cfg = (array) config('lumex.auth.rate_limits.login', ['max' => 10, 'decay' => 60]);
+
+            return Limit::perMinutes(
+                (int) ceil(((int) ($cfg['decay'] ?? 60)) / 60),
+                (int) ($cfg['max'] ?? 10),
+            )->by($request->ip());
         });
+
+        foreach (['login', 'register', 'password', 'verification', 'sensitive'] as $bucket) {
+            RateLimiter::for($bucket, function (Request $request) use ($bucket) {
+                /** @var array{max:int,decay:int} $cfg */
+                $cfg = (array) config("lumex.auth.rate_limits.{$bucket}", ['max' => 10, 'decay' => 60]);
+                $key = $this->throttleKey($request, $bucket);
+
+                return Limit::perMinutes(
+                    max(1, (int) ceil($cfg['decay'] / 60)),
+                    $cfg['max'],
+                )->by($key);
+            });
+        }
+    }
+
+    /**
+     * Auth-sensitive buckets combine IP with the submitted email (when
+     * present) so an attacker rotating IPs cannot bypass a per-account
+     * throttle on login/forgot/reset.
+     */
+    private function throttleKey(Request $request, string $bucket): string
+    {
+        $ip = (string) $request->ip();
+        $email = mb_strtolower((string) $request->input('email', ''));
+
+        return match ($bucket) {
+            'login', 'password', 'verification' => $email !== '' ? "{$ip}|{$email}" : $ip,
+            'register' => $ip,
+            'sensitive' => (string) ($request->user()?->id ?? $ip),
+            default => $ip,
+        };
+    }
+
+    private function registerPolicies(): void
+    {
+        Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(Role::class, RolePolicy::class);
+        Gate::policy(Permission::class, PermissionPolicy::class);
+        Gate::policy(AuditLog::class, AuditLogPolicy::class);
+
+        // Belt-and-braces: never grant a global bypass to any ability.
+        // Identity §07 explicitly forbids an implicit super-admin.
+        Gate::before(function () {
+            return null;
+        });
+    }
+
+    private function registerEventListeners(): void
+    {
+        Event::listen(IdentityEvent::class, [RecordAuditEvent::class, 'handle']);
     }
 }

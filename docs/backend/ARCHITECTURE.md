@@ -176,12 +176,31 @@ cart or finance code may do arithmetic on raw amounts outside this type.
   DENY framing, no-referrer, restricted Permissions-Policy, COOP,
   HSTS when served over TLS.
 - Request body cap `LUMEX_MAX_REQUEST_BYTES` (default 1 MiB) → `413`.
-- Global rate limits: `throttle:api` 60/min (user or IP), `throttle:auth`
-  10/min reserved for V2 auth routes.
+- Global rate limit `throttle:api` 60/min (user or IP); identity buckets
+  (`login`, `register`, `password`, `verification`, `sensitive`) are
+  configured in `config/lumex.php` and registered in `AppServiceProvider`
+  with an IP+email compound key so rotating IPs does not bypass a
+  per-account throttle. See
+  [IDENTITY_AND_SECURITY.md §8](./IDENTITY_AND_SECURITY.md).
+- Argon2id password hashing (`config/hashing.php`, memory 64 MiB, threads 2,
+  time 4) with transparent rehashing on login.
+- Sanctum stateful cookie auth, `Session::migrate()` on login, persistent
+  `user_sessions` metadata for "sign out other devices"; revocation
+  destroys the underlying Redis session id.
+- Single authoritative permission resolver (`App\Support\RbacResolver`)
+  cached in Redis, invalidated whenever a role/permission binding changes;
+  no implicit super-admin bypass (`Gate::before` returns `null`).
+- Append-only `audit_logs` (`App\Models\AuditLog::booted` refuses update /
+  delete) populated via `IdentityEvent` → `RecordAuditEvent` with defensive
+  credential stripping.
 - Trusted proxies configurable via `TRUSTED_PROXIES` (disabled by default).
 - Production error output stays safe (`APP_DEBUG=false`, generic 500 body).
 
-Full authentication + RBAC is Backend V2 scope.
+Identity, authentication, RBAC, sessions, email verification, password
+recovery, admin user management and rate limiting are implemented in
+Backend V2; consult
+[docs/backend/IDENTITY_AND_SECURITY.md](./IDENTITY_AND_SECURITY.md) for the
+contract and operational runbook.
 
 ## 8. Request context & logging (implemented)
 

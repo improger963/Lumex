@@ -11,9 +11,9 @@ IndexedDB demo mode and demo data all remain intact.
 | Frontend module | Expectation from the backend |
 | --- | --- |
 | `services/http/client.ts` | Base URL `VITE_API_BASE_URL` + `/api/v1`; `credentials: include`; error body `{ statusCode, code, message, details?, requestId }`; `X-Request-Id` response header exposed via CORS; CSRF cookie `lumex_csrf` echoed as `x-csrf-token` on POST/PUT/PATCH/DELETE; 204 for empty deletes. V1 status: **fully implemented** (renderer, middleware, CORS). |
-| `services/http/auth.ts` | `/auth/login`, `/auth/register`, `/auth/me`, `/auth/logout`, `/auth/logout-all`, `/auth/password/change`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`, `/auth/email/resend`, `/auth/sessions`, `/auth/sessions/{id}` (DELETE), `/account/profile` (GET/PATCH). Codes: `SESSION_EXPIRED`, `USER_BLOCKED`. V1 status: routes not created (Backend V2 scope). |
+| `services/http/auth.ts` | `/auth/login`, `/auth/register`, `/auth/me`, `/auth/logout`, `/auth/logout-all`, `/auth/password/change`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`, `/auth/email/resend`, `/auth/sessions`, `/auth/sessions/{id}` (DELETE), `/account/profile` (GET/PATCH). Codes: `SESSION_EXPIRED`, `USER_BLOCKED`, `INVALID_CREDENTIALS`, `EMAIL_TAKEN`, `WRONG_PASSWORD`, `TOKEN_INVALID`. V2 status: **fully implemented** (`App\Http\Controllers\Api\V1\{AuthController,PasswordController,EmailVerificationController,SessionController,AccountController}`, contract in [docs/backend/IDENTITY_AND_SECURITY.md](./IDENTITY_AND_SECURITY.md)). |
 | `services/http/categories.ts` | `/categories` GET (bare array, public), POST, PATCH `/{id}`, DELETE `/{id}` (204), POST `/reorder` `{ parentId, orderedIds }`. Codes: `SLUG_TAKEN`, `MAX_DEPTH`, `CATEGORY_IN_USE`, `INVALID_PARENT`, `VERSION_CONFLICT`, `NOT_FOUND`. Server publishes `category.changed` when it answers (facade must not echo). V1 status: contract frozen; slice is first V2 candidate (selector already wired). |
-| `services/http/adminUsers.ts` | `/admin/users` GET → `{ items, page, pageSize, total, totalPages }`; PATCH `/{id}` (`role` / `status` / `adminNote`); POST `/{id}/revoke-sessions` → `{ revoked }`. Role/status changes revoke all target sessions. V1 status: pagination shape adopted as the API convention and implemented as `App\Http\Resources\PaginatedResource`. |
+| `services/http/adminUsers.ts` | `/admin/users` GET → `{ items, page, pageSize, total, totalPages }`; PATCH `/{id}` (`role` / `status` / `adminNote`); POST `/{id}/revoke-sessions` → `{ revoked }`. Role/status changes revoke all target sessions. V1 status: pagination shape adopted as the API convention and implemented as `App\Http\Resources\PaginatedResource`. V2 status: **fully implemented** (`Admin\UserController` + `UpdateUser` / `LogoutAllDevices` Actions; `LAST_ADMIN_PROTECTED` enforced server-side). |
 | `services/apiClient.ts` | Facade over IndexedDB mock; transport selectors `VITE_API_TRANSPORT=http` and `VITE_AUTH_MODE=backend` opt slices in. Post-commit realtime publishing is the facade's job in mock mode; backend-owned slices publish server-side. V1 status: untouched. |
 
 User projection (`BackendAuthUser`): `id, name, email, phone, role, roles[],
@@ -100,8 +100,9 @@ BroadcastChannel/socket transports.
 ## 5. Implementation order recommended for V2
 
 1. Auth + users + RBAC (frontend `VITE_AUTH_MODE=backend` already wired).
+   **Done — see [IDENTITY_AND_SECURITY.md](./IDENTITY_AND_SECURITY.md).**
 2. Categories (transport selector already wired, server-published events).
-3. Admin users directory.
+3. Admin users directory. **Done (V2 §10 — `Admin\UserController`).**
 4. Products / brands / pricing / inventory (largest facade surface).
 5. Orders / checkout / payments / delivery / returns.
 6. Purchases / suppliers / finance.

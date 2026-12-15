@@ -4,6 +4,8 @@ import { authApi } from './authApi';
 import * as mock from './mockApi';
 import { categoriesTransport } from './http/categoriesTransport';
 import { adminUsersTransport } from './http/adminUsersTransport';
+import { inventoryTransport } from './http/inventoryTransport';
+import { procurementTransport } from './http/procurementTransport';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -106,13 +108,28 @@ async function retailMutation<T extends { id: string }>(
 }
 
 async function inventoryMutation(input: Parameters<typeof inventory.adminCommitInventory>[0]) {
-  const result = await inventory.adminCommitInventory(input);
-  if (!result.replayed) publishRealtime({
+  const result = await inventoryTransport.adminCommitInventory(input);
+  // Backend mode: the server publishes stock/product changes after commit.
+  // Only the IndexedDB demo echoes here, so a real write is never double-broadcast.
+  if (!inventoryTransport.isBackend() && !result.replayed) publishRealtime({
     type: input.change.kind === 'adjust' ? 'stock.changed' : 'product.changed',
     topic: input.change.kind === 'adjust' ? 'public' : 'admin',
     entityIds: result.productIds,
     changedFields: [input.change.kind === 'adjust' ? 'stock' : input.change.kind === 'threshold' ? 'lowStockThreshold' : 'supplierId'],
   } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  return result;
+}
+
+async function purchaseMutation<T extends { id: string }>(
+  run: () => Promise<OperationResult<T>>, type: RetailEventType, stock = false,
+): Promise<OperationResult<T>> {
+  const result = await run();
+  if (!procurementTransport.isBackend() && !result.replayed) {
+    publishRealtime({ type, topic: 'admin', entityIds: [result.value.id] } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    if (stock && result.productIds.length) publishRealtime({
+      type: 'stock.changed', topic: 'public', entityIds: result.productIds, changedFields: ['stock'],
+    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+  }
   return result;
 }
 
@@ -134,8 +151,13 @@ export const api = {
   listSessions: authApi.listSessions,
   revokeSession: authApi.revokeSession,
 
-  adminGetInventoryPlanning: inventory.adminGetInventoryPlanning,
+  adminGetInventoryPlanning: (assumptions?: Parameters<typeof inventory.adminGetInventoryPlanning>[0]) =>
+    inventoryTransport.adminGetInventoryPlanning(assumptions),
   adminCommitInventory: inventoryMutation,
+  adminGetStockMovements: (productId?: string) =>
+    inventoryTransport.isBackend()
+      ? inventoryTransport.serverMovements(productId)
+      : mock.adminGetStockMovements(productId),
   adminQuoteOrder: orders.adminQuoteOrder,
   adminListReturns: returns.adminListReturns,
   adminGetReturn: returns.adminGetReturn,
@@ -168,25 +190,32 @@ export const api = {
     }
     return result;
   },
-  adminGetSuppliers: purchases.adminGetSuppliers,
-  adminGetPurchases: purchases.adminGetPurchases,
-  adminGetPurchase: purchases.adminGetPurchase,
-  adminGetProductReceipts: purchases.adminGetProductReceipts,
+  adminGetSuppliers: () => procurementTransport.adminGetSuppliers(),
+  adminGetPurchases: () => procurementTransport.adminGetPurchases(),
+  adminGetPurchase: (id: string) => procurementTransport.adminGetPurchase(id),
+  adminGetProductReceipts: (productId: string) => procurementTransport.adminGetProductReceipts(productId),
   adminSaveSupplier: (input: Parameters<typeof purchases.adminSaveSupplier>[0]) =>
-    retailMutation(purchases.adminSaveSupplier(input), 'supplier.changed'),
+    purchaseMutation(() => procurementTransport.adminSaveSupplier(input), 'supplier.changed'),
   adminSavePurchase: (input: Parameters<typeof purchases.adminSavePurchase>[0]) =>
-    retailMutation(purchases.adminSavePurchase(input), 'purchase.changed'),
+    purchaseMutation(() => procurementTransport.adminSavePurchase(input), 'purchase.changed'),
   adminSetPurchaseStatus: (input: Parameters<typeof purchases.adminSetPurchaseStatus>[0]) =>
-    retailMutation(purchases.adminSetPurchaseStatus(input), 'purchase.changed'),
+    purchaseMutation(() => procurementTransport.adminSetPurchaseStatus(input), 'purchase.changed'),
   adminReceivePurchase: (input: Parameters<typeof purchases.adminReceivePurchase>[0]) =>
-    retailMutation(purchases.adminReceivePurchase(input), 'purchase.changed', true),
+    purchaseMutation(() => procurementTransport.adminReceivePurchase(input), 'purchase.changed', true),
   async adminApplyPurchaseCost(input: Parameters<typeof purchases.adminApplyPurchaseCost>[0]) {
-    const result = await purchases.adminApplyPurchaseCost(input);
-    if (!result.replayed) publishRealtime({ type: 'product.changed', topic: 'admin', entityIds: result.productIds,
+    const result = await procurementTransport.adminApplyPurchaseCost(input);
+    if (!procurementTransport.isBackend() && !result.replayed) publishRealtime({ type: 'product.changed', topic: 'admin', entityIds: result.productIds,
       changedFields: ['cost'], hint: { adminOnly: true },
     } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
     return result;
   },
+
+  // ---------------- V4 INVENTORY & PROCUREMENT (backend-native surface) ----------------
+  // Warehouse-aware reads/writes with no demo equivalent. Each call is a thin
+  // passthrough to the transport; screens use these in backend mode, and the
+  // transport rejects loudly in demo mode rather than fabricating stock.
+  inventoryApi: inventoryTransport,
+  procurementApi: procurementTransport,
 
   // ---------------- ORDERS & CHECKOUT ----------------
 

@@ -148,6 +148,9 @@ export const queryKeys = {
   admin: {
     all: ['admin'] as const,
     suppliers: ['admin', 'suppliers'] as const,
+    warehouses: ['admin', 'warehouses'] as const,
+    transfers: ['admin', 'transfers'] as const,
+    counts: ['admin', 'counts'] as const,
     purchases: ['admin', 'purchases'] as const,
     purchase: (id: string) => ['admin', 'purchases', id] as const,
     productReceipts: (id?: string) =>

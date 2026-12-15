@@ -164,3 +164,20 @@ domain. V3 ships:
 All follow the existing envelope (`PaginatedResource`), machine-code errors,
 allowlisted sorts/filters and integer-minor-unit money rules above. Full details:
 [CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md).
+
+### Inventory & procurement surfaces (V4 — added)
+
+- **Inventory/warehouses** `/api/v1/admin/{warehouses,inventory}/*` under
+  `can.permission:inventory` — overview, per-sellable picture, movements,
+  adjustments (idempotent, `201`/`200 replayed`), reservations, transfers and
+  counts with one endpoint per lifecycle verb, plus opening-balance imports.
+- **Suppliers & purchasing** under `can.permission:suppliers` (master data),
+  `purchases` (+ `purchases.manage` for approve/close/receipt-cancel) and the V2
+  `returns` grant (supplier returns). PO/receipt/return numbers are
+  server-derived; request bodies are camelCase except `UpsertSupplier` (documented
+  snake_case columns).
+- Supplier rows, purchase prices and moving cost never appear on a public route,
+  cache projection or broadcast payload; cost detail on inventory responses
+  requires `products.costPrice`. Full contracts:
+  [INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md) §12 and
+  [PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md) §11.

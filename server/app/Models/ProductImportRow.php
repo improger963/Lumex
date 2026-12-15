@@ -17,7 +17,7 @@ class ProductImportRow extends Model
     protected $table = 'product_import_rows';
 
     protected $fillable = [
-        'product_import_id', 'row_number', 'sku', 'payload', 'status', 'errors', 'product_id',
+        'product_import_id', 'row_number', 'sku', 'payload', 'status', 'errors', 'product_id', 'variant_id',
     ];
 
     protected function casts(): array
@@ -26,6 +26,7 @@ class ProductImportRow extends Model
             'payload' => 'array',
             'errors' => 'array',
             'row_number' => 'integer',
+            'variant_id' => 'integer',
         ];
     }
 
@@ -39,5 +40,11 @@ class ProductImportRow extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** @return BelongsTo<ProductVariant> */
+    public function variant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class);
     }
 }

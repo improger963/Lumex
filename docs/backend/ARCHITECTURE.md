@@ -367,3 +367,23 @@ request-context and localization plumbing and the conventions in this document.
 It owns **no inventory** (V4) and **no campaign pricing** (V5). The complete
 design, table map, layering and confidentiality model are specified in
 [CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md).
+
+## 20. Inventory, Warehouses, Suppliers & Procurement (V4 — implemented)
+
+Backend V4 turns the catalogue into a stocked, buyable one on the same
+foundation. **Inventory** adds physical warehouses, per-warehouse balances, an
+append-only movement ledger (the single writer is `InventoryEngine`),
+reservations, manual adjustments, inter-warehouse transfers, cycle counts,
+opening-balance imports and server-derived public availability. **Procurement**
+adds supplier master data, supplier↔sellable mappings, the purchase-order
+lifecycle with an exact frozen commercial snapshot, goods receipts that post real
+stock + moving weighted-average cost, supplier returns, and threshold-driven
+replenishment — with no payments or accounting entries (a later phase).
+
+Both slices reuse the V2 RBAC/audit/request-context/localization stack and the V3
+catalog patterns (thin controllers → Actions → Resources, after-commit audited
+broadcasts, versioned cache invalidation, integer minor-unit money, hy/ru/en
+parity). Supplier data, purchase prices and cost are strictly confidential and
+never reach a public, cached or broadcast projection. The full designs are
+specified in [INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md) and
+[PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md).

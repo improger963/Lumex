@@ -130,3 +130,28 @@ rather than a serialized blob. The `category_attribute` binding uses an inherent
 composite primary key (modeled as a non-incrementing `CategoryAttribute`). The
 full table map and invariants are in
 [CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md).
+
+## 13. Inventory & procurement schema (V4 — added)
+
+Backend V4 adds 18 tables (9 inventory, §4 of
+[INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md); 9 procurement, §3 of
+[PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md)) that follow every
+convention above. Two departures are deliberate and documented:
+
+- `inventory_movements` uses a **UUID primary key** (`$incrementing = false`,
+  `$keyType = 'string'`, a `creating` hook assigns the id) because the ledger is
+  append-only and back-referenced by `foreignUuid` columns such as
+  `inventory_adjustments.movement_id`; it has no `updated_at`.
+- Quantities are **exact `decimal(14,3)`** strings handled through
+  `App\Support\Qty` (bcmath) — never floats — while money stays integer minor
+  units (`avg_cost_minor`, `unit_cost_minor`, `unit_price_minor`, PO totals).
+
+Polymorphic sellable identity is the `(sellable_type, sellable_id)` pair (§04 of
+[INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md)); `product_id` /
+`variant_id` redundancies are FK-constrained and kept in lockstep by the engine.
+Document numbers (`po_number`, `receipt_number`, `return_number`, transfer and
+count references) are unique and sequence-derived; mutable rows carry `version`;
+supplier/PO/receipt/return heads record actors and lifecycle timestamps. The
+full table maps and invariants are in
+[INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md) and
+[PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md).

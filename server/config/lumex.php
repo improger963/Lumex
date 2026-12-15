@@ -132,4 +132,37 @@ return [
         'per_page' => (int) env('LUMEX_CATALOG_PER_PAGE', 24),
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Inventory & Procurement (Backend V4)
+    |----------------------------------------------------------------------
+    |
+    | Reservation lifetimes, expiry sweep cadence and cache lifetimes for
+    | availability/low-stock derived reads (docs/backend/INVENTORY_ARCHITECTURE.md).
+    | Balances themselves are never cached as truth — only derived
+    | availability tokens and admin list summaries (§25).
+    |
+    */
+    'inventory' => [
+        // Default reservation TTL in seconds (checkout-style fencing, §10).
+        'reservation_ttl' => (int) env('LUMEX_RESERVATION_TTL', 900),
+        // Ceiling a caller may request; clamped in ReserveStock.
+        'reservation_ttl_max' => (int) env('LUMEX_RESERVATION_TTL_MAX', 86_400),
+        // How many expired reservations one sweep tick processes.
+        'expiry_batch_size' => (int) env('LUMEX_RESERVATION_EXPIRY_BATCH', 500),
+
+        // Derived-read cache lifetimes (seconds).
+        'cache' => [
+            'availability_ttl' => (int) env('LUMEX_CACHE_AVAILABILITY_TTL', 120),
+            'lowstock_ttl' => (int) env('LUMEX_CACHE_LOWSTOCK_TTL', 120),
+            'warehouse_ttl' => (int) env('LUMEX_CACHE_WAREHOUSE_TTL', 300),
+            'supplier_ttl' => (int) env('LUMEX_CACHE_SUPPLIER_TTL', 300),
+            'purchase_ttl' => (int) env('LUMEX_CACHE_PURCHASE_TTL', 120),
+        ],
+
+        // Inventory CSV import (§27): row caps and processing batch.
+        'import_max_rows' => (int) env('LUMEX_INV_IMPORT_MAX_ROWS', 20_000),
+        'import_batch_size' => (int) env('LUMEX_INV_IMPORT_BATCH_SIZE', 200),
+    ],
+
 ];

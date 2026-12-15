@@ -107,11 +107,18 @@ BroadcastChannel/socket transports.
 4. Products / brands / pricing / inventory (largest facade surface).
    **Products, brands, attributes, variants, media, relations, search, filters,
    import/export and the public/admin catalog APIs are Done (V3 — see
-   [CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md)). Inventory is V4;
-   authoritative pricing/promotions are V5 — V3 stores base price + cost only
-   and never fabricates stock or campaign prices.**
+   [CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md)). Authoritative
+   pricing/promotions remain V5 — the catalog stores base price + cost only and
+   never fabricates campaign prices.**
 5. Orders / checkout / payments / delivery / returns.
-6. Purchases / suppliers / finance.
+6. **Inventory, warehouses, suppliers, purchases and goods receipts are Done
+   (V4 — see [INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md) and
+   [PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md)): balances, the
+   movement ledger, reservations, transfers, counts, opening imports,
+   server-derived availability, supplier master data, the PO lifecycle, receipts
+   (stock + moving cost) and replenishment. Finance ledger/reporting remain a
+   later phase; V4 stores a frozen PO snapshot and per-movement cost but posts no
+   payments or accounting entries.**
 7. CMS / media / notifications / support / marketing / analytics.
 
 Each slice: Form Requests → Actions/Domain services → Resources → policies →

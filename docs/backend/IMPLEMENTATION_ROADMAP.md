@@ -75,6 +75,13 @@ idempotency and `expectedVersion`; pricing resolution ported from
 `client/src/lib/pricing.ts` onto `Money` (integer luma, no floats). Largest
 facade surface — land it with feature tests per slice.
 
+> **Status (2026-12-16):** catalog core shipped in V3
+> ([CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md)). **Inventory and
+> warehouses shipped in V4** — balances, the append-only movement ledger,
+> reservations, transfers, counts, opening imports and server-derived availability
+> ([INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md)). Authoritative
+> campaign pricing remains V5.
+
 ## Phase 5 — Cart, Checkout, Orders, Payments, Delivery, Returns
 
 Order state machine, server-side quote parity with `adminQuoteOrder`, delivery
@@ -86,6 +93,14 @@ flow. Everything transactional, events after commit.
 Suppliers, purchases, receipts → stock + cost application, finance ledger and
 reports using exact decimal/`Money` arithmetic (parity with
 `client/src/lib/finance.ts`).
+
+> **Status (2026-12-16):** **procurement shipped in V4** — supplier master data,
+> supplier↔sellable mappings, the purchase-order lifecycle with a frozen
+> commercial snapshot, goods receipts that post stock + moving weighted-average
+> cost, supplier returns and replenishment planning
+> ([PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md)). The finance
+> ledger, payments and reports remain a later phase — V4 posts no accounting
+> entries.
 
 ## Phase 7 — CMS, Media, Notifications, Support, Marketing, Analytics
 

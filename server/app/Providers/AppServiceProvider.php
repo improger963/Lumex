@@ -9,17 +9,39 @@ use App\Listeners\RecordCatalogAudit;
 use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\GoodsReceipt;
+use App\Models\InventoryBalance;
+use App\Models\InventoryCount;
+use App\Models\InventoryMovement;
+use App\Models\InventoryReservation;
+use App\Models\InventoryTransfer;
 use App\Models\Permission;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\Role;
+use App\Models\Supplier;
+use App\Models\SupplierProduct;
+use App\Models\SupplierReturn;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Policies\AuditLogPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\GoodsReceiptPolicy;
+use App\Policies\InventoryBalancePolicy;
+use App\Policies\InventoryCountPolicy;
+use App\Policies\InventoryMovementPolicy;
+use App\Policies\InventoryReservationPolicy;
+use App\Policies\InventoryTransferPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\PurchaseOrderPolicy;
 use App\Policies\RolePolicy;
+use App\Policies\SupplierPolicy;
+use App\Policies\SupplierProductPolicy;
+use App\Policies\SupplierReturnPolicy;
 use App\Policies\UserPolicy;
+use App\Policies\WarehousePolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -119,6 +141,19 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Brand::class, BrandPolicy::class);
+
+        // V4 inventory + procurement (deny-by-default; §24 reuses V2 grants).
+        Gate::policy(Warehouse::class, WarehousePolicy::class);
+        Gate::policy(InventoryBalance::class, InventoryBalancePolicy::class);
+        Gate::policy(InventoryMovement::class, InventoryMovementPolicy::class);
+        Gate::policy(InventoryReservation::class, InventoryReservationPolicy::class);
+        Gate::policy(InventoryTransfer::class, InventoryTransferPolicy::class);
+        Gate::policy(InventoryCount::class, InventoryCountPolicy::class);
+        Gate::policy(Supplier::class, SupplierPolicy::class);
+        Gate::policy(SupplierProduct::class, SupplierProductPolicy::class);
+        Gate::policy(PurchaseOrder::class, PurchaseOrderPolicy::class);
+        Gate::policy(GoodsReceipt::class, GoodsReceiptPolicy::class);
+        Gate::policy(SupplierReturn::class, SupplierReturnPolicy::class);
 
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.

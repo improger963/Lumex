@@ -337,3 +337,48 @@ final repository cleanup on 2026-12-06.
     `ARCHITECTURE.md §7` and `FRONTEND_CONTRACT_MAP.md` updated to reflect
     implemented state.
   - Verified: 27 phpunit tests / 83 assertions green, `pint --test` clean.
+
+## 2026-12-16 — Backend V3: catalog & product management
+
+- Authoritative catalog on the V1/V2 foundation: hierarchical categories, brands,
+  products with hy/ru translations, dynamic typed attributes + options, variants,
+  media, relationships, the public storefront read API and the full admin CRUD API,
+  CSV/JSON import & export, Redis read caching (`CatalogCache` versioned families)
+  and Reverb `CatalogEvent` broadcasts; a single `RecordsCatalogMutation` write
+  concern centralizes audit + optimistic `version` concurrency + cache busting.
+- Cost is defended at every layer and never leaks to public/cached/broadcast
+  projections; no stock or campaign pricing is fabricated (deferred to V4/V5).
+- Feature suite `CatalogContractTest`; design documented in
+  `docs/backend/CATALOG_ARCHITECTURE.md`.
+
+## 2026-12-16 — Backend V4: inventory, warehouses, suppliers & procurement
+
+- **Inventory**: physical `warehouses` (single-default invariant, delete
+  deactivates when history exists), per-warehouse `inventory_balances`, an
+  append-only `inventory_movements` ledger (UUID PK) whose **only writer is
+  `InventoryEngine`** (`run`/`apply`/`reverse`/`adjustIncoming`), reservations with a
+  scheduled expiry job, manual adjustments, inter-warehouse transfers, cycle counts,
+  opening-balance imports and server-derived public `AvailabilityService`
+  (`available`/`out_of_stock`/`unknown`, never fabricated). Invariants: idempotency
+  keys, deterministic row locking, non-negativity, moving weighted-average cost.
+- **Procurement**: `suppliers` + contacts + `supplier_products` mappings (private,
+  dedup on name-key/verified tax-id), the purchase-order lifecycle
+  (`draft → pending_approval → approved → ordered → partially_received → received →
+  closed`) with an exact frozen `PurchaseOrderMath` snapshot, goods receipts that
+  post accepted-only stock + cost through the engine, supplier returns capped by
+  eligible received quantity, and threshold-driven `ReplenishmentService` planning /
+  low-stock monitoring. No payments or accounting entries (later phase).
+- Typed after-commit events (`StockChangedEvent`, `InventoryChangedEvent`),
+  post-commit cache invalidation, `inventory`/`suppliers`/`purchases`/
+  `purchases.manage`/`returns` capabilities, and hy/ru/en parity via
+  `lang/*/inventory.php` + `lang/*/procurement.php`.
+- Frontend: real HTTP adapters (`inventoryApi`/`procurementApi` transports with
+  explicit demo/backend modes and **no silent mock fallback on failure**), plus new
+  admin Warehouses, Transfers and Counts screens wired to the server.
+- Verified: `InventoryContractTest` (8) + `ProcurementContractTest` (7) — server
+  suite 49 passed / 281 assertions, `pint --test` clean (367 files); client tsc 0,
+  guards pass, vitest 366. Documented in
+  `docs/backend/INVENTORY_ARCHITECTURE.md` and
+  `docs/backend/PROCUREMENT_ARCHITECTURE.md`; surfaced four real fixes (balance
+  `adjust` policy arity, ledger UUID key handling, missing movement `currency`
+  column, count-approval posted-adjustment count).

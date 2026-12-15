@@ -25,6 +25,14 @@ final class CatalogCache
         'attribute' => 'lumex-cat:v:attribute',
         'filters' => 'lumex-cat:v:filters',
         'search' => 'lumex-cat:v:search',
+        // V4 inventory read models (§25). Balances themselves are never cached
+        // as truth — only derived availability and admin summaries with short
+        // TTLs, invalidated after the committing movement.
+        'availability' => 'lumex-cat:v:availability',
+        'lowstock' => 'lumex-cat:v:lowstock',
+        'warehouse' => 'lumex-cat:v:warehouse',
+        'supplier' => 'lumex-cat:v:supplier',
+        'purchase' => 'lumex-cat:v:purchase',
     ];
 
     public function __construct(private readonly CacheStore $cache) {}
@@ -60,6 +68,17 @@ final class CatalogCache
         $key = "lumex-cat:{$family}:v{$this->version($family)}:entity:{$id}";
 
         return $this->cache->remember($key, $ttl, $resolver);
+    }
+
+    /** Raw versioned entity read (null on miss) — pairs with putEntity(). */
+    public function getEntity(string $family, string $id): mixed
+    {
+        return $this->cache->get("lumex-cat:{$family}:v{$this->version($family)}:entity:{$id}");
+    }
+
+    public function putEntity(string $family, string $id, int $ttl, mixed $value): void
+    {
+        $this->cache->put("lumex-cat:{$family}:v{$this->version($family)}:entity:{$id}", $value, $ttl);
     }
 
     /** Invalidate everything catalog-related (used by full re-imports). */

@@ -23,9 +23,12 @@ use Throwable;
  */
 final class ProcessProductImport extends DomainJob
 {
-    public string $queue = 'imports';
-
-    public function __construct(private readonly int $importId) {}
+    public function __construct(private readonly int $importId)
+    {
+        // onQueue() rather than a typed $queue redeclaration — the Queueable
+        // trait keeps the property untyped.
+        $this->onQueue('imports');
+    }
 
     public function handle(ProductImporter $importer, CatalogCache $cache): void
     {

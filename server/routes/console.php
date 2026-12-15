@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ExpireInventoryReservations;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -16,3 +17,8 @@ use Illuminate\Support\Facades\Schedule;
 
 // Prune expired scratch files from the private tmp disk.
 Schedule::command('lumex:prune-temp')->dailyAt('03:30')->withoutOverlapping();
+
+// Release fenced units from timed-out reservations (V4 §10). The job is
+// queued and the action idempotent per reservation, so overlapping or
+// retried runs never double-release.
+Schedule::job(new ExpireInventoryReservations)->everyFiveMinutes()->withoutOverlapping();

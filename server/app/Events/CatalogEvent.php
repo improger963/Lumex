@@ -7,8 +7,6 @@ use App\Models\User;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * Catalog domain event (Backend V3 §25).
@@ -27,6 +25,8 @@ use Illuminate\Support\Str;
  */
 final class CatalogEvent extends DomainEvent implements ShouldBroadcast
 {
+    use Concerns\RealtimeEnvelope;
+
     /**
      * @param  AuditEvent  $audit  the audit-log event token
      * @param  string  $broadcastType  dotted realtime type, e.g. "product.changed"
@@ -61,36 +61,5 @@ final class CatalogEvent extends DomainEvent implements ShouldBroadcast
         return $this->adminOnly
             ? [new PrivateChannel('admin')]
             : [new Channel('public')];
-    }
-
-    public function broadcastAs(): string
-    {
-        return $this->broadcastType;
-    }
-
-    /**
-     * Frontend realtime envelope. `topic` mirrors the channel name so the client
-     * router can fan the event to the right query-key invalidation set.
-     *
-     * @return array<string, mixed>
-     */
-    public function broadcastWith(): array
-    {
-        return [
-            'id' => (string) Str::uuid(),
-            'type' => $this->broadcastType,
-            'topic' => $this->adminOnly ? 'admin' : 'public',
-            'ts' => (int) (Carbon::now()->format('v')),
-            'actor' => [
-                'id' => $this->actor?->id !== null ? (string) $this->actor->id : 'system',
-                'role' => $this->actor?->primaryRole() ?? 'system',
-                'name' => $this->actor?->name,
-            ],
-            'seq' => 0,
-            'version' => $this->version,
-            'entityIds' => $this->entityIds,
-            'changedFields' => $this->changedFields,
-            'hint' => $this->hint,
-        ];
     }
 }

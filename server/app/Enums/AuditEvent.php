@@ -55,4 +55,41 @@ enum AuditEvent: string
     case AttributeUpdated = 'catalog.attribute.updated';
     case ProductImported = 'catalog.product.imported';
     case ProductExported = 'catalog.product.exported';
+
+    // Inventory (Backend V4)
+    case WarehouseCreated = 'inventory.warehouse.created';
+    case WarehouseUpdated = 'inventory.warehouse.updated';
+    case StockAdjusted = 'inventory.stock.adjusted';
+    case StockReceived = 'inventory.stock.received';
+    case StockIssued = 'inventory.stock.issued';
+    case StockReversed = 'inventory.stock.reversed';
+    case ReservationCreated = 'inventory.reservation.created';
+    case ReservationReleased = 'inventory.reservation.released';
+    case ReservationConsumed = 'inventory.reservation.consumed';
+    case ReservationExpired = 'inventory.reservation.expired';
+    case TransferCreated = 'inventory.transfer.created';
+    case TransferApproved = 'inventory.transfer.approved';
+    case TransferDispatched = 'inventory.transfer.dispatched';
+    case TransferReceived = 'inventory.transfer.received';
+    case TransferCancelled = 'inventory.transfer.cancelled';
+    case CountCreated = 'inventory.count.created';
+    case CountUpdated = 'inventory.count.updated';
+    case CountSubmitted = 'inventory.count.submitted';
+    case CountCompleted = 'inventory.count.completed';
+    case CountCancelled = 'inventory.count.cancelled';
+    case InventoryImported = 'inventory.import.completed';
+
+    // Procurement (Backend V4)
+    case SupplierCreated = 'procurement.supplier.created';
+    case SupplierUpdated = 'procurement.supplier.updated';
+    case SupplierProductUpdated = 'procurement.supplier_product.updated';
+    case PurchaseOrderCreated = 'procurement.purchase_order.created';
+    case PurchaseOrderUpdated = 'procurement.purchase_order.updated';
+    case PurchaseOrderApproved = 'procurement.purchase_order.approved';
+    case PurchaseOrderCancelled = 'procurement.purchase_order.cancelled';
+    case PurchaseOrderClosed = 'procurement.purchase_order.closed';
+    case GoodsReceived = 'procurement.receipt.posted';
+    case GoodsReceiptCancelled = 'procurement.receipt.cancelled';
+    case SupplierReturnIssued = 'procurement.supplier_return.issued';
+    case SupplierReturnCancelled = 'procurement.supplier_return.cancelled';
 }

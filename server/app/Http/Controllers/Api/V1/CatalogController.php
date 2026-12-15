@@ -15,6 +15,7 @@ use App\Models\Product;
 use App\Models\ProductRelation;
 use App\Services\Catalog\CatalogFilterService;
 use App\Services\Catalog\CatalogQueryService;
+use App\Services\Inventory\AvailabilityService;
 use App\Support\CatalogCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,10 +26,11 @@ use Illuminate\Http\Request;
  * Every response here is storefront-safe: only published entities are ever
  * returned, resources are projected through explicit API Resources (no raw
  * models leak), supplier/cost fields are structurally absent (ProductResource
- * has no $admin flag here, so cost and source refs are never resolved), and no
- * stock quantity is fabricated (§23). Read projections are Redis-cached with a
- * bounded TTL (§24); invalidation happens after-commit in the write Actions, so
- * a stale publication state can never be re-cached.
+ * has no $admin flag here, so cost and source refs are never resolved), and
+ * stock truth now comes from the inventory engine as a derived availability
+ * tri-state — never a fabricated quantity (V4 §21). Read projections stay
+ * Redis-cached with bounded TTLs (§24/§25); invalidation happens after-commit
+ * in the write Actions, so a stale state can never be re-cached.
  */
 final class CatalogController extends Controller
 {
@@ -36,7 +38,14 @@ final class CatalogController extends Controller
         private readonly CatalogQueryService $query,
         private readonly CatalogFilterService $filters,
         private readonly CatalogCache $cache,
+        private readonly AvailabilityService $availability,
     ) {}
+
+    /** Public-safe availability row for one product (§21 tri-state). */
+    private function availabilityRow(int $productId, array $map): array
+    {
+        return $map[(string) $productId] ?? ['status' => AvailabilityService::Unknown, 'variants' => []];
+    }
 
     /** GET /catalog/products — paginated, filterable product list. */
     public function indexProduct(CatalogQueryRequest $request): JsonResponse
@@ -48,8 +57,10 @@ final class CatalogController extends Controller
 
         $envelope = $this->cache->remember('product', $key, (int) config('lumex.catalog.cache.product_ttl', 600), function () use ($filters, $pageSize, $request): array {
             $paginator = $this->query->paginate($filters, true, $pageSize);
+            $map = $this->availability->forProducts($paginator->getCollection()->pluck('id')->all());
 
-            return PaginatedResource::encode($paginator, fn (Product $p) => ProductResource::make($p)->resolve($request));
+            return PaginatedResource::encode($paginator, fn (Product $p) => ProductResource::make($p)->resolve($request)
+                + ['availability' => $this->availabilityRow((int) $p->id, $map)]);
         });
 
         return response()->json($envelope);
@@ -62,8 +73,12 @@ final class CatalogController extends Controller
         // A null result is treated as a miss so a not-found is never poisoned.
         $projection = $this->cache->rememberEntity('product', $identifier, (int) config('lumex.catalog.cache.product_ttl', 600), function () use ($identifier, $request): ?array {
             $product = $this->query->resolveIdentifier($identifier, true);
+            if ($product === null) {
+                return null;
+            }
 
-            return $product === null ? null : ProductResource::make($product)->resolve($request);
+            return ProductResource::make($product)->resolve($request)
+                + ['availability' => $this->availability->forProduct((int) $product->id)];
         });
 
         if ($projection === null) {
@@ -146,8 +161,10 @@ final class CatalogController extends Controller
 
         $envelope = $this->cache->remember('search', $key, (int) config('lumex.catalog.cache.product_ttl', 600), function () use ($filters, $pageSize, $request): array {
             $paginator = $this->query->paginate($filters, true, $pageSize);
+            $map = $this->availability->forProducts($paginator->getCollection()->pluck('id')->all());
 
-            return PaginatedResource::encode($paginator, fn (Product $p) => ProductResource::make($p)->resolve($request));
+            return PaginatedResource::encode($paginator, fn (Product $p) => ProductResource::make($p)->resolve($request)
+                + ['availability' => $this->availabilityRow((int) $p->id, $map)]);
         });
 
         return response()->json($envelope);
@@ -182,12 +199,15 @@ final class CatalogController extends Controller
             ->values()
             ->all();
 
-        $items = $neighborIds === [] ? [] : Product::query()
+        $neighbors = $neighborIds === [] ? collect() : Product::query()
             ->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants'])
             ->published()
             ->whereIn('id', $neighborIds)
-            ->get()
-            ->map(fn (Product $p) => ProductResource::make($p)->resolve($request))
+            ->get();
+        $map = $this->availability->forProducts($neighbors->pluck('id')->all());
+        $items = $neighbors
+            ->map(fn (Product $p) => ProductResource::make($p)->resolve($request)
+                + ['availability' => $this->availabilityRow((int) $p->id, $map)])
             ->all();
 
         return response()->json(['items' => $items]);

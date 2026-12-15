@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Services\Inventory;
+
+use App\Models\InventoryBalance;
+use App\Models\ProductVariant;
+use App\Support\CatalogCache;
+use Illuminate\Support\Collection;
+
+/**
+ * Public availability derivation (V4 §21). Turns inventory-engine balances into
+ * the storefront-safe tri-state: available / out_of_stock / unknown. Nothing is
+ * fabricated — a product with no initialized stock rows is explicitly "unknown",
+ * never "in stock" and never "sold out". Variant-led products aggregate to
+ * product level (any in-stock variant makes the product available); balances
+ * count only ACTIVE warehouses per the selling rules (§21). Reserved quantities,
+ * warehouse identities, and valuation never leave this service.
+ *
+ * Results are Redis-cached under the short `availability` family TTL; inventory
+ * writes bump both this family and the `product` projection family after commit,
+ * so a stale availability state can never outlive its movement. Balances remain
+ * MySQL truth — this cache is a read model only (§25).
+ */
+final class AvailabilityService
+{
+    public const Available = 'available';
+
+    public const OutOfStock = 'out_of_stock';
+
+    public const Unknown = 'unknown';
+
+    public function __construct(private readonly CatalogCache $cache) {}
+
+    /**
+     * Batch availability for published products.
+     *
+     * @param  list<int|string>  $productIds
+     * @return array<string, array{status: string, variants: array<string, string>}>
+     */
+    public function forProducts(array $productIds): array
+    {
+        $ids = array_values(array_unique(array_map(intval(...), $productIds)));
+        if ($ids === []) {
+            return [];
+        }
+
+        $ttl = (int) config('lumex.inventory.cache.availability_ttl', 120);
+        $out = [];
+        $missing = [];
+        foreach ($ids as $id) {
+            $cached = $this->cache->getEntity('availability', (string) $id);
+            if (! is_array($cached) || ! isset($cached['status'])) {
+                $missing[] = $id;
+            } else {
+                $out[(string) $id] = $cached;
+            }
+        }
+        if ($missing === []) {
+            return $out;
+        }
+
+        foreach ($this->compute($missing) as $pid => $row) {
+            $this->cache->putEntity('availability', (string) $pid, $ttl, $row);
+            $out[(string) $pid] = $row;
+        }
+
+        return $out;
+    }
+
+    /** Convenience for single-entity reads. @return array{status: string, variants: array<string, string>} */
+    public function forProduct(int $productId): array
+    {
+        return $this->forProducts([$productId])[(string) $productId]
+            ?? ['status' => self::Unknown, 'variants' => []];
+    }
+
+    /**
+     * @param  list<int>  $productIds
+     * @return array<int, array{status: string, variants: array<string, string>}>
+     */
+    private function compute(array $productIds): array
+    {
+        $variantOwner = ProductVariant::query()
+            ->whereIn('product_id', $productIds)
+            ->where('is_active', true)
+            ->pluck('product_id')
+            ->unique()
+            ->flip(); // productIds that are variant-led (§04)
+
+        $rows = InventoryBalance::query()
+            ->whereIn('product_id', $productIds)
+            ->whereHas('warehouse', fn ($q) => $q->where('is_active', true))
+            ->get(['product_id', 'variant_id', 'sellable_type', 'sellable_id', 'on_hand_qty', 'reserved_qty']);
+
+        /** @var Collection<int, InventoryBalance> $byProduct */
+        $byProduct = $rows->groupBy('product_id');
+
+        $result = [];
+        foreach ($productIds as $pid) {
+            $group = $byProduct->get($pid, new Collection);
+            if ($group->isEmpty()) {
+                // §21: inventory not initialized for this product — say so.
+                $result[$pid] = ['status' => self::Unknown, 'variants' => []];
+
+                continue;
+            }
+
+            $variants = [];
+            foreach ($group as $balance) {
+                $key = (string) ($balance->variant_id ?? $balance->sellable_id);
+                $variants[$key] = $balance->isOutOfStock() ? self::OutOfStock : self::Available;
+            }
+
+            // Variant-led products are available only through their variants;
+            // stray product-level rows (defensively) do not flip the verdict.
+            $isVariantLed = $variantOwner->offsetExists($pid);
+            $statuses = array_values(array_filter(
+                $variants,
+                fn (string $status, string $key): bool => ! $isVariantLed || $key !== (string) $pid,
+                ARRAY_FILTER_USE_BOTH,
+            ));
+
+            $result[$pid] = [
+                'status' => in_array(self::Available, $statuses, true) ? self::Available : self::OutOfStock,
+                'variants' => $isVariantLed ? $variants : [],
+            ];
+        }
+
+        return $result;
+    }
+}

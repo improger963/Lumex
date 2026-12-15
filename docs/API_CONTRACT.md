@@ -1,6 +1,6 @@
 # LUMEX API Contract & Functional Specification v2
 
-All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), currently backed by IndexedDB (`src/services/db.ts` schema v8, `src/services/seed.ts` seed v12, `src/services/contentSeed.ts` content seed v1) via `src/services/mockApi.ts`, `src/services/mockApiExtensions.ts`, `src/services/mockApiCommunication.ts`, `src/services/mockApiContent.ts`, and `src/services/productOperations.ts`.
+All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), backed by IndexedDB (`src/services/db.ts` schema v8, `src/services/seed.ts` seed v12, `src/services/contentSeed.ts` content seed v1) via `src/services/mockApi.ts`, `src/services/mockApiExtensions.ts`, `src/services/mockApiCommunication.ts`, `src/services/mockApiContent.ts`, and `src/services/productOperations.ts` in **demo** mode. Each domain sits behind a transport selector, so with `VITE_API_TRANSPORT=http` the same boundary is served by the real Laravel backend — identity (V2), catalog (V3, `CATALOG_ARCHITECTURE.md`) and inventory/warehouses/suppliers/procurement (V4, `backend/INVENTORY_ARCHITECTURE.md` + `backend/PROCUREMENT_ARCHITECTURE.md`). Backend requests never silently fall back to mock data on failure, and the browser never computes authoritative stock or cost. The remainder of this document describes the **contract shapes** both transports honour.
 
 ---
 

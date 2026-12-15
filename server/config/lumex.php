@@ -98,4 +98,38 @@ return [
         'confirm_password_timeout_seconds' => (int) env('LUMEX_CONFIRM_PASSWORD_TIMEOUT', 5400),
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Catalog (Backend V3)
+    |----------------------------------------------------------------------
+    |
+    | Cache lifetimes, upload limits and import batch sizes for the product
+    | catalog. Public cache entries NEVER contain confidential cost prices
+    | (§24). Invalidation runs after successful DB commits (§24 / §25).
+    |
+    */
+    'catalog' => [
+        'max_depth' => (int) env('LUMEX_CATEGORY_MAX_DEPTH', 4),
+
+        // Public catalog cache lifetimes (seconds).
+        'cache' => [
+            'product_ttl' => (int) env('LUMEX_CACHE_PRODUCT_TTL', 600),
+            'category_ttl' => (int) env('LUMEX_CACHE_CATEGORY_TTL', 900),
+            'brand_ttl' => (int) env('LUMEX_CACHE_BRAND_TTL', 900),
+            'filters_ttl' => (int) env('LUMEX_CACHE_FILTERS_TTL', 120),
+        ],
+
+        // Product image upload limits (§12).
+        'image_max_kb' => (int) env('LUMEX_IMAGE_MAX_KB', 8192),
+        'image_max_pixels' => (int) env('LUMEX_IMAGE_MAX_PIXELS', 40_000_000),
+
+        // Import / export (§19 / §20).
+        'import_max_kb' => (int) env('LUMEX_IMPORT_MAX_KB', 20480),
+        'import_batch_size' => (int) env('LUMEX_IMPORT_BATCH_SIZE', 200),
+        'export_max_rows' => (int) env('LUMEX_EXPORT_MAX_ROWS', 50000),
+
+        // Public catalog page defaults (§18).
+        'per_page' => (int) env('LUMEX_CATALOG_PER_PAGE', 24),
+    ],
+
 ];

@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Create/update a product variant (V3 §11).
+ *
+ * A variant is a sellable-item identity, not an inventory record (§23 — stock is
+ * V4). Combination axes are color / finish / size; the Action derives a stable
+ * combo_key and refuses duplicate combinations on the same product. priceDelta is
+ * an optional signed adjustment to the base price, expressed in AMD major units.
+ */
+final class ProductVariantRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->canPermission('products') ?? false;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        $isCreate = $this->route('variant') === null;
+
+        return [
+            'sku' => [$isCreate ? 'required' : 'sometimes', 'string', 'max:90', 'regex:/^[A-Za-z0-9._\-\/]+$/'],
+            'combination' => ['sometimes', 'array'],
+            'combination.color' => ['nullable', 'string', 'max:80'],
+            'combination.finish' => ['nullable', 'string', 'max:80'],
+            'combination.size' => ['nullable', 'string', 'max:80'],
+            'colorHex' => ['nullable', 'string', 'regex:/^#?[0-9a-fA-F]{6}$/'],
+            'finish' => ['nullable', 'string', 'max:80'],
+            'size' => ['nullable', 'string', 'max:80'],
+            'dimensions' => ['nullable', 'array'],
+            'priceDelta' => ['nullable', 'numeric'],
+            'isActive' => ['sometimes', 'boolean'],
+            'order' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+        ];
+    }
+}

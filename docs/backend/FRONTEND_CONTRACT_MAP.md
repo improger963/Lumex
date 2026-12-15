@@ -102,8 +102,14 @@ BroadcastChannel/socket transports.
 1. Auth + users + RBAC (frontend `VITE_AUTH_MODE=backend` already wired).
    **Done — see [IDENTITY_AND_SECURITY.md](./IDENTITY_AND_SECURITY.md).**
 2. Categories (transport selector already wired, server-published events).
+   **Done — V3 category tree, admin CRUD, reorder, per-category attributes.**
 3. Admin users directory. **Done (V2 §10 — `Admin\UserController`).**
 4. Products / brands / pricing / inventory (largest facade surface).
+   **Products, brands, attributes, variants, media, relations, search, filters,
+   import/export and the public/admin catalog APIs are Done (V3 — see
+   [CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md)). Inventory is V4;
+   authoritative pricing/promotions are V5 — V3 stores base price + cost only
+   and never fabricates stock or campaign prices.**
 5. Orders / checkout / payments / delivery / returns.
 6. Purchases / suppliers / finance.
 7. CMS / media / notifications / support / marketing / analytics.

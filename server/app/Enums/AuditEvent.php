@@ -41,4 +41,18 @@ enum AuditEvent: string
     case AccountSuspended = 'account.suspended';
     case AccountReactivated = 'account.reactivated';
     case AccountArchived = 'account.archived';
+
+    // Catalog (Backend V3)
+    case ProductCreated = 'catalog.product.created';
+    case ProductUpdated = 'catalog.product.updated';
+    case ProductPublished = 'catalog.product.published';
+    case ProductArchived = 'catalog.product.archived';
+    case CategoryCreated = 'catalog.category.created';
+    case CategoryUpdated = 'catalog.category.updated';
+    case CategoryDeleted = 'catalog.category.deleted';
+    case BrandCreated = 'catalog.brand.created';
+    case BrandUpdated = 'catalog.brand.updated';
+    case AttributeUpdated = 'catalog.attribute.updated';
+    case ProductImported = 'catalog.product.imported';
+    case ProductExported = 'catalog.product.exported';
 }

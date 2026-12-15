@@ -145,3 +145,22 @@ endpoint that emits them. Codes are never reused for different meanings.
 - No business endpoints, no auth endpoints, no admin endpoints yet.
 - No token-in-localStorage flow anywhere (cookie session only).
 - Error responses never contain stack traces, SQL, host names or secrets.
+
+## 10. Catalog endpoints (V3 — now live)
+
+The §9 "no business/admin endpoints yet" note is superseded for the catalog
+domain. V3 ships:
+
+- **Public** `/api/v1/catalog/*` (products, product, categories, category,
+  brands, brand, search, filters, related) — no auth, published-only, projected
+  through non-admin Resources so supplier/cost columns are structurally absent
+  and stock is never fabricated.
+- **Admin** `/api/v1/admin/catalog/*` — full CRUD + lifecycle + bulk for
+  products/variants/media/relations/attributes/options and CRUD for
+  categories/brands, plus import (`202`, queued) and export (file download).
+  Gated by `auth:sanctum` + `active` + `can.permission:{products|categories|brands}`
+  and Policy checks; every mutation is audited in its Action.
+
+All follow the existing envelope (`PaginatedResource`), machine-code errors,
+allowlisted sorts/filters and integer-minor-unit money rules above. Full details:
+[CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md).

@@ -1,0 +1,290 @@
+<?php
+
+namespace App\Actions\Catalog;
+
+use App\Actions\Catalog\Concerns\RecordsCatalogMutation;
+use App\Enums\AuditEvent;
+use App\Enums\ProductStatus;
+use App\Exceptions\ApiException;
+use App\Models\AttributeDefinition;
+use App\Models\CategoryAttribute;
+use App\Models\Product;
+use App\Models\User;
+use App\Support\AttributeValueResolver;
+use App\Support\CatalogCache;
+use App\Support\Slug;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Create / update a product (V3 §07–§09).
+ *
+ * Owns the product write path: identifier uniqueness (§08), confidential cost
+ * gating (§07 — only products.costPrice holders may set it), typed attribute
+ * routing through AttributeValueResolver with category-specific validation (§09)
+ * and the publish-completeness gate that lets incomplete work stay a draft.
+ *
+ * Status changes here are limited to what an edit may carry; dedicated
+ * publish/archive flows live in SetProductStatus.
+ */
+final class UpsertProduct
+{
+    use RecordsCatalogMutation;
+
+    public function __construct(
+        private readonly Request $request,
+        private readonly CatalogCache $cache,
+        private readonly AttributeValueResolver $resolver,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public function handle(User $actor, ?Product $product, array $input): Product
+    {
+        $isCreate = $product === null;
+        $maySeeCost = $actor->canPermission('products.costPrice');
+
+        $result = DB::transaction(function () use ($actor, $product, $input, $isCreate, $maySeeCost): Product {
+            $sku = trim((string) ($input['sku'] ?? $product?->sku ?? ''));
+            if ($sku === '') {
+                throw new ApiException(422, 'VALIDATION_ERROR', __('catalog.errors.SKU_TAKEN'));
+            }
+            if (Product::query()->where('sku', $sku)->when($product, fn ($q) => $q->where('id', '!=', $product->id))->exists()) {
+                throw new ApiException(409, 'SKU_TAKEN', __('catalog.errors.SKU_TAKEN'));
+            }
+
+            if (! $isCreate) {
+                $this->guardVersion((int) $product->version, $input['expectedVersion'] ?? null);
+            }
+
+            $slug = $this->uniqueSlug(
+                Slug::make($input['slug'] ?? null, [$sku, $input['name']['hy'] ?? null, $input['manufacturerModel'] ?? null], 'p'),
+                $product?->id,
+            );
+
+            $categoryId = isset($input['categoryId']) ? (int) $input['categoryId'] : $product?->category_id;
+            $status = isset($input['status']) ? ProductStatus::from($input['status']) : ($product?->status ?? ProductStatus::Draft);
+
+            $attrs = [
+                'sku' => $sku,
+                'slug' => $slug,
+                'category_id' => $categoryId,
+                'brand_id' => array_key_exists('brandId', $input) ? ($input['brandId'] !== null ? (int) $input['brandId'] : null) : $product?->brand_id,
+                'manufacturer_model' => $input['manufacturerModel'] ?? $product?->manufacturer_model,
+                'unit' => $input['unit'] ?? $product?->unit ?? 'pcs',
+                'base_price_minor' => $this->resolvePrice($input, $product),
+                'is_featured' => (bool) ($input['isFeatured'] ?? $product?->is_featured ?? false),
+                'sort_order' => (int) ($input['order'] ?? $product?->sort_order ?? 0),
+                'status' => $status,
+                'updated_by' => $actor->id,
+            ];
+            foreach (['barcode', 'gtin'] as $opt) {
+                if (array_key_exists($opt, $input)) {
+                    $attrs[$opt] = $input[$opt];
+                }
+            }
+            foreach (['package', 'dimensions'] as $json) {
+                if (array_key_exists($json, $input)) {
+                    $attrs[$json] = $input[$json];
+                }
+            }
+            // Confidential: only a products.costPrice holder may set it (§07).
+            if ($maySeeCost && array_key_exists('costPrice', $input)) {
+                $attrs['cost_price_minor'] = $this->toMinor($input['costPrice']);
+            }
+
+            if ($isCreate) {
+                $attrs['created_by'] = $actor->id;
+                $product = Product::query()->create($attrs);
+            } else {
+                $product->forceFill($attrs)->save();
+                $this->bumpVersion($product);
+            }
+
+            // Typed attribute values (§09): routed by the category's definitions.
+            $definitions = $this->categoryDefinitions($categoryId);
+            $requiredCodes = $this->requiredCodes($categoryId);
+            if (array_key_exists('attributes', $input) && is_array($input['attributes'])) {
+                $this->resolver->replaceForProduct((int) $product->id, $input['attributes'], $definitions);
+                $product->unsetRelation('attributeValues');
+            }
+
+            $product->setTranslations($this->translationMap($input));
+
+            if ($status === ProductStatus::Published) {
+                $this->assertPublishable($product, $requiredCodes, $input['attributes'] ?? []);
+                if ($product->published_at === null) {
+                    $product->forceFill(['published_at' => Carbon::now()])->save();
+                }
+            }
+
+            $this->emit(
+                $this->request,
+                $isCreate ? AuditEvent::ProductCreated : AuditEvent::ProductUpdated,
+                $isCreate ? 'product.created' : 'product.changed',
+                'product',
+                (string) $product->id,
+                [(string) $product->id],
+                $actor,
+                hint: $this->hint($product),
+                changedFields: array_keys($attrs),
+                auditMeta: ['sku' => $product->sku, 'status' => $status->value],
+                version: (int) $product->version,
+                adminOnly: ! $product->isPublished(),
+            );
+
+            return $product->refresh();
+        });
+
+        $this->invalidate($result);
+
+        return $result;
+    }
+
+    private function resolvePrice(array $input, ?Product $product): ?int
+    {
+        if (array_key_exists('price', $input)) {
+            return $this->toMinor($input['price']);
+        }
+
+        return $product?->base_price_minor;
+    }
+
+    /**
+     * @return array<string, AttributeDefinition> code => definition
+     */
+    private function categoryDefinitions(?int $categoryId): array
+    {
+        if ($categoryId === null) {
+            return [];
+        }
+
+        return AttributeDefinition::query()
+            ->whereHas('categories', fn ($q) => $q->where('categories.id', $categoryId))
+            ->with('translations')
+            ->get()
+            ->keyBy('code')
+            ->all();
+    }
+
+    /**
+     * @return list<string> the attribute codes marked required for the category
+     */
+    private function requiredCodes(?int $categoryId): array
+    {
+        if ($categoryId === null) {
+            return [];
+        }
+
+        $definitionIds = CategoryAttribute::query()
+            ->where('category_id', $categoryId)
+            ->where('is_required', true)
+            ->pluck('attribute_definition_id')
+            ->all();
+
+        if ($definitionIds === []) {
+            return [];
+        }
+
+        return AttributeDefinition::query()->whereIn('id', $definitionIds)->pluck('code')->all();
+    }
+
+    /**
+     * Publish-completeness gate (§07). A draft may be incomplete; publishing is
+     * refused unless name, price, category and every required category attribute
+     * are present. Nothing is fabricated to satisfy the check — the required
+     * value may come from the incoming edit or an already-persisted attribute row.
+     *
+     * @param  list<string>  $requiredCodes
+     * @param  array<string, mixed>  $attributeInput
+     */
+    private function assertPublishable(Product $product, array $requiredCodes, array $attributeInput): void
+    {
+        if ($product->translationValue('name') === null || $product->translationValue('name') === '') {
+            throw new ApiException(422, 'INCOMPLETE_PRODUCT', __('catalog.errors.INCOMPLETE_PRODUCT'));
+        }
+        if ($product->category_id === null || $product->base_price_minor === null) {
+            throw new ApiException(422, 'INCOMPLETE_PRODUCT', __('catalog.errors.INCOMPLETE_PRODUCT'));
+        }
+
+        foreach ($requiredCodes as $code) {
+            if (AttributeValueResolver::isFilled($attributeInput[$code] ?? null)) {
+                continue;
+            }
+            // Fall back to a value already persisted for the base product.
+            $filled = $product->attributeValues()
+                ->whereNull('variant_id')
+                ->whereHas('attribute', fn ($q) => $q->where('code', $code))
+                ->get()
+                ->contains(fn ($av) => AttributeValueResolver::isFilled(
+                    $av->value_text ?? $av->value_number ?? $av->value_bool ?? $av->value_option_id ?? $av->value_multi,
+                ));
+            if (! $filled) {
+                throw new ApiException(422, 'MISSING_REQUIRED_ATTRIBUTE', __('catalog.errors.MISSING_REQUIRED_ATTRIBUTE', ['code' => $code]));
+            }
+        }
+    }
+
+    /**
+     * Public-safe realtime hint. Deliberately excludes cost, margin and any
+     * supplier metadata (§07 / §25).
+     *
+     * @return array<string, mixed>
+     */
+    private function hint(Product $product): array
+    {
+        return [
+            'slug' => $product->slug,
+            'sku' => $product->sku,
+            'status' => $product->status->value,
+            'price' => $product->base_price_minor !== null ? (int) round($product->base_price_minor / 100) : null,
+            'categoryId' => $product->category_id !== null ? (string) $product->category_id : null,
+        ];
+    }
+
+    public function invalidate(Product $product): void
+    {
+        $this->cache->forgetFamily('product');
+        $this->cache->forgetFamily('search');
+        $this->cache->forgetFamily('filters');
+        $this->cache->forgetEntity('product', (string) $product->id);
+    }
+
+    private function uniqueSlug(string $base, ?int $ignoreId): string
+    {
+        $slug = $base;
+        $i = 1;
+        while (Product::query()->where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
+            $slug = $base.'-'.++$i;
+        }
+
+        return $slug;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, array<string, string|null>>
+     */
+    private function translationMap(array $input): array
+    {
+        $map = [];
+        foreach (['name', 'description', 'seo_title', 'seo_description', 'seo_keywords'] as $field) {
+            $source = match ($field) {
+                'seo_title' => $input['seo']['title'] ?? null,
+                'seo_description' => $input['seo']['description'] ?? null,
+                'seo_keywords' => $input['seo']['keywords'] ?? null,
+                default => $input[$field] ?? null,
+            };
+            if (! is_array($source)) {
+                continue;
+            }
+            foreach ($source as $locale => $value) {
+                $map[$locale][$field] = $value;
+            }
+        }
+
+        return $map;
+    }
+}

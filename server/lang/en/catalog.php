@@ -1,0 +1,58 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Catalog domain strings — English (framework fallback)
+|--------------------------------------------------------------------------
+|
+| Two groups: (1) human-readable messages for the stable machine error codes
+| the Actions throw (ApiExceptionRenderer keeps the `code` as the contract);
+| (2) attribute-value validation messages consumed by AttributeValueResolver.
+| Armenian (hy) is the primary locale and drives the storefront; this file is
+| the safe fallback. Keys MUST stay identical across hy/ru/en (§28).
+|
+*/
+
+return [
+
+    'errors' => [
+        'SLUG_TAKEN' => 'That slug is already in use.',
+        'SKU_TAKEN' => 'That SKU is already assigned to another product.',
+        'MAX_DEPTH' => 'Categories cannot be nested deeper than the allowed maximum.',
+        'INVALID_PARENT' => 'The selected parent category is not valid.',
+        'CIRCULAR' => 'A category cannot be its own descendant.',
+        'CATEGORY_IN_USE' => 'This category still has products. Reassign or archive them first.',
+        'VERSION_CONFLICT' => 'This record was changed by someone else. Reload and try again.',
+        'NOT_FOUND' => 'The requested catalog record was not found.',
+        'DUPLICATE_VARIANT' => 'That variant combination already exists for this product.',
+        'SELF_REFERENCE' => 'A product cannot be related to itself.',
+        'DUPLICATE_RELATION' => 'That product relationship already exists.',
+        'INVALID_TRANSITION' => 'That status change is not allowed from the current state.',
+        'INCOMPLETE_PRODUCT' => 'The product is missing required data and cannot be published.',
+        'MISSING_REQUIRED_ATTRIBUTE' => 'A required technical attribute for this category was not provided.',
+        'UNKNOWN_ATTRIBUTE' => 'That attribute is not defined for the selected category.',
+        'INVALID_ATTRIBUTE_VALUE' => 'The value for :code is not valid for its attribute type.',
+        'UNKNOWN_ATTRIBUTE_OPTION' => 'The value for :code is not one of the accepted options.',
+        'UNSAFE_URL' => 'That remote URL is not permitted for import.',
+        'UNSUPPORTED_FORMAT' => 'Only CSV and JSON imports are supported.',
+        'EMPTY_IMPORT' => 'The import file contained no usable rows.',
+        'ATTRIBUTE_IN_USE' => 'This attribute (or its options) is still used by products and cannot be deleted. Detach it from the category first.',
+    ],
+
+    'attribute' => [
+        'integer' => 'The attribute :code must be a whole number.',
+        'decimal' => 'The attribute :code must be a number.',
+        'option' => 'The attribute :code does not accept the value ":value".',
+    ],
+
+    'import' => [
+        'queued' => 'The import has been accepted and is processing in batches.',
+        'preview' => 'Preview only — no records were written.',
+        'row_error' => 'Row :row: :message',
+    ],
+
+    'export' => [
+        'filename' => 'lumex-catalog',
+    ],
+
+];

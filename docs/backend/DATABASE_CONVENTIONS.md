@@ -117,3 +117,16 @@ every migration and model added from Backend V1 onward.
 - Demo/seed records are never imported as real commercial data.
 - Future imports run as idempotent artisan commands: dry-run mode, chunked
   transactions, per-row receipts, string ids preserved exactly.
+
+## 12. Catalog schema (V3 — added)
+
+Backend V3 introduces 17 catalog tables that follow every convention above:
+localized content lives in concrete `*_translations` tables with
+`unique(entity_id, locale)` (never JSON name blobs), money is integer minor
+units (`base_price_minor`, `cost_price_minor`, `price_delta_minor`), each mutable
+row carries a `version` column for optimistic concurrency, and `AttributeType`
+values are stored in **typed** columns (`value_text/number/bool/option_id/multi`)
+rather than a serialized blob. The `category_attribute` binding uses an inherent
+composite primary key (modeled as a non-incrementing `CategoryAttribute`). The
+full table map and invariants are in
+[CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md).

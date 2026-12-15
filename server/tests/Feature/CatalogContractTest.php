@@ -1,0 +1,188 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\AccountStatus;
+use App\Models\Role;
+use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * End-to-end coverage for Backend V3 catalog (spec §05–§24).
+ *
+ * SQLite in-memory + array cache + null broadcast + sync queue, matching the V2
+ * harness. Exercises the real HTTP stack (routes → middleware → Form Requests →
+ * Actions → Resources) so the enforced guarantees — publication vs. cost
+ * confidentiality, unique SKUs, bounded category depth, optimistic concurrency,
+ * publish-completeness and the public read contract — are asserted exactly as the
+ * SPA and admin UI will observe them.
+ */
+final class CatalogContractTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesAndPermissionsSeeder::class);
+    }
+
+    public function test_admin_created_draft_is_hidden_from_public_until_published(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Ceramics');
+
+        $created = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/products', [
+            'sku' => 'LX-DRAFT-1',
+            'name' => ['hy' => 'Ceramic Mixer'],
+            'price' => 1500,
+            'categoryId' => $category['id'],
+        ]);
+        $created->assertCreated()->assertJsonPath('sku', 'LX-DRAFT-1');
+
+        $id = $created->json('id');
+
+        // Draft must not surface in the published public list (§07).
+        $this->getJson('/api/v1/catalog/products')->assertOk()
+            ->assertJsonCount(0, 'items');
+
+        // Publishing completes the lifecycle and makes it visible (§07 / §14).
+        $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])
+            ->assertOk()->assertJsonPath('status', 'published');
+
+        $this->getJson('/api/v1/catalog/products')->assertOk()
+            ->assertJsonPath('items.0.sku', 'LX-DRAFT-1');
+    }
+
+    public function test_public_product_detail_never_exposes_cost_price(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Mixers');
+        $id = $this->publishProduct($admin, $category, 'LX-COST-1', 2000, 800);
+
+        $detail = $this->getJson('/api/v1/catalog/products/LX-COST-1')->assertOk();
+
+        // §07 / §24 — cost and margin are structurally absent from public reads.
+        $detail->assertJsonMissingPath('costPrice');
+        $detail->assertJsonMissingPath('margin');
+        $this->assertArrayNotHasKey('costPrice', $detail->json());
+    }
+
+    public function test_duplicate_sku_is_refused(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Dup');
+        $this->publishProduct($admin, $category, 'LX-DUP-1', 100);
+
+        $this->actingAs($admin)->postJson('/api/v1/admin/catalog/products', [
+            'sku' => 'LX-DUP-1',
+            'name' => ['hy' => 'Second Name'],
+            'price' => 100,
+            'categoryId' => $category['id'],
+        ])->assertStatus(409)->assertJsonPath('code', 'SKU_TAKEN');
+    }
+
+    public function test_incomplete_product_cannot_be_published(): void
+    {
+        $admin = $this->makeAdmin();
+        // No category → assertPublishable() must refuse the transition (§07).
+        $created = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/products', [
+            'sku' => 'LX-INCOMPLETE-1',
+            'name' => ['hy' => 'No Category'],
+            'price' => 500,
+        ])->assertCreated();
+
+        $this->actingAs($admin)
+            ->postJson("/api/v1/admin/catalog/products/{$created->json('id')}/status", ['to' => 'published'])
+            ->assertStatus(422)->assertJsonPath('code', 'INCOMPLETE_PRODUCT');
+    }
+
+    public function test_category_depth_is_bounded(): void
+    {
+        $admin = $this->makeAdmin();
+        $parentId = null;
+        // Root is depth 0; max_depth is 4, so depth 5 (the 6th node) must be refused.
+        foreach (range(0, 5) as $level) {
+            $response = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/categories', [
+                'name' => ['hy' => "Level {$level}"],
+                'parentId' => $parentId,
+            ]);
+            if ($level === 5) {
+                $response->assertStatus(422)->assertJsonPath('code', 'MAX_DEPTH');
+
+                return;
+            }
+            $parentId = (int) $response->assertCreated()->json('id');
+        }
+
+        $this->fail('Expected MAX_DEPTH to be enforced at the deepest level.');
+    }
+
+    public function test_stale_version_update_is_refused(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Versioned');
+        $id = $this->publishProduct($admin, $category, 'LX-VER-1', 1000);
+
+        $this->actingAs($admin)->patchJson("/api/v1/admin/catalog/products/{$id}", [
+            'name' => ['hy' => 'Renamed Product'],
+            'expectedVersion' => 999,
+        ])->assertStatus(409)->assertJsonPath('code', 'VERSION_CONFLICT');
+    }
+
+    public function test_public_filters_endpoint_returns_facet_contract(): void
+    {
+        $this->getJson('/api/v1/catalog/filters')->assertOk()
+            ->assertJsonStructure(['brands', 'attributes', 'priceRange', 'totalProducts']);
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    /** @return array{id: int, slug: string} */
+    private function createCategory(User $admin, string $name): array
+    {
+        $response = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/categories', [
+            'name' => ['hy' => $name, 'ru' => $name],
+            'isPublished' => true,
+        ])->assertCreated();
+
+        return ['id' => (int) $response->json('id'), 'slug' => (string) $response->json('slug')];
+    }
+
+    /** @return int the published product id */
+    private function publishProduct(User $admin, array $category, string $sku, int $price, ?int $cost = null): int
+    {
+        $payload = [
+            'sku' => $sku,
+            'name' => ['hy' => "Product {$sku}", 'ru' => "Product {$sku}"],
+            'price' => $price,
+            'categoryId' => $category['id'],
+        ];
+        if ($cost !== null) {
+            $payload['costPrice'] = $cost;
+        }
+
+        $id = (int) $this->actingAs($admin)->postJson('/api/v1/admin/catalog/products', $payload)
+            ->assertCreated()->json('id');
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])->assertOk();
+
+        return $id;
+    }
+
+    private function makeAdmin(): User
+    {
+        $admin = User::query()->create([
+            'name' => 'Catalog Admin',
+            'email' => 'catalog-admin@example.com',
+            'password' => 'Passw0rd!xyz',
+            'status' => AccountStatus::Active,
+            'email_verified_at' => now(),
+        ])->refresh();
+        $admin->roles()->attach(Role::query()->where('name', 'admin')->firstOrFail()->id);
+
+        return $admin->refresh();
+    }
+}

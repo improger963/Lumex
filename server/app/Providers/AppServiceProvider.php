@@ -2,14 +2,22 @@
 
 namespace App\Providers;
 
+use App\Events\CatalogEvent;
 use App\Events\IdentityEvent;
 use App\Listeners\RecordAuditEvent;
+use App\Listeners\RecordCatalogAudit;
 use App\Models\AuditLog;
+use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Permission;
+use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
 use App\Policies\AuditLogPolicy;
+use App\Policies\BrandPolicy;
+use App\Policies\CategoryPolicy;
 use App\Policies\PermissionPolicy;
+use App\Policies\ProductPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -108,6 +116,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Role::class, RolePolicy::class);
         Gate::policy(Permission::class, PermissionPolicy::class);
         Gate::policy(AuditLog::class, AuditLogPolicy::class);
+        Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(Category::class, CategoryPolicy::class);
+        Gate::policy(Brand::class, BrandPolicy::class);
 
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.
@@ -119,5 +130,6 @@ class AppServiceProvider extends ServiceProvider
     private function registerEventListeners(): void
     {
         Event::listen(IdentityEvent::class, [RecordAuditEvent::class, 'handle']);
+        Event::listen(CatalogEvent::class, [RecordCatalogAudit::class, 'handle']);
     }
 }

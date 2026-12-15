@@ -355,3 +355,15 @@ Mailpit `localhost:8025`.
   currency and precision guards) were verified directly against
   `App\Domain\Money`; a permanent test suite for it lands with the pricing
   slice rather than as new V1 test infrastructure.
+
+## 19. Catalog (V3 — implemented)
+
+Backend V3 adds the authoritative **catalog & product management** domain on top
+of this foundation: hierarchical categories, brands, products with AR/RU
+translations, dynamic typed attributes, variants, media, relationships, the
+public storefront read API, the full admin CRUD API, CSV/JSON import & export,
+Redis read caching and Reverb catalog events — all reusing the V2 RBAC, audit,
+request-context and localization plumbing and the conventions in this document.
+It owns **no inventory** (V4) and **no campaign pricing** (V5). The complete
+design, table map, layering and confidentiality model are specified in
+[CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md).

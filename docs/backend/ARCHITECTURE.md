@@ -279,14 +279,16 @@ Business schedules (promotion activation/expiry, reservation expiry, offer
 rotation, notification processing) are registered in V2 when the operations
 exist. No fake scheduled functionality.
 
-## 15. Localization architecture
+## 15. Localization architecture (implemented)
 
 - App locale `hy`, fallback `ru` (`config/app.php`); `SetLocale` middleware
-  resolves per request: `?locale=` → authenticated user preference (V2 hook)
-  → `Accept-Language` → default, restricted to `config('lumex.locales')`.
-- API error bodies keep stable machine-readable codes; human-readable
-  translation belongs to the frontend presentation layer, so backend system
-  messages and UI copy stay decoupled.
+  (prepended globally alongside `AssignRequestId`) resolves per request:
+  `?locale=` → authenticated user preference (V2 hook) → `Accept-Language`
+  → `config('lumex.default_locale')`; only `config('lumex.locales')` pass.
+- API error bodies keep stable machine-readable `code` fields (contract);
+  the `message` field is rendered from `lang/{hy,ru,en}/api.php` catalogs
+  via `ApiExceptionRenderer::message()`. The frontend owns its own
+  presentation copy — backend system strings are never reused as UI text.
 - Future localized content (products, categories, CMS, notifications,
   validation, business errors) uses per-locale columns/tables — admin-
   authored content is preserved as authored, never auto-translated.

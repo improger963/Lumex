@@ -56,4 +56,24 @@ class ApiErrorContractTest extends TestCase
         $response->assertStatus(413)
             ->assertJson(['code' => 'PAYLOAD_TOO_LARGE']);
     }
+
+    public function test_error_messages_follow_request_locale_but_codes_stay_stable(): void
+    {
+        $hy = $this->getJson('/api/v1/definitely-missing?locale=hy');
+        $ru = $this->getJson('/api/v1/definitely-missing?locale=ru');
+
+        // The machine-readable code is identical across locales.
+        $hy->assertJson(['code' => 'NOT_FOUND']);
+        $ru->assertJson(['code' => 'NOT_FOUND']);
+
+        // The human-readable message is a localized backend system message.
+        $this->assertSame(__('api.errors.NOT_FOUND', [], 'hy'), $hy->json('message'));
+        $this->assertSame(__('api.errors.NOT_FOUND', [], 'ru'), $ru->json('message'));
+        $this->assertNotEquals($hy->json('message'), $ru->json('message'));
+
+        // Unsupported locales fall back to the configured default (hy).
+        $de = $this->getJson('/api/v1/definitely-missing?locale=de');
+        $de->assertJson(['code' => 'NOT_FOUND']);
+        $this->assertSame($hy->json('message'), $de->json('message'));
+    }
 }

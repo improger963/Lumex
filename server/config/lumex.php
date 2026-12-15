@@ -26,6 +26,10 @@ return [
     // Primary locale is hy; ru is the secondary locale.
     'locales' => ['hy', 'ru'],
 
+    // Fallback for requests whose locale is unsupported. Read from a stable
+    // source on purpose: Translator::setLocale() also mutates app.locale.
+    'default_locale' => env('APP_LOCALE', 'hy'),
+
     // Pagination contract for list endpoints (docs/backend/API_CONVENTIONS.md §8).
     'pagination' => [
         'per_page' => (int) env('LUMEX_PER_PAGE', 25),

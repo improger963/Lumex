@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -56,35 +57,60 @@ class ApiExceptionRenderer
         }
 
         if ($e instanceof ValidationException) {
-            return [422, 'VALIDATION_ERROR', 'The given data was invalid.', ['errors' => $e->errors()]];
+            return [422, 'VALIDATION_ERROR', self::message('VALIDATION_ERROR', 'The given data was invalid.', $e->getMessage()), ['errors' => $e->errors()]];
         }
 
         if ($e instanceof AuthenticationException) {
-            return [401, 'UNAUTHENTICATED', 'Authentication required.', []];
+            return [401, 'UNAUTHENTICATED', self::message('UNAUTHENTICATED', 'Authentication required.'), []];
         }
 
         if ($e instanceof AuthorizationException) {
-            return [403, 'FORBIDDEN', 'This action is unauthorized.', []];
+            return [403, 'FORBIDDEN', self::message('FORBIDDEN', 'This action is unauthorized.'), []];
         }
 
         if ($e instanceof ModelNotFoundException || $e instanceof NotFoundHttpException) {
-            return [404, 'NOT_FOUND', 'The requested resource was not found.', []];
+            return [404, 'NOT_FOUND', self::message('NOT_FOUND', 'The requested resource was not found.'), []];
         }
 
         if ($e instanceof TokenMismatchException) {
-            return [419, 'CSRF_TOKEN_MISMATCH', 'CSRF token missing or invalid.', []];
+            return [419, 'CSRF_TOKEN_MISMATCH', self::message('CSRF_TOKEN_MISMATCH', 'CSRF token missing or invalid.'), []];
         }
 
         if ($e instanceof HttpExceptionInterface) {
             $status = $e->getStatusCode();
+            $code = self::codeForStatus($status);
 
-            return [$status, self::codeForStatus($status), $e->getMessage() !== '' ? $e->getMessage() : 'Request failed.', []];
+            // Exception-provided messages win (e.g. explicit abort() reasons);
+            // otherwise the catalog entry for the current request locale.
+            $message = $e->getMessage() !== ''
+                ? $e->getMessage()
+                : self::message($code, 'Request failed.');
+
+            return [$status, $code, $message, []];
         }
 
         // Unknown failures: log the full exception, answer generically.
         report($e);
 
-        return [500, 'INTERNAL_ERROR', 'An unexpected error occurred.', []];
+        return [500, 'INTERNAL_ERROR', self::message('INTERNAL_ERROR', 'An unexpected error occurred.'), []];
+    }
+
+    /**
+     * Localized backend system message for a stable error code.
+     *
+     * The machine-readable `code` is the contract and never changes; the
+     * human-readable message follows the request locale (hy/ru/en, see the
+     * lang API catalogs). Frontend presentation copy stays independent.
+     */
+    private static function message(string $code, string $fallback, string $provided = ''): string
+    {
+        if ($provided !== '') {
+            return $provided;
+        }
+
+        $translated = Lang::has("api.errors.{$code}") ? __("api.errors.{$code}") : $fallback;
+
+        return $translated;
     }
 
     private static function codeForStatus(int $status): string

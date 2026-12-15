@@ -33,13 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // which never reach route middleware.
         $middleware->prepend([
             AssignRequestId::class,
+            SetLocale::class,
             SecurityHeaders::class,
             LimitRequestSize::class,
         ]);
 
         $middleware->api(prepend: [
             IssueCsrfCookie::class,
-            SetLocale::class,
         ]);
 
         $middleware->api(append: [

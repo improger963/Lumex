@@ -38,7 +38,7 @@ class SetLocale
         app()->setLocale(
             in_array($candidate, $supported, true)
                 ? $candidate
-                : (string) config('app.locale', $supported[0]),
+                : (string) config('lumex.default_locale', $supported[0]),
         );
 
         return $next($request);

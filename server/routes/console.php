@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ExpireCartsAndCheckouts;
 use App\Jobs\ExpireCouponReservations;
 use App\Jobs\ExpireInventoryReservations;
 use Illuminate\Support\Facades\Schedule;
@@ -27,3 +28,8 @@ Schedule::job(new ExpireInventoryReservations)->everyFiveMinutes()->withoutOverl
 // Materialise the expired status on lapsed coupon holds (V5 §19). Purely
 // bookkeeping — validation already ignores holds past their expires_at.
 Schedule::job(new ExpireCouponReservations)->everyFiveMinutes()->withoutOverlapping();
+
+// Materialise the expired status on lapsed carts and checkout sessions (V6
+// §04/§11). Bookkeeping only — the engines already refuse stale rows lazily,
+// and nothing expiring here fences stock, so the sweep is safe to overlap.
+Schedule::job(new ExpireCartsAndCheckouts)->everyFifteenMinutes()->withoutOverlapping();

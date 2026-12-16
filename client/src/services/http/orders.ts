@@ -1,0 +1,457 @@
+import { buildApiUrl, request } from './client';
+import type {
+  Address,
+  LocalizedString,
+  Order,
+  OrderItem,
+  OrderStatus,
+  OrderStatusHistoryEntry,
+  PaymentMethod,
+  PaymentStatus,
+  ShippingMethod,
+} from '../types';
+
+/**
+ * Raw HTTP adapters for the Backend V6 cart / checkout / order domain over
+ * `/api/v1` (spec §29–§32).
+ *
+ * Transport only: every function mirrors the frozen resource contract emitted by
+ * the Laravel API Resources (camelCase keys, string ids, ISO-8601 timestamps,
+ * money already converted to AMD MAJOR numbers server-side, decimals as numbers).
+ * Nothing here recomputes a price, discount, tax or total — the server is the
+ * single commercial authority (§03). The {@link normalizeOrder} /
+ * {@link normalizeAddress} helpers translate the backend projection into the
+ * storefront's existing `Order` / `Address` shapes so the account screens are
+ * unchanged; `ordersTransport.ts` decides whether these run against the backend
+ * or the IndexedDB demo, so demo data is never blended with real orders (§43).
+ */
+
+export type Query = Record<string, string | number | boolean | undefined | null>;
+export type SellableType = 'product' | 'variant';
+
+export interface Paginated<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+// -----------------------------------------------------------------------------
+// Backend resource shapes (V6)
+// -----------------------------------------------------------------------------
+
+export interface BackendOrderItem {
+  id: string;
+  sellableType: SellableType | null;
+  sellableId: string;
+  productId: string | null;
+  variantId: string | null;
+  sku: string | null;
+  name: string | null;
+  image: string | null;
+  unit: string;
+  quantity: number;
+  fulfilledQty: number;
+  unitPrice: number;
+  unitBase: number;
+  lineDiscount: number;
+  cartAllocation: number;
+  lineTotal: number;
+  currency: string;
+}
+
+export interface BackendOrderAddress {
+  id: string;
+  kind: string;
+  recipientName: string;
+  phone: string;
+  email: string | null;
+  country: string | null;
+  region: string;
+  city: string;
+  street: string | null;
+  building: string | null;
+  apartment: string | null;
+  postalCode: string | null;
+  addressLine: string | null;
+  deliveryInstructions: string | null;
+  deliveryMethod: string | null;
+  promisedMode: string | null;
+  promisedMinDate: string | null;
+  promisedMaxDate: string | null;
+}
+
+export interface BackendTimeline {
+  id: string;
+  kind: string;
+  dimension: string | null;
+  from: string | null;
+  to: string | null;
+  reasonCode: string | null;
+  note: string | null;
+  actorRole: string | null;
+  createdAt: string | null;
+}
+
+export interface BackendOrder {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  deliveryStatus: string;
+  source: string;
+  currency: string;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  deliveryFee: number;
+  total: number;
+  couponCode: string | null;
+  customerNote: string | null;
+  placedAt: string | null;
+  version: number;
+  createdAt: string | null;
+  itemCount?: number | null;
+  // Detail channel:
+  deliveryMethod?: string | null;
+  paymentMethod?: string | null;
+  cancelledAt?: string | null;
+  updatedAt?: string | null;
+  items?: BackendOrderItem[];
+  addresses?: BackendOrderAddress[];
+  shippingAddress?: BackendOrderAddress | null;
+  timeline?: BackendTimeline[];
+  userId?: string | null;
+}
+
+export interface BackendAddress {
+  id: string;
+  label: string | null;
+  recipientName: string;
+  phone: string;
+  country: string | null;
+  region: string;
+  city: string;
+  street: string | null;
+  building: string | null;
+  apartment: string | null;
+  postalCode: string | null;
+  addressLine: string | null;
+  deliveryInstructions: string | null;
+  isDefault: boolean;
+  version: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface BackendCartItem {
+  id: string | null;
+  sellableType: string;
+  sellableId: string;
+  productId: string | null;
+  variantId: string | null;
+  name: string | null;
+  sku: string | null;
+  image: string | null;
+  quantity: number;
+  unitPrice: number | null;
+  lineTotal: number | null;
+  lineDiscount: number | null;
+}
+
+export interface BackendCart {
+  id: string;
+  status: string;
+  currency: string;
+  couponCode: string | null;
+  items: BackendCartItem[];
+  itemCount: number;
+  quantity: number;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  total: number;
+  issues: unknown[];
+  version: number;
+  updatedAt: string | null;
+}
+
+// -----------------------------------------------------------------------------
+// Status vocabulary bridges (backend enums → the frozen storefront unions)
+// -----------------------------------------------------------------------------
+
+/**
+ * The V6 server owns nine order states (§21); the storefront `OrderStatus`
+ * union is narrower. Fold the operational states onto the labels the account
+ * UI already renders, so no customer-facing copy changes (§42).
+ */
+const ORDER_STATUS: Record<string, OrderStatus> = {
+  pending: 'new',
+  confirmed: 'confirmed',
+  processing: 'packed',
+  preparing: 'packed',
+  ready_for_pickup: 'packed',
+  shipped: 'shipped',
+  delivered: 'delivered',
+  completed: 'delivered',
+  cancelled: 'cancelled',
+};
+
+const PAYMENT_STATUS: Record<string, PaymentStatus> = {
+  unpaid: 'unpaid',
+  paid: 'paid',
+  partially_refunded: 'refunded',
+  refunded: 'refunded',
+};
+
+function orderStatus(value: string | undefined): OrderStatus {
+  return ORDER_STATUS[value ?? ''] ?? 'new';
+}
+
+function paymentStatus(value: string | undefined): PaymentStatus {
+  return PAYMENT_STATUS[value ?? ''] ?? 'unpaid';
+}
+
+function localized(value: string | null | undefined): LocalizedString {
+  const s = value ?? '';
+  return { hy: s, ru: s };
+}
+
+// -----------------------------------------------------------------------------
+// Normalizers → storefront shapes
+// -----------------------------------------------------------------------------
+
+export function normalizeOrder(raw: BackendOrder): Order {
+  const addr = raw.shippingAddress ?? raw.addresses?.[0] ?? null;
+  const items: OrderItem[] = (raw.items ?? []).map((i) => ({
+    productId: i.productId ?? i.sellableId,
+    variantId: i.variantId ?? undefined,
+    name: localized(i.name ?? i.sku),
+    price: i.unitPrice,
+    qty: i.quantity,
+  }));
+
+  const history: OrderStatusHistoryEntry[] = (raw.timeline ?? [])
+    .filter((h) => h.kind === 'status')
+    .map((h) => ({
+      status: orderStatus(h.to ?? undefined),
+      changedAt: h.createdAt ?? raw.placedAt ?? raw.createdAt ?? new Date().toISOString(),
+      changedByRole: (h.actorRole as OrderStatusHistoryEntry['changedByRole']) ?? 'system',
+      note: h.note ?? undefined,
+      kind: 'status',
+    }));
+
+  return {
+    id: raw.orderNumber || raw.id,
+    userId: raw.userId ?? undefined,
+    items,
+    customer: {
+      name: addr?.recipientName ?? '',
+      phone: addr?.phone ?? '',
+      email: addr?.email ?? undefined,
+    },
+    shipping: {
+      region: addr?.region ?? '',
+      city: addr?.city ?? '',
+      street: addr?.street ?? undefined,
+      building: addr?.building ?? undefined,
+      apartment: addr?.apartment ?? undefined,
+      address: addr?.addressLine ?? [addr?.city, addr?.street, addr?.building].filter(Boolean).join(', '),
+      notes: addr?.deliveryInstructions ?? undefined,
+      method: (raw.deliveryMethod as ShippingMethod) ?? 'courier',
+      cost: raw.deliveryFee ?? 0,
+    },
+    payment: (raw.paymentMethod as PaymentMethod) ?? 'cash_on_delivery',
+    paymentStatus: paymentStatus(raw.paymentStatus),
+    subtotal: raw.subtotal,
+    discount: raw.discount,
+    total: raw.total,
+    vatAmount: raw.tax,
+    couponCode: raw.couponCode ?? undefined,
+    status: orderStatus(raw.status),
+    statusHistory: history,
+    promisedMode: (addr?.promisedMode as Order['promisedMode']) ?? undefined,
+    promisedMinDate: addr?.promisedMinDate ?? undefined,
+    promisedMaxDate: addr?.promisedMaxDate ?? undefined,
+    note: raw.customerNote ?? undefined,
+    createdAt: raw.placedAt ?? raw.createdAt ?? new Date().toISOString(),
+    version: raw.version,
+  };
+}
+
+export function normalizeAddress(raw: BackendAddress, userId = ''): Address {
+  return {
+    id: raw.id,
+    userId,
+    label: raw.label ?? 'home',
+    recipientName: raw.recipientName,
+    phone: raw.phone,
+    region: raw.region,
+    city: raw.city,
+    street: raw.street ?? undefined,
+    building: raw.building ?? undefined,
+    apartment: raw.apartment ?? undefined,
+    address: raw.addressLine ?? [raw.city, raw.street, raw.building].filter(Boolean).join(', '),
+    isDefault: raw.isDefault,
+    createdAt: raw.createdAt ?? new Date().toISOString(),
+  };
+}
+
+/** Strip the backend snake→camel for the storefront AddressPayload request body. */
+export interface AddressInput {
+  label?: string;
+  recipientName: string;
+  phone: string;
+  country?: string;
+  region: string;
+  city: string;
+  street?: string;
+  building?: string;
+  apartment?: string;
+  postalCode?: string;
+  addressLine?: string;
+  deliveryInstructions?: string;
+  isDefault?: boolean;
+  version?: number;
+}
+
+// -----------------------------------------------------------------------------
+// Account order surface (§29 / §30)
+// -----------------------------------------------------------------------------
+
+export async function getMyOrders(query: Query = {}): Promise<Paginated<BackendOrder>> {
+  return request<Paginated<BackendOrder>>('/account/orders', { query });
+}
+
+export async function getMyOrder(id: string | number): Promise<{ order: BackendOrder }> {
+  return request<{ order: BackendOrder }>(`/account/orders/${id}`);
+}
+
+export async function cancelMyOrder(id: string | number, body: Record<string, unknown>): Promise<{ order: BackendOrder }> {
+  return request<{ order: BackendOrder }>(`/account/orders/${id}/cancel`, { method: 'POST', body });
+}
+
+export async function trackOrder(orderNumber: string, token: string): Promise<{ order: BackendOrder }> {
+  return request<{ order: BackendOrder }>(`/orders/track/${encodeURIComponent(orderNumber)}`, { query: { token } });
+}
+
+// -----------------------------------------------------------------------------
+// Saved addresses (§10 / §33)
+// -----------------------------------------------------------------------------
+
+export async function listAddresses(): Promise<{ items: BackendAddress[] }> {
+  return request<{ items: BackendAddress[] }>('/account/addresses');
+}
+
+export async function createAddress(input: AddressInput): Promise<{ address: BackendAddress }> {
+  return request<{ address: BackendAddress }>('/account/addresses', { method: 'POST', body: input });
+}
+
+export async function updateAddress(id: string, input: AddressInput): Promise<{ address: BackendAddress }> {
+  return request<{ address: BackendAddress }>(`/account/addresses/${id}`, { method: 'PATCH', body: input });
+}
+
+export async function deleteAddress(id: string): Promise<void> {
+  await request<void>(`/account/addresses/${id}`, { method: 'DELETE' });
+}
+
+export async function setDefaultAddress(id: string): Promise<{ address: BackendAddress }> {
+  return request<{ address: BackendAddress }>(`/account/addresses/${id}/default`, { method: 'POST' });
+}
+
+// -----------------------------------------------------------------------------
+// Server cart (§04–§09) — authoritative availability + quote
+// -----------------------------------------------------------------------------
+
+export async function getCart(): Promise<BackendCart> {
+  return request<BackendCart>('/cart');
+}
+
+export async function addCartItem(input: { sellableType: SellableType; sellableId: number | string; quantity: string | number }): Promise<BackendCart> {
+  return request<BackendCart>('/cart/items', { method: 'POST', body: input });
+}
+
+export async function updateCartItem(itemId: number, quantity: string | number): Promise<BackendCart> {
+  return request<BackendCart>(`/cart/items/${itemId}`, { method: 'PATCH', body: { quantity } });
+}
+
+export async function removeCartItem(itemId: number): Promise<BackendCart> {
+  return request<BackendCart>(`/cart/items/${itemId}`, { method: 'DELETE' });
+}
+
+export async function clearCart(): Promise<BackendCart> {
+  return request<BackendCart>('/cart', { method: 'DELETE' });
+}
+
+export async function setCartCoupon(code: string | null): Promise<BackendCart> {
+  return request<BackendCart>('/cart/coupon', { method: 'PUT', body: code === null ? { remove: true } : { code } });
+}
+
+export async function mergeGuestCart(): Promise<BackendCart> {
+  return request<BackendCart>('/cart/merge', { method: 'POST' });
+}
+
+// -----------------------------------------------------------------------------
+// Checkout lifecycle (§11–§17)
+// -----------------------------------------------------------------------------
+
+export interface CheckoutTotals {
+  subtotal: number;
+  discount: number;
+  tax: number;
+  deliveryFee: number;
+  total: number;
+  currency: string;
+  pricingRevision: string | null;
+}
+
+export interface BackendCheckout {
+  id: string;
+  status: string;
+  currency: string;
+  cart?: BackendCart | null;
+  contact: { name: string | null; phone: string | null; email: string | null };
+  delivery: { method: string | null; available: boolean; reason: string | null; fee: number; promisedMode: string; promisedMin: string | null; promisedMax: string | null };
+  payment: { method: string | null; available: boolean; reason: string | null; online: boolean };
+  totals: CheckoutTotals;
+  issues: unknown[];
+  confirmationRequired?: boolean;
+  placedOrderId?: string | null;
+  expiresAt?: string | null;
+}
+
+export async function beginCheckout(body: Record<string, unknown> = {}): Promise<{ checkout: BackendCheckout }> {
+  return request<{ checkout: BackendCheckout }>('/checkout', { method: 'POST', body });
+}
+
+export async function updateCheckout(uuid: string, body: Record<string, unknown>): Promise<{ checkout: BackendCheckout }> {
+  return request<{ checkout: BackendCheckout }>(`/checkout/${uuid}`, { method: 'PATCH', body });
+}
+
+export async function quoteCheckout(uuid: string): Promise<{ checkout: BackendCheckout }> {
+  return request<{ checkout: BackendCheckout }>(`/checkout/${uuid}/quote`, { method: 'POST' });
+}
+
+export interface PlaceOrderInput {
+  idempotencyKey: string;
+  confirmed: boolean;
+  customerNote?: string;
+  shippingAddress?: Record<string, unknown>;
+  source?: string;
+}
+
+export async function placeOrder(uuid: string, input: PlaceOrderInput): Promise<{ order: BackendOrder; replayed: boolean }> {
+  return request<{ order: BackendOrder; replayed: boolean }>(`/checkout/${uuid}/place`, {
+    method: 'POST',
+    body: input,
+    // Placement must survive slow commits; the server is idempotent on the key.
+    timeoutMs: 20_000,
+  });
+}
+
+/** Exposed so the transport can build an absolute export/track URL if needed. */
+export function absolutePath(path: string, query?: Query): string {
+  return buildApiUrl(path, query);
+}

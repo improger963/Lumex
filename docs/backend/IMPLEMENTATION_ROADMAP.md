@@ -90,6 +90,15 @@ facade surface — land it with feature tests per slice.
 
 ## Phase 5 — Cart, Checkout, Orders, Payments, Delivery, Returns
 
+> **Cart, Checkout & Orders are DONE (Backend V6)** — one `CartEngine`, one
+> `CheckoutEngine`, the atomic idempotent `PlaceOrder` transaction, four
+> independent order state dimensions, cancellation/fulfillment foundation, RBAC
+> + audit + cache + realtime, and the isolated frontend `commerceApi`
+> transport ([CART_ARCHITECTURE.md](./CART_ARCHITECTURE.md),
+> [CHECKOUT_ARCHITECTURE.md](./CHECKOUT_ARCHITECTURE.md),
+> [ORDER_ARCHITECTURE.md](./ORDER_ARCHITECTURE.md)). Payments, delivery
+> promises, documents and RMA remain this phase's V7 remainder.
+
 Order state machine, server-side quote parity with `adminQuoteOrder`, delivery
 estimates matching `client/src/lib/delivery.ts`, payment status events, RMA
 flow. Everything transactional, events after commit.

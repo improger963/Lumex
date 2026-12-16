@@ -4,10 +4,13 @@ namespace App\Providers;
 
 use App\Events\CatalogEvent;
 use App\Events\IdentityEvent;
+use App\Events\OrderEvent;
 use App\Events\PricingEvent;
+use App\Listeners\InvalidateOrderCache;
 use App\Listeners\InvalidatePricingCache;
 use App\Listeners\RecordAuditEvent;
 use App\Listeners\RecordCatalogAudit;
+use App\Listeners\RecordOrderAudit;
 use App\Listeners\RecordPricingAudit;
 use App\Models\AuditLog;
 use App\Models\Brand;
@@ -15,12 +18,14 @@ use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\CouponReservation;
 use App\Models\CustomerPricingAssignment;
+use App\Models\CustomerAddress;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
 use App\Models\InventoryMovement;
 use App\Models\InventoryReservation;
 use App\Models\InventoryTransfer;
+use App\Models\Order;
 use App\Models\Permission;
 use App\Models\PriceBulkOperation;
 use App\Models\PriceHistory;
@@ -40,6 +45,7 @@ use App\Models\Warehouse;
 use App\Policies\AuditLogPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\CustomerAddressPolicy;
 use App\Policies\CouponPolicy;
 use App\Policies\CouponReservationPolicy;
 use App\Policies\CustomerPricingAssignmentPolicy;
@@ -49,6 +55,7 @@ use App\Policies\InventoryCountPolicy;
 use App\Policies\InventoryMovementPolicy;
 use App\Policies\InventoryReservationPolicy;
 use App\Policies\InventoryTransferPolicy;
+use App\Policies\OrderPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\PriceBulkOperationPolicy;
 use App\Policies\PriceHistoryPolicy;
@@ -149,6 +156,21 @@ class AppServiceProvider extends ServiceProvider
                 )->by($request->user()?->id ?: $request->ip());
             });
         }
+
+        // Public cart / checkout surface (V6 §31/§32) — cart writes are the most
+        // chatty, place is the rarest and most sensitive, so each gets its own
+        // budget keyed by shopper (or IP for guests) to blunt crafted hammering.
+        foreach (['cart', 'checkout', 'place'] as $bucket) {
+            RateLimiter::for($bucket, function (Request $request) use ($bucket) {
+                /** @var array{max:int,decay:int} $cfg */
+                $cfg = (array) config("lumex.orders.rate_limits.{$bucket}", ['max' => 60, 'decay' => 60]);
+
+                return Limit::perMinutes(
+                    max(1, (int) ceil($cfg['decay'] / 60)),
+                    $cfg['max'],
+                )->by($request->user()?->id ?: $request->ip());
+            });
+        }
     }
 
     /**
@@ -204,6 +226,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PriceHistory::class, PriceHistoryPolicy::class);
         Gate::policy(PriceBulkOperation::class, PriceBulkOperationPolicy::class);
 
+        // V6 cart / checkout / order surface (deny-by-default; §29/§35/§36).
+        Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(CustomerAddress::class, CustomerAddressPolicy::class);
+
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.
         Gate::before(function () {
@@ -217,5 +243,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(CatalogEvent::class, [RecordCatalogAudit::class, 'handle']);
         Event::listen(PricingEvent::class, [RecordPricingAudit::class, 'handle']);
         Event::listen(PricingEvent::class, [InvalidatePricingCache::class, 'handle']);
+        Event::listen(OrderEvent::class, [RecordOrderAudit::class, 'handle']);
+        Event::listen(OrderEvent::class, [InvalidateOrderCache::class, 'handle']);
     }
 }

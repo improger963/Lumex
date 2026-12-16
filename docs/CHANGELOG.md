@@ -421,3 +421,51 @@ final repository cleanup on 2026-12-06.
   `docs/backend/PRICING_ARCHITECTURE.md` and
   `docs/backend/PROMOTION_ARCHITECTURE.md`. Order placement and coupon
   consumption/redemption remain **V6** (§39).
+
+## 2026-12-16 — Backend V6: cart, checkout & order management
+
+- **Cart (one `CartEngine`)**: guest carts behind an opaque `X-Cart-Token`
+  header / http-only `lumex_cart` cookie, authenticated carts, §07 guest-cart
+  merging (adopt wholesale or sum-and-cap with `conflicts[]`, never delete),
+  owner-scoped address book with a single default, engine-side per-unit
+  integrality, decimal(14,3) quantities, soft availability issues — no cart
+  write ever touches stock; every total is a live `PricingEngine` re-quote.
+- **Checkout (one `CheckoutEngine`)**: uuid session lifecycle
+  (`open → quoted → awaiting_confirmation → placed/expired`), selection changes
+  invalidate stored quotes, config-driven delivery/payment validation, material
+  change forces explicit confirmation (§14), honest boundaries kept: no
+  fabricated delivery windows (§12) and no payment processing — online
+  providers quote unavailable and placement refuses them (§13).
+- **Placement (`PlaceOrder`, single atomic transaction)**: MySQL-backed
+  idempotency (unique claim + request-stable fingerprint; replays return the
+  original order *before* any live re-validation), immutable item/commercial/
+  address snapshots, `ORD-` numbers, `InventoryEngine` reservations created
+  COMMITTED under row locks (no overselling, no stock lapse after confirm),
+  coupon reserve+consume against the V5 ledger, guests cannot redeem; audit +
+  Reverb events only after commit.
+- **Lifecycle**: four independent state dimensions (status/payment/fulfillment/
+  delivery) with an enum edge table, `expectedVersion` optimistic locking,
+  status history, cancellation with exactly-once restocking +
+  `refund_obligation` seam, fulfillment foundation behind a separate
+  `orders.fulfill` grant, amendments behind `PATCH` (totals stay immutable).
+- **Surfaces**: public cart/checkout + guest order tracking (constant-time
+  token), account orders/addresses, admin order console + cached status
+  counters; RBAC grants `orders`, `orders.fulfill`, `orders.documents`, COGS
+  still behind `products.costPrice`; `OrderCache` family-versioned reads with
+  synchronous write busting; audited `OrderEvent` + broadcast-only
+  `ShopperEvent` on private channels; en/hy/ru parity for `cart`, `checkout`
+  and `orders` lang files; scheduled `ExpireCartsAndCheckouts` sweep.
+- **Frontend**: new `commerceApi` transport (`services/http/orders.ts` +
+  `ordersTransport.ts`) with strict demo/backend isolation and **no silent
+  mock fallback**; account orders, addresses, guest tracking, cart and checkout
+  primitives wired through `apiClient`; status vocab mapped server→client
+  (`pending→new`, `preparing/ready_for_pickup→packed`, ...).
+- **Fixes found by tests**: `decimal_places` rule (nonexistent in Laravel)
+  replaced with `decimal:0,3`, placement replay no longer blocked by the
+  already-placed session guard, first anonymous cart write passes ownership
+  bootstrap.
+- Verified: `OrderContractTest` (6 tests) — server suite **63 passed / 455
+  assertions**, `pint` clean; client `tsc --noEmit` 0 errors. Documented in
+  `docs/backend/CART_ARCHITECTURE.md`, `docs/backend/CHECKOUT_ARCHITECTURE.md`
+  and `docs/backend/ORDER_ARCHITECTURE.md`. Payments, delivery promises,
+  documents and RMA remain **V7**.

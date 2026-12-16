@@ -214,4 +214,96 @@ return [
         ],
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Cart, checkout & orders (Backend V6)
+    |----------------------------------------------------------------------
+    |
+    | Lifecycle knobs for the commerce engine. Carts and checkout sessions
+    | expire on their own clocks; order numbers are minted from a per-day
+    | sequence; guest order access tokens are high-entropy (§30). Nothing
+    | here fabricates delivery or payment data (§12/§13).
+    |
+    */
+    'orders' => [
+        'currency' => env('LUMEX_CURRENCY', 'AMD'),
+
+        // Guest carts persist this many days across refreshes (§05).
+        'guest_cart_ttl_days' => (int) env('LUMEX_GUEST_CART_TTL_DAYS', 30),
+
+        // Authenticated carts persist this many days (§06).
+        'customer_cart_ttl_days' => (int) env('LUMEX_CUSTOMER_CART_TTL_DAYS', 90),
+
+        // Checkout session hold window in seconds (§11/§14).
+        'checkout_ttl' => (int) env('LUMEX_CHECKOUT_TTL', 1800),
+
+        // Material change tolerance: a re-quote differing by more than these
+        // thresholds (bps of total, or any line/qty change) forces confirmation (§14).
+        'material_change_bps' => (int) env('LUMEX_MATERIAL_CHANGE_BPS', 0),
+
+        // Minimum order subtotal in minor units (0 disables §14).
+        'min_order_minor' => (int) env('LUMEX_MIN_ORDER_MINOR', 0),
+
+        // Guest checkout: anonymous placement (§11/§30). When off, placement
+        // requires an authenticated customer.
+        'guest_checkout' => (bool) env('LUMEX_GUEST_CHECKOUT', true),
+
+        /*
+        | Delivery (§12). The ESTABLISHED storefront method catalog is mirrored
+        | here so the server, not the browser, owns the authoritative shipping
+        | line. Costs are integer minor units (1 AMD = 100 luma): 1000 AMD Yerevan
+        | courier = 100000, 2500 AMD regions = 250000, pickup free. These are the
+        | pre-existing configured tariffs, NOT invented. The promised DATE window
+        | (cutoffs, working days, holidays, lead times) has no server engine yet:
+        | CheckoutEngine returns an explicit unavailable promise and defers the
+        | quotation to Backend V7 — it never fabricates a delivery date (§12/§41).
+        */
+        'delivery_methods' => [
+            'yerevan_courier' => ['enabled' => true, 'courier' => true, 'cost_minor' => 100_000, 'free_above_minor' => 5_000_000],
+            'regions_courier' => ['enabled' => true, 'courier' => true, 'cost_minor' => 250_000, 'free_above_minor' => 10_000_000],
+            'pickup' => ['enabled' => true, 'courier' => false, 'cost_minor' => 0, 'free_above_minor' => 0],
+        ],
+
+        /*
+        | Payment (§13). Only methods that are operationally supported WITHOUT a
+        | live provider are enabled: cash / POS-on-delivery and bank transfer are
+        | settled by manual reconciliation. Online providers (Idram, Telcell,
+        | ArCa) are configured but `online` — V6 must not process or fake them,
+        | so CheckoutEngine reports them unavailable and placement rejects them
+        | until the Backend V7 payment boundary is wired (§13/§41).
+        */
+        'payment_methods' => [
+            'cash_on_delivery' => ['enabled' => true, 'online' => false],
+            'card_on_delivery' => ['enabled' => true, 'online' => false],
+            'bank_transfer' => ['enabled' => true, 'online' => false],
+            'idram' => ['enabled' => true, 'online' => true],
+            'telcell' => ['enabled' => true, 'online' => true],
+            'arca_online' => ['enabled' => true, 'online' => true],
+        ],
+
+        // Order-number prefix + digits for the customer-facing ORD number (§17).
+        'order_number' => [
+            'prefix' => env('LUMEX_ORDER_PREFIX', 'ORD-'),
+            'pad' => (int) env('LUMEX_ORDER_PAD', 6),
+        ],
+
+        // Reservation hold at placement (seconds) — mirrors V4 inventory TTL (§24).
+        'reservation_ttl' => (int) env('LUMEX_ORDER_RESERVATION_TTL', 900),
+
+        // Expiry sweep batch sizes for scheduled jobs (§24).
+        'expiry_batch' => (int) env('LUMEX_ORDER_EXPIRY_BATCH', 500),
+
+        'cache' => [
+            'cart_ttl' => (int) env('LUMEX_CACHE_CART_TTL', 60),
+            'order_ttl' => (int) env('LUMEX_CACHE_ORDER_TTL', 120),
+            'status_ttl' => (int) env('LUMEX_CACHE_ORDER_STATUS_TTL', 30),
+        ],
+
+        'rate_limits' => [
+            'cart' => ['max' => (int) env('LUMEX_RATE_CART_MAX', 120), 'decay' => (int) env('LUMEX_RATE_CART_DECAY', 60)],
+            'checkout' => ['max' => (int) env('LUMEX_RATE_CHECKOUT_MAX', 30), 'decay' => (int) env('LUMEX_RATE_CHECKOUT_DECAY', 60)],
+            'place' => ['max' => (int) env('LUMEX_RATE_PLACE_MAX', 10), 'decay' => (int) env('LUMEX_RATE_PLACE_DECAY', 60)],
+        ],
+    ],
+
 ];

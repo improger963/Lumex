@@ -409,3 +409,32 @@ In `http` mode the frontend never re-derives or overrides an authoritative serve
 quote. **Order placement and coupon consumption remain V6.** The full designs are
 specified in [PRICING_ARCHITECTURE.md](./PRICING_ARCHITECTURE.md) and
 [PROMOTION_ARCHITECTURE.md](./PROMOTION_ARCHITECTURE.md).
+
+## 22. Cart, Checkout & Orders (V6 — implemented)
+
+Backend V6 ships the authoritative commerce core on top of V5 pricing. One
+`CartEngine` owns guest + customer carts (opaque `X-Cart-Token`/cookie identity,
+guest-cart merging on login, owner-scoped address book) and never stores price
+truth — every cart read re-quotes through `PricingEngine` and no cart item ever
+reserves stock. One `CheckoutEngine` owns session-scoped checkout (opaque uuid,
+config-driven delivery/payment validation, authoritative re-quotation with a
+material-change confirmation gate) while honoring two hard boundaries: no
+delivery date or fee is fabricated (V7 delivery) and no payment is processed
+(V7 payments). `PlaceOrder` is the single atomic, MySQL-transactional placement
+Action: database-backed idempotent replay (claim first, request-stable
+fingerprint), immutable item/commercial/address snapshots, `InventoryEngine`
+reservations created COMMITTED so confirmed orders never lose stock and
+concurrent placements cannot oversell, and the coupon reserve+consume pair
+against the V5 redemption ledger (guests cannot redeem). Orders carry four
+independent state dimensions (status / payment / fulfillment / delivery) with
+an enum edge table, `expectedVersion` optimistic locking, history rows, RBAC
+grants `orders` / `orders.fulfill` / `orders.documents`, cancellation with
+exactly-once restocking, and after-commit audit + Reverb broadcasts
+(`OrderEvent` audited; broadcast-only `ShopperEvent` for cart/checkout signals;
+`OrderCache` family-versioned reads). The frontend gains an isolated
+`commerceApi` transport (`orders.ts` / `ordersTransport.ts`) with strict
+demo/backend separation — no silent mock fallback. Full designs:
+[CART_ARCHITECTURE.md](./CART_ARCHITECTURE.md),
+[CHECKOUT_ARCHITECTURE.md](./CHECKOUT_ARCHITECTURE.md) and
+[ORDER_ARCHITECTURE.md](./ORDER_ARCHITECTURE.md). Payments, delivery promises,
+documents and RMA remain V7.

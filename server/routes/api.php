@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountAddressController;
 use App\Http\Controllers\Api\V1\AccountController;
+use App\Http\Controllers\Api\V1\AccountOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminAttributeController;
 use App\Http\Controllers\Api\V1\Admin\AdminBrandController;
 use App\Http\Controllers\Api\V1\Admin\AdminBulkPriceController;
@@ -15,6 +17,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminGoodsReceiptController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryMovementController;
+use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceHistoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceImportController;
@@ -39,7 +42,9 @@ use App\Http\Controllers\Api\V1\Admin\PermissionController;
 use App\Http\Controllers\Api\V1\Admin\RoleController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\CheckoutController;
 use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -136,6 +141,20 @@ Route::prefix('auth')->middleware('throttle:auth')->group(function (): void {
 Route::prefix('account')->middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::get('profile', [AccountController::class, 'show']);
     Route::patch('profile', [AccountController::class, 'update']);
+
+    // Address book (V6 §10 / §34) — owner-scoped CRUD.
+    Route::get('addresses', [AccountAddressController::class, 'index']);
+    Route::post('addresses', [AccountAddressController::class, 'store']);
+    Route::get('addresses/{address}', [AccountAddressController::class, 'show'])->whereNumber('address');
+    Route::patch('addresses/{address}', [AccountAddressController::class, 'update'])->whereNumber('address');
+    Route::post('addresses/{address}/default', [AccountAddressController::class, 'setDefault'])->whereNumber('address');
+    Route::delete('addresses/{address}', [AccountAddressController::class, 'destroy'])->whereNumber('address');
+
+    // Order self-service (V6 §29 / §30) — own orders only.
+    Route::get('orders', [AccountOrderController::class, 'index']);
+    Route::get('orders/{order}', [AccountOrderController::class, 'show'])->whereNumber('order');
+    Route::post('orders/{order}/cancel', [AccountOrderController::class, 'cancel'])->whereNumber('order');
+    Route::patch('orders/{order}', [AccountOrderController::class, 'amend'])->whereNumber('order');
 });
 
 /* -------------------------------------------------------------------------
@@ -186,6 +205,42 @@ Route::prefix('coupons')->group(function (): void {
 });
 
 /* -------------------------------------------------------------------------
+ |  Cart (V6 §04-§09 / §31) — public for guests (opaque token) and live for an
+ |  authenticated shopper. No item ever reserves stock and no total is trusted
+ |  from the client: every figure is re-derived by PricingEngine on read.
+ | ---------------------------------------------------------------------- */
+Route::prefix('cart')->middleware('throttle:cart')->group(function (): void {
+    Route::get('', [CartController::class, 'show']);
+    Route::post('items', [CartController::class, 'addItem']);
+    Route::patch('items/{item}', [CartController::class, 'updateItem'])->whereNumber('item');
+    Route::delete('items/{item}', [CartController::class, 'removeItem'])->whereNumber('item');
+    Route::put('coupon', [CartController::class, 'coupon']);
+    Route::delete('', [CartController::class, 'clear']);
+
+    // Folding a guest cart into the account on login (§07) needs a principal.
+    Route::post('merge', [CartController::class, 'merge'])
+        ->middleware(['auth:sanctum', 'active']);
+});
+
+/* -------------------------------------------------------------------------
+ |  Checkout (V6 §11-§17 / §32) — session-scoped, guest-capable. Placement runs
+ |  the single atomic, idempotent transaction and is throttled hardest (§16).
+ | ---------------------------------------------------------------------- */
+Route::prefix('checkout')->middleware('throttle:checkout')->group(function (): void {
+    Route::post('', [CheckoutController::class, 'begin']);
+    Route::patch('{session}', [CheckoutController::class, 'update'])
+        ->where('session', '[A-Za-z0-9_-]+');
+    Route::post('{session}/quote', [CheckoutController::class, 'quote'])
+        ->where('session', '[A-Za-z0-9_-]+');
+    Route::post('{session}/place', [CheckoutController::class, 'place'])
+        ->where('session', '[A-Za-z0-9_-]+')->middleware('throttle:place');
+});
+
+// Guest order tracking — token-scoped public access, never a listing (§30).
+Route::get('orders/track/{orderNumber}', [AccountOrderController::class, 'track'])
+    ->where('orderNumber', '[A-Za-z0-9_-]+');
+
+/* -------------------------------------------------------------------------
  |  Admin surface — capability-gated per route
  | ---------------------------------------------------------------------- */
 Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (): void {
@@ -226,6 +281,23 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
     // Audit trail
     Route::get('audit-logs', [AuditLogController::class, 'index'])
         ->middleware('can.permission:audit');
+
+    /* -----------------------------------------------------------------
+     |  Orders (V6 §29 / §35) — staff console over the four independent
+     |  state dimensions. Reads + lifecycle + amendment sit behind
+     |  `orders`; physical issue is the separate `orders.fulfill` grant.
+     |  Every verb delegates to the shared Actions (identical rules).
+     | -------------------------------------------------------------- */
+    Route::prefix('orders')->middleware('can.permission:orders')->group(function (): void {
+        Route::get('', [AdminOrderController::class, 'index']);
+        Route::get('counters', [AdminOrderController::class, 'counters']);
+        Route::get('{order}', [AdminOrderController::class, 'show'])->whereNumber('order');
+        Route::patch('{order}', [AdminOrderController::class, 'amend'])->whereNumber('order');
+        Route::post('{order}/status', [AdminOrderController::class, 'status'])->whereNumber('order');
+        Route::post('{order}/cancel', [AdminOrderController::class, 'cancel'])->whereNumber('order');
+        Route::post('{order}/fulfill', [AdminOrderController::class, 'fulfill'])
+            ->whereNumber('order')->middleware('can.permission:orders.fulfill');
+    });
 
     /* -----------------------------------------------------------------
      |  Catalog management (V3 §15) — every mutation is capability-gated

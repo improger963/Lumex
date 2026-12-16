@@ -7,6 +7,7 @@ import { adminUsersTransport } from './http/adminUsersTransport';
 import { inventoryTransport } from './http/inventoryTransport';
 import { procurementTransport } from './http/procurementTransport';
 import { pricingTransport } from './http/pricingTransport';
+import { ordersTransport } from './http/ordersTransport';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -225,7 +226,20 @@ export const api = {
   // demo pricing. There is never a silent fall back to mock money (§36).
   pricingApi: pricingTransport,
 
+  // ---------------- V6 CART, CHECKOUT & ORDERS (backend-native) -----------
+  // Authoritative commerce surface. In backend mode every cart, checkout session,
+  // order and saved address is the server's projection normalized into the
+  // storefront shapes; in demo mode the same methods fall through to IndexedDB.
+  // There is never a silent fallback from a real backend response to demo money (§43).
+  commerceApi: ordersTransport,
+
   // ---------------- ORDERS & CHECKOUT ----------------
+
+  // Account reads route through the transport: identical demo behavior offline,
+  // the authoritative backend projection once VITE_API_TRANSPORT=http.
+  getMyOrders: () => ordersTransport.getMyOrders(),
+  getMyOrder: (id: string) => ordersTransport.getMyOrder(id),
+  getOrder: (orderId: string, phone: string) => ordersTransport.trackOrder(orderId, phone),
 
   async createOrder(payload: Parameters<typeof mock.createOrder>[0]) {
     const visitorId = payload.visitorId || getOrCreateVisitorId();
@@ -266,7 +280,8 @@ export const api = {
   },
 
   async cancelMyOrder(...args: Parameters<typeof mock.cancelMyOrder>) {
-    const order = await mock.cancelMyOrder(...args);
+    const order = await ordersTransport.cancelMyOrder(args[0]);
+    if (ordersTransport.isBackend()) return order;
     publishRealtime({
       type: 'order.status',
       topic: 'admin',
@@ -1030,24 +1045,24 @@ export const api = {
   },
 
   async createAddress(...args: Parameters<typeof mock.createAddress>) {
-    const created = await mock.createAddress(...args);
+    const created = await ordersTransport.createAddress(...args);
     broadcastDomainEvent('userChanged', created.id);
     return created;
   },
 
   async updateAddress(...args: Parameters<typeof mock.updateAddress>) {
-    const updated = await mock.updateAddress(...args);
+    const updated = await ordersTransport.updateAddress(...args);
     broadcastDomainEvent('userChanged', updated.id);
     return updated;
   },
 
   async deleteAddress(...args: Parameters<typeof mock.deleteAddress>) {
-    await mock.deleteAddress(...args);
+    await ordersTransport.deleteAddress(...args);
     broadcastDomainEvent('userChanged', args[0]);
   },
 
   async setDefaultAddress(...args: Parameters<typeof mock.setDefaultAddress>) {
-    const updated = await mock.setDefaultAddress(...args);
+    const updated = await ordersTransport.setDefaultAddress(...args);
     broadcastDomainEvent('userChanged', updated.id);
     return updated;
   },

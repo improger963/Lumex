@@ -120,4 +120,19 @@ enum AuditEvent: string
     case BulkPriceConfirmed = 'pricing.bulk.confirmed';
     case PriceImported = 'pricing.import.completed';
     case PriceExported = 'pricing.export.completed';
+
+    // Orders / checkout (Backend V6 §37)
+    case OrderPlaced = 'order.placed';
+    case OrderConfirmed = 'order.confirmed';
+    case OrderStatusChanged = 'order.status.changed';
+    case OrderAmended = 'order.amended';
+    case OrderCommerciallyAmended = 'order.commercial.amended';
+    case OrderQuantityAmended = 'order.quantity.amended';
+    case OrderAddressAmended = 'order.address.amended';
+    case OrderWarehouseReassigned = 'order.warehouse.reassigned';
+    case OrderFulfilled = 'order.fulfilled';
+    case OrderCompleted = 'order.completed';
+    case OrderCancelled = 'order.cancelled';
+    case OrderDocumentGenerated = 'order.document.generated';
+    case OrderNoteAdded = 'order.note.added';
 }

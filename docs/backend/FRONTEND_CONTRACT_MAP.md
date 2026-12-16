@@ -54,8 +54,8 @@ BroadcastChannel/socket transports.
 | `stockMovements`, `mockApiInventory` | Inventory | Idempotent `operationId`, `expectedVersion`, row locks |
 | `lib/pricing.ts` + `services/http/pricing.ts` / `pricingTransport.ts` | Pricing (V5) | Backend: authoritative card via `api.pricingApi` (`pricing.ts`/`pricingTransport.ts`, no mock fallback); `lib/pricing.ts` is demo-isolated only; `usePricing.ts` overlays server numbers |
 | `promoRules`, `coupons`, `lib/promotions.ts` | Promotions (V5) | Backend: one `PromotionEngine` + `useAdminPricing.ts` unified admin; legacy `promoRules`/per-product discount are demo/legacy records only |
-| cart/checkout (hooks + `mockApi`) | Cart & Checkout | Server-side quote parity with `adminQuoteOrder` |
-| `orders`, `orderTransactions`, `mockApiOrders` | Orders / Payments | Order state machine, payment status events, receipts |
+| cart/checkout (hooks + `mockApi`) | Cart & Checkout (V6) | Backend: `api.commerceApi` (`orders.ts`/`ordersTransport.ts`, no mock fallback) drives `/cart`, `/checkout`, guest `X-Cart-Token`; server quote is the only total source |
+| `orders`, `orderTransactions`, `mockApiOrders` | Orders / Payments (V6 orders) | Backend: account orders/addresses + cancel via `commerceApi`; `ORD-` numbers, guest tracking token; payment capture stays V7 |
 | `lib/delivery.ts` | Delivery | Delivery settings flow through `settings.changed` |
 | `returns`, `mockApiReturns` | Returns | Eligibility, approve/reject/receive/refund |
 | `suppliers`, `purchases`, `purchaseReceipts` | Suppliers / Purchases | Receive → stock; cost application (`product.changed` cost hint, admin only) |

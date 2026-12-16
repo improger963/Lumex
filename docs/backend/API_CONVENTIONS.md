@@ -181,3 +181,20 @@ allowlisted sorts/filters and integer-minor-unit money rules above. Full details
   requires `products.costPrice`. Full contracts:
   [INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md) §12 and
   [PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md) §11.
+
+### Pricing & promotion surfaces (V5 — added)
+
+- **Public** `/api/v1/{pricing,coupons}/*` (`pricing/price`, `pricing/daily-offer`,
+  `pricing/quote`, `pricing/quotes/{publicId}` owner-only, `coupons/validate`,
+  `coupons/reserve` authenticated) — camelCase bodies, `throttle:quote` /
+  `throttle:coupon`; money renders as AMD **major** numbers, ids as strings.
+- **Admin** `/api/v1/admin/pricing/*` — each capability-gated (`priceLists`,
+  `coupons`, `customerPricing`, `taxConfig`, `pricingHistory`, `bulkPrices`,
+  `priceListImport`), while promotions/daily-offers authorize through their policy
+  (`discounts` \| `content.merchandising`). Writes carry `expectedVersion`, run in a
+  transaction, append `price_history`, and answer `201`+`created:true` on store.
+- **Every price comes from `PricingEngine`** — controllers and the browser never
+  compute money; a missing price is `null` (not purchasable), never `0`. Bulk uses
+  preview→confirm; export streams a raw file body (no JSON envelope). Full
+  contracts: [PRICING_ARCHITECTURE.md](./PRICING_ARCHITECTURE.md) and
+  [PROMOTION_ARCHITECTURE.md](./PROMOTION_ARCHITECTURE.md).

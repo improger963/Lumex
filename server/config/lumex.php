@@ -165,4 +165,53 @@ return [
         'import_batch_size' => (int) env('LUMEX_INV_IMPORT_BATCH_SIZE', 200),
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Pricing & Promotions (Backend V5)
+    |----------------------------------------------------------------------
+    |
+    | Knobs for the single authoritative PricingEngine
+    | (app/Services/Pricing/PricingEngine.php). Prices are stored in AMD
+    | minor units (luma); tax rates live in tax_configurations rows, never
+    | here — the engine fails closed when no row is configured (V5 §21).
+    |
+    */
+    'pricing' => [
+        // Quote TTL in minutes: how long a returned price quote stays valid
+        // before re-pricing is required (V5 §22/§24).
+        'quote_ttl_minutes' => (int) env('LUMEX_QUOTE_TTL_MINUTES', 30),
+
+        // Pricing currency. All price_lists/coupons/tiers are AMD-only in V5;
+        // the engine echoes this on every quote.
+        'currency' => env('LUMEX_PRICING_CURRENCY', 'AMD'),
+
+        // Hard ceiling on the lines a single quote/preview request may carry,
+        // so a crafted payload cannot force an unbounded engine pass (V5 §22/§28).
+        'max_quote_lines' => (int) env('LUMEX_MAX_QUOTE_LINES', 100),
+
+        // Lattice step in minor units applied to discounted prices (V5 §05).
+        // Money::PRICE_LATTICE_MINOR is the code-level default (10 AMD).
+        'lattice_step_minor' => (int) env('LUMEX_PRICE_LATTICE_MINOR', 1_000),
+
+        // Coupon reservation hold TTL in seconds (V5 §19). Expired holds stop
+        // counting against per_user_limit without a sweeper; the sweep job
+        // only materialises the released status.
+        'coupon_hold_ttl' => (int) env('LUMEX_COUPON_HOLD_TTL', 900),
+        'coupon_expiry_batch' => (int) env('LUMEX_COUPON_EXPIRY_BATCH', 500),
+
+        // Price cache lifetimes (seconds, V5 §27/§34). Keys are isolated per
+        // price list / customer group / revision — never shared across them.
+        'cache' => [
+            'quote_ttl' => (int) env('LUMEX_CACHE_QUOTE_TTL', 120),
+            'catalog_ttl' => (int) env('LUMEX_CACHE_PRICE_TTL', 300),
+            'promotion_ttl' => (int) env('LUMEX_CACHE_PROMOTION_TTL', 120),
+        ],
+
+        // Public price/quote endpoints (V5 §28) rate limits.
+        'rate_limits' => [
+            'quote' => ['max' => (int) env('LUMEX_RATE_QUOTE_MAX', 30), 'decay' => (int) env('LUMEX_RATE_QUOTE_DECAY', 60)],
+            'coupon' => ['max' => (int) env('LUMEX_RATE_COUPON_MAX', 10), 'decay' => (int) env('LUMEX_RATE_COUPON_DECAY', 60)],
+        ],
+    ],
+
 ];

@@ -64,6 +64,32 @@ export const queryKeys = {
       ? (['customer-pricing-group', userId] as const)
       : (['customer-pricing-group'] as const),
 
+  // V5 authoritative pricing (backend mode). Keyed per sellable + qty so a price
+  // card refresh only busts the rows that actually moved; the daily offer and the
+  // admin commercial screens each have their own family.
+  priceCard: (type?: string, id?: string | number, qty?: string | number) =>
+    type !== undefined && id !== undefined
+      ? (['price-card', type, String(id), qty ?? 1] as const)
+      : (['price-card'] as const),
+  dailyOffer: ['daily-offer'] as const,
+  pricing: {
+    priceLists: ['admin', 'pricing', 'price-lists'] as const,
+    priceList: (id?: string) =>
+      id !== undefined ? (['admin', 'pricing', 'price-list', id] as const) : (['admin', 'pricing', 'price-list'] as const),
+    volumeTiers: ['admin', 'pricing', 'volume-tiers'] as const,
+    promotions: ['admin', 'pricing', 'promotions'] as const,
+    promotion: (id?: string) =>
+      id !== undefined ? (['admin', 'pricing', 'promotion', id] as const) : (['admin', 'pricing', 'promotion'] as const),
+    dailyOffers: ['admin', 'pricing', 'daily-offers'] as const,
+    coupons: ['admin', 'pricing', 'coupons'] as const,
+    couponReservations: ['admin', 'pricing', 'coupon-reservations'] as const,
+    customerPricing: ['admin', 'pricing', 'customer-pricing'] as const,
+    taxConfigurations: ['admin', 'pricing', 'tax-configurations'] as const,
+    priceHistory: ['admin', 'pricing', 'price-history'] as const,
+    bulk: ['admin', 'pricing', 'bulk'] as const,
+    imports: ['admin', 'pricing', 'imports'] as const,
+  },
+
   content: {
     all: ['content'] as const,
     list: (kind?: string) =>
@@ -242,6 +268,7 @@ export type DomainEvent =
   | 'productChanged'
   | 'stockChanged'
   | 'priceChanged'
+  | 'pricingChanged'
   | 'discountChanged'
   | 'couponChanged'
   | 'orderChanged'
@@ -358,6 +385,31 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.cartValidation(),
     queryKeys.admin.stats(),
     queryKeys.admin.auditLogs,
+  ],
+  // V5 backend-authoritative commercial writes (§34/§35). One event busts every
+  // affected family — storefront cards, the daily offer and each admin screen —
+  // so a server-side price change never leaves a stale client cache behind.
+  pricingChanged: [
+    queryKeys.priceCard(),
+    queryKeys.dailyOffer,
+    queryKeys.products.all,
+    queryKeys.product(),
+    queryKeys.cartValidation(),
+    queryKeys.customerPricingGroup(),
+    queryKeys.pricing.priceLists,
+    queryKeys.pricing.volumeTiers,
+    queryKeys.pricing.promotions,
+    queryKeys.pricing.dailyOffers,
+    queryKeys.pricing.coupons,
+    queryKeys.pricing.couponReservations,
+    queryKeys.pricing.customerPricing,
+    queryKeys.pricing.taxConfigurations,
+    queryKeys.pricing.priceHistory,
+    queryKeys.pricing.bulk,
+    queryKeys.pricing.imports,
+    queryKeys.admin.coupons,
+    queryKeys.admin.promoRules,
+    queryKeys.admin.discounts,
   ],
   categoryChanged: [
     queryKeys.categories,

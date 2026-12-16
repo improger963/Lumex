@@ -16,6 +16,7 @@ import {
   Square,
   Trash2,
   TicketPercent,
+  Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminFilters, type AdminFilterChip } from '../../components/admin/AdminFilters';
@@ -52,6 +53,14 @@ import {
   useSaveProductPromotion,
   type PromotionMember,
 } from '../../hooks/admin/useAdminPromotions';
+import {
+  toPromotionRecord,
+  useDeletePromotion as useServerDeletePromotion,
+  usePromotionTransition as useServerPromotionTransition,
+  useServerPromotions,
+} from '../../hooks/admin/useAdminPricing';
+import type { PromotionAction as ServerPromotionAction } from '../../services/http/pricing';
+import { api } from '../../services/apiClient';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import {
@@ -159,6 +168,15 @@ export function PromotionsPage() {
   const removeProductsMutation = useRemoveProductPromotion();
   const deleteRuleMutation = useDeletePromotionRule();
 
+  // V5 §37: the SAME «Ակցիաներ և զեղչեր» destination becomes authoritative in
+  // backend mode. These are dormant in demo mode (query disabled, mutations only
+  // ever fired from the `isBackend` branches below), so nothing here competes
+  // with the existing product/promo-rule flow — one destination, no duplicates.
+  const isBackend = api.pricingApi.isBackend();
+  const serverPromotionsQuery = useServerPromotions();
+  const serverTransitionMutation = useServerPromotionTransition();
+  const serverDeleteMutation = useServerDeletePromotion();
+
   const products = productsQuery.data?.items ?? [];
   const rules = rulesQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
@@ -184,10 +202,19 @@ export function PromotionsPage() {
     return map;
   }, [brands]);
 
-  const { records, conflicts } = useMemo(
+  const { records: demoRecords, conflicts: demoConflicts } = useMemo(
     () => buildPromotionRecords({ products, rules, nowMs }),
     [products, rules, nowMs],
   );
+
+  // Authoritative rows come straight from the engine's own lifecycle/benefit —
+  // the browser never re-derives prices (§36). Demo rows are untouched.
+  const serverRecords = useMemo(
+    () => (serverPromotionsQuery.data?.items ?? []).map(toPromotionRecord),
+    [serverPromotionsQuery.data],
+  );
+  const records = isBackend ? serverRecords : demoRecords;
+  const conflicts = isBackend ? [] : demoConflicts;
 
   const describeRecord = useMemo(() => {
     return (record: PromotionRecord): string => {
@@ -339,6 +366,29 @@ export function PromotionsPage() {
     action: PromotionAction,
   ) => {
     try {
+      if (isBackend) {
+        const map: Record<PromotionAction, ServerPromotionAction | null> = {
+          activate: 'activate',
+          pause: 'pause',
+          resume: 'activate',
+          finish: 'archive',
+          archive: 'archive',
+          restore: 'schedule',
+        };
+        const serverAction = map[action];
+        if (!serverAction) {
+          toast.error(t('admin.promotions.toast.error'));
+          return;
+        }
+        await serverTransitionMutation.mutateAsync({
+          id: record.id,
+          action: serverAction,
+          expectedVersion: record.version,
+        });
+        void serverPromotionsQuery.refetch();
+        toast.success(t(actionToastKey(action)));
+        return;
+      }
       if (record.kind === 'product') {
         await productActionMutation.mutateAsync({
           members: membersOf(record),
@@ -356,6 +406,12 @@ export function PromotionsPage() {
   };
 
   const duplicateAsDraft = async (record: PromotionRecord) => {
+    if (isBackend) {
+      // Authoritative promotions are edited only through the engine API; a
+      // client-side duplicate would desync from the server, so it is disabled.
+      toast.error(t('admin.promotions.toast.error'));
+      return;
+    }
     try {
       if (record.kind === 'product') {
         const discount = {
@@ -393,7 +449,10 @@ export function PromotionsPage() {
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     try {
-      if (deleteTarget.kind === 'product') {
+      if (isBackend) {
+        await serverDeleteMutation.mutateAsync({ id: deleteTarget.id });
+        void serverPromotionsQuery.refetch();
+      } else if (deleteTarget.kind === 'product') {
         await removeProductsMutation.mutateAsync(deleteTarget.productIds);
       } else {
         await deleteRuleMutation.mutateAsync(deleteTarget.id);
@@ -682,9 +741,12 @@ export function PromotionsPage() {
     });
   };
 
-  const isLoading =
-    productsQuery.isLoading || rulesQuery.isLoading;
-  const isError = productsQuery.isError || rulesQuery.isError;
+  const isLoading = isBackend
+    ? serverPromotionsQuery.isLoading
+    : productsQuery.isLoading || rulesQuery.isLoading;
+  const isError = isBackend
+    ? serverPromotionsQuery.isError
+    : productsQuery.isError || rulesQuery.isError;
 
   return (
     <AdminPage
@@ -697,6 +759,12 @@ export function PromotionsPage() {
         </Button>
       }
     >
+      {isBackend && (
+        <div className="flex items-center gap-2 rounded-control border border-lime-700/30 bg-lime-50 px-3 py-2 text-caption text-lime-800">
+          <Zap className="size-4 shrink-0" aria-hidden="true" />
+          <span>{t('admin.promotions.authoritativeNote')}</span>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: t('admin.promotions.stats.activeLabel'), value: stats.active },
@@ -797,7 +865,11 @@ export function PromotionsPage() {
           columns={columns}
           getRowId={(record) => record.id}
           isLoading={isLoading}
-          isFetching={productsQuery.isFetching || rulesQuery.isFetching}
+          isFetching={
+            isBackend
+              ? serverPromotionsQuery.isFetching
+              : productsQuery.isFetching || rulesQuery.isFetching
+          }
           emptyState={
             <EmptyStateAdmin
               title={t('admin.promotions.empty.title')}
@@ -874,6 +946,7 @@ export function PromotionsPage() {
         onSaved={() => {
           void productsQuery.refetch();
           void rulesQuery.refetch();
+          void serverPromotionsQuery.refetch();
         }}
       />
 

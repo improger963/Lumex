@@ -382,3 +382,42 @@ final repository cleanup on 2026-12-06.
   `docs/backend/PROCUREMENT_ARCHITECTURE.md`; surfaced four real fixes (balance
   `adjust` policy arity, ledger UUID key handling, missing movement `currency`
   column, count-approval posted-adjustment count).
+
+## 2026-12-16 — Backend V5: pricing, promotions & commercial engine
+
+- **One authoritative pricing core**: `App\Services\Pricing\PricingEngine` is the sole
+  price authority, composing `PriceListResolver`, `PromotionEngine`, `CouponValidator`
+  and `TaxResolver` behind `priceCatalog()`/`priceSellable()`/`quote()`. Every price is
+  computed on the server in **integer AMD minor units** (`App\Domain\Money`) with the
+  nearest-10-AMD lattice; no client value is ever trusted and no price is fabricated.
+- **One promotion concept**: `PromotionEngine` runs a single `Promotion` aggregate with
+  an explicit lifecycle (`draft → scheduled → active → paused → expired/archived`, one
+  `effective()` window evaluation — scheduled jobs never gate pricing), multi-target
+  resolution (product/variant/category/brand/customer_group, exclusion wins) and a
+  strict **non-stacking** policy: one winning LINE benefit (lowest final, then priority/
+  precedence/id), one CART benefit, line + cart combine only when neither is exclusive,
+  and a coupon replaces a second cart monetary benefit (`coupon_conflict`). Guards
+  reject zero/negative/non-discounting results.
+- **Coupons, tax, quotes & history**: transactional `CouponValidator` +
+  `POST /coupons/reserve` (UUID reservation + idempotency, auth-only; consumption and
+  the redemption ledger are deferred to V6), configured-only `TaxResolver` (VAT
+  inclusive/exclusive, turnover — `configured:false` when unset), frozen price quotes
+  with snapshots, immutable `price_history`, admin `previewPricing`, bulk
+  preview→confirm and CSV/JSON price import/export on the existing job architecture.
+- **21 tables** across 5 migrations (`price_lists` … `price_bulk_operation_items`);
+  typed after-commit events + Reverb broadcasts (`pricingChanged`/`discountChanged`),
+  Redis cache isolation with post-commit invalidation, and `priceLists`/`coupons`/
+  `customerPricing`/`taxConfig`/`pricingHistory`/`bulkPrices`/`priceListImport`
+  capabilities plus a `discounts` promotion policy; hy/ru/en parity via
+  `lang/*/pricing.php` + `lang/*/promotions.php`.
+- Frontend: real HTTP adapters (`pricingApi` transport in `pricing.ts` /
+  `pricingTransport.ts` with explicit demo/backend modes and **no mock fallback** —
+  public reads return `null` and admin writes reject `501` in demo), `usePricing`
+  overlays the server price card onto the storefront (PDP/cards/daily offer) so demo
+  rendering is byte-for-byte unchanged, and `useAdminPricing` + a mode-aware
+  `PromotionsPage` project server promotions onto the unified read model.
+- Verified: `PricingContractTest` (8) — server suite 57 passed / 349 assertions,
+  `pint --test` clean; client tsc 0, vitest 366. Documented in
+  `docs/backend/PRICING_ARCHITECTURE.md` and
+  `docs/backend/PROMOTION_ARCHITECTURE.md`. Order placement and coupon
+  consumption/redemption remain **V6** (§39).

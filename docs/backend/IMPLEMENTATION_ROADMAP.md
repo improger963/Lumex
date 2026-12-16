@@ -79,8 +79,14 @@ facade surface — land it with feature tests per slice.
 > ([CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md)). **Inventory and
 > warehouses shipped in V4** — balances, the append-only movement ledger,
 > reservations, transfers, counts, opening imports and server-derived availability
-> ([INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md)). Authoritative
-> campaign pricing remains V5.
+> ([INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md)). **Authoritative
+> pricing, promotions, coupons, tax, quotes, bulk and import/export shipped in
+> V5** — one `PricingEngine` + one `PromotionEngine`, integer-luma money on the
+> nearest-10-AMD lattice, non-stacking precedence, transactional coupon
+> reservations and admin previews
+> ([PRICING_ARCHITECTURE.md](./PRICING_ARCHITECTURE.md),
+> [PROMOTION_ARCHITECTURE.md](./PROMOTION_ARCHITECTURE.md)). Order placement and
+> coupon **consumption** remain V6.
 
 ## Phase 5 — Cart, Checkout, Orders, Payments, Delivery, Returns
 

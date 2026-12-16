@@ -10,6 +10,7 @@ import { Button } from '../ui/button';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import { resolveCatalogPricing } from '../../lib/pricing';
+import { overlayAuthoritativePrice, useAuthoritativePriceCard } from '../../hooks/usePricing';
 import { resolveStudioImageSrc } from '../../lib/studioImages';
 import { cn, getLocalized } from '../../lib/utils';
 import type { DailyOfferContent, Locale, PublicProduct } from '../../services/types';
@@ -98,12 +99,26 @@ export function DailyOfferCard({
   }, []);
 
   const resolved = product ? resolveCatalogPricing(product, Date.now(), wholesaleTier) : null;
+  // V5 §38: overlay the authoritative server card in backend mode so the offer
+  // price and discount come from the commercial engine, not local demo logic.
+  const { data: priceCard } = useAuthoritativePriceCard('product', product?.id);
+  const display = resolved
+    ? overlayAuthoritativePrice(
+        {
+          price: resolved.price,
+          basePrice: resolved.pricing.basePrice,
+          discountPercent: resolved.discountPercent,
+          discountStatus: resolved.discountStatus,
+        },
+        priceCard,
+      )
+    : null;
   const hasDiscount = Boolean(
-    resolved &&
-      resolved.discountStatus === 'active' &&
-      resolved.pricing.basePrice > resolved.price,
+    display &&
+      display.discountStatus === 'active' &&
+      display.basePrice > display.price,
   );
-  const discountPercent = hasDiscount && resolved ? resolved.discountPercent : 0;
+  const discountPercent = hasDiscount && display ? display.discountPercent : 0;
 
   const discountEndsAt = hasDiscount && resolved?.pricing.endsAt
     ? resolved.pricing.endsAt
@@ -131,7 +146,7 @@ export function DailyOfferCard({
 
   const [priceFlash, setPriceFlash] = useState(false);
   const prevPriceRef = useRef<number | null>(null);
-  const resolvedPrice = resolved?.price ?? null;
+  const resolvedPrice = display?.price ?? null;
   useEffect(() => {
     if (resolvedPrice === null) return;
     if (prevPriceRef.current !== null && prevPriceRef.current !== resolvedPrice) {
@@ -200,7 +215,7 @@ export function DailyOfferCard({
 
   const handleAdd = () => {
     if (!available) return;
-    addToCart(product.id, 1, { expectedPrice: resolved.price });
+    addToCart(product.id, 1, { expectedPrice: display?.price ?? resolved.price });
     setJustAdded(true);
     if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
     addedTimerRef.current = setTimeout(() => setJustAdded(false), 1500);
@@ -270,8 +285,8 @@ export function DailyOfferCard({
             )}
           >
             <PriceBlock
-              price={resolved.price}
-              originalPrice={hasDiscount && resolved ? resolved.pricing.basePrice : undefined}
+              price={display?.price ?? resolved.price}
+              originalPrice={hasDiscount && display ? display.basePrice : undefined}
               discountPercent={0}
               size="card"
               layout="row"

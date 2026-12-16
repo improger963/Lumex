@@ -39,6 +39,12 @@ export type Capability =
   | 'coupons'
   | 'promoRules'
   | 'priceListImport'
+  // Pricing management (Backend V5 §32) — admin-only by default
+  | 'priceLists'
+  | 'customerPricing'
+  | 'taxConfig'
+  | 'bulkPrices'
+  | 'pricingHistory'
   | 'chats'
   | 'inbox'
   | 'moderation'
@@ -104,6 +110,11 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
 /** Every capability — admin implicitly holds all of them. */
 export const ALL_CAPABILITIES: readonly Capability[] = [
   ...MANAGER_CAPABILITIES,
+  'priceLists',
+  'customerPricing',
+  'taxConfig',
+  'bulkPrices',
+  'pricingHistory',
   'purchases.manage',
   'returns.refund',
   'products.costPrice',
@@ -187,6 +198,11 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   discounts: 'discounts',
   coupons: 'coupons',
   'promo-rules': 'promoRules',
+  'price-lists': 'priceLists',
+  'customer-pricing': 'customerPricing',
+  tax: 'taxConfig',
+  'bulk-prices': 'bulkPrices',
+  'pricing-history': 'pricingHistory',
   moderation: 'moderation',
   chats: 'chats',
   outbox: 'outbox',

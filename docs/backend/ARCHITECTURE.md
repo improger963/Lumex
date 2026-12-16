@@ -387,3 +387,25 @@ parity). Supplier data, purchase prices and cost are strictly confidential and
 never reach a public, cached or broadcast projection. The full designs are
 specified in [INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md) and
 [PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md).
+
+## 21. Pricing, Promotions & Commercial Engine (V5 — implemented)
+
+Backend V5 adds the authoritative **commercial pricing** domain. A single
+`PricingEngine` is the only source of every price the platform emits — catalog
+cards, PDP prices, cart validation, admin previews and (from V6) checkout quotes.
+It composes four collaborators: `PriceListResolver` (retail/wholesale/VIP/customer
+price lists with deterministic eligibility), `PromotionEngine` (the one promotion
+concept — discounts, campaigns, promo rules, daily offers, coupon-triggered deals —
+with a documented non-stacking precedence policy), `CouponValidator` (pure benefit
+math plus a transactional, idempotent reservation boundary ready for V6 checkout),
+and `TaxResolver` (configured-only tax, never a hardcoded rate). Money stays integer
+minor units (AMD luma) with the nearest-10-AMD price lattice; a sellable without a
+valid price is never purchasable and never zero-priced. The slice reuses the V2
+RBAC/audit/localization stack and the V3/V4 patterns (thin controllers → Actions →
+Resources, after-commit audited broadcasts, Redis read caching isolated per
+customer/group, versioned writes) and adds public/admin pricing APIs, bulk
+preview→confirm price management, and price import/export on the existing queue.
+In `http` mode the frontend never re-derives or overrides an authoritative server
+quote. **Order placement and coupon consumption remain V6.** The full designs are
+specified in [PRICING_ARCHITECTURE.md](./PRICING_ARCHITECTURE.md) and
+[PROMOTION_ARCHITECTURE.md](./PROMOTION_ARCHITECTURE.md).

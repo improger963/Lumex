@@ -52,8 +52,8 @@ BroadcastChannel/socket transports.
 | `brands` | Catalog | Slug uniqueness |
 | attributes/variants/compatibility (`types.ts`) | Catalog | Variant-level stock (`variantId` in stock events) |
 | `stockMovements`, `mockApiInventory` | Inventory | Idempotent `operationId`, `expectedVersion`, row locks |
-| `lib/pricing.ts` | Pricing | Integer minor units (AMD luma); markup, volume tiers |
-| `promoRules`, `coupons`, `lib/promotions.ts` | Promotions | Scheduled activation/expiry via Scheduler |
+| `lib/pricing.ts` + `services/http/pricing.ts` / `pricingTransport.ts` | Pricing (V5) | Backend: authoritative card via `api.pricingApi` (`pricing.ts`/`pricingTransport.ts`, no mock fallback); `lib/pricing.ts` is demo-isolated only; `usePricing.ts` overlays server numbers |
+| `promoRules`, `coupons`, `lib/promotions.ts` | Promotions (V5) | Backend: one `PromotionEngine` + `useAdminPricing.ts` unified admin; legacy `promoRules`/per-product discount are demo/legacy records only |
 | cart/checkout (hooks + `mockApi`) | Cart & Checkout | Server-side quote parity with `adminQuoteOrder` |
 | `orders`, `orderTransactions`, `mockApiOrders` | Orders / Payments | Order state machine, payment status events, receipts |
 | `lib/delivery.ts` | Delivery | Delivery settings flow through `settings.changed` |
@@ -107,9 +107,12 @@ BroadcastChannel/socket transports.
 4. Products / brands / pricing / inventory (largest facade surface).
    **Products, brands, attributes, variants, media, relations, search, filters,
    import/export and the public/admin catalog APIs are Done (V3 — see
-   [CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md)). Authoritative
-   pricing/promotions remain V5 — the catalog stores base price + cost only and
-   never fabricates campaign prices.**
+   [CATALOG_ARCHITECTURE.md](./CATALOG_ARCHITECTURE.md)).** Authoritative
+   pricing, promotions, coupons, tax, quotes, bulk and import/export are Done
+   (V5 — see [PRICING_ARCHITECTURE.md](./PRICING_ARCHITECTURE.md) and
+   [PROMOTION_ARCHITECTURE.md](./PROMOTION_ARCHITECTURE.md)); the catalog still
+   stores base price + cost, and every commercial number now flows through the
+   single `PricingEngine` — the browser never re-derives an authoritative price.**
 5. Orders / checkout / payments / delivery / returns.
 6. **Inventory, warehouses, suppliers, purchases and goods receipts are Done
    (V4 — see [INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md) and

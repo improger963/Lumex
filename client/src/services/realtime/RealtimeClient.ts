@@ -587,6 +587,36 @@ export class RealtimeClient {
       case 'coupon.changed':
         this.queuedDomains.add('couponChanged');
         break;
+      // V5 backend commercial engine (§35): every typed pricing broadcast busts the
+      // shared pricing family so storefront cards, the daily offer and each admin
+      // screen re-read the authoritative server numbers. Coupons additionally keep
+      // their own legacy family in sync.
+      case 'promotion.created':
+      case 'promotion.updated':
+      case 'promotion.transitioned':
+      case 'promotion.deleted':
+      case 'daily_offer.created':
+      case 'daily_offer.updated':
+      case 'price_list.created':
+      case 'price_list.updated':
+      case 'price_list.retired':
+      case 'bulk_price.previewed':
+      case 'bulk_price.confirmed':
+      case 'tax_configuration.updated':
+      case 'price_import.queued':
+      case 'price_export.completed':
+        this.queuedDomains.add('pricingChanged');
+        break;
+      case 'coupon.created':
+      case 'coupon.updated':
+      case 'coupon.deleted':
+      case 'coupon.reserved':
+      case 'coupon.consumed':
+      case 'coupon.released':
+      case 'coupon.expired':
+        this.queuedDomains.add('pricingChanged');
+        this.queuedDomains.add('couponChanged');
+        break;
       case 'category.changed':
         this.queuedDomains.add('categoryChanged');
         break;

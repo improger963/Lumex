@@ -53,6 +53,10 @@ import {
 import { useFrequentlyBoughtTogether, useProduct, useRelatedProducts } from '../../hooks/useProduct';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
 import {
+  overlayAuthoritativePrice,
+  useAuthoritativePriceCard,
+} from '../../hooks/usePricing';
+import {
   useDeliveryRangeLabel,
   useProductDeliveryEstimate,
 } from '../../hooks/useDelivery';
@@ -189,6 +193,19 @@ export function ProductPage() {
       product.variants[0]
     );
   }, [product?.variants, selectedVariantId]);
+
+  // V5 §38: fetch the authoritative card for the exact sellable being shown. When
+  // a variant is selected the server prices that variant directly (no client-side
+  // delta math); otherwise the product card is used. Dormant in demo mode (null).
+  const { data: variantPriceCard } = useAuthoritativePriceCard(
+    'variant',
+    selectedVariant?.id,
+  );
+  const { data: productPriceCard } = useAuthoritativePriceCard(
+    'product',
+    selectedVariant?.id ? undefined : product?.id,
+  );
+  const priceCard = selectedVariant?.id ? variantPriceCard : productPriceCard;
 
   const availableStock = product
     ? (selectedVariant?.stock ?? product.stock)
@@ -536,7 +553,20 @@ export function ProductPage() {
         ? t('product.wholesalePriceLabel')
         : '';
   const delta = selectedVariant?.priceDelta ?? 0;
-  const unitPrice = Math.max(10, resolvedPricing.price + delta);
+  // V5 §38: overlay the authoritative server card when backend mode is live. In
+  // demo mode `priceCard` is null and every figure below is byte-for-byte the
+  // previous `resolvedPricing` + delta behavior. When a variant is selected the
+  // server already prices that variant, so no client-side delta is re-applied.
+  const display = overlayAuthoritativePrice(
+    {
+      price: resolvedPricing.price + delta,
+      basePrice: resolvedPricing.pricing.basePrice + delta,
+      discountPercent: resolvedPricing.discountPercent,
+      discountStatus: resolvedPricing.discountStatus,
+    },
+    priceCard,
+  );
+  const unitPrice = Math.max(10, display.price);
   // Run D: quantity-ladder hint shown only to wholesale/vip-tagged viewers.
   const volumeLadder = (settings?.volumeTiers ?? [])
     .filter(
@@ -550,12 +580,12 @@ export function ProductPage() {
     )
     .sort((a, b) => a.minQty - b.minQty);
   const originalUnitPrice =
-    resolvedPricing.discountStatus === 'active'
-      ? Math.max(10, resolvedPricing.pricing.basePrice + delta)
+    display.discountStatus === 'active'
+      ? Math.max(10, display.basePrice)
       : undefined;
   const hasActiveDiscount =
     originalUnitPrice !== undefined && originalUnitPrice > unitPrice;
-  const discountPercent = hasActiveDiscount ? resolvedPricing.discountPercent : 0;
+  const discountPercent = hasActiveDiscount ? display.discountPercent : 0;
   const displaySku = `${product.sku}${selectedVariant?.skuSuffix ?? ''}`;
 
   const wishlisted = isWishlisted(product.id);

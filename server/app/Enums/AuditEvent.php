@@ -92,4 +92,32 @@ enum AuditEvent: string
     case GoodsReceiptCancelled = 'procurement.receipt.cancelled';
     case SupplierReturnIssued = 'procurement.supplier_return.issued';
     case SupplierReturnCancelled = 'procurement.supplier_return.cancelled';
+
+    // Pricing & promotions (Backend V5 §32)
+    case PriceListCreated = 'pricing.price_list.created';
+    case PriceListUpdated = 'pricing.price_list.updated';
+    case PriceListPublished = 'pricing.price_list.published';
+    case PriceListRetired = 'pricing.price_list.retired';
+    case PricingAssignmentUpdated = 'pricing.assignment.updated';
+    case PricingAssignmentRevoked = 'pricing.assignment.revoked';
+    case VolumeTierUpdated = 'pricing.volume_tier.updated';
+    case VolumeTierDeleted = 'pricing.volume_tier.deleted';
+    case BasePriceUpdated = 'pricing.base_price.updated';
+    case PromotionCreated = 'pricing.promotion.created';
+    case PromotionUpdated = 'pricing.promotion.updated';
+    case PromotionTransitioned = 'pricing.promotion.transitioned';
+    case PromotionDeleted = 'pricing.promotion.deleted';
+    case CouponCreated = 'pricing.coupon.created';
+    case CouponUpdated = 'pricing.coupon.updated';
+    case CouponDeleted = 'pricing.coupon.deleted';
+    case CouponReserved = 'pricing.coupon.reserved';
+    case CouponConsumed = 'pricing.coupon.consumed';
+    case CouponReleased = 'pricing.coupon.released';
+    case CouponExpired = 'pricing.coupon.expired';
+    case TaxConfigurationUpdated = 'pricing.tax.updated';
+    case QuoteRecorded = 'pricing.quote.recorded';
+    case BulkPricePreviewed = 'pricing.bulk.previewed';
+    case BulkPriceConfirmed = 'pricing.bulk.confirmed';
+    case PriceImported = 'pricing.import.completed';
+    case PriceExported = 'pricing.export.completed';
 }

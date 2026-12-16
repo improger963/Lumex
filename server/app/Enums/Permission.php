@@ -59,6 +59,18 @@ final class Permission
 
     public const PRICE_LIST_IMPORT = 'priceListImport';
 
+    // Pricing management (Backend V5 §32) — additive so existing role rows
+    // keep working; only admin receives them implicitly via all().
+    public const PRICE_LISTS = 'priceLists';
+
+    public const CUSTOMER_PRICING = 'customerPricing';
+
+    public const TAX_CONFIG = 'taxConfig';
+
+    public const BULK_PRICES = 'bulkPrices';
+
+    public const PRICING_HISTORY = 'pricingHistory';
+
     // Communication
     public const CHATS = 'chats';
 
@@ -163,6 +175,11 @@ final class Permission
     {
         return [
             ...self::managerDefaults(),
+            self::PRICE_LISTS,
+            self::CUSTOMER_PRICING,
+            self::TAX_CONFIG,
+            self::BULK_PRICES,
+            self::PRICING_HISTORY,
             self::PURCHASES_MANAGE,
             self::RETURNS_REFUND,
             self::PRODUCTS_COST_PRICE,
@@ -194,7 +211,11 @@ final class Permission
             'orders' => [self::ORDERS, self::ORDERS_FULFILL, self::ORDERS_DOCUMENTS],
             'inventory' => [self::INVENTORY, self::SUPPLIERS, self::PURCHASES, self::PURCHASES_MANAGE, self::RETURNS, self::RETURNS_REFUND],
             'catalog' => [self::PRODUCTS, self::PRODUCTS_COST_PRICE, self::PRODUCTS_MARGIN, self::CATEGORIES, self::BRANDS],
-            'pricing' => [self::DISCOUNTS, self::COUPONS, self::PROMO_RULES, self::PRICE_LIST_IMPORT],
+            'pricing' => [
+                self::DISCOUNTS, self::COUPONS, self::PROMO_RULES, self::PRICE_LIST_IMPORT,
+                self::PRICE_LISTS, self::CUSTOMER_PRICING, self::TAX_CONFIG,
+                self::BULK_PRICES, self::PRICING_HISTORY,
+            ],
             'communication' => [self::CHATS, self::INBOX, self::OUTBOX, self::MODERATION],
             'customers' => [self::CUSTOMERS],
             'content' => [

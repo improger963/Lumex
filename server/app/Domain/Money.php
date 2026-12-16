@@ -19,6 +19,13 @@ use InvalidArgumentException;
  */
 final class Money
 {
+    /**
+     * The LUMEX price lattice (Backend V5 §05): displayed unit prices snap to
+     * the nearest 10 AMD — 1000 luma. Single definition on purpose; the
+     * pricing engine is the only caller that may round prices.
+     */
+    public const PRICE_LATTICE_MINOR = 1000;
+
     private function __construct(
         public readonly int $minorUnits,
         public readonly Currency $currency,
@@ -169,6 +176,31 @@ final class Money
     public function negate(): self
     {
         return new self(-$this->minorUnits, $this->currency);
+    }
+
+    /**
+     * Deterministically snap onto a price lattice — by default the LUMEX
+     * nearest-10-AMD rule. Modes: nearest (half up), up, down. Exact integer
+     * arithmetic; sign-symmetric so adjustments behave like prices (§05).
+     */
+    public function onLattice(string $mode = 'nearest', int $stepMinor = self::PRICE_LATTICE_MINOR): self
+    {
+        if ($stepMinor < 1) {
+            throw new InvalidArgumentException('Lattice step must be a positive integer of minor units.');
+        }
+
+        $sign = $this->minorUnits < 0 ? -1 : 1;
+        $abs = abs($this->minorUnits);
+        $units = intdiv($abs, $stepMinor);
+        $remainder = $abs % $stepMinor;
+
+        $units = match ($mode) {
+            'down' => $units,
+            'up' => $remainder === 0 ? $units : $units + 1,
+            default => $remainder * 2 >= $stepMinor ? $units + 1 : $units,
+        };
+
+        return new self($sign * $units * $stepMinor, $this->currency);
     }
 
     /** @param  array<int, self>  $values */

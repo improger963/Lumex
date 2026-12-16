@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ExpireCouponReservations;
 use App\Jobs\ExpireInventoryReservations;
 use Illuminate\Support\Facades\Schedule;
 
@@ -22,3 +23,7 @@ Schedule::command('lumex:prune-temp')->dailyAt('03:30')->withoutOverlapping();
 // queued and the action idempotent per reservation, so overlapping or
 // retried runs never double-release.
 Schedule::job(new ExpireInventoryReservations)->everyFiveMinutes()->withoutOverlapping();
+
+// Materialise the expired status on lapsed coupon holds (V5 §19). Purely
+// bookkeeping — validation already ignores holds past their expires_at.
+Schedule::job(new ExpireCouponReservations)->everyFiveMinutes()->withoutOverlapping();

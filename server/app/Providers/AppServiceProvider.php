@@ -4,11 +4,17 @@ namespace App\Providers;
 
 use App\Events\CatalogEvent;
 use App\Events\IdentityEvent;
+use App\Events\PricingEvent;
+use App\Listeners\InvalidatePricingCache;
 use App\Listeners\RecordAuditEvent;
 use App\Listeners\RecordCatalogAudit;
+use App\Listeners\RecordPricingAudit;
 use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Coupon;
+use App\Models\CouponReservation;
+use App\Models\CustomerPricingAssignment;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
@@ -16,17 +22,27 @@ use App\Models\InventoryMovement;
 use App\Models\InventoryReservation;
 use App\Models\InventoryTransfer;
 use App\Models\Permission;
+use App\Models\PriceBulkOperation;
+use App\Models\PriceHistory;
+use App\Models\PriceList;
+use App\Models\PriceQuote;
 use App\Models\Product;
+use App\Models\Promotion;
 use App\Models\PurchaseOrder;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Models\SupplierReturn;
+use App\Models\TaxConfiguration;
 use App\Models\User;
+use App\Models\VolumePriceTier;
 use App\Models\Warehouse;
 use App\Policies\AuditLogPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\CouponPolicy;
+use App\Policies\CouponReservationPolicy;
+use App\Policies\CustomerPricingAssignmentPolicy;
 use App\Policies\GoodsReceiptPolicy;
 use App\Policies\InventoryBalancePolicy;
 use App\Policies\InventoryCountPolicy;
@@ -34,13 +50,20 @@ use App\Policies\InventoryMovementPolicy;
 use App\Policies\InventoryReservationPolicy;
 use App\Policies\InventoryTransferPolicy;
 use App\Policies\PermissionPolicy;
+use App\Policies\PriceBulkOperationPolicy;
+use App\Policies\PriceHistoryPolicy;
+use App\Policies\PriceListPolicy;
+use App\Policies\PriceQuotePolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\PromotionPolicy;
 use App\Policies\PurchaseOrderPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\SupplierProductPolicy;
 use App\Policies\SupplierReturnPolicy;
+use App\Policies\TaxConfigurationPolicy;
 use App\Policies\UserPolicy;
+use App\Policies\VolumePriceTierPolicy;
 use App\Policies\WarehousePolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -112,6 +135,20 @@ class AppServiceProvider extends ServiceProvider
                 )->by($key);
             });
         }
+
+        // Public pricing surface (V5 §28) — quote + coupon buckets keyed by
+        // shopper (or IP for guests) so a crafted payload cannot hammer the engine.
+        foreach (['quote', 'coupon'] as $bucket) {
+            RateLimiter::for($bucket, function (Request $request) use ($bucket) {
+                /** @var array{max:int,decay:int} $cfg */
+                $cfg = (array) config("lumex.pricing.rate_limits.{$bucket}", ['max' => 20, 'decay' => 60]);
+
+                return Limit::perMinutes(
+                    max(1, (int) ceil($cfg['decay'] / 60)),
+                    $cfg['max'],
+                )->by($request->user()?->id ?: $request->ip());
+            });
+        }
     }
 
     /**
@@ -155,6 +192,18 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(GoodsReceipt::class, GoodsReceiptPolicy::class);
         Gate::policy(SupplierReturn::class, SupplierReturnPolicy::class);
 
+        // V5 pricing / promotions / commercial engine (deny-by-default; §29/§32).
+        Gate::policy(PriceList::class, PriceListPolicy::class);
+        Gate::policy(VolumePriceTier::class, VolumePriceTierPolicy::class);
+        Gate::policy(Promotion::class, PromotionPolicy::class);
+        Gate::policy(Coupon::class, CouponPolicy::class);
+        Gate::policy(CouponReservation::class, CouponReservationPolicy::class);
+        Gate::policy(CustomerPricingAssignment::class, CustomerPricingAssignmentPolicy::class);
+        Gate::policy(TaxConfiguration::class, TaxConfigurationPolicy::class);
+        Gate::policy(PriceQuote::class, PriceQuotePolicy::class);
+        Gate::policy(PriceHistory::class, PriceHistoryPolicy::class);
+        Gate::policy(PriceBulkOperation::class, PriceBulkOperationPolicy::class);
+
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.
         Gate::before(function () {
@@ -166,5 +215,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Event::listen(IdentityEvent::class, [RecordAuditEvent::class, 'handle']);
         Event::listen(CatalogEvent::class, [RecordCatalogAudit::class, 'handle']);
+        Event::listen(PricingEvent::class, [RecordPricingAudit::class, 'handle']);
+        Event::listen(PricingEvent::class, [InvalidatePricingCache::class, 'handle']);
     }
 }

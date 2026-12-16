@@ -155,3 +155,28 @@ supplier/PO/receipt/return heads record actors and lifecycle timestamps. The
 full table maps and invariants are in
 [INVENTORY_ARCHITECTURE.md](./INVENTORY_ARCHITECTURE.md) and
 [PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md).
+
+## 14. Pricing & promotion schema (V5 — added)
+
+Backend V5 adds **21 tables** (five migrations, `2026_12_16_002000`–`002400`) that
+follow every convention above — integer minor-unit money, `decimal(14,3)`
+quantities via `App\Support\Qty`, `version` on mutable rows, UTC timestamps,
+actor/lifecycle auditing:
+
+- **Price lists** — `price_lists`, `price_list_items`, `volume_price_tiers`,
+  `customer_pricing_assignments` (per-customer/group eligibility, §08).
+- **Promotions** — `promotions` + `promotion_targets`/`_conditions`/`_benefits`/
+  `_translations`/`_usages` (§12–§17).
+- **Coupons** — `coupons`, `coupon_targets`, `coupon_reservations` (UUID hold, §19),
+  `coupon_redemptions` (V6 ledger).
+- **Commercial results** — `price_quotes`/`price_quote_items` (owner re-read by
+  `public_id`), `pricing_revisions` (single-row monotonic revision stamped on every
+  quote), `price_history` (append-only base-price ledger, §25),
+  `tax_configurations` (§21), `price_bulk_operations`/`_items` (§30).
+
+Prices live as integer `*_minor` columns; a sellable's effective base is
+`products.base_price_minor` + `product_variants.price_delta_minor`, overridable by
+an explicit `price_list_items.unit_price_minor`. Sellable identity reuses the
+`(sellable_type, sellable_id)` polymorphic pair. Full table maps and invariants:
+[PRICING_ARCHITECTURE.md](./PRICING_ARCHITECTURE.md) and
+[PROMOTION_ARCHITECTURE.md](./PROMOTION_ARCHITECTURE.md).

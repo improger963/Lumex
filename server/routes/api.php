@@ -3,24 +3,36 @@
 use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAttributeController;
 use App\Http\Controllers\Api\V1\Admin\AdminBrandController;
+use App\Http\Controllers\Api\V1\Admin\AdminBulkPriceController;
 use App\Http\Controllers\Api\V1\Admin\AdminCatalogExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminCatalogImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminCategoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminCountController;
+use App\Http\Controllers\Api\V1\Admin\AdminCouponController;
+use App\Http\Controllers\Api\V1\Admin\AdminCustomerPricingController;
+use App\Http\Controllers\Api\V1\Admin\AdminDailyOfferController;
 use App\Http\Controllers\Api\V1\Admin\AdminGoodsReceiptController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryMovementController;
+use App\Http\Controllers\Api\V1\Admin\AdminPriceExportController;
+use App\Http\Controllers\Api\V1\Admin\AdminPriceHistoryController;
+use App\Http\Controllers\Api\V1\Admin\AdminPriceImportController;
+use App\Http\Controllers\Api\V1\Admin\AdminPriceListController;
+use App\Http\Controllers\Api\V1\Admin\AdminPricingController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductMediaController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductVariantController;
+use App\Http\Controllers\Api\V1\Admin\AdminPromotionController;
 use App\Http\Controllers\Api\V1\Admin\AdminPurchaseOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminReservationController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierReturnController;
+use App\Http\Controllers\Api\V1\Admin\AdminTaxController;
 use App\Http\Controllers\Api\V1\Admin\AdminTransferController;
+use App\Http\Controllers\Api\V1\Admin\AdminVolumeTierController;
 use App\Http\Controllers\Api\V1\Admin\AdminWarehouseController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
 use App\Http\Controllers\Api\V1\Admin\PermissionController;
@@ -28,9 +40,11 @@ use App\Http\Controllers\Api\V1\Admin\RoleController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\PasswordController;
+use App\Http\Controllers\Api\V1\PricingController;
 use App\Http\Controllers\Api\V1\SessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -143,6 +157,32 @@ Route::prefix('catalog')->group(function (): void {
         ->where('identifier', '[A-Za-z0-9._\-\/]+');
     Route::get('search', [CatalogController::class, 'search']);
     Route::get('filters', [CatalogController::class, 'filters']);
+});
+
+/* -------------------------------------------------------------------------
+ |  Public pricing (V5 §22 / §28) — single price resolution, quotes and the
+ |  daily offer. Never auth-gated; identity (tier/assignment) is derived from
+ |  the stateful session when one exists, so a guest prices as a guest. All
+ |  money is computed server-side and only mirrored by the client (§03).
+ | ---------------------------------------------------------------------- */
+Route::prefix('pricing')->group(function (): void {
+    Route::get('price', [PricingController::class, 'price'])->middleware('throttle:quote');
+    Route::get('daily-offer', [PricingController::class, 'dailyOffer']);
+    Route::post('quote', [PricingController::class, 'quote'])->middleware('throttle:quote');
+
+    // Re-reading a stored snapshot needs the owning shopper (§24 ownership).
+    Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+        Route::get('quotes/{publicId}', [PricingController::class, 'show'])
+            ->where('publicId', '[A-Za-z0-9_-]+');
+    });
+});
+
+// Public coupon surface (V5 §18 / §19): validation is pure, reservation is the
+// authenticated checkout-boundary hold (consumption lands in V6).
+Route::prefix('coupons')->group(function (): void {
+    Route::post('validate', [CouponController::class, 'validate'])->middleware('throttle:coupon');
+    Route::post('reserve', [CouponController::class, 'reserve'])
+        ->middleware(['auth:sanctum', 'active', 'throttle:coupon']);
 });
 
 /* -------------------------------------------------------------------------
@@ -370,5 +410,102 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::post('', [AdminSupplierReturnController::class, 'store']);
         Route::get('{supplierReturn}', [AdminSupplierReturnController::class, 'show'])->whereNumber('supplierReturn');
         Route::post('{supplierReturn}/cancel', [AdminSupplierReturnController::class, 'cancel'])->whereNumber('supplierReturn');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Pricing engine (V5 §07–§32). Capability is resolved inside each
+     |  policy (authorize() in the controller); promotions/daily offers
+     |  allow `discounts` OR `content.merchandising`, so they are NOT
+     |  pinned to a single can.permission here. Everything else uses its
+     |  dedicated admin grant as belt-and-braces alongside the policy.
+     | -------------------------------------------------------------- */
+    Route::prefix('pricing')->group(function (): void {
+        // Preview is multi-capability (priceLists | discounts | customerPricing);
+        // the Form Request authorises, the route only requires an active session.
+        Route::post('preview', [AdminPricingController::class, 'preview']);
+
+        // Price lists + tiers (priceLists).
+        Route::middleware('can.permission:priceLists')->group(function (): void {
+            Route::get('price-lists', [AdminPriceListController::class, 'index']);
+            Route::post('price-lists', [AdminPriceListController::class, 'store']);
+            Route::get('price-lists/{priceList}', [AdminPriceListController::class, 'show'])->whereNumber('priceList');
+            Route::patch('price-lists/{priceList}', [AdminPriceListController::class, 'update'])->whereNumber('priceList');
+            Route::post('price-lists/{priceList}/retire', [AdminPriceListController::class, 'retire'])->whereNumber('priceList');
+            Route::put('price-lists/{priceList}/items', [AdminPriceListController::class, 'items'])->whereNumber('priceList');
+
+            Route::get('volume-tiers', [AdminVolumeTierController::class, 'index']);
+            Route::post('volume-tiers', [AdminVolumeTierController::class, 'store']);
+            Route::patch('volume-tiers/{tier}', [AdminVolumeTierController::class, 'update'])->whereNumber('tier');
+            Route::delete('volume-tiers/{tier}', [AdminVolumeTierController::class, 'destroy'])->whereNumber('tier');
+        });
+
+        // Promotions + daily offers — policy-authorised (discounts | merchandising).
+        Route::prefix('promotions')->group(function (): void {
+            Route::get('', [AdminPromotionController::class, 'index']);
+            Route::post('', [AdminPromotionController::class, 'store']);
+            Route::get('{promotion}', [AdminPromotionController::class, 'show'])->whereNumber('promotion');
+            Route::patch('{promotion}', [AdminPromotionController::class, 'update'])->whereNumber('promotion');
+            Route::post('{promotion}/transition', [AdminPromotionController::class, 'transition'])->whereNumber('promotion');
+            Route::delete('{promotion}', [AdminPromotionController::class, 'destroy'])->whereNumber('promotion');
+        });
+
+        Route::prefix('daily-offers')->group(function (): void {
+            Route::get('', [AdminDailyOfferController::class, 'index']);
+            Route::post('', [AdminDailyOfferController::class, 'store']);
+            Route::get('{dailyOffer}', [AdminDailyOfferController::class, 'show'])->whereNumber('dailyOffer');
+            Route::patch('{dailyOffer}', [AdminDailyOfferController::class, 'update'])->whereNumber('dailyOffer');
+            Route::post('{dailyOffer}/transition', [AdminDailyOfferController::class, 'transition'])->whereNumber('dailyOffer');
+            Route::delete('{dailyOffer}', [AdminDailyOfferController::class, 'destroy'])->whereNumber('dailyOffer');
+        });
+
+        // Coupons + reservation oversight (coupons).
+        Route::middleware('can.permission:coupons')->group(function (): void {
+            Route::get('coupons', [AdminCouponController::class, 'index']);
+            Route::post('coupons', [AdminCouponController::class, 'store']);
+            Route::get('coupons/{coupon}', [AdminCouponController::class, 'show'])->whereNumber('coupon');
+            Route::patch('coupons/{coupon}', [AdminCouponController::class, 'update'])->whereNumber('coupon');
+            Route::delete('coupons/{coupon}', [AdminCouponController::class, 'destroy'])->whereNumber('coupon');
+            Route::get('coupon-reservations', [AdminCouponController::class, 'reservations']);
+            Route::post('coupon-reservations/{reservation}/release', [AdminCouponController::class, 'release'])->whereUuid('reservation');
+        });
+
+        // Per-customer pricing (customerPricing).
+        Route::middleware('can.permission:customerPricing')->group(function (): void {
+            Route::get('customer-pricing', [AdminCustomerPricingController::class, 'index']);
+            Route::post('customers/{customer}/pricing', [AdminCustomerPricingController::class, 'store'])->whereNumber('customer');
+            Route::post('customer-assignments/{assignment}/revoke', [AdminCustomerPricingController::class, 'revoke'])->whereNumber('assignment');
+        });
+
+        // Tax configuration (taxConfig).
+        Route::middleware('can.permission:taxConfig')->group(function (): void {
+            Route::get('tax-configurations', [AdminTaxController::class, 'index']);
+            Route::post('tax-configurations', [AdminTaxController::class, 'store']);
+            Route::get('tax-configurations/{taxConfiguration}', [AdminTaxController::class, 'show'])->whereNumber('taxConfiguration');
+            Route::patch('tax-configurations/{taxConfiguration}', [AdminTaxController::class, 'update'])->whereNumber('taxConfiguration');
+        });
+
+        // Price history ledger (pricingHistory) + stored base prices (products).
+        Route::get('price-history', [AdminPriceHistoryController::class, 'index'])
+            ->middleware('can.permission:pricingHistory');
+        Route::post('sellables/{type}/{id}/base-price', [AdminPricingController::class, 'basePrice'])
+            ->where(['type' => 'product|variant'])->whereNumber('id')
+            ->middleware('can.permission:products');
+
+        // Bulk price management — preview → confirm (bulkPrices, §30).
+        Route::prefix('bulk')->middleware('can.permission:bulkPrices')->group(function (): void {
+            Route::get('', [AdminBulkPriceController::class, 'index']);
+            Route::post('preview', [AdminBulkPriceController::class, 'preview']);
+            Route::get('{bulkOperation}', [AdminBulkPriceController::class, 'show'])->whereNumber('bulkOperation');
+            Route::post('{bulkOperation}/confirm', [AdminBulkPriceController::class, 'confirm'])->whereNumber('bulkOperation');
+        });
+
+        // Price import / export (priceListImport | priceLists, §31).
+        Route::prefix('imports')->middleware('can.permission:priceListImport')->group(function (): void {
+            Route::post('', [AdminPriceImportController::class, 'store']);
+            Route::get('', [AdminPriceImportController::class, 'index']);
+            Route::get('{import}', [AdminPriceImportController::class, 'show'])->whereNumber('import');
+        });
+        Route::get('exports', [AdminPriceExportController::class])
+            ->middleware('can.permission:priceLists');
     });
 });

@@ -88,6 +88,40 @@ export interface CouponChangedEvent extends RealtimeEventBase<'coupon.changed'> 
   hint?: EntityHintMeta;
 }
 
+/**
+ * V5 backend commercial broadcasts (§35). The server emits typed dotted events
+ * for promotions, price lists, daily offers, coupons, tax, bulk and import/export;
+ * they all funnel into one authoritative pricing family on the client.
+ */
+export type PricingBroadcastType =
+  | 'promotion.created'
+  | 'promotion.updated'
+  | 'promotion.transitioned'
+  | 'promotion.deleted'
+  | 'daily_offer.created'
+  | 'daily_offer.updated'
+  | 'price_list.created'
+  | 'price_list.updated'
+  | 'price_list.retired'
+  | 'bulk_price.previewed'
+  | 'bulk_price.confirmed'
+  | 'tax_configuration.updated'
+  | 'price_import.queued'
+  | 'price_export.completed'
+  | 'coupon.created'
+  | 'coupon.updated'
+  | 'coupon.deleted'
+  | 'coupon.reserved'
+  | 'coupon.consumed'
+  | 'coupon.released'
+  | 'coupon.expired';
+
+export interface PricingChangedEvent extends RealtimeEventBase<PricingBroadcastType> {
+  entityIds: string[];
+  changedFields?: string[];
+  hint?: EntityHintMeta;
+}
+
 export interface CategoryChangedEvent extends RealtimeEventBase<'category.changed'> {
   entityIds: string[];
   changedFields?: string[];
@@ -207,6 +241,7 @@ export type RealtimeEvent =
   | StockChangedEvent
   | DiscountChangedEvent
   | CouponChangedEvent
+  | PricingChangedEvent
   | CategoryChangedEvent
   | BrandChangedEvent
   | SettingsChangedEvent

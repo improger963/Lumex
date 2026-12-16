@@ -222,7 +222,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const startedAt = Date.now();
 
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (options.body !== undefined) {
+  // Multipart uploads (price/product import) must not carry an explicit
+  // JSON content-type or a stringified body — the browser sets the boundary.
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json';
   }
   const token = options.anonymous ? null : getBackendToken();
@@ -241,7 +244,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = await fetch(url, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
       signal: controller.signal,
       mode: 'cors',
       // Cookies carry the session; the server CORS allowlist echoes the origin

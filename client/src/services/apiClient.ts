@@ -6,6 +6,7 @@ import { categoriesTransport } from './http/categoriesTransport';
 import { adminUsersTransport } from './http/adminUsersTransport';
 import { inventoryTransport } from './http/inventoryTransport';
 import { procurementTransport } from './http/procurementTransport';
+import { pricingTransport } from './http/pricingTransport';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -216,6 +217,13 @@ export const api = {
   // transport rejects loudly in demo mode rather than fabricating stock.
   inventoryApi: inventoryTransport,
   procurementApi: procurementTransport,
+
+  // ---------------- V5 PRICING, PROMOTIONS & COUPONS (backend-native) -----
+  // Authoritative commercial surface. In backend mode every price, discount,
+  // coupon, tax and quote comes from the server unchanged; in demo mode the
+  // backend-only methods reject loudly and the storefront keeps its isolated
+  // demo pricing. There is never a silent fall back to mock money (§36).
+  pricingApi: pricingTransport,
 
   // ---------------- ORDERS & CHECKOUT ----------------
 

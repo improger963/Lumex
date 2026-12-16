@@ -7,6 +7,7 @@ import { Check, GitCompareArrows, Heart, LoaderCircle, ShoppingCart, Star } from
 import { toast } from 'sonner';
 import { useWishlist } from '../../hooks/useCommerce';
 import { useWholesaleTier } from '../../hooks/useCustomerPricingGroup';
+import { overlayAuthoritativePrice, useAuthoritativePriceCard } from '../../hooks/usePricing';
 import { useProductDeliveryEstimate } from '../../hooks/useDelivery';
 import { LUMEX_EASE, MOTION_DURATION, useLumexReducedMotion } from '../../lib/motion';
 import { queryKeys } from '../../lib/queryKeys';
@@ -78,10 +79,24 @@ function ProductCardInner({
     ? !deliveryEstimate.available
     : product.stock <= 0;
   const resolved = resolveCatalogPricing(product, Date.now(), wholesaleTier);
+  // V5 §38: in backend mode the server's authoritative card overlays the demo
+  // figure so the storefront never shows a locally-computed price once the
+  // commercial engine is live. In demo mode the card is null and everything
+  // below is byte-for-byte the previous `resolved` behavior.
+  const { data: priceCard } = useAuthoritativePriceCard('product', product.id);
+  const display = overlayAuthoritativePrice(
+    {
+      price: resolved.price,
+      basePrice: resolved.pricing.basePrice,
+      discountPercent: resolved.discountPercent,
+      discountStatus: resolved.discountStatus,
+    },
+    priceCard,
+  );
   const hasActiveDiscount =
-    resolved.discountStatus === 'active' &&
-    resolved.pricing.basePrice > resolved.price;
-  const discountPercent = hasActiveDiscount ? resolved.discountPercent : 0;
+    display.discountStatus === 'active' &&
+    display.basePrice > display.price;
+  const discountPercent = hasActiveDiscount ? display.discountPercent : 0;
   const wholesaleApplied = resolved.wholesaleApplied;
   const wholesaleLabel =
     wholesaleApplied?.group === 'vip'
@@ -96,14 +111,14 @@ function ProductCardInner({
   const ratingAvg = product.ratingAvg ?? 0;
 
   useEffect(() => {
-    if (prevPriceRef.current !== null && prevPriceRef.current !== resolved.price) {
+    if (prevPriceRef.current !== null && prevPriceRef.current !== display.price) {
       setPriceHighlighted(true);
       const timer = setTimeout(() => setPriceHighlighted(false), 1200);
-      prevPriceRef.current = resolved.price;
+      prevPriceRef.current = display.price;
       return () => clearTimeout(timer);
     }
-    prevPriceRef.current = resolved.price;
-  }, [resolved.price]);
+    prevPriceRef.current = display.price;
+  }, [display.price]);
 
   const handleMouseEnter = () => {
     if (prefetchTimerRef.current) {
@@ -129,7 +144,7 @@ function ProductCardInner({
     e.preventDefault();
     e.stopPropagation();
     if (isOutOfStock) return;
-    addToCart(product.id, 1, { expectedPrice: resolved.price });
+    addToCart(product.id, 1, { expectedPrice: display.price });
     setJustAdded(true);
     if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
     addedTimerRef.current = setTimeout(() => setJustAdded(false), 1500);
@@ -291,8 +306,8 @@ function ProductCardInner({
         <div className="col-span-2 flex min-w-0 flex-wrap items-end justify-between gap-3 xl:col-span-1 xl:flex-col xl:items-stretch">
           <div className="flex flex-col gap-1">
             <PriceBlock
-              price={resolved.price}
-              originalPrice={hasActiveDiscount ? resolved.pricing.basePrice : undefined}
+              price={display.price}
+              originalPrice={hasActiveDiscount ? display.basePrice : undefined}
               layout="column"
               size="card"
               className="xl:items-end"
@@ -425,8 +440,8 @@ function ProductCardInner({
             )}
           >
             <PriceBlock
-              price={resolved.price}
-              originalPrice={hasActiveDiscount ? resolved.pricing.basePrice : undefined}
+              price={display.price}
+              originalPrice={hasActiveDiscount ? display.basePrice : undefined}
               size="card"
               layout="column"
               className="min-h-14"

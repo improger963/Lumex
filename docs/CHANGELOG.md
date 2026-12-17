@@ -626,3 +626,50 @@ V8.1 and V8.2 are marked separately; V8.2 is a **partial, in-progress** phase.
   flows domain → outbox → balanced entry end to end**, RBAC 403 for
   manager/customer) — server suite **103 passed / 645 assertions**, `pint` clean.
   Documented in `docs/backend/FINANCE_ARCHITECTURE.md` §13.
+
+## 2026-12-17 — Backend V8.2: customer revenue cycle (revenue, COGS, receivables)
+
+Second V8.2 tranche on top of the outbox foundation: the customer-side revenue
+cycle now posts for real at the correct accounting boundaries. V8.2 remains
+**in progress** — the supplier/cost side and return/refund accounting are not
+shipped yet.
+
+- **Revenue recognition at transfer of control (§04/§05)**: `FulfillOrder` calls
+  `ReceivableLedger::onFulfilled()` inside the fulfilment transaction — a
+  cumulative high-water-mark delta per order, posted as
+  `Dr receivable (1110) / Cr sales revenue (4010) + delivery revenue (4020) +
+  tax payable (2110)`. Partial fulfilments recognise only the increment;
+  delivery revenue is earned only when every line has fully shipped. Revenue is
+  never recognised at order creation or payment capture, and replays never
+  double-post (monotonic `source_event_id` `order:{id}:revenue:{total}`).
+- **Historical-cost COGS (§08)**: issued cost is accumulated from
+  `InventoryMovement.unit_cost_minor` during the actual consumption; posted as
+  `Dr COGS (5000) / Cr inventory (1210)`. A zero-cost issue never fabricates a
+  COGS posting (`FINANCE_COST_MISSING` guards the rule); InventoryEngine remains
+  the sole stock writer.
+- **Customer receivables + advance settlement (§06/§07)**: new additive
+  `customer_receivables` table (per-order recognition/settlement marks,
+  `ReceivableStatus: open → partially_settled → settled`). Confirmed payments
+  raise `advanced_minor`; one `ReceivableLedger::allocate()` settles the
+  outstanding obligation `Dr customer advance (2120) / Cr receivable (1110)`,
+  capped at the outstanding amount — over-receipts stay as liability, and no
+  allocation posts touch cash again.
+- **Three new genuinely-built posting types** (`sale_revenue_recognized`,
+  `cost_of_goods_sold_recognized`, `customer_advance_allocated`) with matching
+  `PostingRules` arms and en-US labels; still no placeholder enum cases and no
+  default rule. No new chart accounts or `account_map` keys were needed.
+- **Admin visibility (§33/§42)**: read-only `GET /admin/finance/receivables`
+  (+ `/{receivable}`) under the `finance` capability with
+  `CustomerReceivablePolicy` (view/viewAny only) and
+  `CustomerReceivableResource` (minor-unit marks + derived outstanding/available
+  advance). Receivables move only through domain operations — no mutation verb.
+- **Domain never breaks**: posting intents are enqueued inside the domain
+  transaction; resolution failures park the intent for the sweep and never roll
+  back fulfilment or payment capture.
+- Verified: `RevenueRecognitionContractTest` (10 tests — boundary recognition
+  with exact Dr/Cr lines, partial increment without double posting, delivery
+  only at full shipment, zero-cost honesty, advance settlement without new
+  cash, allocation cap, unmapped account parks the recognition fail-closed,
+  no revenue at order creation, RBAC + read-only visibility) — server suite
+  **113 passed / 706 assertions**, `pint` clean. Documented in
+  `docs/backend/FINANCE_ARCHITECTURE.md` §14.

@@ -122,18 +122,22 @@ reports using exact decimal/`Money` arithmetic (parity with
 > ([FINANCE_ARCHITECTURE.md](./FINANCE_ARCHITECTURE.md)). V8.1 posts only
 > human-authorised `manual | adjustment | opening` entries.
 >
-> **V8.2 — domain integration (in progress).** The first slice landed a durable
+> **V8.2 — domain integration (in progress).** Shipped so far: the durable
 > transactional-outbox posting spine (`financial_posting_jobs` +
-> `FinancialPostingCoordinator`), the fail-closed configurable system→account map
-> (§03) and the first genuine domain flow — a confirmed customer payment posting
-> Dr cash|bank / Cr customer advance through the outbox, with read-only admin
-> visibility of pending intents. **Still a later phase (NOT shipped):** revenue
-> recognition at the transfer-of-control boundary, receivables/payables, COGS,
-> refunds/returns accounting, procurement & supplier postings, cash/bank/transfer
-> registers, tax/FX, opening balances, backfill and reconciliation flows, BI/report
-> endpoints and the frontend finance integration. Backend V8 as a whole is **not**
-> complete — V8.1 core and the V8.2 foundation are done; the remaining V8.2 domain
-> postings are open work.
+> `FinancialPostingCoordinator`) with the fail-closed configurable system→account
+> map (§03); the confirmed-payment flow (Dr cash|bank / Cr customer advance); and
+> the customer revenue cycle — revenue recognition at the transfer-of-control
+> boundary (Dr receivable / Cr sales + delivery + tax), historical-cost COGS
+> (Dr COGS / Cr inventory, never zero-substituted), `customer_receivables` with
+> advance settlement allocation, and read-only admin visibility of posting jobs
+> and receivables. **Still a later phase (NOT shipped):** the supplier/cost side
+> (goods receipt, supplier invoices, payables, supplier payments/returns),
+> return & refund accounting, cash/bank registers, provider settlements,
+> transfers, expenses, delivery-carrier, tax/FX, opening balances, backfill and
+> reconciliation flows, the remaining admin APIs, BI/report endpoints and the
+> frontend finance integration. Backend V8 as a whole is **not** complete — V8.1
+> core is done and V8.2 has delivered the customer revenue cycle; the remaining
+> V8.2 domain postings are open work.
 
 ## Phase 7 — CMS, Media, Notifications, Support, Marketing, Analytics
 

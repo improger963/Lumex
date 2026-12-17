@@ -14,6 +14,7 @@ use App\Models\PaymentMethod;
 use App\Models\PaymentTransaction;
 use App\Models\User;
 use App\Services\Finance\Integration\FinancialPostingCoordinator;
+use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Payments\Providers\PaymentProviderAdapter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -323,6 +324,23 @@ class PaymentEngine
             sourceRecordId: (string) $txn->id,
             actor: $actor,
         );
+
+        // §05 / §06 — book the receipt against the order's receivable so revenue
+        // recognition (before or after this payment) can settle it from the advance
+        // pool. Operational tracking only; never breaks the payment (§04).
+        try {
+            $order = Order::query()->find($intent->order_id);
+            if ($order !== null) {
+                app(ReceivableLedger::class)->onPaymentReceived(
+                    $order,
+                    (int) $txn->amount_minor,
+                    (string) $txn->currency,
+                    $actor,
+                );
+            }
+        } catch (\Throwable) {
+            // A receivable bookkeeping surprise must never affect a committed payment.
+        }
     }
 
     /**

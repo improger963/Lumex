@@ -24,6 +24,7 @@ use App\Models\Coupon;
 use App\Models\CouponReservation;
 use App\Models\CustomerAddress;
 use App\Models\CustomerPricingAssignment;
+use App\Models\CustomerReceivable;
 use App\Models\FinancialAccount;
 use App\Models\FinancialJournalEntry;
 use App\Models\FinancialPeriod;
@@ -62,6 +63,7 @@ use App\Policies\CouponPolicy;
 use App\Policies\CouponReservationPolicy;
 use App\Policies\CustomerAddressPolicy;
 use App\Policies\CustomerPricingAssignmentPolicy;
+use App\Policies\CustomerReceivablePolicy;
 use App\Policies\FinancialAccountPolicy;
 use App\Policies\FinancialJournalEntryPolicy;
 use App\Policies\FinancialPeriodPolicy;
@@ -306,6 +308,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(FinancialPeriod::class, FinancialPeriodPolicy::class);
         Gate::policy(FinancialJournalEntry::class, FinancialJournalEntryPolicy::class);
         Gate::policy(FinancialPostingJob::class, FinancialPostingJobPolicy::class);
+        Gate::policy(CustomerReceivable::class, CustomerReceivablePolicy::class);
 
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.

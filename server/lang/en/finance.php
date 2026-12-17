@@ -58,5 +58,15 @@ return [
 
     'posting_types' => [
         'payment_received' => 'Payment received',
+        'sale_revenue_recognized' => 'Sale revenue recognized',
+        'cost_of_goods_sold_recognized' => 'Cost of goods sold',
+        'customer_advance_allocated' => 'Customer advance allocated',
+    ],
+
+    'receivable_statuses' => [
+        'open' => 'Open',
+        'partially_settled' => 'Partially settled',
+        'settled' => 'Settled',
+        'void' => 'Void',
     ],
 ];

@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use App\Support\Qty;
@@ -41,6 +42,7 @@ final class FulfillOrder
         private readonly Request $request,
         private readonly InventoryEngine $inventory,
         private readonly SellableItems $sellables,
+        private readonly ReceivableLedger $finance,
     ) {}
 
     /**
@@ -61,6 +63,7 @@ final class FulfillOrder
             $locked->load(['items', 'allocations']);
 
             $fulfilled = 0;
+            $issuedCostMinor = 0;
 
             foreach ($locked->items as $item) {
                 if ($itemIds !== null && ! in_array((int) $item->id, array_map(intval(...), $itemIds), true)) {
@@ -86,7 +89,7 @@ final class FulfillOrder
                     $sellable = $this->sellables->resolve((string) $allocation->sellable_type, (int) $allocation->sellable_id);
 
                     // §23: one consumption movement — on_hand and reserved both drop.
-                    $this->inventory->apply($sellable, $warehouse, MovementType::ReservationConsumed, $take, [
+                    $consume = $this->inventory->apply($sellable, $warehouse, MovementType::ReservationConsumed, $take, [
                         'reference_type' => 'order',
                         'reference_id' => (string) $locked->id,
                         'reference_number' => $locked->order_number,
@@ -94,6 +97,13 @@ final class FulfillOrder
                         'actor' => $actor,
                         'idempotency_key' => 'fulfill:'.$locked->id.':'.$allocation->id,
                     ]);
+
+                    // §08 — accumulate ORIGINAL issue cost (never current supplier price,
+                    // never a zero substitute): unknown-cost issues simply add nothing.
+                    $unitCost = $consume['movement']->unit_cost_minor;
+                    if ($unitCost !== null && (int) $unitCost > 0) {
+                        $issuedCostMinor += (int) round((float) $take * (int) $unitCost);
+                    }
 
                     $fullyDone = Qty::lte($take, (string) $allocation->quantity);
                     $allocation->forceFill([
@@ -142,6 +152,12 @@ final class FulfillOrder
                 reasonCode: 'fulfilled',
                 metadata: ['items' => $fulfilled],
             );
+
+            // §04 / §05 / §06 / §08 — durable revenue-cycle postings inside THIS
+            // transaction: recognise the incremental revenue + historical COGS at the
+            // transfer-of-control boundary and settle any received advance. Failures in
+            // posting never roll back or break fulfilment (§04); intents are parked.
+            $this->finance->onFulfilled($locked, $issuedCostMinor, $actor);
 
             return ['order' => $locked, 'fulfilled' => $fulfilled, 'status' => $to];
         });

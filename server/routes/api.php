@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductVariantController;
 use App\Http\Controllers\Api\V1\Admin\AdminPromotionController;
 use App\Http\Controllers\Api\V1\Admin\AdminPurchaseOrderController;
+use App\Http\Controllers\Api\V1\Admin\AdminReceivableController;
 use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
 use App\Http\Controllers\Api\V1\Admin\AdminReservationController;
 use App\Http\Controllers\Api\V1\Admin\AdminReturnController;
@@ -382,6 +383,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         // Posting outbox visibility (V8.2 §42) — read-only pending/reconcilable intents.
         Route::get('posting-jobs', [AdminPostingJobController::class, 'index']);
         Route::get('posting-jobs/{job}', [AdminPostingJobController::class, 'show'])->whereNumber('job');
+
+        // Customer receivables + advance settlement (V8.2 §05 / §33) — read-only.
+        Route::get('receivables', [AdminReceivableController::class, 'index']);
+        Route::get('receivables/{receivable}', [AdminReceivableController::class, 'show'])->whereNumber('receivable');
     });
 
     /* -----------------------------------------------------------------

@@ -325,3 +325,82 @@ outbox → balanced ledger entry end to end** over the real HTTP stack; finance 
 list/read posting intents while manager and customer are 403.
 
 Full server suite green (**103 passed / 645 assertions**); `pint` clean.
+
+## 14. V8.2 — customer revenue cycle (revenue recognition, COGS, receivables, settlement)
+
+Reference spec: `LUMEX BACKEND V8.2 §04 / §05 / §06 / §07 / §08 / §33`. This lands the
+**first full end-to-end domain cycle** on top of the §13 posting spine — real posting
+rules, operational records and admin visibility, not infrastructure.
+
+### 14.1 Recognition boundary (§04 / §05)
+
+Revenue is recognised at **transfer of control = fulfilment**, never at order creation
+and never merely because a payment arrived. `FulfillOrder` calls
+`ReceivableLedger::onFulfilled()` **inside the fulfilment transaction**, which:
+
+- computes cumulative merchandise / tax / delivery minor units from the **immutable
+  order commercial snapshots** (`line_total_minor`, `tax_alloc_minor` proportional to
+  `fulfilled_qty / quantity`; delivery fee only once the whole order ships);
+- posts the **increment** vs. the receivable high-water marks (partial fulfilment
+  recognises the delta and a replay recognises nothing — no double-count);
+- enqueues `sale_revenue_recognized`:
+
+```
+Dr customer receivable (1110)   recognised Δ
+    Cr sales revenue   (4010)   merchandise Δ
+    Cr delivery revenue(4020)   delivery Δ   (only when earned)
+    Cr sales tax payable(2110)  tax Δ        (configured liability only)
+```
+
+`§26` tax is booked only from the order's authoritative tax snapshot (configured V5
+rates); nothing is invented and a zero-tax line is simply omitted.
+
+### 14.2 COGS from historical cost (§08)
+
+`FulfillOrder` accumulates the **original issue cost** from the `reservation_consumed`
+`InventoryMovement.unit_cost_minor` snapshots produced during picking and passes it to
+the ledger, which enqueues `cost_of_goods_sold_recognized` (`Dr cogs 5000 / Cr
+inventory 1210`). Current supplier prices are never used; a zero/unknown-cost issue is
+never substituted — COGS simply does not post for it (exposed, not fabricated).
+
+### 14.3 Receivables + advance settlement (§05 / §06 / §07)
+
+`customer_receivables` is an **operational index** (exact minor-unit high-water marks:
+recognized / merchandise / delivery / tax / cogs / advanced / allocated; balances stay
+authoritative only in the journal). A confirmed payment records `payment_received` (Cr
+advance, §13.4) and bumps `advanced_minor`; once revenue is recognised,
+`ReceivableLedger::allocate()` applies available advance against the outstanding
+obligation — `customer_advance_allocated` (`Dr customer advance 2120 / Cr receivable
+1110`). Allocation is capped at outstanding (no negative balances, no over-allocation);
+the net result for a paid+fulfilled order is cash up, revenue up, COGS up, and both the
+advance and receivable netted to zero.
+
+### 14.4 Admin visibility (§33)
+
+Read-only `GET /admin/finance/receivables` (+ `/{id}`) under the `finance` capability —
+`CustomerReceivablePolicy` (view/viewAny only), `CustomerReceivableResource`. No
+mutation verb: receivables move only through authoritative domain operations.
+
+### 14.5 Guarantees proven by tests (§14)
+
+`tests/Feature/RevenueRecognitionContractTest.php` (10 tests): fulfilment posts the
+balanced revenue + COGS entries; partial fulfilment recognises only the increment and a
+replay never double-posts; delivery revenue lands only when the order fully ships; a
+zero-cost issue never fabricates COGS (revenue still recognises); a received advance
+settles a recognised receivable with no new cash; allocation cannot exceed outstanding
+(over-receipt stays a liability); an unmapped receivable account fails closed (intent
+parked `pending`, nothing posted); nothing is recognised at order creation; finance
+admins list/read receivables while manager/customer are 403.
+
+Full server suite green (**113 passed / 706 assertions**); `pint` clean.
+
+### 14.6 Still open in V8.2
+
+The **supplier / cost side** (goods-receipt GRNI, supplier invoices, payables, supplier
+payments/advances/returns), **return & refund accounting** (§14–§16), **cash registers &
+sessions, bank accounts & reconciliation, provider settlements, internal transfers,
+expense management** (§17–§24), **delivery-carrier & business-tax postings, FX/
+revaluation, opening balances, adjustments, historical backfill and cross-domain
+reconciliation** (§25–§32) and the remaining admin APIs are **not yet implemented**.
+`FinancialPostingType` still carries only the four genuinely-built customer rules; no
+placeholder cases were added. Backend V8.2 as a whole is **not complete**.

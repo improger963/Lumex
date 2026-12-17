@@ -61,6 +61,12 @@ return [
         'sale_revenue_recognized' => 'Sale revenue recognized',
         'cost_of_goods_sold_recognized' => 'Cost of goods sold',
         'customer_advance_allocated' => 'Customer advance allocated',
+        'goods_receipt_recognized' => 'Goods receipt recognized',
+        'supplier_invoice_recognized' => 'Supplier invoice recognized',
+        'supplier_payment_confirmed' => 'Supplier payment confirmed',
+        'supplier_advance_recorded' => 'Supplier advance recorded',
+        'supplier_advance_allocated' => 'Supplier advance allocated',
+        'supplier_return_recognized' => 'Supplier return recognized',
     ],
 
     'receivable_statuses' => [
@@ -68,5 +74,45 @@ return [
         'partially_settled' => 'Partially settled',
         'settled' => 'Settled',
         'void' => 'Void',
+    ],
+
+    'supplier_invoice_statuses' => [
+        'draft' => 'Draft',
+        'submitted' => 'Submitted',
+        'under_review' => 'Under review',
+        'approved' => 'Approved',
+        'recognized' => 'Recognized',
+        'rejected' => 'Rejected',
+        'cancelled' => 'Cancelled',
+    ],
+
+    'supplier_payable_statuses' => [
+        'open' => 'Open',
+        'partially_settled' => 'Partially settled',
+        'settled' => 'Settled',
+        'cancelled' => 'Cancelled',
+    ],
+
+    'supplier_payment_statuses' => [
+        'draft' => 'Draft',
+        'pending' => 'Pending',
+        'confirmed' => 'Confirmed',
+        'rejected' => 'Rejected',
+        'cancelled' => 'Cancelled',
+    ],
+
+    'grni_statuses' => [
+        'open' => 'Open',
+        'partially_invoiced' => 'Partially invoiced',
+        'fully_invoiced' => 'Fully invoiced',
+        'cancelled' => 'Cancelled',
+    ],
+
+    'supplier_credit_statuses' => [
+        'issued' => 'Issued',
+        'partially_applied' => 'Partially applied',
+        'fully_applied' => 'Fully applied',
+        'refunded' => 'Refunded',
+        'cancelled' => 'Cancelled',
     ],
 ];

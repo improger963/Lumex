@@ -13,6 +13,7 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Finance\Integration\SupplierLedger;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use App\Support\CatalogCache;
@@ -39,6 +40,7 @@ final class PostGoodsReceipt
         private readonly CatalogCache $cache,
         private readonly InventoryEngine $engine,
         private readonly SellableItems $sellables,
+        private readonly SupplierLedger $finance,
     ) {}
 
     /**
@@ -123,6 +125,8 @@ final class PostGoodsReceipt
                 $plan,
             ));
 
+            $acceptedCostMinor = 0; // V8.2.3 §05 — cumulative accepted acquisition cost.
+
             foreach ($plan as $p) {
                 /** @var PurchaseOrderItem $item */
                 $item = $p['item'];
@@ -153,6 +157,9 @@ final class PostGoodsReceipt
                         'actor' => $actor,
                     ]);
 
+                    // V8.2.3 §05 — accumulate accepted cost for GRNI posting.
+                    $acceptedCostMinor += (int) round((float) $p['accepted'] * (int) $item->unit_price_minor);
+
                     // Accepted goods settle the informational incoming hint (§06).
                     $this->engine->adjustIncoming($sellable, $warehouse, Qty::negate($p['accepted']));
 
@@ -169,6 +176,9 @@ final class PostGoodsReceipt
                 'received_at' => $fullyReceived ? now() : $fresh->received_at,
             ])->save();
             $this->bumpVersion($fresh);
+
+            // V8.2.3 §05 — enqueue GRNI posting inside the receipt transaction.
+            $this->finance->onGoodsReceiptPosted($receipt, $acceptedCostMinor, $actor);
 
             return [
                 'receipt' => $receipt->load('items'),

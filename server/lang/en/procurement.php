@@ -39,6 +39,13 @@ return [
         'RETURN_LINES_REQUIRED' => 'A supplier return needs at least one line.',
         'RETURN_NOT_ELIGIBLE' => 'These goods are not eligible for return to the supplier.',
         'RETURN_OVER_ELIGIBLE' => 'You cannot return more than the eligible received quantity.',
+        // Supplier accounting (V8.2.3 §07).
+        'DUPLICATE_INVOICE' => 'An active supplier invoice with that number and currency already exists.',
+        'INVOICE_NOT_APPROVABLE' => 'Only a submitted or under-review invoice can be approved.',
+        'INVOICE_NOT_RECOGNIZABLE' => 'Only an approved invoice can be recognized.',
+        'INVOICE_ALREADY_CANCELLED' => 'This invoice has already been cancelled.',
+        'PAYMENT_NOT_CONFIRMABLE' => 'Only a pending supplier payment can be confirmed.',
+        'ADVANCE_NOT_AVAILABLE' => 'No supplier advance is available for this supplier and currency.',
     ],
 
     'purchase_order_statuses' => [

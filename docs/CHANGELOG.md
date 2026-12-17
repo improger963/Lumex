@@ -673,3 +673,75 @@ shipped yet.
   no revenue at order creation, RBAC + read-only visibility) — server suite
   **113 passed / 706 assertions**, `pint` clean. Documented in
   `docs/backend/FINANCE_ARCHITECTURE.md` §14.
+
+## 2026-12-17 — Backend V8.2.3: supplier & procurement accounting (GRNI, invoices, payables, payments, advances, returns)
+
+Third V8.2 tranche: the supplier accounting cycle now posts for real at the correct
+operational boundaries, mirroring the customer-side revenue cycle already shipped in
+§14. V8.2 as a whole remains **in progress** — customer returns/refunds, treasury,
+expenses, FX and reconciliation are still open.
+
+- **Two new chart accounts**: `1120 supplier_advance` (asset, under `1100`) and
+  `2020 grni` (liability, under `2000`); `config/lumex.php` account_map grew
+  `supplier_advance` and `grni`. Every other posting reuses existing codes.
+- **Eight additive tables** (`supplier_grni_balances`, `supplier_invoices`,
+  `supplier_invoice_lines`, `supplier_payables`, `supplier_payments`,
+  `supplier_payment_allocations`, `supplier_advances`, `supplier_credits`) with
+  hard uniqueness guarantees (one GRNI per receipt, one payable per invoice, one
+  advance per (supplier, currency), invoice number unique per (supplier, currency))
+  so no duplicate liability can be created at the schema level.
+- **Five new status enums** (`SupplierInvoiceStatus`, `SupplierPayableStatus`,
+  `SupplierPaymentStatus`, `GrniStatus`, `SupplierCreditStatus`) with recognisable
+  / postable / eligible guards; eight new Eloquent models with derived helpers
+  (`outstandingMinor`, `availableMinor`, `refreshStatus`).
+- **Six new genuinely-built posting types** —
+  `goods_receipt_recognized`, `supplier_invoice_recognized`,
+  `supplier_payment_confirmed`, `supplier_advance_recorded`,
+  `supplier_advance_allocated`, `supplier_return_recognized` — each paired with a
+  real `PostingRules` arm; `build()` still has no default case, so adding an enum
+  entry without a rule fails closed at compile time.
+- **GRNI at receipt (§05)**: `PostGoodsReceipt` accumulates
+  `qty_accepted × unit_cost_minor` inside the receipt transaction and calls
+  `SupplierLedger::onGoodsReceiptPosted()`; posts
+  `Dr inventory (1210) / Cr GRNI (2020)`. Zero-cost receipts simply skip.
+- **Invoice lifecycle (§07–§10)**:
+  `PostSupplierInvoice → Submitted → approve → Approved → recognize → Recognized`
+  with 3-way match (quantity and price mismatch recorded in `match_result`);
+  recognition posts `Dr GRNI + inventory adjustment = Cr payable (2010)` and
+  creates the sole `SupplierPayable` row. `grni_minor + cost_adjustment_minor`
+  must equal `total_minor` or the rule throws `FINANCE_UNBALANCED_FACTS`.
+- **Payments (§12 / §13)** split cleanly: allocated portion →
+  `Dr payable / Cr cash|bank`; unallocated remainder →
+  `Dr supplier_advance / Cr cash|bank`. Cash never moves twice.
+  `settlementAccountKey(method_code)` chooses the credit side.
+- **Advance allocation (§14)** is a settlement, not a new cash event:
+  `Dr payable / Cr supplier_advance`, capped by both available advance and
+  outstanding payable.
+- **Supplier returns (§16)** keep the physical stock movement in
+  `IssueSupplierReturn` and add only the financial mirror in
+  `SupplierLedger::onReturnIssued()` — `Dr payable / Cr inventory` if the
+  receipt is already invoiced, otherwise `Dr GRNI / Cr inventory`.
+- **GRNI FIFO offset** walks eligible balances by ascending goods-receipt id,
+  locks each and applies up to outstanding — never over-applies, never crosses
+  suppliers.
+- **Nine new `AuditEvent` cases** and `FinanceEvent` emissions on every
+  supplier-mutation action; admin Reverb channel and audit trail see each
+  transition.
+- **Admin surface (§23)** under the existing `finance` capability: three new
+  policies (`SupplierInvoicePolicy`, `SupplierPayablePolicy`,
+  `SupplierPaymentPolicy`), three resources, four controllers and 17 routes —
+  supplier-invoices (list/show/store/approve/recognize/cancel),
+  supplier-payables (list/show), supplier-payments (list/show/store/confirm),
+  supplier-grni, supplier-statement/{supplierId},
+  supplier-advances/allocate.
+- **Localization**: `lang/en/finance.php` grew the six new posting-type keys plus
+  five status label groups; `lang/en/procurement.php` grew the six new V8.2.3
+  error messages. `hy` / `ru` reuse English fallbacks per V8.2 convention —
+  nothing invented.
+- Verified: `SupplierAccountingContractTest` (14 tests — GRNI recognition,
+  zero-cost honesty, replay safety, invoice offset + price-variance adjustment,
+  allocated payment, unallocated advance, mixed payment without double cash,
+  advance settlement, over-allocation guard, invoiced vs. uninvoiced return,
+  admin visibility + non-finance 403) — server suite
+  **127 passed / 797 assertions**, `pint` clean. Documented in
+  `docs/backend/FINANCE_ARCHITECTURE.md` §15.

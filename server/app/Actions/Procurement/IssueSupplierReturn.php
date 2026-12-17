@@ -10,10 +10,12 @@ use App\Enums\SupplierReturnStatus;
 use App\Exceptions\ApiException;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
+use App\Models\GrniBalance;
 use App\Models\Supplier;
 use App\Models\SupplierReturn;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Finance\Integration\SupplierLedger;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use App\Support\CatalogCache;
@@ -40,6 +42,7 @@ final class IssueSupplierReturn
         private readonly CatalogCache $cache,
         private readonly InventoryEngine $engine,
         private readonly SellableItems $sellables,
+        private readonly SupplierLedger $finance,
     ) {}
 
     /**
@@ -130,6 +133,7 @@ final class IssueSupplierReturn
             ));
 
             $return->load('items');
+            $totalCostMinor = 0; // V8.2.3 §16 — cumulative return cost for posting.
             foreach ($specs as $index => $s) {
                 $returnItem = $return->items[$index];
 
@@ -142,6 +146,21 @@ final class IssueSupplierReturn
                     'idempotency_key' => "supplier_return:{$return->id}:line:{$returnItem->id}",
                     'actor' => $actor,
                 ]);
+
+                // Accumulate cost from original receipt snapshot.
+                if ($s['item']->unit_cost_minor !== null && (int) $s['item']->unit_cost_minor > 0) {
+                    $totalCostMinor += (int) round((float) $s['qty'] * (int) $s['item']->unit_cost_minor);
+                }
+            }
+
+            // V8.2.3 §16 — enqueue return financial posting inside the return transaction.
+            if ($totalCostMinor > 0) {
+                $isInvoiced = $receipt !== null
+                    && GrniBalance::query()
+                        ->where('goods_receipt_id', $receipt->id)
+                        ->where('invoiced_minor', '>', 0)
+                        ->exists();
+                $this->finance->onReturnIssued($return, $totalCostMinor, $isInvoiced, $actor);
             }
 
             return ['supplierReturn' => $return, 'productIds' => array_values(array_unique(array_map(

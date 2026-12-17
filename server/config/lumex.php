@@ -424,10 +424,12 @@ return [
         'account_map' => [
             'cash' => '1010',              // cash on hand
             'bank' => '1020',              // bank / settlement account
-            'receivable' => '1110',        // accounts receivable
+            'receivable' => '1110',        // accounts receivable (customer)
+            'supplier_advance' => '1120',  // supplier advances / credits (asset)
             'customer_advance' => '2120',  // customer deposits / unearned receipts
             'inventory' => '1210',         // merchandise inventory
-            'payable' => '2010',           // accounts payable
+            'payable' => '2010',           // accounts payable (supplier)
+            'grni' => '2020',              // goods received not invoiced (liability)
             'tax_payable' => '2110',       // sales tax payable
             'sales_revenue' => '4010',     // sales revenue
             'delivery_revenue' => '4020',  // shipping / delivery revenue

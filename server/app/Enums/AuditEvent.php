@@ -183,4 +183,15 @@ enum AuditEvent: string
     case ChartOfAccountUpdated = 'finance.chart_of_account.updated';
     case ChartOfAccountDeleted = 'finance.chart_of_account.deleted';
     case FinancialReportExported = 'finance.report.exported';
+
+    // V8.2.3 Supplier accounting — procurement-side financial operations.
+    case SupplierInvoiceSubmitted = 'finance.supplier_invoice.submitted';
+    case SupplierInvoiceApproved = 'finance.supplier_invoice.approved';
+    case SupplierInvoiceRecognized = 'finance.supplier_invoice.recognized';
+    case SupplierInvoiceCancelled = 'finance.supplier_invoice.cancelled';
+    case SupplierPaymentConfirmed = 'finance.supplier_payment.confirmed';
+    case SupplierPaymentCancelled = 'finance.supplier_payment.cancelled';
+    case SupplierAdvanceAllocated = 'finance.supplier_advance.allocated';
+    case SupplierCreditIssued = 'finance.supplier_credit.issued';
+    case SupplierCreditApplied = 'finance.supplier_credit.applied';
 }

@@ -39,6 +39,13 @@ final class PostingRules
             FinancialPostingType::SaleRevenueRecognized => $this->forSaleRevenueRecognized($job),
             FinancialPostingType::CostOfGoodsSoldRecognized => $this->forCostOfGoodsSold($job),
             FinancialPostingType::CustomerAdvanceAllocated => $this->forCustomerAdvanceAllocated($job),
+            // V8.2.3 — supplier / procurement cycle
+            FinancialPostingType::GoodsReceiptRecognized => $this->forGoodsReceiptRecognized($job),
+            FinancialPostingType::SupplierInvoiceRecognized => $this->forSupplierInvoiceRecognized($job),
+            FinancialPostingType::SupplierPaymentConfirmed => $this->forSupplierPaymentConfirmed($job),
+            FinancialPostingType::SupplierAdvanceRecorded => $this->forSupplierAdvanceRecorded($job),
+            FinancialPostingType::SupplierAdvanceAllocated => $this->forSupplierAdvanceAllocated($job),
+            FinancialPostingType::SupplierReturnRecognized => $this->forSupplierReturnRecognized($job),
         };
     }
 
@@ -213,6 +220,204 @@ final class PostingRules
             sourceRecordId: $job->source_record_id,
             description: $description,
         );
+    }
+
+    // ── V8.2.3 Supplier / Procurement rules ─────────────────────────────────────
+
+    /**
+     * V8.2.3 §05 — accepted goods receipt: inventory acquired, GRNI liability created.
+     *
+     *   Dr merchandise inventory (1210)    cost
+     *       Cr goods received not invoiced (2020)   cost
+     *
+     * Cost is the authoritative frozen PO unit_cost × qty_accepted sum, never
+     * current supplier prices. Zero cost is rejected — the domain must not
+     * enqueue this intent unless real cost data exists.
+     */
+    private function forGoodsReceiptRecognized(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $cost = (int) ($payload['cost_minor'] ?? 0);
+        $currency = (string) ($payload['currency'] ?? 'AMD');
+
+        if ($cost <= 0) {
+            throw new ApiException(422, 'FINANCE_COST_MISSING', 'Goods receipt posting requires a positive acquisition cost.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $memo = isset($payload['receipt_number']) ? 'Receipt '.$payload['receipt_number'] : null;
+
+        return $this->posting($job, $currency, 'Goods receipt recognized'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($this->accounts->resolve('inventory'), $cost, null, $memo),
+            JournalLineDraft::credit($this->accounts->resolve('grni'), $cost, null, $memo),
+        ]);
+    }
+
+    /**
+     * V8.2.3 §10 — supplier invoice recognized: GRNI liability converted to AP.
+     *
+     *   Dr goods received not invoiced (2020)    grni_applied
+     *   Dr merchandise inventory (1210)          cost_adjustment   [if price variance or additional charges]
+     *       Cr supplier payable (2010)                            total_minor
+     *
+     * Balance: grni_applied + cost_adjustment === total_minor.
+     * Never posts the same liability twice; idempotency is at the coordinator level.
+     */
+    private function forSupplierInvoiceRecognized(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $total = (int) ($payload['total_minor'] ?? 0);
+        $grni = (int) ($payload['grni_minor'] ?? 0);
+        $adjustment = (int) ($payload['cost_adjustment_minor'] ?? 0);
+        $currency = (string) ($payload['currency'] ?? 'AMD');
+
+        if ($total <= 0) {
+            throw new ApiException(422, 'FINANCE_PAYLOAD_INVALID', 'Supplier invoice recognition requires a positive total.', [
+                'job_id' => $job->id,
+            ]);
+        }
+        if ($grni + $adjustment !== $total) {
+            throw new ApiException(422, 'FINANCE_UNBALANCED_FACTS', 'GRNI + cost_adjustment must equal invoice total.', [
+                'job_id' => $job->id,
+                'grni' => $grni,
+                'cost_adjustment' => $adjustment,
+                'total' => $total,
+            ]);
+        }
+
+        $memo = isset($payload['invoice_number']) ? 'Invoice '.$payload['invoice_number'] : null;
+        $lines = [JournalLineDraft::credit($this->accounts->resolve('payable'), $total, null, $memo)];
+        if ($grni > 0) {
+            $lines[] = JournalLineDraft::debit($this->accounts->resolve('grni'), $grni, null, $memo);
+        }
+        if ($adjustment > 0) {
+            $lines[] = JournalLineDraft::debit($this->accounts->resolve('inventory'), $adjustment, null, $memo);
+        }
+
+        return $this->posting($job, $currency, 'Supplier invoice recognized'.($memo ? ' — '.$memo : ''))->lines($lines);
+    }
+
+    /**
+     * V8.2.3 §13 — confirmed supplier payment against a recognized payable.
+     *
+     *   Dr supplier payable (2010)      amount
+     *       Cr cash (1010) | bank (1020)     amount
+     *
+     * Only called for payments that are allocated to existing payables.
+     * Advance payments (no payable yet) use supplier_advance_recorded.
+     */
+    private function forSupplierPaymentConfirmed(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $amount = (int) ($payload['amount_minor'] ?? 0);
+        $currency = (string) ($payload['currency'] ?? 'AMD');
+
+        if ($amount <= 0) {
+            throw new ApiException(422, 'FINANCE_PAYLOAD_INVALID', 'Supplier payment posting requires a positive amount.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $settlementKey = $this->settlementAccountKey((string) ($payload['method_code'] ?? ''));
+        $memo = isset($payload['payment_number']) ? 'Payment '.$payload['payment_number'] : null;
+
+        return $this->posting($job, $currency, 'Supplier payment confirmed'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($this->accounts->resolve('payable'), $amount, null, $memo),
+            JournalLineDraft::credit($this->accounts->resolve($settlementKey), $amount, null, $memo),
+        ]);
+    }
+
+    /**
+     * V8.2.3 §13 — supplier payment made before a payable exists (advance).
+     *
+     *   Dr supplier advance (1120)   amount
+     *       Cr cash (1010) | bank (1020)  amount
+     */
+    private function forSupplierAdvanceRecorded(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $amount = (int) ($payload['amount_minor'] ?? 0);
+        $currency = (string) ($payload['currency'] ?? 'AMD');
+
+        if ($amount <= 0) {
+            throw new ApiException(422, 'FINANCE_PAYLOAD_INVALID', 'Supplier advance recording requires a positive amount.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $settlementKey = $this->settlementAccountKey((string) ($payload['method_code'] ?? ''));
+        $memo = isset($payload['payment_number']) ? 'Payment '.$payload['payment_number'] : null;
+
+        return $this->posting($job, $currency, 'Supplier advance recorded'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($this->accounts->resolve('supplier_advance'), $amount, null, $memo),
+            JournalLineDraft::credit($this->accounts->resolve($settlementKey), $amount, null, $memo),
+        ]);
+    }
+
+    /**
+     * V8.2.3 §14 — supplier advance allocated against a recognized payable.
+     *
+     *   Dr supplier payable (2010)    amount
+     *       Cr supplier advance (1120)    amount
+     *
+     * Settlement, not new cash — the cash/bank entry was already made when the
+     * advance was recorded. This posting reduces both the asset and the liability.
+     */
+    private function forSupplierAdvanceAllocated(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $amount = (int) ($payload['amount_minor'] ?? 0);
+        $currency = (string) ($payload['currency'] ?? 'AMD');
+
+        if ($amount <= 0) {
+            throw new ApiException(422, 'FINANCE_PAYLOAD_INVALID', 'Supplier advance allocation requires a positive amount.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $memo = isset($payload['supplier_name']) ? 'Supplier '.$payload['supplier_name'] : null;
+
+        return $this->posting($job, $currency, 'Supplier advance allocated'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($this->accounts->resolve('payable'), $amount, null, $memo),
+            JournalLineDraft::credit($this->accounts->resolve('supplier_advance'), $amount, null, $memo),
+        ]);
+    }
+
+    /**
+     * V8.2.3 §16 — goods returned to supplier (financial side).
+     *
+     * When the goods have NOT yet been invoiced (is_invoiced = false):
+     *   Dr goods received not invoiced (2020)   cost
+     *       Cr merchandise inventory (1210)          cost
+     *
+     * When the goods HAVE been invoiced (is_invoiced = true):
+     *   Dr supplier payable (2010)              cost
+     *       Cr merchandise inventory (1210)          cost
+     *
+     * The inventory movement is already posted by the physical return; this posting
+     * is only the accounting mirror. Never double-reverses inventory.
+     */
+    private function forSupplierReturnRecognized(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $cost = (int) ($payload['cost_minor'] ?? 0);
+        $isInvoiced = (bool) ($payload['is_invoiced'] ?? false);
+        $currency = (string) ($payload['currency'] ?? 'AMD');
+
+        if ($cost <= 0) {
+            throw new ApiException(422, 'FINANCE_COST_MISSING', 'Supplier return posting requires a positive return cost.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $debitKey = $isInvoiced ? 'payable' : 'grni';
+        $memo = isset($payload['return_number']) ? 'Return '.$payload['return_number'] : null;
+
+        return $this->posting($job, $currency, 'Supplier return recognized'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($this->accounts->resolve($debitKey), $cost, null, $memo),
+            JournalLineDraft::credit($this->accounts->resolve('inventory'), $cost, null, $memo),
+        ]);
     }
 
     /**

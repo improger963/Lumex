@@ -125,19 +125,25 @@ reports using exact decimal/`Money` arithmetic (parity with
 > **V8.2 — domain integration (in progress).** Shipped so far: the durable
 > transactional-outbox posting spine (`financial_posting_jobs` +
 > `FinancialPostingCoordinator`) with the fail-closed configurable system→account
-> map (§03); the confirmed-payment flow (Dr cash|bank / Cr customer advance); and
-> the customer revenue cycle — revenue recognition at the transfer-of-control
-> boundary (Dr receivable / Cr sales + delivery + tax), historical-cost COGS
-> (Dr COGS / Cr inventory, never zero-substituted), `customer_receivables` with
-> advance settlement allocation, and read-only admin visibility of posting jobs
-> and receivables. **Still a later phase (NOT shipped):** the supplier/cost side
-> (goods receipt, supplier invoices, payables, supplier payments/returns),
-> return & refund accounting, cash/bank registers, provider settlements,
-> transfers, expenses, delivery-carrier, tax/FX, opening balances, backfill and
-> reconciliation flows, the remaining admin APIs, BI/report endpoints and the
-> frontend finance integration. Backend V8 as a whole is **not** complete — V8.1
-> core is done and V8.2 has delivered the customer revenue cycle; the remaining
-> V8.2 domain postings are open work.
+> map (§03); the confirmed-payment flow (Dr cash|bank / Cr customer advance); the
+> customer revenue cycle — revenue recognition at the transfer-of-control boundary
+> (Dr receivable / Cr sales + delivery + tax), historical-cost COGS (Dr COGS / Cr
+> inventory, never zero-substituted), `customer_receivables` with advance settlement
+> allocation, and read-only admin visibility of posting jobs and receivables; and
+> **V8.2.3 — the supplier accounting cycle** — GRNI (`2020`) posted inside the
+> goods-receipt transaction, supplier invoice lifecycle with 3-way match and
+> `Dr GRNI + adjustment / Cr payable (2010)` recognition, `supplier_payables`,
+> supplier payments split between `Dr payable / Cr cash|bank` (allocated) and
+> `Dr supplier_advance (1120) / Cr cash|bank` (unallocated), advance-settlement
+> allocation, supplier return recognition (`Dr payable | Dr GRNI / Cr inventory`),
+> statements + GRNI reconciliation admin surfaces, and RBAC-gated audit + Reverb
+> events. **Still a later phase (NOT shipped):** customer-side return & refund
+> accounting, cash/bank registers, provider settlements, transfers, expenses,
+> delivery-carrier postings, tax/FX revaluation, opening balances, backfill and
+> cross-domain reconciliation flows, the remaining admin APIs, BI/report endpoints
+> and the frontend finance integration. Backend V8 as a whole is **not** complete —
+> V8.1 core is done, V8.2 has delivered the customer revenue cycle **and** the
+> supplier accounting cycle; treasury, expenses and reconciliation are still open.
 
 ## Phase 7 — CMS, Media, Notifications, Support, Marketing, Analytics
 

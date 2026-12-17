@@ -43,6 +43,10 @@ use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
 use App\Http\Controllers\Api\V1\Admin\AdminReservationController;
 use App\Http\Controllers\Api\V1\Admin\AdminReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierController;
+use App\Http\Controllers\Api\V1\Admin\AdminSupplierInvoiceController;
+use App\Http\Controllers\Api\V1\Admin\AdminSupplierLedgerController;
+use App\Http\Controllers\Api\V1\Admin\AdminSupplierPayableController;
+use App\Http\Controllers\Api\V1\Admin\AdminSupplierPaymentController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminTaxController;
@@ -387,6 +391,29 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         // Customer receivables + advance settlement (V8.2 §05 / §33) — read-only.
         Route::get('receivables', [AdminReceivableController::class, 'index']);
         Route::get('receivables/{receivable}', [AdminReceivableController::class, 'show'])->whereNumber('receivable');
+
+        // V8.2.3 — Supplier invoice lifecycle (§07 / §09 / §10).
+        Route::get('supplier-invoices', [AdminSupplierInvoiceController::class, 'index']);
+        Route::post('supplier-invoices', [AdminSupplierInvoiceController::class, 'store']);
+        Route::get('supplier-invoices/{invoice}', [AdminSupplierInvoiceController::class, 'show'])->whereNumber('invoice');
+        Route::post('supplier-invoices/{invoice}/approve', [AdminSupplierInvoiceController::class, 'approve'])->whereNumber('invoice');
+        Route::post('supplier-invoices/{invoice}/recognize', [AdminSupplierInvoiceController::class, 'recognize'])->whereNumber('invoice');
+        Route::post('supplier-invoices/{invoice}/cancel', [AdminSupplierInvoiceController::class, 'cancel'])->whereNumber('invoice');
+
+        // V8.2.3 — Supplier payables (§11) — read-only.
+        Route::get('supplier-payables', [AdminSupplierPayableController::class, 'index']);
+        Route::get('supplier-payables/{payable}', [AdminSupplierPayableController::class, 'show'])->whereNumber('payable');
+
+        // V8.2.3 — Supplier payments (§12 / §13).
+        Route::get('supplier-payments', [AdminSupplierPaymentController::class, 'index']);
+        Route::post('supplier-payments', [AdminSupplierPaymentController::class, 'store']);
+        Route::get('supplier-payments/{payment}', [AdminSupplierPaymentController::class, 'show'])->whereNumber('payment');
+        Route::post('supplier-payments/{payment}/confirm', [AdminSupplierPaymentController::class, 'confirm'])->whereNumber('payment');
+
+        // V8.2.3 — GRNI balances, supplier statement, advance allocation (§06 / §18 / §14).
+        Route::get('supplier-grni', [AdminSupplierLedgerController::class, 'grni']);
+        Route::get('supplier-statement/{supplierId}', [AdminSupplierLedgerController::class, 'statement'])->whereNumber('supplierId');
+        Route::post('supplier-advances/allocate', [AdminSupplierLedgerController::class, 'allocateAdvance']);
     });
 
     /* -----------------------------------------------------------------

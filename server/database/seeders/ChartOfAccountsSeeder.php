@@ -51,11 +51,13 @@ final class ChartOfAccountsSeeder extends Seeder
         '1020' => [AccountClass::Asset, 'bank', '1000', true, 'Bank accounts', 'source_domains', 'bank'],
         '1100' => [AccountClass::Asset, 'receivable_group', null, false, 'Receivables', 'account_classes', 'asset'],
         '1110' => [AccountClass::Asset, 'receivable', '1100', true, 'Accounts receivable', 'account_classes', 'asset'],
+        '1120' => [AccountClass::Asset, 'supplier_advance', '1100', true, 'Supplier advances', 'account_classes', 'asset'],
         '1200' => [AccountClass::Asset, 'inventory_group', null, false, 'Inventory', 'account_classes', 'asset'],
         '1210' => [AccountClass::Asset, 'inventory', '1200', true, 'Merchandise inventory', 'account_classes', 'asset'],
         // ── Liabilities ─────────────────────────────────────────────────────────
         '2000' => [AccountClass::Liability, 'payable_group', null, false, 'Payables', 'account_classes', 'liability'],
         '2010' => [AccountClass::Liability, 'payable', '2000', true, 'Accounts payable', 'account_classes', 'liability'],
+        '2020' => [AccountClass::Liability, 'grni', '2000', true, 'Goods received not invoiced', 'account_classes', 'liability'],
         '2100' => [AccountClass::Liability, 'tax_group', null, false, 'Taxes and deposits', 'account_classes', 'liability'],
         '2110' => [AccountClass::Liability, 'tax', '2100', true, 'Sales tax payable', 'account_classes', 'liability'],
         '2120' => [AccountClass::Liability, 'deposit', '2100', true, 'Customer deposits', 'account_classes', 'liability'],

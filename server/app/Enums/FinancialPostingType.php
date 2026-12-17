@@ -36,6 +36,31 @@ enum FinancialPostingType: string
     // recognised receivable (Dr advance / Cr receivable); settlement, not new cash.
     case CustomerAdvanceAllocated = 'customer_advance_allocated';
 
+    // V8.2.3 §05 — accepted goods receipt: Dr inventory / Cr GRNI.
+    // Posted inside the goods-receipt transaction at the authoritative cost snapshot.
+    case GoodsReceiptRecognized = 'goods_receipt_recognized';
+
+    // V8.2.3 §10 — recognized supplier invoice: Dr GRNI / Cr supplier payable.
+    // Only posted when the invoice is approved AND passes matching.
+    case SupplierInvoiceRecognized = 'supplier_invoice_recognized';
+
+    // V8.2.3 §13 — confirmed supplier payment against a recognized payable:
+    // Dr supplier payable / Cr cash|bank. Never posted before confirmation.
+    case SupplierPaymentConfirmed = 'supplier_payment_confirmed';
+
+    // V8.2.3 §13 — supplier payment made before a payable exists (advance):
+    // Dr supplier advance / Cr cash|bank.
+    case SupplierAdvanceRecorded = 'supplier_advance_recorded';
+
+    // V8.2.3 §14 — advance allocated against a recognized payable:
+    // Dr supplier payable / Cr supplier advance. Settlement, not new cash.
+    case SupplierAdvanceAllocated = 'supplier_advance_allocated';
+
+    // V8.2.3 §16 — goods physically returned to supplier (financial reversal):
+    // If uninvoiced: Dr GRNI / Cr inventory.
+    // If invoiced:    Dr supplier payable / Cr inventory.
+    case SupplierReturnRecognized = 'supplier_return_recognized';
+
     public function label(): string
     {
         $value = __('finance.posting_types.'.$this->value);

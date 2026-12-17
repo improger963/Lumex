@@ -49,6 +49,9 @@ use App\Models\Refund;
 use App\Models\ReturnRequest;
 use App\Models\Role;
 use App\Models\Supplier;
+use App\Models\SupplierInvoice;
+use App\Models\SupplierPayable;
+use App\Models\SupplierPayment;
 use App\Models\SupplierProduct;
 use App\Models\SupplierReturn;
 use App\Models\TaxConfiguration;
@@ -87,6 +90,9 @@ use App\Policies\PurchaseOrderPolicy;
 use App\Policies\RefundPolicy;
 use App\Policies\ReturnRequestPolicy;
 use App\Policies\RolePolicy;
+use App\Policies\SupplierInvoicePolicy;
+use App\Policies\SupplierPayablePolicy;
+use App\Policies\SupplierPaymentPolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\SupplierProductPolicy;
 use App\Policies\SupplierReturnPolicy;
@@ -309,6 +315,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(FinancialJournalEntry::class, FinancialJournalEntryPolicy::class);
         Gate::policy(FinancialPostingJob::class, FinancialPostingJobPolicy::class);
         Gate::policy(CustomerReceivable::class, CustomerReceivablePolicy::class);
+
+        // V8.2.3 — supplier accounting surface (deny-by-default; admin `finance`).
+        Gate::policy(SupplierInvoice::class, SupplierInvoicePolicy::class);
+        Gate::policy(SupplierPayable::class, SupplierPayablePolicy::class);
+        Gate::policy(SupplierPayment::class, SupplierPaymentPolicy::class);
 
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.

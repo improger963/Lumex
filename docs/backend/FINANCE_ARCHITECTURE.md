@@ -397,10 +397,169 @@ Full server suite green (**113 passed / 706 assertions**); `pint` clean.
 ### 14.6 Still open in V8.2
 
 The **supplier / cost side** (goods-receipt GRNI, supplier invoices, payables, supplier
-payments/advances/returns), **return & refund accounting** (§14–§16), **cash registers &
-sessions, bank accounts & reconciliation, provider settlements, internal transfers,
-expense management** (§17–§24), **delivery-carrier & business-tax postings, FX/
-revaluation, opening balances, adjustments, historical backfill and cross-domain
-reconciliation** (§25–§32) and the remaining admin APIs are **not yet implemented**.
-`FinancialPostingType` still carries only the four genuinely-built customer rules; no
-placeholder cases were added. Backend V8.2 as a whole is **not complete**.
+payments/advances/returns) shipped in V8.2.3 (§15). **Return & refund accounting for
+customer returns** (§14–§16 of the V8.2 spec), **cash registers & sessions, bank
+accounts & reconciliation, provider settlements, internal transfers, expense management**
+(§17–§24), **delivery-carrier & business-tax postings, FX/revaluation, opening balances,
+adjustments, historical backfill and cross-domain reconciliation** (§25–§32) and the
+remaining admin APIs are **not yet implemented**. `FinancialPostingType` now carries
+**ten** genuinely-built cases (four customer-side + six supplier-side); no placeholder
+cases were added. Backend V8.2 as a whole is **not complete**.
+
+## 15. V8.2.3 — supplier & procurement accounting (GRNI, invoices, payables, payments, advances, returns)
+
+Reference spec: `LUMEX BACKEND V8.2.3 §01–§26`. This is the **supplier mirror of the
+customer revenue cycle** — the same posting spine (§13), the same transactional discipline
+(enqueue inside the authoritative domain transaction, coordinator owns journal writes), the
+same fail-closed mapping policy (`AccountResolver` throws if a code is unmapped, `build()`
+has no default arm).
+
+### 15.1 Lifecycle boundary (§01–§04)
+
+`PO → GoodsReceipt → Inventory → GRNI → SupplierInvoice → Payable → Payment → Settlement → Statement`
+is the sole supplier path. No competing engine, no duplicate liability:
+
+- **Inventory** remains owned by `InventoryEngine` (moving weighted-average cost). The
+  financial posting that mirrors a receipt only reflects the acquisition — it never
+  re-issues stock or fabricates cost.
+- **GRNI (2020)** is created once per accepted goods receipt, inside the
+  `PostGoodsReceipt` transaction, by `SupplierLedger::onGoodsReceiptPosted()`. Zero-cost
+  receipts simply skip — the guard "never invent an acquisition cost" (§05) is enforced
+  both at the ledger boundary and at the posting rule.
+- **Supplier payable (2010)** is created at **invoice recognition**, never at submission
+  or approval. `SupplierPayable.supplier_invoice_id` is UNIQUE (§10) so a recognized
+  invoice has at most one payable row.
+- **Supplier payment (V8.2.3 §12 / §13)** is the only document that moves cash; each
+  confirmation posts exactly once (idempotent through `source_event_id`).
+
+### 15.2 Chart of accounts (§03)
+
+Two new accounts extend the seeded plan; everything else reuses V8.1 codes:
+
+| Code | Key                | Class     | Parent | Purpose                                                       |
+|------|--------------------|-----------|--------|---------------------------------------------------------------|
+| 1120 | `supplier_advance` | Asset     | 1100   | Prepayments / credits outstanding to a supplier               |
+| 2020 | `grni`             | Liability | 2000   | Goods received not yet invoiced (accrued purchase liability)  |
+
+Existing `1210` inventory, `2010` payable, `1010` cash, `1020` bank stay authoritative —
+no new payable group, no shadow cash account.
+
+### 15.3 Posting rules (§09 / §10 / §13 / §14 / §16)
+
+Six new `FinancialPostingType` cases, each backed by a genuine rule in
+`App\Services\Finance\Integration\PostingRules` (no placeholder, no default arm):
+
+| Type                            | Debit                        | Credit                     | Notes                                                          |
+|---------------------------------|------------------------------|----------------------------|----------------------------------------------------------------|
+| `goods_receipt_recognized`      | inventory (1210)             | GRNI (2020)                | Fires once per receipt, at cumulative accepted cost.           |
+| `supplier_invoice_recognized`   | GRNI + inventory adjustment  | payable (2010)             | GRNI + adjustment **must** equal total; fails closed otherwise.|
+| `supplier_payment_confirmed`    | payable (2010)               | cash \| bank (1010 \| 1020) | Only for the allocated slice; `method_code` picks settlement. |
+| `supplier_advance_recorded`     | supplier_advance (1120)      | cash \| bank (1010 \| 1020) | Unallocated remainder of a confirmed payment.                 |
+| `supplier_advance_allocated`    | payable (2010)               | supplier_advance (1120)     | Settlement — no new cash, no double movement.                 |
+| `supplier_return_recognized`    | payable \| GRNI              | inventory (1210)             | `is_invoiced` payload flag selects the debit side.             |
+
+Balance is guaranteed inside each rule:
+`grni_minor + cost_adjustment_minor === total_minor` for the invoice posting; every other
+rule is a single-pair double entry. Fail-closed `ApiException(422, 'FINANCE_*')` covers
+`FINANCE_COST_MISSING`, `FINANCE_PAYLOAD_INVALID`, `FINANCE_UNBALANCED_FACTS`.
+
+### 15.4 GRNI offset & FIFO (§06 / §10)
+
+`SupplierLedger::applyGrniOffset()` walks eligible balances by ascending goods-receipt id,
+locks each, and applies up to the outstanding residual (`received − invoiced − returned`).
+Explicit line-to-receipt references (`goods_receipt_item_id`) take precedence; if a
+line-level reference is absent but the invoice carries a `purchase_order_id`, the offset
+falls back to any eligible open / partially-invoiced balance under that PO. Never
+over-applies; never crosses suppliers.
+
+### 15.5 Payment split (§12 / §13 / §14)
+
+A confirmed payment fans into at most two postings:
+
+```
+allocated portion → Dr payable   (2010)  / Cr cash|bank
+unallocated portion → Dr supplier_advance (1120) / Cr cash|bank
+```
+
+Cash never moves twice. Later `AllocateSupplierAdvance` settles the advance to the
+payable via `Dr payable / Cr supplier_advance` — a pure settlement, not a new cash
+movement. Allocation is capped by both available advance and outstanding payable so an
+operator cannot drive either negative.
+
+### 15.6 Returns (§16 / §17)
+
+`IssueSupplierReturn` continues to own the physical stock movement. `SupplierLedger::onReturnIssued()`
+adds only the financial mirror: if the receipt has been invoiced (`GrniBalance.invoiced_minor > 0`)
+the debit lands on the payable; otherwise it reduces GRNI. In both cases the credit is
+inventory at the historical receipt unit cost.
+
+Supplier credits (§17) are tracked on `supplier_credits` and are available for settlement
+or refund; the initial release does not add a separate `supplier_credit_issued` posting
+type — the credit simply consumes the advance asset it was funded from, so it reuses
+`supplier_advance_allocated`. This is a deliberate boundary: no placeholder types.
+
+### 15.7 Statements & reconciliation (§18 / §19)
+
+Read-only surfaces under `finance` capability:
+
+- `GET /admin/finance/supplier-invoices` (+ `/{id}`, approve, recognize, cancel)
+- `GET /admin/finance/supplier-payables` (+ `/{id}`)
+- `GET /admin/finance/supplier-payments` (+ `/{id}`, confirm)
+- `GET /admin/finance/supplier-grni` — outstanding GRNI balances for reconciliation
+- `GET /admin/finance/supplier-statement/{supplierId}` — payables + GRNI + advances + credits roll-up
+- `POST /admin/finance/supplier-advances/allocate` — explicit settlement verb
+
+Statements aggregate the operational index (`supplier_payables` + `supplier_grni_balances`
++ `supplier_advances` + `supplier_credits`); the journal remains the source of truth. No
+endpoint mutates balances directly.
+
+### 15.8 FX boundary (§21)
+
+V8.2.3 does **not** introduce exchange-rate revaluation or multi-currency P&L. Every
+supplier document inherits its currency from the PO / invoice snapshot (AMD today);
+cross-currency settlement is explicitly out of scope. `supplier_invoices` are
+unique on `(supplier_id, invoice_number, currency)` so a supplier may reuse a number in
+a second currency, but posting rules do not perform FX math — a future slice will add a
+`supplier_fx_revaluation` posting type only when its rule genuinely exists.
+
+### 15.9 RBAC, audit, localization & realtime (§24 / §26)
+
+- Three new policies (`SupplierInvoicePolicy`, `SupplierPayablePolicy`,
+  `SupplierPaymentPolicy`) — deny-by-default, gated on the existing `finance` capability.
+- Nine new `AuditEvent` cases (`SupplierInvoiceSubmitted` / `Approved` / `Recognized` /
+  `Cancelled`, `SupplierPaymentConfirmed` / `Cancelled`, `SupplierAdvanceAllocated`,
+  `SupplierCreditIssued` / `Applied`); each mutation calls `event(new FinanceEvent(...))`
+  inside its transaction so `RecordFinanceAudit` and the admin Reverb channel see the
+  same facts.
+- `lang/en/finance.php` grew the six new `posting_types` keys plus five status label
+  groups (`supplier_invoice_statuses`, `supplier_payable_statuses`,
+  `supplier_payment_statuses`, `grni_statuses`, `supplier_credit_statuses`). Armenian and
+  Russian translations reuse English for the new keys (matching the V8.2 receivables
+  convention); no invented locale content.
+
+### 15.10 Guarantees proven by tests (§15)
+
+`tests/Feature/SupplierAccountingContractTest.php` (14 tests / 91 assertions): a
+goods-receipt posts `Dr inventory / Cr GRNI`; a zero-cost receipt posts nothing and
+creates no GRNI balance; replaying the same receipt never double-posts; recognition
+offsets GRNI and creates a payable with balanced debit/credit; a price variance
+capitalises the delta into inventory (grni + adjustment = total); an allocated payment
+debits the payable and credits bank; an unallocated payment lands as a supplier_advance
+asset; a mixed payment produces two balanced entries with a single cash outflow; advance
+allocation settles a payable without touching cash; allocation cannot exceed available
+or outstanding; uninvoiced return reduces GRNI + inventory; invoiced return reduces
+payable + inventory; admin can list supplier invoices; non-finance roles are 403 on
+invoices, payables and GRNI.
+
+Full server suite green (**127 passed / 797 assertions**); `pint` clean.
+
+### 15.11 Still open in V8.2
+
+Not in scope for V8.2.3: **customer return & refund accounting** (the customer-side
+mirror is untouched — only supplier returns have a posting rule), **treasury / cash
+registers / bank reconciliation / provider settlements / internal transfers**, **expense
+management**, **FX revaluation**, **supplier credit-issued posting** (credits settle
+through the advance asset today), **delivery-carrier and business-tax postings**,
+**opening-balance import**, **adjustments**, **historical backfill**, and the CRM / BI /
+frontend surfaces. `FinancialPostingType` remains limited to the ten cases whose rules
+actually exist.

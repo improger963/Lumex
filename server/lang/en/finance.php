@@ -67,6 +67,11 @@ return [
         'supplier_advance_recorded' => 'Supplier advance recorded',
         'supplier_advance_allocated' => 'Supplier advance allocated',
         'supplier_return_recognized' => 'Supplier return recognized',
+        'income_recorded' => 'Income recorded',
+        'expense_recorded' => 'Expense recorded',
+        'internal_transfer_executed' => 'Internal transfer posted',
+        'customer_refund_issued' => 'Customer refund issued',
+        'customer_return_restocked' => 'Customer return restocked',
     ],
 
     'receivable_statuses' => [

@@ -89,6 +89,9 @@ final class Permission
     // Customers
     public const CUSTOMERS = 'customers';
 
+    // V8.3.2 CRM — managing other people's notes/tags/follow-ups and system tags.
+    public const CUSTOMERS_MANAGE = 'customers.manage';
+
     // CMS — merchandising (manager-editable)
     public const CONTENT_BANNERS = 'content.banners';
 
@@ -163,6 +166,7 @@ final class Permission
             self::MODERATION,
             self::OUTBOX,
             self::CUSTOMERS,
+            self::CUSTOMERS_MANAGE,
             self::CONTENT_BANNERS,
             self::CONTENT_ANNOUNCEMENT,
             self::CONTENT_FAQ,
@@ -225,7 +229,7 @@ final class Permission
                 self::BULK_PRICES, self::PRICING_HISTORY,
             ],
             'communication' => [self::CHATS, self::INBOX, self::OUTBOX, self::MODERATION],
-            'customers' => [self::CUSTOMERS],
+            'customers' => [self::CUSTOMERS, self::CUSTOMERS_MANAGE],
             'content' => [
                 self::CONTENT_BANNERS, self::CONTENT_ANNOUNCEMENT, self::CONTENT_FAQ,
                 self::CONTENT_CTA, self::CONTENT_BENEFITS, self::CONTENT_HOME_RAILS,

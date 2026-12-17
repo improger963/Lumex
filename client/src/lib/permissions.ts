@@ -30,6 +30,12 @@ export type Capability =
   | 'purchases.manage'
   | 'returns'
   | 'returns.refund'
+  // Money operations (Backend V7 §08–§17 / §38–§40). The server grants both of
+  // these to `manager` (Permission::managerDefaults), so the mirror must too —
+  // otherwise a manager who is allowed to collect a cash payment is sent to
+  // /403 by the client before the request is ever made.
+  | 'payments'
+  | 'delivery'
   | 'products'
   | 'products.costPrice'
   | 'products.margin'
@@ -85,6 +91,8 @@ const MANAGER_CAPABILITIES: readonly Capability[] = [
   'suppliers',
   'purchases',
   'returns',
+  'payments',
+  'delivery',
   'products',
   'categories',
   'brands',
@@ -195,6 +203,12 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   suppliers: 'suppliers',
   purchases: 'purchases',
   returns: 'returns',
+  // V8.3.4 — the payment console needs `payments`; the refund screen is readable
+  // with `returns` (server policy also accepts `payments`), while approve /
+  // execute stay gated on the admin-only `returns.refund` inside the page.
+  payments: 'payments',
+  refunds: 'returns',
+  delivery: 'delivery',
   discounts: 'discounts',
   coupons: 'coupons',
   'promo-rules': 'promoRules',
@@ -208,6 +222,8 @@ export const ROUTE_CAPABILITY_MAP: Record<string, Capability | null> = {
   outbox: 'outbox',
   inbox: 'inbox',
   customers: 'customers',
+  // V8.3.2 §3 — the CRM queue (follow-ups) shares the customers grant server-side.
+  crm: 'customers',
   users: 'users',
   settings: 'settings',
   audit: 'audit',

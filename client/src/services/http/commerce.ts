@@ -122,7 +122,7 @@ export interface BackendRefund {
 
 export interface BackendRefundAllocation {
   id: string;
-  orderItemId: number;
+  orderItemId: string;
   sku: string | null;
   quantity: string;
   unitBaseMinor: number;
@@ -133,15 +133,52 @@ export interface BackendRefundAllocation {
   lineTotalMinor: number;
 }
 
+/**
+ * Return line (ReturnItemResource). Quantities are decimal strings because the
+ * columns are decimal(14,3); `orderItemId` is what the authorize/receipt payloads
+ * must be keyed by — the engine matches on `order_item_id`, never on the return
+ * item id (§35/§36).
+ */
 export interface BackendReturnItem {
   id: string;
-  orderItemId: number;
+  orderItemId: string;
   sku: string | null;
+  /** Snapshot name from the order line, not the current catalog (§32). */
   productName: string | null;
   requestedQty: string;
   approvedQty: string | null;
   receivedQty: string | null;
   lineTotalMinor: number | null;
+}
+
+export interface BackendReturnReceipt {
+  id: string;
+  receivedById: string | null;
+  receivedAt: string | null;
+}
+
+export interface BackendReturnInspection {
+  id: string;
+  inspectedById: string | null;
+  inspectedAt: string | null;
+  /** Rows as stored by ReturnEngine: return_item_id, condition, result, notes. */
+  itemsResult: Array<Record<string, unknown>> | null;
+  /** The controller wraps the free-text note into { summary } (§36). */
+  overallNotes: { summary?: string } | null;
+}
+
+export interface BackendReturnDisposition {
+  id: string;
+  /** Dispositions are keyed by the RETURN item id, unlike receipt/approve. */
+  returnItemId: string;
+  dispositionType: string;
+  quantity: string;
+  decidedById: string | null;
+  decidedAt: string | null;
+  /** Json column, but the endpoint writes a plain string. */
+  notes: string | null;
+  /** V8.3.2 §2 — set once InventoryEngine took the row back into stock. */
+  restockedAt: string | null;
 }
 
 export interface BackendReturnRequest {
@@ -160,16 +197,15 @@ export interface BackendReturnRequest {
   contactEmail: string | null;
   createdAt: string | null;
   approvedAt: string | null;
-  decidedAt: string | null;
-  receivedAt: string | null;
-  inspectedAt: string | null;
   completedAt: string | null;
   rejectionReasonCode: string | null;
   // Detail channel (admin):
   items?: BackendReturnItem[];
-  receipts?: Array<Record<string, unknown>>;
-  inspections?: Array<Record<string, unknown>>;
-  dispositions?: Array<Record<string, unknown>>;
+  receipts?: BackendReturnReceipt[];
+  inspections?: BackendReturnInspection[];
+  dispositions?: BackendReturnDisposition[];
+  /** Latest linked refund obligation, admin detail only (§38). */
+  refund?: BackendRefund | null;
 }
 
 export interface BackendReturnEligibility {
@@ -422,7 +458,7 @@ export async function adminRecordReceipt(
 
 export async function adminRecordInspection(
   id: string | number,
-  items: Array<{ returnItemId: number; condition: string; result: 'resellable' | 'repairable' | 'write_off'; notes?: string }>,
+  items: Array<{ returnItemId: string | number; condition: string; result: 'resellable' | 'repairable' | 'write_off'; notes?: string }>,
   overallNotes?: string,
 ): Promise<{ return: BackendReturnRequest }> {
   return request(`/admin/returns/${id}/inspection`, { method: 'POST', body: { items, overallNotes } });
@@ -430,7 +466,7 @@ export async function adminRecordInspection(
 
 export async function adminRecordDispositions(
   id: string | number,
-  dispositions: Array<{ returnItemId: number; dispositionType: string; quantity: number; notes?: string }>,
+  dispositions: Array<{ returnItemId: string | number; dispositionType: string; quantity: number; notes?: string }>,
 ): Promise<{ return: BackendReturnRequest }> {
   return request(`/admin/returns/${id}/dispositions`, { method: 'POST', body: { dispositions } });
 }
@@ -441,6 +477,28 @@ export async function adminCompleteReturn(id: string | number): Promise<{ return
 
 export async function adminCancelReturn(id: string | number, reason?: string): Promise<{ return: BackendReturnRequest }> {
   return request(`/admin/returns/${id}/cancel`, { method: 'POST', body: { reason } });
+}
+
+/**
+ * POST /admin/returns/{return}/restock — put dispositioned units back into a
+ * warehouse through InventoryEngine (§31). The server answers with the restocked
+ * quantity, its cost and the movement ids; the client never recomputes them.
+ *
+ * `restocked_qty` is a JSON number (`RestockReturnItems` accumulates a float) and
+ * `restock_cost_minor` is always an integer — but note it is a *sum*, so uncosted
+ * order lines contribute 0 rather than null. A zero therefore cannot be read as
+ * "this stock was free"; callers must not present it as a valuation.
+ */
+export async function adminRestockReturn(
+  id: string | number,
+  input: { dispositionIds: Array<string | number>; warehouseId?: number },
+): Promise<{
+  restocked_qty: number;
+  restock_cost_minor: number;
+  movement_ids: Array<string | number>;
+  return: BackendReturnRequest;
+}> {
+  return request(`/admin/returns/${id}/restock`, { method: 'POST', body: input });
 }
 
 // -----------------------------------------------------------------------------

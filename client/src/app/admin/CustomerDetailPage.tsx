@@ -22,9 +22,15 @@ import {
 import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import { formatAmd, formatShortDate } from '../../lib/utils';
 import { formatTelHref } from '../../lib/contact';
+import { api } from '../../services/apiClient';
 import { useUiStore } from '../../store/uiStore';
 import type { CustomerGroup, Locale } from '../../services/types';
 import type { CustomerProfile } from '../../services/apiClient';
+import {
+  CustomerClassificationCard,
+  CustomerNotesCard,
+  CustomerTagsCard,
+} from './crm/CustomerCrmPanels';
 
 const GROUP_KEYS: CustomerGroup[] = ['new', 'returning', 'wholesale', 'vip'];
 
@@ -137,6 +143,12 @@ function CustomerViewPage({ id }: { id: string }) {
 
   const profile = query.data;
 
+  // V8.3.3 §5 — the server CRM surface keys off the linked account id, so it only
+  // exists for a customer backed by a real `users` row in backend transport.
+  const crmCustomerId = api.crmApi.isBackend() && profile.userId && /^\d+$/.test(profile.userId)
+    ? Number(profile.userId)
+    : null;
+
   return (
     <AdminPage title={profile.name} subtitle={t(`crm.sourceMap.${profile.source}`)}>
       <InlineProgressTrack active={query.isFetching && !query.isLoading} />
@@ -154,6 +166,7 @@ function CustomerViewPage({ id }: { id: string }) {
           ) : (
             <PromoteNotice profile={profile} />
           )}
+          {crmCustomerId !== null && <CustomerNotesCard customerId={crmCustomerId} lang={lang} />}
           <OrderHistory profile={profile} lang={lang} />
           {profile.addresses.length > 0 && <AddressList profile={profile} />}
           {profile.returns.length > 0 && <ReturnHistory profile={profile} lang={lang} />}
@@ -161,6 +174,8 @@ function CustomerViewPage({ id }: { id: string }) {
         </div>
         <div className="space-y-6">
           <SummaryCard profile={profile} lang={lang} />
+          {crmCustomerId !== null && <CustomerTagsCard customerId={crmCustomerId} />}
+          {crmCustomerId !== null && <CustomerClassificationCard customerId={crmCustomerId} lang={lang} />}
         </div>
       </div>
     </AdminPage>

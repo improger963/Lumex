@@ -46,6 +46,13 @@ final class PostingRules
             FinancialPostingType::SupplierAdvanceRecorded => $this->forSupplierAdvanceRecorded($job),
             FinancialPostingType::SupplierAdvanceAllocated => $this->forSupplierAdvanceAllocated($job),
             FinancialPostingType::SupplierReturnRecognized => $this->forSupplierReturnRecognized($job),
+            // V8.3 — treasury (income / expense / internal transfer)
+            FinancialPostingType::IncomeRecorded => $this->forIncomeRecorded($job),
+            FinancialPostingType::ExpenseRecorded => $this->forExpenseRecorded($job),
+            FinancialPostingType::InternalTransferExecuted => $this->forInternalTransfer($job),
+            // V8.3.2 — customer refund / return reversal
+            FinancialPostingType::CustomerRefundIssued => $this->forCustomerRefundIssued($job),
+            FinancialPostingType::CustomerReturnRestocked => $this->forCustomerReturnRestocked($job),
         };
     }
 
@@ -431,5 +438,173 @@ final class PostingRules
             'cash_on_delivery', 'cash_at_pickup', 'cash' => 'cash',
             default => 'bank',
         };
+    }
+
+    /**
+     * V8.3 §2 — income booked against a settlement FinancialAccount. The category
+     * must map to a real postable ChartOfAccount leaf; otherwise the posting fails
+     * closed (no fabricated accounts).
+     *
+     *   Dr settlement (cash | bank)     amount
+     *       Cr <category ledger leaf>   amount
+     */
+    private function forIncomeRecorded(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $amount = (int) ($payload['amount_minor'] ?? 0);
+        $ledgerId = (int) ($payload['category_ledger_id'] ?? 0);
+        $settlementId = (int) ($payload['settlement_ledger_id'] ?? 0);
+
+        if ($amount <= 0 || $ledgerId <= 0 || $settlementId <= 0) {
+            throw new ApiException(422, 'FINANCE_PAYLOAD_INVALID', 'Income posting needs a positive amount, a mapped category ledger and a settlement ledger.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $memo = isset($payload['movement_id']) ? 'Movement #'.$payload['movement_id'] : null;
+
+        return $this->posting($job, (string) ($payload['currency'] ?? 'AMD'), 'Income recorded'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($settlementId, $amount, null, $memo),
+            JournalLineDraft::credit($ledgerId, $amount, null, $memo),
+        ]);
+    }
+
+    /**
+     * V8.3 §2 — expense booked against a settlement FinancialAccount.
+     *
+     *   Dr <category ledger leaf>       amount
+     *       Cr settlement (cash | bank) amount
+     */
+    private function forExpenseRecorded(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $amount = (int) ($payload['amount_minor'] ?? 0);
+        $ledgerId = (int) ($payload['category_ledger_id'] ?? 0);
+        $settlementId = (int) ($payload['settlement_ledger_id'] ?? 0);
+
+        if ($amount <= 0 || $ledgerId <= 0 || $settlementId <= 0) {
+            throw new ApiException(422, 'FINANCE_PAYLOAD_INVALID', 'Expense posting needs a positive amount, a mapped category ledger and a settlement ledger.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $memo = isset($payload['movement_id']) ? 'Movement #'.$payload['movement_id'] : null;
+
+        return $this->posting($job, (string) ($payload['currency'] ?? 'AMD'), 'Expense recorded'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($ledgerId, $amount, null, $memo),
+            JournalLineDraft::credit($settlementId, $amount, null, $memo),
+        ]);
+    }
+
+    /**
+     * V8.3 §2 — internal transfer between two FinancialAccounts. Both sides may
+     * share the same chart-of-accounts leaf (e.g. bank→bank); the FinancialAccount
+     * sub-ledger carries the movement. Cash→bank crosses 1010 / 1020.
+     *
+     *   Dr destination settlement       amount
+     *       Cr source settlement        amount
+     */
+    private function forInternalTransfer(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $amount = (int) ($payload['amount_minor'] ?? 0);
+        $fromId = (int) ($payload['from_ledger_id'] ?? 0);
+        $toId = (int) ($payload['to_ledger_id'] ?? 0);
+
+        if ($amount <= 0 || $fromId <= 0 || $toId <= 0) {
+            throw new ApiException(422, 'FINANCE_PAYLOAD_INVALID', 'Transfer posting needs an amount and both settlement ledgers.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $memo = isset($payload['transfer_id']) ? 'Transfer #'.$payload['transfer_id'] : null;
+
+        return $this->posting($job, (string) ($payload['currency'] ?? 'AMD'), 'Internal transfer'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($toId, $amount, null, $memo),
+            JournalLineDraft::credit($fromId, $amount, null, $memo),
+        ]);
+    }
+
+    /**
+     * V8.3.2 §2 — an executed customer refund. Reverses recognized revenue at the
+     * immutable snapshot split; any part of the refund that was never recognized
+     * (unfulfilled order paid in advance) settles against the customer-advance
+     * liability instead. Balance guard: merchandise + delivery + tax + advance ===
+     * amount_minor, so a refund can never half-post. Only EXECUTED refunds reach
+     * this rule; approval alone never moves money (§39).
+     *
+     *   Dr sales revenue (4010)       merchandise
+     *   Dr delivery revenue (4020)    delivery
+     *   Dr tax payable (2110)         tax
+     *   Dr customer advance (2120)    advance   [unrecognized portion]
+     *       Cr cash | bank            amount
+     */
+    private function forCustomerRefundIssued(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $amount = (int) ($payload['amount_minor'] ?? 0);
+        $merch = (int) ($payload['merchandise_minor'] ?? 0);
+        $delivery = (int) ($payload['delivery_minor'] ?? 0);
+        $tax = (int) ($payload['tax_minor'] ?? 0);
+        $advance = (int) ($payload['advance_minor'] ?? 0);
+        $settlement = (string) ($payload['settlement_account_key'] ?? '');
+
+        if ($amount <= 0 || ! in_array($settlement, ['cash', 'bank'], true)) {
+            throw new ApiException(422, 'FINANCE_PAYLOAD_INVALID', 'Refund posting needs a positive amount and a cash|bank settlement key.', [
+                'job_id' => $job->id,
+            ]);
+        }
+        if ($merch < 0 || $delivery < 0 || $tax < 0 || $advance < 0
+            || $merch + $delivery + $tax + $advance !== $amount) {
+            throw new ApiException(422, 'FINANCE_UNBALANCED_FACTS', 'Refund split must be non-negative and sum exactly to the refund amount.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $memo = isset($payload['refund_number']) ? 'Refund '.$payload['refund_number'] : null;
+        $posting = $this->posting($job, (string) ($payload['currency'] ?? 'AMD'), 'Customer refund issued'.($memo ? ' — '.$memo : ''));
+
+        if ($merch > 0) {
+            $posting->line(JournalLineDraft::debit($this->accounts->resolve('sales_revenue'), $merch, null, $memo));
+        }
+        if ($delivery > 0) {
+            $posting->line(JournalLineDraft::debit($this->accounts->resolve('delivery_revenue'), $delivery, null, $memo));
+        }
+        if ($tax > 0) {
+            $posting->line(JournalLineDraft::debit($this->accounts->resolve('tax_payable'), $tax, null, $memo));
+        }
+        if ($advance > 0) {
+            $posting->line(JournalLineDraft::debit($this->accounts->resolve('customer_advance'), $advance, null, $memo));
+        }
+        $posting->line(JournalLineDraft::credit($this->accounts->resolve($settlement), $amount, null, $memo));
+
+        return $posting;
+    }
+
+    /**
+     * V8.3.2 §2 — resellable returned goods restocked at their ORIGINAL issue
+     * cost, reversing exactly the COGS recognised at fulfilment. Zero cost never
+     * posts (§08 — unknown historical cost is exposed, not fabricated).
+     *
+     *   Dr merchandise inventory (1210)   cost
+     *       Cr cost of goods sold (5000)  cost
+     */
+    private function forCustomerReturnRestocked(FinancialPostingJob $job): JournalPosting
+    {
+        $payload = (array) $job->payload;
+        $cost = (int) ($payload['cost_minor'] ?? 0);
+
+        if ($cost <= 0) {
+            throw new ApiException(422, 'FINANCE_COST_MISSING', 'Restock posting requires the original historical issue cost.', [
+                'job_id' => $job->id,
+            ]);
+        }
+
+        $memo = isset($payload['rma_number']) ? 'RMA '.$payload['rma_number'] : null;
+
+        return $this->posting($job, (string) ($payload['currency'] ?? 'AMD'), 'Customer return restocked'.($memo ? ' — '.$memo : ''))->lines([
+            JournalLineDraft::debit($this->accounts->resolve('inventory'), $cost, null, $memo),
+            JournalLineDraft::credit($this->accounts->resolve('cogs'), $cost, null, $memo),
+        ]);
     }
 }

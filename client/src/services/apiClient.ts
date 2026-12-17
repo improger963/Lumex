@@ -9,6 +9,7 @@ import { procurementTransport } from './http/procurementTransport';
 import { pricingTransport } from './http/pricingTransport';
 import { ordersTransport } from './http/ordersTransport';
 import { commerceV7Transport } from './http/commerceTransport';
+import { crmTransport, financeV83Transport } from './http/financeV83Transport';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -241,6 +242,14 @@ export const api = {
   // transport failure is never silently swallowed into mock state. Money stays
   // integer minor end-to-end — UIs divide by 100 at render time.
   commerceV7Api: commerceV7Transport,
+
+  // ---------------- V8.3 TREASURY, REPORTS & CRM (backend-native) ----------
+  // The treasury ledger, the §4 reports and the CRM work queue have no demo
+  // counterpart at all: in demo mode every method rejects with a clear
+  // NOT_IMPLEMENTED instead of rendering invented balances, and in http mode a
+  // transport error surfaces as an error state rather than mock data (§6).
+  financeV83Api: financeV83Transport,
+  crmApi: crmTransport,
 
   // ---------------- ORDERS & CHECKOUT ----------------
 

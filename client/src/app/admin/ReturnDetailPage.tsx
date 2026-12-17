@@ -15,6 +15,7 @@ import { useAdminReturn, useAdminApproveReturn, useAdminRejectReturn, useAdminRe
 import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import { formatAmd, formatDateTime, getLocalized } from '../../lib/utils';
 import { api } from '../../services/apiClient';
+import { RmaDetailConsole } from './RmaConsole';
 import type { Locale, ReturnRecord, Order } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
@@ -22,6 +23,15 @@ import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../../lib/queryKeys';
 
 export function ReturnDetailPage() {
+  const { id = '' } = useParams<{ id: string }>();
+  // §01 — backend mode works the real RMA (ReturnEngine §32-§43); the demo
+  // machinery below writes IndexedDB and would leave the ledger untouched.
+  if (api.commerceV7Api.isBackend()) return <RmaDetailConsole id={id} />;
+  return <DemoReturnDetailPage />;
+}
+
+/** Demo (IndexedDB) return console. Unchanged behaviour for offline mode. */
+function DemoReturnDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;

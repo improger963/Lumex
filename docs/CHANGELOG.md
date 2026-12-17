@@ -745,3 +745,362 @@ expenses, FX and reconciliation are still open.
   admin visibility + non-finance 403) — server suite
   **127 passed / 797 assertions**, `pint` clean. Documented in
   `docs/backend/FINANCE_ARCHITECTURE.md` §15.
+
+## 2026-12-17 — Backend V8.3.1: treasury essentials (income / expense / internal transfers)
+
+- **Chart of accounts**: no new accounts added. Treasury rules reuse
+  `cash` (1010), `bank` (1020), existing operating-expense leaves (6010, 6020),
+  other-income (7000) and other-expense (8000). Every FinancialCategory must map
+  to a real postable `chart_of_accounts` row — the resolver fails closed with
+  `FINANCE_PAYLOAD_INVALID` when the mapping is missing.
+- **New tables** (`2026_12_17_004700_create_treasury_and_crm_tables.php`):
+  `financial_categories`, `financial_movements`, `financial_transfers`, plus
+  the CRM scaffold `customer_notes`, `customer_tags`, `customer_tag_user`,
+  `customer_followups`. All additive; no destructive operations.
+- **New models**: `FinancialCategory`, `FinancialMovement`, `FinancialTransfer`,
+  `CustomerNote`, `CustomerTag`, `CustomerFollowup`.
+- **Enum**: `FinancialCategoryKind` (`income` / `expense`).
+- **Posting types added** (`FinancialPostingType` +
+  `PostingRules::build()` arms):
+  - `income_recorded` — Dr settlement / Cr category ledger.
+  - `expense_recorded` — Dr category ledger / Cr settlement.
+  - `internal_transfer_executed` — Dr destination settlement / Cr source.
+- **`TreasuryLedger` service**: sole write path for movements and transfers.
+  `recordMovement` / `voidMovement` / `postTransfer` — idempotency by
+  `(source_domain, source_event_id)` (`mov:<id>:income|expense|void`,
+  `xfer:<id>:posted`); voiding books a compensating entry, never deletes the
+  original; pending transfers never post until explicitly confirmed.
+- **Admin API surface** (routes under `admin/finance`, gated by
+  `can.permission:finance` + `TreasuryPolicy`):
+  - `GET/POST admin/finance/treasury/movements`,
+    `GET admin/finance/treasury/movements/{id}`,
+    `POST admin/finance/treasury/movements/{id}/void`.
+  - `GET/POST admin/finance/treasury/transfers`,
+    `POST admin/finance/treasury/transfers/{id}/post`,
+    `POST admin/finance/treasury/transfers/{id}/cancel`.
+  - `GET/POST admin/finance/treasury/categories`,
+    `PATCH admin/finance/treasury/categories/{id}` (system categories keep
+    their code stable).
+- **Customer profile** extended with nullable `segment`, `lifecycle_stage`,
+  `manager_id`, `last_contacted_at`; `CustomerProfile::SEGMENTS` /
+  `LIFECYCLE_STAGES` constants.
+- **Policies**: `TreasuryPolicy` (deny-by-default, `finance` gate),
+  `CustomerCrmPolicy` (`customers` gate, author-only edits for notes).
+  Registered in `AppServiceProvider::registerPolicies()`.
+- **Localization**: `lang/en/finance.php` extended with the 3 new posting
+  types. `lang/hy/finance.php` and `lang/ru/finance.php` now carry the full
+  `posting_types` block covering **both V8.2.3 supplier cycle** and V8.3
+  treasury keys, plus `supplier_invoice_statuses`, `supplier_payable_statuses`,
+  `supplier_payment_statuses`, `grni_statuses`, `supplier_credit_statuses`.
+  This closes the V8.2.3 hy/ru localization gap explicitly requested by the
+  V8 spec §6.
+- **Tests**: `TreasuryContractTest` — 8 new tests / 28 new assertions covering
+  income Dr-bank / Cr-category, expense Dr-category / Cr-cash, idempotency-key
+  replay, void books a compensating entry without deleting, transfer Dr-dest /
+  Cr-source, pending transfer never posts, HTTP 201 record over admin gate,
+  non-finance 403. **Full server suite: 135 passed / 825 assertions** (up from
+  127 / 797).
+- **Still open in V8.3**: customer return / refund accounting hooks into
+  `ReturnEngine` + `RefundEngine`, `AdminReportController` aggregations,
+  CRM HTTP surface (models + migration landed; controllers / policies wired
+  but no routes yet), opening balances dedicated surface, reconciliation,
+  admin-panel React page re-integration (§5), frontend mock removal (§6) and
+  executive dashboard.
+
+Documented in `docs/backend/FINANCE_ARCHITECTURE.md` §16.
+
+## 2026-12-17 — Backend V8.3.2: refund/return accounting, CRM surface, reports
+
+Continues the V8 "final ERP + finance" programme (§2 finance, §3 CRM, §4
+reports). Builds only on landed systems — `RefundEngine`, `ReturnEngine`,
+`InventoryEngine`, `FinanceEngine`, the posting outbox and RBAC — no engine
+was forked or rebuilt.
+
+### Customer refund accounting (§2)
+
+- Two new posting types with real rules in `PostingRules`:
+  - `customer_refund_issued` — Dr sales revenue (4010) / delivery revenue (4020)
+    / tax payable (2110) / customer advance (2120) → Cr cash (1010) | bank
+    (1020). The rule refuses unless the split is non-negative and sums exactly
+    to the refund amount, so a refund can never half-post.
+  - `customer_return_restocked` — Dr inventory (1210) / Cr COGS (5000) at the
+    ORIGINAL issue cost. Zero/unknown cost posts nothing (§08).
+- `ReceivableLedger::onRefundExecuted()` derives the reversal from the frozen
+  receivable mix: only revenue that was actually recognized is reversed
+  (capped by a new `customer_receivables.refunded_minor` high-water mark); the
+  un-recognized remainder unwinds the advance liability. Settlement leaf comes
+  from the execution method (`manual_cash` → cash, else bank).
+- `RefundEngine::executeRefund()` now calls the ledger inside its own
+  transaction — approval alone still never moves money (§39), and the source
+  event id `refund:{id}:executed` makes replay idempotent.
+- New `RestockReturnItems` action + `POST /admin/returns/{return}/restock`:
+  the first explicit restock execution path. Moves stock only through
+  `InventoryEngine` (`customer_return` movement at the order-item cost
+  snapshot, idempotent per disposition row) and enqueues the COGS reversal.
+  Resellable dispositions are marked `restocked_at` so they can never restock
+  twice.
+
+### Practical CRM (§3)
+
+- `AdminCustomerCrmController` + `/api/v1/admin/crm/*` routes: customer notes
+  (create / list / pin / delete, `last_contacted_at` refresh on contact),
+  tags (create / list / assign / detach), follow-ups (create / list with
+  overdue + status + assignee filters / update / complete / delete) and
+  profile classification (segment, lifecycle stage, manager, company/tax id).
+- New `customers.manage` capability (manager default) backing
+  `CustomerCrmPolicy` — authors edit their own notes, managers edit any.
+
+### Business reporting (§4)
+
+- `AdminReportController` + `/api/v1/admin/finance/reports/*`, every figure
+  aggregated from authoritative rows with inclusive `from`/`to` ranges:
+  `sales` (daily/monthly), `profit` (revenue, tax, COGS, gross, recorded
+  expenses/other income, net operating), `cash-flow` (recorded movements only),
+  `customer-debts`, `supplier-debts`, `inventory-value` (weighted-average,
+  unverified cost reports 0 rather than a guess), `best-sellers`,
+  `product-profitability` (uncosted lines flagged), `customer-stats`.
+
+### Localization (§6)
+
+- `customer_refund_issued` / `customer_return_restocked` added to the en, hy
+  and ru `finance.posting_types` bundles (Armenian/Russian written via code
+  points and verified by read-back).
+
+### Verification
+
+- `CustomerRefundCrmContractTest` (9 tests): revenue/tax reversal split,
+  advance-only reversal when nothing was recognized, cumulative cap so
+  over-reversal is impossible, restock Dr/Cr at historical cost + unknown-cost
+  skip, note + contact stamp, follow-up overdue/completion lifecycle, RBAC
+  denial for customers on CRM and reports, profit and cash-flow report
+  aggregates.
+- Full server suite: **144 passed / 873 assertions**, pint clean.
+
+### Still open in V8.3
+
+- Cash-register sessions and bank-transaction import/Statement reconciliation
+  UI (transfers + movements landed in V8.3.1; registers remain a boundary).
+- Opening-balances dedicated surface (the `opening` source domain exists; no
+  admin import flow yet).
+- Actual delivery-expense capture per shipment (delivery cost is quoted at
+  checkout; posting the real carrier bill remains manual via an expense
+  movement).
+- Admin-panel React re-integration (§5), frontend mock removal (§6) and the
+  executive dashboard.
+
+Documented in `docs/backend/FINANCE_ARCHITECTURE.md` §17.
+
+## 2026-12-17 — Frontend V8.3.3: treasury, reporting and CRM admin surfaces
+
+### Transport and money plumbing (§6)
+
+- `services/http/finance.ts`, `services/http/crm.ts` and the
+  `financeV83Transport` / `crmTransport` selectors expose the V8.3 surface on the
+  `api` facade as `api.financeV83Api` / `api.crmApi`. Backend-native like the V7
+  money domain: in demo transport every method rejects with
+  `NOT_IMPLEMENTED … requires VITE_API_TRANSPORT=http` instead of reading
+  IndexedDB, and in http transport a failure surfaces as an error state. There is
+  no silent fall-back to mock money anywhere in this slice.
+- `src/lib/minor.ts` is the single place minor units become displayable dram
+  (`formatMinor`, `minorToMajor`, `majorToMinor`, `ratioPercent`, `asInt`). The UI
+  converts for rendering only and never re-derives a server total; a missing
+  figure renders `—`, never an invented `0֏`. Covered by
+  `src/lib/__tests__/minor.test.ts` (9 tests).
+- New query-key families (`treasury`, `financeReports`, `crmSurface`) with domain
+  invalidation (`financeChanged` / `crmChanged`) in `lib/queryKeys.ts`, and hooks
+  `useTreasury`, `useFinanceReports`, `useCustomerCrm` that stay disabled outside
+  backend transport.
+
+### Admin pages (§5)
+
+- `/admin/finance/treasury` (`TreasuryPage`): movements (filter by direction,
+  category, account, status, range; record income/expense; void with a reason),
+  transfers (pending → posted / cancelled, from/to accounts, post-immediately),
+  settlement accounts with the server's own operational position index and its
+  explanatory note, and the income/expense category chart.
+- `/admin/finance/reports` (`FinanceReportsPage`): eight tabs over the nine §4
+  endpoints — sales (day/month granularity), profit, cash flow, customer debts,
+  supplier debts, inventory valuation, products (best-sellers vs margin, uncosted
+  lines rendered as `—` with the server's uncosted count) and customer
+  statistics. Only the active tab mounts, so a report is fetched when it is
+  looked at.
+- `/admin/crm/followups` (`FollowUpsPage`): queue with status + overdue filters,
+  paging, start/complete/cancel/delete and a create dialog whose customer picker
+  reads the server directory (`GET /admin/crm/customers`, debounced) — never the
+  IndexedDB customer list, because a follow-up is keyed to `users.id`.
+- CRM panels inside `/admin/customers/:id`: notes (kind, pin, delete, author),
+  tags (assign from the chart, create-then-assign, detach) and classification
+  (segment, lifecycle stage, company, tax id, real order-count LTV). Rendered only
+  for a customer backed by a numeric account id.
+- Executive dashboard slice (`/admin` home): revenue + margin, net operating,
+  cash net, inventory value, receivables, payables, buyers and top customer, all
+  read from the current-month report responses, with deep links into treasury,
+  reports and the follow-up queue. Renders nothing in demo transport rather than
+  demo numbers.
+- Router entries, sidebar items (`Landmark` under finance, `BarChart3` under
+  customers) and `capabilityForPath` mapping (`crm → customers`).
+
+### Localization
+
+- New `adminV83` namespace with 289 leaf strings in each of the two dictionaries
+  (hy, ru), verified by `i18nKeys.test.ts` key-parity plus a script-contamination
+  scan.
+
+### Server follow-up
+
+- `GET /api/v1/admin/crm/customers` (customer grant): role-backed customer
+  directory for the CRM pickers, so the UI can offer ids that exist server-side.
+- `GET /api/v1/admin/crm/customers/{id}/profile` now returns `order_count` and
+  `lifetime_value_minor` aggregated from real non-cancelled order rows.
+
+### Verification
+
+- `AdminV83Surfaces.test.tsx` (3 tests): all three pages show the backend-required
+  notice with no table and no dram glyph in demo transport; the transports reject
+  loudly instead of falling back; the follow-up queue renders from the server
+  payload and sources its picker from the directory endpoint.
+- `CustomerRefundCrmContractTest` extended (11 tests) with the customer-directory
+  role rule and the profile aggregation (cancelled order excluded).
+- Client: `tsc --noEmit` clean, **378 tests / 44 files** green,
+  `check-guards` clean on 29 rules, production build code-splits the four new
+  chunks. Server: **146 passed / 882 assertions**, pint clean.
+
+### Still open in V8.3
+
+- Cash-register sessions, bank-transaction import/reconciliation and an
+  opening-balances admin flow (deferred, tracked in §17 of
+  `FINANCE_ARCHITECTURE.md`).
+- Storefront-side (`client/src/app/*` public) reads remain on the demo transport
+  for the CRM-touched list; only the admin slice was migrated in this pass.
+
+## 2026-12-17 — Frontend V8.3.4: payments, refunds and returns on the real backend (§01)
+
+Backend V7 shipped the payment, refund and RMA engines; the admin console still
+had screens that read the IndexedDB collections instead of them, and controls
+that could only ever fail. This tranche closes that gap — no new domain engine,
+no rebuild of an existing one, only the wiring §01 asks for.
+
+### Transport and invalidation
+
+- `services/http/commerce.ts` + `commerceTransport.ts` gained the missing V7
+  verbs (`restock` on top of intents, attempts, transactions, reconcile,
+  confirm-cash/bank, fail, refund lifecycle and the RMA steps). Every method is
+  backend-native: in demo transport it rejects with
+  `requires VITE_API_TRANSPORT=http` rather than returning IndexedDB rows, so no
+  money screen can fabricate a figure.
+- `ordersTransport.rawAdminOrder(id)` is a new additive read of the raw backend
+  projection. `normalizeOrder()` rewrites `order.id` to the display number and
+  collapses lines to `{productId, name, price, qty}`, which drops the
+  `order_items.id` the RMA contract is keyed on and breaks the int-cast
+  `?orderId=` list filters (`AdminReturnController`, `AdminPaymentController`).
+  Rather than change the shared storefront shape, the screens that address
+  server rows read the raw projection.
+- New `hooks/admin/useCommerceOps.ts` (`usePaymentMethods`, `usePaymentIntents`,
+  `usePaymentIntent`, `usePaymentTransactions`, `useRefunds`, `useRefund`,
+  `useRmas`, `useOrderRmas`, `useRma`, `useCreateRma`,
+  `useServerReturnEligibility`, `useBackendOrder`, plus one mutation per
+  lifecycle verb), all `enabled: isBackend()` against a new `commerceOps`
+  query-key family. `returnChanged` now invalidates `commerceOps.all`; it
+  previously reached that cache only incidentally through `refundChanged`.
+- `lib/permissions.ts` mirrors the server's `payments` and `delivery` grants,
+  and `capabilityForPath` maps the new routes, so the sidebar and the routes
+  enforce the same thing the policies do.
+
+### Admin pages
+
+- `/admin/payments` (`PaymentsPage`, new): intents with their attempts and
+  ledger transactions, filtered by order/status/method; staff cash and bank
+  confirmation (the amount must match the attempt exactly), marking an attempt
+  failed, and reconciliation of a stuck intent. Reads the server's own state —
+  no client-side derivation of `payment_status`.
+- `/admin/refunds` (`RefundsPage`, new): the obligation queue, its detail
+  projections with per-line allocations, and the create → approve → execute →
+  cancel lifecycle, with `executionMethod`
+  (`provider` | `manual_cash` | `manual_bank`). Approval never moves money; the
+  executed ledger entry is the only proof of settlement. Amounts are typed in
+  major units and converted once through `lib/minor.ts`; the create form refuses
+  a non-numeric order id, because the server filters and stores it as an int.
+- `/admin/returns` and `/admin/returns/:id` (`RmaConsole`, new): the real
+  `ReturnEngine` pipeline — authorize with per-line approved quantities, record
+  receipt, record inspection, record dispositions, restock, complete, cancel —
+  plus the server's eligibility read and reason codes. `ReturnsPage` and
+  `ReturnDetailPage` now dispatch on transport at the route boundary, so a
+  backend session never initialises the demo console's hooks and the offline
+  demo path is unchanged.
+- `RmaConsole` also exports `rmaAffordances(status, restockable)`, one pure map
+  of which verbs the engine will accept, derived from the guards in
+  `ReturnEngine` / `RestockReturnItems` source rather than from the schema's
+  state list. It removed three dead-end controls: **Cancel** was offered in
+  `received`/`under_inspection` (the engine throws
+  `invalid_state_for_cancellation`), **record receipt** was offered in
+  `partially_approved` (throws `invalid_state_for_receipt`), and gating the
+  action row on "not terminal" had hidden **restock** after completion, which
+  the engine does accept (`under_inspection | completed`) — a closed RMA with
+  un-restocked resellable rows is a real warehouse correction.
+  `refund_pending` was dropped from the filter choices: it is in the schema but
+  no server code path writes it, so the choice could only ever return an empty
+  table.
+- Order detail (`/admin/orders/:id`): the payment block no longer offers
+  mark-paid / mark-refunded in backend mode — `adminUpdateOrderPaymentStatus`
+  rejects with `501 NOT_IMPLEMENTED` because `payment_status` is derived from
+  payment operations — and links to the two consoles with the **numeric** order
+  id. The demo `ReturnsSection` (which wrote an IndexedDB collection the engine
+  never sees) is replaced by `BackendOrderReturnsPanel`, a server RMA list plus a
+  staff filing form. There is no admin create endpoint, so it files through the
+  audited account route, which `OrderPolicy::view` grants to staff holding
+  `orders`, and prefills the customer's contact details because the endpoint
+  otherwise stamps the acting operator's own name and email. `returned` is no
+  longer offered as a status choice in backend mode
+  (`ordersTransport` refuses it with `TRANSITION_NOT_SUPPORTED`); when that
+  empties the picker the screen says the return pipeline owns it.
+
+### Server follow-ups
+
+- `AdminReturnController::inspectionAction` shaped `overallNotes` into the
+  `{"summary": …}` projection before handing it to `ReturnEngine`:
+  `return_inspections.overall_notes` is a JSON column while the request takes a
+  plain string, so the raw value was a TypeError — a 500 on a verb the console
+  calls.
+- `ReturnRequestResource` now projects `restockedAt` on dispositions, which is
+  what `RestockReturnItems` uses to never restock a row twice; without it the
+  form could not tell which rows had already moved.
+- `RestockReturnItems` docblock corrected to the type it actually returns
+  (`restocked` is a float), and the client's restock response type stopped
+  claiming `restock_cost_minor` could be null. Because an uncosted order line
+  contributes 0 rather than an unknown, the toast now quotes a cost only when
+  it is positive instead of presenting `0֏` as a valuation.
+
+### Localization
+
+- New `adminV84` namespace with 234 leaf strings in each of the two dictionaries
+  (hy, ru), verified by `i18nKeys.test.ts` key parity.
+
+### Verification
+
+- `AdminV84Surfaces.test.tsx` (10 tests): six pin the `rmaAffordances` map
+  against the engine's guards (including the two states where schema and engine
+  disagree); four pin the transport contract — V7 reads reject in demo
+  transport, the payment-status write rejects with 501 in backend transport, the
+  console renders from `commerceV7Api` and never calls the demo list, and the
+  demo console still works untouched in demo transport.
+- `queryKeys.test.ts` gained the `paymentChanged` / `refundChanged` events (the
+  map entries existed; the hand-maintained event list did not) and five
+  invalidation contracts.
+- `CommerceContractTest` RMA lifecycle now round-trips `overallNotes` and asserts
+  a fresh disposition has a null `restockedAt`, locking both server fixes.
+- Client: `tsc --noEmit` clean, **388 tests / 45 files** green,
+  `check-guards` clean on 29 rules, production build code-splits
+  `PaymentsPage`, `RefundsPage` and `RmaConsole`. Server:
+  **146 passed / 884 assertions**, pint clean (815 files).
+
+### Still open after V8.3.4
+
+- Restock has no HTTP-level test yet: `RestockReturnItems` resolves a warehouse
+  with `firstOrFail()` and the commerce fixture seeds none, so an integration
+  test needs a warehouse + sellable product fixture first.
+- Provider webhooks are exercised only through the fake/ingress path; no live
+  gateway contract test exists.
+- Cash-register sessions, bank-statement import/reconciliation and the
+  opening-balance import tool remain open (see `FINANCE_ARCHITECTURE.md` §17.9).
+- Browser (Playwright) evidence for the three new routes still requires an
+  installed Chromium build; it was not run in this environment.

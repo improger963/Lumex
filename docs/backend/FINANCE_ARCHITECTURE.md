@@ -563,3 +563,262 @@ through the advance asset today), **delivery-carrier and business-tax postings**
 **opening-balance import**, **adjustments**, **historical backfill**, and the CRM / BI /
 frontend surfaces. `FinancialPostingType` remains limited to the ten cases whose rules
 actually exist.
+
+---
+
+## 16. V8.3.1 — Treasury essentials (income / expense / internal transfers)
+
+V8 spec §2 asked for the remaining practical finance workflows that a small
+commercial team actually needs on top of the customer revenue and supplier
+accounting cycles already delivered. **This tranche ships the treasury
+backbone**: income / expense movements against a settlement account, internal
+transfers between two FinancialAccounts, and a category dictionary that maps
+every income/expense code to a real, postable chart-of-accounts leaf.
+
+### 16.1 Scope boundary
+
+- **In scope this tranche**: income, expense, internal transfer, category CRUD.
+- **Deferred, still open**: customer return + refund accounting hooks (needs
+  `ReturnEngine::complete` and `RefundEngine::executeRefund` surgery — planned
+  as V8.3.2), cash-register session model, bank transaction import, opening
+  balances dedicated surface, reconciliation matrix, and any external banking
+  integration (kept outside the launch scope per spec §2 close).
+
+V8.3.1 does **not** add any chart-of-accounts codes. Every FinancialCategory
+must reference an existing postable `chart_of_accounts.id` (typically 6010,
+6020 for expenses or 7000 / 8000 for other income & expense). If the mapping
+is missing, the posting fails closed.
+
+### 16.2 New tables
+
+- **`financial_categories`** — code, kind (`income`|`expense`), tri-lingual
+  names, `ledger_account_id` FK → `chart_of_accounts`. System rows are
+  protected from code rename.
+- **`financial_movements`** — one income or expense record. `direction`,
+  `amount_minor`, `financial_account_id` (the settlement side), `category_id`,
+  `occurred_at`, optional `counterparty` / `notes` / `attachment_ref`,
+  `status` (`recorded` | `voided`), nullable `idempotency_key` unique.
+- **`financial_transfers`** — pending / posted / cancelled rows carrying
+  `from_account_id`, `to_account_id`, `amount_minor`, `occurred_at`.
+
+Migration `2026_12_17_004700_create_treasury_and_crm_tables.php` also creates
+the CRM scaffold (`customer_notes`, `customer_tags`, `customer_tag_user`,
+`customer_followups`) and adds nullable `segment`, `lifecycle_stage`,
+`manager_id`, `last_contacted_at` columns to `customer_profiles`.
+
+### 16.3 New posting types
+
+| Type | Dr | Cr | Payload keys |
+| --- | --- | --- | --- |
+| `income_recorded` | settlement (cash 1010 \| bank 1020) | category ledger | `amount_minor`, `category_ledger_id`, `settlement_ledger_id`, `currency`, `movement_id` |
+| `expense_recorded` | category ledger (6010 \| 6020 \| 8000) | settlement | same shape as income |
+| `internal_transfer_executed` | destination settlement | source settlement | `amount_minor`, `from_ledger_id`, `to_ledger_id`, `currency`, `transfer_id` |
+
+Source-event-id patterns: `mov:<movementId>:income|expense|void`,
+`xfer:<transferId>:posted`. Coordinator-level idempotency prevents any replay
+from double-posting. Voiding books a **compensating entry under a different
+source_event_id** — never deletes the original journal entry, never mutates
+immutable postings.
+
+### 16.4 `TreasuryLedger` — sole write path
+
+`App\Services\Finance\Integration\TreasuryLedger` is the only class that
+enqueues `IncomeRecorded` / `ExpenseRecorded` / `InternalTransferExecuted`
+jobs. Its three public methods:
+
+- `recordMovement(FinancialAccount, FinancialCategory, direction, amount, occurred_at, ?actor, data)`
+  — validates direction against category kind, verifies both ledgers are
+  mapped, and short-circuits on a stable `idempotency_key`.
+- `voidMovement(FinancialMovement, actor, reason)` — flips status, appends
+  the reason into `notes`, enqueues the compensating entry. Never deletes.
+- `postTransfer(FinancialTransfer, actor)` — only moves `pending → posted`;
+  rejects same-account transfers and unmapped ledgers before enqueue.
+
+### 16.5 Admin API
+
+All routes sit under `admin/finance/*`, gated by `can.permission:finance` and
+`TreasuryPolicy` (`viewAny` / `view` / `create` / `update` / `void` / `post` /
+`cancel`). Non-finance roles get **403**.
+
+```
+GET    /api/v1/admin/finance/treasury/movements[?direction&category_id&account_id&status&from&to]
+POST   /api/v1/admin/finance/treasury/movements
+GET    /api/v1/admin/finance/treasury/movements/{id}
+POST   /api/v1/admin/finance/treasury/movements/{id}/void
+GET    /api/v1/admin/finance/treasury/transfers[?status&account_id&from&to]
+POST   /api/v1/admin/finance/treasury/transfers
+POST   /api/v1/admin/finance/treasury/transfers/{id}/post
+POST   /api/v1/admin/finance/treasury/transfers/{id}/cancel
+GET    /api/v1/admin/finance/treasury/categories[?kind]
+POST   /api/v1/admin/finance/treasury/categories
+PATCH  /api/v1/admin/finance/treasury/categories/{id}
+```
+
+### 16.6 Localization
+
+`lang/en/finance.php` carries the three new `posting_types.*` keys. V8.3.1
+also **closes the V8.2.3 gap**: `lang/hy/finance.php` and `lang/ru/finance.php`
+now include the full `posting_types` block covering the customer revenue
+cycle, the six V8.2.3 supplier cases, and the three V8.3 treasury cases, plus
+`supplier_invoice_statuses`, `supplier_payable_statuses`,
+`supplier_payment_statuses`, `grni_statuses`, and `supplier_credit_statuses`.
+This was explicitly listed in V8 spec §6.
+
+### 16.7 Test guarantees
+
+`tests/Feature/TreasuryContractTest.php` (8 tests / 28 assertions):
+
+- income books Dr bank / Cr category (7000) at the exact minor amount,
+- expense books Dr category (6010) / Cr cash (1010),
+- a stable `idempotency_key` returns the original movement, never re-enqueues,
+- `voidMovement` leaves the original `recorded` entry untouched and posts the
+  compensating reversed-direction entry,
+- `postTransfer` moves pending → posted and books Dr destination / Cr source,
+- a `pending` transfer emits **zero** posting jobs until explicitly posted,
+- HTTP `POST admin/finance/treasury/movements` returns 201 for a finance actor
+  and creates the row + journal entry,
+- a customer-role caller receives 403 on every treasury surface.
+
+Full server suite: **135 passed / 825 assertions** (up from V8.2.3's 127 /
+797). `pint` clean.
+
+### 16.8 Still open
+
+Deferred to the next tranches: **customer return + refund accounting**,
+**reports HTTP surface** (Section 4 of the V8 spec), **CRM actions +
+controllers + routes** (models and migration landed; RBAC + policy registered
+but the HTTP surface is still open), **opening balances** dedicated tool,
+**reconciliation matrix**, **authorized corrections** UI, and all of **§5
+admin-panel React pages** + **§6 mock removal** + **executive dashboard**.
+
+---
+
+## 17. V8.3.2 — Customer refund/return accounting, CRM surface, reports
+
+### 17.1 Scope boundary
+
+Closes the §2 refund/return gap, ships the §3 CRM HTTP surface and the §4
+reporting surface on top of the already-authoritative engines. Out of scope by
+decision (spec §2 "keep advanced things out"): FX revaluation, statutory
+ledgers, external bank feeds, cash-register session shifts.
+
+### 17.2 Posting types (rules live in `PostingRules`)
+
+| Type | Debit | Credit | Source event id |
+| --- | --- | --- | --- |
+| `customer_refund_issued` | 4010 merchandise part, 4020 delivery part, 2110 tax part, 2120 un-recognized part | 1010 cash \| 1020 bank (full amount) | `refund:{id}:executed` |
+| `customer_return_restocked` | 1210 inventory (historical cost) | 5000 COGS | `rma:{id}:restock:{cost}` |
+
+Guards: the refund rule throws `FINANCE_UNBALANCED_FACTS` unless the four debit
+parts are non-negative and sum exactly to `amount_minor`; the restock rule
+throws `FINANCE_COST_MISSING` on zero/unknown cost (§08 — never fabricate).
+
+### 17.3 Reversal derivation (`ReceivableLedger`)
+
+`onRefundExecuted()` locks the receivable and splits the refund as
+`revenuePart = min(amount, recognized_minor - refunded_minor)` and
+`advancePart = amount - revenuePart`, then apportions the revenue part across
+4010/4020/2110 in the receivable's own recognized mix (merchandise absorbs the
+rounding residual). `refunded_minor` is a monotonic high-water mark: cumulative
+refunds can never reverse more revenue than was recognized. Settlement leaf
+mapping: `manual_cash` → cash, everything else → bank (documented boundary).
+
+`onReturnRestocked()` emits one aggregate COGS reversal per RMA keyed by the
+running cost total, so replays at the same cumulative cost are idempotent.
+
+### 17.4 Write paths
+
+- `RefundEngine::executeRefund()` → ledger hook inside its transaction. Only
+  the succeeded execution posts; approval alone moves nothing (§39).
+- `RestockReturnItems` (new action, `POST /admin/returns/{return}/restock`) →
+  `InventoryEngine::apply(..., MovementType::CustomerReturn, ...)` at the
+  order-item `cost_minor` snapshot with `rma:{id}:disp:{n}` inventory
+  idempotency keys, marks `return_dispositions.restocked_at`, then the ledger
+  hook. Stock and ledger both stay single-writer.
+
+### 17.5 CRM HTTP surface (`/api/v1/admin/crm`, `customers` grant)
+
+Notes `customers/{id}/notes` (+`/pin`), tags `tags` +
+`customers/{id}/tags/{tag}`, follow-ups `followups` (+`/pin`-style lifecycle
+via PATCH status `completed|cancelled` → `completed_at`), profile PATCH
+`customers/{id}/profile` (segment / lifecycle_stage / manager_id / company /
+tax id). Policies: `CustomerCrmPolicy` (deny-by-default; authors own their
+notes, `customers.manage` edits anything; system tags need manage).
+
+### 17.6 Reports (`/api/v1/admin/finance/reports`, `finance` grant)
+
+All inclusive `?from=&to=` (default month-to-date), integer minor units,
+aggregated from real rows only: `sales`, `profit`, `cash-flow`,
+`customer-debts`, `supplier-debts`, `inventory-value`, `best-sellers`,
+`product-profitability`, `customer-stats`. Honest-zero rules: inventory value
+uses weighted-average cost and reports 0 for unverified SKUs; product margins
+flag `costed: false` instead of inventing a cost; `net_operating_profit_minor`
+only combines recognized revenue/COGS with recorded treasury income/expense.
+
+### 17.7 Schema delta
+
+`customer_receivables.refunded_minor` (high-water) and
+`return_dispositions.restocked_at` / `restocked_movement_id` — additive only,
+reversible down().
+
+### 17.8 Test guarantees
+
+`CustomerRefundCrmContractTest` (9 tests) pins: proportional revenue+tax
+reversal, advance-only reversal with zero revenue touched, the cumulative
+over-reversal cap, restock Dr/Cr at historical cost + unknown-cost skip, note
+capture with contact stamp, follow-up overdue filter + completion, RBAC denial
+of CRM/reports to customer accounts, and the `profit` / `cash-flow` report
+aggregates (voided movements excluded). Full suite **144 passed / 873
+assertions**.
+
+### 17.9 Still open
+
+Cash-register shift sessions, bank-statement import + reconciliation, opening-
+balance import tool, actual per-shipment carrier expense capture (manual
+expense movement today). Frontend §5/§6 integration and the executive dashboard
+were delivered in V8.3.3 — see §18.
+
+## 18. V8.3.3 — Admin frontend integration (treasury, reports, CRM)
+
+The client consumes the §2–§4 surface without owning any of its arithmetic.
+
+### 18.1 Transport is backend-native, never hybrid
+
+`client/src/services/http/financeV83Transport.ts` exposes `api.financeV83Api` and
+`api.crmApi`. The IndexedDB demo has no treasury ledger, no posted journal and no
+follow-up queue, so there is nothing honest to fall back to:
+
+- demo transport → every method rejects `501 NOT_IMPLEMENTED` and each screen
+  renders an explicit "this section works only against the server" notice;
+- http transport → a request failure is an error state with a retry, never a
+  silent swap to mock rows.
+
+`minor.ts` is the only conversion point (integer minor units → displayable dram).
+Screens render server totals verbatim; `null` becomes `—`, never `0֏`.
+
+### 18.2 Surfaces
+
+| Route | Endpoints | Notes |
+|---|---|---|
+| `/admin/finance/treasury` | `treasury/movements`, `treasury/transfers`, `treasury/categories`, `finance/accounts`, `treasury/balances` | void posts a compensating movement; account position shows the server's own labelled index + note |
+| `/admin/finance/reports` | the nine `/finance/reports/*` + `receivables` / `payables` | inclusive `from`/`to`; only the active tab mounts its query |
+| `/admin/crm/followups` | `/crm/followups` (+ `/crm/customers` picker) | overdue is server-derived, never recomputed from the browser clock |
+| `/admin/customers/:id` | `/crm/customers/{id}/…` notes, tags and profile + `/crm/tags` | mounted only for a customer with a numeric `users.id` |
+| `/admin` (dashboard) | profit, cash-flow, inventory-value, customer-debts, supplier-debts, customer-stats | current-month range, links into the three pages above |
+
+### 18.3 Server additions in this pass
+
+- `GET /api/v1/admin/crm/customers` — role-backed customer directory under the
+  `customers` grant, so CRM pickers can offer ids that exist on the server
+  instead of demo records.
+- `GET /api/v1/admin/crm/customers/{id}/profile` — now returns `order_count` and
+  `lifetime_value_minor` from real non-cancelled order rows (the same aggregation
+  rule as the §4 customer report); no stored metric, nothing estimated.
+
+### 18.4 Verification
+
+Client `AdminV83Surfaces.test.tsx` pins the demo-mode notice (no table, no dram
+glyph), the loud transport rejection and the backend-mode render path. Server
+`CustomerRefundCrmContractTest` (11 tests) pins the directory role rule and the
+profile aggregation. Client: 378 tests / 44 files, tsc + guards clean. Server:
+146 passed / 882 assertions, pint clean.

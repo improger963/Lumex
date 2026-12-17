@@ -17,6 +17,64 @@ return [
         'credit' => 'Кредит',
     ],
 
+    'posting_types' => [
+        'payment_received' => 'Платеж получен',
+        'sale_revenue_recognized' => 'Выручка признана',
+        'cost_of_goods_sold_recognized' => 'Себестоимость признана',
+        'customer_advance_allocated' => 'Аванс клиента зачтён',
+        'goods_receipt_recognized' => 'Приход товара признан',
+        'supplier_invoice_recognized' => 'Счёт поставщика признан',
+        'supplier_payment_confirmed' => 'Платёж поставщику подтверждён',
+        'supplier_advance_recorded' => 'Аванс поставщику записан',
+        'supplier_advance_allocated' => 'Аванс поставщику зачтён',
+        'supplier_return_recognized' => 'Возврат поставщику признан',
+        'income_recorded' => 'Доход записан',
+        'expense_recorded' => 'Расход записан',
+        'internal_transfer_executed' => 'Внутренний перевод проведён',
+        'customer_refund_issued' => 'Возврат клиенту',
+        'customer_return_restocked' => 'Возврат на склад',
+    ],
+
+    'supplier_invoice_statuses' => [
+        'draft' => 'Черновик',
+        'submitted' => 'Отправлен',
+        'under_review' => 'На проверке',
+        'approved' => 'Утверждён',
+        'recognized' => 'Признан',
+        'rejected' => 'Отклонён',
+        'cancelled' => 'Отменён',
+    ],
+
+    'supplier_payable_statuses' => [
+        'open' => 'Открыт',
+        'partially_settled' => 'Частично погашен',
+        'settled' => 'Погашен',
+        'cancelled' => 'Отменён',
+    ],
+
+    'supplier_payment_statuses' => [
+        'draft' => 'Черновик',
+        'pending' => 'Ожидает',
+        'confirmed' => 'Подтверждён',
+        'rejected' => 'Отклонён',
+        'cancelled' => 'Отменён',
+    ],
+
+    'grni_statuses' => [
+        'open' => 'Открыт',
+        'partially_invoiced' => 'Частично законтрован',
+        'fully_invoiced' => 'Полностью законтрован',
+        'cancelled' => 'Отменён',
+    ],
+
+    'supplier_credit_statuses' => [
+        'issued' => 'Выдан',
+        'partially_applied' => 'Частично применён',
+        'fully_applied' => 'Полностью применён',
+        'refunded' => 'Возвращён',
+        'cancelled' => 'Отменён',
+    ],
+
     'entry_statuses' => [
         'draft' => 'Черновик',
         'posted' => 'Проведено',

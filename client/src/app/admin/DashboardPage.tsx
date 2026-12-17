@@ -44,6 +44,10 @@ const DashboardRevenueChart = React.lazy(
   () => import('../../components/admin/DashboardRevenueChart'),
 );
 
+const ExecutiveSnapshot = React.lazy(
+  () => import('./dashboard/ExecutiveSnapshot').then((module) => ({ default: module.ExecutiveSnapshot })),
+);
+
 function computePercentDelta(current: number, previous: number): number | null {
   if (previous === 0) {
     return current === 0 ? 0 : null;
@@ -407,6 +411,10 @@ export function DashboardPage() {
           </StaggerList>
         )
       )}
+
+      <Suspense fallback={null}>
+        <ExecutiveSnapshot />
+      </Suspense>
 
       <section aria-label={t('adminV7.reports')} className="space-y-5 lg:space-y-6">
       <h2 className="font-heading text-h4 font-bold text-ink">{t('adminV7.reports')}</h2>

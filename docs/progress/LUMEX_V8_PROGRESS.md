@@ -379,3 +379,103 @@ The browser proof includes carousel pause and navigation, gallery dialog close a
 Outstanding acceptance evidence: production field INP and target-hardware frame/scroll behavior need production telemetry and real target devices. Native keyboard behavior still needs iOS/Android devices, after successful Chromium viewport-shrink testing. Seeded SKU placeholders remain visible where no approved product photography is supplied; replacing them requires approved assets in existing admin media workflows. Full WCAG conformance across assistive technologies remains outside the automated axe pass.
 
 Final source scope: interaction fixes were delivered in GitHub commits `40b9869`, `34c9d1a` and `d1dfa38`. The final verification commit strengthens the responsive driver and records evidence. Draft PR #2 remains open for review.
+
+## V8.3.3 — admin finance & CRM frontend (2026-12-17)
+
+Backend V8.3.1/2 shipped the treasury ledger, the §4 reports and the CRM surface;
+this tranche connects the admin console to them (§5) and removes the last place
+where a finance screen could silently read demo money (§6).
+
+**Added.** `app/admin/TreasuryPage.tsx`, `app/admin/FinanceReportsPage.tsx`,
+`app/admin/FollowUpsPage.tsx`, `app/admin/crm/CustomerCrmPanels.tsx`,
+`app/admin/dashboard/ExecutiveSnapshot.tsx`, `hooks/admin/useTreasury.ts`,
+`useFinanceReports.ts`, `useCustomerCrm.ts`, `services/http/finance.ts`,
+`crm.ts`, `financeV83Transport.ts`, `lib/minor.ts`, plus the `adminV83` i18n
+namespace (289 strings × hy/ru). Server side gained
+`GET /admin/crm/customers` (role-backed directory) and real `order_count` /
+`lifetime_value_minor` on the CRM profile read.
+
+**Rules held.** `FinanceEngine` remains the only journal writer and the client
+never posts an entry — recording a movement or a transfer calls the treasury
+endpoints and reads back the server's posting state. No client-side total is
+re-derived: report figures, account positions and LTV come from the server
+verbatim, integer minor units, divided once at render. In demo transport the
+treasury, reports, follow-ups and dashboard slice render a backend-required
+notice with zero rows and zero dram glyphs; the transports reject instead of
+falling through to IndexedDB. RBAC is unchanged — the new routes inherit the
+`finance` and `customers` capabilities through `capabilityForPath`.
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | PASS |
+| `npx vitest run` | PASS, 378 tests / 44 files (incl. `AdminV83Surfaces`, `minor`) |
+| `node scripts/check-guards.mjs` | PASS, 29 rules |
+| `npm run build` | PASS; treasury/reports/followups/snapshot each code-split |
+| `php artisan test` | PASS, 146 tests / 882 assertions |
+| `./vendor/bin/pint --test` | PASS, 815 files |
+
+**Not done here.** Cash-register shift sessions, bank-statement import and
+reconciliation, the opening-balance import tool and per-shipment carrier expense
+capture remain open (see `docs/backend/FINANCE_ARCHITECTURE.md` §17.9). Browser
+evidence for the four new routes still requires the Playwright harness with an
+installed Chromium build; it was not run in this environment.
+
+## V8.3.4 — payments, refunds and returns consoles on the real backend (2026-12-17)
+
+§01 asked for one thing on this surface: the existing V7 engines must be *used*,
+and a screen must never silently fall back to mock. Backend V7 had already shipped
+`PaymentEngine`, `RefundEngine`, `ReturnEngine` and the delivery catalogue with
+their admin endpoints, but the admin console still had no payments or refunds
+screen at all, kept the returns console on IndexedDB, and on the order screen
+offered a payment-status write that the backend cannot honour.
+
+**Added.** `app/admin/PaymentsPage.tsx`, `app/admin/RefundsPage.tsx`,
+`app/admin/RmaConsole.tsx`, `hooks/admin/useCommerceOps.ts`,
+`app/admin/__tests__/AdminV84Surfaces.test.tsx`, the `commerceOps` query-key
+family and the `adminV84` i18n namespace (234 strings × hy/ru).
+`ordersTransport.rawAdminOrder()` and the missing V7 transport verbs
+(`restock` above all) are new; `ReturnsPage`, `ReturnDetailPage` and
+`OrderDetailPage` now dispatch between the demo and backend console at the route
+boundary. Server side: `AdminReturnController::inspectionAction` shapes
+`overallNotes` into the `{"summary": …}` json projection (the raw string was a
+TypeError, i.e. a 500 on a verb the console calls) and `ReturnRequestResource`
+projects `restockedAt` on dispositions.
+
+**Rules held.** No new domain engine and no rebuilt one — this tranche is wiring.
+`InventoryEngine` remains the only stock writer, so restock calls the endpoint
+and refetches the server's own disposition state instead of adjusting a quantity
+client-side;
+`FinanceEngine` remains the only journal writer, and the refund screen treats an
+obligation as an obligation — approval moves nothing. Integer minor units end to
+end, converted once at render, with `—` for a figure the server did not return.
+In demo transport every V7 read rejects rather than fabricating money, and in
+backend transport `adminUpdateOrderPaymentStatus` rejects with 501 rather than
+writing a demo status. RBAC is mirrored, not invented: `payments` for the payment
+console, `returns` for the RMA console with `returns.refund` gating approve and
+execute inside the page.
+
+**Defect class closed.** `rmaAffordances(status, restockable)` is now the single
+source for which pipeline verbs a state accepts, transcribed from the engine
+guards rather than the schema's state list. It removed three dead-end controls —
+cancel offered in `received`/`under_inspection`, record-receipt offered in
+`partially_approved`, and restock wrongly hidden after completion — plus one
+filter choice (`refund_pending`) that no server code path can ever produce. The
+order screen's `returned` status option is likewise no longer offered in backend
+mode, since `ordersTransport` refuses it as an action rather than a pipeline
+outcome.
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | PASS |
+| `npx vitest run` | PASS, 388 tests / 45 files (incl. `AdminV84Surfaces`, `queryKeys`) |
+| `node scripts/check-guards.mjs` | PASS, 29 rules |
+| `npm run build` | PASS; `PaymentsPage`, `RefundsPage`, `RmaConsole` each code-split |
+| `php artisan test` | PASS, 146 tests / 884 assertions |
+| `./vendor/bin/pint --test` | PASS, 815 files |
+
+**Not done here.** Restock has no HTTP-level integration test: the action resolves
+a warehouse with `firstOrFail()` and the commerce fixture seeds none, so that test
+needs a warehouse + sellable-product fixture first. No live gateway webhook
+contract exists beyond the signature-verified ingress path. Playwright evidence
+for `/admin/payments`, `/admin/refunds` and `/admin/returns/:id` still requires an
+installed Chromium build.

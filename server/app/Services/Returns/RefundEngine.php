@@ -13,6 +13,7 @@ use App\Models\Refund;
 use App\Models\RefundAllocation;
 use App\Models\ReturnRequest;
 use App\Models\User;
+use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Payments\PaymentEngine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -40,7 +41,8 @@ class RefundEngine
     public const EXECUTION_METHODS = ['provider', 'manual_cash', 'manual_bank'];
 
     public function __construct(
-        protected PaymentEngine $paymentEngine
+        protected PaymentEngine $paymentEngine,
+        protected ?ReceivableLedger $finance = null,
     ) {}
 
     /**
@@ -222,6 +224,10 @@ class RefundEngine
             ]);
 
             $this->updateOrderPaymentStatus($intent);
+
+            // V8.3.2 §2 — connect the executed refund to FinanceEngine (revenue /
+            // advance reversal). Null-guarded so the engine still works standalone.
+            $this->finance?->onRefundExecuted($refund, $admin);
 
             Log::info('Refund executed', [
                 'refund_id' => $refund->id,

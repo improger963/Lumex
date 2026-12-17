@@ -230,6 +230,70 @@ export const queryKeys = {
         : (['admin', 'finance'] as const),
     financeSimulator: (period: AdminStatsPeriod, input: FinanceSimulatorInput) =>
       ['admin', 'finance', 'simulate', period, input] as const,
+    // ---------------- V8.3.3 treasury / reports / CRM (backend-only) -------
+    // These read models exist only on the server: the IndexedDB demo has no
+    // treasury ledger, no posted journal and no follow-up queue, so no demo key
+    // collides with them. Each list key is a prefix of its filtered variants.
+    treasury: {
+      all: ['admin', 'treasury'] as const,
+      movements: (params: Record<string, unknown> = {}) =>
+        ['admin', 'treasury', 'movements', params] as const,
+      transfers: (params: Record<string, unknown> = {}) =>
+        ['admin', 'treasury', 'transfers', params] as const,
+      categories: (params: Record<string, unknown> = {}) =>
+        ['admin', 'treasury', 'categories', params] as const,
+      accounts: (params: Record<string, unknown> = {}) =>
+        ['admin', 'treasury', 'accounts', params] as const,
+      balances: ['admin', 'treasury', 'balances'] as const,
+    },
+    reports: {
+      all: ['admin', 'reports'] as const,
+      sales: (range: Record<string, unknown> = {}) => ['admin', 'reports', 'sales', range] as const,
+      profit: (range: Record<string, unknown> = {}) => ['admin', 'reports', 'profit', range] as const,
+      cashFlow: (range: Record<string, unknown> = {}) => ['admin', 'reports', 'cash-flow', range] as const,
+      customerDebts: (range: Record<string, unknown> = {}) => ['admin', 'reports', 'customer-debts', range] as const,
+      supplierDebts: (range: Record<string, unknown> = {}) => ['admin', 'reports', 'supplier-debts', range] as const,
+      inventoryValue: ['admin', 'reports', 'inventory-value'] as const,
+      bestSellers: (range: Record<string, unknown> = {}) => ['admin', 'reports', 'best-sellers', range] as const,
+      productProfitability: (range: Record<string, unknown> = {}) => ['admin', 'reports', 'product-profitability', range] as const,
+      customerStats: (range: Record<string, unknown> = {}) => ['admin', 'reports', 'customer-stats', range] as const,
+      receivables: (params: Record<string, unknown> = {}) => ['admin', 'reports', 'receivables', params] as const,
+      payables: (params: Record<string, unknown> = {}) => ['admin', 'reports', 'payables', params] as const,
+    },
+    crmSurface: {
+      all: ['admin', 'crm'] as const,
+      customers: (term: string = '') => ['admin', 'crm', 'customers', term] as const,
+      notes: (customerId?: number, params: Record<string, unknown> = {}) =>
+        ['admin', 'crm', 'notes', customerId, params] as const,
+      tags: ['admin', 'crm', 'tags'] as const,
+      customerTags: (customerId?: number) => ['admin', 'crm', 'tags', 'customer', customerId] as const,
+      followups: (params: Record<string, unknown> = {}) =>
+        ['admin', 'crm', 'followups', params] as const,
+      profile: (customerId?: number) => ['admin', 'crm', 'profile', customerId] as const,
+    },
+    // ---------------- V8.3.4 payments / refunds / RMA console (backend-only) ----
+    // The server owns every row here: payment intents, collection attempts,
+    // transactions, refund obligations and RMAs. Keys deliberately do NOT reuse
+    // `admin.returns`, which is the IndexedDB demo collection, so a demo echo can
+    // never look like a refreshed server projection (§6).
+    commerceOps: {
+      all: ['admin', 'commerce-ops'] as const,
+      methods: ['admin', 'commerce-ops', 'payment-methods'] as const,
+      intents: (params: Record<string, unknown> = {}) =>
+        ['admin', 'commerce-ops', 'intents', params] as const,
+      intent: (id?: string) => ['admin', 'commerce-ops', 'intents', id] as const,
+      transactions: (params: Record<string, unknown> = {}) =>
+        ['admin', 'commerce-ops', 'transactions', params] as const,
+      refunds: (params: Record<string, unknown> = {}) =>
+        ['admin', 'commerce-ops', 'refunds', params] as const,
+      refund: (id?: string) => ['admin', 'commerce-ops', 'refunds', id] as const,
+      rmas: (params: Record<string, unknown> = {}) =>
+        ['admin', 'commerce-ops', 'rmas', params] as const,
+      rma: (id?: string) => ['admin', 'commerce-ops', 'rmas', id] as const,
+      // Raw order projection: carries the numeric order id and the `order_items.id`
+      // values that the storefront `Order` shape drops.
+      order: (id?: string) => ['admin', 'commerce-ops', 'order', id] as const,
+    },
     promoRules: ['admin', 'promo-rules'] as const,
     reviews: ['admin', 'reviews'] as const,
     callbacks: ['admin', 'callbacks'] as const,
@@ -283,6 +347,10 @@ export type DomainEvent =
   | 'chatChanged'
   | 'outboxChanged'
   | 'deliveryChanged'
+  | 'treasuryChanged'
+  | 'crmChanged'
+  | 'paymentChanged'
+  | 'refundChanged'
   | 'backupRestored';
 
 export const DOMAIN_INVALIDATION_MAP: Record<
@@ -291,7 +359,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
 > = {
   supplierChanged: [queryKeys.admin.suppliers, queryKeys.admin.purchases, queryKeys.admin.auditLogs],
   purchaseChanged: [queryKeys.admin.purchases, queryKeys.admin.orderProductIds, queryKeys.admin.inventoryPlanning, queryKeys.admin.stockMovements(), queryKeys.admin.products, queryKeys.admin.product(), queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.auditLogs],
-  returnChanged: [queryKeys.admin.returns, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.customers, queryKeys.admin.inventoryPlanning, queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.auditLogs],
+  returnChanged: [queryKeys.admin.commerceOps.all, queryKeys.admin.returns, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.customers, queryKeys.admin.inventoryPlanning, queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.auditLogs],
   customerChanged: [queryKeys.admin.customers, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.auditLogs, queryKeys.customerPricingGroup(), queryKeys.products.all, queryKeys.product()],
   productChanged: [
     queryKeys.admin.inventoryPlanning,
@@ -561,6 +629,47 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.content.completeness,
     queryKeys.media.all,
     queryKeys.sitemap,
+    queryKeys.admin.auditLogs,
+  ],
+  // Treasury writes post journal entries and move settlement balances, so every
+  // §4 report and both debt ledgers have to be refetched. Nothing here touches
+  // the demo `admin.finance` key — that report is IndexedDB-derived.
+  treasuryChanged: [
+    queryKeys.admin.treasury.all,
+    queryKeys.admin.reports.all,
+    queryKeys.admin.auditLogs,
+  ],
+  crmChanged: [
+    queryKeys.admin.crmSurface.all,
+    // `customers` is the prefix of every single-customer key, so one entry covers
+    // the list and the detail screen without a second factory call.
+    queryKeys.admin.customers,
+    queryKeys.admin.reports.all,
+    queryKeys.admin.auditLogs,
+  ],
+  // Collecting, failing or reconciling a payment changes the order's payment
+  // state, the transaction ledger and every money report downstream, so the
+  // whole commerce surface is refetched. The client never re-derives a captured
+  // amount — it re-reads the server projection (§43).
+  paymentChanged: [
+    queryKeys.admin.commerceOps.all,
+    queryKeys.admin.orders,
+    queryKeys.admin.order(),
+    queryKeys.admin.finance(),
+    queryKeys.admin.reports.all,
+    queryKeys.admin.stats(),
+    queryKeys.admin.auditLogs,
+  ],
+  // A refund obligation is a liability until it executes; approval/execution
+  // moves cash or bank again, so the same breadth applies.
+  refundChanged: [
+    queryKeys.admin.commerceOps.all,
+    queryKeys.admin.returns,
+    queryKeys.admin.orders,
+    queryKeys.admin.order(),
+    queryKeys.admin.finance(),
+    queryKeys.admin.reports.all,
+    queryKeys.admin.stats(),
     queryKeys.admin.auditLogs,
   ],
   backupRestored: [],

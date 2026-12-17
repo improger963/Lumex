@@ -79,6 +79,9 @@ final class ReturnRequestResource extends JsonResource
                 'decidedById' => $d->decided_by_id !== null ? (string) $d->decided_by_id : null,
                 'decidedAt' => $d->decided_at?->toIso8601String(),
                 'notes' => $d->notes,
+                // V8.3.2 §2 — RestockReturnItems skips a row once this is set, so the
+                // console must be able to show which dispositions already moved.
+                'restockedAt' => $d->restocked_at?->toIso8601String(),
             ])->all();
 
             $refund = Refund::query()->where('return_request_id', $r->id)->latest('id')->first();

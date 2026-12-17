@@ -25,7 +25,7 @@ class CustomerReceivable extends Model
     protected $fillable = [
         'uuid', 'order_id', 'order_number', 'customer_id', 'currency',
         'recognized_minor', 'merchandise_minor', 'delivery_minor', 'tax_minor',
-        'cogs_minor', 'advanced_minor', 'allocated_minor', 'status', 'due_on', 'version',
+        'cogs_minor', 'advanced_minor', 'allocated_minor', 'refunded_minor', 'status', 'due_on', 'version',
     ];
 
     protected function casts(): array
@@ -39,6 +39,7 @@ class CustomerReceivable extends Model
             'cogs_minor' => 'integer',
             'advanced_minor' => 'integer',
             'allocated_minor' => 'integer',
+            'refunded_minor' => 'integer',
             'version' => 'integer',
             'due_on' => 'datetime',
         ];

@@ -1,6 +1,6 @@
 # LUMEX API Contract & Functional Specification v2
 
-All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), backed by IndexedDB (`src/services/db.ts` schema v8, `src/services/seed.ts` seed v12, `src/services/contentSeed.ts` content seed v1) via `src/services/mockApi.ts`, `src/services/mockApiExtensions.ts`, `src/services/mockApiCommunication.ts`, `src/services/mockApiContent.ts`, and `src/services/productOperations.ts` in **demo** mode. Each domain sits behind a transport selector, so with `VITE_API_TRANSPORT=http` the same boundary is served by the real Laravel backend — identity (V2), catalog (V3, `CATALOG_ARCHITECTURE.md`), inventory/warehouses/suppliers/procurement (V4, `backend/INVENTORY_ARCHITECTURE.md` + `backend/PROCUREMENT_ARCHITECTURE.md`) and pricing/promotions/coupons/tax (V5, exposed as the `api.pricingApi` transport — `backend/PRICING_ARCHITECTURE.md` + `backend/PROMOTION_ARCHITECTURE.md`). Backend requests never silently fall back to mock data on failure, and the browser never computes authoritative stock, cost or price. The remainder of this document describes the **contract shapes** both transports honour.
+All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), backed by IndexedDB (`src/services/db.ts` schema v8, `src/services/seed.ts` seed v12, `src/services/contentSeed.ts` content seed v1) via `src/services/mockApi.ts`, `src/services/mockApiExtensions.ts`, `src/services/mockApiCommunication.ts`, `src/services/mockApiContent.ts`, and `src/services/productOperations.ts` in **demo** mode. Each domain sits behind a transport selector, so with `VITE_API_TRANSPORT=http` the same boundary is served by the real Laravel backend — identity (V2), catalog (V3, `CATALOG_ARCHITECTURE.md`), inventory/warehouses/suppliers/procurement (V4, `backend/INVENTORY_ARCHITECTURE.md` + `backend/PROCUREMENT_ARCHITECTURE.md`) and pricing/promotions/coupons/tax (V5, exposed as the `api.pricingApi` transport — `backend/PRICING_ARCHITECTURE.md` + `backend/PROMOTION_ARCHITECTURE.md`). The commerce domain (V6 cart/checkout/orders, `api.commerceApi`), the money and returns domain (V7 payments, refunds, RMAs, delivery, `api.commerceV7Api` — §6 below) and the finance/CRM domain (V8.3, `api.financeV83Api` + `api.crmApi`) use the same selector pattern. Backend requests never silently fall back to mock data on failure, and the browser never computes authoritative stock, cost or price. The remainder of this document describes the **contract shapes** both transports honour.
 
 ---
 
@@ -297,10 +297,47 @@ and cumulative refunds never exceed eligible collected funds.
 
 `GET returns` · `GET returns/{rma}` · lifecycle verbs, one endpoint per step:
 `POST returns/{rma}/authorize` (`approved`, `approvedQuantities` keyed by
-order item id) · `POST returns/{rma}/receipt` · `POST returns/{rma}/inspection` ·
-`POST returns/{rma}/dispositions` · `POST returns/{rma}/complete` ·
+**order item id**) · `POST returns/{rma}/receipt` (`quantities`, also keyed by
+order item id) · `POST returns/{rma}/inspection` (`items[]` keyed by
+**return item id**: `returnItemId`, `condition`, `result`, optional `notes`;
+plus a free-text `overallNotes`) · `POST returns/{rma}/dispositions` (rows
+keyed by return item id) · `POST returns/{rma}/restock` (`dispositionIds[]`,
+optional `warehouseId`) · `POST returns/{rma}/complete` ·
 `POST returns/{rma}/cancel`. States: `pending_review → awaiting_receipt →
 received → under_inspection → completed` (+ `rejected` / `cancelled`).
+
+Contract details the admin console depends on (V8.3.4):
+
+- **Keying split.** Authorization and receipt answer "how many of what you
+  bought", so they take `order_items.id`. Inspection and dispositions describe
+  physical units already logged in, so they take `return_items.id`. Restock
+  takes `return_dispositions.id` and is idempotent per row — `restocked_at`
+  is projected on each disposition so the UI can hide rows that already moved.
+- **`overallNotes` shape.** `return_inspections.overall_notes` is a JSON column
+  while the request takes one string, so the boundary stores
+  `{"summary": "<text>"}`. Sending an array back is the round-trip to expect.
+- **Accepted states are the engine's, not the schema's.** `ReturnEngine` refuses
+  verbs outside its own guards: `authorize` only in `pending_review`;
+  `recordReceipt` in `awaiting_receipt|approved` (not `partially_approved`);
+  `recordInspection` in `received`; `recordDispositions` in
+  `under_inspection`; `complete` in `under_inspection|refund_pending`;
+  `cancel` rejects `received|under_inspection|completed`;
+  `POST …/restock` accepts `under_inspection|completed`. A refusal returns
+  `422` with the engine's code (`invalid_state_for_cancellation`, …), so the
+  console mirrors the guards (`rmaAffordances`) rather than offering a button
+  that can only fail.
+- **Unwritten states.** `approved`, `partially_approved` and `refund_pending`
+  exist in the status list but no server code path writes them; the console
+  labels them and does not offer them as filters.
+- **No admin create endpoint.** Staff file an RMA through the account route
+  (`POST /account/orders/{order}/returns`), which `OrderPolicy::view` grants to
+  holders of `orders`. It defaults `contact_name`/`contact_email` to the acting
+  user, so a staff filing must pass the customer's own contact details.
+- **Identifier asymmetry.** Route parameters accept a surrogate id *or* an
+  order number (`Order::resolveRouteBinding`), but the list filters
+  `?orderId=` on returns, payments and refunds are cast to int — a display
+  number such as `ORD-00042` matches nothing there. Clients must send the
+  numeric id.
 
 ### F. Admin — delivery (`can.permission:delivery`, read-only oversight)
 
@@ -315,9 +352,26 @@ is inferred or fabricated.
 never receive any confirmation/execution capability; policies re-check
 ownership per model.
 
+### H. Admin console wiring (frontend V8.3.4)
+
+These endpoints are consumed by three transport-gated screens:
+`/admin/payments` (`PaymentsPage` — intents, attempts, transactions, cash/bank
+confirmation, failure and reconciliation), `/admin/refunds` (`RefundsPage` —
+obligation list and the approve → execute → cancel lifecycle) and
+`/admin/returns` + `/admin/returns/{id}` (`RmaConsole` — the pipeline above, plus
+a per-order panel on the order screen). They are backend-native: in demo
+transport every read rejects with `requires VITE_API_TRANSPORT=http` and the
+pages render a notice instead of a table, so no screen fabricates money or an
+RMA. Conversely `adminUpdateOrderPaymentStatus` rejects with `501
+NOT_IMPLEMENTED` in http transport — `payment_status` is derived from payment
+operations, never written directly — and the order screen links to the two
+consoles instead.
+
 Verified by `CommerceContractTest` (12 feature tests through the real HTTP
 stack): cash payment lifecycle, wrong-amount refusal, customer confirmation
 refusal, refund obligation→approve→execute, over-refund refusal, manager
 refund refusal, full RMA lifecycle, cross-customer isolation, eligibility
 window, customer cancellation, delivery catalogue and admin-surface refusal.
-
+The RMA lifecycle test additionally round-trips `overallNotes` through the
+inspection write and asserts a fresh disposition carries a null `restockedAt`,
+which is what the restock form filters on.

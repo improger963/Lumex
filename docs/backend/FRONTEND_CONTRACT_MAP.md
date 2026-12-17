@@ -55,9 +55,10 @@ BroadcastChannel/socket transports.
 | `lib/pricing.ts` + `services/http/pricing.ts` / `pricingTransport.ts` | Pricing (V5) | Backend: authoritative card via `api.pricingApi` (`pricing.ts`/`pricingTransport.ts`, no mock fallback); `lib/pricing.ts` is demo-isolated only; `usePricing.ts` overlays server numbers |
 | `promoRules`, `coupons`, `lib/promotions.ts` | Promotions (V5) | Backend: one `PromotionEngine` + `useAdminPricing.ts` unified admin; legacy `promoRules`/per-product discount are demo/legacy records only |
 | cart/checkout (hooks + `mockApi`) | Cart & Checkout (V6) | Backend: `api.commerceApi` (`orders.ts`/`ordersTransport.ts`, no mock fallback) drives `/cart`, `/checkout`, guest `X-Cart-Token`; server quote is the only total source |
-| `orders`, `orderTransactions`, `mockApiOrders` | Orders / Payments (V6 orders) | Backend: account orders/addresses + cancel via `commerceApi`; `ORD-` numbers, guest tracking token; payment capture stays V7 |
+| `orders`, `orderTransactions`, `mockApiOrders` | Orders / Payments (V6 orders) | Backend: account orders/addresses + cancel via `commerceApi`; `ORD-` numbers, guest tracking token. Payment state is **not** a writable field against the backend: `adminUpdateOrderPaymentStatus` rejects with 501 and the order screen links to `/admin/payments` and `/admin/refunds` instead |
 | `lib/delivery.ts` | Delivery | Delivery settings flow through `settings.changed` |
-| `returns`, `mockApiReturns` | Returns | Eligibility, approve/reject/receive/refund |
+| `returns`, `mockApiReturns` | Returns (V7 §32–§43) | Demo: IndexedDB console. Backend: `api.commerceV7Api` → `RmaConsole.tsx` (`/admin/returns`, `/admin/returns/:id`) walks the real `ReturnEngine` lifecycle — authorize, receipt, inspection, dispositions, restock, complete, cancel. The two consoles are dispatched on transport; a backend session never writes the demo collection |
+| payment intents / attempts / transactions, refund obligations | Payments & Refunds (V7 §08–§17, §38–§40) | Backend-only: `PaymentsPage.tsx` (`/admin/payments`) and `RefundsPage.tsx` (`/admin/refunds`). No demo counterpart, so demo transport renders a notice and every read rejects rather than fabricating money |
 | `suppliers`, `purchases`, `purchaseReceipts` | Suppliers / Purchases | Receive → stock; cost application (`product.changed` cost hint, admin only) |
 | `financialAdjustments`, `lib/finance.ts`, `mockApiFinance` | Finance | Frontend today: client-side management **estimates** (period P&L from frozen order cost snapshots). Backend V8 shipped the accounting **core** — `FinanceEngine` double-entry journal, chart of accounts, settlement accounts, periods, admin API ([FINANCE_ARCHITECTURE.md](./FINANCE_ARCHITECTURE.md)); not yet wired behind a transport selector |
 | `content`, `mockApiContent` | Content & Media | Draft/publish/schedule/revert versions; `content.changed` |
@@ -127,10 +128,16 @@ BroadcastChannel/socket transports.
    (balanced double-entry, durable idempotency, fail-closed period enforcement,
    immutable append-only journal + compensating reversal), the chart of accounts,
    settlement accounts, financial periods and the admin finance API. The
-   domain-originated postings (receivables/payables, COGS, revenue recognition),
-   BI/report endpoints and the frontend finance transport selector are **not** yet
-   shipped — V8 posts only human-authorised `manual | adjustment | opening`
-   entries.**
+   domain-originated postings landed afterwards: receivables, revenue recognition
+   and COGS (V8.2), supplier GRNI/invoices/payables/advances (V8.2.3), treasury
+   income/expense/transfers plus refund execution and return restock (V8.3.1/2).
+   The §4 report endpoints and the frontend finance/CRM transport selector are
+   **Done as of V8.3.3** — `api.financeV83Api` / `api.crmApi`
+   (`client/src/services/http/financeV83Transport.ts`) drive
+   `/admin/finance/treasury`, `/admin/finance/reports`, `/admin/crm/followups`,
+   the customer-record CRM panels and the dashboard executive snapshot. That
+   surface is backend-only: in demo transport it rejects instead of reading
+   IndexedDB, so no admin screen can render invented money.**
 7. CMS / media / notifications / support / marketing / analytics.
 
 Each slice: Form Requests → Actions/Domain services → Resources → policies →

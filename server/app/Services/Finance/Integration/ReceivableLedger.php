@@ -7,6 +7,8 @@ use App\Enums\JournalSourceDomain;
 use App\Models\CustomerReceivable;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Refund;
+use App\Models\ReturnRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -135,6 +137,106 @@ final class ReceivableLedger
 
             $this->allocate($receivable, $actor);
         });
+    }
+
+    /**
+     * V8.3.2 §2 — an EXECUTED refund settles real money back to the customer. Only
+     * the part of the refund that maps to RECOGNISED revenue reverses revenue; the
+     * remainder (paid-but-never-fulfilled) unwinds the customer-advance liability.
+     * Call inside the refund execution transaction. Replay-safe: the cumulative
+     * refunded high-water mark caps how much revenue can ever be reversed.
+     *
+     * Settlement mapping (documented boundary): manual_cash reverses from the cash
+     * leaf; everything else (manual_bank, provider rails) from the bank leaf.
+     */
+    public function onRefundExecuted(Refund $refund, ?User $actor): void
+    {
+        $amount = (int) $refund->amount_minor;
+        if ($amount <= 0 || $refund->order_id === null) {
+            return;
+        }
+
+        DB::transaction(function () use ($refund, $amount, $actor): void {
+            /** @var Order $order */
+            $order = Order::query()->with('items')->whereKey($refund->order_id)->firstOrFail();
+            $receivable = $this->lock($order, (string) $order->currency);
+
+            $reversible = max(0, $receivable->recognized_minor - $receivable->refunded_minor);
+            $revenuePart = min($amount, $reversible);
+            $advancePart = $amount - $revenuePart;
+
+            // Split the reversal at the receivable's own recognised mix; merchandise
+            // absorbs the rounding residual so the parts sum exactly (§06 balance).
+            $merch = 0;
+            $delivery = 0;
+            $tax = 0;
+            if ($revenuePart > 0 && $receivable->recognized_minor > 0) {
+                $rec = $receivable->recognized_minor;
+                $merch = (int) round($revenuePart * $receivable->merchandise_minor / $rec);
+                $delivery = (int) round($revenuePart * $receivable->delivery_minor / $rec);
+                $tax = (int) round($revenuePart * $receivable->tax_minor / $rec);
+                $over = $merch + $delivery + $tax - $revenuePart;
+                if ($over > 0) {
+                    $merch = max(0, $merch - $over);
+                } elseif ($over < 0) {
+                    $merch += -$over;
+                }
+            }
+
+            $settlement = $refund->execution_method === 'manual_cash' ? 'cash' : 'bank';
+
+            $this->coordinator->enqueue(
+                sourceDomain: JournalSourceDomain::Refund,
+                postingType: FinancialPostingType::CustomerRefundIssued,
+                sourceEventId: 'refund:'.$refund->id.':executed',
+                payload: [
+                    'amount_minor' => $amount,
+                    'merchandise_minor' => $merch,
+                    'delivery_minor' => $delivery,
+                    'tax_minor' => $tax,
+                    'advance_minor' => $advancePart,
+                    'settlement_account_key' => $settlement,
+                    'currency' => (string) $refund->currency,
+                    'refund_number' => $refund->uuid,
+                    'posted_at' => now()->toIso8601String(),
+                ],
+                sourceRecordType: 'refund',
+                sourceRecordId: (string) $refund->id,
+                actor: $actor,
+            );
+
+            $receivable->refunded_minor += $revenuePart;
+            $receivable->version = (int) $receivable->version + 1;
+            $receivable->save();
+        });
+    }
+
+    /**
+     * V8.3.2 §2 — resellable returned goods went back on the shelf at their ORIGINAL
+     * issue cost (InventoryEngine CustomerReturn). Reverse exactly that COGS.
+     * Call inside the restock transaction with the summed historical cost; a zero
+     * (unknown) cost posts nothing rather than fabricating one (§08).
+     */
+    public function onReturnRestocked(ReturnRequest $request, int $restockCostMinor, ?User $actor): void
+    {
+        if ($restockCostMinor <= 0) {
+            return;
+        }
+
+        $this->coordinator->enqueue(
+            sourceDomain: JournalSourceDomain::Return,
+            postingType: FinancialPostingType::CustomerReturnRestocked,
+            sourceEventId: 'rma:'.$request->id.':restock:'.$restockCostMinor,
+            payload: [
+                'cost_minor' => $restockCostMinor,
+                'currency' => 'AMD',
+                'rma_number' => $request->rma_number ?? (string) $request->id,
+                'posted_at' => now()->toIso8601String(),
+            ],
+            sourceRecordType: 'return_request',
+            sourceRecordId: (string) $request->id,
+            actor: $actor,
+        );
     }
 
     /**

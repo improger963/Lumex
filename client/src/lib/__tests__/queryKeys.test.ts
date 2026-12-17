@@ -38,6 +38,14 @@ const ALL_EVENTS: DomainEvent[] = [
   'purchaseChanged',
   'returnChanged',
   'customerChanged',
+  // V8.3.3: treasury and CRM are backend-only surfaces. Their mutations bust the
+  // server read models below; no demo key is involved.
+  'treasuryChanged',
+  'crmChanged',
+  // V8.3.4 §01: the Backend V7 money consoles. Payment capture, refund execution and
+  // every RMA verb share one read model namespace, so each event must bust it.
+  'paymentChanged',
+  'refundChanged',
   'backupRestored',
 ];
 
@@ -96,6 +104,14 @@ const CONTRACTS: ReadonlyArray<readonly [DomainEvent, readonly unknown[], string
   ['contentChanged', queryKeys.content.record(), 'content record'],
   ['contentChanged', queryKeys.media.all, 'media registry'],
   ['contentChanged', queryKeys.sitemap, 'sitemap'],
+  // V8.3.4 §01 — the server-owned money consoles. `commerceOps` deliberately does NOT
+  // reuse the IndexedDB `admin.returns` prefix, so a demo echo can never pass as a
+  // refreshed payment intent, refund obligation or RMA (§6).
+  ['paymentChanged', queryKeys.admin.commerceOps.all, 'payment console'],
+  ['paymentChanged', queryKeys.admin.orders, 'order list payment state'],
+  ['refundChanged', queryKeys.admin.commerceOps.all, 'refund + RMA consoles'],
+  ['returnChanged', queryKeys.admin.commerceOps.all, 'RMA console'],
+  ['returnChanged', queryKeys.admin.returns, 'demo returns collection'],
 ];
 
 function invalidatedKeyPrefixes(spy: { mock: { calls: unknown[][] } }): unknown[][] {

@@ -10,12 +10,25 @@ import { SelectionIndicator } from '../../components/common/MotionPrimitives';
 import { Button } from '../../components/ui/button';
 import { useAdminReturns } from '../../features/admin';
 import { formatDateTime } from '../../lib/utils';
+import { api } from '../../services/apiClient';
+import { RmaConsole } from './RmaConsole';
 import { useUiStore } from '../../store/uiStore';
 import type { Locale, ReturnRecord } from '../../services/types';
 
 const STATUS_KEYS = ['requested', 'approved', 'rejected', 'received'] as const;
 
+/**
+ * §01 — the demo list below reads the IndexedDB `returns` collection. With
+ * `VITE_API_TRANSPORT=http` the authoritative RMA lives in ReturnEngine, so the
+ * console switches to the server projection instead of showing local rows that
+ * the ledger has never seen (mock fallback is not allowed, §6).
+ */
 export function ReturnsPage() {
+  if (api.commerceV7Api.isBackend()) return <RmaConsole />;
+  return <DemoReturnsPage />;
+}
+
+function DemoReturnsPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
   const [searchParams] = useSearchParams();

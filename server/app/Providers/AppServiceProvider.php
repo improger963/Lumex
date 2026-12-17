@@ -23,12 +23,18 @@ use App\Models\ChartOfAccount;
 use App\Models\Coupon;
 use App\Models\CouponReservation;
 use App\Models\CustomerAddress;
+use App\Models\CustomerFollowup;
+use App\Models\CustomerNote;
 use App\Models\CustomerPricingAssignment;
 use App\Models\CustomerReceivable;
+use App\Models\CustomerTag;
 use App\Models\FinancialAccount;
+use App\Models\FinancialCategory;
 use App\Models\FinancialJournalEntry;
+use App\Models\FinancialMovement;
 use App\Models\FinancialPeriod;
 use App\Models\FinancialPostingJob;
+use App\Models\FinancialTransfer;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
@@ -65,6 +71,7 @@ use App\Policies\ChartOfAccountPolicy;
 use App\Policies\CouponPolicy;
 use App\Policies\CouponReservationPolicy;
 use App\Policies\CustomerAddressPolicy;
+use App\Policies\CustomerCrmPolicy;
 use App\Policies\CustomerPricingAssignmentPolicy;
 use App\Policies\CustomerReceivablePolicy;
 use App\Policies\FinancialAccountPolicy;
@@ -97,12 +104,14 @@ use App\Policies\SupplierPolicy;
 use App\Policies\SupplierProductPolicy;
 use App\Policies\SupplierReturnPolicy;
 use App\Policies\TaxConfigurationPolicy;
+use App\Policies\TreasuryPolicy;
 use App\Policies\UserPolicy;
 use App\Policies\VolumePriceTierPolicy;
 use App\Policies\WarehousePolicy;
 use App\Services\Delivery\DeliveryEngine;
 use App\Services\Finance\FinanceEngine;
 use App\Services\Finance\Integration\FinancialPostingCoordinator;
+use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Payments\PaymentEngine;
 use App\Services\Payments\Providers\BankTransferProvider;
 use App\Services\Payments\Providers\CashPaymentProvider;
@@ -153,7 +162,10 @@ class AppServiceProvider extends ServiceProvider
 
         // V7 Refund Engine (§40) — centralized refund execution.
         $this->app->singleton(RefundEngine::class, function ($app) {
-            return new RefundEngine($app->make(PaymentEngine::class));
+            return new RefundEngine(
+                $app->make(PaymentEngine::class),
+                $app->make(ReceivableLedger::class),
+            );
         });
 
         // V8 Finance Engine (§06) — THE authoritative double-entry posting core.
@@ -320,6 +332,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(SupplierInvoice::class, SupplierInvoicePolicy::class);
         Gate::policy(SupplierPayable::class, SupplierPayablePolicy::class);
         Gate::policy(SupplierPayment::class, SupplierPaymentPolicy::class);
+
+        // V8.3 — treasury + CRM surfaces (deny-by-default).
+        Gate::policy(FinancialMovement::class, TreasuryPolicy::class);
+        Gate::policy(FinancialTransfer::class, TreasuryPolicy::class);
+        Gate::policy(FinancialCategory::class, TreasuryPolicy::class);
+        Gate::policy(CustomerNote::class, CustomerCrmPolicy::class);
+        Gate::policy(CustomerTag::class, CustomerCrmPolicy::class);
+        Gate::policy(CustomerFollowup::class, CustomerCrmPolicy::class);
 
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.

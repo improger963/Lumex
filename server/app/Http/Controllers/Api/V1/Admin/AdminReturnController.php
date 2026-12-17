@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Actions\Order\RestockReturnItems;
 use App\Actions\Payment\Concerns\RecordsCommerceMutation;
 use App\Enums\AuditEvent;
 use App\Exceptions\ApiException;
@@ -35,6 +36,7 @@ final class AdminReturnController extends Controller
     public function __construct(
         private readonly ReturnEngine $returns,
         private readonly RefundEngine $refunds,
+        private readonly RestockReturnItems $restock,
     ) {}
 
     /** GET /admin/returns — filterable RMA directory. */
@@ -200,8 +202,16 @@ final class AdminReturnController extends Controller
             'notes' => $item['notes'] ?? null,
         ], $request->validated('items'));
 
+        // `overall_notes` is a json column cast to array (§36), while the request
+        // contract takes one free-text string. Handing the raw string to the engine
+        // would be a TypeError (string is never coerced to array), so the boundary
+        // shapes it into the stored projection instead of letting the write 500.
+        $overallNotes = $request->filled('overallNotes')
+            ? ['summary' => (string) $request->input('overallNotes')]
+            : null;
+
         try {
-            $inspection = $this->returns->recordInspection($return, $inspector, $itemsResult, $request->input('overallNotes'));
+            $inspection = $this->returns->recordInspection($return, $inspector, $itemsResult, $overallNotes);
         } catch (RuntimeException $e) {
             throw new ApiException(422, strtoupper($e->getMessage()), 'Inspection could not be recorded.');
         }
@@ -272,6 +282,63 @@ final class AdminReturnController extends Controller
 
         return response()->json([
             'return' => ReturnRequestResource::make($return, admin: true, detail: true)->resolve($request),
+        ]);
+    }
+
+    /**
+     * POST /admin/returns/{return}/restock — V8.3.2 §2. Executes the physical
+     * restock of resellable dispositions through InventoryEngine (the only
+     * inventory writer) at the ORIGINAL order cost snapshot and enqueues the
+     * matching COGS reversal. Never implicit: an explicit authorized call per
+     * disposition set, idempotent per disposition row.
+     */
+    public function restockAction(Request $request, ReturnRequest $return): JsonResponse
+    {
+        $this->authorize('decide', $return);
+
+        /** @var User $admin */
+        $admin = $request->user();
+
+        $data = $request->validate([
+            'dispositionIds' => ['required', 'array', 'min:1'],
+            'dispositionIds.*' => ['integer', 'min:1'],
+            'warehouseId' => ['nullable', 'integer', 'exists:warehouses,id'],
+        ]);
+
+        try {
+            $result = $this->restock->execute(
+                $return,
+                $admin,
+                array_map('intval', $data['dispositionIds']),
+                isset($data['warehouseId']) ? (int) $data['warehouseId'] : null,
+            );
+        } catch (RuntimeException $e) {
+            throw new ApiException(422, strtoupper($e->getMessage()), 'Return could not be restocked.');
+        }
+
+        $this->emitCommerce(
+            AuditEvent::ReturnDispositioned,
+            'return.restocked',
+            [$return->id],
+            $admin,
+            targetType: 'return_request',
+            targetId: (string) $return->id,
+            hint: [
+                'orderId' => (string) $return->order_id,
+                'rma' => $return->rma_number,
+                'restocked' => $result['restocked'],
+                'cost_minor' => $result['cost_minor'],
+            ],
+            auditMeta: ['rma_number' => $return->rma_number, 'action' => 'restock'],
+            customerUserId: $return->user_id,
+            request: $request,
+        );
+
+        return response()->json([
+            'restocked_qty' => $result['restocked'],
+            'restock_cost_minor' => $result['cost_minor'],
+            'movement_ids' => $result['movements'],
+            'return' => ReturnRequestResource::make($return->refresh(), admin: true, detail: true)->resolve($request),
         ]);
     }
 

@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminCategoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminChartOfAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCouponController;
+use App\Http\Controllers\Api\V1\Admin\AdminCustomerCrmController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerPricingController;
 use App\Http\Controllers\Api\V1\Admin\AdminDailyOfferController;
 use App\Http\Controllers\Api\V1\Admin\AdminDeliveryController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminPromotionController;
 use App\Http\Controllers\Api\V1\Admin\AdminPurchaseOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminReceivableController;
 use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
+use App\Http\Controllers\Api\V1\Admin\AdminReportController;
 use App\Http\Controllers\Api\V1\Admin\AdminReservationController;
 use App\Http\Controllers\Api\V1\Admin\AdminReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierController;
@@ -51,6 +53,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminSupplierProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminTaxController;
 use App\Http\Controllers\Api\V1\Admin\AdminTransferController;
+use App\Http\Controllers\Api\V1\Admin\AdminTreasuryController;
 use App\Http\Controllers\Api\V1\Admin\AdminVolumeTierController;
 use App\Http\Controllers\Api\V1\Admin\AdminWarehouseController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
@@ -414,6 +417,33 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::get('supplier-grni', [AdminSupplierLedgerController::class, 'grni']);
         Route::get('supplier-statement/{supplierId}', [AdminSupplierLedgerController::class, 'statement'])->whereNumber('supplierId');
         Route::post('supplier-advances/allocate', [AdminSupplierLedgerController::class, 'allocateAdvance']);
+
+        // V8.3 §2 — Treasury: income / expense movements, internal transfers, categories.
+        Route::get('treasury/movements', [AdminTreasuryController::class, 'indexMovements']);
+        Route::post('treasury/movements', [AdminTreasuryController::class, 'storeMovement']);
+        Route::get('treasury/movements/{movement}', [AdminTreasuryController::class, 'showMovement'])->whereNumber('movement');
+        Route::post('treasury/movements/{movement}/void', [AdminTreasuryController::class, 'voidMovement'])->whereNumber('movement');
+        Route::get('treasury/transfers', [AdminTreasuryController::class, 'indexTransfers']);
+        Route::post('treasury/transfers', [AdminTreasuryController::class, 'storeTransfer']);
+        Route::post('treasury/transfers/{transfer}/post', [AdminTreasuryController::class, 'postTransfer'])->whereNumber('transfer');
+        Route::post('treasury/transfers/{transfer}/cancel', [AdminTreasuryController::class, 'cancelTransfer'])->whereNumber('transfer');
+        Route::get('treasury/categories', [AdminTreasuryController::class, 'indexCategories']);
+        Route::post('treasury/categories', [AdminTreasuryController::class, 'storeCategory']);
+        Route::get('treasury/balances', [AdminTreasuryController::class, 'balances']);
+        Route::patch('treasury/categories/{category}', [AdminTreasuryController::class, 'updateCategory'])->whereNumber('category');
+
+        // V8.3.2 §4 — business reporting over authoritative ledger data only.
+        Route::prefix('reports')->group(function (): void {
+            Route::get('sales', [AdminReportController::class, 'sales']);
+            Route::get('profit', [AdminReportController::class, 'profit']);
+            Route::get('cash-flow', [AdminReportController::class, 'cashFlow']);
+            Route::get('customer-debts', [AdminReportController::class, 'customerDebts']);
+            Route::get('supplier-debts', [AdminReportController::class, 'supplierDebts']);
+            Route::get('inventory-value', [AdminReportController::class, 'inventoryValue']);
+            Route::get('best-sellers', [AdminReportController::class, 'bestSellers']);
+            Route::get('product-profitability', [AdminReportController::class, 'productProfitability']);
+            Route::get('customer-stats', [AdminReportController::class, 'customerStats']);
+        });
     });
 
     /* -----------------------------------------------------------------
@@ -649,6 +679,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::post('{return}/receipt', [AdminReturnController::class, 'receiptAction'])->where('return', '[A-Za-z0-9_-]+');
         Route::post('{return}/inspection', [AdminReturnController::class, 'inspectionAction'])->where('return', '[A-Za-z0-9_-]+');
         Route::post('{return}/dispositions', [AdminReturnController::class, 'dispositionsAction'])->where('return', '[A-Za-z0-9_-]+');
+        Route::post('{return}/restock', [AdminReturnController::class, 'restockAction'])->where('return', '[A-Za-z0-9_-]+');
         Route::post('{return}/complete', [AdminReturnController::class, 'completeAction'])->where('return', '[A-Za-z0-9_-]+');
         Route::post('{return}/cancel', [AdminReturnController::class, 'cancel'])->where('return', '[A-Za-z0-9_-]+');
     });
@@ -728,6 +759,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::post('customer-assignments/{assignment}/revoke', [AdminCustomerPricingController::class, 'revoke'])->whereNumber('assignment');
         });
 
+        // V8.3.2 §3 — practical CRM: notes, tags, follow-ups, classification.
+        // (Moved out of the pricing prefix; lives at /admin/customers/* + /admin/crm/*.)
+
         // Tax configuration (taxConfig).
         Route::middleware('can.permission:taxConfig')->group(function (): void {
             Route::get('tax-configurations', [AdminTaxController::class, 'index']);
@@ -759,5 +793,31 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         });
         Route::get('exports', [AdminPriceExportController::class])
             ->middleware('can.permission:priceLists');
+    });
+
+    /* -----------------------------------------------------------------
+     |  V8.3.2 §3 — Customer CRM (customers grant). Notes, tags,
+     |  follow-ups and profile classification. Reads aggregate real
+     |  order/payment data; nothing here fabricates a metric.
+     | -------------------------------------------------------------- */
+    Route::prefix('crm')->middleware('can.permission:customers')->group(function (): void {
+        Route::get('customers', [AdminCustomerCrmController::class, 'indexCustomers']);
+        Route::get('customers/{customer}/notes', [AdminCustomerCrmController::class, 'indexNotes'])->whereNumber('customer');
+        Route::post('customers/{customer}/notes', [AdminCustomerCrmController::class, 'storeNote'])->whereNumber('customer');
+        Route::delete('customers/{customer}/notes/{note}', [AdminCustomerCrmController::class, 'destroyNote'])->whereNumber('customer')->whereNumber('note');
+        Route::post('customers/{customer}/notes/{note}/pin', [AdminCustomerCrmController::class, 'pinNote'])->whereNumber('customer')->whereNumber('note');
+        Route::patch('customers/{customer}/profile', [AdminCustomerCrmController::class, 'updateProfile'])->whereNumber('customer');
+        Route::get('customers/{customer}/profile', [AdminCustomerCrmController::class, 'showProfile'])->whereNumber('customer');
+
+        Route::get('tags', [AdminCustomerCrmController::class, 'indexTags']);
+        Route::get('customers/{customer}/tags', [AdminCustomerCrmController::class, 'indexCustomerTags'])->whereNumber('customer');
+        Route::post('tags', [AdminCustomerCrmController::class, 'storeTag']);
+        Route::post('customers/{customer}/tags/{tag}', [AdminCustomerCrmController::class, 'assignTag'])->whereNumber('customer')->whereNumber('tag');
+        Route::delete('customers/{customer}/tags/{tag}', [AdminCustomerCrmController::class, 'detachTag'])->whereNumber('customer')->whereNumber('tag');
+
+        Route::get('followups', [AdminCustomerCrmController::class, 'indexFollowups']);
+        Route::post('followups', [AdminCustomerCrmController::class, 'storeFollowup']);
+        Route::patch('followups/{followup}', [AdminCustomerCrmController::class, 'updateFollowup'])->whereNumber('followup');
+        Route::delete('followups/{followup}', [AdminCustomerCrmController::class, 'destroyFollowup'])->whereNumber('followup');
     });
 });

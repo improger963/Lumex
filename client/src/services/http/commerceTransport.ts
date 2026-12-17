@@ -112,9 +112,16 @@ export const commerceV7Transport = {
     if (mode() === 'http') return http.adminGetPaymentIntent(id);
     return backendOnly<{ intent: BackendPaymentIntent }>('Admin payment intent detail');
   },
-  adminReconcilePayment(id: string | number) {
+  adminReconcilePayment(
+    id: string | number,
+  ): Promise<Awaited<ReturnType<typeof http.adminReconcilePayment>>> {
     if (mode() === 'http') return http.adminReconcilePayment(id);
-    return backendOnly('Payment reconciliation');
+    return backendOnly<Awaited<ReturnType<typeof http.adminReconcilePayment>>>('Payment reconciliation');
+  },
+  /** Opens a collection attempt; staff confirm against that attempt (§12). */
+  adminCreateAttempt(intentId: string | number): Promise<{ attempt: BackendPaymentAttempt }> {
+    if (mode() === 'http') return http.adminCreateAttempt(intentId);
+    return backendOnly<{ attempt: BackendPaymentAttempt }>('Payment attempt creation');
   },
   adminListTransactions(query: Query = {}): Promise<Paginated<BackendPaymentTransaction>> {
     if (mode() === 'http') return http.adminListTransactions(query);
@@ -195,6 +202,13 @@ export const commerceV7Transport = {
   adminCancelReturn(id: string | number, reason?: string): Promise<{ return: BackendReturnRequest }> {
     if (mode() === 'http') return http.adminCancelReturn(id, reason);
     return backendOnly<{ return: BackendReturnRequest }>('Return cancellation');
+  },
+  adminRestockReturn(
+    id: string | number,
+    input: Parameters<typeof http.adminRestockReturn>[1],
+  ): Promise<Awaited<ReturnType<typeof http.adminRestockReturn>>> {
+    if (mode() === 'http') return http.adminRestockReturn(id, input);
+    return backendOnly<Awaited<ReturnType<typeof http.adminRestockReturn>>>('Return restock');
   },
 
   // ---- Admin delivery oversight (§18–§24) — read-only ---------------------

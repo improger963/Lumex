@@ -61,6 +61,27 @@ enum FinancialPostingType: string
     // If invoiced:    Dr supplier payable / Cr inventory.
     case SupplierReturnRecognized = 'supplier_return_recognized';
 
+    // V8.3 §2 — income booked against a settlement account (cash|bank) and a
+    // category-mapped revenue leaf: Dr cash|bank / Cr <category ledger>.
+    case IncomeRecorded = 'income_recorded';
+
+    // V8.3 §2 — expense booked against a settlement account (cash|bank) and a
+    // category-mapped expense leaf: Dr <category ledger> / Cr cash|bank.
+    case ExpenseRecorded = 'expense_recorded';
+
+    // V8.3 §2 — money moved between two internal FinancialAccounts:
+    // Dr destination / Cr source (both on the same or sibling settlement leaf).
+    case InternalTransferExecuted = 'internal_transfer_executed';
+
+    // V8.3.2 §2 — an EXECUTED customer refund reverses recognized revenue at the
+    // immutable snapshot split: Dr sales/delivery revenue + Dr tax / Cr cash|bank.
+    // Never posted for obligations that were only approved, never executed.
+    case CustomerRefundIssued = 'customer_refund_issued';
+
+    // V8.3.2 §2 — resellable returned goods restocked at their ORIGINAL issue
+    // cost: Dr inventory / Cr COGS. Reverses exactly what fulfilment recognised.
+    case CustomerReturnRestocked = 'customer_return_restocked';
+
     public function label(): string
     {
         $value = __('finance.posting_types.'.$this->value);

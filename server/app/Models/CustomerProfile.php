@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CustomerProfile extends Model
 {
     protected $fillable = [
+        'user_id',
         'first_name',
         'last_name',
         'company_name',
@@ -24,7 +25,18 @@ class CustomerProfile extends Model
         'marketing_consent',
         'notification_preferences',
         'preferences',
+        // V8.3 §3 — CRM extensions.
+        'segment',
+        'lifecycle_stage',
+        'manager_id',
+        'last_contacted_at',
     ];
+
+    /** @var list<string> Retail / wholesale / VIP / business classification (V8.3 §3). */
+    public const SEGMENTS = ['retail', 'wholesale', 'vip', 'business'];
+
+    /** @var list<string> Lifecycle stage (V8.3 §3). */
+    public const LIFECYCLE_STAGES = ['prospect', 'active', 'inactive', 'churned'];
 
     protected function casts(): array
     {

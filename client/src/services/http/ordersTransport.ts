@@ -236,6 +236,19 @@ export const ordersTransport = {
   },
 
   /**
+   * Raw backend projection, bypassing {@link http.normalizeOrder}. The storefront
+   * shape deliberately collapses lines to `{productId, name, price, qty}`, which
+   * drops the `order_items.id` the RMA contract is keyed on and replaces the
+   * numeric order id with the display number that the `?orderId=` list filters
+   * cannot match (`AdminReturnController`/`AdminPaymentController` cast it to int).
+   * Screens that address the server's own rows read this instead of guessing.
+   */
+  rawAdminOrder(id: string): Promise<http.BackendOrder> {
+    if (mode() === 'http') return http.adminGetOrder(id).then((r) => r.order);
+    return backendOnly<http.BackendOrder>('Raw backend order projection');
+  },
+
+  /**
    * Storefront status change → backend verb. `cancelled` runs the audited cancel
    * Action (restock, coupon release, refund obligation); `returned` belongs to
    * the return engine and is refused here instead of being faked as a status.

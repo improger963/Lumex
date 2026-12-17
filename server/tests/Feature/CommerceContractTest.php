@@ -255,7 +255,10 @@ final class CommerceContractTest extends TestCase
             ->assertOk()
             ->assertJsonPath('return.status', 'received');
 
-        // §36 — admin records inspection.
+        // §36 — admin records inspection. `overall_notes` is a json column while the
+        // request takes one plain string, so the boundary must shape it: handing the
+        // raw string to ReturnEngine::recordInspection() is a TypeError, i.e. a 500
+        // on a verb the RMA console calls. This asserts the round-trip, not just the 200.
         $this->actingAs($admin)
             ->postJson("/api/v1/admin/returns/{$returnId}/inspection", [
                 'items' => [
@@ -265,9 +268,11 @@ final class CommerceContractTest extends TestCase
                         'result' => 'resellable',
                     ],
                 ],
+                'overallNotes' => 'Seals intact, packaging sound.',
             ])
             ->assertOk()
-            ->assertJsonPath('return.status', 'under_inspection');
+            ->assertJsonPath('return.status', 'under_inspection')
+            ->assertJsonPath('return.inspections.0.overallNotes.summary', 'Seals intact, packaging sound.');
 
         // §36/§37 — admin records dispositions.
         $this->actingAs($admin)
@@ -280,7 +285,11 @@ final class CommerceContractTest extends TestCase
                     ],
                 ],
             ])
-            ->assertOk();
+            ->assertOk()
+            // V8.3.2 §2 — RestockReturnItems never restocks a row twice, so the console
+            // has to see which ones already moved. The projection carries the stamp, and
+            // a fresh disposition has none.
+            ->assertJsonPath('return.dispositions.0.restockedAt', null);
 
         // §32 — admin completes the RMA; refund obligation is raised.
         $this->actingAs($admin)

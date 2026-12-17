@@ -5,15 +5,18 @@ import { useTranslation } from 'react-i18next';
 import {
   Award,
   ArrowLeftRight,
+  BarChart3,
   Boxes,
   ClipboardList,
   ChevronDown,
+  CreditCard,
   X,
   DatabaseBackup,
   FolderTree,
   History,
   Inbox,
   Images,
+  Landmark,
   LayoutDashboard,
   LayoutTemplate,
   ListChecks,
@@ -24,6 +27,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Percent,
+  ReceiptText,
   RotateCcw,
   Settings,
   ShoppingBag,
@@ -111,6 +115,11 @@ const NAV_GROUPS: NavGroup[] = [
         children: ORDER_STATUS_VIEWS,
       },
       { to: '/admin/returns', labelKey: 'retail.returns', icon: RotateCcw, end: false, capability: 'returns' },
+      // V8.3.4 §01 — money operations consoles (backend transport only). The
+      // server grants `payments` to managers; refund execution is a narrower
+      // `returns.refund` act handled inside the screen.
+      { to: '/admin/payments', labelKey: 'adminV84.nav.payments', icon: CreditCard, end: false, capability: 'payments' },
+      { to: '/admin/refunds', labelKey: 'adminV84.nav.refunds', icon: ReceiptText, end: false, capability: 'returns' },
     ],
   },
   {
@@ -159,6 +168,13 @@ const NAV_GROUPS: NavGroup[] = [
     labelKey: 'adminV7.customers',
     items: [
       { to: '/admin/customers', labelKey: 'crm.title', icon: Users, end: false, capability: 'customers' },
+      {
+        to: '/admin/crm/followups',
+        labelKey: 'adminV83.nav.followups',
+        icon: ListChecks,
+        end: false,
+        capability: 'customers',
+      },
       {
         to: '/admin/moderation',
         labelKey: 'adminExtra.navModeration',
@@ -230,6 +246,23 @@ const NAV_GROUPS: NavGroup[] = [
         to: '/admin/finance',
         labelKey: 'finance.title',
         icon: Wallet,
+        end: false,
+        adminOnly: true,
+        capability: 'finance',
+      },
+      // V8.3.3 §5 — treasury ledger and the §4 reporting surface (backend only).
+      {
+        to: '/admin/finance/treasury',
+        labelKey: 'adminV83.nav.treasury',
+        icon: Landmark,
+        end: false,
+        adminOnly: true,
+        capability: 'finance',
+      },
+      {
+        to: '/admin/finance/reports',
+        labelKey: 'adminV83.nav.reports',
+        icon: BarChart3,
         end: false,
         adminOnly: true,
         capability: 'finance',

@@ -31,8 +31,10 @@ import {
   useAdminUpdateOrderNote,
   useAdminUpdateOrderPaymentStatus,
   useAdminUpdateOrderStatus,
+  useBackendOrder,
   useStoreSettings,
 } from '../../features/admin';
+import { api } from '../../services/apiClient';
 import { useAdminPresence } from '../../hooks/admin/useAdminPresence';
 import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import {
@@ -48,8 +50,20 @@ import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib
 import { ApiError, type Locale, type Order, type OrderStatus, type PaymentStatus, type Product, type ReturnCondition, type ReturnRecord } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { ProfitPill } from './finance/shared';
+import { BackendOrderReturnsPanel } from './RmaConsole';
 import { canViewCostPrice } from '../../lib/permissions';
 import { useAuthStore } from '../../store/authStore';
+
+/**
+ * `returned` is a ReturnEngine outcome, not a status write: `ordersTransport` refuses
+ * it (`TRANSITION_NOT_SUPPORTED`) rather than faking a transition the ledger knows
+ * nothing about. Backend mode therefore never offers it as an actionable choice —
+ * otherwise a delivered order shows a status picker whose only option must fail.
+ */
+function nextStatuses(status: OrderStatus, backend: boolean): OrderStatus[] {
+  const allowed = ORDER_TRANSITIONS[status] ?? [];
+  return backend ? allowed.filter((st) => st !== 'returned') : allowed;
+}
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -58,6 +72,11 @@ export function OrderDetailPage() {
   const canSeeCost = canViewCostPrice(useAuthStore((s) => s.role));
 
   const orderQuery = useAdminOrder(id ?? '');
+  const backendMode = api.commerceApi.isBackend();
+  // Raw projection, read only in backend mode: the `?orderId=` list filters cast to
+  // int and the RMA payload is keyed on `order_items.id`, neither of which survives
+  // normalizeOrder(). Hooks stay unconditional, so the transport check is here.
+  const backendOrder = useBackendOrder(backendMode ? id : null);
   const productsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
   const settingsQuery = useStoreSettings();
   const updateStatusMutation = useAdminUpdateOrderStatus();
@@ -95,7 +114,7 @@ export function OrderDetailPage() {
   useEffect(() => {
     if (orderQuery.data) {
       setNoteInput(orderQuery.data.note ?? '');
-      const allowed = ORDER_TRANSITIONS[orderQuery.data.status] ?? [];
+      const allowed = nextStatuses(orderQuery.data.status, backendMode);
       setSelectedStatus(allowed[0] ?? '');
     }
   }, [orderQuery.data]);
@@ -117,7 +136,10 @@ export function OrderDetailPage() {
   }
 
   const order = orderQuery.data;
-  const allowedNext = ORDER_TRANSITIONS[order.status] ?? [];
+  const allowedNext = nextStatuses(order.status, backendMode);
+  // The payment/refund consoles filter on the numeric row id; in demo mode `order.id`
+  // already is that id, and the deep link is never used there anyway.
+  const moneyOrderId = backendOrder.data?.id ?? order.id;
   const nextPrimaryStatus = allowedNext.find((st) => st !== 'cancelled') ?? null;
   const regions = settingsQuery.data?.regions ?? REGIONS;
   const regionObj = regions.find((r) => r.id === order.shipping.region);
@@ -707,38 +729,82 @@ export function OrderDetailPage() {
                   </div>
                 )}
 
+                {backendMode
+                  && !(ORDER_TRANSITIONS[order.status] ?? []).some((st) => st !== 'returned')
+                  && (ORDER_TRANSITIONS[order.status] ?? []).length > 0 && (
+                  /* The order has a next step in the demo model and none against the
+                   * server: returning it is an RMA, not a status write. Say so instead
+                   * of showing a control that can only error. */
+                  <p className="text-micro text-ink-muted">{t('adminV84.rma.returnedByPipeline')}</p>
+                )}
+
                 <div className="space-y-2 border-t border-border-subtle pt-4">
                   <p className="text-caption font-semibold text-ink-muted">
                     {t('checkoutExtra.paymentStatusLabel')}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {order.paymentStatus !== 'paid' && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        loading={updatePaymentStatusMutation.isPending}
-                        disabled={updatePaymentStatusMutation.isPending}
-                        onClick={() => void handlePaymentStatusChange('paid')}
-                      >
-                        <CheckCircle2 className="size-3.5 text-lime-700" />
-                        <span>{t('adminExtra.markPaid')}</span>
-                      </Button>
-                    )}
-                    {order.paymentStatus !== 'refunded' && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        loading={updatePaymentStatusMutation.isPending}
-                        disabled={updatePaymentStatusMutation.isPending}
-                        onClick={() => void handlePaymentStatusChange('refunded')}
-                      >
-                        <RotateCcw className="size-3.5 text-ink-muted" />
-                        <span>{t('adminExtra.markRefunded')}</span>
-                      </Button>
-                    )}
-                  </div>
+                  {backendMode ? (
+                    /* §01 — the server derives `payment_status` from payment
+                     * operations (intents, attempts, ledger), so there is no
+                     * "set it to paid" endpoint: apiClient rejects it with 501
+                     * rather than writing a demo status. Staff collect cash,
+                     * confirm a transfer or raise a refund from the payment and
+                     * refund consoles instead. */
+                    <>
+                      <p className="text-micro text-ink-muted">
+                        {t('adminV84.rma.paymentsAreServerOwned')}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          nativeButton={false}
+                          render={<Link to={`/admin/payments?orderId=${moneyOrderId}`} />}
+                        >
+                          {t('adminV84.rma.openPayments')}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          nativeButton={false}
+                          render={<Link to={`/admin/refunds?orderId=${moneyOrderId}`} />}
+                        >
+                          <RotateCcw className="size-3.5 text-ink-muted" />
+                          <span>{t('adminV84.rma.openRefunds')}</span>
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {order.paymentStatus !== 'paid' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          loading={updatePaymentStatusMutation.isPending}
+                          disabled={updatePaymentStatusMutation.isPending}
+                          onClick={() => void handlePaymentStatusChange('paid')}
+                        >
+                          <CheckCircle2 className="size-3.5 text-lime-700" />
+                          <span>{t('adminExtra.markPaid')}</span>
+                        </Button>
+                      )}
+                      {order.paymentStatus !== 'refunded' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          loading={updatePaymentStatusMutation.isPending}
+                          disabled={updatePaymentStatusMutation.isPending}
+                          onClick={() => void handlePaymentStatusChange('refunded')}
+                        >
+                          <RotateCcw className="size-3.5 text-ink-muted" />
+                          <span>{t('adminExtra.markRefunded')}</span>
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2 border-t border-border-subtle pt-4">
@@ -773,7 +839,12 @@ export function OrderDetailPage() {
                   </Button>
                 </div>
 
-                <ReturnsSection order={order} lang={lang} />
+                {/* §01 — the demo block below writes the IndexedDB `returns`
+                  * collection, which ReturnEngine never sees: no history, no refund
+                  * obligation, no restock. Backend mode files and lists real RMAs. */}
+                {backendMode
+                  ? <BackendOrderReturnsPanel order={order} routeId={id ?? order.id} />
+                  : <ReturnsSection order={order} lang={lang} />}
 
                 {order.status !== 'cancelled' && order.status !== 'delivered' && (
                   <div className="space-y-3 rounded-control border border-status-danger/20 bg-status-danger-soft p-3">

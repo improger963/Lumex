@@ -19,6 +19,7 @@ class ReturnDisposition extends Model
     protected $fillable = [
         'uuid', 'return_request_id', 'return_item_id', 'disposition_type',
         'quantity', 'decided_by_id', 'decided_at', 'notes',
+        'restocked_at', 'restocked_movement_id',
     ];
 
     protected function casts(): array
@@ -26,6 +27,7 @@ class ReturnDisposition extends Model
         return [
             'quantity' => 'decimal:3',
             'decided_at' => 'datetime',
+            'restocked_at' => 'datetime',
             'notes' => 'array',
         ];
     }

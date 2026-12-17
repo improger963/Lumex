@@ -64,6 +64,24 @@ class Order extends Model
         });
     }
 
+    /**
+     * `{order}` binds by surrogate id OR the customer-facing order number, so the
+     * storefront can address an order by the number it displays. Binding is
+     * identity only — every route still authorizes through OrderPolicy (§30).
+     */
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        if ($field !== null) {
+            return $this->newQuery()->where($field, $value)->first();
+        }
+
+        $value = (string) $value;
+
+        return ctype_digit($value)
+            ? $this->newQuery()->whereKey((int) $value)->first()
+            : $this->newQuery()->where('order_number', $value)->first();
+    }
+
     /** @return HasMany<OrderItem> */
     public function items(): HasMany
     {
@@ -122,6 +140,18 @@ class Order extends Model
     public function checkoutSession(): BelongsTo
     {
         return $this->belongsTo(CheckoutSession::class);
+    }
+
+    /** @return HasMany<PaymentIntent> */
+    public function paymentIntents(): HasMany
+    {
+        return $this->hasMany(PaymentIntent::class);
+    }
+
+    /** @return HasMany<Refund> */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
     }
 
     /** @param  Builder<self>  $query */

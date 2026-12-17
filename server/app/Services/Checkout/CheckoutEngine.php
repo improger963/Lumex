@@ -2,8 +2,8 @@
 
 namespace App\Services\Checkout;
 
-use App\Exceptions\ApiException;
 use App\Enums\CheckoutStatus;
+use App\Exceptions\ApiException;
 use App\Models\Cart;
 use App\Models\CheckoutSession;
 use App\Models\CustomerAddress;

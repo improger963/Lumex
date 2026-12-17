@@ -17,6 +17,9 @@ export function useLogin() {
     onSuccess: ({ user, token }) => {
       setAuth(user, token);
       useCartStore.getState().mergeGuestCart(user.id);
+      // Backend mode: fold the guest server cart into the account (§07). The
+      // local cart stays the editing surface and is re-synced at checkout.
+      if (api.commerceApi.isBackend()) void api.commerceApi.mergeGuestCart().catch(() => {});
       void useWishlistStore.getState().mergeOnLogin(user.id).catch(() => {});
       void queryClient.invalidateQueries({ queryKey: queryKeys.me() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myOrders() });
@@ -36,6 +39,9 @@ export function useRegister() {
     onSuccess: ({ user, token }) => {
       setAuth(user, token);
       useCartStore.getState().mergeGuestCart(user.id);
+      // Backend mode: fold the guest server cart into the account (§07). The
+      // local cart stays the editing surface and is re-synced at checkout.
+      if (api.commerceApi.isBackend()) void api.commerceApi.mergeGuestCart().catch(() => {});
       void useWishlistStore.getState().mergeOnLogin(user.id).catch(() => {});
       invalidateDomain(queryClient, 'userChanged');
       void queryClient.invalidateQueries({ queryKey: queryKeys.myOrders() });

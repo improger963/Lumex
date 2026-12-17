@@ -135,4 +135,35 @@ enum AuditEvent: string
     case OrderCancelled = 'order.cancelled';
     case OrderDocumentGenerated = 'order.document.generated';
     case OrderNoteAdded = 'order.note.added';
+
+    // Payments (Backend V7 §14) — every money movement is auditable.
+    case PaymentIntentInitiated = 'payment.intent.initiated';
+    case PaymentAuthorized = 'payment.authorized';
+    case PaymentCaptured = 'payment.captured';
+    case CashCollectionConfirmed = 'payment.cash.confirmed';
+    case BankTransferConfirmed = 'payment.bank.confirmed';
+    case PaymentFailed = 'payment.failed';
+    case PaymentIntentCancelled = 'payment.intent.cancelled';
+    case PaymentIntentExpired = 'payment.intent.expired';
+    case PaymentEvidenceUploaded = 'payment.evidence.uploaded';
+    case PaymentReconciled = 'payment.reconciled';
+    case PaymentWebhookProcessed = 'payment.webhook.processed';
+    case RefundRequested = 'refund.requested';
+    case RefundApproved = 'refund.approved';
+    case RefundExecuted = 'refund.executed';
+    case RefundFailed = 'refund.failed';
+    case RefundCancelled = 'refund.cancelled';
+
+    // Customer returns (Backend V7 §35-§43)
+    case ReturnRequested = 'return.requested';
+    case ReturnAuthorized = 'return.authorized';
+    case ReturnRejected = 'return.rejected';
+    case ReturnReceived = 'return.received';
+    case ReturnInspected = 'return.inspected';
+    case ReturnDispositioned = 'return.dispositioned';
+    case ReturnCompleted = 'return.completed';
+    case ReturnCancelled = 'return.cancelled';
+
+    // Delivery (Backend V7 §23)
+    case DeliveryQuoteCreated = 'delivery.quote.created';
 }

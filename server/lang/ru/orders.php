@@ -38,7 +38,11 @@ return [
 
     'payment_statuses' => [
         'unpaid' => 'Не оплачен',
+        'pending' => 'Ожидает оплаты',
+        'authorized' => 'Авторизован',
+        'partially_paid' => 'Частично оплачен',
         'paid' => 'Оплачен',
+        'expired' => 'Срок истёк',
         'partially_refunded' => 'Частично возвращён',
         'refunded' => 'Возвращён',
     ],

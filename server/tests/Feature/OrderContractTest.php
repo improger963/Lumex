@@ -105,6 +105,11 @@ final class OrderContractTest extends TestCase
             ->assertOk()
             ->assertJsonPath('total', 1)
             ->assertJsonPath('items.0.id', (string) $orderId);
+        $this->assertNull($placed->json('trackingToken'));
+        // The displayed order number addresses the same owned order.
+        $this->actingAs($customer)->getJson('/api/v1/account/orders/'.$placed->json('order.orderNumber'))
+            ->assertOk()
+            ->assertJsonPath('order.id', (string) $orderId);
         $this->actingAs($this->makeUser('other-'.uniqid().'@example.com', 'customer'))
             ->getJson("/api/v1/account/orders/{$orderId}")
             ->assertForbidden();
@@ -146,6 +151,33 @@ final class OrderContractTest extends TestCase
         $this->actingAs($customer)->postJson("/api/v1/checkout/{$uuid}/place", ['confirmed' => true])
             ->assertStatus(422)
             ->assertJsonPath('code', 'IDEMPOTENCY_REQUIRED');
+    }
+
+    public function test_cart_line_can_be_added_by_sku_and_unknown_sku_is_refused(): void
+    {
+        $admin = $this->makeAdmin();
+        $customer = $this->makeUser('sku-'.uniqid().'@example.com', 'customer');
+        $warehouseId = $this->createWarehouse($admin, 'WH-SKU');
+        $productId = $this->publishProduct($admin, 'LX-ORD-SKU');
+        $this->adjust($admin, $warehouseId, $productId, 5);
+
+        // The storefront addresses lines by SKU; the server resolves the sellable.
+        $this->actingAs($customer)->postJson('/api/v1/cart/items', [
+            'sku' => 'LX-ORD-SKU',
+            'quantity' => 2,
+        ])->assertCreated()
+            ->assertJsonPath('items.0.sellableId', (string) $productId)
+            ->assertJsonPath('items.0.quantity', 2);
+
+        // No silent substitution: an unknown SKU is a loud 404.
+        $this->actingAs($customer)->postJson('/api/v1/cart/items', [
+            'sku' => 'LX-DOES-NOT-EXIST',
+            'quantity' => 1,
+        ])->assertNotFound();
+
+        // Neither identity → validation error.
+        $this->actingAs($customer)->postJson('/api/v1/cart/items', ['quantity' => 1])
+            ->assertStatus(422);
     }
 
     public function test_guest_places_order_and_can_track_it_with_its_token(): void
@@ -202,6 +234,8 @@ final class OrderContractTest extends TestCase
         // §30 — tracking is token-scoped: right token shows the order, wrong one 404s.
         $secret = (string) Order::query()->where('order_number', $orderNumber)->value('guest_access_token');
         $this->assertNotSame('', $secret);
+        // The placing guest receives that credential exactly once, in the placement body.
+        $this->assertSame($secret, (string) $placed->json('trackingToken'));
 
         $this->getJson("/api/v1/orders/track/{$orderNumber}?token={$secret}")
             ->assertOk()

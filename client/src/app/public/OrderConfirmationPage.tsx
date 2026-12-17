@@ -44,10 +44,13 @@ export function OrderConfirmationPage() {
   const prefersReduced = useLumexReducedMotion();
   const checkVariants = useLumexVariants(scaleIn);
 
-  const routeState = location.state as { phone?: string; priceChanged?: boolean } | null;
-  const statePhone = routeState?.phone;
+  const routeState = location.state as { phone?: string; priceChanged?: boolean; trackingToken?: string | null } | null;
+  // Backend mode verifies a guest with the scoped tracking token minted at
+  // placement; the demo keeps its phone check. The two are never mixed.
+  const backend = api.commerceApi.isBackend();
+  const statePhone = backend ? routeState?.trackingToken ?? undefined : routeState?.phone;
   const priceChanged = Boolean(routeState?.priceChanged);
-  const queryPhone = searchParams.get('phone');
+  const queryPhone = searchParams.get(backend ? 'token' : 'phone');
   const [phoneInput, setPhoneInput] = useState(statePhone || queryPhone || '');
   const [verifiedPhone, setVerifiedPhone] = useState(statePhone || queryPhone || '');
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -103,6 +106,16 @@ export function OrderConfirmationPage() {
 
   const handlePhoneSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (backend) {
+      const token = phoneInput.trim();
+      if (!token) {
+        setPhoneError(t('validation.required'));
+        return;
+      }
+      setPhoneError(null);
+      setVerifiedPhone(token);
+      return;
+    }
     const parsed = phoneSchema.safeParse(phoneInput);
     if (!parsed.success) {
       setPhoneError(t('validation.phoneInvalid'));
@@ -129,12 +142,12 @@ export function OrderConfirmationPage() {
 
         <form onSubmit={handlePhoneSubmit} className="lumex-purchase-form space-y-4 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 sm:p-6">
           <div className="space-y-2">
-            <Label htmlFor="conf-phone">{t('checkout.fields.phone')}</Label>
+            <Label htmlFor="conf-phone">{t(backend ? 'order.confirmation.tokenLabel' : 'checkout.fields.phone')}</Label>
             <Input
               id="conf-phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
+              type={backend ? 'text' : 'tel'}
+              inputMode={backend ? 'text' : 'tel'}
+              autoComplete={backend ? 'off' : 'tel'}
               aria-invalid={Boolean(phoneError)}
               aria-describedby={phoneError ? 'conf-phone-error' : undefined}
               value={phoneInput}
@@ -142,7 +155,7 @@ export function OrderConfirmationPage() {
                 setPhoneInput(e.target.value);
                 if (phoneError) setPhoneError(null);
               }}
-              placeholder={t('purchase.phonePlaceholder')}
+              placeholder={backend ? undefined : t('purchase.phonePlaceholder')}
             />
             {phoneError && <p id="conf-phone-error" role="alert" className="text-small text-status-danger">{phoneError}</p>}
           </div>
@@ -222,7 +235,15 @@ export function OrderConfirmationPage() {
         <p className="text-small text-ink-muted">
           {t(!closedOrder && (order.paymentStatus ?? 'unpaid') === 'unpaid' ? 'purchase.createdNotPaid' : 'purchase.storedStatus')}
         </p>
-        {paymentMethodObj?.isOnline && <p className="rounded-control border border-border-subtle bg-surface-muted p-3 text-left text-caption text-ink-muted">{t('purchase.demoDescription')}</p>}
+        {backend && !user && verifiedPhone && (
+          <div data-testid="order-tracking-token" className="rounded-control border border-border-subtle bg-surface-muted p-3 text-left text-caption text-ink-muted">
+            <p>{t('order.confirmation.tokenNotice')}</p>
+            <p className="mt-1 break-all font-mono text-small font-semibold text-ink">
+              {t('order.confirmation.tokenLabel')}: {verifiedPhone}
+            </p>
+          </div>
+        )}
+        {!backend && paymentMethodObj?.isOnline && <p className="rounded-control border border-border-subtle bg-surface-muted p-3 text-left text-caption text-ink-muted">{t('purchase.demoDescription')}</p>}
 
         {promisedLabel && !closedOrder && (
           <div
@@ -411,7 +432,11 @@ export function OrderConfirmationPage() {
             className="h-auto min-h-11 w-full whitespace-normal py-3 sm:w-auto [&_svg]:size-5"
             render={
               <Link
-                to={`/track-order?orderId=${order.id}&phone=${encodeURIComponent(order.customer.phone)}`}
+                to={
+                  backend
+                    ? `/track-order?orderId=${order.id}${verifiedPhone ? `&token=${encodeURIComponent(verifiedPhone)}` : ''}`
+                    : `/track-order?orderId=${order.id}&phone=${encodeURIComponent(order.customer.phone)}`
+                }
               />
             }
           >

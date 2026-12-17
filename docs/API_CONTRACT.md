@@ -246,3 +246,78 @@ Every "arrives in N days" surface (catalog chip, filter, product page, cart, che
 - `formatDeliveryLabel` / `formatDeliveryRangeLabel` / `formatPromisedLabel` render localized copy through the i18n `delivery.label.*` keys (hy + ru, with plural forms and store-timezone date formatting).
 - `deliveryBucket` / `matchesDeliverySpeed` implement the catalog filter buckets (`today`, `tomorrow`, `upto3`, `upto7`), which are inclusive: a faster promise also satisfies a slower bucket.
 
+---
+
+## 6. Backend V7 Server Surface — Payments, Delivery, Returns & Refunds (2026-12-17)
+
+Server-side contract for the V7 commerce engines. Money is **integer minor
+units end-to-end**; all amounts derive from immutable order snapshots; the
+append-only `payment_transactions` ledger is the sole proof of money movement.
+
+### A. Customer self-service (`/api/v1/account`)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST orders/{order}/payments` | Initiate a payment intent for an eligible order |
+| `GET orders/{order}/payments` | Intents, attempts and ledger entries for the order |
+| `POST orders/{order}/payments/evidence` | Upload bank-transfer evidence (per attempt) |
+| `GET orders/{order}/return-eligibility` | Return window + refundable amount (obligation, not a promise) |
+| `POST orders/{order}/returns` | Create an RMA request (`returnType`, `reasonCode`, `items[]`, `resolutionRequested`) |
+| `GET returns` / `GET returns/{return}` | Own RMA history / one owned RMA |
+| `POST returns/{return}/cancel` | Cancel before receipt (owner-only) |
+
+### B. Checkout (public)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST checkout/{session}/delivery-quote` | Authoritative delivery quotation; fee is computed server-side, never client-submitted |
+| `POST payments/{provider}` | Provider webhook ingress — signature-verified, replay-safe, sanitized |
+
+### C. Admin — payments (`can.permission:payments`)
+
+`GET payments/methods` · `GET payments/intents` · `GET payments/intents/{id}` ·
+`POST payments/intents/{id}/reconcile` · `POST payments/intents/{id}/attempts` ·
+`GET payments/transactions` · `GET payments/evidence/{id}` ·
+`POST payments/attempts/{id}/confirm-cash` · `POST payments/attempts/{id}/confirm-bank` ·
+`POST payments/attempts/{id}/fail`. Cash/bank confirmation is staff-only and the
+amount must match the attempt exactly.
+
+### D. Admin — refunds (money gate `returns.refund`, admin-only)
+
+Reads (`GET refunds`, `GET refunds/{id}`) accept `payments` OR `returns.refund`
+(resolved in policy); every money verb is pinned to `returns.refund`:
+`POST refunds` (create obligation: `orderId`, `source`, `amountMinor`,
+optional `returnRequestId`) · `POST refunds/{id}/approve` ·
+`POST refunds/{id}/execute` (`executionMethod`: `provider` | `manual_cash` |
+`manual_bank`) · `POST refunds/{id}/cancel`. A refund is an obligation —
+approval never moves money; only the executed ledger entry proves settlement,
+and cumulative refunds never exceed eligible collected funds.
+
+### E. Admin — returns / RMAs (`can.permission:returns`)
+
+`GET returns` · `GET returns/{rma}` · lifecycle verbs, one endpoint per step:
+`POST returns/{rma}/authorize` (`approved`, `approvedQuantities` keyed by
+order item id) · `POST returns/{rma}/receipt` · `POST returns/{rma}/inspection` ·
+`POST returns/{rma}/dispositions` · `POST returns/{rma}/complete` ·
+`POST returns/{rma}/cancel`. States: `pending_review → awaiting_receipt →
+received → under_inspection → completed` (+ `rejected` / `cancelled`).
+
+### F. Admin — delivery (`can.permission:delivery`, read-only oversight)
+
+`GET delivery/methods` · `GET delivery/methods/{id}` (zones + rates) ·
+`GET delivery/quotes`. Zone/rate configuration is deliberate data entry; nothing
+is inferred or fabricated.
+
+### G. Permissions introduced
+
+`payments`, `delivery`, `returns` (V2 grant reused for RMAs), and
+`returns.refund` — the admin-only money gate for refund execution. Customers
+never receive any confirmation/execution capability; policies re-check
+ownership per model.
+
+Verified by `CommerceContractTest` (12 feature tests through the real HTTP
+stack): cash payment lifecycle, wrong-amount refusal, customer confirmation
+refusal, refund obligation→approve→execute, over-refund refusal, manager
+refund refusal, full RMA lifecycle, cross-customer isolation, eligibility
+window, customer cancellation, delivery catalogue and admin-surface refusal.
+

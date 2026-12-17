@@ -38,7 +38,11 @@ return [
 
     'payment_statuses' => [
         'unpaid' => 'Չվճարված',
+        'pending' => 'Սպասվում է վճարումը',
+        'authorized' => 'Վավերագրված',
+        'partially_paid' => 'Մասնակիորեն վճարված',
         'paid' => 'Վճարված',
+        'expired' => 'Ժամկետը լրացել է',
         'partially_refunded' => 'Մասնակի վերադարձ',
         'refunded' => 'Վերադարձված',
     ],

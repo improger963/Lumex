@@ -8,6 +8,7 @@ import { inventoryTransport } from './http/inventoryTransport';
 import { procurementTransport } from './http/procurementTransport';
 import { pricingTransport } from './http/pricingTransport';
 import { ordersTransport } from './http/ordersTransport';
+import { commerceV7Transport } from './http/commerceTransport';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -20,7 +21,8 @@ import {
   type RealtimeEvent,
   type RealtimeTopic,
 } from './realtime';
-import type { OperationResult, Order } from './types';
+import { ApiError } from './types';
+import type { AdminOrdersParams, OperationResult, Order } from './types';
 import type { RetailEventType } from './realtime/types';
 
 // Re-export the customer read-model types so admin UI depends on the facade
@@ -233,6 +235,13 @@ export const api = {
   // There is never a silent fallback from a real backend response to demo money (§43).
   commerceApi: ordersTransport,
 
+  // ---------------- V7 PAYMENTS, REFUNDS, RETURNS & DELIVERY (backend-native) --
+  // Money movement has no demo counterpart: in demo mode every V7 method rejects
+  // loudly instead of fabricating a capture, a refund or an RMA; in http mode a
+  // transport failure is never silently swallowed into mock state. Money stays
+  // integer minor end-to-end — UIs divide by 100 at render time.
+  commerceV7Api: commerceV7Transport,
+
   // ---------------- ORDERS & CHECKOUT ----------------
 
   // Account reads route through the transport: identical demo behavior offline,
@@ -241,7 +250,20 @@ export const api = {
   getMyOrder: (id: string) => ordersTransport.getMyOrder(id),
   getOrder: (orderId: string, phone: string) => ordersTransport.trackOrder(orderId, phone),
 
+  // Admin console reads: the backend projection in http mode, the demo DB
+  // otherwise. Server-side events (Reverb) drive invalidation in backend mode,
+  // so no local realtime echo is published for backend mutations.
+  adminGetOrders: (params: AdminOrdersParams = {}) =>
+    ordersTransport.isBackend() ? ordersTransport.adminGetOrders(params) : mock.adminGetOrders(params),
+  adminGetOrder: (id: string) =>
+    ordersTransport.isBackend() ? ordersTransport.adminGetOrder(id) : mock.adminGetOrder(id),
+
   async createOrder(payload: Parameters<typeof mock.createOrder>[0]) {
+    // Backend mode places orders through the checkout session (commerceApi);
+    // the demo writer must never mint an order the server does not know.
+    if (ordersTransport.isBackend()) {
+      throw new ApiError(409, 'CHECKOUT_SESSION_REQUIRED', 'Orders are placed through the checkout session in backend mode');
+    }
     const visitorId = payload.visitorId || getOrCreateVisitorId();
     const order = await mock.createOrder({ ...payload, visitorId });
 
@@ -316,6 +338,7 @@ export const api = {
   async adminUpdateOrderStatus(
     ...args: Parameters<typeof mock.adminUpdateOrderStatus>
   ) {
+    if (ordersTransport.isBackend()) return ordersTransport.adminUpdateOrderStatus(...args);
     const order = await mock.adminUpdateOrderStatus(...args);
     const status = args[1];
     publishRealtime({
@@ -354,6 +377,9 @@ export const api = {
   async adminUpdateOrderNote(
     ...args: Parameters<typeof mock.adminUpdateOrderNote>
   ) {
+    if (ordersTransport.isBackend()) {
+      throw new ApiError(501, 'NOT_IMPLEMENTED', 'Staff notes are recorded through the order amendment API');
+    }
     const order = await mock.adminUpdateOrderNote(...args);
     publishRealtime({
       type: 'order.status',
@@ -369,6 +395,9 @@ export const api = {
   async adminAdjustOrderPromise(
     ...args: Parameters<typeof mock.adminAdjustOrderPromise>
   ) {
+    if (ordersTransport.isBackend()) {
+      throw new ApiError(501, 'NOT_IMPLEMENTED', 'Delivery promises are owned by the delivery engine in backend mode');
+    }
     const order = await mock.adminAdjustOrderPromise(...args);
     publishRealtime({
       type: 'order.status',
@@ -394,6 +423,7 @@ export const api = {
   },
 
   async adminCancelOrder(...args: Parameters<typeof mock.adminCancelOrder>) {
+    if (ordersTransport.isBackend()) return ordersTransport.adminCancelOrder(...args);
     const order = await mock.adminCancelOrder(...args);
     publishRealtime({
       type: 'order.status',
@@ -429,6 +459,16 @@ export const api = {
   async adminBulkUpdateOrderStatus(
     ...args: Parameters<typeof mock.adminBulkUpdateOrderStatus>
   ) {
+    if (ordersTransport.isBackend()) {
+      // No bulk verb server-side: each order runs the single audited transition
+      // sequentially so one refusal never half-applies a hidden batch.
+      const [ids, status, options] = args;
+      const out: Order[] = [];
+      for (const id of ids) {
+        out.push(await ordersTransport.adminUpdateOrderStatus(id, status, undefined, { reason: options?.reason }));
+      }
+      return out;
+    }
     const updatedOrders = await mock.adminBulkUpdateOrderStatus(...args);
     const status = args[1];
     publishRealtime({
@@ -471,6 +511,10 @@ export const api = {
   async simulateOrderPayment(
     ...args: Parameters<typeof mock.simulateOrderPayment>
   ) {
+    // The simulator is a demo-only affordance; real settlement is the payment engine.
+    if (ordersTransport.isBackend()) {
+      throw new ApiError(501, 'NOT_IMPLEMENTED', 'Payment simulation is unavailable in backend mode');
+    }
     const order = await mock.simulateOrderPayment(...args);
     publishRealtime({
       type: 'payment.status',
@@ -498,6 +542,9 @@ export const api = {
   async adminUpdateOrderPaymentStatus(
     ...args: Parameters<typeof mock.adminUpdateOrderPaymentStatus>
   ) {
+    if (ordersTransport.isBackend()) {
+      throw new ApiError(501, 'NOT_IMPLEMENTED', 'Payment status is changed through payment operations in backend mode');
+    }
     const order = await mock.adminUpdateOrderPaymentStatus(...args);
     publishRealtime({
       type: 'payment.status',

@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\V1\AccountAddressController;
 use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AccountOrderController;
+use App\Http\Controllers\Api\V1\AccountPaymentController;
+use App\Http\Controllers\Api\V1\AccountReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminAttributeController;
 use App\Http\Controllers\Api\V1\Admin\AdminBrandController;
 use App\Http\Controllers\Api\V1\Admin\AdminBulkPriceController;
@@ -13,11 +15,13 @@ use App\Http\Controllers\Api\V1\Admin\AdminCountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerPricingController;
 use App\Http\Controllers\Api\V1\Admin\AdminDailyOfferController;
+use App\Http\Controllers\Api\V1\Admin\AdminDeliveryController;
 use App\Http\Controllers\Api\V1\Admin\AdminGoodsReceiptController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryMovementController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
+use App\Http\Controllers\Api\V1\Admin\AdminPaymentController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceHistoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceImportController;
@@ -29,7 +33,9 @@ use App\Http\Controllers\Api\V1\Admin\AdminProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductVariantController;
 use App\Http\Controllers\Api\V1\Admin\AdminPromotionController;
 use App\Http\Controllers\Api\V1\Admin\AdminPurchaseOrderController;
+use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
 use App\Http\Controllers\Api\V1\Admin\AdminReservationController;
+use App\Http\Controllers\Api\V1\Admin\AdminReturnController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierReturnController;
@@ -45,10 +51,12 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\CheckoutController;
+use App\Http\Controllers\Api\V1\CheckoutDeliveryController;
 use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\PasswordController;
+use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\PricingController;
 use App\Http\Controllers\Api\V1\SessionController;
 use Illuminate\Support\Facades\Route;
@@ -152,9 +160,23 @@ Route::prefix('account')->middleware(['auth:sanctum', 'active'])->group(function
 
     // Order self-service (V6 §29 / §30) — own orders only.
     Route::get('orders', [AccountOrderController::class, 'index']);
-    Route::get('orders/{order}', [AccountOrderController::class, 'show'])->whereNumber('order');
-    Route::post('orders/{order}/cancel', [AccountOrderController::class, 'cancel'])->whereNumber('order');
-    Route::patch('orders/{order}', [AccountOrderController::class, 'amend'])->whereNumber('order');
+    Route::get('orders/{order}', [AccountOrderController::class, 'show'])->where('order', '[A-Za-z0-9_-]+');
+    Route::post('orders/{order}/cancel', [AccountOrderController::class, 'cancel'])->where('order', '[A-Za-z0-9_-]+');
+    Route::patch('orders/{order}', [AccountOrderController::class, 'amend'])->where('order', '[A-Za-z0-9_-]+');
+
+    // Payments self-service (V7 §08-§12) — eligible methods, intents, private
+    // evidence. Confirmation is NEVER customer work (§08/§09).
+    Route::get('orders/{order}/payment-methods', [AccountPaymentController::class, 'methods'])->where('order', '[A-Za-z0-9_-]+');
+    Route::post('orders/{order}/payments', [AccountPaymentController::class, 'initiate'])->where('order', '[A-Za-z0-9_-]+');
+    Route::get('orders/{order}/payments', [AccountPaymentController::class, 'index'])->where('order', '[A-Za-z0-9_-]+');
+    Route::post('orders/{order}/payments/evidence', [AccountPaymentController::class, 'uploadEvidenceAction'])->where('order', '[A-Za-z0-9_-]+');
+
+    // Returns self-service (V7 §32-§35) — eligibility, RMA creation, own history.
+    Route::get('orders/{order}/return-eligibility', [AccountReturnController::class, 'eligibility'])->where('order', '[A-Za-z0-9_-]+');
+    Route::post('orders/{order}/returns', [AccountReturnController::class, 'store'])->where('order', '[A-Za-z0-9_-]+');
+    Route::get('returns', [AccountReturnController::class, 'index']);
+    Route::get('returns/{return}', [AccountReturnController::class, 'show'])->where('return', '[A-Za-z0-9_-]+');
+    Route::post('returns/{return}/cancel', [AccountReturnController::class, 'cancel'])->where('return', '[A-Za-z0-9_-]+');
 });
 
 /* -------------------------------------------------------------------------
@@ -234,11 +256,28 @@ Route::prefix('checkout')->middleware('throttle:checkout')->group(function (): v
         ->where('session', '[A-Za-z0-9_-]+');
     Route::post('{session}/place', [CheckoutController::class, 'place'])
         ->where('session', '[A-Za-z0-9_-]+')->middleware('throttle:place');
+
+    // V7 §24 — authoritative delivery quotation against the session; ownership
+    // re-asserted inside the controller (§36), fee never client-submitted (§23).
+    Route::post('{session}/delivery-quote', [CheckoutDeliveryController::class, 'quote'])
+        ->where('session', '[A-Za-z0-9_-]+');
 });
 
 // Guest order tracking — token-scoped public access, never a listing (§30).
 Route::get('orders/track/{orderNumber}', [AccountOrderController::class, 'track'])
     ->where('orderNumber', '[A-Za-z0-9_-]+');
+
+/* -------------------------------------------------------------------------
+ |  Payment provider webhooks (V7 §15) — machine-to-machine ingress. No
+ |  session, no CSRF exemption beyond the narrow callback scope; signature
+ |  verification, replay protection and amount validation happen inside the
+ |  action, never here (§15).
+ | ---------------------------------------------------------------------- */
+Route::prefix('webhooks')->group(function (): void {
+    Route::post('payments/{provider}', [PaymentWebhookController::class, 'handle'])
+        ->where('provider', '[A-Za-z0-9_-]+')
+        ->middleware('throttle:60,1');
+});
 
 /* -------------------------------------------------------------------------
  |  Admin surface — capability-gated per route
@@ -291,12 +330,12 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
     Route::prefix('orders')->middleware('can.permission:orders')->group(function (): void {
         Route::get('', [AdminOrderController::class, 'index']);
         Route::get('counters', [AdminOrderController::class, 'counters']);
-        Route::get('{order}', [AdminOrderController::class, 'show'])->whereNumber('order');
-        Route::patch('{order}', [AdminOrderController::class, 'amend'])->whereNumber('order');
-        Route::post('{order}/status', [AdminOrderController::class, 'status'])->whereNumber('order');
-        Route::post('{order}/cancel', [AdminOrderController::class, 'cancel'])->whereNumber('order');
+        Route::get('{order}', [AdminOrderController::class, 'show'])->where('order', '[A-Za-z0-9_-]+');
+        Route::patch('{order}', [AdminOrderController::class, 'amend'])->where('order', '[A-Za-z0-9_-]+');
+        Route::post('{order}/status', [AdminOrderController::class, 'status'])->where('order', '[A-Za-z0-9_-]+');
+        Route::post('{order}/cancel', [AdminOrderController::class, 'cancel'])->where('order', '[A-Za-z0-9_-]+');
         Route::post('{order}/fulfill', [AdminOrderController::class, 'fulfill'])
-            ->whereNumber('order')->middleware('can.permission:orders.fulfill');
+            ->where('order', '[A-Za-z0-9_-]+')->middleware('can.permission:orders.fulfill');
     });
 
     /* -----------------------------------------------------------------
@@ -482,6 +521,69 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::post('', [AdminSupplierReturnController::class, 'store']);
         Route::get('{supplierReturn}', [AdminSupplierReturnController::class, 'show'])->whereNumber('supplierReturn');
         Route::post('{supplierReturn}/cancel', [AdminSupplierReturnController::class, 'cancel'])->whereNumber('supplierReturn');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Payments (V7 §08-§17) — staff console over the payment lifecycle.
+     |  Method catalogue, intent directory + ledger, and the explicit money
+     |  verbs (cash/bank confirmation, failure, reconciliation). All behind
+     |  `payments`; policies re-check per model (§14).
+     | -------------------------------------------------------------- */
+    Route::prefix('payments')->middleware('can.permission:payments')->group(function (): void {
+        Route::get('methods', [AdminPaymentController::class, 'methods']);
+        Route::get('intents', [AdminPaymentController::class, 'index']);
+        Route::get('intents/{intent}', [AdminPaymentController::class, 'show'])->whereNumber('intent');
+        Route::post('intents/{intent}/reconcile', [AdminPaymentController::class, 'reconcileAction'])->whereNumber('intent');
+        Route::post('intents/{intent}/attempts', [AdminPaymentController::class, 'createAttemptAction'])->whereNumber('intent');
+        Route::get('transactions', [AdminPaymentController::class, 'transactions']);
+        Route::get('evidence/{evidence}', [AdminPaymentController::class, 'evidence'])->whereNumber('evidence');
+        Route::post('attempts/{attempt}/confirm-cash', [AdminPaymentController::class, 'confirmCashAction'])->whereNumber('attempt');
+        Route::post('attempts/{attempt}/confirm-bank', [AdminPaymentController::class, 'confirmBankAction'])->whereNumber('attempt');
+        Route::post('attempts/{attempt}/fail', [AdminPaymentController::class, 'failAttempt'])->whereNumber('attempt');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Refunds (V7 §38-§40) — reads accept `payments` OR `returns.refund`
+     |  (resolved in the policy); every money verb is pinned to the
+     |  admin-only `returns.refund` grant as belt-and-braces (§40).
+     | -------------------------------------------------------------- */
+    Route::prefix('refunds')->group(function (): void {
+        Route::get('', [AdminRefundController::class, 'index']);
+        Route::get('{refund}', [AdminRefundController::class, 'show'])->whereNumber('refund');
+
+        Route::middleware('can.permission:returns.refund')->group(function (): void {
+            Route::post('', [AdminRefundController::class, 'store']);
+            Route::post('{refund}/approve', [AdminRefundController::class, 'approve'])->whereNumber('refund');
+            Route::post('{refund}/execute', [AdminRefundController::class, 'executeAction'])->whereNumber('refund');
+            Route::post('{refund}/cancel', [AdminRefundController::class, 'cancel'])->whereNumber('refund');
+        });
+    });
+
+    /* -----------------------------------------------------------------
+     |  Customer returns / RMAs (V7 §32-§43) — one endpoint per lifecycle
+     |  verb under `returns`; refund money execution stays behind the
+     |  separate `returns.refund` gate (refunds prefix above).
+     | -------------------------------------------------------------- */
+    Route::prefix('returns')->middleware('can.permission:returns')->group(function (): void {
+        Route::get('', [AdminReturnController::class, 'index']);
+        Route::get('{return}', [AdminReturnController::class, 'show'])->where('return', '[A-Za-z0-9_-]+');
+        Route::post('{return}/authorize', [AdminReturnController::class, 'authorizeAction'])->where('return', '[A-Za-z0-9_-]+');
+        Route::post('{return}/receipt', [AdminReturnController::class, 'receiptAction'])->where('return', '[A-Za-z0-9_-]+');
+        Route::post('{return}/inspection', [AdminReturnController::class, 'inspectionAction'])->where('return', '[A-Za-z0-9_-]+');
+        Route::post('{return}/dispositions', [AdminReturnController::class, 'dispositionsAction'])->where('return', '[A-Za-z0-9_-]+');
+        Route::post('{return}/complete', [AdminReturnController::class, 'completeAction'])->where('return', '[A-Za-z0-9_-]+');
+        Route::post('{return}/cancel', [AdminReturnController::class, 'cancel'])->where('return', '[A-Za-z0-9_-]+');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Delivery (V7 §18-§24) — read-only oversight of methods, zones,
+     |  rates and quote history. Configuration data entry is deliberate;
+     |  nothing is inferred or fabricated (§19-§22).
+     | -------------------------------------------------------------- */
+    Route::prefix('delivery')->middleware('can.permission:delivery')->group(function (): void {
+        Route::get('methods', [AdminDeliveryController::class, 'methods']);
+        Route::get('methods/{method}', [AdminDeliveryController::class, 'show'])->whereNumber('method');
+        Route::get('quotes', [AdminDeliveryController::class, 'quotes']);
     });
 
     /* -----------------------------------------------------------------

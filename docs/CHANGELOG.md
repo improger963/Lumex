@@ -469,3 +469,55 @@ final repository cleanup on 2026-12-06.
   `docs/backend/CART_ARCHITECTURE.md`, `docs/backend/CHECKOUT_ARCHITECTURE.md`
   and `docs/backend/ORDER_ARCHITECTURE.md`. Payments, delivery promises,
   documents and RMA remain **V7**.
+
+## 2026-12-17 — Backend V7: payments, delivery & returns/refunds
+
+- **Payments (one `PaymentEngine`, §08-§17)**: money as integer minor units
+  end-to-end; `PaymentIntent → PaymentAttempt → PaymentTransaction` with an
+  **append-only ledger** (`payment_transactions`, no updates — corrections are
+  compensating entries). Cash (`cash_on_delivery` / `cash_at_pickup`) and bank
+  transfer are the only staff-confirmable methods; confirmation is staff-only,
+  amount must match the attempt exactly, and evidence uploads are recorded per
+  attempt. Idram adapter stubbed behind the provider contract — unconfigured
+  providers never silently succeed. `ExpirePaymentAttempts` scheduled sweep;
+  webhook ingress (`POST /payments/{provider}`) is signature-verified and
+  replay-safe.
+- **Delivery (one `DeliveryEngine`, §18-§24)**: methods → zones → rates from
+  configured data only; authoritative checkout quotation
+  (`POST /checkout/{session}/delivery-quote`) persists the quote snapshot and
+  the fee is never client-submitted. Shipment tracking foundation with proof
+  uploads; admin surface is read-only oversight (no fabricated windows).
+- **Returns / RMAs (one `ReturnEngine`, §32-§43)**: explicit lifecycle
+  `pending_review → awaiting_receipt → received → under_inspection →
+  completed` (plus `rejected` / `cancelled`), eligibility window from merchant
+  config (`LUMEX_RETURN_WINDOW_DAYS`), per-item approved quantities, immutable
+  `return_status_history`, disposition recording (resellable is the only
+  restock-eligible class). Customer self-service is ownership-scoped; guests
+  via order token.
+- **Refunds (one `RefundEngine`, §38-§40)**: a refund is an **obligation, not
+  settlement** — create → approve → execute with an explicit ledger entry as
+  the only proof of money movement; cumulative refunds never exceed eligible
+  collected funds; sources (`cancellation`, `customer_return`, `correction`,
+  `overcollection`, `failed_delivery`) and execution paths (`provider`,
+  `manual_cash`, `manual_bank`) stay separate. Amounts derive exclusively from
+  immutable order snapshots. Exchange foundation table ready (§43).
+- **RBAC & surfaces**: grants `payments`, `delivery`, `returns`, and the
+  admin-only money gate `returns.refund` (refund reads accept `payments` OR
+  `returns.refund` in policy; every money verb is pinned to `returns.refund`).
+  Customer endpoints: payment initiate/list/evidence, return eligibility, RMA
+  create/list/show/cancel. Admin endpoints: payments console (methods,
+  intents, transactions, cash/bank confirm, fail, reconcile, evidence),
+  refunds (create/approve/execute/cancel), RMAs (authorize, receipt,
+  inspection, dispositions, complete, cancel), delivery oversight.
+- **Fixes found by tests**: `hasRole()` → `roleNames()` in both engines,
+  append-only models (`PaymentTransaction`, `ReturnStatusHistory`,
+  `PaymentEvidence`, `DeliveryProof`) given `$timestamps = false` (no
+  `updated_at` column), `RefundEngine::settledIntent` made SQLite-safe
+  (`CASE WHEN` instead of MySQL `FIELD()`), missing `$actor` closure binding
+  in `RefundEngine::createObligation`, and PSR-7 `Request::getAttribute()`
+  misuse in `PaymentMethodResource` / `DeliveryMethodResource` replaced with
+  `app()->getLocale()`.
+- Verified: `CommerceContractTest` (12 tests — payment/refund/return/delivery
+  lifecycle through the real HTTP stack) — server suite **81 passed / 532
+  assertions**, `pint` clean. en/hy/ru parity for `payments`, `delivery` and
+  `returns` lang files.

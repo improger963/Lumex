@@ -369,7 +369,16 @@ export async function getCart(): Promise<BackendCart> {
   return request<BackendCart>('/cart');
 }
 
-export async function addCartItem(input: { sellableType: SellableType; sellableId: number | string; quantity: string | number }): Promise<BackendCart> {
+/**
+ * A cart line is addressed either by the backend sellable identity or by SKU.
+ * The storefront catalogue keys products by its own ids, so it adds by SKU; an
+ * unknown SKU is a loud 404 from the server, never a silent substitution.
+ */
+export type CartLineInput =
+  | { sellableType: SellableType; sellableId: number | string; quantity: string | number }
+  | { sku: string; quantity: string | number };
+
+export async function addCartItem(input: CartLineInput): Promise<BackendCart> {
   return request<BackendCart>('/cart/items', { method: 'POST', body: input });
 }
 
@@ -413,25 +422,40 @@ export interface BackendCheckout {
   currency: string;
   cart?: BackendCart | null;
   contact: { name: string | null; phone: string | null; email: string | null };
-  delivery: { method: string | null; available: boolean; reason: string | null; fee: number; promisedMode: string; promisedMin: string | null; promisedMax: string | null };
-  payment: { method: string | null; available: boolean; reason: string | null; online: boolean };
+  delivery: {
+    method: string | null;
+    available: boolean;
+    reason: string | null;
+    courier?: boolean;
+    fee: number;
+    freeByThreshold?: boolean;
+    freeByBenefit?: boolean;
+    promisedMode: string;
+    promisedMin: string | null;
+    promisedMax: string | null;
+  };
+  payment: { method: string | null; available: boolean; reason: string | null; settlement?: string | null; online: boolean };
+  customerAddressId?: string | null;
+  address?: BackendAddress | null;
   totals: CheckoutTotals;
   issues: unknown[];
   confirmationRequired?: boolean;
   placedOrderId?: string | null;
   expiresAt?: string | null;
+  version?: number;
 }
 
-export async function beginCheckout(body: Record<string, unknown> = {}): Promise<{ checkout: BackendCheckout }> {
-  return request<{ checkout: BackendCheckout }>('/checkout', { method: 'POST', body });
+// The checkout session resource is emitted unwrapped (no envelope key).
+export async function beginCheckout(body: Record<string, unknown> = {}): Promise<BackendCheckout> {
+  return request<BackendCheckout>('/checkout', { method: 'POST', body });
 }
 
-export async function updateCheckout(uuid: string, body: Record<string, unknown>): Promise<{ checkout: BackendCheckout }> {
-  return request<{ checkout: BackendCheckout }>(`/checkout/${uuid}`, { method: 'PATCH', body });
+export async function updateCheckout(uuid: string, body: Record<string, unknown>): Promise<BackendCheckout> {
+  return request<BackendCheckout>(`/checkout/${uuid}`, { method: 'PATCH', body });
 }
 
-export async function quoteCheckout(uuid: string): Promise<{ checkout: BackendCheckout }> {
-  return request<{ checkout: BackendCheckout }>(`/checkout/${uuid}/quote`, { method: 'POST' });
+export async function quoteCheckout(uuid: string): Promise<BackendCheckout> {
+  return request<BackendCheckout>(`/checkout/${uuid}/quote`, { method: 'POST' });
 }
 
 export interface PlaceOrderInput {
@@ -442,13 +466,92 @@ export interface PlaceOrderInput {
   source?: string;
 }
 
-export async function placeOrder(uuid: string, input: PlaceOrderInput): Promise<{ order: BackendOrder; replayed: boolean }> {
-  return request<{ order: BackendOrder; replayed: boolean }>(`/checkout/${uuid}/place`, {
+export interface PlaceOrderResult {
+  order: BackendOrder;
+  replayed: boolean;
+  /** Guest-only scoped tracking secret; null for an authenticated customer. */
+  trackingToken?: string | null;
+}
+
+export async function placeOrder(uuid: string, input: PlaceOrderInput): Promise<PlaceOrderResult> {
+  return request<PlaceOrderResult>(`/checkout/${uuid}/place`, {
     method: 'POST',
     body: input,
     // Placement must survive slow commits; the server is idempotent on the key.
     timeoutMs: 20_000,
   });
+}
+
+// -----------------------------------------------------------------------------
+// Admin order console (§29 / §35)
+// -----------------------------------------------------------------------------
+
+/**
+ * Storefront status → the backend lifecycle verb. The storefront union is
+ * narrower than the V6 machine, so each label maps to the canonical backend
+ * state the server will validate against its transition table; cancellation is
+ * a separate audited verb (reason code + refund obligation), never a PATCH.
+ */
+export const BACKEND_ORDER_STATUS: Partial<Record<OrderStatus, string>> = {
+  new: 'pending',
+  confirmed: 'confirmed',
+  packed: 'processing',
+  shipped: 'shipped',
+  delivered: 'delivered',
+};
+
+/** Storefront list sort → the server's whitelisted sort keys. */
+export function adminOrderSort(sort: string | undefined): string | undefined {
+  switch (sort) {
+    case 'createdAt_asc':
+      return 'oldest';
+    case 'total_desc':
+    case 'total_asc':
+      return 'amount';
+    case 'createdAt_desc':
+      return 'newest';
+    default:
+      return undefined;
+  }
+}
+
+export interface AdminOrderCounters {
+  status: Record<string, number>;
+  payment: Record<string, number>;
+  fulfillment: Record<string, number>;
+}
+
+export async function adminListOrders(query: Query = {}): Promise<Paginated<BackendOrder>> {
+  return request<Paginated<BackendOrder>>('/admin/orders', { query });
+}
+
+export async function adminOrderCounters(): Promise<AdminOrderCounters> {
+  return request<AdminOrderCounters>('/admin/orders/counters');
+}
+
+export async function adminGetOrder(id: string | number): Promise<{ order: BackendOrder }> {
+  return request<{ order: BackendOrder }>(`/admin/orders/${encodeURIComponent(String(id))}`);
+}
+
+export async function adminTransitionOrder(
+  id: string | number,
+  body: { to: string; reason?: string; expectedVersion?: number },
+): Promise<{ order: BackendOrder }> {
+  return request<{ order: BackendOrder }>(`/admin/orders/${encodeURIComponent(String(id))}/status`, { method: 'POST', body });
+}
+
+export async function adminCancelOrder(
+  id: string | number,
+  body: { reasonCode: string; note?: string; expectedVersion?: number },
+): Promise<{ order: BackendOrder }> {
+  return request<{ order: BackendOrder }>(`/admin/orders/${encodeURIComponent(String(id))}/cancel`, { method: 'POST', body });
+}
+
+export async function adminFulfillOrder(
+  id: string | number,
+  body: { itemIds?: number[]; expectedVersion?: number },
+): Promise<{ order: BackendOrder }> {
+  return request<{ order: BackendOrder }>(`/admin/orders/${encodeURIComponent(String(id))}/fulfill`, { method: 'POST', body });
 }
 
 /** Exposed so the transport can build an absolute export/track URL if needed. */

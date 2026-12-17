@@ -100,13 +100,18 @@ final class CheckoutController extends Controller
         $order = $out['order'];
         $order->load(['items', 'addresses', 'statusHistory']);
 
-        return response()->json(
-            [
-                'order' => OrderResource::make($order, admin: false)->resolve($request),
-                'replayed' => $out['replayed'],
-            ],
-            $out['replayed'] ? 200 : 201,
-        );
+        $body = [
+            'order' => OrderResource::make($order, admin: false)->resolve($request),
+            'replayed' => $out['replayed'],
+        ];
+
+        // §30 — the guest's scoped tracking credential is handed back exactly once,
+        // to the session owner who placed it; it never appears on any other read.
+        if ($user === null && $order->user_id === null && $order->guest_access_token !== null) {
+            $body['trackingToken'] = (string) $order->guest_access_token;
+        }
+
+        return response()->json($body, $out['replayed'] ? 200 : 201);
     }
 
     /**

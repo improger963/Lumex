@@ -53,12 +53,16 @@ final class CartController extends Controller
         [$user, $guest, $cart] = $this->identity($request);
         $this->cart->assertOwnership($cart, $user, $guest);
 
-        $this->cart->addItem(
-            $cart,
-            (string) $request->input('sellableType'),
-            (int) $request->input('sellableId'),
-            (string) $request->input('quantity'),
-        );
+        if ($request->filled('sellableId')) {
+            $this->cart->addItem(
+                $cart,
+                (string) $request->input('sellableType'),
+                (int) $request->input('sellableId'),
+                (string) $request->input('quantity'),
+            );
+        } else {
+            $this->cart->addItemBySku($cart, (string) $request->input('sku'), (string) $request->input('quantity'));
+        }
 
         $this->afterMutation($request, $cart, $user);
 

@@ -306,4 +306,94 @@ return [
         ],
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Payments (Backend V7)
+    |----------------------------------------------------------------------
+    |
+    | Payment engine configuration for centralized payment orchestration (§05).
+    | Provider adapters, expiration, bank details and evidence storage.
+    | Never hardcode merchant secrets (§10); use environment configuration.
+    |
+    */
+    'payments' => [
+        // Payment intent expiration in hours (§17).
+        'expiration_hours' => (int) env('LUMEX_PAYMENT_EXPIRATION_HOURS', 24),
+
+        // Disk for storing private payment evidence (§09).
+        // Never expose private banking documents publicly (§09).
+        'evidence_disk' => env('LUMEX_PAYMENT_EVIDENCE_DISK', 'local'),
+
+        // Bank transfer configuration (§09).
+        // Administrator-configured bank details for customer transfers.
+        'bank_details' => [
+            'bank_name' => env('LUMEX_BANK_NAME', ''),
+            'account_number' => env('LUMEX_BANK_ACCOUNT_NUMBER', ''),
+            'account_name' => env('LUMEX_BANK_ACCOUNT_NAME', ''),
+            'swift_code' => env('LUMEX_BANK_SWIFT_CODE', ''),
+            'instructions_hy' => env('LUMEX_BANK_INSTRUCTIONS_HY', ''),
+            'instructions_ru' => env('LUMEX_BANK_INSTRUCTIONS_RU', ''),
+        ],
+
+        // Idram provider configuration (§10).
+        // Keep credentials in environment configuration or approved secret-management.
+        // Never hardcode merchant secrets (§10).
+        'idram' => [
+            'merchant_id' => env('LUMEX_IDRAM_MERCHANT_ID', ''),
+            'merchant_signature' => env('LUMEX_IDRAM_MERCHANT_SIGNATURE', ''),
+            'api_url' => env('LUMEX_IDRAM_API_URL', ''),
+            'callback_url' => env('LUMEX_IDRAM_CALLBACK_URL', ''),
+        ],
+
+        // Card payment provider configuration (§11).
+        // Prefer provider-hosted checkout or approved tokenized payment flow.
+        // Never collect or store full card numbers, CVV, PIN (§11).
+        'card' => [
+            'provider' => env('LUMEX_CARD_PROVIDER', ''),
+            'api_key' => env('LUMEX_CARD_API_KEY', ''),
+            'api_secret' => env('LUMEX_CARD_API_SECRET', ''),
+        ],
+    ],
+
+    /*
+    |----------------------------------------------------------------------
+    | Delivery (Backend V7)
+    |----------------------------------------------------------------------
+    |
+    | Delivery engine configuration for centralized delivery orchestration (§18).
+    | Quotation TTL, calendar settings, and pickup configuration.
+    | Do not invent delivery prices, geographic coverage or operational schedules (§18).
+    |
+    */
+    'delivery' => [
+        // Delivery quotation TTL in hours (§23).
+        'quote_ttl_hours' => (int) env('LUMEX_DELIVERY_QUOTE_TTL_HOURS', 24),
+
+        // Business timezone for delivery scheduling (§22).
+        'timezone' => env('LUMEX_BUSINESS_TIMEZONE', 'Asia/Yerevan'),
+
+        // Default cutoff time for same-day dispatch (HH:mm format).
+        'cutoff_time' => env('LUMEX_DELIVERY_CUTOFF_TIME', '16:00'),
+
+        // Default preparation lead time in hours (§22).
+        'preparation_lead_hours' => (int) env('LUMEX_DELIVERY_PREP_LEAD_HOURS', 24),
+    ],
+
+    /*
+    |----------------------------------------------------------------------
+    | Returns & Refunds (Backend V7)
+    |----------------------------------------------------------------------
+    |
+    | Return policy configuration (§32-§43). The return window is merchant
+    | policy, never a hardcoded legal claim (§33). Zero disables commercial
+    | returns entirely. Refund amounts always derive from immutable order
+    | snapshots — nothing here alters money math (§38).
+    |
+    */
+    'returns' => [
+        // Commercial return window in days after completion (§33).
+        // 0 disables returns. Env-overridable merchant policy.
+        'return_window_days' => (int) env('LUMEX_RETURN_WINDOW_DAYS', 14),
+    ],
+
 ];

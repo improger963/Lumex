@@ -39,6 +39,12 @@ final class Permission
 
     public const RETURNS_REFUND = 'returns.refund';
 
+    // Payments & delivery (Backend V7) — operational grants. Money execution
+    // (refund approve/execute) stays behind the admin-only returns.refund.
+    public const PAYMENTS = 'payments';
+
+    public const DELIVERY = 'delivery';
+
     // Catalog
     public const PRODUCTS = 'products';
 
@@ -143,6 +149,8 @@ final class Permission
             self::SUPPLIERS,
             self::PURCHASES,
             self::RETURNS,
+            self::PAYMENTS,
+            self::DELIVERY,
             self::PRODUCTS,
             self::CATEGORIES,
             self::BRANDS,
@@ -226,8 +234,8 @@ final class Permission
                 self::CONTENT_SEO, self::CONTENT_HOME_BUILDER,
             ],
             'identity' => [self::USERS, self::ROLES, self::SETTINGS],
-            'finance' => [self::FINANCE],
-            'operations' => [self::AUDIT, self::BACKUP],
+            'finance' => [self::FINANCE, self::PAYMENTS],
+            'operations' => [self::AUDIT, self::BACKUP, self::DELIVERY],
         ];
     }
 }

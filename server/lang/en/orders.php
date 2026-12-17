@@ -38,7 +38,11 @@ return [
 
     'payment_statuses' => [
         'unpaid' => 'Unpaid',
+        'pending' => 'Pending payment',
+        'authorized' => 'Authorized',
+        'partially_paid' => 'Partially paid',
         'paid' => 'Paid',
+        'expired' => 'Expired',
         'partially_refunded' => 'Partially refunded',
         'refunded' => 'Refunded',
     ],

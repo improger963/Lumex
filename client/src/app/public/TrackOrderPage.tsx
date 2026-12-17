@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FileText, Search, Truck } from 'lucide-react';
 import { useTrackOrder } from '../../hooks/useOrders';
+import { api } from '../../services/apiClient';
 import { PromisedDates } from '../../components/delivery/PromisedDates';
 import { usePromisedLabel } from '../../hooks/useDelivery';
 import { PAYMENT_METHODS, PAYMENT_STATUSES, SHIPPING_METHODS } from '../../lib/constants';
@@ -28,9 +29,21 @@ export function TrackOrderPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const setContactContext = useUiStore((s) => s.setContactContext);
 
+  // Backend mode looks a guest order up by its scoped tracking token (issued at
+  // placement); the demo keeps the phone check. The secret field swaps, the
+  // approved layout does not.
+  const backend = api.commerceApi.isBackend();
+  const secretParam = backend ? 'token' : 'phone';
+  const checkSecret = (value: string) =>
+    backend
+      ? value.length > 0
+        ? ({ success: true, data: value } as const)
+        : ({ success: false } as const)
+      : phoneSchema.safeParse(value);
+
   const initialOrderId = (searchParams.get('orderId') || '').trim().toUpperCase();
-  const initialPhone = (searchParams.get('phone') || '').trim();
-  const initialPhoneCheck = initialPhone ? phoneSchema.safeParse(initialPhone) : null;
+  const initialPhone = (searchParams.get(secretParam) || '').trim();
+  const initialPhoneCheck = initialPhone ? checkSecret(initialPhone) : null;
 
   const [orderIdInput, setOrderIdInput] = useState(initialOrderId);
   const [phoneInput, setPhoneInput] = useState(initialPhone);
@@ -126,16 +139,16 @@ export function TrackOrderPage() {
     const id = orderIdInput.trim().toUpperCase();
     const ph = phoneInput.trim();
     if (!id || !ph) return;
-    const parsedPhone = phoneSchema.safeParse(ph);
+    const parsedPhone = checkSecret(ph);
     if (!parsedPhone.success) {
-      setValidationError(t('validation.phoneInvalid'));
+      setValidationError(t(backend ? 'validation.required' : 'validation.phoneInvalid'));
       return;
     }
     setValidationError(null);
     if (id === activeOrderId && parsedPhone.data === activePhone) {
       void trackQuery.refetch();
     } else {
-      setSearchParams({ orderId: id, phone: parsedPhone.data });
+      setSearchParams({ orderId: id, [secretParam]: parsedPhone.data });
     }
   };
 
@@ -160,7 +173,7 @@ export function TrackOrderPage() {
           {t('order.track.title')}
         </h1>
         <p className="text-body text-ink-muted">
-          {t('order.track.subtitle')}
+          {t(backend ? 'order.track.tokenSubtitle' : 'order.track.subtitle')}
         </p>
       </div>
 
@@ -179,12 +192,12 @@ export function TrackOrderPage() {
               className="font-mono uppercase"
             />
           </FieldWrapper>
-          <FieldWrapper label={t('checkout.fields.phone')} htmlFor="track-phone">
+          <FieldWrapper label={t(backend ? 'order.track.tokenLabel' : 'checkout.fields.phone')} htmlFor="track-phone">
             <Input
               id="track-phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
+              type={backend ? 'text' : 'tel'}
+              inputMode={backend ? 'text' : 'tel'}
+              autoComplete={backend ? 'off' : 'tel'}
               aria-invalid={Boolean(validationError)}
               aria-describedby={error ? 'track-error' : undefined}
               value={phoneInput}
@@ -192,7 +205,8 @@ export function TrackOrderPage() {
                 setPhoneInput(e.target.value);
                 setValidationError(null);
               }}
-              placeholder={t('purchase.phonePlaceholder')}
+              placeholder={backend ? undefined : t('purchase.phonePlaceholder')}
+              spellCheck={backend ? false : undefined}
               required
             />
           </FieldWrapper>

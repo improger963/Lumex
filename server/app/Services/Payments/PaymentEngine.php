@@ -1,0 +1,525 @@
+<?php
+
+namespace App\Services\Payments;
+
+use App\Enums\OrderPaymentStatus;
+use App\Enums\PaymentIntentStatus;
+use App\Enums\PaymentTransactionType;
+use App\Models\Order;
+use App\Models\PaymentAttempt;
+use App\Models\PaymentIntent;
+use App\Models\PaymentMethod;
+use App\Models\PaymentTransaction;
+use App\Models\User;
+use App\Services\Payments\Providers\PaymentProviderAdapter;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+/**
+ * V7 Centralized Payment Engine (§05-§17).
+ *
+ * One authoritative payment engine — never trust frontend-submitted payment
+ * status or amounts (§05). Amounts originate from the immutable order commercial
+ * snapshot (orders.total_minor). A browser redirect is never authoritative (§05).
+ *
+ * Centralizes: method eligibility, initiation, attempts, authorization, capture,
+ * confirmation, failure, cancellation, expiration, reconciliation, refund
+ * initiation (§05). Provider-specific logic lives in adapters (§07).
+ */
+class PaymentEngine
+{
+    /** @var array<string, PaymentProviderAdapter> */
+    protected array $providers = [];
+
+    public function registerProvider(PaymentProviderAdapter $provider): void
+    {
+        $this->providers[$provider->code()] = $provider;
+    }
+
+    public function getProvider(string $code): ?PaymentProviderAdapter
+    {
+        return $this->providers[$code] ?? null;
+    }
+
+    /** @return array<string, PaymentProviderAdapter> */
+    public function getProviders(): array
+    {
+        return $this->providers;
+    }
+
+    /**
+     * Eligible payment methods for an order (§05/§06).
+     * Only operationally available methods are exposed; unconfigured providers stay hidden (§06).
+     *
+     * @return Collection<int, PaymentMethod>
+     */
+    public function eligibleMethods(Order $order, ?User $customer = null): Collection
+    {
+        return PaymentMethod::query()
+            ->where('is_active', true)
+            ->orderBy('display_order')
+            ->get()
+            ->filter(function (PaymentMethod $method) use ($order, $customer) {
+                $currencies = $method->currencies ?? [];
+                if ($currencies !== [] && ! in_array($order->currency, $currencies, true)) {
+                    return false;
+                }
+
+                if ($method->min_amount_minor !== null && $order->total_minor < $method->min_amount_minor) {
+                    return false;
+                }
+
+                if ($method->max_amount_minor !== null && $order->total_minor > $method->max_amount_minor) {
+                    return false;
+                }
+
+                $compatible = $method->compatible_delivery_methods ?? [];
+                if ($compatible !== [] && $order->delivery_method !== null
+                    && ! in_array($order->delivery_method, $compatible, true)) {
+                    return false;
+                }
+
+                $eligibility = $method->customer_eligibility ?? [];
+                if (isset($eligibility['roles']) && $customer !== null) {
+                    $roles = array_column($customer->roles->toArray(), 'name');
+                    if (array_diff($eligibility['roles'], $roles) !== []) {
+                        return false;
+                    }
+                } elseif (isset($eligibility['roles']) && $customer === null) {
+                    return false;
+                }
+
+                // Online methods require a configured provider (§06/§11).
+                if ($method->isOnline()) {
+                    $provider = $this->getProvider((string) $method->provider);
+                    if ($provider === null || ! $provider->isConfigured()) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })->values();
+    }
+
+    /**
+     * Initiate (or reuse) a payment intent for an order (§05/§12).
+     * Amount comes from the immutable order snapshot (§05). The
+     * (order_id, method_code) unique constraint guarantees one intent per pair.
+     */
+    public function initiatePayment(Order $order, string $methodCode, ?User $actor = null): PaymentIntent
+    {
+        $existing = PaymentIntent::query()
+            ->where('order_id', $order->id)
+            ->where('method_code', $methodCode)
+            ->first();
+
+        if ($existing !== null) {
+            $status = PaymentIntentStatus::from($existing->status);
+
+            if ($status === PaymentIntentStatus::Captured) {
+                throw new RuntimeException('Order already fully collected for this method');
+            }
+
+            if (! $status->isTerminal()) {
+                return $existing;
+            }
+
+            // Terminal non-captured intent (failed/cancelled/expired): the unique
+            // (order_id, method_code) pair forces reuse — reset to a fresh cycle.
+            $existing->update([
+                'status' => PaymentIntentStatus::Created->value,
+                'collected_minor' => 0,
+                'amount_minor' => $order->total_minor,
+                'expires_at' => now()->addHours((int) config('lumex.payments.expiration_hours', 24)),
+                'idempotency_key' => (string) Str::uuid(),
+            ]);
+
+            return $existing->fresh();
+        }
+
+        return DB::transaction(function () use ($order, $methodCode) {
+            return PaymentIntent::create([
+                'order_id' => $order->id,
+                'amount_minor' => $order->total_minor,
+                'collected_minor' => 0,
+                'refunded_minor' => 0,
+                'currency' => $order->currency,
+                'method_code' => $methodCode,
+                'status' => PaymentIntentStatus::Created->value,
+                'expires_at' => now()->addHours((int) config('lumex.payments.expiration_hours', 24)),
+                'idempotency_key' => (string) Str::uuid(),
+            ]);
+        });
+    }
+
+    /**
+     * Create a payment attempt (§12). A failed attempt never creates a duplicate
+     * order; duplicate successful collection is prevented by the captured check.
+     */
+    public function createAttempt(PaymentIntent $intent, ?User $actor = null): PaymentAttempt
+    {
+        $hasCaptured = PaymentAttempt::query()
+            ->where('payment_intent_id', $intent->id)
+            ->where('status', 'captured')
+            ->exists();
+
+        if ($hasCaptured || $intent->collected_minor >= $intent->amount_minor) {
+            throw new RuntimeException('Payment already collected for this intent');
+        }
+
+        return DB::transaction(function () use ($intent) {
+            $attempt = PaymentAttempt::create([
+                'payment_intent_id' => $intent->id,
+                'provider_code' => $intent->method_code,
+                'amount_minor' => $intent->amount_minor - $intent->collected_minor,
+                'status' => 'pending',
+            ]);
+
+            Log::info('Payment attempt created', [
+                'intent_id' => $intent->id,
+                'attempt_id' => $attempt->id,
+                'amount_minor' => $attempt->amount_minor,
+            ]);
+
+            return $attempt;
+        });
+    }
+
+    /**
+     * Authorize a payment attempt (§05). Only providers declaring
+     * authorization capability (§07).
+     *
+     * @return array{success: bool, provider_ref: ?string, error: ?string}
+     */
+    public function authorizePayment(PaymentAttempt $attempt, ?User $actor = null): array
+    {
+        $provider = $this->getProvider($attempt->provider_code ?? '');
+
+        if ($provider === null) {
+            return ['success' => false, 'provider_ref' => null, 'error' => 'provider_not_registered'];
+        }
+
+        if (! ($provider->capabilities()['supports_authorization'] ?? false)) {
+            return ['success' => false, 'provider_ref' => null, 'error' => 'authorization_unsupported'];
+        }
+
+        $intent = $attempt->intent;
+        $result = $provider->initialize($intent, ['attempt_id' => $attempt->id]);
+
+        if (($result['status'] ?? '') !== 'authorized') {
+            return [
+                'success' => false,
+                'provider_ref' => $result['provider_ref'] ?? null,
+                'error' => $result['error'] ?? 'authorization_failed',
+            ];
+        }
+
+        DB::transaction(function () use ($attempt, $result, $actor, $intent) {
+            $attempt->update([
+                'provider_ref' => $result['provider_ref'],
+                'status' => 'authorized',
+                'authorized_at' => now(),
+            ]);
+
+            $this->recordTransaction($intent, $attempt, PaymentTransactionType::Authorization,
+                $attempt->amount_minor, $result['provider_ref'], $actor);
+
+            $this->transitionIntentStatus($intent, PaymentIntentStatus::Authorized, $actor, 'authorized');
+        });
+
+        return ['success' => true, 'provider_ref' => $result['provider_ref'], 'error' => null];
+    }
+
+    /**
+     * Capture an authorized or pending attempt (§05). Capture is the only path
+     * that moves the order toward Paid.
+     *
+     * @return array{success: bool, error: ?string}
+     */
+    public function capturePayment(PaymentAttempt $attempt, ?User $actor = null): array
+    {
+        if (! in_array($attempt->status, ['pending', 'authorized'], true)) {
+            return ['success' => false, 'error' => 'attempt_not_captureable'];
+        }
+
+        DB::transaction(function () use ($attempt, $actor) {
+            $attempt->update([
+                'status' => 'captured',
+                'captured_at' => now(),
+            ]);
+
+            $this->recordTransaction(
+                $attempt->intent,
+                $attempt,
+                $this->transactionTypeForMethod($attempt->intent->method_code),
+                $attempt->amount_minor,
+                $attempt->provider_ref,
+                $actor
+            );
+
+            $this->settleCapturedAmount($attempt, $actor);
+        });
+
+        return ['success' => true, 'error' => null];
+    }
+
+    /**
+     * Confirm a payment (§05/§08/§09). Confirmation is explicit and authoritative —
+     * never a browser redirect, never a frontend-submitted status. Cash collection
+     * and bank transfer reconciliation both funnel through here.
+     *
+     * @return array{success: bool, error: ?string}
+     */
+    public function confirmPayment(PaymentAttempt $attempt, ?User $actor = null): array
+    {
+        if ($attempt->status === 'captured') {
+            return ['success' => true, 'error' => null];
+        }
+
+        if (! in_array($attempt->status, ['pending', 'authorized'], true)) {
+            return ['success' => false, 'error' => 'attempt_not_captureable'];
+        }
+
+        return $this->capturePayment($attempt, $actor);
+    }
+
+    /**
+     * Mark an attempt failed (§05). Failure never touches fulfillment status.
+     */
+    public function failPayment(PaymentAttempt $attempt, string $reasonCode, ?User $actor = null): void
+    {
+        DB::transaction(function () use ($attempt, $reasonCode) {
+            $attempt->update([
+                'status' => 'failed',
+                'failure_reason_code' => Str::limit($reasonCode, 40, ''),
+                'failed_at' => now(),
+            ]);
+        });
+
+        Log::warning('Payment attempt failed', [
+            'intent_id' => $attempt->intent_id,
+            'attempt_id' => $attempt->id,
+            'reason' => $reasonCode,
+        ]);
+    }
+
+    /**
+     * Cancel a payment intent (§05). Pending/authorized attempts are cancelled
+     * with it; captured money is never silently reversed — refunds handle that (§14).
+     */
+    public function cancelPaymentIntent(PaymentIntent $intent, ?User $actor = null, string $reason = ''): void
+    {
+        $status = PaymentIntentStatus::from($intent->status);
+        if ($status->isTerminal() || $status === PaymentIntentStatus::Captured) {
+            return;
+        }
+
+        DB::transaction(function () use ($intent, $actor) {
+            PaymentAttempt::query()
+                ->where('payment_intent_id', $intent->id)
+                ->whereIn('status', ['pending', 'authorized'])
+                ->update(['status' => 'cancelled']);
+
+            $this->transitionIntentStatus($intent, PaymentIntentStatus::Cancelled, $actor, $reason ?: 'cancelled');
+        });
+
+        Log::info('Payment intent cancelled', ['intent_id' => $intent->id, 'reason' => $reason]);
+    }
+
+    /**
+     * Expire a payment intent (§17). Committed inventory reservations are NOT
+     * touched here — only an authorized order transition releases them (§17).
+     * Late successful payments are handled by reconciliation/refund obligations.
+     */
+    public function expirePaymentIntent(PaymentIntent $intent, ?User $actor = null): void
+    {
+        $status = PaymentIntentStatus::from($intent->status);
+        if ($status->isTerminal() || $status === PaymentIntentStatus::Captured) {
+            return;
+        }
+
+        DB::transaction(function () use ($intent, $actor) {
+            PaymentAttempt::query()
+                ->where('payment_intent_id', $intent->id)
+                ->whereIn('status', ['pending', 'authorized'])
+                ->update(['status' => 'cancelled']);
+
+            $this->transitionIntentStatus($intent, PaymentIntentStatus::Expired, $actor, 'expired');
+
+            // Reflect expiry on the order payment dimension when still unpaid.
+            $order = $intent->order;
+            if ($order->payment_status === OrderPaymentStatus::Unpaid
+                || $order->payment_status === OrderPaymentStatus::Pending) {
+                $order->payment_status = OrderPaymentStatus::Expired;
+                $order->save();
+            }
+        });
+
+        Log::info('Payment intent expired', ['intent_id' => $intent->id]);
+    }
+
+    /**
+     * Append an immutable ledger transaction (§14). Historical transactions are
+     * never modified; mistakes are corrected via compensating transactions (§14).
+     */
+    protected function recordTransaction(
+        PaymentIntent $intent,
+        PaymentAttempt $attempt,
+        PaymentTransactionType $type,
+        int $amountMinor,
+        ?string $providerRef,
+        ?User $actor
+    ): PaymentTransaction {
+        return PaymentTransaction::create([
+            'order_id' => $intent->order_id,
+            'payment_intent_id' => $intent->id,
+            'payment_attempt_id' => $attempt->id,
+            'actor_id' => $actor?->id,
+            'actor_role' => $actor === null ? 'system' : (in_array('admin', $actor->roleNames(), true) ? 'admin' : 'customer'),
+            'type' => $type->value,
+            'amount_minor' => $amountMinor,
+            'currency' => $intent->currency,
+            'status' => 'succeeded',
+            'provider_ref' => $providerRef,
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+    }
+
+    /**
+     * Update collected counters + intent/order payment dimensions after capture.
+     * Fulfillment status is never overwritten (§13); the order is never auto-completed.
+     */
+    protected function settleCapturedAmount(PaymentAttempt $attempt, ?User $actor): void
+    {
+        $intent = $attempt->intent;
+        $intent->refresh();
+        $intent->collected_minor += $attempt->amount_minor;
+        $intent->save();
+
+        $fullyCollected = $intent->collected_minor >= $intent->amount_minor;
+        $this->transitionIntentStatus(
+            $intent,
+            $fullyCollected ? PaymentIntentStatus::Captured : PaymentIntentStatus::Authorized,
+            $actor,
+            $fullyCollected ? 'captured' : 'partially_collected'
+        );
+
+        $order = $intent->order;
+        $order->payment_status = $fullyCollected
+            ? OrderPaymentStatus::Paid
+            : OrderPaymentStatus::PartiallyPaid;
+        $order->save();
+
+        Log::info('Payment captured', [
+            'order_id' => $order->id,
+            'intent_id' => $intent->id,
+            'collected_minor' => $intent->collected_minor,
+            'fully_collected' => $fullyCollected,
+        ]);
+    }
+
+    /**
+     * Explicit lifecycle transition with validation (§13).
+     */
+    public function transitionIntentStatus(
+        PaymentIntent $intent,
+        PaymentIntentStatus $target,
+        ?User $actor,
+        string $reason = ''
+    ): void {
+        $current = PaymentIntentStatus::from($intent->status);
+
+        if ($current === $target) {
+            return;
+        }
+
+        if (! $current->canTransitionTo($target)) {
+            throw new RuntimeException("Invalid payment intent transition: {$current->value} → {$target->value}");
+        }
+
+        $intent->status = $target->value;
+        $intent->save();
+
+        Log::info('Payment intent transitioned', [
+            'intent_id' => $intent->id,
+            'from' => $current->value,
+            'to' => $target->value,
+            'reason' => $reason,
+        ]);
+    }
+
+    /**
+     * Ledger transaction type per method (§14).
+     */
+    protected function transactionTypeForMethod(string $methodCode): PaymentTransactionType
+    {
+        return match ($methodCode) {
+            'cash_on_delivery', 'cash_at_pickup' => PaymentTransactionType::CashCollection,
+            'bank_transfer' => PaymentTransactionType::BankTransferConfirmation,
+            default => PaymentTransactionType::Capture,
+        };
+    }
+
+    /**
+     * Reconciliation check (§16). Discrepancies are never silently resolved;
+     * unresolved mismatches surface to authorized administrators (§16).
+     *
+     * @return array{balanced: bool, outstanding_minor: int, discrepancies: list<string>}
+     */
+    public function reconcilePayment(PaymentIntent $intent, ?User $actor = null): array
+    {
+        $expected = $intent->order->total_minor;
+        $collected = $intent->collected_minor;
+        $refunded = $intent->refunded_minor;
+        $outstanding = $expected - $collected + $refunded;
+
+        $discrepancies = [];
+
+        if ($collected > $expected) {
+            $discrepancies[] = 'overcollection';
+        }
+        if ($refunded > $collected) {
+            $discrepancies[] = 'refund_exceeds_collected';
+        }
+
+        $duplicates = PaymentTransaction::query()
+            ->where('payment_intent_id', $intent->id)
+            ->whereIn('type', [
+                PaymentTransactionType::Capture->value,
+                PaymentTransactionType::CashCollection->value,
+                PaymentTransactionType::BankTransferConfirmation->value,
+            ])
+            ->groupBy('idempotency_key')
+            ->havingRaw('COUNT(*) > 1')
+            ->count();
+
+        if ($duplicates > 0) {
+            $discrepancies[] = 'duplicate_transactions';
+        }
+
+        return [
+            'balanced' => $outstanding === 0 && $discrepancies === [],
+            'outstanding_minor' => $outstanding,
+            'discrepancies' => $discrepancies,
+        ];
+    }
+
+    /**
+     * Intents past their expiry and still open (§17). Scheduler-driven.
+     *
+     * @return Collection<int, PaymentIntent>
+     */
+    public function findExpiredIntents(): Collection
+    {
+        return PaymentIntent::query()
+            ->where('expires_at', '<', now())
+            ->whereIn('status', [
+                PaymentIntentStatus::Created->value,
+                PaymentIntentStatus::Authorized->value,
+            ])
+            ->get();
+    }
+}

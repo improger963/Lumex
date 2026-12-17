@@ -131,6 +131,14 @@ final class CartEngine
         return $item;
     }
 
+    /** Add by catalog SKU (variant SKU wins, then product SKU) — same line identity as addItem(). */
+    public function addItemBySku(Cart $cart, string $sku, string $qty): CartItem
+    {
+        $resolved = $this->sellables->resolveBySku(trim($sku));
+
+        return $this->addItem($cart, $resolved['type'], $resolved['id'], $qty);
+    }
+
     public function updateItem(Cart $cart, int $itemId, string $qty): CartItem
     {
         $item = $this->findItem($cart, $itemId);

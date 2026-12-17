@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Events\CatalogEvent;
+use App\Events\CommerceEvent;
 use App\Events\IdentityEvent;
 use App\Events\OrderEvent;
 use App\Events\PricingEvent;
@@ -10,6 +11,7 @@ use App\Listeners\InvalidateOrderCache;
 use App\Listeners\InvalidatePricingCache;
 use App\Listeners\RecordAuditEvent;
 use App\Listeners\RecordCatalogAudit;
+use App\Listeners\RecordCommerceAudit;
 use App\Listeners\RecordOrderAudit;
 use App\Listeners\RecordPricingAudit;
 use App\Models\AuditLog;
@@ -17,8 +19,8 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\CouponReservation;
-use App\Models\CustomerPricingAssignment;
 use App\Models\CustomerAddress;
+use App\Models\CustomerPricingAssignment;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
@@ -26,6 +28,7 @@ use App\Models\InventoryMovement;
 use App\Models\InventoryReservation;
 use App\Models\InventoryTransfer;
 use App\Models\Order;
+use App\Models\PaymentIntent;
 use App\Models\Permission;
 use App\Models\PriceBulkOperation;
 use App\Models\PriceHistory;
@@ -34,6 +37,8 @@ use App\Models\PriceQuote;
 use App\Models\Product;
 use App\Models\Promotion;
 use App\Models\PurchaseOrder;
+use App\Models\Refund;
+use App\Models\ReturnRequest;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
@@ -45,9 +50,9 @@ use App\Models\Warehouse;
 use App\Policies\AuditLogPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\CategoryPolicy;
-use App\Policies\CustomerAddressPolicy;
 use App\Policies\CouponPolicy;
 use App\Policies\CouponReservationPolicy;
+use App\Policies\CustomerAddressPolicy;
 use App\Policies\CustomerPricingAssignmentPolicy;
 use App\Policies\GoodsReceiptPolicy;
 use App\Policies\InventoryBalancePolicy;
@@ -56,6 +61,7 @@ use App\Policies\InventoryMovementPolicy;
 use App\Policies\InventoryReservationPolicy;
 use App\Policies\InventoryTransferPolicy;
 use App\Policies\OrderPolicy;
+use App\Policies\PaymentIntentPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\PriceBulkOperationPolicy;
 use App\Policies\PriceHistoryPolicy;
@@ -64,6 +70,8 @@ use App\Policies\PriceQuotePolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\PromotionPolicy;
 use App\Policies\PurchaseOrderPolicy;
+use App\Policies\RefundPolicy;
+use App\Policies\ReturnRequestPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\SupplierProductPolicy;
@@ -72,6 +80,13 @@ use App\Policies\TaxConfigurationPolicy;
 use App\Policies\UserPolicy;
 use App\Policies\VolumePriceTierPolicy;
 use App\Policies\WarehousePolicy;
+use App\Services\Delivery\DeliveryEngine;
+use App\Services\Payments\PaymentEngine;
+use App\Services\Payments\Providers\BankTransferProvider;
+use App\Services\Payments\Providers\CashPaymentProvider;
+use App\Services\Payments\Providers\IdramPaymentProvider;
+use App\Services\Returns\RefundEngine;
+use App\Services\Returns\ReturnEngine;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -88,7 +103,33 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // V7 Payment Engine (§05) — centralized payment orchestration.
+        $this->app->singleton(PaymentEngine::class, function ($app) {
+            $engine = new PaymentEngine;
+
+            // Register payment provider adapters (§07).
+            // Keep provider-specific logic outside the core PaymentEngine (§07).
+            $engine->registerProvider(new CashPaymentProvider);
+            $engine->registerProvider(new BankTransferProvider);
+            $engine->registerProvider(new IdramPaymentProvider);
+
+            return $engine;
+        });
+
+        // V7 Delivery Engine (§18) — centralized delivery orchestration.
+        $this->app->singleton(DeliveryEngine::class, function ($app) {
+            return new DeliveryEngine;
+        });
+
+        // V7 Return Engine (§32) — centralized return orchestration.
+        $this->app->singleton(ReturnEngine::class, function ($app) {
+            return new ReturnEngine($app->make(PaymentEngine::class));
+        });
+
+        // V7 Refund Engine (§40) — centralized refund execution.
+        $this->app->singleton(RefundEngine::class, function ($app) {
+            return new RefundEngine($app->make(PaymentEngine::class));
+        });
     }
 
     /**
@@ -230,6 +271,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Order::class, OrderPolicy::class);
         Gate::policy(CustomerAddress::class, CustomerAddressPolicy::class);
 
+        // V7 payments / refunds / customer returns (deny-by-default; §14/§38/§35).
+        Gate::policy(PaymentIntent::class, PaymentIntentPolicy::class);
+        Gate::policy(Refund::class, RefundPolicy::class);
+        Gate::policy(ReturnRequest::class, ReturnRequestPolicy::class);
+
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.
         Gate::before(function () {
@@ -245,5 +291,6 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PricingEvent::class, [InvalidatePricingCache::class, 'handle']);
         Event::listen(OrderEvent::class, [RecordOrderAudit::class, 'handle']);
         Event::listen(OrderEvent::class, [InvalidateOrderCache::class, 'handle']);
+        Event::listen(CommerceEvent::class, [RecordCommerceAudit::class, 'handle']);
     }
 }

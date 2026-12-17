@@ -48,6 +48,7 @@ import {
 import { orderFormSchema, type OrderFormValues } from '../../lib/validation';
 import { formatAmd, getLocalized, cn } from '../../lib/utils';
 import { invalidateDomain } from '../../lib/queryKeys';
+import { confirmationTotal, placeBackendOrder } from '../../lib/backendCheckout';
 import { usePageSeo } from '../../lib/seo';
 import { ApiError, type Locale, type PublicProduct } from '../../services/types';
 import { PromisedDates } from '../../components/delivery/PromisedDates';
@@ -99,6 +100,9 @@ export function CheckoutPage() {
   const orderCompletedRef = useRef(false);
   const submissionRef = useRef(false);
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID());
+  // Backend mode: the server re-quoted to a materially different total; the next
+  // submit acknowledges it under the SAME idempotency key (Backend V6 §15).
+  const priceConfirmedRef = useRef(false);
   const step2HeaderRef = useRef<HTMLButtonElement | null>(null);
   const step3HeaderRef = useRef<HTMLButtonElement | null>(null);
   const reviewSubmitRef = useRef<HTMLButtonElement | null>(null);
@@ -551,6 +555,54 @@ export function CheckoutPage() {
           ? t('checkout.delivery.pickupAddress')
           : structuredParts.join(', ') || values.shipping.address.trim();
 
+      if (api.commerceApi.isBackend()) {
+        if (activeUserId) {
+          // A freshly registered shopper inherits the guest server cart (§07).
+          await api.commerceApi.mergeGuestCart().catch(() => undefined);
+        }
+        const isPickup = values.shipping.method === 'pickup';
+        const placed = await placeBackendOrder({
+          lines: validItems.map((i) => ({ productId: i.productId, variantId: i.variantId, qty: i.qty })),
+          productsById,
+          couponCode: coupon?.code,
+          contact: values.customer,
+          deliveryMethod: values.shipping.method,
+          paymentMethod: values.payment,
+          address: isPickup
+            ? null
+            : {
+                region: values.shipping.region,
+                city: values.shipping.city,
+                street: values.shipping.street?.trim() || composedAddress,
+                building: values.shipping.building?.trim(),
+                apartment: values.shipping.apartment?.trim(),
+                deliveryInstructions: values.shipping.notes?.trim(),
+              },
+          customerNote: values.note,
+          idempotencyKey: idempotencyKeyRef.current,
+          confirmed: priceConfirmedRef.current,
+        });
+        const order = placed.order;
+        const priceChanged = order.subtotal !== subtotal;
+
+        invalidateDomain(queryClient, 'orderChanged', { entityId: order.id });
+        orderCompletedRef.current = true;
+        priceConfirmedRef.current = false;
+        idempotencyKeyRef.current = crypto.randomUUID();
+        clearCart();
+        clearCoupon();
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem(DRAFT_KEY);
+        }
+        toast.success(t('toast.orderPlaced'));
+        // No payment simulator against the real backend: online providers stay
+        // disabled server-side until their contracts and credentials exist.
+        navigate(`/order-confirmation/${order.id}`, {
+          state: { trackingToken: placed.trackingToken, priceChanged },
+        });
+        return;
+      }
+
       const payload = {
         ...(activeUserId ? { userId: activeUserId } : {}),
         items: validItems.map((i) => ({
@@ -617,6 +669,32 @@ export function CheckoutPage() {
           toast.error(t('checkout.errors.outOfStock'));
         } else if (err.code === 'WHOLESALE_MIN_ORDER') {
           const msg = t('checkout.errors.wholesaleMinOrder');
+          setServerError(msg);
+          toast.error(msg);
+        } else if (err.code === 'CONFIRMATION_REQUIRED') {
+          const newTotal = confirmationTotal(err.details);
+          priceConfirmedRef.current = true;
+          const msg = newTotal !== null
+            ? t('checkout.errors.confirmNewTotal', { total: formatAmd(newTotal) })
+            : t('checkout.errors.priceChanged');
+          setServerError(msg);
+          toast.warning(msg);
+        } else if (err.code === 'PAYMENT_METHOD_INVALID') {
+          const msg = t('checkout.errors.paymentUnavailable');
+          setServerError(msg);
+          toast.error(msg);
+          setActiveStep(3);
+        } else if (err.code === 'DELIVERY_ADDRESS_REQUIRED' || err.code === 'DELIVERY_UNAVAILABLE') {
+          const msg = t('checkout.errors.deliveryUnavailable');
+          setServerError(msg);
+          toast.error(msg);
+          setActiveStep(2);
+        } else if (err.code === 'COUPON_AUTH_REQUIRED') {
+          const msg = t('checkout.errors.couponAuthRequired');
+          setServerError(msg);
+          toast.error(msg);
+        } else if (err.code === 'CART_LINE_UNRESOLVED' || err.code === 'NOT_FOUND') {
+          const msg = t('checkout.errors.itemUnavailable');
           setServerError(msg);
           toast.error(msg);
         } else if (err.code === 'EMAIL_EXISTS') {

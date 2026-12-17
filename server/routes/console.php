@@ -33,3 +33,9 @@ Schedule::job(new ExpireCouponReservations)->everyFiveMinutes()->withoutOverlapp
 // §04/§11). Bookkeeping only — the engines already refuse stale rows lazily,
 // and nothing expiring here fences stock, so the sweep is safe to overlap.
 Schedule::job(new ExpireCartsAndCheckouts)->everyFifteenMinutes()->withoutOverlapping();
+
+// Expire lapsed payment intents (V7 §17). Scheduler-driven expiry only —
+// committed inventory reservations are untouched here; late successful
+// payments surface through reconciliation/refund obligations (§17). The
+// engine skips terminal intents, so overlapping runs never double-expire.
+Schedule::command('payments:expire-intents')->everyFiveMinutes()->withoutOverlapping();

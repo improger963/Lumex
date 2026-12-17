@@ -109,13 +109,20 @@ Suppliers, purchases, receipts → stock + cost application, finance ledger and
 reports using exact decimal/`Money` arithmetic (parity with
 `client/src/lib/finance.ts`).
 
-> **Status (2026-12-16):** **procurement shipped in V4** — supplier master data,
+> **Status (2026-12-17):** **procurement shipped in V4** — supplier master data,
 > supplier↔sellable mappings, the purchase-order lifecycle with a frozen
 > commercial snapshot, goods receipts that post stock + moving weighted-average
 > cost, supplier returns and replenishment planning
-> ([PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md)). The finance
-> ledger, payments and reports remain a later phase — V4 posts no accounting
-> entries.
+> ([PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md)). **The finance
+> / accounting core shipped in V8** — one `FinanceEngine` (balanced double-entry,
+> durable idempotency, fail-closed period enforcement, immutable append-only
+> journal with compensating reversal), the chart of accounts, settlement
+> accounts, financial periods and the admin finance API
+> ([FINANCE_ARCHITECTURE.md](./FINANCE_ARCHITECTURE.md)). **Still a later
+> phase:** the domain-originated postings (receivables/payables, COGS and revenue
+> recognition from order/payment/refund/procurement events), BI/report endpoints
+> and the frontend finance integration — V8 ships the ledger core and posts only
+> human-authorised `manual | adjustment | opening` entries today.
 
 ## Phase 7 — CMS, Media, Notifications, Support, Marketing, Analytics
 

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Events\CatalogEvent;
 use App\Events\CommerceEvent;
+use App\Events\FinanceEvent;
 use App\Events\IdentityEvent;
 use App\Events\OrderEvent;
 use App\Events\PricingEvent;
@@ -12,15 +13,20 @@ use App\Listeners\InvalidatePricingCache;
 use App\Listeners\RecordAuditEvent;
 use App\Listeners\RecordCatalogAudit;
 use App\Listeners\RecordCommerceAudit;
+use App\Listeners\RecordFinanceAudit;
 use App\Listeners\RecordOrderAudit;
 use App\Listeners\RecordPricingAudit;
 use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\ChartOfAccount;
 use App\Models\Coupon;
 use App\Models\CouponReservation;
 use App\Models\CustomerAddress;
 use App\Models\CustomerPricingAssignment;
+use App\Models\FinancialAccount;
+use App\Models\FinancialJournalEntry;
+use App\Models\FinancialPeriod;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
@@ -50,10 +56,14 @@ use App\Models\Warehouse;
 use App\Policies\AuditLogPolicy;
 use App\Policies\BrandPolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\ChartOfAccountPolicy;
 use App\Policies\CouponPolicy;
 use App\Policies\CouponReservationPolicy;
 use App\Policies\CustomerAddressPolicy;
 use App\Policies\CustomerPricingAssignmentPolicy;
+use App\Policies\FinancialAccountPolicy;
+use App\Policies\FinancialJournalEntryPolicy;
+use App\Policies\FinancialPeriodPolicy;
 use App\Policies\GoodsReceiptPolicy;
 use App\Policies\InventoryBalancePolicy;
 use App\Policies\InventoryCountPolicy;
@@ -81,6 +91,7 @@ use App\Policies\UserPolicy;
 use App\Policies\VolumePriceTierPolicy;
 use App\Policies\WarehousePolicy;
 use App\Services\Delivery\DeliveryEngine;
+use App\Services\Finance\FinanceEngine;
 use App\Services\Payments\PaymentEngine;
 use App\Services\Payments\Providers\BankTransferProvider;
 use App\Services\Payments\Providers\CashPaymentProvider;
@@ -129,6 +140,13 @@ class AppServiceProvider extends ServiceProvider
         // V7 Refund Engine (§40) — centralized refund execution.
         $this->app->singleton(RefundEngine::class, function ($app) {
             return new RefundEngine($app->make(PaymentEngine::class));
+        });
+
+        // V8 Finance Engine (§06) — THE authoritative double-entry posting core.
+        // Records the financial consequences of domain operations; it never
+        // duplicates Payment/Inventory/Pricing/Refund engines.
+        $this->app->singleton(FinanceEngine::class, function ($app) {
+            return new FinanceEngine;
         });
     }
 
@@ -276,6 +294,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Refund::class, RefundPolicy::class);
         Gate::policy(ReturnRequest::class, ReturnRequestPolicy::class);
 
+        // V8 finance / accounting (deny-by-default; admin-only `finance`; §61/§65).
+        Gate::policy(ChartOfAccount::class, ChartOfAccountPolicy::class);
+        Gate::policy(FinancialAccount::class, FinancialAccountPolicy::class);
+        Gate::policy(FinancialPeriod::class, FinancialPeriodPolicy::class);
+        Gate::policy(FinancialJournalEntry::class, FinancialJournalEntryPolicy::class);
+
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.
         Gate::before(function () {
@@ -292,5 +316,6 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(OrderEvent::class, [RecordOrderAudit::class, 'handle']);
         Event::listen(OrderEvent::class, [InvalidateOrderCache::class, 'handle']);
         Event::listen(CommerceEvent::class, [RecordCommerceAudit::class, 'handle']);
+        Event::listen(FinanceEvent::class, [RecordFinanceAudit::class, 'handle']);
     }
 }

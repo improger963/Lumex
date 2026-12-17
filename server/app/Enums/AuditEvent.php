@@ -166,4 +166,21 @@ enum AuditEvent: string
 
     // Delivery (Backend V7 §23)
     case DeliveryQuoteCreated = 'delivery.quote.created';
+
+    // Finance / accounting (Backend V8 §66) — sensitive financial operations.
+    case FinanceAccountCreated = 'finance.account.created';
+    case FinanceAccountUpdated = 'finance.account.updated';
+    case FinancialAccountCreated = 'finance.financial_account.created';
+    case FinancialAccountUpdated = 'finance.financial_account.updated';
+    case FinancialAccountDeactivated = 'finance.financial_account.deactivated';
+    case JournalEntryPosted = 'finance.journal.posted';
+    case JournalEntryReversed = 'finance.journal.reversed';
+    case FinancialAdjustmentPosted = 'finance.adjustment.posted';
+    case FinancialPeriodCreated = 'finance.period.created';
+    case FinancialPeriodClosed = 'finance.period.closed';
+    case FinancialPeriodReopened = 'finance.period.reopened';
+    case ChartOfAccountCreated = 'finance.chart_of_account.created';
+    case ChartOfAccountUpdated = 'finance.chart_of_account.updated';
+    case ChartOfAccountDeleted = 'finance.chart_of_account.deleted';
+    case FinancialReportExported = 'finance.report.exported';
 }

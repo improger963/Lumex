@@ -521,3 +521,61 @@ final repository cleanup on 2026-12-06.
   lifecycle through the real HTTP stack) — server suite **81 passed / 532
   assertions**, `pint` clean. en/hy/ru parity for `payments`, `delivery` and
   `returns` lang files.
+
+## 2026-12-17 — Backend V8: finance & accounting core
+
+- **One `FinanceEngine` (§06 / §09 / §10 / §32 / §34)**: the single choke point
+  for every posting — it records the financial *consequences* of domain
+  operations and never re-implements the payment/refund/inventory/pricing
+  engines. Absolute invariants: **balanced double-entry** (Σ debit == Σ credit,
+  both > 0, exact integer minor units — no float), **durable idempotency** on
+  `(source_domain, source_event_id)` via a DB-backed `financial_posting_references`
+  receipt (a replay returns the original entry, writes nothing), **fail-closed
+  period enforcement** (a posting with no covering period or a closed period is
+  refused, never silently bucketed), **posting eligibility** (only active,
+  postable leaf accounts), and **immutability** enforced at the ORM layer —
+  posted entries/lines can never be rewritten or deleted; corrections go through
+  a compensating **reversal** (a NEW mirrored-direction entry; the original is
+  only flagged `reversed`). Dry-run `preview()` runs the same validators without
+  writing.
+- **Schema (§08 / §22 / §34)**: `chart_of_accounts` (hierarchical, localized JSON
+  names, `is_system`/`is_postable`, balances **derived** never stored),
+  `financial_accounts` (cash/bank/provider-clearing settlement accounts;
+  confidential `bank_reference`/`account_holder` stay off public projections),
+  `financial_periods` (open/closing/closed, business-DATE boundaries in
+  Asia/Yerevan semantics), `financial_journals`, `financial_journal_entries` +
+  append-only `financial_journal_lines` + `financial_posting_references`.
+- **Chart-of-accounts seeder (§08 / §34)**: seeds the default General Journal, a
+  24-node operational chart (roll-ups non-postable, leaves postable) and an OPEN
+  current-month period. Localized Armenian/Russian labels resolve from the
+  verified `finance.php` dictionaries at runtime (never re-invented inline);
+  idempotent on stable machine codes; sets `uuid`/`normal_balance` explicitly
+  because the parent seeder mutes model events.
+- **Admin finance API (§61)** — 20 endpoints under `/admin/finance/*`, every verb
+  admin-only behind the dedicated `finance` capability (deny-by-default): chart of
+  accounts CRUD (system accounts undeletable, `version` optimistic locking,
+  in-use/has-children guards), settlement-account CRUD (delete deactivates when
+  there is posted history), periods (create with overlap rejection, close,
+  authorised reopen), and the journal (list / manual post returning a `replayed`
+  flag / preview / show / reverse). Manual posts are restricted to
+  `manual | adjustment | opening` source domains. Form Requests → engine →
+  Resources; controllers stay thin.
+- **Audit & realtime (§66 / §68)**: one `FinanceEvent` per mutation →
+  append-only `AuditEvent` row + a **private `admin`-channel-only** Reverb
+  envelope carrying ids/status tokens, never balances or PII.
+- **Fixes found by tests**: a dead immutability guard (`getOriginal('status')`
+  returns the cast enum under Laravel's enum casts and never `===` a string →
+  switched to `getRawOriginal`), and an un-captured `$reason` in the reversal
+  transaction closure.
+- **Explicitly not shipped** (deferred, reported honestly): the
+  domain-originated postings (receivables/payables, COGS and revenue recognition
+  from order/payment/refund/procurement events), BI/report endpoints, foreign-
+  currency revaluation, and the frontend finance transport selector — `client/`
+  is untouched and its demo-mode management-estimate Finance page is unchanged.
+- Verified: `FinanceContractTest` (11 tests through the real HTTP stack — balance
+  enforcement, non-postable refusal, replay never double-posts, closed/missing
+  period rejection, overlap rejection, posted-entry immutability + reversal
+  mirroring, RBAC 403 for manager/customer, undeletable system account, operator
+  create + relabel) — server suite **92 passed / 582 assertions**, `pint` clean,
+  en/hy/ru parity for `finance.php`. Architecture documented in
+  `docs/backend/FINANCE_ARCHITECTURE.md`.

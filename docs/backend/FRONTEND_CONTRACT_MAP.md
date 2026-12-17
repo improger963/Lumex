@@ -59,7 +59,7 @@ BroadcastChannel/socket transports.
 | `lib/delivery.ts` | Delivery | Delivery settings flow through `settings.changed` |
 | `returns`, `mockApiReturns` | Returns | Eligibility, approve/reject/receive/refund |
 | `suppliers`, `purchases`, `purchaseReceipts` | Suppliers / Purchases | Receive → stock; cost application (`product.changed` cost hint, admin only) |
-| `financialAdjustments`, `lib/finance.ts`, `mockApiFinance` | Finance | Exact decimal math; VAT; never float |
+| `financialAdjustments`, `lib/finance.ts`, `mockApiFinance` | Finance | Frontend today: client-side management **estimates** (period P&L from frozen order cost snapshots). Backend V8 shipped the accounting **core** — `FinanceEngine` double-entry journal, chart of accounts, settlement accounts, periods, admin API ([FINANCE_ARCHITECTURE.md](./FINANCE_ARCHITECTURE.md)); not yet wired behind a transport selector |
 | `content`, `mockApiContent` | Content & Media | Draft/publish/schedule/revert versions; `content.changed` |
 | `media` | Content & Media | Public disk; alt text; `content.changed` kind=media |
 | `reviews`, `callbacks`, `newsletter`, `backInStock` | Communication / Merchandising | Moderation queue events |
@@ -122,6 +122,15 @@ BroadcastChannel/socket transports.
    (stock + moving cost) and replenishment. Finance ledger/reporting remain a
    later phase; V4 stores a frozen PO snapshot and per-movement cost but posts no
    payments or accounting entries.**
+6b. **Finance / accounting core is Done (V8 — see
+   [FINANCE_ARCHITECTURE.md](./FINANCE_ARCHITECTURE.md)): one `FinanceEngine`
+   (balanced double-entry, durable idempotency, fail-closed period enforcement,
+   immutable append-only journal + compensating reversal), the chart of accounts,
+   settlement accounts, financial periods and the admin finance API. The
+   domain-originated postings (receivables/payables, COGS, revenue recognition),
+   BI/report endpoints and the frontend finance transport selector are **not** yet
+   shipped — V8 posts only human-authorised `manual | adjustment | opening`
+   entries.**
 7. CMS / media / notifications / support / marketing / analytics.
 
 Each slice: Form Requests → Actions/Domain services → Resources → policies →

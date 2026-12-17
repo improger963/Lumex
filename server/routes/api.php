@@ -11,15 +11,19 @@ use App\Http\Controllers\Api\V1\Admin\AdminBulkPriceController;
 use App\Http\Controllers\Api\V1\Admin\AdminCatalogExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminCatalogImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminCategoryController;
+use App\Http\Controllers\Api\V1\Admin\AdminChartOfAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerPricingController;
 use App\Http\Controllers\Api\V1\Admin\AdminDailyOfferController;
 use App\Http\Controllers\Api\V1\Admin\AdminDeliveryController;
+use App\Http\Controllers\Api\V1\Admin\AdminFinancialAccountController;
+use App\Http\Controllers\Api\V1\Admin\AdminFinancialPeriodController;
 use App\Http\Controllers\Api\V1\Admin\AdminGoodsReceiptController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryMovementController;
+use App\Http\Controllers\Api\V1\Admin\AdminJournalController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminPaymentController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceExportController;
@@ -336,6 +340,43 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::post('{order}/cancel', [AdminOrderController::class, 'cancel'])->where('order', '[A-Za-z0-9_-]+');
         Route::post('{order}/fulfill', [AdminOrderController::class, 'fulfill'])
             ->where('order', '[A-Za-z0-9_-]+')->middleware('can.permission:orders.fulfill');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Finance / accounting (V8 §08 / §22 / §34 / §61) — the internal
+     |  operational ledger. Every verb is admin-only behind the dedicated
+     |  `finance` capability (deny-by-default). Chart + settlement accounts
+     |  are configuration; the journal is append-only (post / preview /
+     |  reverse — never edit/delete). Periods gate postings (§34).
+     | -------------------------------------------------------------- */
+    Route::prefix('finance')->middleware('can.permission:finance')->group(function (): void {
+        // Chart of accounts (§08)
+        Route::get('accounts', [AdminChartOfAccountController::class, 'index']);
+        Route::post('accounts', [AdminChartOfAccountController::class, 'store']);
+        Route::get('accounts/{account}', [AdminChartOfAccountController::class, 'show'])->whereNumber('account');
+        Route::patch('accounts/{account}', [AdminChartOfAccountController::class, 'update'])->whereNumber('account');
+        Route::delete('accounts/{account}', [AdminChartOfAccountController::class, 'destroy'])->whereNumber('account');
+
+        // Settlement accounts (§22)
+        Route::get('financial-accounts', [AdminFinancialAccountController::class, 'index']);
+        Route::post('financial-accounts', [AdminFinancialAccountController::class, 'store']);
+        Route::get('financial-accounts/{financialAccount}', [AdminFinancialAccountController::class, 'show'])->whereNumber('financialAccount');
+        Route::patch('financial-accounts/{financialAccount}', [AdminFinancialAccountController::class, 'update'])->whereNumber('financialAccount');
+        Route::delete('financial-accounts/{financialAccount}', [AdminFinancialAccountController::class, 'destroy'])->whereNumber('financialAccount');
+
+        // Financial periods (§34)
+        Route::get('periods', [AdminFinancialPeriodController::class, 'index']);
+        Route::post('periods', [AdminFinancialPeriodController::class, 'store']);
+        Route::get('periods/{period}', [AdminFinancialPeriodController::class, 'show'])->whereNumber('period');
+        Route::post('periods/{period}/close', [AdminFinancialPeriodController::class, 'close'])->whereNumber('period');
+        Route::post('periods/{period}/reopen', [AdminFinancialPeriodController::class, 'reopen'])->whereNumber('period');
+
+        // Journal (§09 / §10 / §32)
+        Route::get('journal', [AdminJournalController::class, 'index']);
+        Route::post('journal', [AdminJournalController::class, 'store']);
+        Route::post('journal/preview', [AdminJournalController::class, 'preview']);
+        Route::get('journal/{entry}', [AdminJournalController::class, 'show'])->whereNumber('entry');
+        Route::post('journal/{entry}/reverse', [AdminJournalController::class, 'reverse'])->whereNumber('entry');
     });
 
     /* -----------------------------------------------------------------

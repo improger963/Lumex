@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminInventoryMovementController;
 use App\Http\Controllers\Api\V1\Admin\AdminJournalController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminPaymentController;
+use App\Http\Controllers\Api\V1\Admin\AdminPostingJobController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceExportController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceHistoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceImportController;
@@ -377,6 +378,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::post('journal/preview', [AdminJournalController::class, 'preview']);
         Route::get('journal/{entry}', [AdminJournalController::class, 'show'])->whereNumber('entry');
         Route::post('journal/{entry}/reverse', [AdminJournalController::class, 'reverse'])->whereNumber('entry');
+
+        // Posting outbox visibility (V8.2 §42) — read-only pending/reconcilable intents.
+        Route::get('posting-jobs', [AdminPostingJobController::class, 'index']);
+        Route::get('posting-jobs/{job}', [AdminPostingJobController::class, 'show'])->whereNumber('job');
     });
 
     /* -----------------------------------------------------------------

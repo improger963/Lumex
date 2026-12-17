@@ -2,6 +2,8 @@
 
 namespace App\Services\Payments;
 
+use App\Enums\FinancialPostingType;
+use App\Enums\JournalSourceDomain;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\PaymentIntentStatus;
 use App\Enums\PaymentTransactionType;
@@ -11,6 +13,7 @@ use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use App\Services\Finance\Integration\FinancialPostingCoordinator;
 use App\Services\Payments\Providers\PaymentProviderAdapter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +36,26 @@ class PaymentEngine
 {
     /** @var array<string, PaymentProviderAdapter> */
     protected array $providers = [];
+
+    /**
+     * V8.2 §04 — the durable financial posting coordinator. Optional and lazily
+     * resolved so the existing `new PaymentEngine` binding is undisturbed; a
+     * captured payment records a posting intent inside its own transaction. When the
+     * container is unavailable (or finance is not wired) it degrades to no-op so a
+     * payment is never failed by a posting concern (§04: domain commits stand alone).
+     */
+    public function __construct(
+        protected ?FinancialPostingCoordinator $postings = null,
+    ) {}
+
+    protected function postings(): ?FinancialPostingCoordinator
+    {
+        if ($this->postings === null && function_exists('app')) {
+            $this->postings = app(FinancialPostingCoordinator::class);
+        }
+
+        return $this->postings;
+    }
 
     public function registerProvider(PaymentProviderAdapter $provider): void
     {
@@ -251,7 +274,7 @@ class PaymentEngine
                 'captured_at' => now(),
             ]);
 
-            $this->recordTransaction(
+            $txn = $this->recordTransaction(
                 $attempt->intent,
                 $attempt,
                 $this->transactionTypeForMethod($attempt->intent->method_code),
@@ -261,9 +284,45 @@ class PaymentEngine
             );
 
             $this->settleCapturedAmount($attempt, $actor);
+
+            // V8.2 §07 — record the durable posting intent inside THIS transaction,
+            // keyed on the immutable payment transaction id. The commit guarantees the
+            // intent survives; resolution happens after commit and never affects the
+            // payment itself. Receipt is posted to the customer advance — confirming a
+            // payment is NOT revenue recognition (§05 / §07).
+            $this->recordPaymentPosting($attempt->intent, $txn, $actor);
         });
 
         return ['success' => true, 'error' => null];
+    }
+
+    /**
+     * Enqueue the payment-received posting intent (V8.2 §07) if the finance
+     * integration is wired. Never throws into the payment path (§04).
+     */
+    protected function recordPaymentPosting(PaymentIntent $intent, PaymentTransaction $txn, ?User $actor): void
+    {
+        $coordinator = $this->postings();
+
+        if ($coordinator === null || (int) $txn->amount_minor <= 0) {
+            return;
+        }
+
+        $coordinator->enqueue(
+            sourceDomain: JournalSourceDomain::Payment,
+            postingType: FinancialPostingType::PaymentReceived,
+            sourceEventId: 'payment_transaction:'.$txn->id,
+            payload: [
+                'amount_minor' => (int) $txn->amount_minor,
+                'currency' => (string) $txn->currency,
+                'payment_method' => (string) $intent->method_code,
+                'order_id' => (int) $intent->order_id,
+                'posted_at' => now()->toIso8601String(),
+            ],
+            sourceRecordType: 'payment_transaction',
+            sourceRecordId: (string) $txn->id,
+            actor: $actor,
+        );
     }
 
     /**

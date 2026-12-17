@@ -47,4 +47,16 @@ return [
         'opening' => 'Opening balance',
         'manual' => 'Manual',
     ],
+
+    'posting_job_statuses' => [
+        'pending' => 'Pending',
+        'processing' => 'Processing',
+        'posted' => 'Posted',
+        'failed' => 'Failed',
+        'ignored' => 'Ignored',
+    ],
+
+    'posting_types' => [
+        'payment_received' => 'Payment received',
+    ],
 ];

@@ -579,3 +579,50 @@ final repository cleanup on 2026-12-06.
   create + relabel) — server suite **92 passed / 582 assertions**, `pint` clean,
   en/hy/ru parity for `finance.php`. Architecture documented in
   `docs/backend/FINANCE_ARCHITECTURE.md`.
+
+## 2026-12-17 — Backend V8.2: financial domain integration (foundation slice)
+
+Connects the V8.1 accounting core to the operational commerce domains through one
+centralized, durable integration layer — it does **not** rebuild the engine.
+V8.1 and V8.2 are marked separately; V8.2 is a **partial, in-progress** phase.
+
+- **Durable posting outbox (§04)**: `financial_posting_jobs` (transactional outbox,
+  unique on `(source_domain, source_event_id)`) records a posting intent **inside**
+  the caller's domain transaction. `FinancialPostingCoordinator::enqueue()` is
+  idempotent; `ProcessFinancialPostingJob` (queue `finance`, after-commit) resolves
+  it; the scheduled `finance:process-postings` sweep (every 5 min, non-overlapping)
+  re-claims pending and lease-expired rows so a committed intent is never lost.
+  `available_at` doubles as the retry backoff gate and the crash lease. **A posting
+  failure never propagates back into the committed domain operation** — it parks
+  with exponential backoff and finally marks `failed` for reconciliation.
+  `PostingJobStatus`: `pending → processing → posted | failed | ignored`.
+- **Fail-closed system→account map (§03)**: `config('lumex.finance.account_map')`
+  maps logical keys (cash, bank, customer_advance, receivable, inventory, payable,
+  sales_revenue, cogs, …) to chart codes; `AccountResolver` raises `503`
+  (`FINANCE_MAPPING_MISSING` / `FINANCE_ACCOUNT_UNPOSTABLE`) instead of guessing when
+  a required account is unmapped, missing, inactive or non-postable.
+- **One translation layer, not another engine (§02)**: `PostingRules::build()` turns
+  an intent payload into a `JournalPosting` for the `FinanceEngine` to validate and
+  record. `FinancialPostingType` has a case ONLY once its rule genuinely exists (the
+  `match` has no default — an untaught flow fails loudly).
+- **Payment receipt is a liability, not revenue (§05 / §07)**: `PaymentEngine::capturePayment`
+  now enqueues a `payment_received` intent → `Dr cash | bank / Cr customer advance
+  (2120)`. Confirming a payment never recognises revenue; that boundary is later
+  V8.2 work. Exact integer minor units throughout.
+- **Pending-posting visibility (§42)**: read-only `GET /admin/finance/posting-jobs`
+  (+ `/{job}`) under the `finance` capability, with `FinancialPostingJobPolicy`
+  (view/viewAny only) and `FinancialPostingJobResource`. No create/update/delete verb.
+- **Additive only**: one new migration; no V8.1 schema or behaviour changed.
+- **Explicitly NOT shipped (deferred, honest)**: revenue recognition at the
+  transfer-of-control boundary, receivables/payables, COGS & inventory valuation,
+  supplier/goods-receipt postings, refund/return accounting, cash/bank/transfer
+  registers, tax/FX, opening balances, backfill and reconciliation, BI/report
+  endpoints and the frontend finance integration. Backend V8 as a whole is **not**
+  complete.
+- Verified: `FinanceIntegrationContractTest` (11 tests — payment→Dr bank/Cr advance
+  with no revenue line, cash lands in the till, enqueue idempotency, replay never
+  double-posts, unmapped/unpostable accounts fail closed & park, uncovered period
+  backs off then fails, the sweep resolves a due intent, a **real HTTP cash capture
+  flows domain → outbox → balanced entry end to end**, RBAC 403 for
+  manager/customer) — server suite **103 passed / 645 assertions**, `pint` clean.
+  Documented in `docs/backend/FINANCE_ARCHITECTURE.md` §13.

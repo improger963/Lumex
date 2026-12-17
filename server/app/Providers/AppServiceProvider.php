@@ -27,6 +27,7 @@ use App\Models\CustomerPricingAssignment;
 use App\Models\FinancialAccount;
 use App\Models\FinancialJournalEntry;
 use App\Models\FinancialPeriod;
+use App\Models\FinancialPostingJob;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
@@ -64,6 +65,7 @@ use App\Policies\CustomerPricingAssignmentPolicy;
 use App\Policies\FinancialAccountPolicy;
 use App\Policies\FinancialJournalEntryPolicy;
 use App\Policies\FinancialPeriodPolicy;
+use App\Policies\FinancialPostingJobPolicy;
 use App\Policies\GoodsReceiptPolicy;
 use App\Policies\InventoryBalancePolicy;
 use App\Policies\InventoryCountPolicy;
@@ -92,6 +94,7 @@ use App\Policies\VolumePriceTierPolicy;
 use App\Policies\WarehousePolicy;
 use App\Services\Delivery\DeliveryEngine;
 use App\Services\Finance\FinanceEngine;
+use App\Services\Finance\Integration\FinancialPostingCoordinator;
 use App\Services\Payments\PaymentEngine;
 use App\Services\Payments\Providers\BankTransferProvider;
 use App\Services\Payments\Providers\CashPaymentProvider;
@@ -116,7 +119,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // V7 Payment Engine (§05) — centralized payment orchestration.
         $this->app->singleton(PaymentEngine::class, function ($app) {
-            $engine = new PaymentEngine;
+            // V8.2 §04 — the engine records a durable posting intent inside the
+            // capture transaction; the coordinator owns no payment logic and never
+            // depends back on the PaymentEngine.
+            $engine = new PaymentEngine($app->make(FinancialPostingCoordinator::class));
 
             // Register payment provider adapters (§07).
             // Keep provider-specific logic outside the core PaymentEngine (§07).
@@ -299,6 +305,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(FinancialAccount::class, FinancialAccountPolicy::class);
         Gate::policy(FinancialPeriod::class, FinancialPeriodPolicy::class);
         Gate::policy(FinancialJournalEntry::class, FinancialJournalEntryPolicy::class);
+        Gate::policy(FinancialPostingJob::class, FinancialPostingJobPolicy::class);
 
         // Belt-and-braces: never grant a global bypass to any ability.
         // Identity §07 explicitly forbids an implicit super-admin.

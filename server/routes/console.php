@@ -39,3 +39,9 @@ Schedule::job(new ExpireCartsAndCheckouts)->everyFifteenMinutes()->withoutOverla
 // payments surface through reconciliation/refund obligations (§17). The
 // engine skips terminal intents, so overlapping runs never double-expire.
 Schedule::command('payments:expire-intents')->everyFiveMinutes()->withoutOverlapping();
+
+// Resolve durable financial posting intents (V8.2 §04). Resilience net for the
+// after-commit posting job: re-claims due pending intents and lease-expired
+// in-flight ones so a committed domain event is never left unposted. Idempotent
+// per source event (the FinanceEngine receipt), so overlapping runs are safe.
+Schedule::command('finance:process-postings')->everyFiveMinutes()->withoutOverlapping();

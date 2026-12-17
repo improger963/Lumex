@@ -113,16 +113,27 @@ reports using exact decimal/`Money` arithmetic (parity with
 > supplier↔sellable mappings, the purchase-order lifecycle with a frozen
 > commercial snapshot, goods receipts that post stock + moving weighted-average
 > cost, supplier returns and replenishment planning
-> ([PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md)). **The finance
-> / accounting core shipped in V8** — one `FinanceEngine` (balanced double-entry,
-> durable idempotency, fail-closed period enforcement, immutable append-only
-> journal with compensating reversal), the chart of accounts, settlement
-> accounts, financial periods and the admin finance API
-> ([FINANCE_ARCHITECTURE.md](./FINANCE_ARCHITECTURE.md)). **Still a later
-> phase:** the domain-originated postings (receivables/payables, COGS and revenue
-> recognition from order/payment/refund/procurement events), BI/report endpoints
-> and the frontend finance integration — V8 ships the ledger core and posts only
-> human-authorised `manual | adjustment | opening` entries today.
+> ([PROCUREMENT_ARCHITECTURE.md](./PROCUREMENT_ARCHITECTURE.md)).
+>
+> **V8.1 — finance / accounting core shipped.** One `FinanceEngine` (balanced
+> double-entry, durable idempotency, fail-closed period enforcement, immutable
+> append-only journal with compensating reversal), the chart of accounts,
+> settlement accounts, financial periods and the admin finance API
+> ([FINANCE_ARCHITECTURE.md](./FINANCE_ARCHITECTURE.md)). V8.1 posts only
+> human-authorised `manual | adjustment | opening` entries.
+>
+> **V8.2 — domain integration (in progress).** The first slice landed a durable
+> transactional-outbox posting spine (`financial_posting_jobs` +
+> `FinancialPostingCoordinator`), the fail-closed configurable system→account map
+> (§03) and the first genuine domain flow — a confirmed customer payment posting
+> Dr cash|bank / Cr customer advance through the outbox, with read-only admin
+> visibility of pending intents. **Still a later phase (NOT shipped):** revenue
+> recognition at the transfer-of-control boundary, receivables/payables, COGS,
+> refunds/returns accounting, procurement & supplier postings, cash/bank/transfer
+> registers, tax/FX, opening balances, backfill and reconciliation flows, BI/report
+> endpoints and the frontend finance integration. Backend V8 as a whole is **not**
+> complete — V8.1 core and the V8.2 foundation are done; the remaining V8.2 domain
+> postings are open work.
 
 ## Phase 7 — CMS, Media, Notifications, Support, Marketing, Analytics
 

@@ -39,6 +39,11 @@ return [
     // Maximum accepted JSON request body size in bytes (413 beyond this).
     'max_request_bytes' => (int) env('LUMEX_MAX_REQUEST_BYTES', 1_048_576),
 
+    // Separate ceiling for multipart uploads, which the 1 MiB JSON gate would
+    // otherwise reject before the upload endpoint ever ran. Each upload endpoint
+    // additionally declares its own `max:` KB rule; this is the outer bound.
+    'max_upload_bytes' => (int) env('LUMEX_MAX_UPLOAD_BYTES', 16_777_216),
+
     // CSRF double-submit contract expected by client/src/services/http/client.ts.
     'csrf' => [
         'cookie' => env('LUMEX_CSRF_COOKIE', 'lumex_csrf'),
@@ -394,6 +399,114 @@ return [
         // Commercial return window in days after completion (§33).
         // 0 disables returns. Env-overridable merchant policy.
         'return_window_days' => (int) env('LUMEX_RETURN_WINDOW_DAYS', 14),
+    ],
+
+    /*
+    |----------------------------------------------------------------------
+    | CMS & media library (Backend V9)
+    |----------------------------------------------------------------------
+    |
+    | The public site aggregate (SiteContentAssembler) is one cached document:
+    | editors write through ContentEngine, which bumps a version counter so the
+    | whole family misses in O(1) (§25). The TTL below only bounds staleness
+    | between invalidations — a publish never waits for it.
+    |
+    */
+    'content' => [
+        'cache_ttl' => (int) env('LUMEX_CONTENT_TTL', 300),
+
+        // How many prior revisions a content record keeps in its own history
+        // (ContentRecord::MAX_VERSIONS is the hard ceiling; this is the knob).
+        'history_depth' => (int) env('LUMEX_CONTENT_HISTORY', 20),
+
+        // Media library (§02). Previews are generated non-destructively with GD;
+        // a private asset never gets one, because a preview URL would be a leak.
+        'media' => [
+            'preview_width' => (int) env('LUMEX_MEDIA_PREVIEW_WIDTH', 1600),
+            'preview_quality' => (int) env('LUMEX_MEDIA_PREVIEW_QUALITY', 82),
+            'public_disk' => env('LUMEX_MEDIA_PUBLIC_DISK', 'public'),
+            'private_disk' => env('LUMEX_MEDIA_PRIVATE_DISK', 'private'),
+        ],
+    ],
+
+    /*
+    |----------------------------------------------------------------------
+    | Communication: live chat, notifications, outbox (Backend V9 §3)
+    |----------------------------------------------------------------------
+    |
+    | Mirrors the rules the frontend already enforces in
+    | client/src/lib/notifications.ts, so a direct API call cannot be laxer than
+    | the UI. The server is authoritative: the client-side copies are UX
+    | pre-filters, never the gate.
+    |
+    | `sms_enabled` defaults to false because this deployment has NO SMS gateway
+    | provisioned. Outbound SMS is therefore recorded as `failed` with a reason
+    | (§3: "do not simulate successful external delivery") — flipping the flag
+    | without also configuring a transporter would produce exactly that lie.
+    |
+    */
+    'communication' => [
+        'chat' => [
+            // sanitizePlainText / MESSAGE_TOO_LONG ceiling.
+            'max_message_length' => (int) env('LUMEX_CHAT_MAX_LENGTH', 2000),
+            'max_profile_name' => 80,
+            'max_profile_contact' => 120,
+            // checkChatRateLimit(prev, now, 10, 60_000) in the client contract.
+            'rate_limit' => [
+                'max' => (int) env('LUMEX_CHAT_RATE_MAX', 10),
+                'window_seconds' => (int) env('LUMEX_CHAT_RATE_WINDOW', 60),
+            ],
+            // A second, coarser gate keyed by origin (throttle:chat). The budget
+            // above is keyed by a client-generated visitorId, so one script could
+            // spread it across as many ids as it likes; this one cannot be dodged.
+            // Loose on purpose — a family behind one NAT is not one abuser.
+            'ip_rate_limit' => [
+                'max' => (int) env('LUMEX_CHAT_IP_RATE_MAX', 60),
+                'decay' => (int) env('LUMEX_CHAT_IP_RATE_DECAY', 60),
+            ],
+            // An out-of-hours / first-contact system reply is not repeated inside
+            // this cooldown, however many messages the visitor sends.
+            'auto_reply_cooldown_minutes' => (int) env('LUMEX_CHAT_AUTOREPLY_COOLDOWN', 30),
+            'preview_length' => (int) env('LUMEX_CHAT_PREVIEW', 120),
+
+            /*
+             * Visitor binding for a guest thread. `visitorId` is generated with
+             * Math.random() in client/src/lib/notifications.ts, so it is an
+             * identifier, not a secret — treating it as authorization would let
+             * anyone who guesses one read another customer's support transcript.
+             * A thread is therefore only readable with this HttpOnly cookie, which
+             * the server issues and encrypts; SameSite=Lax also means a cross-site
+             * POST cannot ride it, so the binding doubles as the CSRF defense.
+             */
+            'access_cookie' => env('LUMEX_CHAT_COOKIE', 'lumex_chat_access'),
+            'access_ttl_days' => (int) env('LUMEX_CHAT_TTL_DAYS', 30),
+        ],
+
+        // DEFAULT_BUSINESS_HOURS: 09:00–19:00, Mon–Sat, Asia/Yerevan. Day numbers
+        // follow JS getDay() (Sun = 0) so the admin editor and this check agree.
+        'business_hours' => [
+            'start' => (string) env('LUMEX_BUSINESS_HOURS_START', '09:00'),
+            'end' => (string) env('LUMEX_BUSINESS_HOURS_END', '19:00'),
+            'work_days' => array_values(array_filter(
+                array_map(intval(...), explode(',', (string) env('LUMEX_BUSINESS_WORK_DAYS', '1,2,3,4,5,6'))),
+                static fn (int $d): bool => $d >= 0 && $d <= 6,
+            )),
+            'timezone' => (string) env('LUMEX_BUSINESS_TIMEZONE', 'Asia/Yerevan'),
+        ],
+
+        // The durable delivery log. A message is only `sent` when a real
+        // transport accepted it; failures are retried then parked with the
+        // transport's own error text so the admin outbox is truthful.
+        'outbox' => [
+            'max_attempts' => (int) env('LUMEX_OUTBOX_MAX_ATTEMPTS', 4),
+            'backoff_base_seconds' => (int) env('LUMEX_OUTBOX_BACKOFF_SECONDS', 30),
+            'email_enabled' => filter_var(env('LUMEX_EMAIL_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            'sms_enabled' => filter_var(env('LUMEX_SMS_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            // Read from env, not config('mail.*'): config files load in an
+            // undefined order, so a cross-config lookup here can be null.
+            'mail_from' => env('LUMEX_MAIL_FROM', env('MAIL_FROM_ADDRESS')),
+            'mail_from_name' => env('LUMEX_MAIL_FROM_NAME', env('MAIL_FROM_NAME', 'Lumex')),
+        ],
     ],
 
     /*

@@ -10,10 +10,15 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * CSRF double-submit verification for cookie-authenticated SPA mutations.
  *
- * The readable `lumex_csrf` cookie must be echoed through `x-csrf-token`
- * and match the token stored in the session. Registered as the
- * `csrf.double` alias; Backend V2 auth routes opt into it. Laravel's own
- * session CSRF protection remains intact for stateful Sanctum requests.
+ * The readable `lumex_csrf` cookie must be echoed through `x-csrf-token`.
+ * Registered as the `csrf.double` alias; Backend V2 auth routes opt into it.
+ *
+ * It compares against the same authority as the framework: `Session::token()`,
+ * which is exactly what IssueCsrfCookie puts in that cookie. A second, parallel
+ * token would have to be kept in sync with every session rotation by hand, and
+ * the first route to forget would reject real browsers. This guard exists to make
+ * the requirement explicit per route (and to answer with the API error contract
+ * instead of the framework's), not to invent a second secret.
  */
 class VerifyCsrfDoubleSubmit
 {
@@ -25,13 +30,9 @@ class VerifyCsrfDoubleSubmit
             return $next($request);
         }
 
-        $cookieName = (string) config('lumex.csrf.cookie', 'lumex_csrf');
         $headerName = (string) config('lumex.csrf.header', 'x-csrf-token');
-
         $headerToken = (string) $request->headers->get($headerName, '');
-        $sessionToken = $request->hasSession()
-            ? (string) $request->session()->get('lumex_csrf_token', '')
-            : '';
+        $sessionToken = $request->hasSession() ? (string) $request->session()->token() : '';
 
         if ($headerToken === '' || $sessionToken === '' || ! hash_equals($sessionToken, $headerToken)) {
             throw new ApiException(

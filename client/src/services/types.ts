@@ -1419,6 +1419,12 @@ export type NotificationTemplate = {
   updatedAt: string;
   updatedBy?: string;
   version?: number;
+  /**
+   * Token allow-list the copy may use (`{{customerName}}`, …). Backend-only: it is
+   * what stops an editor from inventing a placeholder the renderer would leave
+   * unsubstituted in a real customer's email.
+   */
+  variables?: string[];
 };
 
 export type OutboxMessage = {
@@ -1436,6 +1442,13 @@ export type OutboxMessage = {
   resentCount?: number;
   createdAt: string;
   sentAt?: string;
+  /**
+   * Backend-only honesty fields. The demo could only ever report a simulated
+   * success, so it had nothing to show; a parked row states which transport error
+   * stopped it and how many attempts were made before giving up.
+   */
+  error?: string;
+  attempts?: number;
 };
 
 export type OutboxQueryParams = {
@@ -1507,6 +1520,13 @@ export type ChatConversation = {
   assignedManagerId?: string;
   assignedManagerName?: string;
   internalNotes?: string;
+  /**
+   * The order this thread is ABOUT (§3 order-related conversations). A link only:
+   * the conversation never writes to the order, and OrderEngine stays the owner of
+   * order state. Absent in the demo, present in the backend staff projection.
+   */
+  orderId?: string;
+  orderNumber?: string;
   unreadByAdmin: number;
   unreadByVisitor: number;
   lastMessagePreview?: string;

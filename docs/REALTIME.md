@@ -27,6 +27,14 @@ export interface RealtimeTransport {
    - Heartbeat `ping` / `pong` health checks (25s interval, 10s timeout triggers reconnect + resync).
    - Ordered FIFO offline publish queue (up to 100 messages) flushed sequentially once authenticated (`auth_ok`).
    - Hard frame/event size cap (`MAX_REALTIME_MESSAGE_BYTES = 64 * 1024`).
+3. **`ReverbTransport` (`src/services/realtime/ReverbTransport.ts`)** — Laravel Reverb over
+   the Pusher protocol, added in V9. Selected when `VITE_REALTIME_TRANSPORT=reverb`, or when
+   that is unset and `VITE_API_TRANSPORT=http`; it is only wired when `VITE_REVERB_APP_KEY`
+   is configured, otherwise `buildTransport()` falls back to the previous behaviour rather
+   than connecting a transport that can only report `offline`. Authentication uses the
+   Sanctum session cookie against `POST /broadcasting/auth` (which reads `X-CSRF-TOKEN`,
+   not the API group's `x-csrf-token` double-submit name — see
+   `getCsrfToken()` in `services/http/client.ts`).
 
 ---
 
@@ -121,3 +129,20 @@ Both client (`src/services/realtime/permissions.ts`) and server (`client/devtool
 1. **Replace auth token issuance**: Issue short-lived signed JWTs (or `HttpOnly` session cookies) from your backend auth endpoint instead of client-side `createSignedDemoToken()` in `src/services/realtime/permissions.ts` + `RealtimeClient.ts`.
 2. **Enforce server-side fanout**: Publish domain events directly from your backend transaction commits (orders, stock, admin mutations, chat persistence) onto Redis/Kafka/Postgres NOTIFY fanout rather than trusting client-originated `publish` frames for business entities.
 3. **Point `VITE_WS_URL` at `wss://api.yourdomain.com/ws`**: `WebSocketTransport`, `RealtimeClient`, query invalidations, presence, chat typing/read receipts, and live order/catalog notices will work out of the box with zero UI changes.
+
+### V9 status — items 1 and 2 are done for the content, chat and notification slice
+
+- **Auth**: Laravel Reverb with Sanctum cookie sessions and `routes/channels.php`
+  (`customer.{userId}`, `admin`, `chat.{conversationUuid}`). No client-side demo token is
+  involved, and `customer:visitor:{visitorId}` stays closed on purpose — a guest's chat and
+  notification rows are durable and reach the guest through the next fetch, so inventing a
+  guest broadcast identity would be a weaker auth surface, not a stronger one.
+- **Server fanout**: `ContentEvent`, `ChatEvent` and `NotificationEvent` are broadcast
+  after commit (`ShouldDispatchAfterCommit`), so a subscriber only ever sees state the
+  database already holds. Chat carries a typed `payload` (not a hint) on `chat:{uuid}`
+  **and** `admin`, which is what moves the inbox row and the badge with no thread open.
+- **Topic mapping**: `reverbChannelForTopic` maps `public` → `public`, `admin` →
+  `private-admin`, `customer:{userId}` → `private-customer.{userId}` and
+  `chat:{conversationUuid}` → `private-chat.{conversationUuid}`; the visitor-scoped topic
+  maps to `null` and stays a local, cross-tab concern. A topic the backend does not emit
+  simply never arrives — the transport fabricates no traffic.

@@ -375,3 +375,249 @@ window, customer cancellation, delivery catalogue and admin-surface refusal.
 The RMA lifecycle test additionally round-trips `overallNotes` through the
 inspection write and asserts a fresh disposition carries a null `restockedAt`,
 which is what the restock form filters on.
+
+## 7. Backend V9 Server Surface — CMS, Media & Communication (2026-12-17)
+
+Authoritative content, media-library and communication contract. One public
+aggregate read serves the whole storefront; authoring, uploads and the support inbox
+are capability-gated. Everything is additive — the IndexedDB demo path is unchanged,
+and every backend-only V9 primitive rejects loudly in demo transport instead of
+falling back to mock data.
+
+### A. Public site content (no auth)
+
+`GET /api/v1/site/content` → the single `PublicSiteContent` aggregate:
+`siteInfo, navigation, home, banners, heroSlides, dailyOffer, announcement,
+benefits, cta, faq, consent, seo, pages, mediaUrls, nextScheduleChangeAt`.
+
+- Never auth-gated and identical for every visitor, so it is cached under one
+  versioned key (`App\Support\SiteContentCache`). The version counter is bumped after
+  any content or media write, **after** the transaction commits — caching a
+  half-applied publication state is worse than not caching.
+- Drafts, records outside their window, unpublished pages and private media are
+  structurally absent from the projection, so a scheduled campaign cannot leak.
+- `mediaUrls` maps **asset uuid → storage URL** and contains public assets only;
+  the uuid is the reference a content record stores, never a raw URL.
+- `nextScheduleChangeAt` is the earliest scheduled boundary — what the storefront
+  revalidates against instead of polling.
+- **Daily offers and promotional banners carry no money of their own.** V9 stores the
+  schedule, the copy and the artwork; every price and discount badge is resolved by
+  the V5 engines (`GET /pricing/daily-offer`, `GET /pricing/price` through
+  `PricingEngine` / `PromotionEngine`). There is no second promotion system.
+
+### B. Public support chat & notification bell (no auth)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /chat/conversation` | the caller's own thread, or an empty one; opens the visitor binding |
+| `POST /chat/conversation` | start a thread, or re-bind it for a signed-in customer |
+| `POST /chat/messages` | visitor message — `throttle:chat` plus a per-visitor budget inside `ChatEngine` |
+| `POST /chat/read` | mark the thread read |
+| `GET /notifications` | bell rows addressed to the caller (user id, session email or visitor id); an unknown identity answers `[]`, never 401 |
+| `POST /notifications/read-all` | `{ flipped }` — how many entries actually changed |
+| `PATCH /notifications/{uuid}/read` | ownership is checked before the write |
+| `GET` / `PUT /account/notification-preferences` | per-channel opt-out; contact details are never taken from the request body |
+
+Ownership is deliberately not a route concern: `ChatEngine` resolves the thread from
+the server-issued binding cookie (or the session for a signed-in customer) and refuses
+a transcript that belongs to somebody else, so a guessed `visitorId` in the body can
+neither read nor hijack a thread. `NotificationCenter` filters every bell query the same
+way — a session always wins over an `email` param.
+
+### C. Admin CMS (`ContentController`, capability per kind)
+
+`GET /admin/content` · `GET /admin/content/completeness` ·
+`GET /admin/content/preview` · `POST /admin/content/pages` ·
+`DELETE /admin/content/pages/{slug}` · `GET|PUT /admin/content/{key}` ·
+`GET /admin/content/{key}/versions` · `POST /admin/content/{key}/publish`,
+`/unpublish`, `/schedule`, `/revert`.
+
+- `{key}` matches `[A-Za-z0-9:_\-]+` because a page key is `page:{slug}`; the static
+  segments are registered before it.
+- Authorization is **per kind**, resolved inside `ContentEngine` from the loaded
+  record. `ContentKind::capability()` mirrors `KIND_CAPABILITY` in
+  `client/src/lib/contentRules.ts` (13 kinds → 12 grants): the client hides an editor
+  it has no right to use, the server refuses the write anyway, and the two lists must
+  stay identical.
+- Writes are versioned: a stale `expectedVersion` → `409 VERSION_CONFLICT`; the
+  previous data is pushed into `history` (capped at 20, newest first); `revert`
+  re-commits a snapshot as a *new* version, so history is never destroyed and a revert
+  is itself revertable.
+- Every committed mutation appends an `audit_logs` row (`RecordContentAudit`,
+  synchronous) carrying only the diff summary — the `before`/`after` payloads stay in
+  `content_records.history`.
+- `preview` is the staff-only aggregate that includes drafts and is never cached
+  (it depends on who is asking); `completeness` reports
+  `empty_field | missing_translation | expired_banner | missing_alt | broken_link`
+  with `error` / `warning` severity.
+
+### D. Admin media library (`can.permission:content.media`)
+
+`GET /admin/media` · `POST /admin/media` (`throttle:sensitive`) ·
+`POST /admin/media/{uuid}/replace` · `PATCH /admin/media/{uuid}` ·
+`GET /admin/media/{uuid}/usage` · `GET /admin/media/{uuid}/download` ·
+`DELETE /admin/media/{uuid}`.
+
+- Uploads are real multipart posts (`file`, `filename`, `alt[hy]`, `alt[ru]`,
+  `folder`, `visibility`). Bytes land on a Laravel disk and the stored path is
+  generated, so a client filename can neither traverse nor collide.
+- Optimization is non-destructive: the master upload is kept verbatim and a
+  downscaled WebP derivative is written beside it (GD — no new dependency), so an
+  operator can always recover the original.
+- A `private` asset is stored on the `private` disk, is absent from the public
+  aggregate, projects `url: null` and leaves the application only through
+  `/download`, which the policy authorizes per asset.
+- Delete is safe by construction: `409 MEDIA_IN_USE` while any content record still
+  references the asset, and the row is removed before the bytes — a crash leaves dead
+  bytes on disk, never a row pointing at nothing.
+- `replace` keeps the uuid, so every record referencing the asset keeps rendering.
+
+### E. Admin support inbox (`can.permission:chats`)
+
+`GET /admin/chat/conversations` · `GET /admin/chat/staff` ·
+`GET /admin/chat/conversations/{uuid}` ·
+`POST /admin/chat/conversations/{uuid}/messages` ·
+`PATCH /admin/chat/conversations/{uuid}`.
+
+- Threads are addressed by **uuid**: a numeric id in an inbox URL would enumerate
+  every other customer's conversation.
+- `PATCH` carries `status`, `assignedTo`, `internalNote` and `orderId`. `orderId` is
+  the server's **numeric** order id (`regex:/^\d{1,20}$/`, verified to exist, else
+  `422 INVALID_ORDER`); `null` unlinks. The response projects `orderId` (stringified
+  pk) plus `orderNumber`. Note the client's normalized `Order.id` is the *display*
+  number, so the order picker reads the raw backend list (`rawAdminListOrders`)
+  rather than the storefront projection.
+- Reading a thread is access to a customer's personal data, not only a write, so
+  `ChatEngine` trails the read itself.
+- `staff` is capability-driven (who may be assigned), not role-name-driven.
+
+### F. Outbox ledger & message templates
+
+`GET /admin/outbox` · `GET /admin/outbox/export` ·
+`POST /admin/outbox/{uuid}/resend` — all behind `can.permission:outbox`, which
+managers hold. `GET /admin/notification-templates` uses the same gate (reading the
+copy belongs to whoever reads the ledger); `PUT /admin/notification-templates/{key}`
+is `settings`-only, because rewriting the copy every future customer receives is not
+support work.
+
+- A resend creates a **new** row carrying the copy the editor just fixed; the previous
+  outcome is never edited. A resend of a row with no copy parks instead of queueing a
+  blank.
+- `export` is the whole filtered set, not a page.
+- Templates are seeded idempotently (`NotificationTemplatesSeeder`, 13 keys) and a
+  re-seed never rolls back an edit.
+
+### G. Delivery is recorded, never simulated
+
+`App\Jobs\DeliverOutboxMessage` sends each row through the channel's real transport and
+stamps the outcome; `lumex:deliver-outbox` (scheduled every five minutes,
+`withoutOverlapping`) is the resilience net for rows the job never reached and only
+re-dispatches rows whose lease has elapsed.
+
+- A row becomes `sent` **only because the transport accepted it**.
+- A refusing transport retries on a doubling backoff (`lumex.communication.outbox.backoff_base_seconds`,
+  default 30s) and after `max_attempts` (default 4) the row is parked `failed` carrying
+  the provider's own words; a parked failure takes a human decision in the admin outbox,
+  so the sweep never touches a `sent` or `failed` row.
+- SMS enabled without a gateway **fails** instead of reporting a delivery.
+- A template with no copy is recorded as a failure rather than sending an empty mail.
+- Mail goes through the configured SMTP transport (`OutboxMail` +
+  `resources/views/mail/outbox.blade.php`, Mailpit in dev); nothing is queued as
+  delivered while no mail server is reachable.
+- Channels are `email` and `sms` (`NotificationChannel`); the in-app bell row is the
+  notification itself, not a channel, and an order-status change queues one row per
+  enabled channel — internal bookkeeping statuses notify nobody.
+
+### H. Permissions
+
+Content grants: `content.siteInfo`, `content.navigation`, `content.homeBuilder`,
+`content.banners`, `content.announcement`, `content.benefits`, `content.cta`,
+`content.faq`, `content.pages`, `content.legal`, `content.seo`, `content.media`,
+`content.merchandising` (hero slides **and** the daily offer). Communication grants:
+`chats`, `outbox`.
+
+Managers hold the marketing/merchandising grants plus `content.media`, `chats` and
+`outbox`; the identity-level grants (`content.siteInfo`, `content.navigation`,
+`content.pages`, `content.legal`, `content.seo`, `content.homeBuilder`) are admin-only
+(`Permission::managerDefaults()` vs `Permission::all()`). Customers receive none of
+them.
+
+### I. Frontend wiring (V9)
+
+| Client module | Surface |
+| --- | --- |
+| `services/http/content.ts` + `contentTransport.ts` | the public aggregate, admin list/read/versions, save/publish/unpublish/schedule/revert, page create + delete, completeness, preview |
+| `services/http/media.ts` + `mediaTransport.ts` | library list, upload, replace, alt + folder, usage, safe delete, absolute download URL |
+| `services/http/chat.ts` + `chatTransport.ts` | visitor thread/message/read, admin inbox, thread read, reply, status/assignee/note/order patch, staff options |
+| `services/http/notification.ts` + `notificationTransport.ts` | bell, mark read, read-all, preferences, own history, outbox list/export/resend, templates get/update |
+
+Each transport exposes `isBackend()` and branches on a module-local mode. Backend-only
+primitives reject with `501 NOT_IMPLEMENTED … requires VITE_API_TRANSPORT=http` in demo
+mode (media folders, private documents, byte replacement, the order link, the raw order
+directory); `contentTransport.asMissing()` maps a `404 NOT_FOUND` to `null`/`[]` so
+demo and server answer identically for an absent record.
+
+Admin screens: `/admin/content` (hub), `/admin/content/pages`, `/admin/content/media`,
+`/admin/content/:kind` (editor), `/admin/chats`, `/admin/outbox`. Storefront and admin
+reads go through `hooks/useContent.ts` and `hooks/useCommunication.ts`; the `api`
+facade publishes the demo realtime echo only when the transport is not backend.
+
+Realtime: `ContentEvent` → `content.changed`; `ChatEvent` → `chat.message` /
+`chat.read` on `chat:{uuid}` **and** `admin` (so a new visitor message moves the inbox
+row and bumps the badge even with no thread open); `NotificationEvent` →
+`notification.new` on `customer.{id}` / `admin`. A guest with no server-side session has
+no authorized channel — those rows stay durable and are returned by the next bell fetch,
+so the broadcast is an optimization, never the record of delivery.
+`RealtimeClient` maps the events onto the `contentChanged` / chat / notification
+invalidation domains. `ReverbTransport` (Pusher protocol) is selected when
+`VITE_REALTIME_TRANSPORT=reverb`, or when that is unset and
+`VITE_API_TRANSPORT=http` — and only when `VITE_REVERB_APP_KEY` is configured, so a
+misconfigured deployment keeps the BroadcastChannel / dev-relay behaviour instead of a
+socket that can only report `offline`.
+
+### J. Verification
+
+- `ContentContractTest` (10 feature tests): defaults seeder is insert-if-missing and
+  populates media; the public aggregate excludes drafts and private media; save commits
+  version history and authorizes per kind; stale `expectedVersion` rejected; unsafe
+  payload rejected and revert restores a snapshot; lifecycle verbs move visibility and
+  schedule; page ordering and page lifecycle enforced; media upload → replace → usage →
+  safe delete; a non-image and a missing capability refused; completeness and preview
+  guarded and reporting holes.
+- `ChatContractTest` (9): empty browser gets an empty thread and a binding on open; a
+  guessed visitor id cannot read or hijack another thread; visitor messages auto-reply
+  once and count unread; staff inbox read/reply and the customer bell; inbox
+  bookkeeping (status, assignee, note, order link); the `chats` capability gates the
+  inbox; the error vocabulary matches the client contract; the per-visitor budget is
+  enforced server-side; a signed-in customer rebinds their own thread.
+- `NotificationContractTest` (24): status change queues one row per channel and rings
+  the bell; internal statuses notify nobody; a guest order reaches the contacts typed at
+  checkout; an unreachable order creates nothing; a channel opt-out stops that channel
+  and is audited without contacts; an unknown recipient is subscribed to everything;
+  `sent` only because the transport accepted it; a refusing transport retries then parks
+  with its words; SMS without a gateway fails; disabled channels produce no row;
+  empty copy is a failure; bell ownership, mark-read ownership, read-all count,
+  preferences scope; outbox filtering, export, resend semantics; template listing,
+  version bump, stale-editor refusal, seeded copy is what the next customer receives,
+  idempotent seeding.
+- Client: `v9TransportIsolation.test.ts`, `v9BackendMediaUpload.test.ts`,
+  `communication.test.ts`, `content.test.ts`, `reverbTransport.test.ts`;
+  `i18nKeys.test.ts` keeps the hy/ru parity for every new admin string.
+- Live check against the dev database: after `migrate` + `ContentDefaultsSeeder`
+  (21 content records, 12 media assets) + `NotificationTemplatesSeeder` (13 templates),
+  `GET /api/v1/site/content` answers 200 with all 15 keys — 9 home blocks, 5 hero
+  slides, 9 pages, 19 FAQ items in 5 categories, 12 media URLs — and a served media
+  file answers `200 image/webp`.
+
+### K. Still open after V9
+
+- **Product-catalogue images.** The client has no backend product transport (the
+  `api` facade spreads the demo catalogue and only categories are overridden), so
+  `AdminProductMediaController` uploads and the PDP image gallery still read the demo
+  catalogue. V9's library is authoritative for content, hero, banner and static-page
+  media; wiring product images requires migrating the V3 catalogue slice.
+- The dev MySQL database still has the V8.3 finance/treasury migrations pending. They
+  are additive and out of V9 scope, so they were not run here.
+- No browser (Playwright) evidence for the six admin routes in this environment.
+- The seeded banner set is empty — parity with the client demo seed, not a gap;
+  operators author banners in `/admin/content/banners`.

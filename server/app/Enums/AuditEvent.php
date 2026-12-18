@@ -194,4 +194,42 @@ enum AuditEvent: string
     case SupplierAdvanceAllocated = 'finance.supplier_advance.allocated';
     case SupplierCreditIssued = 'finance.supplier_credit.issued';
     case SupplierCreditApplied = 'finance.supplier_credit.applied';
+
+    // CMS content (V9 §1) — every committed version is an audit-worthy write,
+    // because a published document is customer-facing and reversible.
+    case ContentDraftSaved = 'content.draft.saved';
+    case ContentPublished = 'content.published';
+    case ContentUnpublished = 'content.unpublished';
+    case ContentScheduled = 'content.scheduled';
+    case ContentReverted = 'content.reverted';
+    case ContentPageCreated = 'content.page.created';
+    case ContentPageDeleted = 'content.page.deleted';
+
+    // Media library (V9 §2) — bytes leaving the disk are irreversible, so
+    // upload, alt-text edit and deletion all trail separately.
+    case MediaUploaded = 'media.uploaded';
+    case MediaReplaced = 'media.replaced';
+    case MediaAltUpdated = 'media.alt.updated';
+    case MediaDeleted = 'media.deleted';
+
+    // Support conversations (V9 §3) — staff reads a customer's thread, so
+    // access itself is logged, not only writes.
+    case ChatConversationOpened = 'chat.conversation.opened';
+    case ChatMessageSent = 'chat.message.sent';
+    case ChatConversationAssigned = 'chat.conversation.assigned';
+    case ChatConversationStatusChanged = 'chat.conversation.status';
+    case ChatConversationRead = 'chat.conversation.read';
+    case ChatConversationUpdated = 'chat.conversation.updated';
+
+    // Outbound communication (V9 §3) — a real mail send leaves the building, so
+    // its outcome must be attributable; retries included. Queuing is not audited:
+    // the outbox row is itself the record that a message was created and what
+    // happened to it. Editing a template changes what every future customer
+    // receives, and a manual resend is a deliberate human action, so both trail
+    // separately too.
+    case NotificationSent = 'notification.sent';
+    case NotificationFailed = 'notification.failed';
+    case NotificationPreferenceUpdated = 'notification.preference.updated';
+    case NotificationTemplateUpdated = 'notification.template.updated';
+    case OutboxMessageResent = 'outbox.message.resent';
 }

@@ -198,3 +198,45 @@ allowlisted sorts/filters and integer-minor-unit money rules above. Full details
   preview→confirm; export streams a raw file body (no JSON envelope). Full
   contracts: [PRICING_ARCHITECTURE.md](./PRICING_ARCHITECTURE.md) and
   [PROMOTION_ARCHITECTURE.md](./PROMOTION_ARCHITECTURE.md).
+
+### Content, media & communication surfaces (V9 — added)
+
+- **Public** `/api/v1/site/content` — the whole storefront CMS in one cached read
+  (no auth, identical for every visitor, drafts and private media structurally
+  absent); `/api/v1/chat/*` and `/api/v1/notifications/*` are public and
+  guest-capable, with ownership resolved server-side from the session, the
+  server-issued chat binding cookie or the caller's identity — never from an id in
+  the URL or body.
+- **Admin content** `/api/v1/admin/content/*` — list, read, versions, save,
+  publish/unpublish/schedule/revert, completeness and preview. The route keeps the
+  session; the **capability is per kind**, resolved inside `ContentEngine` from the
+  loaded record (`ContentKind::capability()` mirrors `KIND_CAPABILITY` in
+  `client/src/lib/contentRules.ts`), the same multi-capability precedent as
+  `/admin/pricing/preview`. Page keys are `page:{slug}`, so `{key}` matches
+  `[A-Za-z0-9:_\-]+` and static segments are registered first.
+- **Admin media** `/api/v1/admin/media/*` under `can.permission:content.media` —
+  real multipart uploads (`throttle:sensitive`), replacement, alt + folder, usage,
+  an authorized download for private documents and a usage-guarded delete. Bytes
+  live on a Laravel disk; the stored path is generated, so a client filename can
+  neither traverse nor collide.
+- **Admin support inbox** `/api/v1/admin/chat/*` under `can.permission:chats` —
+  conversations, one thread, reply, and a patch carrying status, assignee,
+  internal note and `orderId`. Threads are uuid-addressed: a numeric id in an inbox
+  URL would enumerate every other customer's conversation. `orderId` is the
+  server's **numeric** order id (`/^\d{1,20}$/`, verified to exist).
+- **Outbox & templates** `/api/v1/admin/outbox/*` under `can.permission:outbox`
+  (managers) and `/api/v1/admin/notification-templates` — reads behind `outbox`,
+  the save behind `settings`, because rewriting the copy every future customer
+  receives is not support work.
+- **Stable codes added**: `CONTENT_INVALID`, `CONTENT_EXISTS`,
+  `CONTENT_NOT_DELETABLE`, `CONTENT_PUBLISHED`, `INVALID_STATUS`, `INVALID_DATE`,
+  `VERSION_NOT_FOUND` (alongside the existing `VERSION_CONFLICT`, `NOT_FOUND`,
+  `FORBIDDEN`); `MEDIA_REQUIRED`, `MEDIA_MISSING`, `MEDIA_TOO_LARGE`,
+  `MEDIA_IN_USE` (409); `CHAT_ACCESS_DENIED`, `CHAT_PROFILE_REQUIRED`,
+  `INVALID_CHAT_PROFILE`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG`, `RATE_LIMITED`,
+  `INVALID_MANAGER`, `INVALID_ORDER` (422).
+- **Delivery is never simulated**: an outbox row becomes `sent` only because a real
+  transport accepted it; a refusal retries on a doubling backoff and then parks
+  `failed` with the provider's own words. Full contracts:
+  [../API_CONTRACT.md](../API_CONTRACT.md) §7 and
+  [../CONTENT.md](../CONTENT.md) §12.

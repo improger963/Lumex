@@ -1,15 +1,18 @@
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCheck,
   CheckCircle2,
   MessagesSquare,
+  Package,
   RotateCcw,
   Save,
   Search,
   Send,
+  X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
@@ -29,6 +32,15 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { Textarea } from '../../components/ui/textarea';
 import { enterExitFade, useLumexVariants } from '../../lib/motion';
 import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog';
+import {
+  isChatOrderLinkSupported,
   useAdminChatConversations,
   useAdminChatMessages,
   useAdminReplyChatMessage,
@@ -36,7 +48,10 @@ import {
   useAdminUpdateChatConversation,
   useCommunicationSync,
 } from '../../hooks/useCommunication';
+import { queryKeys } from '../../lib/queryKeys';
 import { cn, formatDateTime, formatTime } from '../../lib/utils';
+import { api } from '../../services/apiClient';
+import type { BackendOrder } from '../../services/http/orders';
 import {
   getRealtimeClient,
   useRealtimeEvent,
@@ -51,6 +66,9 @@ type LocalPendingReply = {
   text: string;
   status: 'sending' | 'failed';
 };
+
+/** Orders the thread picker offers per search; the server paginates the rest. */
+const ORDER_PICKER_SIZE = 8;
 
 export function ChatsPage() {
   const { t } = useTranslation();
@@ -238,7 +256,60 @@ export function ChatsPage() {
     }
   };
 
+  // §3 order-related conversations. The thread carries a *link* to an order and
+  // never writes order state — OrderEngine stays the owner. Staff search by order
+  // number and the server rejects an id it cannot find, so the picker can only
+  // offer orders that really exist.
+  const [orderPickerOpen, setOrderPickerOpen] = useState(false);
+  const [orderNeedle, setOrderNeedle] = useState('');
+  const trimmedNeedle = orderNeedle.trim();
+  const orderLinkSupported = isChatOrderLinkSupported();
+  const orderSearch = useQuery({
+    // Raw backend projection: the link column stores the server's numeric order id,
+    // while `adminGetOrders` normalizes it away into the display number.
+    queryKey: queryKeys.admin.commerceOps.orderDirectory({
+      ...(trimmedNeedle ? { q: trimmedNeedle } : {}),
+      pageSize: ORDER_PICKER_SIZE,
+    }),
+    queryFn: () =>
+      api.commerceApi.rawAdminListOrders({
+        ...(trimmedNeedle ? { q: trimmedNeedle } : {}),
+        pageSize: ORDER_PICKER_SIZE,
+      }),
+    enabled: orderLinkSupported && orderPickerOpen && trimmedNeedle.length >= 2,
+    staleTime: 15_000,
+  });
+
+  const handleLinkOrder = async (order: BackendOrder) => {
+    if (!selectedConversation) return;
+    try {
+      await updateConvMutation.mutateAsync({
+        conversationId: selectedConversation.id,
+        patch: { orderId: order.id },
+      });
+      setOrderPickerOpen(false);
+      setOrderNeedle('');
+      toast.success(t('comm.chatsAdmin.orderLinkedToast'));
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
+  };
+
+  const handleUnlinkOrder = async () => {
+    if (!selectedConversation) return;
+    try {
+      await updateConvMutation.mutateAsync({
+        conversationId: selectedConversation.id,
+        patch: { orderId: null },
+      });
+      toast.success(t('comm.chatsAdmin.updatedToast'));
+    } catch {
+      toast.error(t('common.errorDescription'));
+    }
+  };
+
   const staff = staffQuery.data ?? [];
+  const orderResults = orderSearch.data?.items ?? [];
   const messages = messagesQuery.data?.messages ?? [];
   const latestStaffMsg = [...messages].reverse().find((m) => m.senderRole === 'admin');
   const latestStaffMsgId = latestStaffMsg?.id;
@@ -444,6 +515,46 @@ export function ChatsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {orderLinkSupported &&
+                    (selectedConversation.orderId ? (
+                      <span
+                        data-testid="admin-chat-order-link"
+                        className="inline-flex h-9 items-center gap-1 rounded-control border border-border-subtle bg-surface-muted px-2 text-caption text-ink"
+                      >
+                        <Package className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                        <Link
+                          to={`/admin/orders/${selectedConversation.orderId}`}
+                          className="max-w-[10rem] truncate hover:underline"
+                        >
+                          {selectedConversation.orderNumber ?? selectedConversation.orderId}
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleUnlinkOrder()}
+                          disabled={updateConvMutation.isPending}
+                          aria-label={t('comm.chatsAdmin.orderUnlink')}
+                          className="rounded-full p-0.5 text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 disabled:opacity-50"
+                        >
+                          <X className="size-3.5" aria-hidden="true" />
+                        </button>
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        data-testid="admin-chat-order-link"
+                        disabled={updateConvMutation.isPending}
+                        onClick={() => {
+                          setOrderNeedle('');
+                          setOrderPickerOpen(true);
+                        }}
+                      >
+                        <Package className="size-4" aria-hidden="true" />
+                        <span>{t('comm.chatsAdmin.orderLink')}</span>
+                      </Button>
+                    ))}
+
                   <select
                     aria-label={t('comm.chatsAdmin.assignTo')}
                     value={selectedConversation.assignedManagerId ?? ''}
@@ -673,6 +784,85 @@ export function ChatsPage() {
           )}
         </Card>
       </div>
+
+      {/* Order picker (§3). Server-backed search only: in the demo there is no
+          authoritative order store to validate against, so the control is absent
+          rather than wired to a list the server would reject. */}
+      {orderLinkSupported && (
+        <Dialog open={orderPickerOpen} onOpenChange={setOrderPickerOpen}>
+          <DialogContent width="xl">
+            <DialogHeader>
+              <DialogTitle>{t('comm.chatsAdmin.orderPickerTitle')}</DialogTitle>
+              <DialogDescription>
+                {t('comm.chatsAdmin.orderPickerDescription')}
+              </DialogDescription>
+            </DialogHeader>
+
+            <DialogBody className="overflow-y-hidden pt-0">
+              <div className="relative shrink-0">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={orderNeedle}
+                  onChange={(e) => setOrderNeedle(e.target.value)}
+                  placeholder={t('comm.chatsAdmin.orderPickerSearch')}
+                  aria-label={t('comm.chatsAdmin.orderPickerSearch')}
+                  data-testid="admin-chat-order-search"
+                  className="pl-9"
+                />
+              </div>
+
+              {trimmedNeedle.length < 2 ? (
+                <p className="py-6 text-center text-small text-ink-muted">
+                  {t('comm.chatsAdmin.orderPickerHint')}
+                </p>
+              ) : orderSearch.isLoading ? (
+                <div className="space-y-2 py-2" aria-busy="true">
+                  {[0, 1, 2].map((row) => (
+                    <div key={row} className="h-14 animate-pulse rounded-control bg-surface-muted" />
+                  ))}
+                </div>
+              ) : orderSearch.isError ? (
+                <ErrorState onRetry={() => void orderSearch.refetch()} />
+              ) : orderResults.length === 0 ? (
+                <p className="py-6 text-center text-small text-ink-muted">
+                  {t('comm.chatsAdmin.orderPickerEmpty')}
+                </p>
+              ) : (
+                <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain py-2">
+                  {orderResults.map((order) => (
+                    <li key={order.id}>
+                      <button
+                        type="button"
+                        data-testid={`admin-chat-order-pick-${order.id}`}
+                        disabled={updateConvMutation.isPending}
+                        onClick={() => void handleLinkOrder(order)}
+                        className="flex w-full flex-col gap-1 rounded-control border border-border-subtle bg-surface px-3 py-2 text-left transition-colors hover:border-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-700/20 disabled:opacity-50"
+                      >
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-ink tabular-nums">
+                            {order.orderNumber}
+                          </span>
+                          <span className="truncate text-caption text-ink-muted">
+                            {order.status}
+                          </span>
+                        </span>
+                        {/* The list projection carries no address, so the date is the
+                            only disambiguator left next to the number. */}
+                        <span className="text-caption text-ink-muted tabular-nums">
+                          {order.placedAt ? formatDateTime(order.placedAt, lang) : order.id}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </DialogBody>
+          </DialogContent>
+        </Dialog>
+      )}
     </AdminPage>
   );
 }

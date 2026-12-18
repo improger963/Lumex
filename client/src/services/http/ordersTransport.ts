@@ -249,6 +249,24 @@ export const ordersTransport = {
   },
 
   /**
+   * Raw order *list*, same reason as {@link rawAdminOrder}: the §3 chat order link
+   * stores the server's numeric order id, while `adminGetOrders` hands the screens
+   * the display number. Search still runs server-side (`q` matches order number and
+   * the recipient's name, phone or email), so the picker never invents candidates.
+   */
+  rawAdminListOrders(params: AdminOrdersParams = {}): Promise<http.Paginated<http.BackendOrder>> {
+    if (mode() === 'http') {
+      return http.adminListOrders({
+        q: params.q || undefined,
+        status: params.status ? http.BACKEND_ORDER_STATUS[params.status] ?? params.status : undefined,
+        page: params.page,
+        pageSize: params.pageSize,
+      });
+    }
+    return backendOnly<http.Paginated<http.BackendOrder>>('Raw backend order list');
+  },
+
+  /**
    * Storefront status change → backend verb. `cancelled` runs the audited cancel
    * Action (restock, coupon release, refund obligation); `returned` belongs to
    * the return engine and is refused here instead of being faked as a status.

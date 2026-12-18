@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ChatConversation;
 use App\Models\User;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -37,9 +38,23 @@ Broadcast::channel('admin', function (User $user) {
     return $user->isStaff();
 });
 
-// Chat topics: conversation participants are wired up in Backend V3; V2
-// allows only staff holding the `chats` capability to keep parity with the
-// frontend chat UI.
-Broadcast::channel('chat.{conversationId}', function (User $user, $conversationId) {
-    return $user->canPermission('chats') || $user->canPermission('inbox');
+// Chat topics (V9 §3): a thread is private to its participants. Staff holding
+// `chats`/`inbox` subscribe to any thread — that is what the admin inbox needs. A
+// customer subscribes only to a thread that belongs to their account, matched by
+// uuid, so the channel name grants nothing by itself.
+//
+// A guest with no session cannot subscribe: Laravel authorizes private channels
+// against an authenticated user, and inventing a guest identity to work around that
+// would be a weaker auth surface, not a stronger one (the same reasoning is recorded
+// on ChatEvent). A guest's widget therefore learns new messages from the HTTP
+// responses it already makes plus a refetch, while the transcript itself stays
+// readable only through the ChatAccess binding.
+Broadcast::channel('chat.{conversationUuid}', function (User $user, string $conversationUuid) {
+    if ($user->canPermission('chats') || $user->canPermission('inbox')) {
+        return true;
+    }
+
+    $conversation = ChatConversation::query()->where('uuid', $conversationUuid)->first();
+
+    return $conversation !== null && $conversation->user_id === $user->id;
 });

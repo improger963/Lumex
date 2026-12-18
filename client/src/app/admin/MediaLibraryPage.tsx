@@ -73,7 +73,11 @@ export function MediaLibraryPage() {
     try {
       const url = await readAsDataUrl(file);
       if (!url) throw new Error('empty');
+      // Both payloads travel together and the transport decides: the demo stores
+      // the data URL, the server stores the bytes (`MEDIA_FILE_REQUIRED` if the
+      // File is missing). Deciding belongs to mediaTransport, not to this screen.
       await createMutation.mutateAsync({
+        file,
         url,
         filename: file.name,
         alt: { hy: '', ru: '' },

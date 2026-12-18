@@ -151,6 +151,28 @@ Content versioning, media library on the `public` disk, notification templates
 and fan-out over Redis queues, chat/callbacks/newsletter/reviews, merchandising
 and analytics schedules.
 
+> **V9 — content, media, notifications and support are shipped.**
+> `content_records` + `media_assets` behind `ContentEngine`,
+> `SiteContentAssembler` (one cached public aggregate) and `MediaLibrary`
+> (master + WebP derivative, folders, privacy, usage-guarded delete);
+> `chat_conversations` / `chat_messages` behind `ChatEngine` with binding-cookie
+> ownership, unread counters and an order link; `in_app_notifications`,
+> `notification_preferences`, `notification_templates` and `outbox_messages` behind
+> `NotificationCenter` / `Outbox`, where a row is `sent` only because a real
+> transport accepted it. The client's four transport selectors
+> (`contentTransport`, `mediaTransport`, `chatTransport`, `notificationTransport`)
+> are live, so the storefront reads admin-controlled content and never falls back
+> to mock data in backend mode. Contracts:
+> [../API_CONTRACT.md](../API_CONTRACT.md) §7 and
+> [../CONTENT.md](../CONTENT.md) §12.
+>
+> **Still a later phase (NOT shipped):** callbacks, newsletter and review
+> moderation queues; marketing analytics and the merchandising schedules
+> (`bundles`, `offer_rotations`); product-catalogue image wiring (the client has
+> no backend product transport yet, so the PDP gallery and the admin product-media
+> upload still read the demo catalogue); and `server/docs/openapi.yaml`, which
+> still documents only the health endpoints.
+
 ## Per-slice definition of done
 
 1. Migration (reversible, string ids, `version`, explicit FK) — never

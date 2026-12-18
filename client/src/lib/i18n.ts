@@ -2946,6 +2946,15 @@ export const resources = {
           updatedToast: 'Զրույցի կարգավիճակը թարմացվեց',
           backToList: 'Վերադառնալ ցուցակին',
           systemLabel: 'Ավտո-պատասխան',
+          orderLink: 'Կապել պատվերին',
+          orderUnlink: 'Ապակապել պատվերը',
+          orderLinkedToast: 'Զրույցը կապվեց պատվերին',
+          orderPickerTitle: 'Պատվերի ընտրություն',
+          orderPickerDescription:
+            'Որոնեք պատվերը ID-ով, անունով կամ հեռախոսով և կապեք այն այս զրույցին',
+          orderPickerSearch: 'Որոնել պատվեր...',
+          orderPickerHint: 'Որոնելու համար մուտքագրեք առնվազն 2 նիշ',
+          orderPickerEmpty: 'Պատվերներ չեն գտնվել',
         },
       },
       delivery: {
@@ -6918,6 +6927,15 @@ export const resources = {
           updatedToast: 'Диалог обновлён',
           backToList: 'Назад к списку',
           systemLabel: 'Авто-ответ',
+          orderLink: 'Привязать заказ',
+          orderUnlink: 'Отвязать заказ',
+          orderLinkedToast: 'Диалог привязан к заказу',
+          orderPickerTitle: 'Выбор заказа',
+          orderPickerDescription:
+            'Найдите заказ по ID, имени или телефону и привяжите его к этому диалогу',
+          orderPickerSearch: 'Поиск заказа...',
+          orderPickerHint: 'Введите минимум 2 символа для поиска',
+          orderPickerEmpty: 'Заказы не найдены',
         },
       },
       delivery: {

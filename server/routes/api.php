@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AccountAddressController;
 use App\Http\Controllers\Api\V1\AccountController;
+use App\Http\Controllers\Api\V1\AccountNotificationController;
 use App\Http\Controllers\Api\V1\AccountOrderController;
 use App\Http\Controllers\Api\V1\AccountPaymentController;
 use App\Http\Controllers\Api\V1\AccountReturnController;
@@ -57,21 +58,29 @@ use App\Http\Controllers\Api\V1\Admin\AdminTreasuryController;
 use App\Http\Controllers\Api\V1\Admin\AdminVolumeTierController;
 use App\Http\Controllers\Api\V1\Admin\AdminWarehouseController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
+use App\Http\Controllers\Api\V1\Admin\ChatController as AdminChatController;
+use App\Http\Controllers\Api\V1\Admin\ContentController;
+use App\Http\Controllers\Api\V1\Admin\MediaController;
+use App\Http\Controllers\Api\V1\Admin\NotificationTemplateController as AdminNotificationTemplateController;
+use App\Http\Controllers\Api\V1\Admin\OutboxController as AdminOutboxController;
 use App\Http\Controllers\Api\V1\Admin\PermissionController;
 use App\Http\Controllers\Api\V1\Admin\RoleController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\ChatController;
 use App\Http\Controllers\Api\V1\CheckoutController;
 use App\Http\Controllers\Api\V1\CheckoutDeliveryController;
 use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasswordController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\PricingController;
 use App\Http\Controllers\Api\V1\SessionController;
+use App\Http\Controllers\Api\V1\SiteContentController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -190,6 +199,18 @@ Route::prefix('account')->middleware(['auth:sanctum', 'active'])->group(function
     Route::get('returns', [AccountReturnController::class, 'index']);
     Route::get('returns/{return}', [AccountReturnController::class, 'show'])->where('return', '[A-Za-z0-9_-]+');
     Route::post('returns/{return}/cancel', [AccountReturnController::class, 'cancel'])->where('return', '[A-Za-z0-9_-]+');
+
+    /* -----------------------------------------------------------------
+     |  Communication self-service (V9 §3) — the account's own opt-ins and
+     |  its delivery log. There is no id in either URL on purpose: the
+     |  recipient is whoever the session belongs to, so no parameter can
+     |  name another customer's data. `email`/`phone` are read from the
+     |  account too, which is what stops a request from pointing order
+     |  confirmations at an address the caller controls.
+     | -------------------------------------------------------------- */
+    Route::get('notification-preferences', [AccountNotificationController::class, 'preferences']);
+    Route::put('notification-preferences', [AccountNotificationController::class, 'updatePreferences']);
+    Route::get('messages', [AccountNotificationController::class, 'messages']);
 });
 
 /* -------------------------------------------------------------------------
@@ -211,6 +232,45 @@ Route::prefix('catalog')->group(function (): void {
         ->where('identifier', '[A-Za-z0-9._\-\/]+');
     Route::get('search', [CatalogController::class, 'search']);
     Route::get('filters', [CatalogController::class, 'filters']);
+});
+
+/* -------------------------------------------------------------------------
+ |  Public site content (V9 §1) — the whole storefront CMS in one read.
+ |  Never auth-gated. Drafts, unpublished pages and private media are
+ |  structurally absent from the projection, so a scheduled campaign cannot
+ |  leak here; the single cached read is identical for every visitor.
+ | ---------------------------------------------------------------------- */
+Route::get('site/content', [SiteContentController::class, 'index']);
+
+/* -------------------------------------------------------------------------
+ |  Support chat (V9 §3) — public and guest-capable, because writing to
+ |  support has never required an account. Ownership is deliberately NOT a
+ |  route concern: ChatEngine resolves the thread from the server-issued
+ |  binding cookie (or the session, for a signed-in customer) and refuses a
+ |  transcript that belongs to somebody else. `throttle:chat` is the coarse
+ |  per-origin gate; the contract's 10-messages-per-minute budget is keyed by
+ |  visitor inside the engine, where a shared IP cannot consume it for
+ |  everyone else.
+ | ---------------------------------------------------------------------- */
+Route::prefix('chat')->middleware('throttle:chat')->group(function (): void {
+    Route::get('conversation', [ChatController::class, 'conversation']);
+    Route::post('conversation', [ChatController::class, 'startOrUpdate']);
+    Route::post('messages', [ChatController::class, 'message']);
+    Route::post('read', [ChatController::class, 'read']);
+});
+
+/* -------------------------------------------------------------------------
+ |  Notification bell (V9 §3) — public, because a guest who ordered without an
+ |  account still has to see its status change, and the widget polls before
+ |  anybody signs in. An unknown identity answers `[]` rather than 401.
+ |  Ownership is not a route concern: NotificationCenter filters every query by
+ |  the caller's user id, session email (a session always wins over the `email`
+ |  param) or visitor id, so there is nothing here to widen with a guess.
+ | ---------------------------------------------------------------------- */
+Route::prefix('notifications')->group(function (): void {
+    Route::get('', [NotificationController::class, 'index']);
+    Route::post('read-all', [NotificationController::class, 'readAll']);
+    Route::patch('{notification}/read', [NotificationController::class, 'markRead'])->whereUuid('notification');
 });
 
 /* -------------------------------------------------------------------------
@@ -793,6 +853,86 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         });
         Route::get('exports', [AdminPriceExportController::class])
             ->middleware('can.permission:priceLists');
+    });
+
+    /* -----------------------------------------------------------------
+     |  CMS content (V9 §1). Authorization is per KIND: the twelve grants
+     |  mirrored from KIND_CAPABILITY in client/src/lib/contentRules.ts are
+     |  resolved inside ContentEngine, because only the loaded record knows
+     |  which one applies. Same multi-capability precedent as
+     |  /admin/pricing/preview -- the route keeps a session, the service
+     |  keeps the capability. Static segments are registered before {key}.
+     | -------------------------------------------------------------- */
+    Route::prefix('content')->group(function (): void {
+        Route::get('', [ContentController::class, 'index']);
+        Route::get('completeness', [ContentController::class, 'completeness']);
+        Route::get('preview', [ContentController::class, 'preview']);
+        Route::post('pages', [ContentController::class, 'storePage']);
+        Route::delete('pages/{slug}', [ContentController::class, 'destroyPage'])
+            ->where('slug', '[a-z0-9\-]+');
+
+        // A page key is `page:{slug}`, so the colon belongs in the pattern.
+        Route::get('{key}', [ContentController::class, 'show'])->where('key', '[A-Za-z0-9:_\-]+');
+        Route::put('{key}', [ContentController::class, 'update'])->where('key', '[A-Za-z0-9:_\-]+');
+        Route::get('{key}/versions', [ContentController::class, 'versions'])->where('key', '[A-Za-z0-9:_\-]+');
+        Route::post('{key}/publish', [ContentController::class, 'publish'])->where('key', '[A-Za-z0-9:_\-]+');
+        Route::post('{key}/unpublish', [ContentController::class, 'unpublish'])->where('key', '[A-Za-z0-9:_\-]+');
+        Route::post('{key}/schedule', [ContentController::class, 'schedule'])->where('key', '[A-Za-z0-9:_\-]+');
+        Route::post('{key}/revert', [ContentController::class, 'revert'])->where('key', '[A-Za-z0-9:_\-]+');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Media library (V9 §2) — one capability, `content.media`. Uploads are
+     |  real multipart posts; a private document has no public URL anywhere in
+     |  the JSON and its bytes only leave the app through /download.
+     | -------------------------------------------------------------- */
+    Route::prefix('media')->middleware('can.permission:content.media')->group(function (): void {
+        Route::get('', [MediaController::class, 'index']);
+        Route::post('', [MediaController::class, 'store'])->middleware('throttle:sensitive');
+        Route::post('{media}/replace', [MediaController::class, 'replace'])->whereUuid('media');
+        Route::patch('{media}', [MediaController::class, 'update'])->whereUuid('media');
+        Route::get('{media}/usage', [MediaController::class, 'usage'])->whereUuid('media');
+        Route::get('{media}/download', [MediaController::class, 'download'])->whereUuid('media');
+        Route::delete('{media}', [MediaController::class, 'destroy'])->whereUuid('media');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Support inbox (V9 §3) — one capability, `chats`. Reading a thread is
+     |  an access to a customer's personal data, not only a write, so
+     |  ChatEngine trails the read itself. Threads are addressed by uuid for
+     |  the same reason media is: a numeric id in an inbox URL enumerates
+     |  every other customer's conversation.
+     | -------------------------------------------------------------- */
+    Route::prefix('chat')->middleware('can.permission:chats')->group(function (): void {
+        Route::get('conversations', [AdminChatController::class, 'index']);
+        Route::get('staff', [AdminChatController::class, 'staff']);
+        Route::get('conversations/{conversation}', [AdminChatController::class, 'show'])->whereUuid('conversation');
+        Route::post('conversations/{conversation}/messages', [AdminChatController::class, 'store'])->whereUuid('conversation');
+        Route::patch('conversations/{conversation}', [AdminChatController::class, 'update'])->whereUuid('conversation');
+    });
+
+    /* -----------------------------------------------------------------
+     |  Outbox ledger (V9 §3) — the `outbox` capability, which managers hold.
+     |  Reading who was messaged and resending is support work; rewriting the
+     |  copy every future customer receives is not, so templates live behind
+     |  `settings` (admin-only) instead. Rows are addressed by uuid, and a
+     |  resend creates a new row rather than editing the old outcome.
+     | -------------------------------------------------------------- */
+    Route::prefix('outbox')->middleware('can.permission:outbox')->group(function (): void {
+        Route::get('', [AdminOutboxController::class, 'index']);
+        Route::get('export', [AdminOutboxController::class, 'export']);
+        Route::post('{message}/resend', [AdminOutboxController::class, 'resend'])->whereUuid('message');
+    });
+
+    /* Reading the copy belongs to whoever can read the ledger — the two tabs of one
+     |  screen, and a manager who cannot rewrite the wording still has to see what the
+     |  customer was sent. Only the save is `settings`. */
+    Route::prefix('notification-templates')->group(function (): void {
+        Route::get('', [AdminNotificationTemplateController::class, 'index'])
+            ->middleware('can.permission:outbox');
+        Route::put('{key}', [AdminNotificationTemplateController::class, 'update'])
+            ->where('key', '[a-z][a-z_]{2,59}')
+            ->middleware('can.permission:settings');
     });
 
     /* -----------------------------------------------------------------

@@ -1,6 +1,15 @@
 export { BroadcastChannelTransport } from './BroadcastChannelTransport';
 export { WebSocketTransport, type WebSocketLike, type WebSocketTransportOptions } from './WebSocketTransport';
 export {
+  authorizeReverbChannel,
+  createReverbTransport,
+  reverbChannelForTopic,
+  reverbTopicForChannel,
+  ReverbTransport,
+  type ReverbAuthResponse,
+  type ReverbTransportOptions,
+} from './ReverbTransport';
+export {
   RealtimeClient,
   getRealtimeClient,
   type RealtimeClientOptions,

@@ -45,3 +45,9 @@ Schedule::command('payments:expire-intents')->everyFiveMinutes()->withoutOverlap
 // in-flight ones so a committed domain event is never left unposted. Idempotent
 // per source event (the FinanceEngine receipt), so overlapping runs are safe.
 Schedule::command('finance:process-postings')->everyFiveMinutes()->withoutOverlapping();
+
+// Deliver stranded outbox messages (V9 §3). Enqueue already dispatches the delivery
+// job; this pass only re-hands rows whose lease elapsed, and Outbox::deliver() claims
+// a row atomically, so an overlapping run sends nothing twice and never touches a
+// `sent` or parked `failed` row.
+Schedule::command('lumex:deliver-outbox')->everyFiveMinutes()->withoutOverlapping();

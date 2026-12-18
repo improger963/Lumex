@@ -1,0 +1,1866 @@
+{
+  "seedVersion": 12,
+  "exportedAt": "2026-12-17T20:34:35.750Z",
+  "media": [
+    {
+      "name": "hero-brand-world-desktop-1600",
+      "file": "hero-brand-world-desktop-1600.webp",
+      "folder": "heroes",
+      "filename": "hero-brand-world-desktop-1600.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "LUMEX-ի ընտրությունը",
+        "ru": "Выбор LUMEX"
+      }
+    },
+    {
+      "name": "hero-brand-world-mobile-900",
+      "file": "hero-brand-world-mobile-900.webp",
+      "folder": "heroes",
+      "filename": "hero-brand-world-mobile-900.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "LUMEX-ի ընտրությունը",
+        "ru": "Выбор LUMEX"
+      }
+    },
+    {
+      "name": "hero-professional-tools-desktop-1600",
+      "file": "hero-professional-tools-desktop-1600.webp",
+      "folder": "heroes",
+      "filename": "hero-professional-tools-desktop-1600.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Մասնագիտական գործիքներ",
+        "ru": "Профессиональный инструмент"
+      }
+    },
+    {
+      "name": "hero-professional-tools-mobile-900",
+      "file": "hero-professional-tools-mobile-900.webp",
+      "folder": "heroes",
+      "filename": "hero-professional-tools-mobile-900.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Մասնագիտական գործիքներ",
+        "ru": "Профессиональный инструмент"
+      }
+    },
+    {
+      "name": "hero-hand-tools-desktop-1600",
+      "file": "hero-hand-tools-desktop-1600.webp",
+      "folder": "heroes",
+      "filename": "hero-hand-tools-desktop-1600.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Ձեռքի գործիքներ",
+        "ru": "Ручной инструмент"
+      }
+    },
+    {
+      "name": "hero-hand-tools-mobile-900",
+      "file": "hero-hand-tools-mobile-900.webp",
+      "folder": "heroes",
+      "filename": "hero-hand-tools-mobile-900.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Ձեռքի գործիքներ",
+        "ru": "Ручной инструмент"
+      }
+    },
+    {
+      "name": "hero-new-arrivals-desktop-1600",
+      "file": "hero-new-arrivals-desktop-1600.webp",
+      "folder": "heroes",
+      "filename": "hero-new-arrivals-desktop-1600.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Նորույթներ",
+        "ru": "Новинки"
+      }
+    },
+    {
+      "name": "hero-new-arrivals-mobile-900",
+      "file": "hero-new-arrivals-mobile-900.webp",
+      "folder": "heroes",
+      "filename": "hero-new-arrivals-mobile-900.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Նորույթներ",
+        "ru": "Новинки"
+      }
+    },
+    {
+      "name": "hero-selected-offers-desktop-1600",
+      "file": "hero-selected-offers-desktop-1600.webp",
+      "folder": "heroes",
+      "filename": "hero-selected-offers-desktop-1600.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Զեղչեր",
+        "ru": "Скидки"
+      }
+    },
+    {
+      "name": "hero-selected-offers-mobile-900",
+      "file": "hero-selected-offers-mobile-900.webp",
+      "folder": "heroes",
+      "filename": "hero-selected-offers-mobile-900.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Զեղչեր",
+        "ru": "Скидки"
+      }
+    },
+    {
+      "name": "hero-materials-desktop-1600",
+      "file": "hero-materials-desktop-1600.webp",
+      "folder": "heroes",
+      "filename": "hero-materials-desktop-1600.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Նյութեր և հարդարանք",
+        "ru": "Материалы и отделка"
+      }
+    },
+    {
+      "name": "hero-materials-mobile-900",
+      "file": "hero-materials-mobile-900.webp",
+      "folder": "heroes",
+      "filename": "hero-materials-mobile-900.webp",
+      "mime": "image/webp",
+      "alt": {
+        "hy": "Նյութեր և հարդարանք",
+        "ru": "Материалы и отделка"
+      }
+    }
+  ],
+  "records": [
+    {
+      "key": "site-info",
+      "kind": "siteInfo",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "brandName": {
+          "hy": "LUMEX",
+          "ru": "LUMEX"
+        },
+        "legalName": {
+          "hy": "«ԼՈՒՄԵՔՍ ԳՈՐԾԻՔՆԵՐ» ՍՊԸ",
+          "ru": "ООО «ЛУМЕКС ИНСТРУМЕНТЫ»"
+        },
+        "tagline": {
+          "hy": "Լույս քո աշխատանքին",
+          "ru": "Свет твоей работе"
+        },
+        "description": {
+          "hy": "Շինարարության, վերանորոգման և տան բարեկարգման առցանց հարթակ։",
+          "ru": "Интернет-магазин товаров для строительства, ремонта и обустройства дома."
+        },
+        "copyright": {
+          "hy": "© {{year}} LUMEX։ Բոլոր իրավունքները պաշտպանված են։",
+          "ru": "© {{year}} LUMEX. Все права защищены."
+        }
+      }
+    },
+    {
+      "key": "navigation",
+      "kind": "navigation",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "header": [],
+        "megaMenuFeatured": [],
+        "footerColumns": [],
+        "bottomNav": []
+      }
+    },
+    {
+      "key": "home",
+      "kind": "home",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "blocks": [
+          {
+            "id": "blk-hero",
+            "kind": "hero",
+            "enabled": true,
+            "order": 0,
+            "eyebrow": {
+              "hy": "LUMEX · Լույս քո աշխատանքին",
+              "ru": "LUMEX · Свет твоей работе"
+            },
+            "headline": {
+              "hy": "Լույս քո աշխատանքին",
+              "ru": "Свет твоей работе"
+            },
+            "subtext": {
+              "hy": "Գաղափարից մինչև իրականացում․ բացահայտեք ձեր տան և մասնագիտական նախագծերի համար նախատեսված տեսականին։",
+              "ru": "От идеи до реализации: откройте ассортимент для дома и профессиональных проектов."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Դիտել տեսականին",
+                "ru": "Смотреть каталог"
+              },
+              "url": "/catalog"
+            },
+            "secondaryCta": {
+              "label": {
+                "hy": "Զեղչված ապրանքներ",
+                "ru": "Товары со скидкой"
+              },
+              "url": "/catalog?discounted=true"
+            }
+          },
+          {
+            "id": "blk-categories",
+            "kind": "categoryTiles",
+            "enabled": true,
+            "order": 1,
+            "title": {
+              "hy": "Ընտրեք ըստ բաժինների",
+              "ru": "Категории товаров"
+            }
+          },
+          {
+            "id": "blk-rail-new",
+            "kind": "productRail",
+            "enabled": true,
+            "order": 2,
+            "title": {
+              "hy": "Նորույթներ LUMEX-ում",
+              "ru": "Новинки"
+            },
+            "source": "new"
+          },
+          {
+            "id": "blk-rail-popular",
+            "kind": "productRail",
+            "enabled": true,
+            "order": 3,
+            "title": {
+              "hy": "Հանրաճանաչ ապրանքներ",
+              "ru": "Популярные товары"
+            },
+            "source": "popular"
+          },
+          {
+            "id": "blk-rail-discount",
+            "kind": "productRail",
+            "enabled": true,
+            "order": 4,
+            "title": {
+              "hy": "Շահավետ առաջարկներ",
+              "ru": "Выгодные предложения"
+            },
+            "source": "discounted"
+          },
+          {
+            "id": "blk-brands",
+            "kind": "brandsRow",
+            "enabled": true,
+            "order": 5,
+            "title": {
+              "hy": "Ապրանքանիշներ",
+              "ru": "Бренды"
+            }
+          },
+          {
+            "id": "blk-benefits",
+            "kind": "benefits",
+            "enabled": true,
+            "order": 6,
+            "title": {
+              "hy": "Գնումների հարմար պայմաններ",
+              "ru": "Удобные условия покупки"
+            }
+          },
+          {
+            "id": "blk-cta",
+            "kind": "darkCta",
+            "enabled": true,
+            "order": 7
+          },
+          {
+            "id": "blk-faq",
+            "kind": "faqTeaser",
+            "enabled": true,
+            "order": 8
+          }
+        ]
+      }
+    },
+    {
+      "key": "banners",
+      "kind": "banners",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "items": []
+      }
+    },
+    {
+      "key": "hero-slides",
+      "kind": "heroSlides",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "enabled": true,
+        "autoplayMs": 6000,
+        "transition": "fade",
+        "slides": [
+          {
+            "id": "slide-brand-world",
+            "enabled": true,
+            "order": 0,
+            "imageUrl": "@media:hero-brand-world-desktop-1600",
+            "imageMediaId": "@media:hero-brand-world-desktop-1600",
+            "mobileImageUrl": "@media:hero-brand-world-mobile-900",
+            "mobileImageMediaId": "@media:hero-brand-world-mobile-900",
+            "label": {
+              "hy": "LUMEX-ի ընտրությունը",
+              "ru": "Выбор LUMEX"
+            },
+            "heading": {
+              "hy": "Որակ՝ մտածված դետալներով",
+              "ru": "Качество, продуманное в деталях"
+            },
+            "description": {
+              "hy": "Ընտրում ենք ապրանքանիշներ, որոնց վրա կարելի է հույս դնել՝ և՛ աշխատանքում, և՛ տանը։",
+              "ru": "Выбираем бренды, на которые можно положиться — и в работе, и дома."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Դիտել կատալոգը",
+                "ru": "Смотреть каталог"
+              },
+              "url": "/catalog"
+            },
+            "secondaryCta": {
+              "label": {
+                "hy": "Մեր մասին",
+                "ru": "О нас"
+              },
+              "url": "/page/about"
+            },
+            "align": "left",
+            "textTheme": "dark",
+            "overlayIntensity": 74,
+            "focal": "center"
+          },
+          {
+            "id": "slide-professional-tools",
+            "enabled": true,
+            "order": 1,
+            "imageUrl": "@media:hero-professional-tools-desktop-1600",
+            "imageMediaId": "@media:hero-professional-tools-desktop-1600",
+            "mobileImageUrl": "@media:hero-professional-tools-mobile-900",
+            "mobileImageMediaId": "@media:hero-professional-tools-mobile-900",
+            "label": {
+              "hy": "Մասնագիտական գործիքներ",
+              "ru": "Профессиональный инструмент"
+            },
+            "heading": {
+              "hy": "Ամեն ինչ սկսվում է ճիշտ ընտրությունից",
+              "ru": "Всё начинается с правильного выбора"
+            },
+            "description": {
+              "hy": "Բացահայտեք շինարարության, վերանորոգման և տան բարեկարգման ապրանքները։",
+              "ru": "Откройте товары для строительства, ремонта и обустройства дома."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Դիտել տեսականին",
+                "ru": "Смотреть каталог"
+              },
+              "url": "/catalog"
+            },
+            "secondaryCta": {
+              "label": {
+                "hy": "Ապրանքանիշներ",
+                "ru": "Бренды"
+              },
+              "url": "/brands"
+            },
+            "align": "left",
+            "textTheme": "light",
+            "overlayIntensity": 70,
+            "focal": "center"
+          },
+          {
+            "id": "slide-hand-tools",
+            "enabled": true,
+            "order": 2,
+            "imageUrl": "@media:hero-hand-tools-desktop-1600",
+            "imageMediaId": "@media:hero-hand-tools-desktop-1600",
+            "mobileImageUrl": "@media:hero-hand-tools-mobile-900",
+            "mobileImageMediaId": "@media:hero-hand-tools-mobile-900",
+            "label": {
+              "hy": "Ձեռքի գործիքներ",
+              "ru": "Ручной инструмент"
+            },
+            "heading": {
+              "hy": "Անհրաժեշտ գործիքները՝ ձեռքի տակ",
+              "ru": "Нужные инструменты — под рукой"
+            },
+            "description": {
+              "hy": "Չափման, ամրացման և վերանորոգման աշխատանքների համար նախատեսված գործիքներ։",
+              "ru": "Инструменты для измерений, крепления и ремонтных работ."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Ընտրել գործիքներ",
+                "ru": "Выбрать инструменты"
+              },
+              "url": "/catalog?category=hand-tools"
+            },
+            "secondaryCta": {
+              "label": {
+                "hy": "Բոլոր ապրանքները",
+                "ru": "Все товары"
+              },
+              "url": "/catalog"
+            },
+            "align": "left",
+            "textTheme": "dark",
+            "overlayIntensity": 74,
+            "focal": "center"
+          },
+          {
+            "id": "slide-new-arrivals",
+            "enabled": true,
+            "order": 3,
+            "imageUrl": "@media:hero-new-arrivals-desktop-1600",
+            "imageMediaId": "@media:hero-new-arrivals-desktop-1600",
+            "mobileImageUrl": "@media:hero-new-arrivals-mobile-900",
+            "mobileImageMediaId": "@media:hero-new-arrivals-mobile-900",
+            "label": {
+              "hy": "Նորույթներ",
+              "ru": "Новинки"
+            },
+            "heading": {
+              "hy": "Նորույթներ LUMEX-ում",
+              "ru": "Новинки в LUMEX"
+            },
+            "description": {
+              "hy": "Ծանոթացեք մեր տեսականու վերջին համալրումներին և գտեք նոր լուծումներ ձեր նախագծերի համար։",
+              "ru": "Познакомьтесь с последними поступлениями и найдите новые решения для своих задач."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Դիտել նորույթները",
+                "ru": "Смотреть новинки"
+              },
+              "url": "/catalog?sort=new"
+            },
+            "secondaryCta": {
+              "label": {
+                "hy": "Բոլոր ապրանքները",
+                "ru": "Все товары"
+              },
+              "url": "/catalog"
+            },
+            "align": "left",
+            "textTheme": "dark",
+            "overlayIntensity": 70,
+            "focal": "center"
+          },
+          {
+            "id": "slide-selected-offers",
+            "enabled": true,
+            "order": 4,
+            "imageUrl": "@media:hero-selected-offers-desktop-1600",
+            "imageMediaId": "@media:hero-selected-offers-desktop-1600",
+            "mobileImageUrl": "@media:hero-selected-offers-mobile-900",
+            "mobileImageMediaId": "@media:hero-selected-offers-mobile-900",
+            "label": {
+              "hy": "Զեղչեր",
+              "ru": "Скидки"
+            },
+            "heading": {
+              "hy": "Ավելի շահավետ գնումներ",
+              "ru": "Более выгодные покупки"
+            },
+            "description": {
+              "hy": "Ծանոթացեք գործող զեղչերին և ընտրեք ձեզ անհրաժեշտ ապրանքները։",
+              "ru": "Ознакомьтесь с действующими скидками и выберите нужные товары."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Դիտել զեղչերը",
+                "ru": "Смотреть скидки"
+              },
+              "url": "/catalog?discounted=true"
+            },
+            "secondaryCta": {
+              "label": {
+                "hy": "Ապրանքների բաժիններ",
+                "ru": "Категории товаров"
+              },
+              "url": "/catalog"
+            },
+            "align": "left",
+            "textTheme": "dark",
+            "overlayIntensity": 68,
+            "focal": "center"
+          },
+          {
+            "id": "slide-materials",
+            "enabled": false,
+            "order": 5,
+            "imageUrl": "@media:hero-materials-desktop-1600",
+            "imageMediaId": "@media:hero-materials-desktop-1600",
+            "mobileImageUrl": "@media:hero-materials-mobile-900",
+            "mobileImageMediaId": "@media:hero-materials-mobile-900",
+            "label": {
+              "hy": "Նյութեր և հարդարանք",
+              "ru": "Материалы и отделка"
+            },
+            "heading": {
+              "hy": "Նյութեր յուրաքանչյուր փուլի համար",
+              "ru": "Материалы для каждого этапа"
+            },
+            "description": {
+              "hy": "Սալիկ, քար, մետաղ և փայտ՝ ընտրված նույն որակի սկզբունքով, ինչ մեր գործիքները։",
+              "ru": "Плитка, камень, металл и дерево — с тем же подходом к качеству, что и наш инструмент."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Ծանոթանալ տեսականուն",
+                "ru": "Познакомиться с ассортиментом"
+              },
+              "url": "/catalog"
+            },
+            "align": "left",
+            "textTheme": "dark",
+            "overlayIntensity": 72,
+            "focal": "center"
+          },
+          {
+            "id": "slide-renovation",
+            "enabled": false,
+            "order": 6,
+            "imageUrl": "",
+            "label": {
+              "hy": "Վերանորոգում",
+              "ru": "Ремонт и отделка"
+            },
+            "heading": {
+              "hy": "Վերանորոգումը սկսվում է ճիշտ ընտրությունից",
+              "ru": "Ремонт начинается с правильного выбора"
+            },
+            "description": {
+              "hy": "Յուրաքանչյուր փուլի համար ընտրեք ձեր նախագծին համապատասխան նյութերը, պարագաներն ու գործիքները։",
+              "ru": "Подберите материалы, принадлежности и инструменты для каждого этапа проекта."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Բացահայտել տեսականին",
+                "ru": "Открыть ассортимент"
+              },
+              "url": "/catalog"
+            },
+            "align": "left",
+            "textTheme": "light",
+            "overlayIntensity": 58,
+            "focal": "center"
+          },
+          {
+            "id": "slide-plumbing",
+            "enabled": false,
+            "order": 7,
+            "imageUrl": "",
+            "label": {
+              "hy": "Սանտեխնիկա",
+              "ru": "Сантехника"
+            },
+            "heading": {
+              "hy": "Հարմարավետություն՝ յուրաքանչյուր մանրուքում",
+              "ru": "Комфорт в каждой детали"
+            },
+            "description": {
+              "hy": "Ծորակներ, ցնցուղային համակարգեր, խողովակներ, կցամասեր և ջրի մաքրման լուծումներ՝ ձեր տարածքի համար։",
+              "ru": "Смесители, душевые системы, трубы, фитинги и решения для очистки воды."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Դիտել սանտեխնիկան",
+                "ru": "Смотреть сантехнику"
+              },
+              "url": "/catalog"
+            },
+            "align": "left",
+            "textTheme": "light",
+            "overlayIntensity": 58,
+            "focal": "center"
+          },
+          {
+            "id": "slide-kitchen",
+            "enabled": false,
+            "order": 8,
+            "imageUrl": "",
+            "label": {
+              "hy": "Խոհանոց",
+              "ru": "Кухня"
+            },
+            "heading": {
+              "hy": "Խոհանոց՝ ձեր կենսակերպին համապատասխան",
+              "ru": "Кухня в вашем стиле"
+            },
+            "description": {
+              "hy": "Խոհանոցային լվացարաններ, ծորակներ և աշխատանքային մակերեսներ՝ գեղեցիկ ու գործնական միջավայրի համար։",
+              "ru": "Кухонные мойки, смесители и рабочие поверхности для красивого и функционального пространства."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Դիտել տեսականին",
+                "ru": "Смотреть ассортимент"
+              },
+              "url": "/catalog"
+            },
+            "align": "left",
+            "textTheme": "light",
+            "overlayIntensity": 58,
+            "focal": "center"
+          },
+          {
+            "id": "slide-bathroom",
+            "enabled": false,
+            "order": 9,
+            "imageUrl": "",
+            "label": {
+              "hy": "Լոգասենյակ",
+              "ru": "Ванная комната"
+            },
+            "heading": {
+              "hy": "Լոգասենյակ՝ մտածված մինչև վերջին մանրուքը",
+              "ru": "Ванная, продуманная до мелочей"
+            },
+            "description": {
+              "hy": "Սանիտարական կերամիկա, լվացարաններ, կահույք, հայելիներ և աքսեսուարներ՝ միասնական ինտերիերի համար։",
+              "ru": "Санитарная керамика, раковины, мебель, зеркала и аксессуары для целостного интерьера."
+            },
+            "primaryCta": {
+              "label": {
+                "hy": "Դիտել առաջարկները",
+                "ru": "Смотреть предложения"
+              },
+              "url": "/catalog"
+            },
+            "align": "left",
+            "textTheme": "light",
+            "overlayIntensity": 58,
+            "focal": "center"
+          }
+        ]
+      }
+    },
+    {
+      "key": "daily-offer",
+      "kind": "dailyOffer",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "enabled": true,
+        "mode": "auto",
+        "label": {
+          "hy": "Օրվա հատուկ առաջարկ",
+          "ru": "Спецпредложение дня"
+        },
+        "heading": {
+          "hy": "Օրվա առաջարկ",
+          "ru": "Предложение дня"
+        },
+        "ctaLabel": {
+          "hy": "Դիտել ապրանքը",
+          "ru": "Смотреть товар"
+        },
+        "showCountdown": true
+      }
+    },
+    {
+      "key": "announcement",
+      "kind": "announcement",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "enabled": false,
+        "text": {
+          "hy": "",
+          "ru": ""
+        }
+      }
+    },
+    {
+      "key": "benefits",
+      "kind": "benefits",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "title": {
+          "hy": "Գնումների հարմար պայմաններ",
+          "ru": "Удобные условия покупки"
+        },
+        "items": [
+          {
+            "id": "ben-range",
+            "icon": "ShieldCheck",
+            "title": {
+              "hy": "Տեղեկացված ընտրություն",
+              "ru": "Осознанный выбор"
+            },
+            "text": {
+              "hy": "Ապրանքներ՝ ըստ բաժինների, ընտրության համար անհրաժեշտ բնութագրերով։",
+              "ru": "Товары по категориям с характеристиками, необходимыми для выбора."
+            },
+            "enabled": true
+          },
+          {
+            "id": "ben-compare",
+            "icon": "PackageCheck",
+            "title": {
+              "hy": "Համեմատեք և ընտրեք",
+              "ru": "Сравнивайте и выбирайте"
+            },
+            "text": {
+              "hy": "Զտեք ապրանքներն ըստ անհրաժեշտ բնութագրերի և համեմատեք մոդելները՝ տեղեկացված ընտրություն կատարելու համար։",
+              "ru": "Фильтруйте товары по нужным характеристикам и сравнивайте модели для осознанного выбора."
+            },
+            "enabled": true
+          },
+          {
+            "id": "ben-delivery",
+            "icon": "Truck",
+            "title": {
+              "hy": "Առաքում և ինքնուրույն ստացում",
+              "ru": "Доставка и самовывоз"
+            },
+            "text": {
+              "hy": "Առաքում Երևանում ու մարզերում, ինչպես նաև անվճար ստացում Երևանի խանութ-սրահից։",
+              "ru": "Доставка по Еревану и регионам, а также бесплатный самовывоз из магазина в Ереване."
+            },
+            "enabled": true
+          },
+          {
+            "id": "ben-support",
+            "icon": "Headset",
+            "title": {
+              "hy": "Խորհրդատվություն ընտրության հարցում",
+              "ru": "Помощь в подборе"
+            },
+            "text": {
+              "hy": "Օգնում ենք համեմատել բնութագրերը և ընտրել ձեր նախագծին համապատասխան ապրանքը։",
+              "ru": "Поможем сравнить характеристики и подобрать товар для вашего проекта."
+            },
+            "enabled": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "cta",
+      "kind": "cta",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "enabled": true,
+        "title": {
+          "hy": "Գտեք ձեր նախագծի լուծումը",
+          "ru": "Найдите решение для своего проекта"
+        },
+        "text": {
+          "hy": "Բացահայտեք տեսականին՝ ըստ բաժինների, ապրանքանիշների և ապրանքների բնութագրերի։",
+          "ru": "Изучите ассортимент по категориям, брендам и характеристикам товаров."
+        },
+        "button": {
+          "label": {
+            "hy": "Բոլոր ապրանքները",
+            "ru": "Все товары"
+          },
+          "url": "/catalog"
+        }
+      }
+    },
+    {
+      "key": "faq",
+      "kind": "faq",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "categories": [
+          {
+            "id": "faq-cat-order",
+            "title": {
+              "hy": "Պատվեր և վճարում",
+              "ru": "Заказ и оплата"
+            },
+            "order": 0
+          },
+          {
+            "id": "faq-cat-delivery",
+            "title": {
+              "hy": "Առաքում և ստացում",
+              "ru": "Доставка и получение"
+            },
+            "order": 1
+          },
+          {
+            "id": "faq-cat-warranty",
+            "title": {
+              "hy": "Երաշխիք և վերադարձ",
+              "ru": "Гарантия и возврат"
+            },
+            "order": 2
+          },
+          {
+            "id": "faq-cat-selection",
+            "title": {
+              "hy": "Ընտրություն և համեմատում",
+              "ru": "Выбор и сравнение"
+            },
+            "order": 3
+          },
+          {
+            "id": "faq-cat-account",
+            "title": {
+              "hy": "Հաշիվ և աջակցություն",
+              "ru": "Аккаунт и поддержка"
+            },
+            "order": 4
+          }
+        ],
+        "items": [
+          {
+            "id": "faq-place-order",
+            "categoryId": "faq-cat-order",
+            "question": {
+              "hy": "Ինչպե՞ս ձևակերպել պատվեր։",
+              "ru": "Как оформить заказ?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Ավելացրեք ապրանքները զամբյուղ, անցեք պատվերի ձևակերպմանը և նշեք կոնտակտային տվյալներն ու առաքման եղանակը։ Պատվիրել կարելի է նաև առանց հաշվի. հաշիվը պահում է պատվերների պատմությունը։ Հաստատումից հետո կստանաք պատվերի համարը։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Добавьте товары в корзину, перейдите к оформлению и укажите контактные данные и способ доставки. Заказать можно и без аккаунта; аккаунт сохраняет историю заказов. После подтверждения вы получите номер заказа."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 0,
+            "enabled": true
+          },
+          {
+            "id": "faq-payment-methods",
+            "categoryId": "faq-cat-order",
+            "question": {
+              "hy": "Որո՞նք են վճարման եղանակները։",
+              "ru": "Какие способы оплаты доступны?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Կանխիկ կամ քարտով վճարում առաքման պահին, բանկային փոխանցում, ինչպես նաև առցանց վճարում Idram, Telcell Wallet և ArCa / Visa / Mastercard համակարգերով։ Պատվերի ձևակերպմանը ցուցադրվում են միայն այն եղանակները, որոնք այդ պահին հասանելի են։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Оплата наличными или картой при получении, банковский перевод, а также онлайн-оплата через Idram, Telcell Wallet и ArCa / Visa / Mastercard. При оформлении заказа показываются только доступные в этот момент способы."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 1,
+            "enabled": true
+          },
+          {
+            "id": "faq-prices-vat",
+            "categoryId": "faq-cat-order",
+            "question": {
+              "hy": "Գները ներառու՞մ են ԱԱՀ։",
+              "ru": "Включён ли НДС в цены?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Գները նշվում են հայկական դրամով (֏) և ներառում են ԱԱՀ՝ ըստ գործող դրույքի։ Կիրառված դրույքը ցուցադրվում է պատվերի էջում և հաշիվ-ապրանքագրում։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Цены указаны в армянских драмах (֏) и включают НДС по действующей ставке. Применённая ставка отображается на странице заказа и в счёте."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 2,
+            "enabled": true
+          },
+          {
+            "id": "faq-coupon",
+            "categoryId": "faq-cat-order",
+            "question": {
+              "hy": "Ինչպե՞ս կիրառել զեղչի կոդը։",
+              "ru": "Как применить промокод?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Զամբյուղում կամ պատվերի ձևակերպման քայլում մուտքագրեք զեղչի կոդը և սեղմեք «Կիրառել»։ Վավեր կոդի դեպքում զեղչը ցուցադրվում է պատվերի ամփոփման մեջ։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "В корзине или на шаге оформления введите промокод и нажмите «Применить». Для действующего кода скидка отображается в итогах заказа."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 3,
+            "enabled": true
+          },
+          {
+            "id": "faq-change-order",
+            "categoryId": "faq-cat-order",
+            "question": {
+              "hy": "Կարո՞ղ եմ փոփոխել կամ չեղարկել պատվերը։",
+              "ru": "Можно ли изменить или отменить заказ?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Մինչև պատվերի մշակման մեկնարկը կապվեք մեզ հետ՝ փոփոխության կամ չեղարկման խնդրանքով։ Արդեն մշակված պատվերի դեպքում գործում է վերադարձի կարգը։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "До начала обработки заказа свяжитесь с нами с просьбой об изменении или отмене. Для уже обработанного заказа действует порядок возврата."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 4,
+            "enabled": true
+          },
+          {
+            "id": "faq-invoice",
+            "categoryId": "faq-cat-order",
+            "question": {
+              "hy": "Կարո՞ղ եմ ստանալ հաշիվ-ապրանքագիր։",
+              "ru": "Можно ли получить счёт?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Այո, ձևակերպված պատվերի համար հաշիվ-ապրանքագիրն ունի առանձին էջ և հասանելի է պատվերի էջից։ Կազմակերպության տվյալները նշեք պատվերը ձևակերպելիս կամ ուղարկեք մեզ։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Да, у оформленного заказа есть отдельная страница счёта, доступная со страницы заказа. Реквизиты организации укажите при оформлении или отправьте нам."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 5,
+            "enabled": true
+          },
+          {
+            "id": "faq-delivery-terms",
+            "categoryId": "faq-cat-delivery",
+            "question": {
+              "hy": "Ինչպե՞ս են հաշվարկվում առաքման պայմանները։",
+              "ru": "Как рассчитываются условия доставки?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Առաքման եղանակները, արժեքը և սպասվող ժամկետը ցուցադրվում են պատվերի ձևակերպման ժամանակ՝ ըստ նշված հասցեի։ Երևանի և մարզերի սակագները, ինչպես նաև անվճար առաքման շեմերը ներկայացված են «Առաքման պայմաններ» էջում։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Способы доставки, стоимость и срок отображаются при оформлении заказа по указанному адресу. Тарифы по Еревану и регионам, а также пороги бесплатной доставки указаны на странице «Условия доставки»."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 6,
+            "enabled": true
+          },
+          {
+            "id": "faq-pickup",
+            "categoryId": "faq-cat-delivery",
+            "question": {
+              "hy": "Կարո՞ղ եմ պատվերը վերցնել խանութից։",
+              "ru": "Можно ли забрать заказ из магазина?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Այո, պատվերի ձևակերպմանը ընտրեք «Խանութից վերցնել» եղանակը։ Հայտնվելուց հետո պատվերին կարող եք հետևել անձնական էջից։ Հասցեն և աշխատանքային ժամերը նշված են «Կապ մեզ հետ» էջում։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Да, при оформлении выберите способ «Самовывоз». После поступления заказ можно отслеживать в личном кабинете. Адрес и часы работы указаны на странице «Контакты»."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 7,
+            "enabled": true
+          },
+          {
+            "id": "faq-track-order",
+            "categoryId": "faq-cat-delivery",
+            "question": {
+              "hy": "Ինչպե՞ս հետևել պատվերին։",
+              "ru": "Как отследить заказ?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Բացեք «Հետևել պատվերին» էջը և նշեք պատվերի համարը։ Եթե ունեք հաշիվ, պատվերներն ու դրանց կարգավիճակները տեսանելի են նաև անձնական էջում։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Откройте страницу «Отследить заказ» и укажите номер заказа. Если у вас есть аккаунт, заказы и их статусы также доступны в личном кабинете."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 8,
+            "enabled": true
+          },
+          {
+            "id": "faq-warranty",
+            "categoryId": "faq-cat-warranty",
+            "question": {
+              "hy": "Ինչպե՞ս է գործում երաշխիքը։",
+              "ru": "Как действует гарантия?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Երաշխիքային ժամկետը նշված է յուրաքանչյուր ապրանքի էջում՝ բնութագրերի աղյուսակում։ Երաշխիքային դիմումի դեպքում պահպանեք գնման կտրոնը և գործարանային փաթեթավորումը։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Гарантийный срок указан на странице каждого товара в таблице характеристик. Для гарантийного обращения сохраните чек и заводскую упаковку."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 9,
+            "enabled": true
+          },
+          {
+            "id": "faq-returns",
+            "categoryId": "faq-cat-warranty",
+            "question": {
+              "hy": "Որո՞նք են վերադարձի պայմանները։",
+              "ru": "Каковы условия возврата?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Վերադարձի ժամկետները, պայմաններն ու բացառությունները նկարագրված են «Վերադարձ և փոխանակում» էջում։ Ընդհանուր պահանջներն են՝ գործարանային փաթեթավորում, ամբողջական լրակազմ և գնման կտրոն։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Сроки, условия и исключения возврата описаны на странице «Возврат и обмен». Общие требования: заводская упаковка, полная комплектация и чек."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 10,
+            "enabled": true
+          },
+          {
+            "id": "faq-damaged",
+            "categoryId": "faq-cat-warranty",
+            "question": {
+              "hy": "Ի՞նչ անել, եթե ապրանքը վնասված է կամ թերի։",
+              "ru": "Что делать, если товар повреждён или неполный?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Կապվեք մեզ հետ առաքումից հետո՝ նշելով պատվերի համարը և նկարագրելով խնդիրը։ Կառաջարկենք փոխանակում կամ վերադարձ՝ ըստ վերադարձի պայմանների։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Свяжитесь с нами после доставки, указав номер заказа и описав проблему. Мы предложим обмен или возврат согласно условиям возврата."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 11,
+            "enabled": true
+          },
+          {
+            "id": "faq-find-product",
+            "categoryId": "faq-cat-selection",
+            "question": {
+              "hy": "Ինչպե՞ս գտնել անհրաժեշտ ապրանքը։",
+              "ru": "Как найти нужный товар?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Օգտագործեք որոնման դաշտը՝ ապրանքի անվանումով, ապրանքանիշով կամ կոդով։ Տեսականու էջերում ապրանքները կարող եք զտել ըստ բաժնի, ապրանքանիշի, գնի և առկայության։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Используйте поиск по названию товара, бренду или артикулу. В каталоге товары можно отфильтровать по категории, бренду, цене и наличию."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 12,
+            "enabled": true
+          },
+          {
+            "id": "faq-compare-products",
+            "categoryId": "faq-cat-selection",
+            "question": {
+              "hy": "Ինչպե՞ս համեմատել մի քանի ապրանք։",
+              "ru": "Как сравнить несколько товаров?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Ավելացրեք ապրանքները համեմատման ցուցակում և բացեք համեմատման էջը՝ բնութագրերը կողք կողքի տեսնելու համար։ Աղյուսակում կարող եք ցուցադրել միայն տարբերությունները։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Добавьте товары в список сравнения и откройте страницу сравнения, чтобы увидеть характеристики рядом. В таблице можно показать только отличия."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 13,
+            "enabled": true
+          },
+          {
+            "id": "faq-availability",
+            "categoryId": "faq-cat-selection",
+            "question": {
+              "hy": "Ինչպե՞ս իմանալ՝ ապրանքն առկա է։",
+              "ru": "Как узнать, есть ли товар в наличии?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Առկայության կարգավիճակը ցուցադրվում է ապրանքի քարտում և էջում։ Եթե ապրանքը ժամանակավորապես առկա չէ, ապրանքի էջում թողեք Ձեր էլ․ հասցեն «Տեղեկացնել, երբ առկա լինի» ձևով։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Наличие указано в карточке и на странице товара. Если товара временно нет, оставьте e-mail в форме «Сообщить о поступлении» на странице товара."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 14,
+            "enabled": true
+          },
+          {
+            "id": "faq-account",
+            "categoryId": "faq-cat-account",
+            "question": {
+              "hy": "Ի՞նչ է տալիս գրանցված հաշիվը։",
+              "ru": "Что даёт зарегистрированный аккаунт?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Անձնական էջում հասանելի են պատվերների պատմությունը, հասցեները, նախընտրածները և ծանուցումները, ինչպես նաև անձնական տվյալների ու գաղտնաբառի կառավարումը։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "В личном кабинете доступны история заказов, адреса, избранное и уведомления, а также управление личными данными и паролем."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 15,
+            "enabled": true
+          },
+          {
+            "id": "faq-password-reset",
+            "categoryId": "faq-cat-account",
+            "question": {
+              "hy": "Մոռացե՞լ եք գաղտնաբառը։",
+              "ru": "Забыли пароль?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Մուտքի էջում ընտրեք «Մոռացե՞լ եք գաղտնաբառը» և մուտքագրեք էլ․ հասցեն։ Եթե հասցեն գրանցված է, կստանաք վերականգնման հղում։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "На странице входа выберите «Забыли пароль?» и укажите e-mail. Если адрес зарегистрирован, вы получите ссылку для восстановления."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 16,
+            "enabled": true
+          },
+          {
+            "id": "faq-wishlist",
+            "categoryId": "faq-cat-account",
+            "question": {
+              "hy": "Ինչպե՞ս պահպանել ընտրված ապրանքները։",
+              "ru": "Как сохранить выбранные товары?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Սեղմեք սրտիկը ապրանքի քարտի վրա՝ ապրանքը նախընտրածներին ավելացնելու համար։ Պահված ապրանքները ցուցադրվում են «Նախընտրածներ» էջում։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Нажмите на сердечко в карточке товара, чтобы добавить его в избранное. Сохранённые товары отображаются на странице «Избранное»."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 17,
+            "enabled": true
+          },
+          {
+            "id": "faq-contact",
+            "categoryId": "faq-cat-account",
+            "question": {
+              "hy": "Ինչպե՞ս կապվել ձեզ հետ։",
+              "ru": "Как с вами связаться?"
+            },
+            "answer": {
+              "hy": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Կոնտակտային տվյալներն ու աշխատանքային ժամերը նշված են «Կապ մեզ հետ» էջում։ Այնտեղից կարող եք նաև պատվիրել հետադարձ զանգ, և մասնագետը կկապվի Ձեզ հետ աշխատանքային ժամերին։"
+                    }
+                  ]
+                }
+              ],
+              "ru": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Контактные данные и часы работы указаны на странице «Контакты». Там же можно заказать обратный звонок — специалист свяжется с вами в рабочее время."
+                    }
+                  ]
+                }
+              ]
+            },
+            "order": 18,
+            "enabled": true
+          }
+        ]
+      }
+    },
+    {
+      "key": "consent",
+      "kind": "consent",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "cookieBanner": {
+          "title": {
+            "hy": "Cookie-ների օգտագործում",
+            "ru": "Использование cookie"
+          },
+          "text": {
+            "hy": "Մենք օգտագործում ենք cookie-ներ՝ կայքի աշխատանքը բարելավելու համար։",
+            "ru": "Мы используем cookie-файлы, чтобы улучшить работу сайта."
+          },
+          "acceptLabel": {
+            "hy": "Ընդունել",
+            "ru": "Принять"
+          },
+          "rejectLabel": {
+            "hy": "Մերժել",
+            "ru": "Отклонить"
+          },
+          "policyLink": "/legal/privacy"
+        }
+      }
+    },
+    {
+      "key": "seo",
+      "kind": "seo",
+      "status": "published",
+      "slug": null,
+      "data": {
+        "titleTemplate": "%s — LUMEX",
+        "defaultDescription": {
+          "hy": "LUMEX՝ շինանյութերի, սանտեխնիկայի, սանիտարական կերամիկայի, լոգարանի կահույքի և պրոֆեսիոնալ գործիքների առցանց հարթակ Հայաստանում։",
+          "ru": "LUMEX — онлайн-площадка сантехники, санитарной керамики, мебели для ванной и профессионального инструмента в Армении."
+        },
+        "hreflang": {
+          "hy": "hy",
+          "ru": "ru"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "key": "page:about",
+      "kind": "page",
+      "status": "published",
+      "slug": "about",
+      "data": {
+        "slug": "about",
+        "title": {
+          "hy": "Մեր մասին",
+          "ru": "О нас"
+        },
+        "seo": {
+          "title": {
+            "hy": "Մեր մասին — LUMEX",
+            "ru": "О нас — LUMEX"
+          },
+          "description": {
+            "hy": "LUMEX՝ շինարարության, վերանորոգման և ինտերիերի լուծումների առցանց հարթակ։",
+            "ru": "LUMEX — онлайн-площадка для строительства, ремонта и интерьерных решений."
+          }
+        },
+        "body": {
+          "hy": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "LUMEX-ը շինարարության, վերանորոգման և տան բարեկարգման համար նախատեսված ապրանքների առցանց խանութ է։ Մեր նպատակն է մեկ հարթակում միավորել սանտեխնիկայի, սանիտարական կերամիկայի, լոգարանի կահույքի, խոհանոցի, ինժեներական համակարգերի և մասնագիտական գործիքների ուղղությունները։"
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Ինչ կարող եք գտնել LUMEX-ում"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "LUMEX-ը նախատեսված է շինարարության, վերանորոգման և տարածքների կահավորման նախագծերի համար։ Ուսումնասիրեք ընթացիկ տեսականին, համեմատեք ապրանքների բնութագրերը և ընտրեք ձեր նախագծին համապատասխան լուծումները։"
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Մեր մոտեցումը"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Մեր մոտեցման հիմքում գործնական կիրառությունն ու տեղեկացված ընտրությունն են։ Համեմատեք ապրանքների բնութագրերը և ընտրեք ձեր տարածքին ու նախագծին համապատասխան լուծումը։"
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Գնումների հարմարավետություն"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Պատվերները կարող եք ձևակերպել առցանց՝ գրանցմամբ կամ առանց գրանցման։ Առաքումն իրականացվում է Երևանում և Հայաստանի բոլոր մարզերում, իսկ պատվերը կարող եք նաև անվճար վերցնել Երևանի խանութ-սրահից։ Տեսականու էջերում կարող եք համեմատել ապրանքները, պահպանել նախընտրածները և ստուգել առկայությունը։"
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Կապ մեզ հետ"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Ապրանքի ընտրության, պատվերի կամ առաքման հետ կապված հարցերով կարող եք զանգահարել, գրել էլ․ փոստով կամ օգտվել հետադարձ կապի ձևից։ Մեր թիմը պատասխանում է աշխատանքային ժամերին՝ Երևան, Արշակունյաց պողոտա 48 հասցեում։"
+                }
+              ]
+            }
+          ],
+          "ru": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "LUMEX — интернет-магазин товаров для строительства, ремонта и благоустройства дома. Наша цель — объединить на одной площадке сантехнику, санитарную керамику, мебель для ванной, товары для кухни, инженерные системы и профессиональные инструменты."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Что можно найти в LUMEX"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "LUMEX создан для проектов строительства, ремонта и обустройства помещений. Изучайте актуальный ассортимент, сравнивайте характеристики товаров и выбирайте решения, подходящие для вашего проекта."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Наш подход"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "В основе нашего подхода — практическое применение и осознанный выбор. Сравнивайте характеристики товаров и выбирайте решение для своего пространства и проекта."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Удобство покупки"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Заказать товар можно онлайн — с регистрацией или без неё. Доставка выполняется по Еревану и всем регионам Армении, также можно бесплатно забрать заказ из магазина в Ереване. На страницах каталога можно сравнивать товары, сохранять избранное и проверять наличие."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Связаться с нами"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "text": "По вопросам подбора товара, заказа или доставки можно позвонить, написать на электронную почту или воспользоваться формой обратной связи. Наша команда отвечает в рабочие часы по адресу: Ереван, проспект Аршакуняц 48."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "key": "page:contact",
+      "kind": "page",
+      "status": "published",
+      "slug": "contact",
+      "data": {
+        "slug": "contact",
+        "title": {
+          "hy": "",
+          "ru": ""
+        },
+        "body": {
+          "hy": [],
+          "ru": []
+        }
+      }
+    },
+    {
+      "key": "page:delivery",
+      "kind": "page",
+      "status": "published",
+      "slug": "delivery",
+      "data": {
+        "slug": "delivery",
+        "title": {
+          "hy": "",
+          "ru": ""
+        },
+        "body": {
+          "hy": [],
+          "ru": []
+        }
+      }
+    },
+    {
+      "key": "page:returns",
+      "kind": "page",
+      "status": "published",
+      "slug": "returns",
+      "data": {
+        "slug": "returns",
+        "title": {
+          "hy": "",
+          "ru": ""
+        },
+        "body": {
+          "hy": [],
+          "ru": []
+        }
+      }
+    },
+    {
+      "key": "page:warranty",
+      "kind": "page",
+      "status": "published",
+      "slug": "warranty",
+      "data": {
+        "slug": "warranty",
+        "title": {
+          "hy": "",
+          "ru": ""
+        },
+        "body": {
+          "hy": [],
+          "ru": []
+        }
+      }
+    },
+    {
+      "key": "page:payment-info",
+      "kind": "page",
+      "status": "published",
+      "slug": "payment-info",
+      "data": {
+        "slug": "payment-info",
+        "title": {
+          "hy": "",
+          "ru": ""
+        },
+        "body": {
+          "hy": [],
+          "ru": []
+        }
+      }
+    },
+    {
+      "key": "page:privacy",
+      "kind": "page",
+      "status": "published",
+      "slug": "privacy",
+      "data": {
+        "slug": "privacy",
+        "title": {
+          "hy": "",
+          "ru": ""
+        },
+        "body": {
+          "hy": [],
+          "ru": []
+        }
+      }
+    },
+    {
+      "key": "page:terms",
+      "kind": "page",
+      "status": "published",
+      "slug": "terms",
+      "data": {
+        "slug": "terms",
+        "title": {
+          "hy": "",
+          "ru": ""
+        },
+        "body": {
+          "hy": [],
+          "ru": []
+        }
+      }
+    },
+    {
+      "key": "page:cookies",
+      "kind": "page",
+      "status": "published",
+      "slug": "cookies",
+      "data": {
+        "slug": "cookies",
+        "title": {
+          "hy": "",
+          "ru": ""
+        },
+        "body": {
+          "hy": [],
+          "ru": []
+        }
+      }
+    }
+  ]
+}

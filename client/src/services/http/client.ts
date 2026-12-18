@@ -122,6 +122,20 @@ function readCookie(name: string): string | null {
   return null;
 }
 
+/**
+ * The readable CSRF synchronizer value, or null when the cookie has not been
+ * issued yet. Cookies are scoped to the host, not the port, so the value the
+ * API sets on `localhost:8000` is readable here on the SPA origin too.
+ *
+ * Consumers that talk to a route outside the `/api/v1` group need this directly:
+ * `POST /broadcasting/auth` sits in Laravel's `web` middleware group, whose
+ * `ValidateCsrfToken` only reads the `X-CSRF-TOKEN` header or `_token` — never
+ * the `x-csrf-token` double-submit name configured for the API group.
+ */
+export function getCsrfToken(): string | null {
+  return readCookie(getCsrfCookieName());
+}
+
 export function getApiBaseUrl(): string {
   const configured = envValue('VITE_API_BASE_URL') || DEFAULT_BASE_URL;
   return configured.replace(/\/+$/, '');

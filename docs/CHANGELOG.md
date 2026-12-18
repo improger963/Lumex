@@ -1104,3 +1104,198 @@ no rebuild of an existing one, only the wiring §01 asks for.
   opening-balance import tool remain open (see `FINANCE_ARCHITECTURE.md` §17.9).
 - Browser (Playwright) evidence for the three new routes still requires an
   installed Chromium build; it was not run in this environment.
+
+## 2026-12-17 — V9: CMS, media library & communication on the real backend
+
+The existing Workstream-2 CMS, the media library and the communication pack stop
+being browser-only. The same client model, keys, lifecycle and fallback chain now sit
+on top of a Laravel backend: one public aggregate read serves the whole storefront,
+authoring and uploads are capability-gated, and the support inbox / notification
+centre are real rows with real delivery. Nothing was rebuilt — the demo path, the
+design system and every commerce, finance and CRM surface are untouched, and no V9
+primitive falls back to mock data silently.
+
+### Content management (§1)
+
+- Two additive migrations: `content_records` (kind, key, status, window, `data`,
+  `version`, `history`) and `media_assets`, plus `ContentKind` (13 kinds — the two
+  the demo never had, `heroSlides` and `dailyOffer`, are included) and
+  `ContentStatus::isEffective`, an exact mirror of `isPubliclyEffective`: `draft`
+  never, `published` unless `unpublishAt` passed, `scheduled` only inside the
+  half-open `[publishAt, unpublishAt)`.
+- `ContentEngine` is the single write path: capability resolved **per kind** from the
+  loaded record (`ContentKind::capability()` mirrors `KIND_CAPABILITY` in
+  `client/src/lib/contentRules.ts`), `expectedVersion` → `409 VERSION_CONFLICT`, the
+  previous data pushed into `history` (capped at 20), `revert` re-commits a snapshot
+  as a new version, and every commit appends an `audit_logs` row through
+  `RecordContentAudit` (synchronous, summary only — the payloads stay in `history`).
+- `SiteContentAssembler` builds `GET /api/v1/site/content`: `siteInfo, navigation,
+  home, banners, heroSlides, dailyOffer, announcement, benefits, cta, faq, consent,
+  seo, pages, mediaUrls, nextScheduleChangeAt`. Drafts, out-of-window records,
+  unpublished pages and private media are structurally absent, so a scheduled
+  campaign cannot leak; the read is cached under one versioned key
+  (`SiteContentCache`) that is bumped **after** the transaction commits.
+- `ContentCompletenessChecker` ports the dashboard and adds the two codes the
+  frontend declared but never emitted: `missing_alt` and `broken_link`.
+- `ContentDefaultsSeeder` (over `server/database/seeders/data/`, produced by
+  `client/scripts/export-content-seed.mts` and `export-notification-templates.mts`) is
+  insert-if-missing: 21 records and 12 media assets on a fresh database, nothing
+  overwritten on a re-run.
+- **No second promotion system.** `dailyOffer` stores mode (`manual` / `auto` /
+  `hidden`), product, fallback product, dedicated artwork, copy and the window — no
+  price and no discount. The storefront card resolves money through the V5
+  `PricingEngine` / `PromotionEngine` price card, and a banner linked to a promotion
+  renders the live percentage instead of hand-written copy.
+
+### Media library (§2)
+
+- `MediaLibrary` writes to Laravel disks: the master upload is kept verbatim and a
+  downscaled WebP derivative is written beside it (GD — no new dependency), the
+  stored path is generated so a client filename can neither traverse nor collide, and
+  `replace` swaps the bytes behind the same uuid so every reference keeps rendering.
+- Privacy is carried by the projection: a `private` asset lives on the `private`
+  disk, has `url: null` in the JSON, is absent from the public aggregate and leaves
+  the app only through the authorized `/admin/media/{uuid}/download` route.
+- Organization and safety: folders, alt text in both locales, `GET /{uuid}/usage`
+  (which content keys point at it) and a delete refused with `409 MEDIA_IN_USE` while
+  anything references it — the row is removed before the bytes, so a crash leaves dead
+  bytes on disk rather than a broken storefront image.
+- Uploads are real multipart posts (`throttle:sensitive`); the `image` rule inspects
+  the file signature, so an executable renamed to `.png` is refused, and a private
+  document may additionally be a `pdf`.
+
+### Communication (§3)
+
+- `chat_conversations` / `chat_messages` (uuid-addressed — a numeric id in an inbox
+  URL would enumerate every other customer's conversation): an anonymous thread that
+  links to a user when they sign in without losing history, an optional `order_id`
+  link, per-side unread counters, staff-only `internal_notes`, a status/assignee
+  workflow and a server-side per-visitor message budget behind `throttle:chat`.
+- Ownership is not a route concern: `ChatEngine` resolves the thread from the
+  server-issued HttpOnly `lumex_chat_access` binding cookie (or the session) and
+  refuses a transcript belonging to somebody else. `visitorId` is generated with
+  `Math.random()` on the client, so it is an identifier, never authorization.
+- The order link validates the server's **numeric** order id (`/^\d{1,20}$/`,
+  verified to exist, else `422 INVALID_ORDER`); `null` unlinks. The client's
+  normalized `Order.id` is the display number, so the picker reads a new raw backend
+  list (`ordersTransport.rawAdminListOrders`, cached under its own
+  `admin.commerceOps.orderDirectory` key) instead of the storefront projection.
+- Notification centre: `in_app_notifications` (the bell, hy/ru titles),
+  `notification_preferences` (five event groups × two channels, identity by
+  user/email/phone so a guest is resolvable by the contact they typed at checkout),
+  `notification_templates` (13 seeded hy/ru keys) and `outbox_messages` — which is
+  both the delivery log and the queue.
+- **Delivery is recorded, never simulated.** `OutboxMail` goes through the configured
+  SMTP transport; a row becomes `sent` only because the transport accepted it, a
+  refusing transport retries on a doubling backoff and then parks `failed` carrying
+  the provider's own words, SMS without a gateway fails instead of reporting a
+  delivery, and a template with no copy is a recorded failure rather than an empty
+  mail. `lumex:deliver-outbox` (every five minutes, `withoutOverlapping`) re-dispatches
+  only rows whose lease elapsed and never touches a `sent` or `failed` row.
+- Realtime: `ContentEvent` → `content.changed`; `ChatEvent` → `chat.message` /
+  `chat.read` on `chat:{uuid}` **and** `admin`; `NotificationEvent` →
+  `notification.new` on `customer.{id}` / `admin`. All after commit. A guest with no
+  server-side session has no authorized channel — those rows stay durable and arrive
+  on the next bell fetch, so the broadcast is an optimization, never the record of
+  delivery.
+
+### Admin panel (§4)
+
+- Six screens, all backend-wired, no duplicate interface: `/admin/content` (hub —
+  every kind with its status, window and completeness), `/admin/content/:kind`
+  (editor — rich text, media picker, schedule, publish/unpublish, versions, revert),
+  `/admin/content/pages` + `/admin/content/pages/:slug`, `/admin/content/media`
+  (library — upload, preview, replace, alt, folder, usage, safe delete),
+  `/admin/chats` (inbox, thread, reply, status, assignee, internal note, order link)
+  and `/admin/outbox` (ledger, export, resend, template editor).
+- The sidebar and router already had these entries; V9 connected them instead of
+  adding parallel pages, and none of the six imports `mockApi` or IndexedDB.
+- Customer side: `LiveChatWidget`, `FloatingContactWidget`, `NotificationBell` and
+  `/admin/notifications` + the account notifications page all route through
+  `hooks/useCommunication`.
+
+### Storefront integration (§5)
+
+- `contentTransport` is the only sanctioned read path in backend mode and documents
+  the absence of a mock fallback; `asMissing()` maps a `404 NOT_FOUND` to `null`/`[]`
+  so demo and server answer identically for an absent record.
+- The homepage is block-driven (`groupHomeSections` over `home.blocks`), the hero
+  carousel reads `heroSlides`, `HomeBelowFold` renders the enabled sections plus
+  `useBanners('home')`, FAQ/legal/contact/static pages read their records, and
+  `useMediaUrl` resolves a `mediaId` through the aggregate's `mediaUrls` map. SEO
+  defaults, the title template and per-page metadata come from the `seo` record.
+- Published content updates live: `content.changed` invalidates the aggregate, the
+  content lists/records/versions/completeness, the media registry, the sitemap and the
+  audit log; in backend mode the facade does not echo a local event, so one mutation
+  produces exactly one invalidation.
+- Armenian and Russian both work end to end: the resolver chain is unchanged
+  (requested locale → the other locale → seed default → `''`), and a present `hy` with
+  an empty `ru` is a warning on the completeness dashboard rather than a blank block.
+
+### Server follow-ups
+
+- `2026_12_17_005000` declared `$t->json('history')->default('[]')`. **MySQL rejects a
+  column default on a JSON type** (SQLSTATE 42000 / 1101) while sqlite accepts it, so
+  the migration passed the test suite and 500'd the dev database with
+  `Table 'lumex.content_records' doesn't exist` → `1101`. The default is gone; the
+  column stays NOT NULL because all three writers already pass `[]` and every reader
+  uses `?? []`. An intermediate attempt added `protected $attributes = ['history' =>
+  []]` to the model, which threw `TypeError: json_decode(): Argument #1 ($json) must
+  be of type string, array given` — a raw attribute default bypasses the `array` cast —
+  and was reverted, keeping the file identical to the schema that was already applied.
+- Comment-only fix: 24 docblock comments wrote `(V9 1)` / `(V9 2)` where the section
+  glyph was lost; they now read `(V9 §1)` / `(V9 §2)`.
+
+### Localization
+
+- Nine new `comm.chatsAdmin.*` keys for the order-link surface (link, unlink, toast,
+  picker title/description/search/hint/empty) in **both** dictionaries; `i18nKeys.test.ts`
+  keeps dictionary parity and usage coverage, so no language renders a partial set.
+
+### Verification
+
+- Server: `ContentContractTest` (10), `ChatContractTest` (9) and
+  `NotificationContractTest` (24) — 43 tests / 687 assertions through the real HTTP
+  stack, covering the seeder's insert-if-missing, draft/private exclusion, per-kind
+  authorization, version conflicts, unsafe payloads and revert, lifecycle and page
+  ordering, media upload → replace → usage → safe delete, non-image and capability
+  refusal, completeness/preview guards, visitor binding and hijack refusal, auto-reply
+  and unread counting, inbox bookkeeping and the order link, the per-visitor budget,
+  thread rebinding, per-channel queuing, opt-outs, guest reachability, `sent`-only-on-
+  acceptance, retry-then-park, SMS-without-a-gateway, empty-copy failure, bell
+  ownership, read-all counting, preference scoping, outbox filtering/export/resend and
+  template versioning. Full suite **189 passed / 1571 assertions**, pint clean.
+- Client: `v9TransportIsolation.test.ts` (5 — demo mode refuses the order link, media
+  folders/private documents/byte replacement and the raw order directory with
+  `501 NOT_IMPLEMENTED`, and an upload with no source at all with
+  `400 MEDIA_SOURCE_REQUIRED`) and `v9BackendMediaUpload.test.ts` (3 — the backend
+  branch refuses a data URL posted as bytes and forwards a real `File`). The transport
+  mode is mocked rather than `vi.stubEnv`-ed because `getApiTransport()` reads
+  `import.meta.env`. Existing V9 suites: `communication.test.ts`, `content.test.ts`,
+  `reverbTransport.test.ts`, `contentRules.test.ts`, `queryKeys.test.ts` — 67 tests
+  together.
+- Gates: `npx tsc --noEmit` clean, `node scripts/check-guards.mjs` PASS on 29 rules,
+  `npx vitest run` **416 passed / 48 files**.
+- Live against the dev MySQL database: both V9 migrations applied (additive only),
+  `ContentDefaultsSeeder` (21 records, 12 media assets) and
+  `NotificationTemplatesSeeder` (13 templates) run, `GET /api/v1/site/content` answers
+  200 (90 KB, all 15 keys — 9 home blocks, 5 hero slides, 9 pages, 19 FAQ items in 5
+  categories, 12 media URLs, `dailyOffer.enabled=true mode=auto`) and a served media
+  file answers `200 image/webp`.
+
+### Still open after V9
+
+- **Product-catalogue images.** The client has no backend product transport (the
+  `api` facade spreads the demo catalogue and only categories are overridden), so
+  `AdminProductMediaController` uploads and the PDP gallery still read the demo
+  catalogue. V9's library is authoritative for content, hero, banner and static-page
+  media; wiring product images means migrating the V3 catalogue slice.
+- The dev database still has the V8.3 finance/treasury migrations pending — additive
+  and out of V9 scope, so they were not run here.
+- The seeded banner set is empty (parity with the client demo seed, not a gap);
+  operators author banners in `/admin/content/banners`.
+- No browser (Playwright) evidence for the six admin routes in this environment, and
+  `server/docs/openapi.yaml` still documents only the health endpoints — it was never
+  extended by any phase.
+- SMS delivery has no gateway configured, so that channel is exercised only by the
+  test that proves it fails instead of claiming a delivery.

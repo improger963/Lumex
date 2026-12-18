@@ -15,7 +15,7 @@ reference material.
 - [API_CONTRACT.md](API_CONTRACT.md) — API boundary, IndexedDB schema, RBAC.
 - [REALTIME.md](REALTIME.md) — realtime topics, transports and the dev relay.
 - [DELIVERY.md](DELIVERY.md) — single-source delivery estimate rules.
-- [CONTENT.md](CONTENT.md) — CMS content engine (draft/publish/schedule).
+- [CONTENT.md](CONTENT.md) — CMS content engine (draft/publish/schedule); §12 covers the server-backed authoritative mode.
 - [ADMIN.md](ADMIN.md) — admin roles, permissions and capabilities.
 - [FINANCE.md](FINANCE.md) — pricing, tax and finance rules.
 - [CHANGELOG.md](CHANGELOG.md) — dated summary of every phase.

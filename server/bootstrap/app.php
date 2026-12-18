@@ -15,6 +15,14 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
+    // Every listener in app/Listeners is registered explicitly in
+    // AppServiceProvider::registerEventListeners(), where the order of same-event
+    // listeners is written down (the audit row is recorded before the cache is
+    // invalidated, the customer notification last). Discovery is on by default and
+    // would register the same 11 listeners a second time — one row per audit, one
+    // email per status change — so it is switched off here rather than the explicit
+    // registrations being deleted to match it.
+    ->withEvents(false)
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',

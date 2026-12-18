@@ -15,6 +15,7 @@ import {
   queryKeys,
 } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
+import { getApiTransport } from '../services/http/client';
 import { getRealtimeClient, useTopic } from '../services/realtime';
 import type {
   AdminChatsParams,
@@ -237,12 +238,26 @@ export function useAdminUpdateChatConversation() {
         status?: ChatConversationStatus;
         assignedManagerId?: string | null;
         internalNotes?: string;
+        /** §3 order-related conversations. Server-only — see {@link isChatOrderLinkSupported}. */
+        orderId?: string | null;
       };
     }) => api.adminUpdateChatConversation(conversationId, patch),
     onSuccess: () => {
       invalidateDomain(queryClient, 'chatChanged');
     },
   });
+}
+
+/**
+ * Whether a thread can be linked to an order.
+ *
+ * The link lives on the conversation row and the server validates the order id
+ * before writing it, so the demo has nothing to validate against and
+ * `chatTransport` answers 501 rather than pretending. The mode is fixed per
+ * build, so this is a plain predicate and not a hook.
+ */
+export function isChatOrderLinkSupported(): boolean {
+  return getApiTransport() === 'http';
 }
 
 export function useAdminStaffUsers() {

@@ -95,6 +95,9 @@ export function MediaPickerField({
     try {
       const url = await readAsDataUrl(file);
       const asset = await createMutation.mutateAsync({
+        // The File is what the server stores; the data URL is what the demo
+        // stores. mediaTransport picks the one its mode requires.
+        file,
         url,
         filename: file.name,
         alt: { hy: '', ru: '' },

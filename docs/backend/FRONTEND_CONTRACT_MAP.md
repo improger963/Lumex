@@ -15,6 +15,10 @@ IndexedDB demo mode and demo data all remain intact.
 | `services/http/categories.ts` | `/categories` GET (bare array, public), POST, PATCH `/{id}`, DELETE `/{id}` (204), POST `/reorder` `{ parentId, orderedIds }`. Codes: `SLUG_TAKEN`, `MAX_DEPTH`, `CATEGORY_IN_USE`, `INVALID_PARENT`, `VERSION_CONFLICT`, `NOT_FOUND`. Server publishes `category.changed` when it answers (facade must not echo). V1 status: contract frozen; slice is first V2 candidate (selector already wired). |
 | `services/http/adminUsers.ts` | `/admin/users` GET → `{ items, page, pageSize, total, totalPages }`; PATCH `/{id}` (`role` / `status` / `adminNote`); POST `/{id}/revoke-sessions` → `{ revoked }`. Role/status changes revoke all target sessions. V1 status: pagination shape adopted as the API convention and implemented as `App\Http\Resources\PaginatedResource`. V2 status: **fully implemented** (`Admin\UserController` + `UpdateUser` / `LogoutAllDevices` Actions; `LAST_ADMIN_PROTECTED` enforced server-side). |
 | `services/apiClient.ts` | Facade over IndexedDB mock; transport selectors `VITE_API_TRANSPORT=http` and `VITE_AUTH_MODE=backend` opt slices in. Post-commit realtime publishing is the facade's job in mock mode; backend-owned slices publish server-side. V1 status: untouched. |
+| `services/http/content.ts` + `contentTransport.ts` | `GET /site/content` (one public aggregate: `siteInfo, navigation, home, banners, heroSlides, dailyOffer, announcement, benefits, cta, faq, consent, seo, pages, mediaUrls, nextScheduleChangeAt`); `GET /admin/content`, `/completeness`, `/preview`, `/{key}`, `/{key}/versions`; `PUT /{key}`, `POST /{key}/publish|unpublish|schedule|revert`; `POST /admin/content/pages`, `DELETE /admin/content/pages/{slug}`. Codes: `VERSION_CONFLICT`, `VERSION_NOT_FOUND`, `CONTENT_INVALID`, `CONTENT_EXISTS`, `CONTENT_NOT_DELETABLE`, `CONTENT_PUBLISHED`, `INVALID_STATUS`, `INVALID_DATE`, `NOT_FOUND`, `FORBIDDEN`. V9 status: **fully implemented** (`Admin\ContentController` + `Services\Content\ContentEngine`, contract in [CONTENT.md](../CONTENT.md) §12 and [API_CONTRACT.md](../API_CONTRACT.md) §7). |
+| `services/http/media.ts` + `mediaTransport.ts` | `GET /admin/media`, `POST /admin/media` (multipart `file`, `filename`, `alt[hy]`, `alt[ru]`, `folder`, `visibility`), `POST /{uuid}/replace`, `PATCH /{uuid}`, `GET /{uuid}/usage`, `GET /{uuid}/download`, `DELETE /{uuid}`. Codes: `MEDIA_REQUIRED`, `MEDIA_MISSING`, `MEDIA_TOO_LARGE`, `MEDIA_IN_USE` (409); a non-image is refused by the `image` rule (`VALIDATION_ERROR`) and a private document additionally accepts `pdf`. The client transport adds `MEDIA_SOURCE_REQUIRED` (demo, no data URL) and `MEDIA_FILE_REQUIRED` (http, no bytes). V9 status: **fully implemented** (`Admin\MediaController` + `Services\Content\MediaLibrary` on the `public`/`private` disks). |
+| `services/http/chat.ts` + `chatTransport.ts` | visitor: `GET|POST /chat/conversation`, `POST /chat/messages`, `POST /chat/read` (binding cookie, per-visitor budget). admin (`can.permission:chats`): `GET /admin/chat/conversations`, `/staff`, `GET|PATCH /admin/chat/conversations/{uuid}`, `POST …/messages`. Codes: `CHAT_ACCESS_DENIED`, `CHAT_PROFILE_REQUIRED`, `INVALID_CHAT_PROFILE`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG`, `RATE_LIMITED`, `INVALID_MANAGER`, `INVALID_ORDER` (422), `VERSION_CONFLICT`. V9 status: **fully implemented** (`ChatController` / `Admin\ChatController` + `Services\Communication\ChatEngine`). |
+| `services/http/notification.ts` + `notificationTransport.ts` | bell: `GET /notifications`, `POST /notifications/read-all`, `PATCH /notifications/{uuid}/read`; account: `GET|PUT /account/notification-preferences`; outbox (`can.permission:outbox`): `GET /admin/outbox`, `/export`, `POST /{uuid}/resend`; templates: `GET /admin/notification-templates` (outbox), `PUT /{key}` (settings). V9 status: **fully implemented** (`NotificationController`, `AccountNotificationController`, `Admin\OutboxController`, `Admin\NotificationTemplateController` + `Services\Communication\{NotificationCenter,Outbox,Preferences,TemplateRenderer}`). |
 
 User projection (`BackendAuthUser`): `id, name, email, phone, role, roles[],
 blocked, emailVerified, adminNote?, lastLoginAt, createdAt`. Roles:
@@ -40,6 +44,21 @@ V1 prepares Reverb + channel authorization (`routes/channels.php`,
 `App\Events\DomainEvent`); it does not replace the frontend's existing
 BroadcastChannel/socket transports.
 
+**V9 status.** `content.changed`, `chat.message`, `chat.read` and `notification.new`
+are emitted by `ContentEvent`, `ChatEvent` and `NotificationEvent` after commit
+(`ShouldDispatchAfterCommit`), and `RealtimeClient` maps them onto the
+`contentChanged` / chat / notification invalidation domains. Chat and notification
+events carry a typed `payload`, not a hint. A thread broadcasts on `chat:{uuid}`
+**and** `admin` (so the inbox badge moves with no thread open); a notification rides
+`customer.{id}` and `admin` when staff are the audience. A guest with no server-side
+session has no authorized channel — those rows stay durable and arrive on the next
+bell fetch, so the broadcast is an optimization, never the record of delivery.
+`ReverbTransport` (Pusher protocol) is selected when `VITE_REALTIME_TRANSPORT=reverb`,
+or when that is unset and `VITE_API_TRANSPORT=http` — and only when
+`VITE_REVERB_APP_KEY` is configured, otherwise the client keeps the previous
+BroadcastChannel / dev-relay behaviour rather than wiring a transport that can only
+report `offline`.
+
 ## 3. Domain map (IndexedDB store → future Laravel module)
 
 | Frontend store / module | Laravel domain (V2+) | Notes |
@@ -61,11 +80,11 @@ BroadcastChannel/socket transports.
 | payment intents / attempts / transactions, refund obligations | Payments & Refunds (V7 §08–§17, §38–§40) | Backend-only: `PaymentsPage.tsx` (`/admin/payments`) and `RefundsPage.tsx` (`/admin/refunds`). No demo counterpart, so demo transport renders a notice and every read rejects rather than fabricating money |
 | `suppliers`, `purchases`, `purchaseReceipts` | Suppliers / Purchases | Receive → stock; cost application (`product.changed` cost hint, admin only) |
 | `financialAdjustments`, `lib/finance.ts`, `mockApiFinance` | Finance | Frontend today: client-side management **estimates** (period P&L from frozen order cost snapshots). Backend V8 shipped the accounting **core** — `FinanceEngine` double-entry journal, chart of accounts, settlement accounts, periods, admin API ([FINANCE_ARCHITECTURE.md](./FINANCE_ARCHITECTURE.md)); not yet wired behind a transport selector |
-| `content`, `mockApiContent` | Content & Media | Draft/publish/schedule/revert versions; `content.changed` |
-| `media` | Content & Media | Public disk; alt text; `content.changed` kind=media |
+| `content`, `mockApiContent` | Content & Media | **Done (V9 §1)** — `content_records` + `ContentEngine`; the client model, keys, lifecycle and fallback chain are unchanged, the server is now the authority. Draft/publish/schedule/revert versions; `content.changed`; one cached public aggregate per page view ([CONTENT.md](../CONTENT.md) §12) |
+| `media` | Content & Media | **Done (V9 §2)** — `media_assets` on the `public`/`private` disks; master + WebP derivative, alt text, folders, usage-guarded delete, authorized download for private documents; `content.changed` kind=media |
 | `reviews`, `callbacks`, `newsletter`, `backInStock` | Communication / Merchandising | Moderation queue events |
-| `chatConversations`, `chatMessages` | Communication | Private `chat:{id}` channels |
-| `outbox`, `notificationTemplates`, `notificationPreferences`, `inAppNotifications` | Notifications | Laravel Notifications; database + mail channels; Mailpit in dev |
+| `chatConversations`, `chatMessages` | Communication | **Done (V9 §3)** — `chat_conversations` / `chat_messages`, uuid-addressed, anonymous start that links to a user without losing history, optional `order_id` link, per-side unread counters, staff-only `internal_notes`, binding-cookie ownership, `throttle:chat` + a per-visitor budget. Private `chat:{uuid}` channels plus `admin` for the inbox badge ([API_CONTRACT.md](../API_CONTRACT.md) §7E) |
+| `outbox`, `notificationTemplates`, `notificationPreferences`, `inAppNotifications` | Notifications | **Done (V9 §3)** — `outbox_messages` is both the delivery log and the queue (`status` becomes `sent` only because a transport accepted it), `notification_templates` (hy/ru per key, admin-editable), `notification_preferences` (five event groups × two channels, identity by user/email/phone so a guest is resolvable), `in_app_notifications` (the bell). `OutboxMail` through the configured SMTP transport (Mailpit in dev); `lumex:deliver-outbox` sweeps stranded rows |
 | `settings` | Settings (per-domain) | Public-safe vs admin-only split (`publicSafe` / `adminOnly` hints) |
 | `auditLogs` | Audit & Security | Append-only audit trail |
 | `retailBackup.ts`, `adminImportDatabase` | Audit & Security / imports | Export/import commands; never demo-as-real data |
@@ -86,6 +105,13 @@ BroadcastChannel/socket transports.
    visitors yet (no `visitorId` claim to authorize against).
    `routes/channels.php` intentionally does not open it; design (signed
    visitor tokens or public-safe-only payloads) is a V2 decision.
+   **V9 leaves it closed on purpose**: a guest's notification and chat rows are
+   durable and reach the guest through the next bell fetch / the binding cookie, and
+   inventing a guest broadcast identity would be a weaker auth surface, not a
+   stronger one. `visitorId` is generated with `Math.random()` in
+   `client/src/lib/notifications.ts`, so it is an identifier, never a secret — the
+   thread is authorized by the server-issued HttpOnly `lumex_chat_access` cookie, not
+   by a value in the request body.
 3. **Reorder + pagination semantics** — `categories.ts` sends whole-tree
    `orderedIds`; `adminUsers.ts` uses the paged shape. Both are accepted as
    conventions (bulk action vs list read), but sorting/filtering query
@@ -139,6 +165,16 @@ BroadcastChannel/socket transports.
    surface is backend-only: in demo transport it rejects instead of reading
    IndexedDB, so no admin screen can render invented money.**
 7. CMS / media / notifications / support / marketing / analytics.
+   **CMS, the media library, the notification centre and the support inbox are Done
+   (V9 — see [CONTENT.md](../CONTENT.md) §12 and
+   [API_CONTRACT.md](../API_CONTRACT.md) §7):** `content_records` + `ContentEngine`
+   behind `GET /site/content` and `/admin/content/**`, `media_assets` +
+   `MediaLibrary` behind `/admin/media/**`, `chat_conversations` / `chat_messages` +
+   `ChatEngine` behind `/chat/**` and `/admin/chat/**`, and
+   `in_app_notifications` / `outbox_messages` / `notification_templates` /
+   `notification_preferences` behind `/notifications`, `/account/notification-preferences`,
+   `/admin/outbox` and `/admin/notification-templates`. Marketing analytics and the
+   review / callback / newsletter moderation queue remain open.
 
 Each slice: Form Requests → Actions/Domain services → Resources → policies →
 after-commit events → OpenAPI update. Demo mode stays available throughout.

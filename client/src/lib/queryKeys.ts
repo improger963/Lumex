@@ -293,6 +293,11 @@ export const queryKeys = {
       // Raw order projection: carries the numeric order id and the `order_items.id`
       // values that the storefront `Order` shape drops.
       order: (id?: string) => ['admin', 'commerce-ops', 'order', id] as const,
+      // Raw order *directory*. Separate from `admin.ordersList`, which is keyed on
+      // the normalized storefront page: same params, different payload shape, so
+      // sharing the key would let one reader cast the other's rows.
+      orderDirectory: (params: Record<string, unknown> = {}) =>
+        ['admin', 'commerce-ops', 'order-directory', params] as const,
     },
     promoRules: ['admin', 'promo-rules'] as const,
     reviews: ['admin', 'reviews'] as const,

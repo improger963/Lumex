@@ -828,4 +828,119 @@ One line per scenario, from the record run (`SUMMARY 01:PASS … 18:PASS (18/18)
 - Left for the owner: nothing was committed, pushed or deployed. New untracked file `scripts/qa-promotions.mjs` is the
   promotion harness; all other temporary probes, screenshots and run logs were deleted.
 
+## V9 — CMS, media & communication on the real backend
 
+**Scope.** Complete the existing Workstream-2 CMS, the media library and the
+communication pack against the Laravel backend. Nothing was rebuilt: the client content
+model, keys, lifecycle, fallback chain, admin navigation and design system are the ones
+already in the repository, and the demo (IndexedDB) path is untouched.
+
+### Server (additive)
+
+- `2026_12_17_005000_create_content_and_media_tables` +
+  `2026_12_17_006000_create_communication_tables`: `content_records`, `media_assets`,
+  `chat_conversations`, `chat_messages`, `notification_preferences`,
+  `notification_templates`, `in_app_notifications`, `outbox_messages`. Conversations,
+  messages and notifications are uuid-addressed; `down()` drops exactly these tables in
+  FK-safe order.
+- Enums: `ContentKind` (13, camelCase — the client's own vocabulary), `ContentStatus`
+  (`isEffective` mirrors `isPubliclyEffective`, half-open window), `ChatConversationStatus`,
+  `ChatSenderRole`, `NotificationChannel` (email, sms), `NotificationEventGroup` (five),
+  `NotificationTemplateKey`, `OutboxStatus` (queued, sent, failed), `InAppNotificationType`.
+- `Services/Content/`: `ContentEngine` (single write path, per-kind capability,
+  `expectedVersion`, `history` ≤ 20, revert-as-new-version), `SiteContentAssembler`
+  (the public aggregate), `ContentDocumentValidator`, `MediaReferences`,
+  `ContentCompletenessChecker` (+ `missing_alt`, `broken_link`), `MediaLibrary`
+  (master + WebP derivative via GD, generated paths, folders, privacy, usage-guarded
+  delete). `Support/SiteContentCache` — one versioned key, bumped after commit.
+- `Services/Communication/`: `ChatEngine` + `ChatAccess` (binding cookie, ownership,
+  per-visitor budget), `NotificationCenter`, `Outbox`, `Preferences`, `TemplateRenderer`,
+  `Templates`, `OrderNotifications`, `WorkingHours`, `PlainText`.
+- Events `ContentEvent` / `ChatEvent` / `NotificationEvent` (after commit, typed
+  payloads), listeners `RecordContentAudit` / `RecordChatAudit` /
+  `NotifyCustomerOnOrderChange`, job `DeliverOutboxMessage`, command
+  `lumex:deliver-outbox` scheduled every five minutes, `Mail/OutboxMail` +
+  `resources/views/mail/outbox.blade.php`.
+- Routes: public `GET /site/content`, `/chat/**`, `/notifications/**`; account
+  `GET|PUT /account/notification-preferences`; admin `/admin/content/**`,
+  `/admin/media/**`, `/admin/chat/**`, `/admin/outbox/**`,
+  `/admin/notification-templates/**`. Permissions: the twelve kind grants mirrored from
+  `KIND_CAPABILITY` (`content.siteInfo`, `navigation`, `homeBuilder`, `banners`,
+  `announcement`, `benefits`, `cta`, `faq`, `pages`, `legal`, `seo`, `merchandising`) plus
+  `content.media`, `chats` and `outbox`.
+- Seeders: `ContentDefaultsSeeder` (insert-if-missing → 21 records, 12 media assets) and
+  `NotificationTemplatesSeeder` (13 hy/ru keys), fed by
+  `client/scripts/export-content-seed.mts` and `export-notification-templates.mts`.
+
+### Client
+
+- Four http modules + four transport selectors: `content(.Transport)`, `media(.Transport)`,
+  `chat(.Transport)`, `notification(.Transport)`. Each exposes `isBackend()`; backend-only
+  primitives reject with `501 NOT_IMPLEMENTED … requires VITE_API_TRANSPORT=http` offline,
+  and `contentTransport.asMissing()` maps `404 NOT_FOUND` to `null`/`[]`.
+- `ordersTransport.rawAdminListOrders` + `queryKeys.admin.commerceOps.orderDirectory`: the
+  chat order link stores the server's numeric order id while `adminGetOrders` normalizes it
+  away into the display number, so the picker reads the raw projection under its own key
+  (sharing `admin.ordersList` would let one reader cast the other's rows).
+- `ReverbTransport` (Pusher protocol) selected by `VITE_REALTIME_TRANSPORT=reverb`, or by
+  `VITE_API_TRANSPORT=http` when unset, and only when `VITE_REVERB_APP_KEY` exists.
+- Admin screens wired, no duplicates: `ContentHubPage`, `ContentEditorPage`,
+  `ContentPagesPage`, `MediaLibraryPage`, `ChatsPage`, `OutboxPage` (plus the existing
+  `/admin/notifications`, `LiveChatWidget`, `FloatingContactWidget`, `NotificationBell`).
+  None of the six imports `mockApi` or IndexedDB.
+- Storefront: `HomePage` (block-driven), `HeroCarousel`, `HomeBelowFold`, `DailyOfferCard`
+  (money only from `useAuthoritativePriceCard` — no second promotion system), `FaqPage`
+  (+ JSON-LD), legal/contact/CMS pages, `useMediaUrl`, `usePageSeo`, `useSeoDefaults`.
+
+### Two real defects found and fixed
+
+1. **MySQL rejected the migration the sqlite suite had approved.**
+   `$t->json('history')->default('[]')` is SQLSTATE 42000 / 1101 on MySQL — the dev
+   database 500'd on `GET /api/v1/site/content` (`Table 'lumex.content_records' doesn't
+   exist` → `1101`) while every test passed. The default is removed; the column stays
+   NOT NULL because all three writers pass `[]` and every reader uses `?? []`. An
+   intermediate `protected $attributes = ['history' => []]` on the model threw
+   `TypeError: json_decode(): Argument #1 ($json) must be of type string, array given`
+   (a raw attribute default bypasses the `array` cast) and was reverted, so the migration
+   file matches the schema that was already applied — no drift, no ALTER.
+2. **The chat order picker would have sent the wrong id.** `normalizeOrder` maps
+   `id: raw.orderNumber || raw.id`, so the client `Order.id` is the display number while
+   `AdminChatUpdateRequest` requires `/^\d{1,20}$/` and `ChatEngine` does
+   `Order::whereKey((int)…)`. Fixed by the raw directory read above; the handler is typed
+   `BackendOrder` and rows render `orderNumber` + status + date (the list projection
+   carries no address).
+
+### Gates (actual output)
+
+- Server: V9-filtered **43 passed / 687 assertions** (`ContentContractTest` 10,
+  `ChatContractTest` 9, `NotificationContractTest` 24); full suite **189 passed / 1571
+  assertions**; `./vendor/bin/pint --test` clean.
+- Client: `npx tsc --noEmit` clean; `node scripts/check-guards.mjs` —
+  `check:guards PASS — 29 hygiene & token rules clean across src/`; `npx vitest run`
+  **416 passed / 48 files** (54.26 s), including the two new V9 files
+  (`v9TransportIsolation.test.ts` 5, `v9BackendMediaUpload.test.ts` 3) and
+  `i18nKeys.test.ts` 3/3 (hy/ru parity + usage coverage for the nine new
+  `comm.chatsAdmin.*` keys).
+- Live: both V9 migrations applied to the dev MySQL database (additive only), seeders run,
+  `GET /api/v1/site/content` → **200**, 90,239 bytes, all 15 keys — 9 home blocks,
+  5 hero slides, 9 pages, 19 FAQ items in 5 categories, 12 media URLs,
+  `dailyOffer.enabled=true mode=auto`, `banners: 0` (parity with the client demo seed);
+  a media file serves `200 image/webp`, 57,644 bytes.
+
+### Blockers / left for the owner
+
+- **Product-catalogue images are the one surface V9 cannot wire**: the client has no
+  backend product transport (the `api` facade spreads the demo catalogue; only categories
+  are overridden), so `AdminProductMediaController` uploads and the PDP gallery still read
+  the demo catalogue. Migrating the V3 catalogue slice is a separate phase.
+- `client/.env` still runs `VITE_API_TRANSPORT=mock` — preserved, not changed. Switching it
+  to `http` is the owner's call; the backend is live and verified.
+- The dev database still has the V8.3 finance/treasury migrations (004000–004800) pending;
+  they are additive and out of V9 scope, so they were not run.
+- No browser (Playwright) evidence for the six admin routes; no Chromium build in this
+  environment. `server/docs/openapi.yaml` still documents only the health endpoints.
+- SMS has no gateway configured, so that channel is covered only by the test proving it
+  fails instead of reporting a delivery.
+- Nothing was committed, pushed or deployed; no new branches; no destructive database
+  operation. 107 paths are modified or untracked, including unrelated local changes that
+  were preserved.

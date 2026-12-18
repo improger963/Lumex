@@ -3,16 +3,21 @@
 namespace App\Providers;
 
 use App\Events\CatalogEvent;
+use App\Events\ChatEvent;
 use App\Events\CommerceEvent;
+use App\Events\ContentEvent;
 use App\Events\FinanceEvent;
 use App\Events\IdentityEvent;
 use App\Events\OrderEvent;
 use App\Events\PricingEvent;
 use App\Listeners\InvalidateOrderCache;
 use App\Listeners\InvalidatePricingCache;
+use App\Listeners\NotifyCustomerOnOrderChange;
 use App\Listeners\RecordAuditEvent;
 use App\Listeners\RecordCatalogAudit;
+use App\Listeners\RecordChatAudit;
 use App\Listeners\RecordCommerceAudit;
+use App\Listeners\RecordContentAudit;
 use App\Listeners\RecordFinanceAudit;
 use App\Listeners\RecordOrderAudit;
 use App\Listeners\RecordPricingAudit;
@@ -256,6 +261,20 @@ class AppServiceProvider extends ServiceProvider
                 )->by($request->user()?->id ?: $request->ip());
             });
         }
+
+        // Public support chat (V9 §3) — keyed by origin only. The contract's
+        // 10-per-minute budget belongs to each visitor and is enforced inside
+        // ChatEngine, where a script cannot spread it across generated ids; this
+        // gate is the outer bound on one machine opening a thread factory.
+        RateLimiter::for('chat', function (Request $request) {
+            /** @var array{max:int,decay:int} $cfg */
+            $cfg = (array) config('lumex.communication.chat.ip_rate_limit', ['max' => 60, 'decay' => 60]);
+
+            return Limit::perMinutes(
+                max(1, (int) ceil($cfg['decay'] / 60)),
+                $cfg['max'],
+            )->by((string) $request->ip());
+        });
     }
 
     /**
@@ -356,7 +375,13 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PricingEvent::class, [InvalidatePricingCache::class, 'handle']);
         Event::listen(OrderEvent::class, [RecordOrderAudit::class, 'handle']);
         Event::listen(OrderEvent::class, [InvalidateOrderCache::class, 'handle']);
+        // After the audit listener on purpose: the order moved whether or not a
+        // customer is reachable, but a notification must never be the thing that
+        // decides whether the mutation is recorded (V9 §3).
+        Event::listen(OrderEvent::class, [NotifyCustomerOnOrderChange::class, 'handle']);
         Event::listen(CommerceEvent::class, [RecordCommerceAudit::class, 'handle']);
         Event::listen(FinanceEvent::class, [RecordFinanceAudit::class, 'handle']);
+        Event::listen(ContentEvent::class, [RecordContentAudit::class, 'handle']);
+        Event::listen(ChatEvent::class, [RecordChatAudit::class, 'handle']);
     }
 }

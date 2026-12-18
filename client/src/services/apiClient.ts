@@ -10,6 +10,13 @@ import { pricingTransport } from './http/pricingTransport';
 import { ordersTransport } from './http/ordersTransport';
 import { commerceV7Transport } from './http/commerceTransport';
 import { crmTransport, financeV83Transport } from './http/financeV83Transport';
+import { contentTransport } from './http/contentTransport';
+import { chatTransport, type ChatConversationPatch } from './http/chatTransport';
+import {
+  mediaTransport,
+  type MediaUploadRequest,
+} from './http/mediaTransport';
+import { notificationTransport } from './http/notificationTransport';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -23,7 +30,13 @@ import {
   type RealtimeTopic,
 } from './realtime';
 import { ApiError } from './types';
-import type { AdminOrdersParams, OperationResult, Order } from './types';
+import type {
+  AdminOrdersParams,
+  ContentKind,
+  LocalizedString,
+  OperationResult,
+  Order,
+} from './types';
 import type { RetailEventType } from './realtime/types';
 
 // Re-export the customer read-model types so admin UI depends on the facade
@@ -1126,7 +1139,7 @@ export const api = {
   async updateMyNotificationPreferences(
     ...args: Parameters<typeof mock.updateMyNotificationPreferences>
   ) {
-    const updated = await mock.updateMyNotificationPreferences(...args);
+    const updated = await notificationTransport.updatePreferences(args[0]);
     broadcastDomainEvent('outboxChanged');
     broadcastDomainEvent('userChanged');
     return updated;
@@ -1135,7 +1148,7 @@ export const api = {
   async markInAppNotificationRead(
     ...args: Parameters<typeof mock.markInAppNotificationRead>
   ) {
-    const res = await mock.markInAppNotificationRead(...args);
+    const res = await notificationTransport.markRead(args[0], args[1]);
     broadcastDomainEvent('userChanged', args[0]);
     return res;
   },
@@ -1143,7 +1156,7 @@ export const api = {
   async markAllInAppNotificationsRead(
     ...args: Parameters<typeof mock.markAllInAppNotificationsRead>
   ) {
-    const res = await mock.markAllInAppNotificationsRead(...args);
+    const res = await notificationTransport.markAllRead(args[0]);
     broadcastDomainEvent('userChanged');
     return res;
   },
@@ -1258,50 +1271,96 @@ export const api = {
     return sub;
   },
 
-  // ---------------- LIVE CHAT & OUTBOX ----------------
+  // ---------------- LIVE CHAT, BELL & OUTBOX (V9 §3) ----------------
+  // Selected by `VITE_API_TRANSPORT`. In backend mode the server owns the thread,
+  // the read receipts, the bell and the delivery ledger, and it announces every
+  // change over Reverb — so the local echoes below are demo-only and a committed
+  // write is never announced twice. `broadcastDomainEvent` stays unconditional:
+  // it only syncs this browser's other tabs and never claims a delivery happened.
+
+  async getVisitorChatConversation(
+    ...args: Parameters<typeof mock.getVisitorChatConversation>
+  ) {
+    return chatTransport.getVisitorThread(args[0]);
+  },
 
   async startOrUpdateVisitorChat(
     ...args: Parameters<typeof mock.startOrUpdateVisitorChat>
   ) {
-    const res = await mock.startOrUpdateVisitorChat(...args);
+    const res = await chatTransport.startThread(args[0]);
     getRealtimeClient().registerOwnedChatConversation(res.conversation.id);
-    publishRealtime({
-      type: 'chat.read',
-      topic: 'admin',
-      payload: {
-        conversationId: res.conversation.id,
-        visitorId: res.conversation.visitorId,
-        readerRole: 'visitor',
-        readAt: res.conversation.updatedAt,
-      },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    if (!chatTransport.isBackend()) {
+      publishRealtime({
+        type: 'chat.read',
+        topic: 'admin',
+        payload: {
+          conversationId: res.conversation.id,
+          visitorId: res.conversation.visitorId,
+          readerRole: 'visitor',
+          readAt: res.conversation.updatedAt,
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     broadcastDomainEvent('chatChanged', res.conversation.id);
     return res;
+  },
+
+  async adminGetOutbox(...args: Parameters<typeof mock.adminGetOutbox>) {
+    return notificationTransport.getOutbox(args[0]);
+  },
+
+  async adminExportOutbox(...args: Parameters<typeof mock.adminExportOutbox>) {
+    return notificationTransport.exportOutbox(args[0]);
   },
 
   async adminResendOutboxMessage(
     ...args: Parameters<typeof mock.adminResendOutboxMessage>
   ) {
-    const updated = await mock.adminResendOutboxMessage(...args);
+    const updated = await notificationTransport.resendOutbox(args[0]);
     broadcastDomainEvent('outboxChanged', updated.id);
     return updated;
+  },
+
+  async adminGetNotificationTemplates(
+    ...args: Parameters<typeof mock.adminGetNotificationTemplates>
+  ) {
+    return notificationTransport.getTemplates();
   },
 
   async adminUpdateNotificationTemplate(
     ...args: Parameters<typeof mock.adminUpdateNotificationTemplate>
   ) {
-    const updated = await mock.adminUpdateNotificationTemplate(...args);
+    const updated = await notificationTransport.updateTemplate(args[0], args[1]);
     broadcastDomainEvent('outboxChanged', args[0]);
     return updated;
   },
 
+  async getMyNotificationPreferences() {
+    return notificationTransport.getPreferences();
+  },
+
+  async getMyMessageHistory() {
+    return notificationTransport.getHistory();
+  },
+
+  async getInAppNotifications(
+    ...args: Parameters<typeof mock.getInAppNotifications>
+  ) {
+    return notificationTransport.getInAppNotifications(args[0]);
+  },
+
+  // The bell's write side (`markInAppNotificationRead`,
+  // `markAllInAppNotificationsRead`) and the preference writer live with the
+  // account mutations above: they are identity-scoped, not ledger-scoped.
+
   async sendVisitorChatMessage(
     ...args: Parameters<typeof mock.sendVisitorChatMessage>
   ) {
-    const res = await mock.sendVisitorChatMessage(...args);
+    const res = await chatTransport.sendMessage(args[0]);
     getRealtimeClient().registerOwnedChatConversation(res.conversation.id);
     const latestMsg = res.messages[res.messages.length - 1];
-    if (latestMsg) {
+    // Demo only: in backend mode the server announces the message over Reverb.
+    if (latestMsg && !chatTransport.isBackend()) {
       publishRealtime({
         type: 'chat.message',
         topic: 'admin',
@@ -1331,62 +1390,79 @@ export const api = {
     return res;
   },
 
+  async adminGetChatConversations(
+    ...args: Parameters<typeof mock.adminGetChatConversations>
+  ) {
+    return chatTransport.listConversations(args[0]);
+  },
+
+  async adminGetStaffUsers(...args: Parameters<typeof mock.adminGetStaffUsers>) {
+    return chatTransport.staffOptions();
+  },
+
   async adminReplyChatMessage(
     ...args: Parameters<typeof mock.adminReplyChatMessage>
   ) {
-    const res = await mock.adminReplyChatMessage(...args);
-    publishRealtime({
-      type: 'chat.message',
-      topic: 'admin',
-      payload: {
-        conversationId: res.conversation.id,
-        visitorId: res.conversation.visitorId,
-        userId: res.conversation.userId,
-        message: res.message,
-        unreadByAdmin: res.conversation.unreadByAdmin,
-        unreadByVisitor: res.conversation.unreadByVisitor,
-      },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const res = await chatTransport.reply(args[0], args[1]);
+    if (!chatTransport.isBackend()) {
+      publishRealtime({
+        type: 'chat.message',
+        topic: 'admin',
+        payload: {
+          conversationId: res.conversation.id,
+          visitorId: res.conversation.visitorId,
+          userId: res.conversation.userId,
+          message: res.message,
+          unreadByAdmin: res.conversation.unreadByAdmin,
+          unreadByVisitor: res.conversation.unreadByVisitor,
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
 
-    publishRealtime({
-      type: 'chat.message',
-      topic: `chat:${res.conversation.id}`,
-      payload: {
-        conversationId: res.conversation.id,
-        visitorId: res.conversation.visitorId,
-        userId: res.conversation.userId,
-        message: res.message,
-        unreadByAdmin: res.conversation.unreadByAdmin,
-        unreadByVisitor: res.conversation.unreadByVisitor,
-      },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+      publishRealtime({
+        type: 'chat.message',
+        topic: `chat:${res.conversation.id}`,
+        payload: {
+          conversationId: res.conversation.id,
+          visitorId: res.conversation.visitorId,
+          userId: res.conversation.userId,
+          message: res.message,
+          unreadByAdmin: res.conversation.unreadByAdmin,
+          unreadByVisitor: res.conversation.unreadByVisitor,
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    broadcastDomainEvent('chatChanged', res.conversation.id);
     return res;
   },
 
   async adminUpdateChatConversation(
-    ...args: Parameters<typeof mock.adminUpdateChatConversation>
+    conversationId: string,
+    patch: ChatConversationPatch,
   ) {
-    const updated = await mock.adminUpdateChatConversation(...args);
-    publishRealtime({
-      type: 'chat.read',
-      topic: 'admin',
-      payload: {
-        conversationId: updated.id,
-        visitorId: updated.visitorId,
-        readerRole: 'staff',
-        readAt: new Date().toISOString(),
-      },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
-    publishRealtime({
-      type: 'chat.read',
-      topic: `chat:${updated.id}`,
-      payload: {
-        conversationId: updated.id,
-        visitorId: updated.visitorId,
-        readerRole: 'staff',
-        readAt: new Date().toISOString(),
-      },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const updated = await chatTransport.updateConversation(conversationId, patch);
+    if (!chatTransport.isBackend()) {
+      publishRealtime({
+        type: 'chat.read',
+        topic: 'admin',
+        payload: {
+          conversationId: updated.id,
+          visitorId: updated.visitorId,
+          readerRole: 'staff',
+          readAt: new Date().toISOString(),
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+      publishRealtime({
+        type: 'chat.read',
+        topic: `chat:${updated.id}`,
+        payload: {
+          conversationId: updated.id,
+          visitorId: updated.visitorId,
+          readerRole: 'staff',
+          readAt: new Date().toISOString(),
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
+    broadcastDomainEvent('chatChanged', updated.id);
     return updated;
   },
 
@@ -1394,8 +1470,11 @@ export const api = {
     ...args: Parameters<typeof mock.markVisitorChatRead>
   ) {
     const visitorId = args[0];
-    const res = await mock.getVisitorChatConversation(visitorId);
-    await mock.markVisitorChatRead(visitorId);
+    await chatTransport.markRead(visitorId);
+    if (chatTransport.isBackend()) return;
+    // Demo only: nothing announces the receipt but this tab, and the conversation
+    // id it must name comes from the thread itself.
+    const res = await chatTransport.getVisitorThread(visitorId);
     if (res.conversation) {
       getRealtimeClient().registerOwnedChatConversation(res.conversation.id);
       publishRealtime({
@@ -1425,27 +1504,30 @@ export const api = {
     ...args: Parameters<typeof mock.adminGetChatMessages>
   ) {
     const conversationId = args[0];
-    const res = await mock.adminGetChatMessages(conversationId);
-    publishRealtime({
-      type: 'chat.read',
-      topic: 'admin',
-      payload: {
-        conversationId,
-        visitorId: res.conversation.visitorId,
-        readerRole: 'staff',
-        readAt: new Date().toISOString(),
-      },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
-    publishRealtime({
-      type: 'chat.read',
-      topic: `chat:${conversationId}`,
-      payload: {
-        conversationId,
-        visitorId: res.conversation.visitorId,
-        readerRole: 'staff',
-        readAt: new Date().toISOString(),
-      },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const res = await chatTransport.getThread(conversationId);
+    // Opening a thread IS the admin read receipt, so the inbox counters move.
+    if (!chatTransport.isBackend()) {
+      publishRealtime({
+        type: 'chat.read',
+        topic: 'admin',
+        payload: {
+          conversationId,
+          visitorId: res.conversation.visitorId,
+          readerRole: 'staff',
+          readAt: new Date().toISOString(),
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+      publishRealtime({
+        type: 'chat.read',
+        topic: `chat:${conversationId}`,
+        payload: {
+          conversationId,
+          visitorId: res.conversation.visitorId,
+          readerRole: 'staff',
+          readAt: new Date().toISOString(),
+        },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return res;
   },
 
@@ -1477,68 +1559,125 @@ export const api = {
     return res;
   },
 
-  // ---------------- CMS CONTENT ----------------
-  // Each mutation publishes ONE `content.changed` event on the public topic so
-  // every open tab (storefront + admin) refreshes via the central invalidation
-  // map. Cross-tab sync is handled by subscribeCrossTabDomainSync in the hooks.
+  // ---------------- CMS CONTENT (V9 §1) & MEDIA (V9 §2) ----------------
+  // Selected by `VITE_API_TRANSPORT`. Each mutation still publishes ONE
+  // `content.changed` event on the public topic so every open tab (storefront +
+  // admin) refreshes via the central invalidation map — but in backend mode the
+  // server is the one that announces it over Reverb, so the local echo is skipped
+  // and a committed change is never applied twice. Cross-tab sync for the demo is
+  // handled by subscribeCrossTabDomainSync in the hooks.
+
+  getPublicSiteContent() {
+    return contentTransport.getPublicSiteContent();
+  },
+
+  previewSiteContent() {
+    return contentTransport.previewSiteContent();
+  },
+
+  listContentRecords(kind?: ContentKind) {
+    return contentTransport.listContentRecords(kind);
+  },
+
+  getContentRecord(key: string) {
+    return contentTransport.getContentRecord(key);
+  },
+
+  listContentVersions(key: string) {
+    return contentTransport.listContentVersions(key);
+  },
+
+  checkContentCompleteness() {
+    return contentTransport.checkContentCompleteness();
+  },
+
+  createContentPage(input: Parameters<typeof contentTransport.createContentPage>[0]) {
+    return contentTransport.createContentPage(input);
+  },
+
+  deleteContentPage(slug: string) {
+    return contentTransport.deleteContentPage(slug);
+  },
 
   async saveContentDraft(
     ...args: Parameters<typeof mock.saveContentDraft>
   ) {
-    const record = await mock.saveContentDraft(...args);
-    publishContentChanged(record.key, record.kind);
+    const record = await contentTransport.saveContentDraft(args[0], args[1]);
+    if (!contentTransport.isBackend()) publishContentChanged(record.key, record.kind);
     return record;
   },
 
   async publishContentRecord(
     ...args: Parameters<typeof mock.publishContentRecord>
   ) {
-    const record = await mock.publishContentRecord(...args);
-    publishContentChanged(record.key, record.kind);
+    const record = await contentTransport.publishContentRecord(args[0], args[1]);
+    if (!contentTransport.isBackend()) publishContentChanged(record.key, record.kind);
     return record;
   },
 
   async unpublishContentRecord(
     ...args: Parameters<typeof mock.unpublishContentRecord>
   ) {
-    const record = await mock.unpublishContentRecord(...args);
-    publishContentChanged(record.key, record.kind);
+    const record = await contentTransport.unpublishContentRecord(args[0], args[1]);
+    if (!contentTransport.isBackend()) publishContentChanged(record.key, record.kind);
     return record;
   },
 
   async scheduleContentRecord(
     ...args: Parameters<typeof mock.scheduleContentRecord>
   ) {
-    const record = await mock.scheduleContentRecord(...args);
-    publishContentChanged(record.key, record.kind);
+    const record = await contentTransport.scheduleContentRecord(
+      args[0],
+      args[1],
+      args[2],
+      args[3],
+    );
+    if (!contentTransport.isBackend()) publishContentChanged(record.key, record.kind);
     return record;
   },
 
   async revertContentToVersion(
     ...args: Parameters<typeof mock.revertContentToVersion>
   ) {
-    const record = await mock.revertContentToVersion(...args);
-    publishContentChanged(record.key, record.kind);
+    const record = await contentTransport.revertContentToVersion(args[0], args[1]);
+    if (!contentTransport.isBackend()) publishContentChanged(record.key, record.kind);
     return record;
   },
 
-  async createMediaAsset(...args: Parameters<typeof mock.createMediaAsset>) {
-    const asset = await mock.createMediaAsset(...args);
-    publishContentChanged(asset.id, 'media');
+  listMediaAssets(params?: Parameters<typeof mediaTransport.listMediaAssets>[0]) {
+    return mediaTransport.listMediaAssets(params);
+  },
+
+  async createMediaAsset(input: MediaUploadRequest) {
+    const asset = await mediaTransport.upload(input);
+    if (!mediaTransport.isBackend()) publishContentChanged(asset.id, 'media');
+    return asset;
+  },
+
+  /** Swaps the bytes behind an existing asset; the id (and every reference) survives. */
+  async replaceMediaAsset(id: string, file: File) {
+    const asset = await mediaTransport.replace(id, file);
+    if (!mediaTransport.isBackend()) publishContentChanged(asset.id, 'media');
     return asset;
   },
 
   async updateMediaAssetAlt(
-    ...args: Parameters<typeof mock.updateMediaAssetAlt>
+    id: string,
+    alt: LocalizedString,
+    folder?: string,
   ) {
-    const asset = await mock.updateMediaAssetAlt(...args);
-    publishContentChanged(asset.id, 'media');
+    const asset = await mediaTransport.updateAlt(id, alt, folder);
+    if (!mediaTransport.isBackend()) publishContentChanged(asset.id, 'media');
     return asset;
   },
 
-  async deleteMediaAsset(...args: Parameters<typeof mock.deleteMediaAsset>) {
-    const res = await mock.deleteMediaAsset(...args);
-    publishContentChanged(args[0], 'media');
+  getMediaAssetUsage(id: string) {
+    return mediaTransport.getUsage(id);
+  },
+
+  async deleteMediaAsset(id: string) {
+    const res = await mediaTransport.delete(id);
+    if (!mediaTransport.isBackend()) publishContentChanged(id, 'media');
     return res;
   },
 };

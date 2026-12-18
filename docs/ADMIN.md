@@ -99,6 +99,8 @@ on direct navigation. `null` means "any staff member".
 | `content/navigation` | `content.navigation` |
 | `content/home` | `content.homeBuilder` |
 | `content/banners` | `content.banners` |
+| `content/slider` | `content.merchandising` |
+| `content/daily-offer` | `content.merchandising` |
 | `content/announcement` | `content.announcement` |
 | `content/benefits` | `content.benefits` |
 | `content/cta` | `content.cta` |

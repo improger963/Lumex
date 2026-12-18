@@ -19,7 +19,8 @@ SCRIPTS := scripts
 .DEFAULT_GOAL := help
 .PHONY: help setup dev stop restart status logs relay \
         infra-up infra-down infra-status migrate \
-        client-install server-install clean-run
+        client-install server-install clean-run \
+        prod-deploy prod-status prod-logs prod-stop prod-backup prod-restore prod-shell prod-artisan
 
 help: ## Show this help
 	@echo "LUMEX development commands:"
@@ -67,3 +68,32 @@ server-install: ## Install server/ composer + npm dependencies
 
 clean-run: ## Remove local runtime state (.run: pids + logs). Does not touch data/volumes.
 	@rm -rf .run && echo "removed .run runtime state"
+
+# ---------------------------------------------------------------------------
+# PRODUCTION (containerized stack: compose.prod.yaml). Requires deploy/.env.prod
+# + deploy/server.prod.env + deploy/tls certs. See docs/DEPLOYMENT.md.
+# These never run migrate:fresh / down -v; volumes are sacred.
+# ---------------------------------------------------------------------------
+prod-deploy: ## Build + roll out the production stack (pre-deploy backup, additive migrate)
+	@$(BASH) deploy/scripts/deploy.sh
+
+prod-status: ## Show production container status
+	@$(BASH) deploy/scripts/prod.sh status
+
+prod-logs: ## Tail production logs (optionally: make prod-logs SVC=app)
+	@$(BASH) deploy/scripts/prod.sh logs $(if $(SVC),$(SVC),)
+
+prod-stop: ## Stop production containers (volumes/data preserved)
+	@$(BASH) deploy/scripts/prod.sh stop
+
+prod-backup: ## Backup MySQL + media to ./backups (RETENTION_DAYS=N optional)
+	@BACKUP_RETENTION_DAYS=$(if $(RETENTION_DAYS),$(RETENTION_DAYS),14) $(BASH) deploy/scripts/backup.sh
+
+prod-restore: ## Restore from a dump: make prod-restore DB=backups/db/x.sql.gz [MEDIA=... PRIV=...]
+	@$(BASH) deploy/scripts/restore.sh --db "$(DB)" $(if $(MEDIA),--media "$(MEDIA)",) $(if $(PRIV),--private-media "$(PRIV)",) $(if $(YES),--yes,)
+
+prod-shell: ## Shell into the app container
+	@$(BASH) deploy/scripts/prod.sh shell
+
+prod-artisan: ## Run artisan in the app container: make prod-artisan ARGS="queue:retry"
+	@$(BASH) deploy/scripts/prod.sh artisan $(ARGS)

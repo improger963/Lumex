@@ -110,15 +110,19 @@ export function AuditLogPage() {
         cell: ({ row }) => (
           <div className="min-w-[140px]">
             <p className="break-words font-medium text-ink">{row.original.actorName}</p>
-            <p className="text-caption text-ink-muted">
-              {row.original.actorRole === 'admin'
-                ? t('admin.roleAdmin')
-                : row.original.actorRole === 'manager'
-                  ? t('admin.roleManager')
-                  : row.original.actorRole === 'customer'
-                    ? t('admin.roleCustomer')
-                    : row.original.actorRole}
-            </p>
+            {/* The server log stores no role snapshot; render nothing rather
+                than an empty badge when the role is unknown (§6). */}
+            {row.original.actorRole ? (
+              <p className="text-caption text-ink-muted">
+                {row.original.actorRole === 'admin'
+                  ? t('admin.roleAdmin')
+                  : row.original.actorRole === 'manager'
+                    ? t('admin.roleManager')
+                    : row.original.actorRole === 'customer'
+                      ? t('admin.roleCustomer')
+                      : row.original.actorRole}
+              </p>
+            ) : null}
           </div>
         ),
       },

@@ -276,6 +276,9 @@ append-only `payment_transactions` ledger is the sole proof of money movement.
 ### C. Admin — payments (`can.permission:payments`)
 
 `GET payments/methods` · `GET payments/intents` · `GET payments/intents/{id}` ·
+`POST payments/intents` (open/reuse an intent for an order — `{orderId, methodCode?}`,
+`methodCode` defaults to the order's `payment_method`; added V10 so staff can record
+cash/bank on a guest order without a customer-initiated intent) ·
 `POST payments/intents/{id}/reconcile` · `POST payments/intents/{id}/attempts` ·
 `GET payments/transactions` · `GET payments/evidence/{id}` ·
 `POST payments/attempts/{id}/confirm-cash` · `POST payments/attempts/{id}/confirm-bank` ·
@@ -611,6 +614,10 @@ socket that can only report `offline`.
 
 ### K. Still open after V9
 
+> Superseded by **§8 (V10–V11)** below: the product-catalogue transport and the
+> pending finance/treasury migrations are now closed. The remaining V9 bullets
+> (browser Playwright evidence, empty seeded banner set) still stand.
+
 - **Product-catalogue images.** The client has no backend product transport (the
   `api` facade spreads the demo catalogue and only categories are overridden), so
   `AdminProductMediaController` uploads and the PDP image gallery still read the demo
@@ -621,3 +628,62 @@ socket that can only report `offline`.
 - No browser (Playwright) evidence for the six admin routes in this environment.
 - The seeded banner set is empty — parity with the client demo seed, not a gap;
   operators author banners in `/admin/content/banners`.
+
+## 8. Backend V10–V11 Server Surface — Full Catalogue & Commerce Integration (2026-12-18)
+
+V10 closes the last V9 gap: in HTTP mode the storefront and admin no longer read the
+IndexedDB demo catalogue. Laravel is the sole authority for products, prices, stock,
+orders and finances. `client/src/services/http/catalog.ts` + `catalogTransport.ts` map
+backend payloads to the client `Product` shape with **no silent mock fallback**; the
+`apiClient` facade routes every catalog read/write through the HTTP transport when
+`VITE_API_TRANSPORT=http`.
+
+### A. Public catalogue (`/api/v1/catalog`, no auth)
+
+- `GET catalog/products` — paginated, filters (`categoryId`, `brandId`, attributes,
+  price band, availability), sort, and real stock quantity per row.
+- `GET catalog/products/{slug}` — PDP: price, gallery from `product_images`, best-seller
+  and availability (`status`, `available_qty`) resolved server-side, never fabricated.
+- `GET catalog/brands`, `GET catalog/categories` — real records.
+- Search, suggestions, related, complementary, best-sellers and recently-viewed are
+  served from the merchandising engine over real data (hy/ru); popularity and sales
+  history come only from actual orders.
+
+### B. Admin catalogue (`can.permission:products`)
+
+- `POST/PUT/PATCH /admin/catalog/products` (create/edit, optimistic `expectedVersion`),
+  `POST /admin/catalog/products/{id}/status` (publish/archive with the required-attribute
+  gate), `POST /admin/catalog/products/{id}/images` (multipart media), bulk operations
+  and CSV import/export.
+- Publish gate: a product cannot go `published` until every required `category_attribute`
+  is filled. `CatalogStructureSeeder` now seeds the real `select` `attribute_options`
+  (mounting_type, material, …) so the gate is satisfiable without inventing specs.
+- **Slug preservation (V10 fix):** on partial update, an absent `slug` key now preserves
+  the existing product slug; an explicit `null` regenerates from SKU. Rule made
+  `sometimes|nullable` in `ProductRequest`; `UpsertProduct` distinguishes
+  absent-vs-null via `array_key_exists`.
+
+### C. Inventory & finance alignment
+
+- Live schema drift repaired: additive idempotent migration
+  `2026_12_18_008000_add_currency_to_inventory_movements.php` restores the
+  `inventory_movements.currency` column the model/migration declared but the dev DB lacked.
+- `POST /admin/inventory/adjustments` (opening/receiving) accepts `unitCost` + `currency`.
+- `OrderInventoryAllocation::warehouse()` relation added — `AdminOrderController` eager
+  loads `allocations.warehouse:id,name`; its absence was 500-ing order confirmation.
+- Admin payment intent creation (see §C above) completes the staff-recorded cash/bank flow.
+
+### D. Local activation
+
+- `client/.env` set to `VITE_API_TRANSPORT=http` with backend + Reverb URLs; V8.3
+  finance/treasury migrations applied additively (no data reset).
+
+### E. Verification (V10–V11)
+
+- Live launch chain (`server/.run/e2e.sh`): **23/23 PASS** — brand → product → image
+  upload → warehouse → stock receive → required attributes → publish → storefront serve →
+  guest cart → checkout → place → admin confirm → intent → attempt → cash capture →
+  processing → shipped → fulfilled → sales report + best-sellers + inventory.
+- Server: pint **900 files PASS**, phpunit **195 tests / 1613 assertions OK**.
+- Client: `tsc --noEmit` clean, `check-guards.mjs` **29 rules PASS**, `vitest run`
+  **416 tests / 48 files PASS**.

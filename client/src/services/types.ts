@@ -725,7 +725,9 @@ export type AuditLogEntry = {
   id: string;
   actorId: string;
   actorName: string;
-  actorRole: UserRole;
+  // Optional: backend audit rows store no role snapshot and the server
+  // projection never invents one (§6); the demo store always sets it.
+  actorRole?: UserRole;
   action: string;
   entityType: string;
   entityId: string;
@@ -931,7 +933,9 @@ export type AdminStats = {
   orders30dPrev: number;
   aov: number;
   aovPrev: number;
-  conversionProxy: {
+  /** Optional (§6): no backend counterpart — the demo derives it from the local
+   *  order store; the server composition omits it and the dashboard hides it. */
+  conversionProxy?: {
     paidOrdersRate: number;
     repeatCustomersRate: number;
     fulfillmentRate: number;
@@ -944,15 +948,20 @@ export type AdminStats = {
   };
   users: {
     total: number;
-    newThisMonth: number;
+    /** Optional (§6): the users projection exposes no creation window; only the
+     *  demo store can compute it. */
+    newThisMonth?: number;
   };
-  pendingReviews: number;
-  pendingCallbacks: number;
-  /** Orders whose promised delivery date is in the past but still open. */
-  ordersAtRisk: number;
-  unreadChats: number;
-  queuedOutbox: number;
-  failedOutbox: number;
+  /** Optional (§6): review / callback / outbox / chat queues have no backend
+   *  endpoint yet; the server composition omits them. */
+  pendingReviews?: number;
+  pendingCallbacks?: number;
+  /** Orders whose promised delivery date is in the past but still open.
+   *  Optional (§6): sourced from the demo store only. */
+  ordersAtRisk?: number;
+  unreadChats?: number;
+  queuedOutbox?: number;
+  failedOutbox?: number;
   avgMarginPercent: number;
   chart: { date: string; revenue: number; orders: number }[];
   topProducts: {
@@ -1332,6 +1341,17 @@ export type SitemapEntry = {
   label?: LocalizedString | string;
 };
 
+/**
+ * Search suggestions (§3): matched products plus the category and brand names
+ * that match the query. Every entry is a real catalog record — nothing is
+ * invented to fill the dropdown.
+ */
+export type SearchSuggestions = {
+  products: PublicProduct[];
+  categories: { id: string; slug: string; name: LocalizedString }[];
+  brands: { id: string; slug: string; name: string }[];
+};
+
 export type AdminGlobalSearchResult = {
   products: AdminProduct[];
   orders: Order[];
@@ -1360,6 +1380,17 @@ export type CartValidationLineIssue = {
   currentPrice?: number;
   requestedQty: number;
   availableStock: number;
+};
+
+/**
+ * Cart lines passed to coupon validation in backend mode (V10 §6): the server
+ * quote engine derives the eligible subtotal from real lines instead of
+ * trusting the client figure.
+ */
+export type CartCouponLine = {
+  productId: string;
+  variantId?: string;
+  qty: number;
 };
 
 export type DatabaseBackupPayload = {

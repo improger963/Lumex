@@ -1,0 +1,195 @@
+# LUMEX — PRODUCTION stack (separate from the dev compose.yaml on purpose).
+# ---------------------------------------------------------------------------
+# The dev file (compose.yaml) only provisions infrastructure; the app tier runs
+# on the host via `make dev`. Production runs EVERYTHING in containers here:
+#   nginx (edge, TLS, SPA + reverse proxy)  →  php-fpm (Laravel API)
+#   reverb (WebSocket) · queue worker · scheduler · mysql · redis
+#
+# Start with:   deploy/scripts/deploy.sh   (or `make prod-deploy`)
+# It reads secrets from deploy/.env.prod  (copy deploy/.env.prod.example):
+#   docker compose --env-file deploy/.env.prod -f compose.prod.yaml up -d
+#
+# Data-safety rules baked in here:
+#   * MySQL + Redis use NAMED volumes — recreating containers never drops data.
+#   * Media uses named volumes so uploads survive redeploys.
+#   * NO container publishes MySQL/Redis to the host; only nginx is exposed.
+#   * The app entrypoint runs ADDITIVE `migrate --force` only — never fresh/wipe.
+name: lumex-prod
+
+# --- reusable bits -----------------------------------------------------------
+x-laravel-env: &laravel-env
+  # Every PHP-tier service shares the same Laravel runtime environment.
+  APP_ENV: production
+  APP_DEBUG: "false"
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+
+x-php-build: &php-build
+  context: .
+  dockerfile: deploy/docker/Dockerfile.php
+
+x-app-volumes: &app-volumes
+  - lumex_storage:/var/www/html/storage
+  - lumex_media_public:/var/www/html/storage/app/public
+  - lumex_bootstrap_cache:/var/www/html/bootstrap/cache
+
+services:
+  # --- edge / web ------------------------------------------------------------
+  nginx:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.client
+      args:
+        # Public bundle config — safe to bake (no secrets). Sourced from
+        # deploy/.env.prod so one file drives both build and runtime.
+        VITE_API_TRANSPORT: http
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
+        VITE_AUTH_MODE: backend
+        VITE_SITE_URL: ${LUMEX_SITE_URL:-https://example.invalid}
+        VITE_CSRF_COOKIE_NAME: lumex_csrf
+        VITE_CSRF_HEADER_NAME: x-csrf-token
+        VITE_REVERB_APP_KEY: ${LUMEX_REVERB_APP_KEY:-}
+        VITE_REVERB_HOST: ${LUMEX_REVERB_HOST:-}
+        VITE_REVERB_PORT: ${LUMEX_REVERB_PORT:-443}
+        VITE_REVERB_SCHEME: ${LUMEX_REVERB_SCHEME:-https}
+    image: lumex/client:latest
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+      reverb:
+        condition: service_started
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - lumex_media_public:/usr/share/nginx/media:ro
+      - ./deploy/tls:/etc/nginx/tls:ro
+      - ./deploy/certbot:/var/www/certbot:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  app:
+    build: *php-build
+    image: lumex/backend:latest
+    restart: unless-stopped
+    env_file:
+      - ./deploy/server.prod.env
+    environment: *laravel-env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "9000"
+    volumes: *app-volumes
+    # No container-level healthcheck: php-fpm speaks FastCGI, not HTTP. Readiness
+    # is verified by deploy.sh via GET /api/v1/health/ready through the edge, and
+    # Docker's restart policy respawns a crashed fpm master.
+
+  # --- realtime --------------------------------------------------------------
+  reverb:
+    image: lumex/backend:latest
+    build: *php-build
+    restart: unless-stopped
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    env_file:
+      - ./deploy/server.prod.env
+    environment: *laravel-env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "8080"
+    volumes: *app-volumes
+
+  # --- background processing (supervised by Docker restart policy) -----------
+  queue:
+    image: lumex/backend:latest
+    restart: unless-stopped
+    # --max-time cycles the worker each hour so deploys pick up new code without
+    # a manual restart; Docker's restart: unless-stopped respawns it. Scale with
+    # `docker compose ... up -d --scale queue=N`.
+    command: ["php", "artisan", "queue:work", "redis", "--tries=3", "--backoff=30", "--sleep=1", "--memory=256", "--max-time=3600"]
+    env_file:
+      - ./deploy/server.prod.env
+    environment: *laravel-env
+    depends_on:
+      app:
+        condition: service_started
+    volumes: *app-volumes
+
+  scheduler:
+    image: lumex/backend:latest
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    env_file:
+      - ./deploy/server.prod.env
+    environment: *laravel-env
+    depends_on:
+      app:
+        condition: service_started
+    volumes: *app-volumes
+
+  # --- stateful infrastructure ----------------------------------------------
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --default-authentication-plugin=caching_sha2_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: Asia/Yerevan
+    # No host port: reachable only on the compose network. For a temporary admin
+    # tunnel run: docker compose ... exec mysql mysql -ulumex -p
+    volumes:
+      - lumex_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-512mb}
+      - --maxmemory-policy
+      - allkeys-lru
+      - --requirepass
+      - ${REDIS_PASSWORD}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - lumex_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  lumex_mysql_data:
+  lumex_redis_data:
+  lumex_media_public:
+  lumex_storage:
+  lumex_bootstrap_cache:

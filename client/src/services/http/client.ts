@@ -141,12 +141,29 @@ export function getApiBaseUrl(): string {
   return configured.replace(/\/+$/, '');
 }
 
+/**
+ * Builds an absolute `/api/v1` URL.
+ *
+ * Array values become repeated `key[]` parameters, because that is the shape the
+ * backend contract uses (`brandId[]`, `categoryIds[]`, `ids[]`) and `set()` would
+ * collapse a filter list into a single comma-joined string the server then
+ * rejects as a non-integer. Empty arrays and blank values are dropped so an
+ * unfiltered request stays free of noise keys.
+ */
 export function buildApiUrl(path: string, query?: Record<string, unknown>): string {
   const url = new URL(`${getApiBaseUrl()}${API_PREFIX}${path}`);
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null && value !== '') {
-      url.searchParams.set(key, String(value));
+    if (value === undefined || value === null || value === '') continue;
+    if (Array.isArray(value)) {
+      const name = key.endsWith('[]') ? key : `${key}[]`;
+      for (const entry of value) {
+        if (entry !== undefined && entry !== null && entry !== '') {
+          url.searchParams.append(name, String(entry));
+        }
+      }
+      continue;
     }
+    url.searchParams.set(key, String(value));
   }
   return url.toString();
 }

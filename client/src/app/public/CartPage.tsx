@@ -282,7 +282,13 @@ export function CartPage() {
     setValidatingCoupon(true);
     setCouponError(null);
     try {
-      const res = await api.validateCoupon(code, subtotal);
+      // Backend mode validates against the server quote engine, which derives
+      // the eligible subtotal from the real cart lines.
+      const res = await api.validateCoupon(code, subtotal, undefined, validItems.map((i) => ({
+        productId: i.productId,
+        variantId: i.variantId,
+        qty: i.qty,
+      })));
       if (
         res.valid &&
         res.discount !== undefined &&

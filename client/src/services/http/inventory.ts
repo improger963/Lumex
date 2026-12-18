@@ -62,19 +62,19 @@ export interface WarehousePayload {
 }
 
 export function listWarehouses(query: Query = {}): Promise<{ items: BackendWarehouse[] }> {
-  return request<{ items: BackendWarehouse[] }>('/warehouses', { query });
+  return request<{ items: BackendWarehouse[] }>('/admin/warehouses', { query });
 }
 
 export function getWarehouse(id: string): Promise<BackendWarehouse> {
-  return request<BackendWarehouse>(`/warehouses/${encodeURIComponent(id)}`);
+  return request<BackendWarehouse>(`/admin/warehouses/${encodeURIComponent(id)}`);
 }
 
 export function createWarehouse(payload: WarehousePayload): Promise<BackendWarehouse> {
-  return request<BackendWarehouse>('/warehouses', { method: 'POST', body: payload });
+  return request<BackendWarehouse>('/admin/warehouses', { method: 'POST', body: payload });
 }
 
 export function updateWarehouse(id: string, payload: WarehousePayload): Promise<BackendWarehouse> {
-  return request<BackendWarehouse>(`/warehouses/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
+  return request<BackendWarehouse>(`/admin/warehouses/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
 }
 
 /** 204 on hard delete; `{ deactivated, reason }` when history forbids removal. */
@@ -82,7 +82,7 @@ export function deleteWarehouse(
   id: string,
 ): Promise<void | { deactivated: boolean; reason: string }> {
   return request<void | { deactivated: boolean; reason: string }>(
-    `/warehouses/${encodeURIComponent(id)}`,
+    `/admin/warehouses/${encodeURIComponent(id)}`,
     { method: 'DELETE' },
   );
 }
@@ -128,16 +128,16 @@ export interface BackendInventoryPicture {
 }
 
 export function listInventory(query: Query = {}): Promise<Paginated<BackendInventoryBalance>> {
-  return request<Paginated<BackendInventoryBalance>>('/inventory', { query });
+  return request<Paginated<BackendInventoryBalance>>('/admin/inventory', { query });
 }
 
 export function listLowStock(query: Query = {}): Promise<Paginated<BackendInventoryBalance>> {
-  return request<Paginated<BackendInventoryBalance>>('/inventory/low-stock', { query });
+  return request<Paginated<BackendInventoryBalance>>('/admin/inventory/low-stock', { query });
 }
 
 /** `identifier` accepts `variant:{id}`, `product:{id}` or a SKU. */
 export function getInventoryPicture(identifier: string): Promise<BackendInventoryPicture> {
-  return request<BackendInventoryPicture>(`/inventory/${encodeURIComponent(identifier)}`);
+  return request<BackendInventoryPicture>(`/admin/inventory/${encodeURIComponent(identifier)}`);
 }
 
 // -----------------------------------------------------------------------------
@@ -188,7 +188,7 @@ export interface BackendInventoryMovement {
 }
 
 export function listMovements(query: Query = {}): Promise<Paginated<BackendInventoryMovement>> {
-  return request<Paginated<BackendInventoryMovement>>('/inventory/movements', { query });
+  return request<Paginated<BackendInventoryMovement>>('/admin/inventory/movements', { query });
 }
 
 // -----------------------------------------------------------------------------
@@ -224,7 +224,7 @@ export interface AdjustStockResult {
 }
 
 export function adjustStock(payload: AdjustStockPayload): Promise<AdjustStockResult> {
-  return request<AdjustStockResult>('/inventory/adjustments', { method: 'POST', body: payload });
+  return request<AdjustStockResult>('/admin/inventory/adjustments', { method: 'POST', body: payload });
 }
 
 // -----------------------------------------------------------------------------
@@ -273,20 +273,20 @@ export interface SettleReservationPayload {
 }
 
 export function listReservations(query: Query = {}): Promise<Paginated<BackendInventoryReservation>> {
-  return request<Paginated<BackendInventoryReservation>>('/inventory/reservations', { query });
+  return request<Paginated<BackendInventoryReservation>>('/admin/inventory/reservations', { query });
 }
 
 export function createReservation(
   payload: ReserveStockPayload,
 ): Promise<{ reservation: BackendInventoryReservation; replayed?: boolean }> {
-  return request('/inventory/reservations', { method: 'POST', body: payload });
+  return request('/admin/inventory/reservations', { method: 'POST', body: payload });
 }
 
 export function settleReservation(
   id: string,
   payload: SettleReservationPayload,
 ): Promise<{ reservation: BackendInventoryReservation; replayed?: boolean }> {
-  return request(`/inventory/reservations/${encodeURIComponent(id)}/settle`, {
+  return request(`/admin/inventory/reservations/${encodeURIComponent(id)}/settle`, {
     method: 'POST',
     body: payload,
   });
@@ -347,19 +347,19 @@ export interface CreateTransferPayload {
 }
 
 export function listTransfers(query: Query = {}): Promise<Paginated<BackendInventoryTransfer>> {
-  return request<Paginated<BackendInventoryTransfer>>('/inventory/transfers', { query });
+  return request<Paginated<BackendInventoryTransfer>>('/admin/inventory/transfers', { query });
 }
 
 export function getTransfer(id: string): Promise<BackendInventoryTransfer> {
-  return request<BackendInventoryTransfer>(`/inventory/transfers/${encodeURIComponent(id)}`);
+  return request<BackendInventoryTransfer>(`/admin/inventory/transfers/${encodeURIComponent(id)}`);
 }
 
 export function createTransfer(payload: CreateTransferPayload): Promise<BackendInventoryTransfer> {
-  return request<BackendInventoryTransfer>('/inventory/transfers', { method: 'POST', body: payload });
+  return request<BackendInventoryTransfer>('/admin/inventory/transfers', { method: 'POST', body: payload });
 }
 
 export function approveTransfer(id: string, expectedVersion?: number): Promise<BackendInventoryTransfer> {
-  return request(`/inventory/transfers/${encodeURIComponent(id)}/approve`, {
+  return request(`/admin/inventory/transfers/${encodeURIComponent(id)}/approve`, {
     method: 'POST',
     body: { expectedVersion },
   });
@@ -369,7 +369,7 @@ export function dispatchTransfer(
   id: string,
   payload: { lines?: Record<string, number>; expectedVersion?: number } = {},
 ): Promise<BackendInventoryTransfer> {
-  return request(`/inventory/transfers/${encodeURIComponent(id)}/dispatch`, {
+  return request(`/admin/inventory/transfers/${encodeURIComponent(id)}/dispatch`, {
     method: 'POST',
     body: payload,
   });
@@ -379,7 +379,7 @@ export function receiveTransfer(
   id: string,
   payload: { lines: Record<string, number>; idempotencyKey?: string | null; expectedVersion?: number },
 ): Promise<BackendInventoryTransfer> {
-  return request(`/inventory/transfers/${encodeURIComponent(id)}/receive`, {
+  return request(`/admin/inventory/transfers/${encodeURIComponent(id)}/receive`, {
     method: 'POST',
     body: payload,
   });
@@ -389,7 +389,7 @@ export function cancelTransfer(
   id: string,
   payload: { reason?: string | null; expectedVersion?: number } = {},
 ): Promise<BackendInventoryTransfer> {
-  return request(`/inventory/transfers/${encodeURIComponent(id)}/cancel`, {
+  return request(`/admin/inventory/transfers/${encodeURIComponent(id)}/cancel`, {
     method: 'POST',
     body: payload,
   });
@@ -453,37 +453,37 @@ export interface RecordCountLinesPayload {
 }
 
 export function listCounts(query: Query = {}): Promise<Paginated<BackendInventoryCount>> {
-  return request<Paginated<BackendInventoryCount>>('/inventory/counts', { query });
+  return request<Paginated<BackendInventoryCount>>('/admin/inventory/counts', { query });
 }
 
 export function getCount(id: string): Promise<BackendInventoryCount> {
-  return request<BackendInventoryCount>(`/inventory/counts/${encodeURIComponent(id)}`);
+  return request<BackendInventoryCount>(`/admin/inventory/counts/${encodeURIComponent(id)}`);
 }
 
 export function createCount(payload: CreateCountPayload): Promise<BackendInventoryCount> {
-  return request<BackendInventoryCount>('/inventory/counts', { method: 'POST', body: payload });
+  return request<BackendInventoryCount>('/admin/inventory/counts', { method: 'POST', body: payload });
 }
 
 export function recordCountLines(id: string, payload: RecordCountLinesPayload): Promise<BackendInventoryCount> {
-  return request(`/inventory/counts/${encodeURIComponent(id)}/lines`, { method: 'POST', body: payload });
+  return request(`/admin/inventory/counts/${encodeURIComponent(id)}/lines`, { method: 'POST', body: payload });
 }
 
 export function submitCount(id: string, expectedVersion?: number): Promise<BackendInventoryCount> {
-  return request(`/inventory/counts/${encodeURIComponent(id)}/submit`, {
+  return request(`/admin/inventory/counts/${encodeURIComponent(id)}/submit`, {
     method: 'POST',
     body: { expectedVersion },
   });
 }
 
 export function approveCount(id: string, expectedVersion?: number): Promise<BackendInventoryCount> {
-  return request(`/inventory/counts/${encodeURIComponent(id)}/approve`, {
+  return request(`/admin/inventory/counts/${encodeURIComponent(id)}/approve`, {
     method: 'POST',
     body: { expectedVersion },
   });
 }
 
 export function cancelCount(id: string, reason?: string | null): Promise<BackendInventoryCount> {
-  return request(`/inventory/counts/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason } });
+  return request(`/admin/inventory/counts/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason } });
 }
 
 // -----------------------------------------------------------------------------
@@ -521,5 +521,5 @@ export type PlanningQuery = {
 };
 
 export function getPlanning(query: PlanningQuery = {}): Promise<BackendPlanning> {
-  return request<BackendPlanning>('/inventory/planning', { query });
+  return request<BackendPlanning>('/admin/inventory/planning', { query });
 }

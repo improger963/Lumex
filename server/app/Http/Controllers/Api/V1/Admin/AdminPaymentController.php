@@ -17,6 +17,7 @@ use App\Http\Resources\PaymentEvidenceResource;
 use App\Http\Resources\PaymentIntentResource;
 use App\Http\Resources\PaymentMethodResource;
 use App\Http\Resources\PaymentTransactionResource;
+use App\Models\Order;
 use App\Models\PaymentAttempt;
 use App\Models\PaymentEvidence;
 use App\Models\PaymentIntent;
@@ -56,6 +57,53 @@ final class AdminPaymentController extends Controller
                 ->map(fn (PaymentMethod $m) => PaymentMethodResource::make($m, admin: true)->resolve($request))
                 ->all(),
         ]);
+    }
+
+    /**
+     * POST /admin/payments/intents — open (or reuse) a payment intent for an order (§08/§12).
+     *
+     * Cash and bank-transfer confirmation is staff work: the admin records payment
+     * without the customer needing to initiate an intent from their own account.
+     * The method code defaults to the order's payment_method; the engine enforces
+     * idempotency (reuses an open intent rather than creating a duplicate).
+     */
+    public function storeIntentAction(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'orderId' => ['required', 'integer', 'exists:orders,id'],
+            'methodCode' => ['sometimes', 'string', 'max:64'],
+        ]);
+
+        /** @var Order $order */
+        $order = Order::query()->findOrFail((int) $validated['orderId']);
+        $this->authorize('view', $order);
+
+        /** @var User $admin */
+        $admin = $request->user();
+        $methodCode = (string) ($validated['methodCode'] ?? $order->payment_method ?? '');
+
+        if ($methodCode === '') {
+            throw new ApiException(422, 'METHOD_REQUIRED', 'No payment method on the order; supply methodCode.');
+        }
+
+        $intent = $this->payments->initiatePayment($order, $methodCode, $admin);
+
+        $this->emitCommerce(
+            AuditEvent::PaymentIntentInitiated,
+            'payment.intent.initiated',
+            [$intent->id],
+            $admin,
+            targetType: 'payment_intent',
+            targetId: (string) $intent->id,
+            hint: ['orderId' => (string) $order->id, 'methodCode' => $methodCode, 'status' => $intent->status],
+            auditMeta: ['order_id' => (string) $order->id, 'method_code' => $methodCode],
+            customerUserId: $order->user_id,
+            request: $request,
+        );
+
+        return response()->json([
+            'intent' => PaymentIntentResource::make($intent, admin: true)->resolve($request),
+        ], 201);
     }
 
     /** GET /admin/payments/intents — filterable intent directory. */

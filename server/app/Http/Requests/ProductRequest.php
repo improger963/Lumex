@@ -47,7 +47,7 @@ final class ProductRequest extends FormRequest
             $this->seoRules(),
             [
                 'sku' => [$isCreate ? 'required' : 'sometimes', 'string', 'max:90', 'regex:/^[A-Za-z0-9._\-\/]+$/'],
-                'slug' => ['nullable', 'string', 'max:200', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+                'slug' => ['sometimes', 'nullable', 'string', 'max:200', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
                 'manufacturerModel' => ['nullable', 'string', 'max:120'],
                 'barcode' => ['nullable', 'string', 'max:64'],
                 'gtin' => ['nullable', 'string', 'max:64'],

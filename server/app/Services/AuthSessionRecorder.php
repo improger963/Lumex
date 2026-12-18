@@ -26,7 +26,7 @@ final class AuthSessionRecorder
         $absolute = (int) config('lumex.auth.session.absolute_seconds', 1_209_600);
 
         return UserSession::query()->updateOrCreate(
-            ['id' => (string) $user->session_id ?: Session::getId()],
+            ['id' => Session::getId()],
             [
                 'user_id' => $user->id,
                 'created_at' => $now,

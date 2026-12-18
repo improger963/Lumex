@@ -13,7 +13,9 @@ use Illuminate\Support\Carbon;
 /**
  * Security audit trail (identity §16).
  *
- * GET /admin/audit-logs  — list, filter by event, actor, since
+ * GET /admin/audit-logs  — list, filter by event, actor, since, target type
+ * and free-text search (the storefront audit console filters by entity type
+ * and a search box, so both are served here rather than guessed client-side)
  *
  * Never returns password / token / cookie material (RecordAuditEvent strips
  * those before they hit the DB, but the Action also enforces immutability
@@ -33,12 +35,28 @@ final class AuditLogController extends Controller
         $event = $request->query('event');
         $since = $request->query('since');
         $actor = $request->query('actorId');
+        $targetType = $request->query('targetType');
+        $search = $request->query('search');
 
         $query = AuditLog::query()
             ->event(is_string($event) ? $event : null)
             ->since(is_string($since) ? Carbon::parse($since) : null)
             ->actor(is_numeric($actor) ? (int) $actor : null)
             ->orderByDesc('occurred_at');
+
+        if (is_string($targetType) && $targetType !== '') {
+            $query->where('target_type', $targetType);
+        }
+
+        if (is_string($search) && trim($search) !== '') {
+            $needle = '%'.trim($search).'%';
+            $query->where(
+                fn ($q) => $q->where('event', 'like', $needle)
+                    ->orWhere('target_type', 'like', $needle)
+                    ->orWhere('target_id', 'like', $needle)
+                    ->orWhere('actor_email', 'like', $needle),
+            );
+        }
 
         $paginator = $query->paginate($perPage)->withQueryString();
 

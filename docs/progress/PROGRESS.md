@@ -1,5 +1,91 @@
 # LUMEX — Implementation progress
 
+## V12 — Production readiness & launch package (COMPLETE — config + scripts, no deploy run)
+
+Objective: make the completed V0–V11 platform installable on a production server once a
+domain, server access and provider credentials are supplied. No rebuild, no new business
+functionality, no production deployment performed, no destructive operations.
+
+### Shipped
+
+- `compose.prod.yaml` — containerized production stack separate from dev `compose.yaml`:
+  nginx edge, php-fpm app, reverb, queue, scheduler, mysql 8.4, redis 7.4. Only nginx is
+  published (80/443); MySQL/Redis internal; named volumes persist DB + media.
+- `deploy/docker/{Dockerfile.php,Dockerfile.client,entrypoint.sh,php.ini}` — PHP 8.5-FPM
+  (`--no-dev`, opcache, pdo_mysql/redis/bcmath/gd/intl/zip), multi-stage Vite→nginx build,
+  boot that waits for deps and runs ADDITIVE `migrate --force` + caches only.
+- `deploy/nginx/lumex.conf` — HTTPS/HSTS + security headers + CSP, SPA fallback, FastCGI→
+  php-fpm, Reverb WS proxy, public `/storage` only (private disk never mapped).
+- `deploy/.env.prod.example` + `deploy/server.prod.env.example` + `client/.env.production.example`
+  + `.dockerignore` + `deploy/tls/README.md` + `deploy/logrotate/lumex.conf`.
+- Ops: `deploy/scripts/{deploy,backup,restore,prod}.sh` + `make prod-*` targets; pre-deploy
+  backup, retention, gated restore, scale/failed-job/restart handling.
+- Commercial readiness: SPA always `http`+`backend` (no mock fallback); payment/SMS/email
+  providers ship explicitly disabled with empty placeholders; cash/bank stay operational.
+
+### Verification
+
+- `docker compose --env-file … -f compose.prod.yaml config` → valid; `bash -n` clean on all
+  five scripts. Dev stack, V0–V11 code and unrelated changes untouched; secrets git-ignored.
+
+### Genuine launch blockers
+
+- TLS cert + real domain are placeholders; must be supplied before live traffic.
+- No external provider accounts (payments/SMS/email) — disabled by design until provided.
+- Off-site backup destination, error tracking/APM and centralised log aggregation not wired.
+
+---
+
+## V10–V11 — Intelligent commerce & full system integration (COMPLETE — live E2E + all gates)
+
+Objective: one operational LUMEX on real Laravel data; retire the demo catalogue in HTTP
+mode without a rebuild. Laravel stays authoritative for prices, stock, orders and finances.
+
+### Implemented
+
+- **Catalogue transport**: `http/catalog.ts` + `http/catalogTransport.ts` map backend
+  product/category/brand/media/availability payloads to the client `Product` shape. When
+  `VITE_API_TRANSPORT=http` the `apiClient` facade uses the server only — no IndexedDB
+  business authority, no fabricated products/stock/orders/payments, no silent mock
+  fallback. Storefront (products, detail, by-ids, related/complementary, brands, search,
+  sitemap, best-sellers) and admin (CRUD, media, bulk, CSV import/export) all wired.
+- **Intelligent commerce**: search, suggestions, related, complementary, best-sellers and
+  recently-viewed served from the merchandising engine over real data (hy/ru); popularity
+  and sales history derive only from actual orders.
+- **Local activation**: `client/.env` → `VITE_API_TRANSPORT=http` with backend + Reverb
+  URLs; pending V8.3 finance/treasury migrations applied additively (data preserved).
+
+### Integration blockers resolved (found by live E2E against dev MySQL)
+
+- Additive idempotent migration `2026_12_18_008000_add_currency_to_inventory_movements.php`
+  repairs live schema drift (`inventory_movements.currency`) that 500'd stock adjustments.
+- `CatalogStructureSeeder` seeds real `select` `attribute_options` so the required-attribute
+  publish gate is satisfiable without inventing specs.
+- `OrderInventoryAllocation::warehouse()` relation added (order confirmation was 500-ing).
+- New `POST /admin/payments/intents` + client `adminCreatePaymentIntent()` enable staff
+  cash/bank recording on guest orders.
+- Slug preservation fix: `ProductRequest.slug` → `sometimes|nullable`; `UpsertProduct`
+  keeps the existing slug when the key is absent, regenerates only on explicit null (was
+  causing a storefront 404 on attribute-only PATCH).
+
+### Verification
+
+- Live launch chain `server/.run/e2e.sh`: **23/23 PASS** — create product → upload image →
+  receive stock → publish → storefront serve → guest cart/checkout/place → admin confirm →
+  intent → attempt → cash capture → ship → fulfil → sales/best-sellers/inventory reports.
+- Server: `pint --test` **900 files PASS**, `phpunit` **195 tests / 1613 assertions OK**.
+- Client: `tsc --noEmit` clean, `check-guards.mjs` **29 rules PASS**, `vitest run`
+  **416 tests / 48 files PASS**.
+
+### Genuine launch blockers
+
+- No production payment/SMS/email provider credentials — those integrations stay explicitly
+  disabled; cash/bank are staff-recorded, never simulated.
+- No browser (Playwright) rendered-control evidence for admin routes in this environment.
+- `server/docs/openapi.yaml` still documents only the health endpoints.
+
+---
+
 ## Promotion System — central «Ակցիաներ և զեղչեր» (COMPLETE — source + unit gates)
 
 All discount surfaces now read and are managed from one destination. The pricing engine stays the only price authority; no historical order was touched.

@@ -59,8 +59,16 @@ final class UpsertProduct
                 $this->guardVersion((int) $product->version, $input['expectedVersion'] ?? null);
             }
 
+            // Slug handling:
+            //   • Create: use explicit slug from input; fall back to SKU-derived.
+            //   • Update with slug absent from payload: preserve existing slug.
+            //   • Update with slug explicitly null: regenerate from SKU.
+            $slugSeed = $isCreate
+                ? ($input['slug'] ?? null)
+                : (array_key_exists('slug', $input) ? ($input['slug'] ?? null) : $product?->slug);
+
             $slug = $this->uniqueSlug(
-                Slug::make($input['slug'] ?? null, [$sku, $input['name']['hy'] ?? null, $input['manufacturerModel'] ?? null], 'p'),
+                Slug::make($slugSeed, [$sku, $input['name']['hy'] ?? null, $input['manufacturerModel'] ?? null], 'p'),
                 $product?->id,
             );
 

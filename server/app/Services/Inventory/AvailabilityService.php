@@ -9,13 +9,16 @@ use Illuminate\Support\Collection;
 
 /**
  * Public availability derivation (V4 §21). Turns inventory-engine balances into
- * the storefront-safe tri-state: available / out_of_stock / unknown. Nothing is
- * fabricated — a product with no initialized stock rows is explicitly "unknown",
- * never "in stock" and never "sold out". Variant-led products aggregate to
- * product level (any in-stock variant makes the product available); balances
- * count only ACTIVE warehouses per the selling rules (§21). Reserved quantities,
- * warehouse identities, and valuation never leave this service.
- *
+ * the storefront-safe tri-state: available / out_of_stock / unknown, plus the one
+ * number a storefront genuinely needs — how many units can actually be sold right
+ * now. Nothing is fabricated: a product with no initialized stock rows is
+ * explicitly "unknown" with a quantity of 0, never "in stock" and never "sold
+ * out". Variant-led products aggregate to product level (any in-stock variant
+ * makes the product available); balances count only ACTIVE warehouses per the
+ * selling rules (§21). Warehouse identities, per-warehouse splits and valuation
+ * never leave this service — `available_qty` is a single sellable total
+ * (on-hand − reserved, floored at zero) that the storefront needs to cap cart
+ * quantities and to feed the delivery estimate without inventing a number.
  * Results are Redis-cached under the short `availability` family TTL; inventory
  * writes bump both this family and the `product` projection family after commit,
  * so a stale availability state can never outlive its movement. Balances remain
@@ -35,7 +38,7 @@ final class AvailabilityService
      * Batch availability for published products.
      *
      * @param  list<int|string>  $productIds
-     * @return array<string, array{status: string, variants: array<string, string>}>
+     * @return array<string, array{status: string, variants: array<string, string>, available_qty: int}>
      */
     public function forProducts(array $productIds): array
     {
@@ -67,16 +70,16 @@ final class AvailabilityService
         return $out;
     }
 
-    /** Convenience for single-entity reads. @return array{status: string, variants: array<string, string>} */
+    /** Convenience for single-entity reads. @return array{status: string, variants: array<string, string>, available_qty: int} */
     public function forProduct(int $productId): array
     {
         return $this->forProducts([$productId])[(string) $productId]
-            ?? ['status' => self::Unknown, 'variants' => []];
+            ?? ['status' => self::Unknown, 'variants' => [], 'available_qty' => 0];
     }
 
     /**
      * @param  list<int>  $productIds
-     * @return array<int, array{status: string, variants: array<string, string>}>
+     * @return array<int, array{status: string, variants: array<string, string>, available_qty: int}>
      */
     private function compute(array $productIds): array
     {
@@ -100,15 +103,18 @@ final class AvailabilityService
             $group = $byProduct->get($pid, new Collection);
             if ($group->isEmpty()) {
                 // §21: inventory not initialized for this product — say so.
-                $result[$pid] = ['status' => self::Unknown, 'variants' => []];
+                $result[$pid] = ['status' => self::Unknown, 'variants' => [], 'available_qty' => 0];
 
                 continue;
             }
 
             $variants = [];
+            $availableQty = 0;
             foreach ($group as $balance) {
                 $key = (string) ($balance->variant_id ?? $balance->sellable_id);
                 $variants[$key] = $balance->isOutOfStock() ? self::OutOfStock : self::Available;
+                // A negative balance is a data problem, not sellable stock: floor it.
+                $availableQty += max(0, (int) $balance->availableQty());
             }
 
             // Variant-led products are available only through their variants;
@@ -123,6 +129,7 @@ final class AvailabilityService
             $result[$pid] = [
                 'status' => in_array(self::Available, $statuses, true) ? self::Available : self::OutOfStock,
                 'variants' => $isVariantLed ? $variants : [],
+                'available_qty' => $availableQty,
             ];
         }
 

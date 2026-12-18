@@ -8,6 +8,11 @@ auth.json
 *.key
 composer.phar
 
+# Production deploy secrets (filled-in copies of the *.example templates)
+deploy/server.prod.env
+deploy/certbot/*
+!deploy/certbot/.gitkeep
+
 # Dependencies
 node_modules/
 vendor/

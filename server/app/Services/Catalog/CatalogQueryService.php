@@ -3,6 +3,7 @@
 namespace App\Services\Catalog;
 
 use App\Enums\AttributeType;
+use App\Enums\PromotionStatus;
 use App\Models\AttributeDefinition;
 use App\Models\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -28,10 +29,26 @@ final class CatalogQueryService
     public function paginate(array $filters, bool $publishedOnly = true, ?int $perPage = null): LengthAwarePaginator
     {
         $query = $this->base($filters, $publishedOnly);
-        $this->applySort($query, (string) ($filters['sort'] ?? 'relevance'), (string) ($filters['q'] ?? ''));
+        $this->applySort(
+            $query,
+            (string) ($filters['sort'] ?? 'relevance'),
+            (string) ($filters['q'] ?? ''),
+            (string) ($filters['locale'] ?? 'hy'),
+        );
 
         $perPage = $perPage ?? (int) config('lumex.catalog.per_page', 24);
-        $query->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants']);
+        // `attributeValues` carries the typed specs the storefront renders on cards
+        // and counts in the sidebar facets; without it every list projection would
+        // answer an empty `specs` while the detail route answered real ones.
+        $query->with([
+            'category:id,slug',
+            'brand:id,slug,name',
+            'translations',
+            'images',
+            'variants',
+            'attributeValues.attribute.translations',
+            'attributeValues.option.translations',
+        ]);
 
         return $query->paginate($perPage)->withQueryString();
     }
@@ -75,6 +92,19 @@ final class CatalogQueryService
             $query->whereIn('category_id', $ids);
         }
 
+        // The storefront selects several categories at once and expands a parent
+        // into its children before querying (CatalogBrowser), so the union of the
+        // selected subtrees is what actually narrows the list.
+        if (! empty($filters['categoryIds']) && is_array($filters['categoryIds'])) {
+            $ids = [];
+            foreach ($filters['categoryIds'] as $rootId) {
+                foreach ($this->categorySubtree((int) $rootId) as $id) {
+                    $ids[$id] = true;
+                }
+            }
+            $query->whereIn('category_id', array_keys($ids));
+        }
+
         if (! empty($filters['brandId'])) {
             $query->whereIn('brand_id', array_map('intval', (array) $filters['brandId']));
         }
@@ -95,11 +125,97 @@ final class CatalogQueryService
             $this->applySearch($query, (string) $filters['q']);
         }
 
+        // "In stock" is a question about real balances, not a column: an active
+        // warehouse holding more on hand than reserved is what makes a product
+        // buyable today. Nothing is inferred from a status flag (§21).
+        if (isset($filters['inStock']) && filter_var($filters['inStock'], FILTER_VALIDATE_BOOLEAN)) {
+            $this->applySellableStock($query);
+        }
+
+        // "Discounted" means an active promotion window actually covers this
+        // product right now, through a product, variant, category or brand
+        // target and without an explicit exclusion — the same reach the pricing
+        // engine gives it, so the filter can never show a product the cart would
+        // not discount.
+        if (isset($filters['discounted']) && filter_var($filters['discounted'], FILTER_VALIDATE_BOOLEAN)) {
+            $this->applyDiscounted($query);
+        }
+
         if (! empty($filters['attributes']) && is_array($filters['attributes'])) {
             $this->applyAttributeFilters($query, $filters['attributes']);
         }
 
+        // The storefront sidebar filters by the *rendered* spec pair it shows on
+        // the card (`label::value` in Armenian), because ProductSpec carries no
+        // attribute code. Matching the same pair here keeps that visible control
+        // honest instead of silently returning an unfiltered list.
+        if (! empty($filters['specKeys']) && is_array($filters['specKeys'])) {
+            $this->applySpecKeys($query, $filters['specKeys']);
+        }
+
         return $query;
+    }
+
+    /**
+     * Match `"attribute label::value"` pairs against typed attribute values.
+     *
+     * A pair qualifies when a value on the product belongs to an attribute whose
+     * Armenian label is the key, and the value itself renders as the pair's value
+     * — through an option label, free text, or a number. Values that match nothing
+     * simply narrow the result further; no pair is ever treated as "match all".
+     *
+     * @param  list<mixed>  $specKeys
+     */
+    private function applySpecKeys(Builder $query, array $specKeys): void
+    {
+        $pairs = [];
+        foreach ($specKeys as $raw) {
+            $raw = trim((string) $raw);
+            if ($raw === '' || ! str_contains($raw, '::')) {
+                continue;
+            }
+            [$key, $value] = explode('::', $raw, 2);
+            $key = trim($key);
+            $value = trim($value);
+            if ($key === '' || $value === '') {
+                continue;
+            }
+            $pairs[] = ['key' => $key, 'value' => $value];
+        }
+
+        if ($pairs === []) {
+            return;
+        }
+
+        $query->where(function (Builder $outer) use ($pairs): void {
+            foreach ($pairs as $pair) {
+                $outer->orWhere(function (Builder $q) use ($pair): void {
+                    $q->whereHas('attributeValues', function (Builder $av) use ($pair): void {
+                        $av->whereHas(
+                            'attribute',
+                            fn (Builder $a) => $a->whereHas(
+                                'translations',
+                                fn (Builder $t) => $t->where('locale', 'hy')->where('label', $pair['key']),
+                            ),
+                        );
+                        $av->where(function (Builder $v) use ($pair): void {
+                            $v->whereHas(
+                                'option',
+                                fn (Builder $o) => $o->whereHas(
+                                    'translations',
+                                    fn (Builder $t) => $t->where('locale', 'hy')->where('label', $pair['value']),
+                                ),
+                            )
+                                ->orWhere('value_text', $pair['value'])
+                                ->orWhere(
+                                    'value_number',
+                                    is_numeric($pair['value']) ? (float) $pair['value'] : $pair['value'],
+                                );
+                        });
+                    });
+                });
+            }
+        });
     }
 
     private function applySearch(Builder $query, string $term): void
@@ -166,7 +282,62 @@ final class CatalogQueryService
         }
     }
 
-    private function applySort(Builder $query, string $sort, string $term): void
+    /**
+     * Products with at least one sellable unit in an active warehouse.
+     *
+     * Public and shared: the admin directory answers the same question about the
+     * same balances, so the predicate lives here once (§ "no duplicate logic").
+     */
+    public function applySellableStock(Builder $query): void
+    {
+        $query->whereExists(function ($q): void {
+            $q->select(DB::raw(1))
+                ->from('inventory_balances as ib')
+                ->join('warehouses as w', 'w.id', '=', 'ib.warehouse_id')
+                ->whereColumn('ib.product_id', 'products.id')
+                ->where('w.is_active', true)
+                ->whereColumn('ib.on_hand_qty', '>', 'ib.reserved_qty');
+        });
+    }
+
+    /**
+     * Products an active, non-excluded promotion window currently reaches.
+     *
+     * Shared with the admin directory so the "discounted" chip and the promotion
+     * engine can never disagree about which products are on offer.
+     */
+    public function applyDiscounted(Builder $query): void
+    {
+        $at = now();
+
+        $query->whereExists(function ($q) use ($at): void {
+            $q->select(DB::raw(1))
+                ->from('promotion_targets as pt')
+                ->join('promotions as p', 'p.id', '=', 'pt.promotion_id')
+                ->where('p.status', PromotionStatus::Active->value)
+                ->whereNull('p.deleted_at')
+                ->where('pt.is_exclusion', false)
+                ->where(fn ($w) => $w->whereNull('p.starts_at')->orWhere('p.starts_at', '<=', $at))
+                ->where(fn ($w) => $w->whereNull('p.ends_at')->orWhere('p.ends_at', '>', $at))
+                ->where(function ($w): void {
+                    $w->where(fn ($x) => $x->where('pt.target_type', 'product')
+                        ->whereColumn('pt.target_id', 'products.id'))
+                        ->orWhere(fn ($x) => $x->where('pt.target_type', 'category')
+                            ->whereNotNull('products.category_id')
+                            ->whereColumn('pt.target_id', 'products.category_id'))
+                        ->orWhere(fn ($x) => $x->where('pt.target_type', 'brand')
+                            ->whereNotNull('products.brand_id')
+                            ->whereColumn('pt.target_id', 'products.brand_id'))
+                        ->orWhere(fn ($x) => $x->where('pt.target_type', 'variant')
+                            ->whereIn('pt.target_id', fn ($sub) => $sub
+                                ->select('id')
+                                ->from('product_variants')
+                                ->whereColumn('product_variants.product_id', 'products.id')));
+                });
+        });
+    }
+
+    private function applySort(Builder $query, string $sort, string $term, string $locale = 'hy'): void
     {
         // Deterministic secondary key (id) so pagination never skips/duplicates.
         match ($sort) {
@@ -174,6 +345,22 @@ final class CatalogQueryService
             'price_desc' => $query->orderByDesc('base_price_minor')->orderBy('id'),
             'newest' => $query->orderByDesc('published_at')->orderByDesc('id'),
             'featured' => $query->orderByDesc('is_featured')->orderBy('sort_order')->orderByDesc('id'),
+            // Localized names live in product_translations; a correlated scalar
+            // keeps the sort locale-aware without joining (which would multiply
+            // rows and break the paginator's count).
+            'name' => $query->orderByRaw(
+                '(SELECT pt.name FROM product_translations pt WHERE pt.product_id = products.id AND pt.locale = ? LIMIT 1)',
+                [$locale],
+            )->orderBy('id'),
+            // "Fastest first" means what it can honestly mean without a delivery
+            // engine pass over the whole catalog: everything sellable today before
+            // everything that has to be sourced. Derived from real balances, and
+            // identical in spirit to the storefront's own ready/delayed split.
+            'delivery_asc' => $query
+                ->orderByRaw(
+                    '(CASE WHEN EXISTS (SELECT 1 FROM inventory_balances ib INNER JOIN warehouses w ON w.id = ib.warehouse_id WHERE ib.product_id = products.id AND w.is_active = 1 AND ib.on_hand_qty > ib.reserved_qty) THEN 0 ELSE 1 END)'
+                )
+                ->orderBy('id'),
             default => $term !== ''
                 // Relevance: exact SKU (3) > exact manufacturer model (2) > other match (1).
                 // Deterministic across engines and free of full-text infra (§16).
@@ -183,6 +370,49 @@ final class CatalogQueryService
                 )
                 : $query->orderBy('sort_order')->orderByDesc('published_at')->orderByDesc('id'),
         };
+    }
+
+    /**
+     * Stock-level filter for the admin directory: `out` means nothing is
+     * sellable today, `low` means something is sellable but has reached the
+     * balance's own reorder / minimum threshold. Both read real balances — no
+     * level is inferred from a status flag.
+     */
+    public function applyStockLevel(Builder $query, string $level): void
+    {
+        if ($level === 'out') {
+            $this->applyNoSellableStock($query);
+
+            return;
+        }
+
+        if ($level === 'low') {
+            $query->whereExists(function ($q): void {
+                $q->select(DB::raw(1))
+                    ->from('inventory_balances as ib')
+                    ->join('warehouses as w', 'w.id', '=', 'ib.warehouse_id')
+                    ->whereColumn('ib.product_id', 'products.id')
+                    ->where('w.is_active', true)
+                    ->whereColumn('ib.on_hand_qty', '>', 'ib.reserved_qty')
+                    ->whereRaw(
+                        '(ib.on_hand_qty - ib.reserved_qty) <= COALESCE(ib.reorder_qty, ib.min_stock_qty)',
+                    )
+                    ->whereNotNull(DB::raw('COALESCE(ib.reorder_qty, ib.min_stock_qty)'));
+            });
+        }
+    }
+
+    /** The exact complement of {@see applySellableStock}. */
+    private function applyNoSellableStock(Builder $query): void
+    {
+        $query->whereDoesntExist(function ($q): void {
+            $q->select(DB::raw(1))
+                ->from('inventory_balances as ib')
+                ->join('warehouses as w', 'w.id', '=', 'ib.warehouse_id')
+                ->whereColumn('ib.product_id', 'products.id')
+                ->where('w.is_active', true)
+                ->whereColumn('ib.on_hand_qty', '>', 'ib.reserved_qty');
+        });
     }
 
     /**

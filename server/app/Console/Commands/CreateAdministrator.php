@@ -39,7 +39,7 @@ class CreateAdministrator extends Command
 
     public function handle(): int
     {
-        if ($this->app->isProduction() && ! (bool) config('lumex.auth.bootstrap_admin_enabled', false)) {
+        if (app()->environment('production') && ! (bool) config('lumex.auth.bootstrap_admin_enabled', false)) {
             $this->error('Refusing to bootstrap an administrator in production. Set LUMEX_BOOTSTRAP_ADMIN=true only for a controlled initial deploy.');
 
             return self::FAILURE;

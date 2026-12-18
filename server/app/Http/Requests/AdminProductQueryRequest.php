@@ -8,6 +8,10 @@ use Illuminate\Foundation\Http\FormRequest;
  * Admin product directory query (V3 §15). Extends the public filters with the
  * lifecycle `status` and includes drafts/archived by default (unlike the public
  * catalog, which only ever returns published rows).
+ *
+ * The stock, discount, price and catalogue-health keys exist because the admin
+ * directory already sends them; every one is answered from real balances, real
+ * promotion windows or real columns, so no chip is a no-op (§15).
  */
 final class AdminProductQueryRequest extends FormRequest
 {
@@ -27,6 +31,13 @@ final class AdminProductQueryRequest extends FormRequest
             'categoryId' => ['nullable', 'integer'],
             'brandId' => ['nullable', 'integer'],
             'featured' => ['nullable', 'boolean'],
+            'minPrice' => ['nullable', 'numeric', 'min:0'],
+            'maxPrice' => ['nullable', 'numeric', 'min:0'],
+            'inStock' => ['nullable', 'boolean'],
+            'discounted' => ['nullable', 'boolean'],
+            'archived' => ['nullable', 'boolean'],
+            'stock' => ['nullable', 'string', 'in:low,out'],
+            'health' => ['nullable', 'string', 'in:missingPhotos,missingPrices,profitWarnings'],
             'sort' => ['nullable', 'string', 'in:newest,oldest,price_asc,price_desc,updated,name'],
             'page' => ['nullable', 'integer', 'min:1'],
             'pageSize' => ['nullable', 'integer', 'min:1', 'max:'.config('lumex.pagination.max_per_page', 100)],

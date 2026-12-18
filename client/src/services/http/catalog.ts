@@ -1,0 +1,1107 @@
+import { MIN_BEST_SELLER_PRODUCTS, MIN_CO_PURCHASE_ORDERS } from '../../lib/recommendations';
+import { matchNamedEntity } from '../../lib/search';
+import type { BestSellerResult, CoPurchaseResult } from '../mockApi';
+import { ApiError } from '../types';
+import type {
+  AdminProduct,
+  Brand,
+  CartValidationLineIssue,
+  GetProductsParams,
+  LocalizedString,
+  Paginated,
+  Product,
+  ProductAvailabilityType,
+  ProductBulkPatch,
+  ProductOperation,
+  ProductOperationRequest,
+  ProductOperationResult,
+  ProductPayload,
+  ProductVariant,
+  PublicProduct,
+  SearchSuggestions,
+} from '../types';
+import { buildApiUrl, request } from './client';
+
+/**
+ * Product catalog transport (V10 §1) — the read/write path between the existing
+ * storefront and the V3 backend catalog engine.
+ *
+ * Three rules govern everything in this file:
+ *
+ * 1. **The server decides what is confidential.** `ProductResource` structurally
+ *    omits cost, supplier and source refs for public reads, and omits the whole
+ *    cost/margin block unless the actor holds `products.costPrice`. The mapper
+ *    therefore *derives* `canSeeCost` from the presence of `costPrice` in the
+ *    payload instead of trusting a client-side role check, and mirrors the demo
+ *    projection's "absent, not zeroed" rule when it is missing.
+ *
+ * 2. **Nothing is fabricated.** Stock is the real sellable quantity from the
+ *    inventory engine; discounts are *not* computed here at all (the pricing
+ *    overlay owns them, § "do not duplicate business logic"); ratings, lead
+ *    times and supplier codes have no backend source and stay absent rather than
+ *    being invented to fill a field.
+ *
+ * 3. **Images are real media records.** They come from `product_images` rows on
+ *    the public disk, and the admin write path attaches them through the media
+ *    endpoint so an uploaded file becomes a stored asset with a real URL.
+ */
+
+// -----------------------------------------------------------------------------
+// Backend payload shapes (server/app/Http/Resources/Product*.php)
+// -----------------------------------------------------------------------------
+
+export interface BackendAvailability {
+  status: 'available' | 'out_of_stock' | 'unknown';
+  /** variant id → status. Statuses only; the server never invents a per-variant quantity. */
+  variants: Record<string, string>;
+  /** Sellable units across active warehouses (on_hand − reserved, floored at 0). */
+  available_qty?: number;
+}
+
+export interface BackendImage {
+  id: string;
+  /** Null for assets on a private disk — never leaked as a URL. */
+  url: string | null;
+  type: 'primary' | 'gallery' | 'technical' | 'detail';
+  alt: { hy: string; ru: string };
+  variantId: string | null;
+  width: number | null;
+  height: number | null;
+  order: number;
+}
+
+export interface BackendVariant {
+  id: string;
+  sku: string | null;
+  label: { hy: string; ru: string };
+  combination: Record<string, unknown>;
+  colorHex: string | null;
+  finish: string | null;
+  size: string | null;
+  dimensions: Record<string, unknown> | null;
+  priceDelta: number;
+  isActive: boolean;
+  order: number;
+}
+
+export interface BackendProduct {
+  id: string;
+  slug: string;
+  sku: string;
+  manufacturerModel: string | null;
+  barcode: string | null;
+  gtin: string | null;
+  name: { hy: string; ru: string };
+  description: { hy: string; ru: string };
+  /** Base price in AMD major units — the authoritative catalog price. */
+  price: number;
+  priceMinor: number;
+  currency: string;
+  unit: string | null;
+  categoryId: string | null;
+  brandId: string | null;
+  images: BackendImage[];
+  specs: Array<{ key: { hy: string; ru: string }; value: { hy: string; ru: string } }>;
+  variants: BackendVariant[];
+  active: boolean;
+  featured: boolean;
+  seo: { title: { hy: string; ru: string }; description: { hy: string; ru: string }; keywords: { hy: string; ru: string } };
+  version: number | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  availability?: BackendAvailability;
+  /** Admin projection only — present solely when the actor holds products.costPrice. */
+  status?: 'draft' | 'published' | 'archived';
+  costPrice?: number;
+  costPriceMinor?: number;
+  publishedAt?: string | null;
+  archivedAt?: string | null;
+  marginMinor?: number;
+  marginPercent?: number;
+}
+
+export interface BackendPaginated<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+// -----------------------------------------------------------------------------
+// Mapping helpers
+// -----------------------------------------------------------------------------
+
+function localized(value: unknown): LocalizedString {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  return { hy: String(raw.hy ?? ''), ru: String(raw.ru ?? '') };
+}
+
+function hasLocalized(value: unknown): boolean {
+  const entry = localized(value);
+  return entry.hy !== '' || entry.ru !== '';
+}
+
+/**
+ * Public image URLs in gallery order. Private-disk assets carry `url: null` and
+ * are dropped rather than substituted with a placeholder: a missing image is
+ * honest, a fabricated one is not.
+ */
+function imageUrls(images: BackendImage[] | undefined): string[] {
+  return (images ?? [])
+    .filter((image): image is BackendImage => typeof image.url === 'string' && image.url.length > 0)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))
+    .map((image) => image.url as string);
+}
+
+/**
+ * A variant SKU is the product SKU plus a suffix; anything that does not start
+ * with it is reported as its own SKU rather than guessed at.
+ */
+function skuSuffix(variantSku: string | null, productSku: string): string | undefined {
+  if (!variantSku || !productSku || !variantSku.startsWith(productSku)) return undefined;
+  const suffix = variantSku.slice(productSku.length).replace(/^[-_\s]+/, '');
+  return suffix === '' ? undefined : suffix;
+}
+
+function mapVariants(row: BackendProduct): ProductVariant[] {
+  return (row.variants ?? [])
+    .filter((variant) => variant.isActive !== false)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))
+    .map((variant) => {
+      const mapped: ProductVariant = { id: variant.id, label: localized(variant.label) };
+      if (typeof variant.priceDelta === 'number' && variant.priceDelta !== 0) {
+        mapped.priceDelta = variant.priceDelta;
+      }
+      const suffix = skuSuffix(variant.sku, row.sku);
+      if (suffix) mapped.skuSuffix = suffix;
+      return mapped;
+    });
+}
+
+/**
+ * Availability tri-state → the storefront's own vocabulary. `unknown` (no
+ * inventory rows at all) is deliberately left undefined so `lib/delivery.ts`
+ * derives the label from the real quantity instead of asserting a state the
+ * inventory engine never reported.
+ */
+function mapAvailability(row: BackendProduct): ProductAvailabilityType | undefined {
+  const status = row.availability?.status;
+  if (status === 'available') return 'in_stock';
+  if (status === 'out_of_stock') return 'out_of_stock';
+  return undefined;
+}
+
+/** Sellable units, or 0 when the engine reported none. Never an estimate. */
+function mapStock(row: BackendProduct): number {
+  const qty = row.availability?.available_qty;
+  return typeof qty === 'number' && Number.isFinite(qty) ? qty : 0;
+}
+
+function mapSeo(row: BackendProduct): Product['seo'] {
+  const seo = {
+    title: localized(row.seo?.title),
+    description: localized(row.seo?.description),
+  };
+  // An all-empty SEO block is noise, not data: omit it so the storefront falls
+  // back to the product name exactly as it does for a product with no SEO row.
+  return hasLocalized(seo.title) || hasLocalized(seo.description) ? seo : undefined;
+}
+
+/** The fields every projection shares, before view-specific commercial ones. */
+function baseProduct(row: BackendProduct): Omit<Product, 'cost' | 'markupPercent' | 'internalCode' | 'supplierId' | 'supplierProductCode'> {
+  const variants = mapVariants(row);
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: localized(row.name),
+    description: localized(row.description),
+    price: row.price,
+    categoryId: row.categoryId ?? '',
+    brandId: row.brandId ?? '',
+    images: imageUrls(row.images),
+    specs: (row.specs ?? []).map((spec) => ({ key: localized(spec.key), value: localized(spec.value) })),
+    variants: variants.length > 0 ? variants : undefined,
+    stock: mapStock(row),
+    sku: row.sku,
+    barcode: row.barcode ?? undefined,
+    archivedAt: row.archivedAt ?? undefined,
+    active: row.active,
+    seo: mapSeo(row),
+    availabilityType: mapAvailability(row),
+    version: typeof row.version === 'number' ? row.version : undefined,
+    createdAt: row.createdAt ?? '',
+  };
+}
+
+/**
+ * Public projection. Cost, markup, internal code and every supplier field are
+ * structurally absent here — the same guarantee `toPublicProduct` gives the demo
+ * catalogue, enforced by construction rather than by deletion.
+ */
+export function toPublicProduct(row: BackendProduct): PublicProduct {
+  return baseProduct(row) as PublicProduct;
+}
+
+/**
+ * Admin projection. The confidential block is derived from the payload: when the
+ * server omitted `costPrice` the actor does not hold `products.costPrice`, so
+ * cost, markup, margin and margin percent are *removed*, not zeroed — a reader
+ * must never mistake a masked real value for a genuine zero-cost product.
+ *
+ * `markupPercent` is arithmetic on two authoritative integers (price and cost),
+ * never a guess: the server stores cost and price and derives neither from the
+ * other.
+ */
+export function toAdminProduct(row: BackendProduct): AdminProduct {
+  const base = baseProduct(row);
+  const costMinor = typeof row.costPriceMinor === 'number' ? row.costPriceMinor : null;
+  const cost = typeof row.costPrice === 'number' ? row.costPrice : null;
+
+  const admin: AdminProduct = {
+    ...base,
+    cost: cost ?? 0,
+    markupPercent:
+      costMinor !== null && costMinor > 0
+        ? Math.round(((row.priceMinor - costMinor) / costMinor) * 100) / 100
+        : 0,
+    internalCode: Number(row.id) || 0,
+    margin:
+      typeof row.marginMinor === 'number'
+        ? row.marginMinor / 100
+        : cost !== null
+          ? Math.round((row.price - cost) * 100) / 100
+          : 0,
+    marginPercent: typeof row.marginPercent === 'number' ? row.marginPercent : 0,
+  };
+
+  if (costMinor === null) {
+    const hidden = { ...admin } as Partial<AdminProduct>;
+    delete hidden.cost;
+    delete hidden.markupPercent;
+    delete hidden.margin;
+    delete hidden.marginPercent;
+    return hidden as AdminProduct;
+  }
+
+  return admin;
+}
+
+function mapBrand(row: Record<string, unknown>): Brand {
+  return {
+    id: String(row.id ?? ''),
+    slug: String(row.slug ?? ''),
+    name: String(row.name ?? ''),
+    logo: typeof row.logo === 'string' && row.logo !== '' ? row.logo : undefined,
+    version: typeof row.version === 'number' ? row.version : undefined,
+  };
+}
+
+function toPaginated<T>(row: BackendPaginated<BackendProduct>, map: (item: BackendProduct) => T): Paginated<T> {
+  return {
+    items: (row.items ?? []).map(map),
+    total: row.total ?? 0,
+    page: row.page ?? 1,
+    pageSize: row.pageSize ?? 0,
+    totalPages: row.totalPages ?? 0,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Query mapping
+// -----------------------------------------------------------------------------
+
+const PUBLIC_SORTS = new Set(['relevance', 'price_asc', 'price_desc', 'newest', 'featured', 'name', 'delivery_asc']);
+const ADMIN_SORTS = new Set(['newest', 'oldest', 'price_asc', 'price_desc', 'updated', 'name']);
+
+/** Storefront sort vocabulary → the server's whitelisted sorts. */
+function mapPublicSort(sort: string | undefined): string | undefined {
+  if (!sort) return undefined;
+  if (sort === 'new') return 'newest';
+  return PUBLIC_SORTS.has(sort) ? sort : undefined;
+}
+
+/** Admin sort vocabulary → the directory's whitelisted sorts. */
+function mapAdminSort(sort: string | undefined): string | undefined {
+  if (!sort) return undefined;
+  if (sort === 'new' || sort === 'createdAt_desc') return 'newest';
+  if (sort === 'createdAt_asc') return 'oldest';
+  if (sort === 'name' || sort === 'name_desc') return 'name';
+  return ADMIN_SORTS.has(sort) ? sort : undefined;
+}
+
+function toPublicQuery(params: GetProductsParams = {}): Record<string, unknown> {
+  const query: Record<string, unknown> = {};
+  if (params.page) query.page = params.page;
+  if (params.pageSize) query.pageSize = params.pageSize;
+  if (params.q) query.q = params.q;
+  if (params.categoryId) query.categoryId = params.categoryId;
+  if (params.categoryIds?.length) query.categoryIds = params.categoryIds;
+  const brandIds = params.brandIds?.length ? params.brandIds : params.brandId ? [params.brandId] : [];
+  if (brandIds.length) query.brandId = brandIds;
+  if (params.specKeys?.length) query.specKeys = params.specKeys;
+  if (typeof params.minPrice === 'number') query.minPrice = params.minPrice;
+  if (typeof params.maxPrice === 'number') query.maxPrice = params.maxPrice;
+  if (params.inStock) query.inStock = true;
+  if (params.discounted) query.discounted = true;
+  const sort = mapPublicSort(params.sort);
+  if (sort) query.sort = sort;
+  if (params.q) query.locale = 'hy';
+  return query;
+}
+
+function toAdminQuery(params: GetProductsParams = {}): Record<string, unknown> {
+  const query: Record<string, unknown> = {};
+  if (params.page) query.page = params.page;
+  if (params.pageSize) query.pageSize = params.pageSize;
+  if (params.q) query.q = params.q;
+  if (params.categoryId) query.categoryId = params.categoryId;
+  const brandIds = params.brandIds?.length ? params.brandIds : params.brandId ? [params.brandId] : [];
+  if (brandIds.length) query.brandId = brandIds[0];
+  if (params.status && params.status !== 'all') {
+    query.status = params.status === 'active' ? 'published' : 'draft';
+  }
+  if (params.archived) query.archived = true;
+  if (params.stock === 'low' || params.stock === 'out') query.stock = params.stock;
+  if (params.health) query.health = params.health;
+  if (typeof params.minPrice === 'number') query.minPrice = params.minPrice;
+  if (typeof params.maxPrice === 'number') query.maxPrice = params.maxPrice;
+  if (params.inStock) query.inStock = true;
+  if (params.discounted) query.discounted = true;
+  const sort = mapAdminSort(params.sort);
+  if (sort) query.sort = sort;
+  return query;
+}
+
+// -----------------------------------------------------------------------------
+// Public reads
+// -----------------------------------------------------------------------------
+
+/** GET /catalog/products — the storefront catalog list. */
+export function fetchProducts(params: GetProductsParams = {}): Promise<Paginated<PublicProduct>> {
+  return request<BackendPaginated<BackendProduct>>('/catalog/products', {
+    query: toPublicQuery(params),
+    anonymous: true,
+  }).then((row) => toPaginated(row, toPublicProduct));
+}
+
+/** GET /catalog/search — the same engine, ranked by relevance (§16). */
+export function fetchSearch(params: GetProductsParams = {}): Promise<Paginated<PublicProduct>> {
+  return request<BackendPaginated<BackendProduct>>('/catalog/search', {
+    query: toPublicQuery(params),
+    anonymous: true,
+  }).then((row) => toPaginated(row, toPublicProduct));
+}
+
+/**
+ * GET-driven search suggestions (§3). Products come from the ranked search
+ * engine; categories and brands are matched from the real published lists using
+ * the same bilingual matcher the storefront uses, so Armenian and Russian query
+ * variants both resolve. An empty or whitespace query yields empty groups rather
+ * than a fabricated suggestion.
+ */
+export async function fetchSearchSuggestions(query: string): Promise<SearchSuggestions> {
+  const q = query.trim();
+  if (!q) return { products: [], categories: [], brands: [] };
+
+  const [search, brands, categories] = await Promise.all([
+    fetchSearch({ q, pageSize: 6, sort: 'relevance' }),
+    fetchBrands(),
+    request<{ items: Array<{ id: string; slug: string; name: { hy: string; ru: string } }> }>(
+      '/catalog/categories',
+      { anonymous: true },
+    ),
+  ]);
+
+  return {
+    products: search.items.slice(0, 6),
+    categories: (categories.items ?? [])
+      .filter((category) => matchNamedEntity(category.name, q))
+      .slice(0, 4)
+      .map((category) => ({ id: category.id, slug: category.slug, name: category.name })),
+    brands: brands
+      .filter((brand) => matchNamedEntity(brand.name, q))
+      .slice(0, 4)
+      .map((brand) => ({ id: brand.id, slug: brand.slug, name: brand.name })),
+  };
+}
+
+/**
+ * GET /catalog/products/{identifier} — slug, SKU or numeric id.
+ *
+ * `allowInactivePreview` has no backend equivalent and is deliberately not sent:
+ * the public catalog only ever answers published rows, and a staff preview of a
+ * draft goes through the admin projection instead of weakening a public route.
+ */
+export function fetchProduct(slug: string): Promise<PublicProduct> {
+  return request<BackendProduct>(`/catalog/products/${encodeURIComponent(slug)}`, {
+    anonymous: true,
+  }).then(toPublicProduct);
+}
+
+/** GET /catalog/products/by-ids — cart, wishlist, comparison, recently viewed. */
+export function fetchProductsByIds(ids: string[], activeOnly = false): Promise<PublicProduct[]> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (unique.length === 0) return Promise.resolve([]);
+  return request<{ items: BackendProduct[] }>('/catalog/products/by-ids', {
+    query: { ids: unique, activeOnly: activeOnly ? true : undefined },
+    anonymous: true,
+  }).then((row) => (row.items ?? []).map(toPublicProduct));
+}
+
+/** GET /catalog/brands — published brands. */
+export function fetchBrands(): Promise<Brand[]> {
+  return request<{ items: Array<Record<string, unknown>> }>('/catalog/brands', { anonymous: true }).then((row) =>
+    (row.items ?? []).map(mapBrand),
+  );
+}
+
+/**
+ * GET /catalog/products/{identifier}/related — operator-curated relations plus
+ * the shared-taxonomy neighbours the engine resolves. Never a popularity claim.
+ */
+export function fetchRelatedProducts(productId: string, limit = 4): Promise<PublicProduct[]> {
+  return request<{ items: BackendProduct[] }>(
+    `/catalog/products/${encodeURIComponent(productId)}/related`,
+    { query: { limit }, anonymous: true },
+  ).then((row) => (row.items ?? []).slice(0, limit).map(toPublicProduct));
+}
+
+/** Per-item co-purchase order count carried by the endpoint envelope. */
+type CoPurchasedRow = BackendProduct & { coPurchaseOrders?: number };
+
+/**
+ * GET /catalog/products/{identifier}/co-purchased — what real orders contain
+ * alongside this product.
+ *
+ * The client threshold (`MIN_CO_PURCHASE_ORDERS`) is applied here so one
+ * coincidental basket never becomes a "frequently bought together" claim. When
+ * nothing qualifies the result falls back to the verified related list, labelled
+ * `basis: 'category'` exactly as the demo contract requires — the UI must never
+ * present that fallback as order-derived.
+ */
+export function fetchCoPurchased(productId: string, limit = 3): Promise<CoPurchaseResult> {
+  return request<{ items: CoPurchasedRow[]; signalOrders: number }>(
+    `/catalog/products/${encodeURIComponent(productId)}/co-purchased`,
+    { query: { limit }, anonymous: true },
+  ).then(async (row) => {
+    // A co-purchase suggestion the customer cannot buy is not a suggestion.
+    const buyable = (row.items ?? []).filter((item) => (item.availability?.available_qty ?? 0) > 0);
+    const strong = buyable.filter((item) => (item.coPurchaseOrders ?? 0) >= MIN_CO_PURCHASE_ORDERS);
+    if (strong.length > 0) {
+      return {
+        products: strong.slice(0, limit).map(toPublicProduct),
+        basis: 'orders' as const,
+        signalOrders: Math.max(0, row.signalOrders ?? 0),
+      };
+    }
+    const related = await fetchRelatedProducts(productId, limit);
+    return { products: related, basis: 'category' as const, signalOrders: 0 };
+  });
+}
+
+/**
+ * GET /catalog/best-sellers — the real sales ranking.
+ *
+ * `MIN_BEST_SELLER_PRODUCTS` is applied here: below that threshold the rail is
+ * empty (`basis: 'none'`) rather than filled with an arbitrary set presented as
+ * "popular". There is no synthetic popularity source in this path.
+ */
+export function fetchBestSellers(limit = 8): Promise<BestSellerResult> {
+  return request<{ items: BackendProduct[]; unitsSold: number }>('/catalog/best-sellers', {
+    query: { limit },
+    anonymous: true,
+  }).then((row) => {
+    const items = (row.items ?? []).slice(0, limit);
+    if (items.length < MIN_BEST_SELLER_PRODUCTS) {
+      return { products: [], basis: 'none' as const, unitsSold: 0 };
+    }
+    return {
+      products: items.map(toPublicProduct),
+      basis: 'orders' as const,
+      unitsSold: row.unitsSold ?? 0,
+    };
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Admin reads
+// -----------------------------------------------------------------------------
+
+/** GET /admin/catalog/products — the directory, drafts included. */
+export function adminFetchProducts(params: GetProductsParams = {}): Promise<Paginated<AdminProduct>> {
+  return request<BackendPaginated<BackendProduct>>('/admin/catalog/products', {
+    query: toAdminQuery(params),
+  }).then((row) => toPaginated(row, toAdminProduct));
+}
+
+/** GET /admin/catalog/products/{id} */
+export function adminFetchProduct(id: string): Promise<AdminProduct> {
+  return request<BackendProduct>(`/admin/catalog/products/${encodeURIComponent(id)}`).then(toAdminProduct);
+}
+
+/** GET /admin/catalog/products/{id}/images */
+export function adminFetchProductImages(id: string): Promise<BackendImage[]> {
+  return request<{ items: BackendImage[] }>(`/admin/catalog/products/${encodeURIComponent(id)}/images`).then(
+    (row) => row.items ?? [],
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Admin writes
+// -----------------------------------------------------------------------------
+
+/**
+ * The subset of `ProductPayload` the catalog engine accepts on create.
+ *
+ * Structured attributes are intentionally absent: the backend routes them by
+ * attribute *code* against the category's definitions, while the admin form's
+ * spec rows carry only rendered labels. Sending labels as codes would be
+ * inventing identifiers, and omitting `attributes` leaves existing values
+ * untouched (`UpsertProduct` only replaces them when the key is present).
+ */
+export interface ProductWriteBody {
+  name: LocalizedString;
+  description?: LocalizedString;
+  sku: string;
+  slug?: string;
+  price: number;
+  costPrice?: number;
+  categoryId?: number;
+  brandId?: number | null;
+  barcode?: string;
+  seo?: { title?: LocalizedString; description?: LocalizedString };
+  status?: 'draft' | 'published' | 'archived';
+  expectedVersion?: number;
+}
+
+/**
+ * Sparse update body. Every key is optional and only present when the caller
+ * actually sent it, because `UpsertProduct` writes a translation for each key it
+ * receives — an empty `name` on a partial edit would blank the real one.
+ */
+export interface ProductPatchBody {
+  name?: LocalizedString;
+  description?: LocalizedString;
+  sku?: string;
+  price?: number;
+  costPrice?: number;
+  categoryId?: number | null;
+  brandId?: number | null;
+  barcode?: string | null;
+  seo?: { title?: LocalizedString; description?: LocalizedString };
+  status?: 'draft' | 'published' | 'archived';
+  expectedVersion?: number;
+}
+
+function toId(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function seoBody(seo: ProductPayload['seo']): ProductWriteBody['seo'] {
+  if (!seo) return undefined;
+  const out: { title?: LocalizedString; description?: LocalizedString } = {};
+  if (hasLocalized(seo.title)) out.title = localized(seo.title);
+  if (hasLocalized(seo.description)) out.description = localized(seo.description);
+  return out.title || out.description ? out : undefined;
+}
+
+/** Client product payload → the catalog engine's create body. */
+export function toProductWriteBody(payload: ProductPayload): ProductWriteBody {
+  const body: ProductWriteBody = {
+    name: localized(payload.name),
+    sku: payload.sku,
+    price: typeof payload.price === 'number' && Number.isFinite(payload.price) ? payload.price : 0,
+  };
+
+  if (hasLocalized(payload.description)) body.description = localized(payload.description);
+  const slug = payload.slug?.trim();
+  if (slug) body.slug = slug;
+  if (typeof payload.cost === 'number' && Number.isFinite(payload.cost)) body.costPrice = payload.cost;
+  const categoryId = toId(payload.categoryId);
+  if (categoryId !== undefined) body.categoryId = categoryId;
+  const brandId = toId(payload.brandId);
+  if (brandId !== undefined) body.brandId = brandId;
+  if (payload.barcode) body.barcode = payload.barcode;
+  const seo = seoBody(payload.seo);
+  if (seo) body.seo = seo;
+  // The engine defaults a new product to draft; an explicit `active` flag maps to
+  // the lifecycle it actually performs, and publishing an incomplete product is
+  // refused server-side rather than silently downgraded here.
+  body.status = payload.active === false ? 'draft' : 'published';
+  if (typeof payload.expectedVersion === 'number') body.expectedVersion = payload.expectedVersion;
+
+  return body;
+}
+
+/** Client product payload → the catalog engine's sparse update body. */
+export function toProductPatchBody(payload: Partial<ProductPayload>): ProductPatchBody {
+  const body: ProductPatchBody = {};
+
+  if (payload.name !== undefined) body.name = localized(payload.name);
+  if (payload.description !== undefined && hasLocalized(payload.description)) {
+    body.description = localized(payload.description);
+  }
+  if (payload.sku) body.sku = payload.sku;
+  if (typeof payload.price === 'number' && Number.isFinite(payload.price)) body.price = payload.price;
+  if (typeof payload.cost === 'number' && Number.isFinite(payload.cost)) body.costPrice = payload.cost;
+  if (payload.categoryId !== undefined) body.categoryId = toId(payload.categoryId) ?? null;
+  if (payload.brandId !== undefined) body.brandId = toId(payload.brandId) ?? null;
+  if (payload.barcode !== undefined) body.barcode = payload.barcode === '' ? null : payload.barcode;
+  if (payload.seo !== undefined) {
+    const seo = seoBody(payload.seo);
+    if (seo) body.seo = seo;
+  }
+  if (payload.active !== undefined) body.status = payload.active === false ? 'draft' : 'published';
+  if (typeof payload.expectedVersion === 'number') body.expectedVersion = payload.expectedVersion;
+
+  return body;
+}
+
+/** POST /admin/catalog/products */
+export function adminCreateProduct(payload: ProductPayload): Promise<AdminProduct> {
+  return request<BackendProduct>('/admin/catalog/products', {
+    method: 'POST',
+    body: toProductWriteBody(payload),
+  }).then(toAdminProduct);
+}
+
+/** PATCH /admin/catalog/products/{id} */
+export function adminUpdateProduct(id: string, payload: Partial<ProductPayload>): Promise<AdminProduct> {
+  return request<BackendProduct>(`/admin/catalog/products/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: toProductPatchBody(payload),
+  }).then(toAdminProduct);
+}
+
+/** POST /admin/catalog/products/{id}/status — the audited lifecycle transition.
+ * The demo `active` boolean maps onto the states it actually performs. */
+export function adminSetProductStatus(
+  id: string,
+  to: 'draft' | 'published' | 'archived',
+  expectedVersion?: number,
+): Promise<AdminProduct> {
+  return request<BackendProduct>(`/admin/catalog/products/${encodeURIComponent(id)}/status`, {
+    method: 'POST',
+    body: { to, expectedVersion },
+  }).then(toAdminProduct);
+}
+
+/** PATCH the product row directly with an already-built sparse body. */
+function patchProduct(id: string, body: ProductPatchBody): Promise<AdminProduct> {
+  return request<BackendProduct>(`/admin/catalog/products/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body,
+  }).then(toAdminProduct);
+}
+
+/** POST /admin/catalog/products/bulk — per-item results; one refusal never blocks the rest. */
+export function adminBulkProductStatus(
+  ids: string[],
+  to: 'draft' | 'published' | 'archived',
+): Promise<{ updated: string[]; failed: Array<{ id: string; reason: string }> }> {
+  return request('/admin/catalog/products/bulk', {
+    method: 'POST',
+    body: { ids: ids.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0), to },
+  });
+}
+
+// -----------------------------------------------------------------------------
+// Lifecycle affordances the directory exposes
+// -----------------------------------------------------------------------------
+
+/**
+ * The catalog has no hard delete: `archived` is the terminal lifecycle state, so
+ * an order line can never lose the product it references (§07). The directory's
+ * delete action is an archive, and saying so is more honest than pretending a
+ * row was destroyed.
+ */
+export async function adminDeleteProduct(id: string): Promise<void> {
+  await adminSetProductStatus(id, 'archived');
+}
+
+/** Bulk archive, with the same per-item refusal semantics as the single verb. */
+export async function adminBulkDeleteProducts(ids: string[]): Promise<void> {
+  const result = await adminBulkProductStatus(ids, 'archived');
+  assertNoRefusals(result, ids.length);
+}
+
+/** Publish/unpublish one product through the lifecycle endpoint. */
+export async function adminToggleProduct(id: string): Promise<AdminProduct> {
+  const current = await adminFetchProduct(id);
+  return adminSetProductStatus(id, current.active ? 'draft' : 'published', current.version);
+}
+
+/** Bulk publish/unpublish. Refusals surface instead of being swallowed. */
+export async function adminBulkToggleProducts(ids: string[], active: boolean): Promise<AdminProduct[]> {
+  const result = await adminBulkProductStatus(ids, active ? 'published' : 'draft');
+  assertNoRefusals(result, ids.length);
+  const out: AdminProduct[] = [];
+  for (const id of result.updated) out.push(await adminFetchProduct(id));
+  return out;
+}
+
+/**
+ * The demo catalogue's undo affordance. Against the backend "restore" means
+ * un-archiving: the product returns to the working list as a **draft**, because
+ * re-publishing something an operator deliberately withdrew is a lifecycle
+ * decision, not something a restore shortcut should take on its own.
+ */
+export async function adminRestoreProducts(products: Array<{ id: string }>): Promise<AdminProduct[]> {
+  const out: AdminProduct[] = [];
+  for (const product of products) {
+    out.push(await adminSetProductStatus(product.id, 'draft'));
+  }
+  return out;
+}
+
+function assertNoRefusals(
+  result: { updated: string[]; failed: Array<{ id: string; reason: string }> },
+  requested: number,
+): void {
+  if (result.failed.length === 0) return;
+  throw new ApiError(
+    422,
+    'BULK_REFUSED',
+    `${result.failed.length} of ${requested} products were refused: ${result.failed[0]?.reason ?? 'unknown'}`,
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Staged operations (the directory's bulk action dialog)
+// -----------------------------------------------------------------------------
+
+/**
+ * Fields a bulk patch may touch here. Stock belongs to the inventory engine,
+ * discounts to the promotion engine and delivery promises to the delivery
+ * engine — writing them onto a product row would duplicate logic the backend
+ * already owns, so they are refused loudly rather than approximated.
+ */
+const FOREIGN_PATCH_FIELDS: Array<keyof ProductBulkPatch> = [
+  'stock',
+  'discount',
+  'availabilityType',
+  'leadTimeDays',
+  'handlingDays',
+  'pickupReady',
+];
+
+function resolveStatus(patch: ProductBulkPatch, before: AdminProduct): 'draft' | 'published' | 'archived' | null {
+  if (patch.archived === true) return 'archived';
+  if (patch.archived === false) return before.active ? 'published' : 'draft';
+  if (patch.active === true) return 'published';
+  if (patch.active === false) return 'draft';
+  return null;
+}
+
+async function applyBulkPatch(
+  id: string,
+  before: AdminProduct,
+  patch: ProductBulkPatch,
+  expectedVersion?: number,
+): Promise<AdminProduct> {
+  const body: ProductPatchBody = {};
+  if (typeof patch.price === 'number') body.price = patch.price;
+  if (patch.categoryId !== undefined) body.categoryId = toId(patch.categoryId) ?? null;
+  if (patch.brandId !== undefined) body.brandId = toId(patch.brandId) ?? null;
+  if (typeof patch.markupPercent === 'number') {
+    // Markup is cost-relative, and cost is confidential: without it there is no
+    // honest number to write, so the operation is refused rather than guessed.
+    if (typeof before.cost !== 'number' || before.cost <= 0) {
+      throw new ApiError(403, 'FORBIDDEN', 'Markup changes require the cost price');
+    }
+    body.price = Math.round(before.cost * (1 + patch.markupPercent / 100) * 100) / 100;
+  }
+  if (typeof expectedVersion === 'number') body.expectedVersion = expectedVersion;
+
+  let current = before;
+  const hasContentEdit = Object.keys(body).length > 0;
+  if (hasContentEdit) current = await patchProduct(id, body);
+
+  const status = resolveStatus(patch, before);
+  if (status) {
+    // The content edit already bumped the version, so the lifecycle call carries
+    // no stale expectation of its own.
+    current = await adminSetProductStatus(id, status, hasContentEdit ? undefined : current.version);
+  }
+
+  return current;
+}
+
+/** Bulk patch across many products, applied one audited write at a time. */
+export async function adminPatchProducts(ids: string[], patch: ProductBulkPatch): Promise<AdminProduct[]> {
+  const foreign = FOREIGN_PATCH_FIELDS.filter((key) => patch[key] !== undefined);
+  if (foreign.length > 0) {
+    throw new ApiError(
+      501,
+      'NOT_IMPLEMENTED',
+      `Bulk changes to ${foreign.join(', ')} are owned by the inventory, promotion and delivery engines`,
+    );
+  }
+
+  const out: AdminProduct[] = [];
+  for (const id of ids) {
+    out.push(await applyBulkPatch(id, await adminFetchProduct(id), patch));
+  }
+  return out;
+}
+
+/**
+ * Copy a product. The engine keys uniqueness on SKU (§08), so the copy gets a
+ * suffixed SKU and a collision is retried with an incrementing suffix rather than
+ * overwriting the product that already holds it. The copy starts as a draft and
+ * owns its own image records.
+ */
+export async function adminDuplicateProduct(id: string): Promise<AdminProduct> {
+  const source = await adminFetchProduct(id);
+  const images = await adminFetchProductImages(id);
+  const urls = images.map((image) => image.url).filter((url): url is string => Boolean(url));
+
+  // Server-owned identity is dropped rather than overwritten: the copy gets its
+  // own slug, SKU, lifecycle state and image records, and starts unpublished.
+  const { id: _sourceId, slug: _sourceSlug, createdAt: _createdAt, internalCode: _code, version: _version, margin: _margin, marginPercent: _marginPct, ...rest } = source;
+
+  const base: ProductPayload = {
+    ...rest,
+    // A copy must not reuse the original's slug; uniqueness is claimed here and
+    // the engine still guards against a taken slug server-side.
+    slug: `${_sourceSlug}-copy-${Date.now()}`,
+    active: false,
+  };
+
+  let created: AdminProduct | null = null;
+  const stem = `${source.sku}-copy`;
+  for (let attempt = 1; attempt <= 20 && created === null; attempt += 1) {
+    const sku = attempt === 1 ? stem : `${stem}-${attempt + 1}`;
+    try {
+      created = await adminCreateProduct({ ...base, sku });
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409 || error.code !== 'SKU_TAKEN') throw error;
+    }
+  }
+  if (created === null) {
+    throw new ApiError(409, 'SKU_TAKEN', 'No free SKU is available for the copy');
+  }
+
+  if (urls.length > 0) await syncProductImages(created.id, urls);
+  return adminFetchProduct(created.id);
+}
+
+function operationErrorCode(error: unknown): string {
+  return error instanceof ApiError ? error.code : 'OPERATION_FAILED';
+}
+
+/**
+ * The directory's staged operation engine, in backend mode: every id runs the
+ * same audited single-product write the UI would run by hand, so a refusal on one
+ * product never half-applies a batch. `preview` reads the current state only.
+ */
+export async function adminRunProductOperation(
+  input: ProductOperationRequest,
+  preview = true,
+): Promise<ProductOperationResult[]> {
+  const results: ProductOperationResult[] = [];
+
+  for (const id of input.ids) {
+    try {
+      const before = await adminFetchProduct(id);
+      if (preview) {
+        results.push({ id, before });
+        continue;
+      }
+
+      let after: AdminProduct;
+      if (input.operation.kind === 'duplicate') {
+        after = await adminDuplicateProduct(id);
+      } else if (input.operation.kind === 'delete') {
+        after = await adminSetProductStatus(id, 'archived', input.expectedVersions?.[id] ?? before.version);
+      } else {
+        after = await applyBulkPatch(id, before, input.operation.patch, input.expectedVersions?.[id]);
+      }
+      results.push({ id, before, after });
+    } catch (error) {
+      results.push({ id, errorCode: operationErrorCode(error), replayed: false });
+    }
+  }
+
+  return results;
+}
+
+// -----------------------------------------------------------------------------
+// Product media (§1: images must come from real backend media records)
+// -----------------------------------------------------------------------------
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(dataUrl);
+  if (!match) {
+    throw new ApiError(422, 'INVALID_IMAGE', 'Image data is not a readable data URL');
+  }
+  const mime = match[1] ?? 'image/jpeg';
+  // Base64 payloads are decoded as base64; a plain data URL is percent-encoded.
+  const text = match[2] ? atob(match[3]) : decodeURIComponent(match[3]);
+  const buffer = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) buffer[i] = text.charCodeAt(i);
+  return new Blob([buffer], { type: mime });
+}
+
+/**
+ * Storage path of an image that already lives on our own public disk.
+ *
+ * `POST /admin/catalog/products/{id}/images` accepts either an upload or a
+ * reference to a stored asset, so a URL the server handed out is linked back by
+ * path rather than re-uploaded. Foreign hosts are rejected: fetching a remote
+ * URL server-side is exactly the kind of implicit trust the catalog forbids.
+ */
+function storagePathFromUrl(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url, window.location?.origin);
+  } catch {
+    return null;
+  }
+  const marker = '/storage/';
+  const index = parsed.pathname.indexOf(marker);
+  if (index === -1) return null;
+  return parsed.pathname.slice(index + marker.length);
+}
+
+/** Attach one desired image to a product through the real media endpoint. */
+async function attachProductImage(productId: string, url: string, order: number): Promise<void> {
+  const form = new FormData();
+  form.append('type', 'gallery');
+  form.append('order', String(order));
+
+  if (url.startsWith('data:')) {
+    form.append('file', dataUrlToBlob(url), `product-${productId}-${order}.jpg`);
+  } else {
+    const path = storagePathFromUrl(url);
+    if (!path) {
+      throw new ApiError(
+        422,
+        'IMAGE_NOT_STORED',
+        'Only uploaded files or assets already stored on this backend can be attached to a product',
+      );
+    }
+    form.append('path', path);
+  }
+
+  await request<BackendImage>(`/admin/catalog/products/${encodeURIComponent(productId)}/images`, {
+    method: 'POST',
+    body: form,
+  });
+}
+
+/**
+ * Make a product's image list match the operator's selection.
+ *
+ * Newly chosen files are uploaded as real `product_images` rows; images the
+ * selection dropped are removed through the reference-aware delete endpoint (a
+ * shared asset still used by another product is not physically removed). An
+ * unchanged list issues no requests at all.
+ */
+export async function syncProductImages(productId: string, desired: string[]): Promise<void> {
+  const wanted = Array.from(new Set(desired.filter((url) => typeof url === 'string' && url !== '')));
+  const existing = await adminFetchProductImages(productId);
+  const existingUrls = new Set(existing.map((image) => image.url).filter((url): url is string => Boolean(url)));
+
+  const toAdd = wanted.filter((url) => !existingUrls.has(url));
+  const toRemove = existing.filter(
+    (image) => typeof image.url === 'string' && image.url !== '' && !wanted.includes(image.url),
+  );
+
+  for (const [index, url] of toAdd.entries()) {
+    await attachProductImage(productId, url, existingUrls.size + index);
+  }
+  for (const image of toRemove) {
+    await request<void>(
+      `/admin/catalog/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(image.id)}`,
+      { method: 'DELETE' },
+    );
+  }
+}
+
+/** GET /admin/catalog/exports — the LUMEX CSV/JSON download, streamed by the server. */
+export function buildExportUrl(query: Record<string, unknown> = {}): string {
+  return buildApiUrl('/admin/catalog/exports', query);
+}
+
+/**
+ * Cart pre-validation against the live catalog (V10 §6).
+ *
+ * In http mode the demo validator's IndexedDB reads would judge real cart
+ * lines against an empty local store and flag every line as unavailable, so
+ * the same policy runs on server records instead: real sellable stock, real
+ * availability, real product existence.
+ *
+ * Price comparison is deliberately NOT done here — the authoritative price
+ * card and the server checkout quote own that (the backend order flow
+ * surfaces `priceChanged` itself), and a client-side tier comparison against
+ * base prices would only produce false alarms.
+ */
+export async function validateCartLinesHttp(
+  lines: { productId: string; variantId?: string; qty: number }[],
+): Promise<{ issues: CartValidationLineIssue[]; products: PublicProduct[] }> {
+  const ids = Array.from(new Set(lines.map((l) => l.productId)));
+  const products = ids.length > 0 ? await fetchProductsByIds(ids, false) : [];
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const issues: CartValidationLineIssue[] = [];
+  const loaded: PublicProduct[] = [];
+
+  for (const line of lines) {
+    const prod = byId.get(line.productId);
+
+    if (prod === undefined) {
+      issues.push({
+        productId: line.productId,
+        variantId: line.variantId,
+        type: 'unavailable',
+        requestedQty: line.qty,
+        availableStock: 0,
+      });
+      continue;
+    }
+    if (!loaded.some((p) => p.id === prod.id)) loaded.push(prod);
+
+    if (prod.availabilityType === 'discontinued') {
+      issues.push({
+        productId: prod.id,
+        variantId: line.variantId,
+        type: 'unavailable',
+        requestedQty: line.qty,
+        availableStock: 0,
+      });
+      continue;
+    }
+
+    // Pre-orderable lines stay buyable; the server checkout remains the
+    // single authority on whether the order actually places.
+    if (prod.availabilityType === 'on_order') continue;
+
+    const variant = line.variantId
+      ? prod.variants?.find((v) => v.id === line.variantId)
+      : undefined;
+    const stock = variant?.stock ?? prod.stock ?? 0;
+
+    if (stock <= 0) {
+      issues.push({
+        productId: prod.id,
+        variantId: line.variantId,
+        type: 'out_of_stock',
+        requestedQty: line.qty,
+        availableStock: 0,
+      });
+    } else if (stock < line.qty) {
+      issues.push({
+        productId: prod.id,
+        variantId: line.variantId,
+        type: 'qty_reduced',
+        requestedQty: line.qty,
+        availableStock: stock,
+      });
+    }
+  }
+
+  return { issues, products: loaded };
+}

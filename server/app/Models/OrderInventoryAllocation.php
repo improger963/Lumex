@@ -39,4 +39,10 @@ class OrderInventoryAllocation extends Model
     {
         return $this->belongsTo(OrderItem::class, 'order_item_id');
     }
+
+    /** @return BelongsTo<Warehouse> */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
 }

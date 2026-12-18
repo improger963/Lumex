@@ -13,6 +13,8 @@ use App\Http\Resources\PaginatedResource;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Catalog\CatalogQueryService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,12 +27,17 @@ use Illuminate\Http\Request;
  * after-commit event; the response is an explicit ProductResource built with the
  * admin flag, and the confidential cost/margin block only appears when the actor
  * holds products.costPrice — the server decides, the payload cannot opt in.
+ *
+ * Stock, discount, price-bound and category-subtree predicates are delegated to
+ * {@link CatalogQueryService} so the directory and the storefront can never
+ * disagree about what "in stock", "discounted" or "this category" mean.
  */
 final class AdminProductController extends Controller
 {
     public function __construct(
         private readonly UpsertProduct $upsert,
         private readonly SetProductStatus $setStatus,
+        private readonly CatalogQueryService $catalog,
     ) {}
 
     public function index(AdminProductQueryRequest $request): JsonResponse
@@ -38,19 +45,44 @@ final class AdminProductController extends Controller
         $this->authorize('viewAny', Product::class);
 
         $query = Product::query()
-            ->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants']);
+            ->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants',
+                'attributeValues.attribute.translations', 'attributeValues.option.translations', ]);
 
-        if (($status = $request->input('status')) !== null && $status !== '') {
+        $status = (string) $request->input('status', '');
+        if ($status !== '' && $status !== 'all') {
             $query->where('status', $status);
+        } elseif (filter_var($request->input('archived', false), FILTER_VALIDATE_BOOLEAN)) {
+            // The directory's own archive toggle: archived rows are withdrawn from
+            // the working list and only surface when the operator asks for them.
+            $query->where('status', ProductStatus::Archived->value);
+        } else {
+            $query->where('status', '!=', ProductStatus::Archived->value);
         }
+
         if (($categoryId = $request->input('categoryId')) !== null) {
-            $query->where('category_id', (int) $categoryId);
+            $query->whereIn('category_id', $this->catalog->categorySubtree((int) $categoryId));
         }
         if (($brandId = $request->input('brandId')) !== null) {
             $query->where('brand_id', (int) $brandId);
         }
         if ($request->filled('featured')) {
             $query->where('is_featured', filter_var($request->input('featured'), FILTER_VALIDATE_BOOLEAN));
+        }
+        if (is_numeric($request->input('minPrice'))) {
+            $query->where('base_price_minor', '>=', (int) round((float) $request->input('minPrice') * 100));
+        }
+        if (is_numeric($request->input('maxPrice'))) {
+            $query->where('base_price_minor', '<=', (int) round((float) $request->input('maxPrice') * 100));
+        }
+        if (filter_var($request->input('inStock', false), FILTER_VALIDATE_BOOLEAN)) {
+            $this->catalog->applySellableStock($query);
+        }
+        if (filter_var($request->input('discounted', false), FILTER_VALIDATE_BOOLEAN)) {
+            $this->catalog->applyDiscounted($query);
+        }
+        $stockLevel = (string) $request->input('stock', '');
+        if ($stockLevel === 'low' || $stockLevel === 'out') {
+            $this->catalog->applyStockLevel($query, $stockLevel);
         }
         if (($q = trim((string) $request->input('q', ''))) !== '') {
             $like = '%'.addcslashes($q, '%_\\').'%';
@@ -60,6 +92,7 @@ final class AdminProductController extends Controller
                     ->orWhereHas('translations', fn (mixed $t) => $t->where('name', 'like', $like));
             });
         }
+        $this->applyHealthFilter($query, (string) $request->input('health', ''), $request->user()->canPermission('products.costPrice'));
 
         match ((string) $request->input('sort', 'updated')) {
             'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
@@ -75,6 +108,35 @@ final class AdminProductController extends Controller
         $admin = $request->user()->canPermission('products.costPrice');
 
         return response()->json(PaginatedResource::encode($paginator, fn (Product $p) => ProductResource::make($p, $admin)->resolve($request)));
+    }
+
+    /**
+     * Catalogue-health chips. Each one is a real, checkable defect:
+     *
+     * - `missingPhotos` — the product has no image rows at all.
+     * - `missingPrices` — no positive base price has been configured.
+     * - `profitWarnings` — sold at or below cost, a genuine loss that needs no
+     *   invented threshold. The finance-aware warning (shipping, payment fees,
+     *   packaging, minimum margin) stays the client's decision tool on the
+     *   product page, where the operator's finance settings are already loaded;
+     *   reproducing it here would mean guessing those numbers server-side.
+     */
+    private function applyHealthFilter(Builder $query, string $health, bool $canSeeCost): void
+    {
+        if ($health === 'missingPhotos') {
+            $query->whereDoesntHave('images');
+
+            return;
+        }
+        if ($health === 'missingPrices') {
+            $query->where('base_price_minor', '<=', 0);
+
+            return;
+        }
+        if ($health === 'profitWarnings' && $canSeeCost) {
+            $query->whereNotNull('cost_price_minor')
+                ->whereColumn('cost_price_minor', '>=', 'base_price_minor');
+        }
     }
 
     public function show(Request $request, Product $product): JsonResponse

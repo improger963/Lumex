@@ -418,7 +418,7 @@ export function DashboardPage() {
 
       <section aria-label={t('adminV7.reports')} className="space-y-5 lg:space-y-6">
       <h2 className="font-heading text-h4 font-bold text-ink">{t('adminV7.reports')}</h2>
-      {stats && (
+      {stats && stats.conversionProxy && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface px-4 py-3 shadow-1">
             <span className="text-small text-ink-muted">{t('adminExtra.conversionPaidRate')}</span>
@@ -743,7 +743,7 @@ export function DashboardPage() {
                   <div className="min-w-0">
                     <p className="font-medium text-ink truncate">
                       <span className="font-semibold text-lime-700">{log.actorName}</span>{' '}
-                      <span className="text-ink-muted">({log.actorRole})</span> — {log.summary}
+                      {log.actorRole ? <span className="text-ink-muted">({log.actorRole})</span> : null} — {log.summary}
                     </p>
                     <p className="font-mono text-caption text-ink-muted">
                       {formatShortDate(log.createdAt, lang)} · {log.entityType} ({log.entityId})
@@ -761,7 +761,7 @@ export function DashboardPage() {
 
       {stats && <div className="space-y-1 text-caption text-ink-muted">
         <p>{t('admin.dashboard.stats.products')}: {formatNumber(stats.products.total)} · {t('admin.dashboard.stats.inactiveCount', { count: stats.products.inactive })}</p>
-        <p>{t('admin.dashboard.stats.users')}: {formatNumber(stats.users.total)} · {t('adminV7.newUsersPeriod', { count: stats.users.newThisMonth })}</p>
+        <p>{t('admin.dashboard.stats.users')}: {formatNumber(stats.users.total)}{stats.users.newThisMonth !== undefined ? <> · {t('adminV7.newUsersPeriod', { count: stats.users.newThisMonth })}</> : null}</p>
       </div>}
       </section>
     </AdminPage>

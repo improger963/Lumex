@@ -203,6 +203,13 @@ No backend is deployed here — `server/` (Laravel + Reverb) deploys separately,
 and the dev relay is **never** deployed. This repo performs no deploys
 automatically.
 
+### Self-hosted production (V12)
+
+For a single-server Docker deployment (Laravel + Reverb + MySQL + Redis + Nginx/TLS)
+see **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. It uses `compose.prod.yaml` and the
+`make prod-*` targets (`prod-deploy`, `prod-backup`, `prod-restore`, `prod-status`, …),
+kept fully separate from this local dev flow. Vercel remains the static-frontend option.
+
 ---
 
 ## 8. Documentation

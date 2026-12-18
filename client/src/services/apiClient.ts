@@ -3,6 +3,7 @@ import { broadcastDomainEvent } from '../lib/queryKeys';
 import { authApi } from './authApi';
 import * as mock from './mockApi';
 import { categoriesTransport } from './http/categoriesTransport';
+import { catalogTransport } from './http/catalogTransport';
 import { adminUsersTransport } from './http/adminUsersTransport';
 import { inventoryTransport } from './http/inventoryTransport';
 import { procurementTransport } from './http/procurementTransport';
@@ -17,6 +18,11 @@ import {
   type MediaUploadRequest,
 } from './http/mediaTransport';
 import { notificationTransport } from './http/notificationTransport';
+import * as catalogHttp from './http/catalog';
+import * as wishlistHttp from './http/wishlist';
+import * as auditHttp from './http/audit';
+import * as dashboardHttp from './http/dashboard';
+import { getApiTransport } from './http/client';
 import * as purchases from './mockApiPurchases';
 import * as inventory from './mockApiInventory';
 import * as orders from './mockApiOrders';
@@ -32,7 +38,9 @@ import {
 import { ApiError } from './types';
 import type {
   AdminOrdersParams,
+  CartCouponLine,
   ContentKind,
+  Coupon,
   LocalizedString,
   OperationResult,
   Order,
@@ -42,6 +50,64 @@ import type { RetailEventType } from './realtime/types';
 // Re-export the customer read-model types so admin UI depends on the facade
 // (never services/mockApiCustomers directly) per the native-mockapi-ui guard.
 export type { CustomerProfile, CustomerListItem } from './mockApiCustomers';
+
+/**
+ * §6: an operation with no backend counterpart must fail explicitly in http
+ * mode — never silently served from the IndexedDB demo store. Demo mode keeps
+ * the mock behaviour untouched.
+ */
+function backendUnsupported<T>(what: string, demo: () => Promise<T>): Promise<T> {
+  if (getApiTransport() !== 'http') return demo();
+  return Promise.reject(
+    new ApiError(
+      501,
+      'NOT_IMPLEMENTED',
+      `${what} has no backend counterpart and is disabled in http mode`,
+    ),
+  );
+}
+
+const COUPON_REASONS = [
+  'not_started',
+  'expired',
+  'min_subtotal',
+  'usage_limit',
+  'per_user_limit',
+] as const;
+
+/** Legacy V1 admin coupon projection over the server's coupon resource. */
+function toClientCoupon(c: {
+  id: string;
+  code: string;
+  type: string | null;
+  value: number | null;
+  active: boolean;
+  startsAt: string | null;
+  expiresAt: string | null;
+  minSubtotal: number | null;
+  usageLimit: number | null;
+  perUserLimit: number | null;
+  usedCount: number;
+  version: number;
+}): Coupon {
+  return {
+    id: c.id,
+    code: c.code,
+    // Promotion/free-shipping coupons carry no legacy type; the coupon editor
+    // shows them via the pricing surface, so the legacy list renders them as
+    // fixed-0 rather than inventing a benefit shape.
+    type: c.type === 'percent' ? 'percent' : 'fixed',
+    value: c.value ?? 0,
+    active: c.active,
+    startsAt: c.startsAt ?? undefined,
+    expiresAt: c.expiresAt ?? undefined,
+    minSubtotal: c.minSubtotal ?? undefined,
+    usageLimit: c.usageLimit ?? undefined,
+    perUserLimit: c.perUserLimit ?? undefined,
+    usedCount: c.usedCount,
+    version: c.version,
+  };
+}
 
 function makeEventId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -241,6 +307,29 @@ export const api = {
   // backend-only methods reject loudly and the storefront keeps its isolated
   // demo pricing. There is never a silent fall back to mock money (§36).
   pricingApi: pricingTransport,
+
+  // ---------------- CATALOG (V10 §1) ---------------------------------------
+  // The product catalog surface. In backend mode every product, image, stock
+  // figure, price, related set and best-seller ranking comes from the server
+  // unchanged; in demo mode the same methods fall through to IndexedDB. There is
+  // never a silent fallback from a real backend response to demo merchandise.
+  // The transport selector owns the mode decision, so the facade stays thin.
+  getProducts: (params: Parameters<typeof mock.getProducts>[0]) => catalogTransport.getProducts(params),
+  getProduct: (
+    slug: string,
+    options?: Parameters<typeof mock.getProduct>[1],
+  ) => catalogTransport.getProduct(slug, options),
+  getProductsByIds: (ids: string[], activeOnly = false) => catalogTransport.getProductsByIds(ids, activeOnly),
+  getSearchSuggestions: (query: string) => catalogTransport.getSearchSuggestions(query),
+  getBrands: () => catalogTransport.getBrands(),
+  getRelatedProducts: (productId: string, limit = 4) => catalogTransport.getRelatedProducts(productId, limit),
+  getFrequentlyBoughtTogether: (productId: string, limit = 3) =>
+    catalogTransport.getFrequentlyBoughtTogether(productId, limit),
+  getBestSellerProducts: (limit = 8) => catalogTransport.getBestSellerProducts(limit),
+  getSitemapEntries: () => catalogTransport.getSitemapEntries(),
+  adminGetProducts: (params: Parameters<typeof mock.adminGetProducts>[0]) =>
+    catalogTransport.adminGetProducts(params),
+  adminGetProduct: (id: string) => catalogTransport.adminGetProduct(id),
 
   // ---------------- V6 CART, CHECKOUT & ORDERS (backend-native) -----------
   // Authoritative commerce surface. In backend mode every cart, checkout session,
@@ -592,119 +681,137 @@ export const api = {
   },
 
   // ---------------- PRODUCTS, PRICING & STOCK ----------------
+  // Admin catalog writes route through the catalog transport: the backend
+  // projection (with real image media records) in http mode, the demo writer
+  // otherwise. In backend mode the server announces catalog changes over Reverb,
+  // so the local echo below is demo-only and a committed write is never applied
+  // twice (§6).
 
   async adminCreateProduct(
     ...args: Parameters<typeof mock.adminCreateProduct>
   ) {
-    const created = await mock.adminCreateProduct(...args);
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: [created.id],
-      hint: {
-        slug: created.slug,
-        active: created.active,
-        price: created.price,
-        stock: created.stock,
-      },
-      version: created.version,
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const created = await catalogTransport.adminCreateProduct(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: [created.id],
+        hint: {
+          slug: created.slug,
+          active: created.active,
+          price: created.price,
+          stock: created.stock,
+        },
+        version: created.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return created;
   },
 
   async adminUpdateProduct(
     ...args: Parameters<typeof mock.adminUpdateProduct>
   ) {
-    const updated = await mock.adminUpdateProduct(...args);
-    const payload = args[1];
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: [updated.id],
-      changedFields: Object.keys(payload),
-      hint: {
-        slug: updated.slug,
-        active: updated.active,
-        price: updated.price,
-        originalPrice: updated.originalPrice,
-        stock: updated.stock,
-      },
-      version: updated.version,
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const updated = await catalogTransport.adminUpdateProduct(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: [updated.id],
+        changedFields: Object.keys(args[1]),
+        hint: {
+          slug: updated.slug,
+          active: updated.active,
+          price: updated.price,
+          originalPrice: updated.originalPrice,
+          stock: updated.stock,
+        },
+        version: updated.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return updated;
   },
 
   async adminDeleteProduct(
     ...args: Parameters<typeof mock.adminDeleteProduct>
   ) {
-    await mock.adminDeleteProduct(...args);
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: [args[0]],
-      changedFields: ['deleted'],
-      hint: { active: false },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    await catalogTransport.adminDeleteProduct(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: [args[0]],
+        changedFields: ['deleted'],
+        hint: { active: false },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
   },
 
   async adminToggleProduct(
     ...args: Parameters<typeof mock.adminToggleProduct>
   ) {
-    const updated = await mock.adminToggleProduct(...args);
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: [updated.id],
-      changedFields: ['active'],
-      hint: { slug: updated.slug, active: updated.active },
-      version: updated.version,
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const updated = await catalogTransport.adminToggleProduct(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: [updated.id],
+        changedFields: ['active'],
+        hint: { slug: updated.slug, active: updated.active },
+        version: updated.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return updated;
   },
 
   async adminBulkToggleProducts(
     ...args: Parameters<typeof mock.adminBulkToggleProducts>
   ) {
-    await mock.adminBulkToggleProducts(...args);
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: args[0],
-      changedFields: ['active'],
-      hint: { active: args[1] },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    await catalogTransport.adminBulkToggleProducts(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: args[0],
+        changedFields: ['active'],
+        hint: { active: args[1] },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
   },
 
   async adminBulkUpdateMarkup(
     ...args: Parameters<typeof mock.adminBulkUpdateMarkup>
   ) {
-    const updated = await mock.adminBulkUpdateMarkup(...args);
-    publishRealtime({
-      type: 'price.changed',
-      topic: 'public',
-      entityIds: args[0],
-      changedFields: ['markupPercent', 'price'],
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const updated = await catalogTransport.adminBulkUpdateMarkup(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'price.changed',
+        topic: 'public',
+        entityIds: args[0],
+        changedFields: ['markupPercent', 'price'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return updated;
   },
 
   async adminBulkDeleteProducts(
     ...args: Parameters<typeof mock.adminBulkDeleteProducts>
   ) {
-    await mock.adminBulkDeleteProducts(...args);
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: args[0],
-      changedFields: ['deleted'],
-      hint: { active: false },
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    await catalogTransport.adminBulkDeleteProducts(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: args[0],
+        changedFields: ['deleted'],
+        hint: { active: false },
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
   },
 
   async adminRunProductOperation(...args: Parameters<typeof mock.adminRunProductOperation>) {
-    const results = await mock.adminRunProductOperation(...args);
+    const results = await catalogTransport.adminRunProductOperation(...args);
     const changed = results.filter((row) => !row.errorCode && !row.replayed);
-    if (args[1] === false && changed.length > 0) {
+    if (!catalogTransport.isBackend() && args[1] === false && changed.length > 0) {
       publishRealtime({
         type: 'product.changed',
         topic: 'public',
@@ -718,54 +825,66 @@ export const api = {
   async adminDuplicateProduct(
     ...args: Parameters<typeof mock.adminDuplicateProduct>
   ) {
-    const created = await mock.adminDuplicateProduct(...args);
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: [created.id],
-      hint: { slug: created.slug, active: created.active },
-      version: created.version,
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const created = await catalogTransport.adminDuplicateProduct(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: [created.id],
+        hint: { slug: created.slug, active: created.active },
+        version: created.version,
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return created;
   },
 
   async adminBulkUpdateProducts(
     ...args: Parameters<typeof mock.adminBulkUpdateProducts>
   ) {
-    const updated = await mock.adminBulkUpdateProducts(...args);
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: updated.map((p) => p.id),
-      changedFields: Object.keys(args[1]),
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const updated = await catalogTransport.adminBulkUpdateProducts(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: updated.map((p) => p.id),
+        changedFields: Object.keys(args[1]),
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return updated;
   },
 
   async adminImportProductsCsv(
     ...args: Parameters<typeof mock.adminImportProductsCsv>
   ) {
-    const created = await mock.adminImportProductsCsv(...args);
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: created.map((p) => p.id),
-      changedFields: ['imported'],
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    const created = await catalogTransport.adminImportProductsCsv(...args);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: created.map((p) => p.id),
+        changedFields: ['imported'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return created;
+  },
+
+  adminValidateProductsCsv(...args: Parameters<typeof mock.adminValidateProductsCsv>) {
+    return catalogTransport.adminValidateProductsCsv(...args);
   },
 
   async adminRestoreProducts(
     ...args: Parameters<typeof mock.adminRestoreProducts>
   ) {
-    const restored = await mock.adminRestoreProducts(...args);
+    const restored = await catalogTransport.adminRestoreProducts(...args);
     if (restored.length === 0) return restored;
-    publishRealtime({
-      type: 'product.changed',
-      topic: 'public',
-      entityIds: restored.map((p) => p.id),
-      changedFields: ['restored'],
-    } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    if (!catalogTransport.isBackend()) {
+      publishRealtime({
+        type: 'product.changed',
+        topic: 'public',
+        entityIds: restored.map((p) => p.id),
+        changedFields: ['restored'],
+      } as Omit<RealtimeEvent, 'id' | 'ts' | 'actor' | 'seq'>);
+    }
     return restored;
   },
 
@@ -1166,7 +1285,10 @@ export const api = {
   async createProductReview(
     ...args: Parameters<typeof mock.createProductReview>
   ) {
-    const review = await mock.createProductReview(...args);
+    const review = await backendUnsupported(
+      'Product review creation',
+      () => mock.createProductReview(...args),
+    );
     publishRealtime({
       type: 'review.changed',
       topic: 'admin',
@@ -1187,7 +1309,10 @@ export const api = {
   async adminModerateReview(
     ...args: Parameters<typeof mock.adminModerateReview>
   ) {
-    const review = await mock.adminModerateReview(...args);
+    const review = await backendUnsupported(
+      'Review moderation',
+      () => mock.adminModerateReview(...args),
+    );
     publishRealtime({
       type: 'review.changed',
       topic: 'public',
@@ -1206,7 +1331,10 @@ export const api = {
   async createCallbackRequest(
     ...args: Parameters<typeof mock.createCallbackRequest>
   ) {
-    const callback = await mock.createCallbackRequest(...args);
+    const callback = await backendUnsupported(
+      'Callback requests',
+      () => mock.createCallbackRequest(...args),
+    );
     publishRealtime({
       type: 'review.changed',
       topic: 'admin',
@@ -1220,7 +1348,10 @@ export const api = {
   async adminHandleCallback(
     ...args: Parameters<typeof mock.adminHandleCallback>
   ) {
-    const callback = await mock.adminHandleCallback(...args);
+    const callback = await backendUnsupported(
+      'Callback handling',
+      () => mock.adminHandleCallback(...args),
+    );
     publishRealtime({
       type: 'review.changed',
       topic: 'admin',
@@ -1234,7 +1365,10 @@ export const api = {
   async subscribeBackInStock(
     ...args: Parameters<typeof mock.subscribeBackInStock>
   ) {
-    const entry = await mock.subscribeBackInStock(...args);
+    const entry = await backendUnsupported(
+      'Back-in-stock subscriptions',
+      () => mock.subscribeBackInStock(...args),
+    );
     publishRealtime({
       type: 'stock.changed',
       topic: 'admin',
@@ -1247,7 +1381,10 @@ export const api = {
   async adminMarkBackInStockNotified(
     ...args: Parameters<typeof mock.adminMarkBackInStockNotified>
   ) {
-    const updated = await mock.adminMarkBackInStockNotified(...args);
+    const updated = await backendUnsupported(
+      'Back-in-stock notifications',
+      () => mock.adminMarkBackInStockNotified(...args),
+    );
     publishRealtime({
       type: 'stock.changed',
       topic: 'admin',
@@ -1260,7 +1397,10 @@ export const api = {
   async subscribeNewsletter(
     ...args: Parameters<typeof mock.subscribeNewsletter>
   ) {
-    const sub = await mock.subscribeNewsletter(...args);
+    const sub = await backendUnsupported(
+      'Newsletter subscription',
+      () => mock.subscribeNewsletter(...args),
+    );
     publishRealtime({
       type: 'review.changed',
       topic: 'admin',
@@ -1534,7 +1674,10 @@ export const api = {
   async adminImportDatabase(
     ...args: Parameters<typeof mock.adminImportDatabase>
   ) {
-    const res = await mock.adminImportDatabase(...args);
+    const res = await backendUnsupported(
+      'Database import',
+      () => mock.adminImportDatabase(...args),
+    );
     publishRealtime({
       type: 'product.changed',
       topic: 'public',
@@ -1680,4 +1823,129 @@ export const api = {
     if (!mediaTransport.isBackend()) publishContentChanged(id, 'media');
     return res;
   },
+
+  // ---------------- V10 §6 FACADE AUDIT ------------------------------------
+
+  // Wishlist (§2): the server owns the rows; the store's localStorage mirror
+  // stays a UI convenience only. Demo behaviour is unchanged.
+  getWishlist: (ownerKey: string) =>
+    getApiTransport() === 'http'
+      ? wishlistHttp.fetchWishlist(ownerKey)
+      : mock.getWishlist(ownerKey),
+  toggleWishlist: (ownerKey: string, productId: string, userId?: string) =>
+    getApiTransport() === 'http'
+      ? wishlistHttp.toggleWishlist(ownerKey, productId)
+      : mock.toggleWishlist(ownerKey, productId, userId),
+  mergeWishlist: (guestOwnerKey: string, userId: string) =>
+    getApiTransport() === 'http'
+      ? wishlistHttp.mergeWishlist(guestOwnerKey, userId)
+      : mock.mergeWishlist(guestOwnerKey, userId),
+
+  // Account addresses: the orders transport already maps /account/addresses.
+  getMyAddresses: () => ordersTransport.getMyAddresses(),
+
+  // Coupon administration reads through the V5 pricing engine.
+  adminGetCoupons: () =>
+    getApiTransport() === 'http'
+      ? pricingTransport
+          .listCoupons({ pageSize: 100 })
+          .then((page) => page.items.map(toClientCoupon))
+      : mock.adminGetCoupons(),
+
+  // Cart coupon validation against the server quote engine; the optional
+  // lines let the server derive the eligible subtotal from real cart lines.
+  async validateCoupon(
+    code: string,
+    subtotal: number,
+    customerPhone?: string,
+    lines?: CartCouponLine[],
+  ) {
+    if (getApiTransport() !== 'http') {
+      void lines;
+      return mock.validateCoupon(code, subtotal, customerPhone);
+    }
+    const res = await pricingTransport.validateCoupon(
+      code,
+      lines?.map((l) => ({
+        type: l.variantId ? ('variant' as const) : ('product' as const),
+        id: l.variantId ?? l.productId,
+        qty: l.qty,
+      })),
+    );
+    const coupon = res.coupon;
+    const couponType = coupon?.type;
+    const reason =
+      !res.valid &&
+      typeof res.reason === 'string' &&
+      (COUPON_REASONS as readonly string[]).includes(res.reason)
+        ? (res.reason as (typeof COUPON_REASONS)[number])
+        : undefined;
+    return {
+      valid: res.valid,
+      // The server quote engine only emits 'percent'/'fixed'; the runtime
+      // checks below gate the cast, mirroring the `reason` cast above.
+      type:
+        couponType === 'percent' || couponType === 'fixed'
+          ? (couponType as 'percent' | 'fixed')
+          : undefined,
+      value: coupon?.value ?? undefined,
+      discount: res.discount,
+      minSubtotal: coupon?.minSubtotal ?? undefined,
+      expiresAt: coupon?.expiresAt ?? undefined,
+      reason,
+    };
+  },
+
+  // Cart pre-validation runs on real catalog records in http mode (the demo
+  // validator reads an empty IndexedDB there and would flag every line).
+  validateCartLines: (lines: Parameters<typeof mock.validateCartLines>[0]) =>
+    getApiTransport() === 'http'
+      ? catalogHttp.validateCartLinesHttp(lines)
+      : mock.validateCartLines(lines),
+
+  // Security audit trail: the server's immutable log is the authority, and the
+  // console's entity-type / search filters are served by the server query.
+  adminGetAuditLogs: (params?: Parameters<typeof mock.adminGetAuditLogs>[0]) =>
+    getApiTransport() === 'http'
+      ? auditHttp.fetchAuditLogs(params)
+      : mock.adminGetAuditLogs(params),
+
+  // Dashboard stats are composed from authoritative server surfaces (finance
+  // reports, catalog, users, orders, audit); fields without a backend source
+  // are omitted rather than fabricated (§6).
+  adminGetStats: (period?: Parameters<typeof mock.adminGetStats>[0]) =>
+    getApiTransport() === 'http'
+      ? dashboardHttp.fetchAdminStatsHttp(period)
+      : mock.adminGetStats(period),
+
+  // §6: operations with no backend counterpart fail explicitly instead of
+  // silently serving IndexedDB demo data. (Review creation/moderation,
+  // newsletter, callbacks, back-in-stock and database import are guarded
+  // where they were previously declared above.)
+  getProductReviews: (...args: Parameters<typeof mock.getProductReviews>) =>
+    backendUnsupported('Product reviews', () => mock.getProductReviews(...args)),
+  adminGetReviews: (...args: Parameters<typeof mock.adminGetReviews>) =>
+    backendUnsupported('Review moderation queue', () => mock.adminGetReviews(...args)),
+  adminGetNewsletterSubscribers: (...args: Parameters<typeof mock.adminGetNewsletterSubscribers>) =>
+    backendUnsupported('Newsletter subscriber list', () => mock.adminGetNewsletterSubscribers(...args)),
+  adminGetCallbacks: (...args: Parameters<typeof mock.adminGetCallbacks>) =>
+    backendUnsupported('Callback queue', () => mock.adminGetCallbacks(...args)),
+  adminGetBackInStock: (...args: Parameters<typeof mock.adminGetBackInStock>) =>
+    backendUnsupported('Back-in-stock list', () => mock.adminGetBackInStock(...args)),
+  adminExportDatabase: (...args: Parameters<typeof mock.adminExportDatabase>) =>
+    backendUnsupported('Database export', () => mock.adminExportDatabase(...args)),
+  adminGlobalSearch: (...args: Parameters<typeof mock.adminGlobalSearch>) =>
+    backendUnsupported('Global search', () => mock.adminGlobalSearch(...args)),
+  adminGetUserOrderCounts: (...args: Parameters<typeof mock.adminGetUserOrderCounts>) =>
+    backendUnsupported('User order counts', () => mock.adminGetUserOrderCounts(...args)),
+  adminGetUserOrderStats: (...args: Parameters<typeof mock.adminGetUserOrderStats>) =>
+    backendUnsupported('User order stats', () => mock.adminGetUserOrderStats(...args)),
+  adminGetOrderProductIds: (...args: Parameters<typeof mock.adminGetOrderProductIds>) =>
+    backendUnsupported('Order product ids', () => mock.adminGetOrderProductIds(...args)),
+  adminGetCouponUsage: (...args: Parameters<typeof mock.adminGetCouponUsage>) =>
+    backendUnsupported('Coupon usage counts', () => mock.adminGetCouponUsage(...args)),
+  getPromoRules: (...args: Parameters<typeof mock.getPromoRules>) =>
+    backendUnsupported('Promo rules', () => mock.getPromoRules(...args)),
+  adminGetDiscounts: (...args: Parameters<typeof mock.adminGetDiscounts>) =>
+    backendUnsupported('Discounted products', () => mock.adminGetDiscounts(...args)),
 };

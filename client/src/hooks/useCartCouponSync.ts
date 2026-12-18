@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { computeCouponDiscount } from '../lib/pricing';
 import { formatAmd } from '../lib/utils';
 import { api } from '../services/apiClient';
+import { useCartStore } from '../store/cartStore';
 import { useCheckoutStore, type AppliedCoupon } from '../store/checkoutStore';
 
 type CouponRemovalReason =
@@ -105,7 +106,17 @@ export function useCartCouponSync({
     // or catch admin-side coupon deactivation/expiration).
     let cancelled = false;
     void api
-      .validateCoupon(coupon.code, subtotal)
+      .validateCoupon(
+        coupon.code,
+        subtotal,
+        undefined,
+        // Backend mode derives the eligible subtotal from the real cart lines.
+        useCartStore.getState().items.map((i) => ({
+          productId: i.productId,
+          variantId: i.variantId,
+          qty: i.qty,
+        })),
+      )
       .then((res) => {
         if (cancelled) return;
         const latest = useCheckoutStore.getState().coupon;

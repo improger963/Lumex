@@ -81,6 +81,7 @@ use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\PricingController;
 use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\SiteContentController;
+use App\Http\Controllers\Api\V1\WishlistController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -220,7 +221,13 @@ Route::prefix('account')->middleware(['auth:sanctum', 'active'])->group(function
  | ---------------------------------------------------------------------- */
 Route::prefix('catalog')->group(function (): void {
     Route::get('products', [CatalogController::class, 'indexProduct']);
+    Route::get('best-sellers', [CatalogController::class, 'bestSellers']);
+    // Registered before the {identifier} catch-all: "by-ids" is a valid identifier
+    // character-wise, so the static segment must win the match (§ route order).
+    Route::get('products/by-ids', [CatalogController::class, 'productsByIds']);
     Route::get('products/{identifier}/related', [CatalogController::class, 'related'])
+        ->where('identifier', '[A-Za-z0-9._\-\/]+');
+    Route::get('products/{identifier}/co-purchased', [CatalogController::class, 'coPurchased'])
         ->where('identifier', '[A-Za-z0-9._\-\/]+');
     Route::get('products/{identifier}', [CatalogController::class, 'showProduct'])
         ->where('identifier', '[A-Za-z0-9._\-\/]+');
@@ -297,6 +304,18 @@ Route::prefix('coupons')->group(function (): void {
     Route::post('validate', [CouponController::class, 'validate'])->middleware('throttle:coupon');
     Route::post('reserve', [CouponController::class, 'reserve'])
         ->middleware(['auth:sanctum', 'active', 'throttle:coupon']);
+});
+
+/* -------------------------------------------------------------------------
+ |  Wishlist (V10 §2) — device- or account-scoped favourite lists persisted on
+ |  the server. Guest scopes are open (they grant no account access); account
+ |  scopes enforce owner-or-support authorization inside the controller.
+ | ---------------------------------------------------------------------- */
+Route::prefix('wishlist')->group(function (): void {
+    Route::get('', [WishlistController::class, 'index']);
+    Route::post('', [WishlistController::class, 'toggle']);
+    Route::post('merge', [WishlistController::class, 'merge'])
+        ->middleware(['auth:sanctum', 'active']);
 });
 
 /* -------------------------------------------------------------------------
@@ -699,6 +718,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
      | -------------------------------------------------------------- */
     Route::prefix('payments')->middleware('can.permission:payments')->group(function (): void {
         Route::get('methods', [AdminPaymentController::class, 'methods']);
+        Route::post('intents', [AdminPaymentController::class, 'storeIntentAction']);
         Route::get('intents', [AdminPaymentController::class, 'index']);
         Route::get('intents/{intent}', [AdminPaymentController::class, 'show'])->whereNumber('intent');
         Route::post('intents/{intent}/reconcile', [AdminPaymentController::class, 'reconcileAction'])->whereNumber('intent');

@@ -1,0 +1,55 @@
+# Root build-context exclusions for the LUMEX production images.
+# Both Dockerfile.php and Dockerfile.client build from the repository root, so
+# this single file governs what is uploaded to the Docker daemon. Dependencies
+# are installed INSIDE the images (composer install / npm ci), so the local
+# install trees are never shipped. Secrets, runtime state and build output stay
+# out of every image.
+
+# VCS + secrets
+.git
+.gitignore
+**/.env
+**/.env.*
+**/!.env.example
+**/!.env.*.example
+*.pem
+*.key
+auth.json
+
+# Installed dependencies (rebuilt inside the images)
+node_modules/
+client/node_modules/
+server/vendor/
+server/node_modules/
+
+# Local runtime + build output
+.run/
+dist/
+client/dist/
+.vite/
+coverage/
+.phpunit.result.cache
+.phpunit.cache/
+*.tsbuildinfo
+
+# Backups & dumps — never part of an image
+backups/
+*.dump
+*.sql
+*.sql.gz
+
+# Laravel writable runtime (provided by named volumes at runtime, not baked)
+server/storage/logs/*
+server/storage/framework/cache/data/*
+server/storage/framework/sessions/*
+server/storage/framework/views/*
+server/storage/app/tmp/*
+server/public/hot
+server/public/storage
+server/database/*.sqlite
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

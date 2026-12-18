@@ -1299,3 +1299,125 @@ primitive falls back to mock data silently.
   extended by any phase.
 - SMS delivery has no gateway configured, so that channel is exercised only by the
   test that proves it fails instead of claiming a delivery.
+
+## 2026-12-18 — V10–V11: Intelligent commerce & full system integration
+
+Goal: connect every remaining frontend surface to the authoritative Laravel backend
+and retire the demo catalogue in HTTP mode — one operational LUMEX, no rebuild.
+
+### Catalogue transport (the last V9 gap, now closed)
+
+- `client/src/services/http/catalog.ts` + `catalogTransport.ts` map backend product,
+  category, brand, media and availability payloads to the client `Product` shape. In
+  `VITE_API_TRANSPORT=http` the `apiClient` facade reads and writes the server only —
+  **no IndexedDB business authority, no fabricated products/stock/orders/payments, no
+  silent mock fallback**. Local UI preferences and legitimate client state are kept.
+- Storefront: products, detail, by-ids, related/complementary, brands, search, sitemap
+  and best-sellers all served from real Laravel data (hy/ru). Popularity and sales
+  history derive only from real orders — never invented.
+- Admin: product CRUD, media upload, bulk ops and CSV import/export wired to the backend.
+
+### Launch-chain integration fixes (found by live E2E, dev MySQL)
+
+- **Schema drift**: additive idempotent migration
+  `2026_12_18_008000_add_currency_to_inventory_movements.php` restores the
+  `inventory_movements.currency` column the model/migration declared but the live DB
+  lacked — stock adjustments were 500-ing.
+- **Publish gate satisfiable**: `CatalogStructureSeeder` now seeds real `select`
+  `attribute_options` (mounting_type, material, …) so required category attributes can
+  be filled without fabricating specs; product publish then succeeds.
+- **Order confirm 500**: added `OrderInventoryAllocation::warehouse()` relation that
+  `AdminOrderController` eager-loads.
+- **Staff payment recording**: new `POST /admin/payments/intents` (`{orderId,
+  methodCode?}`) + client `adminCreatePaymentIntent()` so cash/bank can be recorded on a
+  guest order without a customer-initiated intent.
+- **Slug preservation**: partial product updates no longer silently regenerate the slug.
+  `ProductRequest.slug` made `sometimes|nullable`; `UpsertProduct` preserves the existing
+  slug when the key is absent and only regenerates on explicit null. Root cause of the
+  storefront 404 during attribute-only PATCH.
+
+### Local activation
+
+- `client/.env` → `VITE_API_TRANSPORT=http` with backend + Reverb URLs; pending V8.3
+  finance/treasury migrations applied additively (data preserved, no reset/reseed).
+
+### Verification
+
+- Live launch chain `server/.run/e2e.sh`: **23/23 PASS** — admin creates product, uploads
+  image, receives stock, publishes, storefront serves it, guest orders, admin confirms,
+  records cash payment, ships, fulfils, and financial reports show real revenue.
+- Server: `pint --test` **900 files PASS**, `phpunit` **195 tests / 1613 assertions OK**.
+- Client: `tsc --noEmit` clean, `check-guards.mjs` **29 rules PASS**, `vitest run`
+  **416 tests / 48 files PASS**.
+
+### Genuine launch blockers / still open
+
+- No production payment gateway, SMS gateway or email provider credentials are
+  configured; those integrations stay explicitly disabled (cash/bank are staff-recorded,
+  not simulated).
+- No browser (Playwright) rendered-control evidence for the admin routes in this
+  environment.
+- `server/docs/openapi.yaml` still documents only the health endpoints (never extended
+  by any phase).
+
+## 2026-12-18 — V12: Production readiness & launch package
+
+Goal: make the completed V0–V11 platform installable on a production server once the
+domain, server access and provider credentials are supplied. No rebuild, no new business
+functionality, no actual deployment performed.
+
+### Production infrastructure (new, containerized)
+
+- `compose.prod.yaml` — full production stack kept separate from the dev `compose.yaml`:
+  **nginx** edge, **app** (php-fpm Laravel), **reverb**, **queue** worker, **scheduler**,
+  **mysql 8.4**, **redis 7.4**. Only nginx publishes ports (80/443); MySQL/Redis stay on
+  the internal network. Named volumes (`lumex_mysql_data`, `lumex_redis_data`,
+  `lumex_media_public`, `lumex_storage`, `lumex_bootstrap_cache`) persist data + media.
+- `deploy/docker/Dockerfile.php` (PHP 8.5-FPM, `--no-dev`, opcache, pdo_mysql/redis/bcmath/
+  gd/intl/zip), `Dockerfile.client` (multi-stage `vite build` → nginx), `entrypoint.sh`
+  (waits for DB/Redis, `storage:link`, **additive** `migrate --force`, caches), `php.ini`.
+- `deploy/nginx/lumex.conf` — HTTPS + HSTS, security headers + CSP, SPA history fallback,
+  FastCGI → php-fpm for `/api` `/sanctum` `/up`, Reverb WebSocket proxy at `/app`, public
+  `/storage` only (private disk never mapped). `client_max_body_size` matches the 16 MiB cap.
+- `.dockerignore` (root) keeps secrets, `node_modules`, `vendor`, `.run`, dumps out of images.
+
+### Security
+
+- `deploy/server.prod.env.example` — `APP_ENV=production`, `APP_DEBUG=false`, secure
+  HttpOnly/Secure/encrypted session cookies pinned to the domain, strict CORS allowlist,
+  `TRUSTED_PROXIES=nginx`, structured+redacted logging at `warning`, `LUMEX_BOOTSTRAP_ADMIN=false`.
+- The existing engine-level CSRF double-submit, Sanctum stateful auth, RBAC and rate
+  limiting are unchanged; production only hardens transport/config. Existing app
+  `SecurityHeaders` middleware + `ApiExceptionRenderer` (no trace leakage) are reused.
+
+### Data protection & reliability
+
+- `deploy/scripts/backup.sh` — `mysqldump --single-transaction` (gz) + media/private volume
+  archives into git-ignored `backups/`, with day-based retention; read-only, never touches
+  volumes. `deploy/scripts/restore.sh` — gated, destructive rollback. `deploy/scripts/deploy.sh`
+  takes a pre-deploy backup before an additive migration (rollback point).
+- `deploy/scripts/prod.sh` + new `make prod-*` targets (deploy/status/logs/stop/backup/
+  restore/shell/artisan). Reuse the existing sudo-aware Docker detection.
+- Automatic restart (`restart: unless-stopped`), queue `--max-time` cycling, `failed_jobs`
+  table + `queue:retry`, `schedule:work` service, health/readiness via the existing
+  `/up` + `/api/v1/health/{live,ready}`, `deploy/logrotate/lumex.conf`.
+
+### Commercial launch readiness
+
+- Production always builds the SPA with `VITE_API_TRANSPORT=http` + `VITE_AUTH_MODE=backend`
+  (no silent mock fallback). Payment/SMS/email providers ship **explicitly disabled** with
+  empty credential placeholders; cash and bank-transfer workflows remain operational.
+
+### Verification
+
+- `docker compose ... config` validates `compose.prod.yaml`; `bash -n` clean on all deploy
+  scripts. Dev stack (`make dev`/`compose.yaml`), V0–V11 functionality and unrelated local
+  changes are untouched. No secrets committed (`.gitignore` covers `deploy/server.prod.env`,
+  `deploy/.env.prod`, `*.pem`, `*.key`, `backups/`).
+
+### Genuine launch blockers
+
+- TLS certificate + real domain are placeholders (`example.invalid`, empty `deploy/tls/`).
+- No external provider accounts (payments/SMS/email) — intentionally disabled until supplied.
+- Off-site backup destination, error tracker/APM and centralised log aggregation are not
+  provisioned (local structured logs + rotation only).

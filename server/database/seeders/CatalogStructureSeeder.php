@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\AttributeType;
 use App\Models\AttributeDefinition;
+use App\Models\AttributeOption;
 use App\Models\Category;
 use App\Models\CategoryAttribute;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -64,6 +65,81 @@ final class CatalogStructureSeeder extends Seeder
         'flow_rate' => ['measurement', 'l/min', 'Հոսողության արագություն', 'Производительность'],
     ];
 
+    /**
+     * Select/multi_select attribute options (§09).
+     *
+     * Each entry: attribute code => list of [machine_value, hy label, ru label, color_hex|null].
+     * Options are catalog structure, not merchandise: an operator must never face an
+     * empty dropdown, and the publish-completeness gate (§07) needs real rows to
+     * resolve against (AttributeValueResolver::resolveOption).
+     *
+     * @var array<string, list<array{0: string, 1: string, 2: string, 3: ?string}>>
+     */
+    private const OPTIONS = [
+        'mounting_type' => [
+            ['wall_mounted',  'Պատի',        'Настенный',      null],
+            ['countertop',    'Սեղանիկի',    'На столешнице',  null],
+            ['floor_mounted', 'Հատակի',      'Напольный',      null],
+            ['recessed',      'Թաղման',      'Скрытый монтаж', null],
+        ],
+        'material' => [
+            ['brass',               'Պղինձ',           'Латунь',              null],
+            ['stainless_steel',     'Անխнձոր պողպատ',  'Нержавеющая сталь',   null],
+            ['ceramic',             'Կերամիկա',        'Керамика',            null],
+            ['chrome_plated_brass', 'Քրոմապատ պղինձ',  'Хромированная латунь', null],
+            ['plastic_abs',         'Պլաստ ԱԲՍ',       'АБС-пластик',         null],
+        ],
+        'color' => [
+            ['white',   'Սպիտակ',      'Белый',    '#FFFFFF'],
+            ['chrome',  'Քրոմ',        'Хром',     '#C0C0C0'],
+            ['black',   'Սև',          'Чёрный',   '#000000'],
+            ['beige',   'Կավիս',       'Бежевый',  '#F5DCB5'],
+            ['red',     'Կարմիր',      'Красный',  '#CC0000'],
+        ],
+        'finish' => [
+            ['chrome_gloss',     'Փայլուն քրոմ',      'Глянцевый хром',    null],
+            ['matte',            'Մատ',               'Матовый',           null],
+            ['brushed_nickel',   'Ցողցված նիկել',     'Шлифованный никель', null],
+            ['pvd_gold',         'PVD ոսկեգույն',     'PVD золото',        null],
+        ],
+        'installation' => [
+            ['wall_hung',   'Կախովի պատի',    'Подвесной',      null],
+            ['floor_standing', 'Հատակի',       'Напольный',      null],
+            ['countertop',  'Սեղանիկի',       'На столешнице', null],
+            ['recessed',    'Թաղման',         'Скрытый монтаж',  null],
+        ],
+        'direction' => [
+            ['left',       'Խաղ',            'Левый',      null],
+            ['right',      'Աջ',             'Правый',     null],
+            ['universal',  'Ունիվերսալ',     'Универсальный', null],
+        ],
+        'release_type' => [
+            ['push_button', 'Սեղմակ',          'Кнопка',          null],
+            ['twist',       'Պտուտիկ',         'Круток',          null],
+            ['pull_rod',    'Ձողիկ',           'Штанга',          null],
+            ['automatic',   'Ավտոմատ',         'Автоматический',  null],
+        ],
+        'shape' => [
+            ['round',       'Կլոր',            'Круглая',      null],
+            ['square',      'Քառակուսի',       'Квадратная',   null],
+            ['rectangular', 'Ուղղանկյուն',     'Прямоугольная', null],
+            ['oval',        'Օվալ',            'Овальная',     null],
+        ],
+        'frame_color' => [
+            ['chrome', 'Քրոմ',    'Хром',   '#C0C0C0'],
+            ['white',  'Սպիտակ',  'Белый',  '#FFFFFF'],
+            ['black',  'Սև',      'Чёрный', '#000000'],
+            ['gold',   'Ոսկեգույն', 'Золото', '#C9A836'],
+        ],
+        'filter_type' => [
+            ['mechanical',       'Մեխանիկական',      'Механический',      null],
+            ['carbon',           'Ածխածնի',          'Угольный',          null],
+            ['reverse_osmosis',  'Հակադարձ օսմոս',   'Обратный осмос',    null],
+            ['softener',         'Փափուկացում',      'Умягчитель',        null],
+            ['uv',               'ՈՒՖ',              'УФ-стерилизация',   null],
+        ],
+    ];
+
     /** category slug => [attribute codes bound to it, required codes]. */
     private const BINDINGS = [
         'faucets' => [['mounting_type', 'spout_reach', 'hole_count', 'material', 'finish'], ['mounting_type', 'material']],
@@ -81,6 +157,7 @@ final class CatalogStructureSeeder extends Seeder
         DB::transaction(function (): void {
             $categories = $this->seedCategories();
             $attributes = $this->seedAttributes();
+            $this->seedOptions($attributes);
             $this->seedBindings($categories, $attributes);
         });
     }
@@ -127,6 +204,37 @@ final class CatalogStructureSeeder extends Seeder
         }
 
         return $made;
+    }
+
+    /**
+     * Seed attribute options for every select/multi_select attribute (§09).
+     *
+     * Idempotent: matches on (attribute_definition_id, value) so a re-run never
+     * duplicates rows.  Colour-hex is stored for visual swatches; null is fine.
+     *
+     * @param  array<string, AttributeDefinition>  $attributes  code => model
+     */
+    private function seedOptions(array $attributes): void
+    {
+        foreach (self::OPTIONS as $code => $rows) {
+            $def = $attributes[$code] ?? null;
+            if ($def === null) {
+                continue;
+            }
+            $sortOrder = 0;
+            foreach ($rows as [$value, $hyLabel, $ruLabel, $colorHex]) {
+                $option = AttributeOption::query()->firstOrNew([
+                    'attribute_definition_id' => $def->id,
+                    'value' => $value,
+                ]);
+                $option->fill(['color_hex' => $colorHex, 'sort_order' => ++$sortOrder]);
+                $option->save();
+                $option->setTranslations([
+                    'hy' => ['label' => $hyLabel],
+                    'ru' => ['label' => $ruLabel],
+                ]);
+            }
+        }
     }
 
     /**

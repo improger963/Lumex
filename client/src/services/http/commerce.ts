@@ -338,6 +338,17 @@ export async function adminListPaymentMethods(): Promise<{ methods: BackendPayme
   return request('/admin/payments/methods');
 }
 
+/** Admin: open (or reuse) a payment intent for an order (§08/§12). */
+export async function adminCreatePaymentIntent(
+  orderId: string | number,
+  methodCode?: string,
+): Promise<{ intent: BackendPaymentIntent }> {
+  return request('/admin/payments/intents', {
+    method: 'POST',
+    body: { orderId, ...(methodCode ? { methodCode } : {}) },
+  });
+}
+
 export async function adminListPaymentIntents(query: Query = {}): Promise<Paginated<BackendPaymentIntent>> {
   return request('/admin/payments/intents', { query });
 }

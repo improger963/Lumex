@@ -86,24 +86,24 @@ export interface SupplierUpsertPayload {
 }
 
 export function listSuppliers(query: Query = {}): Promise<Paginated<BackendSupplier>> {
-  return request<Paginated<BackendSupplier>>('/suppliers', { query });
+  return request<Paginated<BackendSupplier>>('/admin/suppliers', { query });
 }
 
 export function getSupplier(id: string): Promise<BackendSupplier> {
-  return request<BackendSupplier>(`/suppliers/${encodeURIComponent(id)}`);
+  return request<BackendSupplier>(`/admin/suppliers/${encodeURIComponent(id)}`);
 }
 
 export function createSupplier(payload: SupplierUpsertPayload): Promise<BackendSupplier> {
-  return request<BackendSupplier>('/suppliers', { method: 'POST', body: payload });
+  return request<BackendSupplier>('/admin/suppliers', { method: 'POST', body: payload });
 }
 
 export function updateSupplier(id: string, payload: SupplierUpsertPayload): Promise<BackendSupplier> {
-  return request<BackendSupplier>(`/suppliers/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
+  return request<BackendSupplier>(`/admin/suppliers/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
 }
 
 /** 204 on delete; guarded server-side (`SUPPLIER_HAS_HISTORY` → 422). */
 export function deleteSupplier(id: string): Promise<void> {
-  return request<void>(`/suppliers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  return request<void>(`/admin/suppliers/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 // -----------------------------------------------------------------------------
@@ -150,25 +150,25 @@ export interface SupplierProductPayload {
 }
 
 export function listSupplierProducts(query: Query = {}): Promise<Paginated<BackendSupplierProduct>> {
-  return request<Paginated<BackendSupplierProduct>>('/supplier-products', { query });
+  return request<Paginated<BackendSupplierProduct>>('/admin/supplier-products', { query });
 }
 
 export function createSupplierProduct(payload: SupplierProductPayload): Promise<BackendSupplierProduct> {
-  return request<BackendSupplierProduct>('/supplier-products', { method: 'POST', body: payload });
+  return request<BackendSupplierProduct>('/admin/supplier-products', { method: 'POST', body: payload });
 }
 
 export function updateSupplierProduct(
   id: string,
   payload: SupplierProductPayload,
 ): Promise<BackendSupplierProduct> {
-  return request<BackendSupplierProduct>(`/supplier-products/${encodeURIComponent(id)}`, {
+  return request<BackendSupplierProduct>(`/admin/supplier-products/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: payload,
   });
 }
 
 export function deleteSupplierProduct(id: string): Promise<void | { deactivated: boolean; reason: string }> {
-  return request(`/supplier-products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  return request(`/admin/supplier-products/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 // -----------------------------------------------------------------------------
@@ -255,54 +255,54 @@ export interface CreatePurchaseOrderPayload {
 export type UpdatePurchaseOrderPayload = Partial<Omit<CreatePurchaseOrderPayload, 'supplierId' | 'warehouseId'>>;
 
 export function listPurchaseOrders(query: Query = {}): Promise<Paginated<BackendPurchaseOrder>> {
-  return request<Paginated<BackendPurchaseOrder>>('/purchase-orders', { query });
+  return request<Paginated<BackendPurchaseOrder>>('/admin/purchase-orders', { query });
 }
 
 export function getPurchaseOrder(id: string): Promise<BackendPurchaseOrder> {
-  return request<BackendPurchaseOrder>(`/purchase-orders/${encodeURIComponent(id)}`);
+  return request<BackendPurchaseOrder>(`/admin/purchase-orders/${encodeURIComponent(id)}`);
 }
 
 export function createPurchaseOrder(payload: CreatePurchaseOrderPayload): Promise<BackendPurchaseOrder> {
-  return request<BackendPurchaseOrder>('/purchase-orders', { method: 'POST', body: payload });
+  return request<BackendPurchaseOrder>('/admin/purchase-orders', { method: 'POST', body: payload });
 }
 
 export function updatePurchaseOrder(
   id: string,
   payload: UpdatePurchaseOrderPayload & { expectedVersion?: number },
 ): Promise<BackendPurchaseOrder> {
-  return request<BackendPurchaseOrder>(`/purchase-orders/${encodeURIComponent(id)}`, {
+  return request<BackendPurchaseOrder>(`/admin/purchase-orders/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: payload,
   });
 }
 
 export function submitPurchaseOrder(id: string, expectedVersion?: number): Promise<BackendPurchaseOrder> {
-  return request(`/purchase-orders/${encodeURIComponent(id)}/submit`, { method: 'POST', body: { expectedVersion } });
+  return request(`/admin/purchase-orders/${encodeURIComponent(id)}/submit`, { method: 'POST', body: { expectedVersion } });
 }
 
 export function approvePurchaseOrder(
   id: string,
   payload: { exchangeRate?: string | null; expectedVersion?: number } = {},
 ): Promise<BackendPurchaseOrder> {
-  return request(`/purchase-orders/${encodeURIComponent(id)}/approve`, { method: 'POST', body: payload });
+  return request(`/admin/purchase-orders/${encodeURIComponent(id)}/approve`, { method: 'POST', body: payload });
 }
 
 export function orderPurchaseOrder(
   id: string,
   payload: { expectedDate?: string | null; expectedVersion?: number } = {},
 ): Promise<BackendPurchaseOrder> {
-  return request(`/purchase-orders/${encodeURIComponent(id)}/order`, { method: 'POST', body: payload });
+  return request(`/admin/purchase-orders/${encodeURIComponent(id)}/order`, { method: 'POST', body: payload });
 }
 
 export function cancelPurchaseOrder(
   id: string,
   payload: { reason?: string | null; expectedVersion?: number } = {},
 ): Promise<BackendPurchaseOrder> {
-  return request(`/purchase-orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: payload });
+  return request(`/admin/purchase-orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: payload });
 }
 
 export function closePurchaseOrder(id: string, expectedVersion?: number): Promise<BackendPurchaseOrder> {
-  return request(`/purchase-orders/${encodeURIComponent(id)}/close`, { method: 'POST', body: { expectedVersion } });
+  return request(`/admin/purchase-orders/${encodeURIComponent(id)}/close`, { method: 'POST', body: { expectedVersion } });
 }
 
 // -----------------------------------------------------------------------------
@@ -359,7 +359,7 @@ export function postReceipt(
   purchaseOrderId: string,
   payload: PostReceiptPayload,
 ): Promise<BackendGoodsReceipt & { replayed: boolean }> {
-  return request(`/purchase-orders/${encodeURIComponent(purchaseOrderId)}/receipts`, {
+  return request(`/admin/purchase-orders/${encodeURIComponent(purchaseOrderId)}/receipts`, {
     method: 'POST',
     body: payload,
   });
@@ -369,19 +369,19 @@ export function listPurchaseOrderReceipts(
   purchaseOrderId: string,
   query: Query = {},
 ): Promise<{ items: BackendGoodsReceipt[] }> {
-  return request(`/purchase-orders/${encodeURIComponent(purchaseOrderId)}/receipts`, { query });
+  return request(`/admin/purchase-orders/${encodeURIComponent(purchaseOrderId)}/receipts`, { query });
 }
 
 export function listGoodsReceipts(query: Query = {}): Promise<Paginated<BackendGoodsReceipt>> {
-  return request<Paginated<BackendGoodsReceipt>>('/goods-receipts', { query });
+  return request<Paginated<BackendGoodsReceipt>>('/admin/goods-receipts', { query });
 }
 
 export function getGoodsReceipt(id: string): Promise<BackendGoodsReceipt> {
-  return request<BackendGoodsReceipt>(`/goods-receipts/${encodeURIComponent(id)}`);
+  return request<BackendGoodsReceipt>(`/admin/goods-receipts/${encodeURIComponent(id)}`);
 }
 
 export function cancelGoodsReceipt(id: string, reason?: string | null): Promise<BackendGoodsReceipt> {
-  return request(`/goods-receipts/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason } });
+  return request(`/admin/goods-receipts/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason } });
 }
 
 // -----------------------------------------------------------------------------
@@ -429,17 +429,17 @@ export interface IssueSupplierReturnPayload {
 }
 
 export function listSupplierReturns(query: Query = {}): Promise<Paginated<BackendSupplierReturn>> {
-  return request<Paginated<BackendSupplierReturn>>('/supplier-returns', { query });
+  return request<Paginated<BackendSupplierReturn>>('/admin/supplier-returns', { query });
 }
 
 export function getSupplierReturn(id: string): Promise<BackendSupplierReturn> {
-  return request<BackendSupplierReturn>(`/supplier-returns/${encodeURIComponent(id)}`);
+  return request<BackendSupplierReturn>(`/admin/supplier-returns/${encodeURIComponent(id)}`);
 }
 
 export function createSupplierReturn(payload: IssueSupplierReturnPayload): Promise<BackendSupplierReturn> {
-  return request<BackendSupplierReturn>('/supplier-returns', { method: 'POST', body: payload });
+  return request<BackendSupplierReturn>('/admin/supplier-returns', { method: 'POST', body: payload });
 }
 
 export function cancelSupplierReturn(id: string, reason?: string | null): Promise<BackendSupplierReturn> {
-  return request(`/supplier-returns/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason } });
+  return request(`/admin/supplier-returns/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason } });
 }

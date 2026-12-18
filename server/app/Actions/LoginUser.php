@@ -70,7 +70,7 @@ final class LoginUser
         }
 
         // Session rotation on login (framework guarantee + explicit migrate).
-        Session::migrate(rollback: false);
+        Session::migrate(destroy: false);
         Auth::guard('web')->login($user);
         $this->request->session()->put('lumex_user_id', $user->id);
 

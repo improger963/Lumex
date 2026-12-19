@@ -38,4 +38,29 @@ final class CategoryPolicy
         // CATEGORY_IN_USE; the policy only checks the capability.
         return $actor->canPermission('categories');
     }
+
+    /**
+     * BUG-002: dedicated ability points per lifecycle verb (all gated on the
+     * `categories` capability) so the controller authorises the exact action; the
+     * archive/restore/purge safety rules live in ManageCategoryLifecycle.
+     */
+    public function publish(User $actor, Category $category): bool
+    {
+        return $actor->canPermission('categories');
+    }
+
+    public function archive(User $actor, Category $category): bool
+    {
+        return $actor->canPermission('categories');
+    }
+
+    public function restore(User $actor, Category $category): bool
+    {
+        return $actor->canPermission('categories');
+    }
+
+    public function forceDelete(User $actor, Category $category): bool
+    {
+        return $actor->canPermission('categories');
+    }
 }

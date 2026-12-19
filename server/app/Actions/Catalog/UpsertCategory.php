@@ -3,6 +3,7 @@
 namespace App\Actions\Catalog;
 
 use App\Actions\Catalog\Concerns\RecordsCatalogMutation;
+use App\Actions\Catalog\Concerns\ResolvesReservedIdentifiers;
 use App\Enums\AuditEvent;
 use App\Exceptions\ApiException;
 use App\Models\Category;
@@ -20,10 +21,16 @@ use Illuminate\Support\Facades\DB;
  * layer: bounded MAX_DEPTH, no circular parentage, stable-but-unique slugs, and
  * AR/RU translation parity. Publishing stamps published_at once; the actual
  * storefront visibility is the `published()` scope on the query side.
+ *
+ * BUG-001 (same class as brands): `categories.slug` is UNIQUE while the row is
+ * soft-deleting, so an archived category keeps reserving its slug. An explicit slug
+ * is checked across archived rows and refused with a named 409 instead of being
+ * renamed or hitting the index; an omitted slug on PATCH is preserved.
  */
 final class UpsertCategory
 {
     use RecordsCatalogMutation;
+    use ResolvesReservedIdentifiers;
 
     public function __construct(
         private readonly Request $request,
@@ -50,10 +57,13 @@ final class UpsertCategory
             }
 
             $nameSeeds = array_filter([$input['name']['hy'] ?? null, $input['name']['ru'] ?? null, $input['slug'] ?? null]);
-            $slug = $this->uniqueSlug(
-                Slug::make($input['slug'] ?? null, $nameSeeds, 'cat'),
-                $category?->id,
-            );
+
+            // Absent `slug` on PATCH keeps the current identifier; explicit null re-derives.
+            $explicitSlug = array_key_exists('slug', $input) && $input['slug'] !== null
+                ? (string) $input['slug']
+                : ($isCreate ? null : $category->slug);
+
+            $slug = $this->resolveSlug($explicitSlug, $nameSeeds, $category?->id);
 
             $attrs = [
                 'parent_id' => $parent?->id,
@@ -114,6 +124,63 @@ final class UpsertCategory
         $this->cache->forgetFamily('category');
         $this->cache->forgetFamily('filters');
         $this->cache->forgetFamily('product');
+    }
+
+    /**
+     * Operator-typed slug → hard uniqueness over live AND archived rows (BUG-001);
+     * derived slug → suffix against live rows, then the same archived re-check so
+     * the write can never collide with the UNIQUE index.
+     *
+     * @param  list<string|null>  $nameSeeds
+     */
+    private function resolveSlug(?string $explicit, array $nameSeeds, ?int $ignoreId): string
+    {
+        $slug = $explicit ?? $this->uniqueSlug(Slug::make(null, $nameSeeds, 'cat'), $ignoreId);
+
+        $this->assertIdentifierFree(Category::class, 'slug', $slug, 'slug', 'CATEGORY_SLUG_TAKEN', $ignoreId, [
+            'is_published' => 'isPublished',
+            'is_active' => 'isActive',
+        ]);
+
+        return $slug;
+    }
+
+    /**
+     * Un-trash an archived category (BUG-001). Visibility is left exactly as it was;
+     * republishing is the operator's call. The slug belongs to this row, so nothing
+     * is renamed and no duplicate node appears.
+     */
+    public function restore(User $actor, Category $category): Category
+    {
+        if (! $category->trashed()) {
+            throw new ApiException(422, 'NOT_ARCHIVED', __('catalog.errors.NOT_ARCHIVED'));
+        }
+
+        $result = DB::transaction(function () use ($actor, $category): Category {
+            $category->restore();
+            $this->bumpVersion($category);
+
+            $this->emit(
+                $this->request,
+                AuditEvent::CategoryRestored,
+                'category.changed',
+                'category',
+                (string) $category->id,
+                [(string) $category->id],
+                $actor,
+                hint: ['slug' => $category->slug, 'parentId' => $category->parent_id !== null ? (string) $category->parent_id : null],
+                changedFields: ['deleted_at'],
+                auditMeta: ['slug' => $category->slug],
+                version: (int) $category->version,
+                adminOnly: ! $category->is_published,
+            );
+
+            return $category->refresh();
+        });
+
+        $this->invalidate();
+
+        return $result;
     }
 
     /**

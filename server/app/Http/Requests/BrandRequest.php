@@ -8,6 +8,10 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Create/update a manufacturer brand (V3 §06). `name` is a single proper noun
  * (not localized). Duplicate-manufacturer prevention runs in UpsertBrand.
+ *
+ * `slug` is `sometimes|nullable`, never plain `nullable`: validated() would otherwise
+ * return slug=null on every partial PATCH and the action would re-derive (and
+ * silently rename) a stable identifier (BUG-001).
  */
 final class BrandRequest extends FormRequest
 {
@@ -30,7 +34,7 @@ final class BrandRequest extends FormRequest
             $this->seoRules(),
             [
                 'name' => [$isCreate ? 'required' : 'sometimes', 'string', 'min:1', 'max:180'],
-                'slug' => ['nullable', 'string', 'max:180', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+                'slug' => ['sometimes', 'nullable', 'string', 'max:180', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
                 'logo' => ['nullable', 'string', 'max:2048'],
                 'country' => ['nullable', 'string', 'max:90'],
                 'website' => ['nullable', 'url:http,https', 'max:255'],

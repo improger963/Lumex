@@ -6,6 +6,7 @@ import type {
   BestSellerResult,
   Brand,
   BrandPayload,
+  CatalogLifecycleAction,
   CartValidationLineIssue,
   CatalogFacetScope,
   CatalogFacets,
@@ -298,6 +299,15 @@ function mapBrand(row: Record<string, unknown>): Brand {
     name: String(row.name ?? ''),
     logo: typeof row.logo === 'string' && row.logo !== '' ? row.logo : undefined,
     version: typeof row.version === 'number' ? row.version : undefined,
+    // Admin projection extras (BUG-001). Absent on the public payload, so every
+    // field stays optional and the storefront mapping is unchanged.
+    isActive: typeof row.isActive === 'boolean' ? row.isActive : undefined,
+    isPublished: typeof row.isPublished === 'boolean' ? row.isPublished : undefined,
+    isTrashed: typeof row.isTrashed === 'boolean' ? row.isTrashed : undefined,
+    deletedAt: typeof row.deletedAt === 'string' ? row.deletedAt : null,
+    productCount: typeof row.productCount === 'number' ? row.productCount : undefined,
+    country: typeof row.country === 'string' ? row.country : undefined,
+    website: typeof row.website === 'string' ? row.website : undefined,
   };
 }
 
@@ -497,6 +507,54 @@ export function adminUpdateBrand(id: string, payload: Partial<BrandPayload>): Pr
     method: 'PATCH',
     body: { ...payload },
   }).then(mapBrand);
+}
+
+/**
+ * GET /admin/catalog/brands — the operator's brand directory (BUG-001).
+ *
+ * The public `/catalog/brands` read is `published()`-scoped, which hid the very
+ * rows that own a taken slug (unpublished, deactivated, archived). `archived`
+ * narrows the answer to soft-deleted records, which still reserve their slug.
+ */
+export function adminListBrands(archived = false): Promise<Brand[]> {
+  return request<{ items: Array<Record<string, unknown>> }>('/admin/catalog/brands', {
+    query: archived ? { archived: true } : undefined,
+  }).then((row) => (row.items ?? []).map(mapBrand));
+}
+
+/** POST /admin/catalog/brands/{brand}/restore — un-trash an archived brand. */
+export function adminRestoreBrand(id: string): Promise<Brand> {
+  return request<Record<string, unknown>>(
+    `/admin/catalog/brands/${encodeURIComponent(id)}/restore`,
+    { method: 'POST' },
+  ).then(mapBrand);
+}
+
+/**
+ * POST /admin/catalog/brands/{brand}/lifecycle — explicit activate/deactivate/
+ * publish/unpublish/archive (BUG-002). Visibility verbs on an archived brand answer
+ * 409 BRAND_ARCHIVED; the caller surfaces the localized reason.
+ */
+export function adminBrandLifecycle(
+  id: string,
+  action: CatalogLifecycleAction,
+  expectedVersion?: number,
+): Promise<Brand> {
+  return request<Record<string, unknown>>(
+    `/admin/catalog/brands/${encodeURIComponent(id)}/lifecycle`,
+    { method: 'POST', body: { action, expectedVersion } },
+  ).then(mapBrand);
+}
+
+/**
+ * POST /admin/catalog/brands/{brand}/purge — permanently delete an UNUSED brand,
+ * freeing its reserved slug. Blocked server-side (409 BRAND_PURGE_BLOCKED) while any
+ * product still references it, so nothing is ever cascade-dropped.
+ */
+export function adminPurgeBrand(id: string): Promise<void> {
+  return request<void>(`/admin/catalog/brands/${encodeURIComponent(id)}/purge`, {
+    method: 'POST',
+  });
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { Category, CategoryPayload } from '../types';
+import type { CatalogLifecycleAction, Category, CategoryPayload } from '../types';
 import * as http from './categories';
 
 /**
@@ -34,5 +34,25 @@ export const categoriesTransport = {
 
   adminReorderCategories(parentId: string | null, orderedIds: string[]): Promise<Category[]> {
     return http.reorderCategories(parentId, orderedIds);
+  },
+
+  adminListCategories(archived = false): Promise<Category[]> {
+    return http.adminListCategories(archived);
+  },
+
+  adminRestoreCategory(id: string): Promise<Category> {
+    return http.adminRestoreCategory(id);
+  },
+
+  adminCategoryLifecycle(
+    id: string,
+    action: CatalogLifecycleAction,
+    expectedVersion?: number,
+  ): Promise<Category> {
+    return http.adminCategoryLifecycle(id, action, expectedVersion);
+  },
+
+  adminPurgeCategory(id: string): Promise<void> {
+    return http.adminPurgeCategory(id);
   },
 };

@@ -16,8 +16,16 @@
 return [
 
     'errors' => [
-        'SLUG_TAKEN' => 'That slug is already in use.',
-        'SKU_TAKEN' => 'That SKU is already assigned to another product.',
+        'SLUG_TAKEN' => 'That slug is already in use — it belongs to an existing or archived brand.',
+        'CATEGORY_SLUG_TAKEN' => 'That slug is already in use — it belongs to an existing or archived category. Restore the archived category or pick another slug.',
+        'BRAND_NAME_TAKEN' => 'A brand with this name already exists (it may be unpublished or archived). Edit the existing record or restore it instead of creating a duplicate.',
+        'ATTRIBUTE_CODE_TAKEN' => 'That attribute code is already in use.',
+        'NOT_ARCHIVED' => 'This record is not archived.',
+        'BRAND_ARCHIVED' => 'This brand is archived. Restore it before changing its active/published state.',
+        'BRAND_PURGE_BLOCKED' => 'This brand cannot be permanently deleted while products (including archived ones) still use it. Move or delete those products first.',
+        'CATEGORY_ARCHIVED' => 'This category is archived. Restore it before changing its active/published state.',
+        'CATEGORY_PURGE_BLOCKED' => 'This category cannot be permanently deleted while products or sub-categories (including archived ones) still reference it. Reassign or delete them first.',
+        'SKU_TAKEN' => 'That SKU is already assigned to another product — it may be an archived one.',
         'MAX_DEPTH' => 'Categories cannot be nested deeper than the allowed maximum.',
         'INVALID_PARENT' => 'The selected parent category is not valid.',
         'CIRCULAR' => 'A category cannot be its own descendant.',

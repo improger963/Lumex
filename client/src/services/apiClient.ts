@@ -44,6 +44,12 @@ import type {
   AdminReplyChatMessageArgs,
   AdminResendOutboxMessageArgs,
   AdminRestoreProductsArgs,
+  AdminRestoreBrandArgs,
+  AdminRestoreCategoryArgs,
+  AdminBrandLifecycleArgs,
+  AdminPurgeBrandArgs,
+  AdminCategoryLifecycleArgs,
+  AdminPurgeCategoryArgs,
   AdminRunProductOperationArgs,
   AdminSimulatePriceChangeArgs,
   AdminToggleProductArgs,
@@ -123,9 +129,11 @@ import { getRealtimeClient } from './realtime';
 import { ApiError } from './types';
 import type {
   AdminOrdersParams,
+  Brand,
   CartCouponLine,
   CatalogFacetScope,
   CatalogFacets,
+  Category,
   ContentKind,
   Coupon,
   LocalizedString,
@@ -581,6 +589,24 @@ export const api = {
   adminReorderCategories: (...args: AdminReorderCategoriesArgs) =>
     categoriesTransport.adminReorderCategories(...args),
 
+  adminListCategories: (archived?: boolean): Promise<Category[]> =>
+    categoriesTransport.adminListCategories(archived),
+
+  adminRestoreCategory: (...args: AdminRestoreCategoryArgs): Promise<Category> =>
+    categoriesTransport.adminRestoreCategory(...args),
+
+  adminCategoryLifecycle: (...args: AdminCategoryLifecycleArgs): Promise<Category> =>
+    categoriesTransport.adminCategoryLifecycle(...args),
+
+  adminPurgeCategory: (...args: AdminPurgeCategoryArgs): Promise<void> =>
+    categoriesTransport.adminPurgeCategory(...args),
+
+  adminListBrands: (archived?: boolean): Promise<Brand[]> =>
+    catalogHttp.adminListBrands(archived),
+
+  adminRestoreBrand: (...args: AdminRestoreBrandArgs): Promise<Brand> =>
+    catalogHttp.adminRestoreBrand(...args),
+
   async adminCreateBrand(...args: AdminCreateBrandArgs) {
     const brand = await catalogHttp.adminCreateBrand(...args);
     broadcastDomainEvent('brandChanged', brand.id);
@@ -595,6 +621,17 @@ export const api = {
 
   async adminDeleteBrand(...args: AdminDeleteBrandArgs) {
     await catalogHttp.adminDeleteBrand(...args);
+    broadcastDomainEvent('brandChanged', args[0]);
+  },
+
+  async adminBrandLifecycle(...args: AdminBrandLifecycleArgs) {
+    const brand = await catalogHttp.adminBrandLifecycle(...args);
+    broadcastDomainEvent('brandChanged', brand.id);
+    return brand;
+  },
+
+  async adminPurgeBrand(...args: AdminPurgeBrandArgs) {
+    await catalogHttp.adminPurgeBrand(...args);
     broadcastDomainEvent('brandChanged', args[0]);
   },
 

@@ -54,6 +54,10 @@ export const queryKeys = {
 
   categories: ['categories'] as const,
   brands: ['brands'] as const,
+  // Admin directory reads (BUG-001): they expose unpublished/inactive/archived rows
+  // the public projection hides, so they are keyed and invalidated separately.
+  adminBrands: (archived = false) => ['admin', 'brands', archived] as const,
+  adminCategories: (archived = false) => ['admin', 'categories', archived] as const,
   // Server-aggregated facet snapshots (audit F32). The family key is the
   // invalidation prefix; list keys carry the narrowing scope.
   catalogFacets: ['catalog-facets'] as const,
@@ -499,6 +503,8 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   ],
   categoryChanged: [
     queryKeys.categories,
+    queryKeys.adminCategories(false),
+    queryKeys.adminCategories(true),
     queryKeys.products.all,
     queryKeys.catalogFacets,
     queryKeys.product(),
@@ -511,6 +517,8 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   ],
   brandChanged: [
     queryKeys.brands,
+    queryKeys.adminBrands(false),
+    queryKeys.adminBrands(true),
     queryKeys.products.all,
     queryKeys.catalogFacets,
     queryKeys.product(),

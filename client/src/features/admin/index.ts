@@ -22,15 +22,23 @@ export {
   useAdminUpdateLowStockThreshold,
 } from '../../hooks/admin/useAdminProducts';
 export {
+  useAdminCategories,
   useAdminCreateCategory,
-  useAdminUpdateCategory,
   useAdminDeleteCategory,
   useAdminReorderCategories,
+  useAdminRestoreCategory,
+  useAdminUpdateCategory,
+  useAdminCategoryLifecycle,
+  useAdminPurgeCategory,
 } from '../../hooks/admin/useAdminCategories';
 export {
+  useAdminBrands,
   useAdminCreateBrand,
-  useAdminUpdateBrand,
   useAdminDeleteBrand,
+  useAdminRestoreBrand,
+  useAdminUpdateBrand,
+  useAdminBrandLifecycle,
+  useAdminPurgeBrand,
 } from '../../hooks/admin/useAdminBrands';
 export {
   useAdminCoupons,

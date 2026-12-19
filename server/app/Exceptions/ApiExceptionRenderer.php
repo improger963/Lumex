@@ -6,6 +6,7 @@ use App\Http\Middleware\AssignRequestId;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
@@ -74,6 +75,15 @@ class ApiExceptionRenderer
 
         if ($e instanceof TokenMismatchException) {
             return [419, 'CSRF_TOKEN_MISMATCH', self::message('CSRF_TOKEN_MISMATCH', 'CSRF token missing or invalid.'), []];
+        }
+
+        // Lost race on a UNIQUE index (two operators claiming the same slug/SKU at the
+        // same instant). The Actions pre-check archived rows first, so this is rare —
+        // but it must surface as a conflict, never as a 500 carrying SQL details.
+        if ($e instanceof UniqueConstraintViolationException) {
+            report($e);
+
+            return [409, 'CONFLICT', self::message('CONFLICT', 'That identifier is already taken.'), []];
         }
 
         if ($e instanceof HttpExceptionInterface) {

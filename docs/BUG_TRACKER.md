@@ -1,0 +1,181 @@
+# BUG_TRACKER — Lumex operator-reported defect register
+
+Bugs are registered here as reported by the operator, numbered sequentially, and
+closed only after the root cause is identified and the fix is verified by automated
+gates. Final manual acceptance stays with the operator.
+
+---
+
+## BUG-001 — Brand creation conflict (HTTP 409 on `/admin/brands`)
+
+- **Severity:** P1 (a manufacturer brand cannot be created or recovered from the admin).
+- **Reported:** On `/admin/brands`, creating **Grohe** with slug `grohe` returns
+  `HTTP 409 CONFLICT`, and the conflicting record is nowhere visible in the admin.
+- **Affected modules:**
+  - Server: `App\Actions\Catalog\UpsertBrand`, `AdminBrandController`, `BrandRequest`,
+    `ApiExceptionRenderer`, `lang/{en,hy,ru}/catalog.php`.
+  - Server (same defect class): `App\Actions\Catalog\UpsertCategory`,
+    `App\Actions\Catalog\UpsertProduct`, `AdminCategoryController`.
+  - Client: `app/admin/BrandsPage.tsx`, `app/admin/CategoriesPage.tsx`,
+    `app/admin/ProductFormPage.tsx`, `services/http/catalog.ts`,
+    `services/http/categories.ts`, `hooks/admin/useAdminBrands.ts`, `lib/i18n.ts`.
+- **Evidence (dev MySQL, `lumex.brands`):**
+
+  | id | slug | name | is_active | is_published | deleted_at |
+  | --- | --- | --- | --- | --- | --- |
+  | 1–4 | `e2e-brand-*` | E2E brand … | 1 | 1 | *set* (soft-deleted) |
+  | 5 | `grohe` | Grohe | 1 | **0** | NULL |
+
+  `brands_slug_unique` is a plain UNIQUE index and `Brand` uses `SoftDeletes`, so a
+  trashed row keeps reserving its slug forever.
+- **Root causes (all confirmed in code):**
+  1. `UpsertBrand::uniqueSlug()` / `assertUniqueName()` query `Brand::query()`, which
+     **excludes soft-deleted rows**, while the DB UNIQUE index does not. A slug taken by
+     a trashed brand therefore passes the app check and dies on insert as an
+     unhandled `QueryException` → generic `500 INTERNAL_ERROR`.
+  2. A live-but-**unpublished** brand (`Grohe`, `is_published=0`) is refused with
+     `ApiException(409, 'CONFLICT', …catalog.errors.SLUG_TAKEN)` — the name clash is
+     reported as a *slug* clash, so the message contradicts what the operator sees.
+  3. `BrandsPage` lists brands through the **public** `GET /catalog/brands`
+     (`published()` scope) instead of `GET /admin/catalog/brands`, so unpublished,
+     inactive and archived brands are invisible in admin — the conflict looks
+     unexplained and cannot be resolved from the UI.
+  4. There is **no restore path** for an archived (soft-deleted) brand: no route, no
+     service, no UI, even though `destroy()` deliberately archives referenced brands.
+  5. The UI error branch keys on `err.code === 'SLUG_TAKEN'`, a code the server never
+     emits (`CONFLICT` is emitted instead), so the inline message never renders and the
+     operator gets only a generic toast; the same dead branch exists for categories.
+- **Fixes (root cause → change):**
+  1. *Soft-delete vs UNIQUE mismatch.* Added `App\Actions\Catalog\Concerns\ResolvesReservedIdentifiers`
+     — `assertIdentifierFree()` / `assertNormalisedNameFree()` resolve uniqueness via
+     `withTrashed()` (non-soft-deleting models fall back to `query()` through
+     `class_uses_recursive`), so live *and* archived owners are detected before insert.
+     `UpsertBrand`, `UpsertCategory`, `UpsertProduct` and `UpsertAttribute` now use it; an
+     operator-typed slug/SKU/code is **never silently renamed** — a clash is a named 409.
+     `ApiExceptionRenderer` maps any residual `UniqueConstraintViolationException` to
+     `409 CONFLICT` instead of a `500`.
+  2. *Misleading code.* The brand name clash now throws `BRAND_NAME_TAKEN`; slug clashes
+     throw `SLUG_TAKEN` / `CATEGORY_SLUG_TAKEN`; product `SKU_TAKEN`; attribute
+     `ATTRIBUTE_CODE_TAKEN`. Each carries a `{ field, value, conflict:{ id, archived,
+     name/slug, isPublished, isActive } }` envelope. Lang strings reworded for `en/hy/ru`.
+  3. *Discoverability.* `AdminBrandController::index` / `AdminCategoryController::index`
+     read the admin table directly, showing unpublished/inactive rows by default with an
+     `?archived` toggle for the soft-deleted set (`withCount`, `isTrashed`, `deletedAt`,
+     `isPublished`, `isActive` projected through the resources). `BrandResource` /
+     `CategoryResource` expose those fields; client `mapBrand`/types carry them.
+  4. *Restore path.* `UpsertBrand::restore` / `UpsertCategory::restore` (audit events
+     `brand.restored` / `category.restored`), `POST /admin/catalog/{brands,categories}/{id}/restore`,
+     `AdminBrandController::restore` / `AdminCategoryController::restore`, and client
+     `useAdminRestoreBrand` / `useAdminRestoreCategory`. Restoring un-trashes only —
+     visibility is preserved, no rename, no duplicate.
+  5. *Dead UI branch.* Added `client/src/lib/catalogConflicts.ts` (`mapCatalogConflict`) as
+     the single backend-code → field + localized-key mapper. `BrandsPage`, `CategoriesPage`
+     and `QuickCategoryDialog` now flag the exact field with the `admin.catalog.conflicts.*`
+     copy, keep every typed value on screen (form is not reset) and, when the owner is
+     archived, render a one-click restore prompt beneath the field. `BrandsPage` also gained
+     a status column + archived toggle. `ProductFormPage` already maps `SLUG_TAKEN` /
+     `SKU_TAKEN` inline; the server now emits those codes with the archived owner attached.
+- **Constraints honoured:** no uniqueness constraint bypassed, no duplicate slug generated,
+  no destructive DB operation (verification ran inside a rolled-back transaction), existing
+  interfaces only extended (status column / restore prompt), locales hy/ru both populated.
+- **Verification:**
+  - Server: `php -l` clean; `pint --test` PASS (947 files); `php artisan test` **273 passed
+    (2314 assertions)** incl. `CatalogContractTest` (duplicate SKU refused).
+  - Client: `tsc --noEmit` clean; `check:guards` PASS (28 rules); `vitest run` **384 passed
+    (40 files)** incl. `i18nKeys` (every literal key resolves in hy + ru).
+  - Live dev MySQL (`lumex.brands`) via `UpsertBrand` inside a rolled-back transaction:
+    - create `Grohe`/`grohe` → `HTTP 409 code=BRAND_NAME_TAKEN field=name archived=false conflictId=5`
+      (the invisible unpublished brand is now named, message lands on the **name** field).
+    - create with a slug owned by a trashed brand → `HTTP 409 code=SLUG_TAKEN field=slug archived=true conflictId=1`
+      (UI surfaces a restore prompt for the archived owner).
+- **Status:** FIXED (automated + live code-path verified). Final manual acceptance — creating
+  a genuinely new brand and restoring an archived one through `/admin/brands` in the browser —
+  is left to the operator.
+
+---
+
+## BUG-002 — Entity lifecycle management incomplete (brands, and the same class in categories)
+
+- **Severity:** P1 (an operator cannot drive a brand through its real lifecycle; the only
+  "delete" silently mutates state and never frees a reserved identifier).
+- **Reported:** `/admin/brands` has no explicit Activate/Publish, Deactivate/Unpublish,
+  Archive, Restore or Permanent-delete actions. The one existing DELETE conflates them:
+  a referenced brand is quietly deactivated, an unreferenced one is soft-deleted, and no
+  path ever physically removes an unused brand, so its UNIQUE slug stays reserved forever.
+- **Affected modules:**
+  - Server: `AdminBrandController`, `UpsertBrand`, `BrandPolicy`, `BrandResource`,
+    `AdminCategoryController`, `CategoryPolicy`, `DeleteCategory`, `AuditEvent`,
+    `routes/api.php`, `lang/{en,hy,ru}/catalog.php`.
+  - Client: `app/admin/BrandsPage.tsx`, `app/admin/CategoriesPage.tsx`,
+    `services/http/catalog.ts`, `services/http/categories*.ts`, `services/apiClient.ts`,
+    `services/facadeContracts.ts`, `services/types.ts`, `hooks/admin/useAdminBrands.ts`,
+    `hooks/admin/useAdminCategories.ts`, `lib/queryKeys.ts`, `lib/i18n.ts`.
+  - Inspected, not changed: `Product` (already a full draft⇄published⇄archived + restore
+    lifecycle; hard-delete is deliberately impossible because orders/inventory/financial
+    history reference it), `AttributeDefinition` (no publish/archive dimension exists; only an
+    in-use-guarded hard delete — a different, adequate model).
+- **Root causes (confirmed in code + schema):**
+  1. `AdminBrandController::destroy` is a single ambiguous verb: `if (products) deactivate
+     else soft-delete`. There is no archive-vs-delete separation, no permanent delete, and no
+     per-action authorization or audit trail.
+  2. `products.brand_id` is FK **ON DELETE SET NULL** and `brand_translations` is **CASCADE**,
+     so a naive permanent delete would silently strip brand attribution from live products —
+     the opposite of "check all dependent records".
+  3. `BrandResource` reports `isActive`/`isPublished`/`isTrashed` but no UI action drives them
+     individually, so the operator cannot publish/unpublish or activate/deactivate explicitly.
+  4. Categories share the exact defect: `is_active`/`is_published`/`archived_at`/soft-delete
+     exist but `destroy` is the only verb and there is no permanent-delete-with-dependency-check.
+- **Implemented changes (root cause → change):**
+  1. *Ambiguous verb split.* Added `App\Actions\Catalog\ManageBrandLifecycle` and
+     `App\Actions\Catalog\ManageCategoryLifecycle` exposing discrete verbs —
+     `activate` / `deactivate` (is_active), `publish` / `unpublish` (is_published, publish
+     also forces active + stamps `published_at`), `archive` (soft delete) — plus a separate
+     `restore` (un-trash only) and `purge` (permanent). New endpoints
+     `POST /admin/catalog/{brands,categories}/{id}/lifecycle` (`{action}`) and
+     `.../purge`, guarded by `BrandLifecycleRequest` / `CategoryLifecycleRequest` on top of
+     the existing `can.permission:brands` / `:categories` route middleware.
+  2. *No permanent-delete path / reserved slug.* `purge()` runs a real `forceDelete()` inside a
+     transaction so `brand_translations`/`category_translations` cascade and the UNIQUE slug is
+     released for reuse — but only after a dependency census (`Product::withTrashed()->where(
+     brand_id/category_id)` for brands; products **and** child categories for categories). Any
+     live *or* soft-deleted reference throws `409 BRAND_PURGE_BLOCKED` / `CATEGORY_PURGE_BLOCKED`
+     with the blocking counts in `details`, so products, orders, inventory and financial history
+     are never cascade-dropped. No automatic deletion of existing records occurs.
+  3. *Individually driven state.* Visibility verbs refuse to run on an archived row
+     (`409 BRAND_ARCHIVED` / `CATEGORY_ARCHIVED`) so restore-then-publish stays explicit, and
+     `restore` never republishes. `BrandResource`/`CategoryResource` already project
+     `isActive`/`isPublished`/`isTrashed`, now surfaced as a real status badge per row.
+  4. *Per-action authorization.* `BrandPolicy`/`CategoryPolicy` gained `publish`, `archive`,
+     `restore`, `forceDelete` abilities (all under the domain capability), and the controller
+     maps each action to the matching ability before dispatching.
+  5. *Realtime + cache refresh.* Every transition emits a single `CatalogEvent` on the
+     `brand.changed` / `category.changed` Reverb type (append-only audit) and busts the
+     catalog cache families; the client facade echoes `broadcastDomainEvent('brandChanged')`
+     and the lifecycle/purge hooks call `invalidateDomain(..., entityId)` so brands, admin
+     directories, products, facets, sitemap and admin surfaces all refresh.
+  6. *Client wiring.* New `CatalogLifecycleAction` type + `adminBrandLifecycle` /
+     `adminPurgeBrand` / `adminCategoryLifecycle` / `adminPurgeCategory` transport, facade
+     methods and hooks; `BrandsPage` and `CategoriesPage` replace the single ambiguous
+     Trash button with an explicit actions menu (publish/unpublish, activate/deactivate,
+     archive, separator, destructive permanent-delete) plus a dedicated archived toggle
+     exposing **separate** Restore and Permanent-delete for archived rows, and a destructive
+     `ConfirmDialog` for permanent deletion that explains what blocks it.
+  7. *Localization.* Full hy + ru copy for every verb, the permanent-delete dialog, the
+     blocked/reason messages and toasts (`admin.lifecycle.*`); server `BRAND_ARCHIVED`,
+     `BRAND_PURGE_BLOCKED`, `CATEGORY_ARCHIVED`, `CATEGORY_PURGE_BLOCKED` added to
+     `lang/{en,hy,ru}/catalog.php`.
+- **Constraints honoured:** BUG-001 corrections preserved (the ambiguous `destroy` and
+  `restore` are untouched); existing design and business functionality retained; no mock
+  behaviour; no unrelated refactoring; uniqueness and every dependency checked before any
+  destructive op; no existing record deleted automatically.
+- **Verification:**
+  - Server: `php -l` clean on all changed files; `pint --test` PASS; `php artisan test`
+    **280 passed (2364 assertions)** including the new `EntityLifecycleTest` (7 tests, real
+    HTTP stack + rolled-back DB) — brand visibility verbs, archive-vs-restore separation,
+    restore-keeps-unpublished, purge blocked by products, purge frees slug for reuse, category
+    purge blocked by children, capability enforcement (403) and unknown-action (422).
+  - Client: `tsc --noEmit` clean; `check:guards` PASS (28 rules); `vitest run` **384 passed
+    (40 files)** incl. `i18nKeys` (every literal lifecycle key resolves in hy + ru).
+- **Status:** FIXED (automated + rolled-back real-stack verified). Final manual acceptance —
+  driving a brand/category through activate→publish→archive→restore→purge in the browser and
+  reusing a freed slug — is left to the operator.

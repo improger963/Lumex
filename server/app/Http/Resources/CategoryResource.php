@@ -42,6 +42,10 @@ final class CategoryResource extends JsonResource
         if ($this->withMeta) {
             $payload['isActive'] = $c->is_active;
             $payload['isPublished'] = $c->is_published;
+            // BUG-001: archived categories keep reserving their UNIQUE slug, so the
+            // admin tree has to be able to show and restore them.
+            $payload['isTrashed'] = $c->deleted_at !== null;
+            $payload['deletedAt'] = $c->deleted_at?->toIso8601String();
             $payload['depth'] = $c->depth;
             $payload['seo'] = [
                 'title' => $c->localized('seo_title'),

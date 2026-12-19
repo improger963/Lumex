@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, EyeOff, MoreHorizontal, Pencil, Plus, Power, Search, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -23,33 +23,51 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { Input } from '../../components/ui/input';
 import {
+  useAdminBrandLifecycle,
+  useAdminBrands,
   useAdminCreateBrand,
-  useAdminDeleteBrand,
+  useAdminPurgeBrand,
   useAdminProducts,
+  useAdminRestoreBrand,
   useAdminUpdateBrand,
 } from '../../features/admin';
-import { useBrands } from '../../hooks/useBrands';
+import { mapCatalogConflict, type CatalogConflict } from '../../lib/catalogConflicts';
 import { slugify } from '../../lib/utils';
 import { brandFormSchema, type BrandFormValues } from '../../lib/validation';
-import { ApiError, type Brand } from '../../services/types';
+import { ApiError, type Brand, type CatalogLifecycleAction } from '../../services/types';
 
 export function BrandsPage() {
   const { t } = useTranslation();
-  const brandsQuery = useBrands();
+  // Admin directory read (BUG-001): shows unpublished/inactive brands by default and
+  // the archived set when toggled, so the row that owns a taken slug is always visible.
+  const [showArchived, setShowArchived] = useState(false);
+  const brandsQuery = useAdminBrands(showArchived);
   const allProductsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
   const countsReady = allProductsQuery.isSuccess && allProductsQuery.data.totalPages <= 1;
 
   const createMutation = useAdminCreateBrand();
   const updateMutation = useAdminUpdateBrand();
-  const deleteMutation = useAdminDeleteBrand();
+  const lifecycleMutation = useAdminBrandLifecycle();
+  const restoreMutation = useAdminRestoreBrand();
+  const purgeMutation = useAdminPurgeBrand();
 
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Brand | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Brand | null>(null);
+  const [purgeTarget, setPurgeTarget] = useState<Brand | null>(null);
   const [slugManual, setSlugManual] = useState(false);
+  // A create/update refused for a taken identifier; when the owner is archived we
+  // surface a one-click restore instead of leaving the operator stuck.
+  const [conflict, setConflict] = useState<CatalogConflict | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const form = useForm<BrandFormValues>({
@@ -103,6 +121,7 @@ export function BrandsPage() {
   const openCreate = () => {
     setEditing(null);
     setSlugManual(false);
+    setConflict(null);
     reset({ name: '', slug: '', logo: '' });
     setModalOpen(true);
   };
@@ -110,6 +129,7 @@ export function BrandsPage() {
   const openEdit = (brand: Brand) => {
     setEditing(brand);
     setSlugManual(true);
+    setConflict(null);
     reset({ name: brand.name, slug: brand.slug, logo: brand.logo ?? '' });
     setModalOpen(true);
   };
@@ -124,6 +144,7 @@ export function BrandsPage() {
   };
 
   const onSubmit = async (values: BrandFormValues) => {
+    setConflict(null);
     try {
       const payload = {
         name: values.name,
@@ -139,24 +160,67 @@ export function BrandsPage() {
       }
       setModalOpen(false);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'SLUG_TAKEN') {
-        setError('slug', { message: 'admin.products.errors.slugTaken' });
+      // Map the backend conflict contract to the offending field and keep every typed
+      // value on screen (the modal stays open, the form is not reset).
+      const mapped = mapCatalogConflict(err);
+      if (mapped?.field) {
+        setConflict(mapped);
+        setError(mapped.field as 'name' | 'slug', { message: mapped.messageKey });
         return;
       }
+      toast.error(err instanceof ApiError ? err.message : t('common.error'));
+    }
+  };
+
+  const handleRestoreConflict = async () => {
+    if (!conflict?.conflictId) return;
+    try {
+      await restoreMutation.mutateAsync(conflict.conflictId);
+      toast.success(t('admin.brands.restoredToast'));
+      setConflict(null);
+      setShowArchived(false);
+      setModalOpen(false);
+    } catch {
       toast.error(t('common.error'));
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
+  const handleRestoreRow = async (brand: Brand) => {
     try {
-      await deleteMutation.mutateAsync(deleteTarget.id);
-      toast.success(t('admin.brands.deletedToast'));
-      setDeleteTarget(null);
+      await restoreMutation.mutateAsync(brand.id);
+      toast.success(t('admin.brands.restoredToast'));
+    } catch {
+      toast.error(t('common.error'));
+    }
+  };
+
+  const handleLifecycle = async (brand: Brand, action: CatalogLifecycleAction) => {
+    try {
+      await lifecycleMutation.mutateAsync({
+        id: brand.id,
+        action,
+        expectedVersion: brand.version,
+      });
+      toast.success(t('admin.lifecycle.actionDone'));
     } catch (err) {
       toast.error(
-        err instanceof ApiError && err.code === 'BRAND_IN_USE'
-          ? t('admin.brands.cannotDelete')
+        err instanceof ApiError && err.code === 'BRAND_ARCHIVED'
+          ? t('admin.brands.statusArchived')
+          : t('common.error'),
+      );
+    }
+  };
+
+  const handleConfirmPurge = async () => {
+    if (!purgeTarget) return;
+    try {
+      await purgeMutation.mutateAsync(purgeTarget.id);
+      toast.success(t('admin.lifecycle.purgedToast'));
+      setPurgeTarget(null);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError && err.code === 'BRAND_PURGE_BLOCKED'
+          ? t('admin.lifecycle.purgeBlocked')
           : t('common.error'),
       );
     }
@@ -201,6 +265,23 @@ export function BrandsPage() {
         ),
       },
       {
+        id: 'status',
+        header: t('admin.brands.status'),
+        cell: ({ row }) => {
+          const b = row.original;
+          if (b.isTrashed) {
+            return <Badge variant="secondary" className="bg-surface-muted font-sans text-ink-muted">{t('admin.brands.statusArchived')}</Badge>;
+          }
+          if (b.isPublished === false) {
+            return <Badge variant="secondary" className="bg-status-warning/10 font-sans text-status-warning">{t('admin.brands.statusUnpublished')}</Badge>;
+          }
+          if (b.isActive === false) {
+            return <Badge variant="secondary" className="bg-surface-muted font-sans text-ink-muted">{t('admin.brands.statusInactive')}</Badge>;
+          }
+          return <Badge variant="secondary" className="bg-status-success/10 font-sans text-status-success">{t('admin.brands.statusActive')}</Badge>;
+        },
+      },
+      {
         id: 'count',
         header: t('admin.products.title'),
         meta: { align: 'center' },
@@ -216,6 +297,35 @@ export function BrandsPage() {
         meta: { align: 'right' },
         cell: ({ row }) => {
           const b = row.original;
+          const busy = lifecycleMutation.isPending || restoreMutation.isPending;
+          if (b.isTrashed) {
+            return (
+              <div className="flex items-center justify-end gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => void handleRestoreRow(b)}
+                  disabled={busy}
+                  aria-label={t('admin.brands.restore')}
+                  className="[@media(pointer:coarse)]:size-11"
+                >
+                  <ArchiveRestore className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setPurgeTarget(b)}
+                  disabled={purgeMutation.isPending}
+                  aria-label={t('admin.lifecycle.permanentDelete')}
+                  className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            );
+          }
           return (
             <div className="flex items-center justify-end gap-1">
               <Button
@@ -228,30 +338,72 @@ export function BrandsPage() {
               >
                 <Pencil className="size-4" />
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setDeleteTarget(b)}
-                aria-label={t('admin.common.delete')}
-                className="[@media(pointer:coarse)]:size-11 text-ink-muted hover:bg-status-danger/10 hover:text-status-danger"
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="[@media(pointer:coarse)]:size-11"
+                      aria-label={t('admin.common.more')}
+                    />
+                  }
+                >
+                  <MoreHorizontal className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem
+                    disabled={busy}
+                    onClick={() => void handleLifecycle(b, b.isPublished === false ? 'publish' : 'unpublish')}
+                  >
+                    {b.isPublished === false ? (
+                      <Eye className="mr-2 size-4" />
+                    ) : (
+                      <EyeOff className="mr-2 size-4" />
+                    )}
+                    <span>
+                      {t(b.isPublished === false ? 'admin.lifecycle.publish' : 'admin.lifecycle.unpublish')}
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={busy}
+                    onClick={() => void handleLifecycle(b, b.isActive === false ? 'activate' : 'deactivate')}
+                  >
+                    <Power className="mr-2 size-4" />
+                    <span>
+                      {t(b.isActive === false ? 'admin.lifecycle.activate' : 'admin.lifecycle.deactivate')}
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={busy} onClick={() => void handleLifecycle(b, 'archive')}>
+                    <Archive className="mr-2 size-4" />
+                    <span>{t('admin.lifecycle.archive')}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={purgeMutation.isPending}
+                    onClick={() => setPurgeTarget(b)}
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    <span>{t('admin.lifecycle.permanentDelete')}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           );
         },
       },
     ],
-    [t, productCounts, countsReady],
+    [t, productCounts, countsReady, restoreMutation.isPending, lifecycleMutation.isPending, purgeMutation.isPending],
   );
 
   if (brandsQuery.isError) {
     return <ErrorState onRetry={() => void brandsQuery.refetch()} />;
   }
 
-  const deleteProductsCount = deleteTarget
-    ? (productCounts.get(deleteTarget.id) ?? 0)
+  const purgeProductsCount = purgeTarget
+    ? (productCounts.get(purgeTarget.id) ?? 0)
     : 0;
   const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
@@ -266,15 +418,30 @@ export function BrandsPage() {
         </Button>
       }
     >
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('admin.brands.searchPlaceholder')}
-          aria-label={t('admin.brands.searchPlaceholder')}
-          className="h-11 sm:h-10 bg-surface pl-9"
-        />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative max-w-sm flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('admin.brands.searchPlaceholder')}
+            aria-label={t('admin.brands.searchPlaceholder')}
+            className="h-11 sm:h-10 bg-surface pl-9"
+          />
+        </div>
+        {/* BUG-001: an archived brand still owns its slug, so the directory needs a
+            way to reach it and restore it rather than only ever seeing live rows. */}
+        <Button
+          type="button"
+          variant={showArchived ? 'secondary' : 'ghost'}
+          size="sm"
+          className="h-11 shrink-0 sm:h-10"
+          aria-pressed={showArchived}
+          onClick={() => setShowArchived((v) => !v)}
+        >
+          <ArchiveRestore className="size-4" />
+          <span>{t(showArchived ? 'admin.brands.showingArchived' : 'admin.brands.showArchived')}</span>
+        </Button>
       </div>
 
       <DataTable
@@ -328,6 +495,24 @@ export function BrandsPage() {
                 className="font-mono"
               />
             </FieldWrapper>
+
+            {conflict?.archived && conflict.conflictId && (
+              <div className="-mt-2 mb-4 flex flex-wrap items-center gap-2 rounded-control border border-status-warning/40 bg-status-warning/10 p-3 text-caption text-ink">
+                <span>
+                  {t('admin.brands.archivedConflict', { name: conflict.conflictName ?? '' })}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={restoreMutation.isPending}
+                  onClick={() => void handleRestoreConflict()}
+                >
+                  <ArchiveRestore className="size-4" />
+                  <span>{t('admin.brands.restoreArchived')}</span>
+                </Button>
+              </div>
+            )}
 
             <FieldWrapper
               htmlFor="brand-logo"
@@ -398,30 +583,30 @@ export function BrandsPage() {
       </Dialog>
 
       <ConfirmDialog
-        open={Boolean(deleteTarget)}
+        open={Boolean(purgeTarget)}
         onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
+          if (!open) setPurgeTarget(null);
         }}
-        title={t('admin.brands.deleteTitle')}
+        title={t('admin.lifecycle.permanentDeleteTitle')}
         description={
-          deleteTarget
-            ? t('admin.brands.deleteDesc', { name: deleteTarget.name })
+          purgeTarget
+            ? t('admin.lifecycle.permanentDeleteDesc', { name: purgeTarget.name })
             : undefined
         }
         variant="destructive"
-        confirmLabel={t('admin.common.delete')}
-        loading={deleteMutation.isPending}
-        onConfirm={() => void handleConfirmDelete()}
+        confirmLabel={t('admin.lifecycle.permanentDelete')}
+        loading={purgeMutation.isPending}
+        onConfirm={() => void handleConfirmPurge()}
       >
-        {deleteTarget && deleteProductsCount > 0 && (
+        {purgeTarget && purgeProductsCount > 0 && (
           <div className="space-y-2 rounded-control border border-status-danger/30 bg-status-danger/10 p-3 text-caption text-status-danger">
-            <p className="font-medium">{t('admin.brands.cannotDelete')}</p>
+            <p className="font-medium">{t('admin.lifecycle.purgeBlocked')}</p>
             <Link
-              to={`/admin/products?brandId=${deleteTarget.id}`}
-              onClick={() => setDeleteTarget(null)}
+              to={`/admin/products?brandId=${purgeTarget.id}`}
+              onClick={() => setPurgeTarget(null)}
               className="inline-block font-semibold underline"
             >
-              {t('admin.brands.viewProducts')} ({deleteProductsCount})
+              {t('admin.brands.viewProducts')} ({purgeProductsCount})
             </Link>
           </div>
         )}

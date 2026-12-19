@@ -285,6 +285,13 @@ export type Category = {
   image?: string;
   order?: number;
   version?: number;
+  // Admin directory extras (BUG-001): visibility + archive state so unpublished
+  // and soft-deleted nodes that reserve a slug are discoverable and restorable.
+  isActive?: boolean;
+  isPublished?: boolean;
+  isTrashed?: boolean;
+  deletedAt?: string | null;
+  productCount?: number;
 };
 
 export type Brand = {
@@ -293,7 +300,28 @@ export type Brand = {
   name: string;
   logo?: string;
   version?: number;
+  country?: string;
+  website?: string;
+  // Admin directory extras (BUG-001), mirroring Category.
+  isActive?: boolean;
+  isPublished?: boolean;
+  isTrashed?: boolean;
+  deletedAt?: string | null;
+  productCount?: number;
 };
+
+/**
+ * Explicit catalog lifecycle verbs (BUG-002) shared by brands and categories. Each
+ * maps 1:1 to a backend endpoint; archive and restore are deliberately separate and
+ * restore never republishes. Permanent deletion is a distinct `purge` call, not an
+ * action in this list, so the destructive path stays unambiguous in the UI.
+ */
+export type CatalogLifecycleAction =
+  | 'activate'
+  | 'deactivate'
+  | 'publish'
+  | 'unpublish'
+  | 'archive';
 
 export type OrderItem = {
   productId: string;

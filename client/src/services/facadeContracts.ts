@@ -6,7 +6,7 @@
 // every method now delegates to its HTTP transport, which accepts the same
 // shapes.
 
-import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, FinanceSettings, FinanceSimulatorInput, GetProductsParams, Locale, NotificationTemplateKey, OperationInput, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, PromoRulePayload, StockMovementReason, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
+import type { AddressPayload, AdminChatsParams, AdminDiscountsParams, AdminStatsPeriod, AdminUsersParams, BrandPayload, CatalogLifecycleAction, CategoryPayload, ContentPayload, CouponPayload, CreateOrderPayload, CreateReviewPayload, DayRange, FinanceSettings, FinanceSimulatorInput, GetProductsParams, Locale, NotificationTemplateKey, OperationInput, OrderStatus, OutboxQueryParams, PaymentStatus, Product, ProductAvailabilityType, ProductDiscount, ProductOperationRequest, ProductPayload, ProductReviewStatus, PromoRulePayload, StockMovementReason, StoreSettings, UpdateNotificationPreferencesPayload, UpdateProfilePayload, UserRole } from './types';
 
 export type AdminAdjustOrderPromiseArgs = [
   id: string,
@@ -97,6 +97,38 @@ export type AdminCreatePromoRuleArgs = [
 ];
 
 export type AdminDeleteBrandArgs = [
+  id: string,
+];
+
+export type AdminListBrandsArgs = [
+  archived?: boolean,
+];
+
+export type AdminRestoreBrandArgs = [
+  id: string,
+];
+
+export type AdminBrandLifecycleArgs = [
+  id: string,
+  action: CatalogLifecycleAction,
+  expectedVersion?: number,
+];
+
+export type AdminPurgeBrandArgs = [
+  id: string,
+];
+
+export type AdminCategoryLifecycleArgs = [
+  id: string,
+  action: CatalogLifecycleAction,
+  expectedVersion?: number,
+];
+
+export type AdminPurgeCategoryArgs = [
+  id: string,
+];
+
+export type AdminRestoreCategoryArgs = [
   id: string,
 ];
 

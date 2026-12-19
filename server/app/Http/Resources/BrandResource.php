@@ -43,6 +43,10 @@ final class BrandResource extends JsonResource
             $payload['website'] = $b->website;
             $payload['isActive'] = $b->is_active;
             $payload['isPublished'] = $b->is_published;
+            // BUG-001: an archived brand still reserves its slug, so the admin
+            // directory has to say which rows are soft-deleted and when.
+            $payload['isTrashed'] = $b->deleted_at !== null;
+            $payload['deletedAt'] = $b->deleted_at?->toIso8601String();
             if (isset($b->products_count)) {
                 $payload['productCount'] = (int) $b->products_count;
             }

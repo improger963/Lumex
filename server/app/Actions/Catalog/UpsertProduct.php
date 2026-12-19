@@ -3,6 +3,7 @@
 namespace App\Actions\Catalog;
 
 use App\Actions\Catalog\Concerns\RecordsCatalogMutation;
+use App\Actions\Catalog\Concerns\ResolvesReservedIdentifiers;
 use App\Enums\AuditEvent;
 use App\Enums\ProductStatus;
 use App\Exceptions\ApiException;
@@ -27,10 +28,15 @@ use Illuminate\Support\Facades\DB;
  *
  * Status changes here are limited to what an edit may carry; dedicated
  * publish/archive flows live in SetProductStatus.
+ *
+ * BUG-001 (same class as brands/categories): `sku` and `slug` are UNIQUE but rows
+ * are soft-deleting, so uniqueness must resolve against archived rows too, and an
+ * operator-typed slug is refused rather than silently renamed.
  */
 final class UpsertProduct
 {
     use RecordsCatalogMutation;
+    use ResolvesReservedIdentifiers;
 
     public function __construct(
         private readonly Request $request,
@@ -51,9 +57,11 @@ final class UpsertProduct
             if ($sku === '') {
                 throw new ApiException(422, 'VALIDATION_ERROR', __('catalog.errors.SKU_TAKEN'));
             }
-            if (Product::query()->where('sku', $sku)->when($product, fn ($q) => $q->where('id', '!=', $product->id))->exists()) {
-                throw new ApiException(409, 'SKU_TAKEN', __('catalog.errors.SKU_TAKEN'));
-            }
+            // BUG-001: products_sku_unique also covers soft-deleted rows — checking the
+            // default scope only made an archived SKU look free, then 500 on insert.
+            $this->assertIdentifierFree(Product::class, 'sku', $sku, 'sku', 'SKU_TAKEN', $product?->id, [
+                'slug' => 'slug',
+            ]);
 
             if (! $isCreate) {
                 $this->guardVersion((int) $product->version, $input['expectedVersion'] ?? null);
@@ -67,8 +75,9 @@ final class UpsertProduct
                 ? ($input['slug'] ?? null)
                 : (array_key_exists('slug', $input) ? ($input['slug'] ?? null) : $product?->slug);
 
-            $slug = $this->uniqueSlug(
-                Slug::make($slugSeed, [$sku, $input['name']['hy'] ?? null, $input['manufacturerModel'] ?? null], 'p'),
+            $slug = $this->resolveSlug(
+                is_string($slugSeed) && $slugSeed !== '' ? $slugSeed : null,
+                [$sku, $input['name']['hy'] ?? null, $input['manufacturerModel'] ?? null],
                 $product?->id,
             );
 
@@ -267,6 +276,25 @@ final class UpsertProduct
         while (Product::query()->where('slug', $slug)->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->exists()) {
             $slug = $base.'-'.++$i;
         }
+
+        return $slug;
+    }
+
+    /**
+     * An operator-typed slug is never silently renamed (BUG-001): a clash with a live
+     * or archived row is a 409 that names the owner. A derived slug keeps the
+     * historical suffix behaviour, re-checked against archived rows so the UNIQUE
+     * index can never be hit.
+     *
+     * @param  list<string|null>  $seeds
+     */
+    private function resolveSlug(?string $explicit, array $seeds, ?int $ignoreId): string
+    {
+        $slug = $explicit ?? $this->uniqueSlug(Slug::make(null, $seeds, 'p'), $ignoreId);
+
+        $this->assertIdentifierFree(Product::class, 'slug', $slug, 'slug', 'SLUG_TAKEN', $ignoreId, [
+            'sku' => 'sku',
+        ]);
 
         return $slug;
     }

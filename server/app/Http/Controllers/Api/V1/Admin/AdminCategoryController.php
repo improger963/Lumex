@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Actions\Catalog\AttachCategoryAttributes;
 use App\Actions\Catalog\DeleteCategory;
+use App\Actions\Catalog\ManageCategoryLifecycle;
 use App\Actions\Catalog\ReorderCategories;
 use App\Actions\Catalog\UpsertCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AttachCategoryAttributesRequest;
+use App\Http\Requests\CategoryLifecycleRequest;
 use App\Http\Requests\CategoryRequest;
 use App\Http\Requests\ReorderCategoriesRequest;
 use App\Http\Resources\AttributeDefinitionResource;
@@ -33,13 +35,17 @@ final class AdminCategoryController extends Controller
         private readonly DeleteCategory $delete,
         private readonly ReorderCategories $reorder,
         private readonly AttachCategoryAttributes $attach,
+        private readonly ManageCategoryLifecycle $lifecycle,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Category::class);
 
+        $archived = filter_var($request->input('archived', false), FILTER_VALIDATE_BOOLEAN);
+
         $items = Category::query()
+            ->when($archived, fn ($q) => $q->onlyTrashed(), fn ($q) => $q->whereNull('deleted_at'))
             ->withCount('products')
             ->orderBy('depth')->orderBy('sort_order')->orderBy('id')
             ->get();
@@ -77,6 +83,56 @@ final class AdminCategoryController extends Controller
         $updated = $this->upsert->handle($actor, $category, $request->validated());
 
         return response()->json(CategoryResource::make($updated, true)->resolve($request));
+    }
+
+    /**
+     * POST /admin/catalog/categories/{category}/restore — un-trash an archived node.
+     * Resolved withTrashed() because implicit binding skips exactly these rows.
+     */
+    public function restore(Request $request, int $category): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $model = Category::withTrashed()->findOrFail($category);
+        $this->authorize('update', $model);
+
+        $restored = $this->upsert->restore($actor, $model);
+
+        return response()->json(CategoryResource::make($restored, true)->resolve($request));
+    }
+
+    /**
+     * POST /admin/catalog/categories/{category}/lifecycle — explicit state transition.
+     * Resolved withTrashed() so an archived node stays reachable for the operator.
+     */
+    public function lifecycle(CategoryLifecycleRequest $request, int $category): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $model = Category::withTrashed()->findOrFail($category);
+
+        $action = $request->validated()['action'];
+        $this->authorize($action === 'archive' ? 'archive' : ($action === 'publish' || $action === 'unpublish' ? 'publish' : 'update'), $model);
+
+        $updated = $this->lifecycle->handle($actor, $model, $action, $request->validated()['expectedVersion'] ?? null);
+
+        return response()->json(CategoryResource::make($updated, true)->resolve($request));
+    }
+
+    /**
+     * POST /admin/catalog/categories/{category}/purge — permanent deletion of an UNUSED
+     * node; refused inside the action while products or child categories reference it.
+     */
+    public function purge(Request $request, int $category): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $model = Category::withTrashed()->findOrFail($category);
+        $this->authorize('forceDelete', $model);
+
+        $this->lifecycle->purge($actor, $model);
+
+        return response()->json(null, 204);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Actions\Catalog;
 
 use App\Actions\Catalog\Concerns\RecordsCatalogMutation;
+use App\Actions\Catalog\Concerns\ResolvesReservedIdentifiers;
 use App\Enums\AttributeType;
 use App\Enums\AuditEvent;
 use App\Exceptions\ApiException;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 final class UpsertAttribute
 {
     use RecordsCatalogMutation;
+    use ResolvesReservedIdentifiers;
 
     public function __construct(
         private readonly Request $request,
@@ -43,9 +45,9 @@ final class UpsertAttribute
                 throw new ApiException(422, 'VALIDATION_ERROR', __('catalog.errors.UNKNOWN_ATTRIBUTE'));
             }
 
-            if ($isCreate && AttributeDefinition::query()->where('code', $code)->exists()) {
-                throw new ApiException(409, 'CONFLICT', __('catalog.errors.SLUG_TAKEN'));
-            }
+            // BUG-001 (same class): `code` is UNIQUE but the check only ran on create,
+            // so renaming an attribute onto a taken code reached the DB index (500).
+            $this->assertIdentifierFree(AttributeDefinition::class, 'code', $code, 'code', 'ATTRIBUTE_CODE_TAKEN', $attribute?->id);
 
             // Guard a destructive type change that would orphan stored values.
             if (! $isCreate && $attribute->type->usesOptions() && ! $type->usesOptions() && $attribute->options()->exists()) {

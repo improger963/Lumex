@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { categoryFormSchema, type CategoryFormValues } from '../../lib/validation';
+import { mapCatalogConflict } from '../../lib/catalogConflicts';
 import { slugify, getLocalized } from '../../lib/utils';
 import { useAdminCreateCategory } from '../../hooks/admin/useAdminCategories';
 import { useCategories } from '../../hooks/useCategories';
@@ -31,8 +32,9 @@ export function QuickCategoryDialog({ onClose, onCreated }: { onClose: () => voi
           onCreated(category.id);
           onClose();
         } catch (error) {
-          if (error instanceof ApiError && error.code === 'SLUG_TAKEN') setError('slug', { message: 'admin.products.errors.slugTaken' });
-          else toast.error(t('common.error'));
+          const mapped = mapCatalogConflict(error);
+          if (mapped?.field) setError(mapped.field as 'slug', { message: mapped.messageKey });
+          else toast.error(error instanceof ApiError ? error.message : t('common.error'));
         }
       })} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader><DialogTitle>{t('adminV7.addCategory')}</DialogTitle></DialogHeader>

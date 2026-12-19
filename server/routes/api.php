@@ -675,6 +675,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::get('categories/{category}', [AdminCategoryController::class, 'show'])->whereNumber('category');
             Route::patch('categories/{category}', [AdminCategoryController::class, 'update'])->whereNumber('category');
             Route::put('categories/{category}/attributes', [AdminCategoryController::class, 'syncAttributes'])->whereNumber('category');
+            Route::post('categories/{category}/restore', [AdminCategoryController::class, 'restore'])->whereNumber('category');
+            Route::post('categories/{category}/lifecycle', [AdminCategoryController::class, 'lifecycle'])->whereNumber('category');
+            Route::post('categories/{category}/purge', [AdminCategoryController::class, 'purge'])->whereNumber('category');
             Route::delete('categories/{category}', [AdminCategoryController::class, 'destroy'])->whereNumber('category');
         });
 
@@ -684,6 +687,9 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::post('brands', [AdminBrandController::class, 'store']);
             Route::get('brands/{brand}', [AdminBrandController::class, 'show'])->whereNumber('brand');
             Route::patch('brands/{brand}', [AdminBrandController::class, 'update'])->whereNumber('brand');
+            Route::post('brands/{brand}/restore', [AdminBrandController::class, 'restore'])->whereNumber('brand');
+            Route::post('brands/{brand}/lifecycle', [AdminBrandController::class, 'lifecycle'])->whereNumber('brand');
+            Route::post('brands/{brand}/purge', [AdminBrandController::class, 'purge'])->whereNumber('brand');
             Route::delete('brands/{brand}', [AdminBrandController::class, 'destroy'])->whereNumber('brand');
         });
     });

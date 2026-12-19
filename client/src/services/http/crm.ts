@@ -1,6 +1,6 @@
 import type { Paginated, Query } from './inventory';
 import type { CustomerGroup, OrderStatus, PaymentStatus } from '../types';
-import { request, requestAllPages } from './client';
+import { request } from './client';
 import { orderStatus, paymentStatus } from './orders';
 import { assignCustomerPricing, listCustomerPricing, revokeCustomerPricing } from './pricing';
 
@@ -389,18 +389,27 @@ function toListItem(row: BackendDirectoryRow): CustomerListItem {
 }
 
 /**
- * Every contact in one call, the way the directory screen consumes it. The server
- * caps a page at 100 rows, so `requestAllPages` walks the pages instead of silently
- * truncating the console's customer list.
+ * One page of the customer directory. The server aggregates accounts and guests,
+ * filters, sorts and then returns a real pagination envelope (audit F32), so the
+ * console asks for a single page per view instead of walking every page.
  */
 export async function listDirectory(
-  params: { q?: string; group?: CustomerGroup } = {},
-): Promise<CustomerListItem[]> {
-  const page = await requestAllPages<BackendDirectoryRow>('/admin/crm/directory', {
-    ...params,
-    pageSize: 500,
-  });
-  return (page.items ?? []).map(toListItem);
+  params: { q?: string; group?: CustomerGroup; page?: number; pageSize?: number } = {},
+): Promise<Paginated<CustomerListItem>> {
+  const page = await request<{
+    items?: BackendDirectoryRow[];
+    total?: number;
+    page?: number;
+    pageSize?: number;
+    totalPages?: number;
+  }>('/admin/crm/directory', { query: { ...params } });
+  return {
+    items: (page.items ?? []).map(toListItem),
+    total: page.total ?? 0,
+    page: page.page ?? 1,
+    pageSize: page.pageSize ?? params.pageSize ?? 25,
+    totalPages: page.totalPages ?? 1,
+  };
 }
 
 export function getOverview(id: string): Promise<CustomerProfile> {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import { useCatalogFacets } from '../../hooks/useCatalogFacets';
 import { useProductFilters } from '../../hooks/useProductFilters';
 import { useProducts } from '../../hooks/useProducts';
 import { useLumexReducedMotion } from '../../lib/motion';
@@ -142,113 +143,84 @@ export function CatalogBrowser({
     sort: filters.sort,
   });
 
-  // One "everything the sidebar counts" snapshot feeds every facet badge. It is a
-  // single literal so the params hash to one TanStack key and a page change never
-  // re-scans the catalog. Only a locked category/brand narrows the pool, which is
-  // what keeps its counts global on a normal catalog page. Facet counts are a
-  // slow-moving snapshot, so the walk keeps a longer staleTime — server events
-  // still invalidate it the moment a product changes.
-  const poolBaseParams = useMemo(
-    () => ({ page: 1, pageSize: 1000, sort: 'new' as const, activeOnly: true }),
-    [],
+  // Facet badges come from the server's aggregate snapshot (audit F32) instead
+  // of walking the whole catalog client-side. Two scopes mirror the old pools:
+  // the counts pool is narrowed only by a locked category/brand (keeping its
+  // badges global on a normal catalog page), while the spec pool additionally
+  // carries the user's selection. Identical scopes dedupe to one request, and
+  // server domain events still invalidate the snapshot the moment anything moves.
+  const countsScope = useMemo(
+    () =>
+      lockedCategorySlug || lockedBrandSlug
+        ? { categoryIds: resolvedCategoryIds, brandIds: resolvedBrandIds }
+        : {},
+    [lockedCategorySlug, lockedBrandSlug, resolvedCategoryIds, resolvedBrandIds],
+  );
+  const specScope = useMemo(
+    () => ({ categoryIds: resolvedCategoryIds, brandIds: resolvedBrandIds }),
+    [resolvedCategoryIds, resolvedBrandIds],
   );
 
-  const facetPoolQuery = useProducts(
-    lockedCategorySlug || lockedBrandSlug
-      ? {
-          ...poolBaseParams,
-          categoryIds: lockedCategorySlug ? resolvedCategoryIds : undefined,
-          brandIds: lockedBrandSlug ? resolvedBrandIds : undefined,
-        }
-      : poolBaseParams,
-    true,
-    5 * 60_000,
-  );
+  const countsFacetsQuery = useCatalogFacets(countsScope);
+  const specFacetsQuery = useCatalogFacets(specScope);
 
-  const { categoryCounts, brandCounts, inStockCount, specGroups, specLabelsByKey } = useMemo(() => {
-    const allPool = facetPoolQuery.data?.items ?? [];
-    const catCounts: Record<string, number> = {};
-    const brCounts: Record<string, number> = {};
-
-    for (const p of allPool) {
-      catCounts[p.categoryId] = (catCounts[p.categoryId] ?? 0) + 1;
-      brCounts[p.brandId] = (brCounts[p.brandId] ?? 0) + 1;
-    }
+  const {
+    categoryCounts,
+    brandCounts,
+    inStockCount,
+    specGroups,
+    specLabelsByKey,
+    priceCeiling,
+  } = useMemo(() => {
+    const catCounts: Record<string, number> = {
+      ...(countsFacetsQuery.data?.categoryCounts ?? {}),
+    };
     for (const cat of categories) {
       if (cat.parentId) {
         catCounts[cat.parentId] = (catCounts[cat.parentId] ?? 0) + (catCounts[cat.id] ?? 0);
       }
     }
 
-    const specPool = allPool.filter((p) => {
-      if (resolvedCategoryIds && !resolvedCategoryIds.includes(p.categoryId)) {
-        return false;
-      }
-      if (resolvedBrandIds && !resolvedBrandIds.includes(p.brandId)) {
-        return false;
-      }
-      return true;
-    });
-
-    const specMap = new Map<
-      string,
-      {
-        groupLabel: string;
-        options: Map<
-          string,
-          { specKey: string; keyLabel: string; valueLabel: string; count: number }
-        >;
-      }
-    >();
-    const labelsByKey: Record<string, string> = {};
-
-    for (const p of specPool) {
-      const seenForProduct = new Set<string>();
-      for (const spec of p.specs) {
-        const specKey = `${spec.key.hy}::${spec.value.hy}`;
-        const keyLabel = getLocalized(spec.key, lang);
-        const valueLabel = getLocalized(spec.value, lang);
-        labelsByKey[specKey] = `${keyLabel}: ${valueLabel}`;
-        if (seenForProduct.has(specKey)) continue;
-        seenForProduct.add(specKey);
-
-        let group = specMap.get(spec.key.hy);
-        if (!group) {
-          group = { groupLabel: keyLabel, options: new Map() };
-          specMap.set(spec.key.hy, group);
-        }
-        const existing = group.options.get(specKey);
-        if (existing) {
-          existing.count += 1;
-        } else {
-          group.options.set(specKey, {
-            specKey,
-            keyLabel,
-            valueLabel,
-            count: 1,
-          });
-        }
-      }
+    const brCounts: Record<string, number> = {};
+    for (const b of countsFacetsQuery.data?.brands ?? []) {
+      brCounts[b.id] = b.count;
     }
 
-    const groups: SpecFacetGroup[] = Array.from(specMap.values())
-      .map((g) => ({
-        groupLabel: g.groupLabel,
-        options: Array.from(g.options.values())
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 6),
-      }))
+    const labelsByKey: Record<string, string> = {};
+    const groups: SpecFacetGroup[] = (specFacetsQuery.data?.attributes ?? [])
+      .map((attr) => {
+        const keyLabel = getLocalized(attr.label, lang);
+        // Every option gets a chip label, including ones the current selection
+        // narrowed away, so a zero-result chip still renders its text.
+        for (const o of attr.options) {
+          labelsByKey[o.specKey] = `${keyLabel}: ${getLocalized(o.label, lang)}`;
+        }
+        return {
+          groupLabel: keyLabel,
+          options: attr.options
+            .filter((o) => o.count > 0)
+            .map((o) => ({
+              specKey: o.specKey,
+              keyLabel,
+              valueLabel: getLocalized(o.label, lang),
+              count: o.count,
+            }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 6),
+        };
+      })
       .filter((g) => g.options.length >= 2)
       .slice(0, 4);
 
     return {
       categoryCounts: catCounts,
       brandCounts: brCounts,
-      inStockCount: allPool.filter((product) => product.stock > 0).length,
+      inStockCount: countsFacetsQuery.data?.inStockCount ?? 0,
       specGroups: groups,
       specLabelsByKey: labelsByKey,
+      priceCeiling: countsFacetsQuery.data?.priceRange?.max ?? 0,
     };
-  }, [facetPoolQuery.data?.items, categories, resolvedCategoryIds, resolvedBrandIds, lang]);
+  }, [countsFacetsQuery.data, specFacetsQuery.data, categories, lang]);
 
   const handlePageChange = (nextPage: number) => {
     setPage(nextPage);
@@ -283,7 +255,10 @@ export function CatalogBrowser({
   }, [onTotalChange, data?.total, productsQuery.isError, isInitialLoading, productsQuery.isPlaceholderData]);
 
   const filtersLoading =
-    categoriesQuery.isLoading || brandsQuery.isLoading || facetPoolQuery.isLoading;
+    categoriesQuery.isLoading ||
+    brandsQuery.isLoading ||
+    countsFacetsQuery.isLoading ||
+    specFacetsQuery.isLoading;
 
   const renderSidebar = (showHeader = true) => (
     <FilterSidebar
@@ -305,7 +280,7 @@ export function CatalogBrowser({
       onDiscountedChange={setDiscounted}
       onClearAll={clearAll}
       activeFilterCount={activeFilterCount}
-      priceCeiling={Math.max(0, ...(facetPoolQuery.data?.items ?? []).map((product) => product.price))}
+      priceCeiling={priceCeiling}
     />
   );
 

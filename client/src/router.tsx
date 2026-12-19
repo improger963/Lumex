@@ -300,22 +300,29 @@ export const routes: RouteObject[] = [
               Component: (await import('./app/public/CmsPage')).CmsPage,
             }),
           },
-          {
-            path: 'dev/styleguide',
-            lazy: async () => ({
-              Component: (await import('./app/public/StyleguidePage'))
-                .StyleguidePage,
-            }),
-          },
-          {
-            // Dev console for the backend integration slice; also useful with
-            // transport = 'mock' because it then exercises the IndexedDB path.
-            path: 'dev/backend-sync',
-            lazy: async () => ({
-              Component: (await import('./app/public/BackendSyncPage'))
-                .BackendSyncPage,
-            }),
-          },
+          // Audit F34: dev-only consoles. `import.meta.env.DEV` is statically
+          // replaced at build time, so production bundles drop these routes —
+          // and their page chunks — entirely.
+          ...(import.meta.env.DEV
+            ? [
+                {
+                  path: 'dev/styleguide',
+                  lazy: async () => ({
+                    Component: (await import('./app/public/StyleguidePage'))
+                      .StyleguidePage,
+                  }),
+                },
+                {
+                  // Dev console for the backend integration slice; it exercises
+                  // the bearer path by hand against the real backend.
+                  path: 'dev/backend-sync',
+                  lazy: async () => ({
+                    Component: (await import('./app/public/BackendSyncPage'))
+                      .BackendSyncPage,
+                  }),
+                },
+              ]
+            : []),
           {
             path: '403',
             lazy: async () => ({

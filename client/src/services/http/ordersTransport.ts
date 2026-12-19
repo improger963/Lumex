@@ -216,6 +216,14 @@ export const ordersTransport = {
   },
 
   /**
+   * Cached global status counters (audit F32). Valid only while the directory
+   * carries no filters; a filtered console still needs per-status probes.
+   */
+  adminOrderCounters(): Promise<http.AdminOrderCounters> {
+    return http.adminOrderCounters();
+  },
+
+  /**
    * Storefront status change → backend verb. `cancelled` runs the audited cancel
    * Action (restock, coupon release, refund obligation); `returned` belongs to
    * the return engine and is refused here instead of being faked as a status.

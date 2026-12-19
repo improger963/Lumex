@@ -64,6 +64,10 @@ final class AdminProductController extends Controller
         if (($categoryId = $request->input('categoryId')) !== null) {
             $query->whereIn('category_id', $this->catalog->categorySubtree((int) $categoryId));
         }
+        // Exact-id narrowing for consumers that only need specific rows (F32).
+        if ($request->filled('ids') && is_array($request->input('ids'))) {
+            $query->whereIn('id', array_map('intval', $request->input('ids')));
+        }
         if (($brandId = $request->input('brandId')) !== null) {
             $query->where('brand_id', (int) $brandId);
         }

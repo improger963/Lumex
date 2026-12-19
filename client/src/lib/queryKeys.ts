@@ -5,6 +5,7 @@ import type {
   AdminOrdersParams,
   AdminStatsPeriod,
   AdminUsersParams,
+  CatalogFacetScope,
   FinanceSimulatorInput,
   GetProductsParams,
   OutboxQueryParams,
@@ -53,6 +54,11 @@ export const queryKeys = {
 
   categories: ['categories'] as const,
   brands: ['brands'] as const,
+  // Server-aggregated facet snapshots (audit F32). The family key is the
+  // invalidation prefix; list keys carry the narrowing scope.
+  catalogFacets: ['catalog-facets'] as const,
+  catalogFacetsList: (scope: CatalogFacetScope = {}) =>
+    ['catalog-facets', scope.categoryIds ?? [], scope.brandIds ?? []] as const,
   storeSettings: ['store-settings', 'public'] as const,
   adminStoreSettings: ['store-settings', 'admin'] as const,
   promoRules: ['promo-rules'] as const,
@@ -210,6 +216,11 @@ export const queryKeys = {
     orders: ['admin', 'orders'] as const,
     ordersList: (params: AdminOrdersParams = {}) =>
       ['admin', 'orders', params] as const,
+    // Per-tab order badge totals (audit F32): one `pageSize: 1` probe per status
+    // instead of walking every matching order to count it client-side.
+    orderStatusCounts: ['admin', 'order-status-counts'] as const,
+    orderStatusCountsList: (filters: Record<string, unknown>) =>
+      ['admin', 'order-status-counts', filters] as const,
     order: (id?: string) =>
       id !== undefined
         ? (['admin', 'order', id] as const)
@@ -220,7 +231,6 @@ export const queryKeys = {
     userOrderCounts: ['admin', 'user-order-counts'] as const,
     userOrderStats: ['admin', 'user-order-stats'] as const,
     coupons: ['admin', 'coupons'] as const,
-    couponUsage: ['admin', 'coupon-usage'] as const,
     stats: (period?: AdminStatsPeriod) =>
       period !== undefined
         ? (['admin', 'stats', period] as const)
@@ -365,13 +375,14 @@ export const DOMAIN_INVALIDATION_MAP: Record<
 > = {
   supplierChanged: [queryKeys.admin.suppliers, queryKeys.admin.purchases, queryKeys.admin.auditLogs],
   purchaseChanged: [queryKeys.admin.purchases, queryKeys.admin.orderProductIds, queryKeys.admin.inventoryPlanning, queryKeys.admin.stockMovements(), queryKeys.admin.products, queryKeys.admin.product(), queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.auditLogs],
-  returnChanged: [queryKeys.admin.commerceOps.all, queryKeys.admin.returns, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.customers, queryKeys.admin.inventoryPlanning, queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.auditLogs],
+  returnChanged: [queryKeys.admin.commerceOps.all, queryKeys.admin.returns, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.customers, queryKeys.admin.inventoryPlanning, queryKeys.admin.finance(), queryKeys.admin.stats(), queryKeys.admin.orderStatusCounts, queryKeys.admin.auditLogs],
   customerChanged: [queryKeys.admin.customers, queryKeys.admin.orders, queryKeys.admin.order(), queryKeys.admin.auditLogs, queryKeys.customerPricingGroup(), queryKeys.products.all, queryKeys.product()],
   productChanged: [
     queryKeys.admin.inventoryPlanning,
     queryKeys.admin.stockMovements(),
     queryKeys.admin.finance(),
     queryKeys.products.all,
+    queryKeys.catalogFacets,
     queryKeys.product(),
     queryKeys.relatedProducts(),
     queryKeys.frequentlyBoughtTogether(),
@@ -393,6 +404,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.inventoryPlanning,
     queryKeys.admin.finance(),
     queryKeys.products.all,
+    queryKeys.catalogFacets,
     queryKeys.product(),
     queryKeys.relatedProducts(),
     queryKeys.frequentlyBoughtTogether(),
@@ -411,6 +423,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   ],
   priceChanged: [
     queryKeys.products.all,
+    queryKeys.catalogFacets,
     queryKeys.product(),
     queryKeys.relatedProducts(),
     queryKeys.frequentlyBoughtTogether(),
@@ -455,7 +468,6 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   ],
   couponChanged: [
     queryKeys.admin.coupons,
-    queryKeys.admin.couponUsage,
     queryKeys.cartValidation(),
     queryKeys.admin.stats(),
     queryKeys.admin.auditLogs,
@@ -488,6 +500,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   categoryChanged: [
     queryKeys.categories,
     queryKeys.products.all,
+    queryKeys.catalogFacets,
     queryKeys.product(),
     queryKeys.searchSuggestions(),
     queryKeys.sitemap,
@@ -499,6 +512,7 @@ export const DOMAIN_INVALIDATION_MAP: Record<
   brandChanged: [
     queryKeys.brands,
     queryKeys.products.all,
+    queryKeys.catalogFacets,
     queryKeys.product(),
     queryKeys.searchSuggestions(),
     queryKeys.sitemap,
@@ -513,13 +527,13 @@ export const DOMAIN_INVALIDATION_MAP: Record<
     queryKeys.admin.inventoryPlanning,
     queryKeys.admin.orders,
     queryKeys.admin.order(),
+    queryKeys.admin.orderStatusCounts,
     queryKeys.admin.stats(),
     queryKeys.admin.finance(),
     queryKeys.admin.products,
     queryKeys.admin.product(),
     queryKeys.admin.stockMovements(),
     queryKeys.admin.orderProductIds,
-    queryKeys.admin.couponUsage,
     queryKeys.admin.userOrderCounts,
     queryKeys.admin.userOrderStats,
     queryKeys.products.all,

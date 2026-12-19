@@ -13,7 +13,7 @@ import type {
 } from '../types';
 import { adminUsersTransport } from './adminUsersTransport';
 import { catalogTransport } from './catalogTransport';
-import { request, requestAllPages } from './client';
+import { request } from './client';
 import { ordersTransport } from './ordersTransport';
 import { listCoupons, listPromotions } from './pricing';
 import type { BackendPromotion } from './pricing';

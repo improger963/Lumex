@@ -24,9 +24,6 @@ import type {
  * browser never re-aggregates, never extrapolates and never fills a gap with a
  * demo figure: an empty range renders as an empty table, and a transport failure
  * renders as the error state the page already owns.
- *
- * Hooks are dormant in demo mode (`enabled: false`), so an IndexedDB session
- * keeps its existing finance report and gains no fake server numbers.
  */
 
 

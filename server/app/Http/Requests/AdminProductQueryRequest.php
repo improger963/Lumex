@@ -27,6 +27,11 @@ final class AdminProductQueryRequest extends FormRequest
     {
         return [
             'q' => ['nullable', 'string', 'max:190'],
+            // Exact-id narrowing (audit F32): lets consumers such as the order
+            // detail page fetch only the products an order references instead
+            // of walking the whole admin directory.
+            'ids' => ['nullable', 'array', 'max:200'],
+            'ids.*' => ['integer'],
             'status' => ['nullable', 'string', 'in:draft,published,archived'],
             'categoryId' => ['nullable', 'integer'],
             'brandId' => ['nullable', 'integer'],

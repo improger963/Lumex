@@ -155,11 +155,15 @@ export function buildApiUrl(path: string, query?: Record<string, unknown>): stri
 }
 
 /**
- * Reads a collection the way the mock transport does — one call returning every
- * matching row — while respecting the server's per-page cap: when the caller
- * asks for more than `SERVER_PAGE_SIZE_CAP` rows, the capped pages are walked
- * until the collection is exhausted, and the combined envelope is returned with
- * the caller's own `pageSize` so its pagination maths stay unchanged.
+ * Walks capped pages for genuine full-data operations only — admin consoles
+ * that must hold every row at once. Paginated screens use real server pages
+ * instead (audit F32); reaching for this helper there re-introduces the bulk
+ * walk it exists to remove.
+ *
+ * When the caller asks for more than `SERVER_PAGE_SIZE_CAP` rows, the capped
+ * pages are walked until the collection is exhausted. The merged envelope
+ * reports the server's real totals at the capped page size — it never claims
+ * to be a single server page.
  *
  * Requests at or below the cap pass straight through untouched.
  */
@@ -175,7 +179,6 @@ export async function requestAllPages<T>(
 
   const items: T[] = [];
   let total = 0;
-  let totalPages = 1;
   let page = 1;
   // Hard stop so a miscounted `total` can never spin forever.
   for (; page <= 200; page += 1) {
@@ -185,16 +188,15 @@ export async function requestAllPages<T>(
     });
     items.push(...(row.items ?? []));
     total = row.total ?? items.length;
-    totalPages = row.totalPages ?? 1;
-    if (row.items.length === 0 || items.length >= total || page >= totalPages) break;
+    if (row.items.length === 0 || items.length >= total) break;
   }
 
   return {
     items,
     total,
     page: 1,
-    pageSize: requested,
-    totalPages: Math.max(1, Math.ceil(total / requested)),
+    pageSize: SERVER_PAGE_SIZE_CAP,
+    totalPages: Math.max(1, Math.ceil(total / SERVER_PAGE_SIZE_CAP)),
   };
 }
 
@@ -297,12 +299,11 @@ interface ErrorBody {
 /**
  * Calls the backend and returns the parsed JSON body.
  *
- * - Non-2xx responses throw the storefront's own `ApiError` (same class the
- *   IndexedDB mock throws, so `instanceof` checks and `error.code` branches keep
- *   working).
+ * - Non-2xx responses throw the storefront's own `ApiError` (`instanceof`
+ *   checks and `error.code` branches rely on it).
  * - Transport-level failures (DNS, CORS, timeout, backend down) throw
- *   `ApiError(0, 'NETWORK_ERROR')` — the selector uses that to fall back to the
- *   local mock instead of breaking the page.
+ *   `ApiError(0, 'NETWORK_ERROR')` so callers can render their error state
+ *   instead of breaking the page.
  */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';

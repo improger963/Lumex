@@ -10,6 +10,48 @@ export type ProductSpec = {
   value: LocalizedString;
 };
 
+/**
+ * Server-aggregated facet snapshot (GET /catalog/filters, audit F32). The
+ * storefront derives every sidebar badge from these aggregates instead of
+ * walking the whole catalog client-side.
+ */
+export type CatalogFacetOption = {
+  id: string;
+  value: string;
+  label: LocalizedString;
+  colorHex: string | null;
+  /** Rendered `attribute::option` pair (hy) — the key `specKeys` filters accept. */
+  specKey: string;
+  /** Published products in the facet pool carrying this option. */
+  count: number;
+};
+
+export type CatalogFacetAttribute = {
+  id: string;
+  code: string;
+  type: string;
+  unit: string | null;
+  label: LocalizedString;
+  options: CatalogFacetOption[];
+};
+
+export type CatalogFacets = {
+  brands: Array<{ id: string; name: string; slug: string; count: number }>;
+  attributes: CatalogFacetAttribute[];
+  /** Published products per category (leaf categories; parents roll up client-side). */
+  categoryCounts: Record<string, number>;
+  /** Pool products with real buyable stock (active warehouse, positive balance). */
+  inStockCount: number;
+  priceRange: { min: number; max: number; currency: string } | null;
+  totalProducts: number;
+};
+
+/** Narrowing sent to the facets endpoint — mirrors the catalog list filters. */
+export type CatalogFacetScope = {
+  categoryIds?: string[];
+  brandIds?: string[];
+};
+
 export type ProductSeo = {
   title?: LocalizedString;
   description?: LocalizedString;
@@ -805,6 +847,8 @@ export type GetProductsParams = {
   categoryIds?: string[];
   brandId?: string;
   brandIds?: string[];
+  /** Exact-id narrowing (admin directory, audit F32): fetch only these rows. */
+  ids?: string[];
   specKeys?: string[];
   minPrice?: number;
   maxPrice?: number;

@@ -37,7 +37,6 @@ export {
   useAdminCreateCoupon,
   useAdminUpdateCoupon,
   useAdminDeleteCoupon,
-  useAdminCouponUsage,
 } from '../../hooks/admin/useAdminCoupons';
 export {
   useAdminOrders,

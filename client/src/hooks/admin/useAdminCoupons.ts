@@ -10,13 +10,6 @@ export function useAdminCoupons() {
   });
 }
 
-export function useAdminCouponUsage() {
-  return useQuery({
-    queryKey: queryKeys.admin.couponUsage,
-    queryFn: () => api.adminGetCouponUsage(),
-  });
-}
-
 export function useAdminCreateCoupon() {
   const queryClient = useQueryClient();
   return useMutation({

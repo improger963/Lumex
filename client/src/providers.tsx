@@ -214,11 +214,6 @@ function AuthHydrator() {
 }
 
 function RealtimeBridge() {
-  const userId = useAuthStore((s) => s.user?.id);
-  const role = useAuthStore((s) => s.role);
-  const sessionStatus = useAuthStore((s) => s.sessionStatus);
-  const permissions = useAuthStore((s) => s.permissions);
-
   useEffect(() => {
     const client = getRealtimeClient();
     client.attachQueryClient(queryClient);
@@ -258,9 +253,15 @@ function RealtimeBridge() {
     };
   }, []);
 
+  // Audit performance sweep: depend on the monotonic sessionRevision rather
+  // than the permissions array, whose identity changes on every auth store
+  // write and would re-run sync even when the session itself did not change.
+  // syncSubscriptions is idempotent, so fewer triggers means fewer no-op passes.
+  const sessionRevision = useAuthStore((s) => s.sessionRevision);
+
   useEffect(() => {
     getRealtimeClient().syncSubscriptions();
-  }, [userId, role, sessionStatus, permissions]);
+  }, [sessionRevision]);
 
   return null;
 }

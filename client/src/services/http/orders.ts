@@ -1,4 +1,4 @@
-import { buildApiUrl, request, requestAllPages } from './client';
+import { buildApiUrl, request } from './client';
 import type {
   Address,
   LocalizedString,
@@ -519,17 +519,38 @@ export function adminOrderSort(sort: string | undefined): string | undefined {
 }
 
 export interface AdminOrderCounters {
+  total: number;
   status: Record<string, number>;
   payment: Record<string, number>;
   fulfillment: Record<string, number>;
 }
 
+/**
+ * One server page of the admin order directory (audit F32). The endpoint
+ * paginates for real, so consumers read `page`/`totalPages` from the envelope
+ * instead of walking the whole collection through `requestAllPages`.
+ */
 export async function adminListOrders(query: Query = {}): Promise<Paginated<BackendOrder>> {
-  return requestAllPages<BackendOrder>('/admin/orders', query);
+  return request<Paginated<BackendOrder>>('/admin/orders', query);
 }
 
+/**
+ * Cached global status counters (audit F32): one cheap aggregate instead of
+ * per-status list probes when no directory filter is active.
+ */
 export async function adminOrderCounters(): Promise<AdminOrderCounters> {
-  return request<AdminOrderCounters>('/admin/orders/counters');
+  const body = await request<{
+    total?: number;
+    byStatus?: Record<string, number>;
+    byPaymentStatus?: Record<string, number>;
+    byFulfillmentStatus?: Record<string, number>;
+  }>('/admin/orders/counters');
+  return {
+    total: body.total ?? 0,
+    status: body.byStatus ?? {},
+    payment: body.byPaymentStatus ?? {},
+    fulfillment: body.byFulfillmentStatus ?? {},
+  };
 }
 
 export async function adminGetOrder(id: string | number): Promise<{ order: BackendOrder }> {

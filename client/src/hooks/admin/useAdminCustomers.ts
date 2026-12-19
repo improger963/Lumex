@@ -5,7 +5,12 @@ import type { CustomerGroup } from '../../services/types';
 
 /* ─── Queries ──────────────────────────────────────────────────────────── */
 
-export function useAdminCustomers(params?: { q?: string; group?: CustomerGroup }) {
+export function useAdminCustomers(params?: {
+  q?: string;
+  group?: CustomerGroup;
+  page?: number;
+  pageSize?: number;
+}) {
   return useQuery({
     queryKey: [...queryKeys.admin.customers, params ?? {}] as const,
     queryFn: () => api.adminListCustomers(params),

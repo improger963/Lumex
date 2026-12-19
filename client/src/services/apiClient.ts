@@ -124,6 +124,8 @@ import { ApiError } from './types';
 import type {
   AdminOrdersParams,
   CartCouponLine,
+  CatalogFacetScope,
+  CatalogFacets,
   ContentKind,
   Coupon,
   LocalizedString,
@@ -299,6 +301,8 @@ export const api = {
   getProductsByIds: (ids: string[], activeOnly = false) => catalogTransport.getProductsByIds(ids, activeOnly),
   getSearchSuggestions: (query: string) => catalogTransport.getSearchSuggestions(query),
   getBrands: () => catalogTransport.getBrands(),
+  getCatalogFacets: (scope: CatalogFacetScope = {}): Promise<CatalogFacets> =>
+    catalogTransport.getCatalogFacets(scope),
   getRelatedProducts: (productId: string, limit = 4) => catalogTransport.getRelatedProducts(productId, limit),
   getFrequentlyBoughtTogether: (productId: string, limit = 3) =>
     catalogTransport.getFrequentlyBoughtTogether(productId, limit),
@@ -340,6 +344,8 @@ export const api = {
   // backend mutation — a real write is never double-broadcast.
   adminGetOrders: (params: AdminOrdersParams = {}) => ordersTransport.adminGetOrders(params),
   adminGetOrder: (id: string) => ordersTransport.adminGetOrder(id),
+  // Cached global status counters for the unfiltered order directory (F32).
+  adminGetOrderCounters: () => ordersTransport.adminOrderCounters(),
 
   async createOrder(payload: CreateOrderArgs[0]): Promise<Order> {
     // §6 — orders are placed through the checkout session (commerceApi), which
@@ -1071,7 +1077,6 @@ export const api = {
     );
   },
   adminGetOrderProductIds: () => engagementHttp.fetchOrderedProductIds(),
-  adminGetCouponUsage: () => promotionsHttp.fetchCouponUsage(),
   getPromoRules: () => promotionsHttp.fetchPromoRules(),
   adminGetDiscounts: (...args: AdminGetDiscountsArgs) =>
     promotionsHttp.fetchProductDiscounts(...args),

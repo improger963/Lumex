@@ -1338,15 +1338,14 @@ function CancelStep({ id, rmaNumber, onDone }: { id: string; rmaNumber: string; 
 /**
  * The returns block of the backend order detail.
  *
- * `ReturnsSection` below it in OrderDetailPage writes the IndexedDB `returns`
- * collection, which is invisible to `ReturnEngine` and would leave the ledger, the
- * refund obligation and the restock untouched — exactly the silent mock fallback §01
- * forbids. This panel is the server-driven equivalent: it lists the order's real
- * RMAs and files a new one through the documented create path.
+ * This is the server-driven returns surface: it lists the order's real RMAs
+ * and files a new one through the documented create path, so the ledger, the
+ * refund obligation and the restock stay in sync — exactly the silent mock
+ * fallback §01 forbids.
  *
- * Both halves need data the storefront `Order` shape does not carry, so they read the
- * raw projection: the list filter wants the NUMERIC order id, and the create payload
- * is keyed on `order_items.id`.
+ * The panel needs data the storefront `Order` shape does not carry, so it
+ * reads the raw projection: the list filter wants the NUMERIC order id, and
+ * the create payload is keyed on `order_items.id`.
  */
 export function BackendOrderReturnsPanel({ order, routeId }: { order: Order; routeId: string }) {
   const { t } = useTranslation();

@@ -39,7 +39,7 @@ import type {
  * CMS read/write hooks (see docs/CONTENT.md).
  *
  * The storefront reads through ONE aggregated public query (`useSiteContent`)
- * so every section shares a single IndexedDB read + cache entry; the derived
+ * so every section shares a single fetch + cache entry; the derived
  * hooks below are cheap `useMemo` selectors over that aggregate. Admin screens
  * use the record/list/version queries and the mutation hooks, which invalidate
  * the central `contentChanged` domain so every open tab (storefront + admin)

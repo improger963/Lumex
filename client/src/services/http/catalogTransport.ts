@@ -3,6 +3,8 @@ import type {
   AdminProduct,
   BestSellerResult,
   Brand,
+  CatalogFacetScope,
+  CatalogFacets,
   CoPurchaseResult,
   CsvImportValidationResult,
   GetProductsParams,
@@ -70,6 +72,10 @@ export const catalogTransport = {
 
   getBrands(): Promise<Brand[]> {
     return catalog.fetchBrands();
+  },
+
+  getCatalogFacets(scope: CatalogFacetScope = {}): Promise<CatalogFacets> {
+    return catalog.fetchCatalogFacets(scope);
   },
 
   getRelatedProducts(productId: string, limit = 4): Promise<PublicProduct[]> {

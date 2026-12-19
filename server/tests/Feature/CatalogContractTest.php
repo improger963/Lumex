@@ -190,7 +190,98 @@ final class CatalogContractTest extends TestCase
     public function test_public_filters_endpoint_returns_facet_contract(): void
     {
         $this->getJson('/api/v1/catalog/filters')->assertOk()
-            ->assertJsonStructure(['brands', 'attributes', 'priceRange', 'totalProducts']);
+            ->assertJsonStructure(['brands', 'attributes', 'priceRange', 'totalProducts', 'categoryCounts', 'inStockCount']);
+    }
+
+    /**
+     * Audit F32: the facets response must carry the aggregates the storefront
+     * used to derive by walking the whole catalog — per-category counts, the
+     * in-stock verdict count and per-option counts with the rendered spec key.
+     */
+    public function test_facets_aggregate_category_stock_and_option_counts(): void
+    {
+        $admin = $this->makeAdmin();
+        $root = $this->createCategory($admin, 'Facet Root');
+        $childId = (int) $this->actingAs($admin)->postJson('/api/v1/admin/catalog/categories', [
+            'name' => ['hy' => 'Facet Child', 'ru' => 'Facet Child'],
+            'parentId' => $root['id'],
+            'isPublished' => true,
+        ])->assertCreated()->json('id');
+
+        $attributeId = (int) $this->actingAs($admin)->postJson('/api/v1/admin/catalog/attributes', [
+            'code' => 'color',
+            'type' => 'select',
+            'isFilterable' => true,
+            'label' => ['hy' => 'Գույն', 'ru' => 'Цвет'],
+        ])->assertCreated()->json('id');
+        foreach ([['red', 'Կարմիր', 'Красный'], ['blue', 'Կապույտ', 'Синий']] as [$value, $hy, $ru]) {
+            $this->actingAs($admin)->postJson("/api/v1/admin/catalog/attributes/{$attributeId}/options", [
+                'value' => $value,
+                'label' => ['hy' => $hy, 'ru' => $ru],
+            ])->assertCreated();
+        }
+        $this->actingAs($admin)->putJson("/api/v1/admin/catalog/categories/{$root['id']}/attributes", [
+            'attributes' => [['attributeId' => $attributeId, 'isFilterable' => true]],
+        ])->assertOk();
+
+        $redInStock = $this->publishProductWithAttributes($admin, $root, 'LX-F-RED-1', 100, ['color' => 'red']);
+        $this->publishProductWithAttributes($admin, $root, 'LX-F-RED-2', 200, ['color' => 'red']);
+        $blueInStock = $this->publishProductWithAttributes($admin, $root, 'LX-F-BLUE-1', 300, ['color' => 'blue']);
+        $this->publishProductWithAttributes($admin, ['id' => $childId], 'LX-F-CHILD-1', 400, ['color' => 'red']);
+
+        $warehouseId = (int) $this->actingAs($admin)->postJson('/api/v1/admin/warehouses', [
+            'code' => 'FACET-WH',
+            'name' => 'Facet Warehouse',
+            'isDefault' => true,
+        ])->assertCreated()->json('id');
+        $this->adjust($admin, $warehouseId, $redInStock, 5);
+        $this->adjust($admin, $warehouseId, $blueInStock, 3);
+
+        $facets = $this->getJson('/api/v1/catalog/filters')->assertOk()->json();
+
+        // Pool totals: four published products, two with real buyable stock.
+        $this->assertSame(4, $facets['totalProducts']);
+        $this->assertSame(2, $facets['inStockCount']);
+        $this->assertSame(3, $facets['categoryCounts'][$root['id']] ?? -1);
+        $this->assertSame(1, $facets['categoryCounts'][$childId] ?? -1);
+
+        // Option counts and the rendered spec key the spec sidebar sends back.
+        $color = collect($facets['attributes'])->firstWhere('code', 'color');
+        $this->assertNotNull($color);
+        $options = collect($color['options'])->keyBy('value');
+        $this->assertSame(2, $options['red']['count']);
+        $this->assertSame(1, $options['blue']['count']);
+        $this->assertSame('Գույն::Կարմիր', $options['red']['specKey']);
+        $this->assertArrayHasKey('colorHex', $options['red']);
+        $this->assertArrayHasKey('label', $options['red']);
+
+        // Narrowing mirrors the list: a child category sees only its own pool.
+        $narrowed = $this->getJson('/api/v1/catalog/filters?categoryIds[]='.$childId)->assertOk()->json();
+        $this->assertSame(1, $narrowed['totalProducts']);
+        $this->assertSame(0, $narrowed['inStockCount']);
+        $this->assertSame(['categoryCounts' => [$childId => 1]], ['categoryCounts' => $narrowed['categoryCounts']]);
+    }
+
+    /**
+     * Audit F32: consumers that only need specific rows (order detail product
+     * lookup) must be able to fetch them by exact ids instead of walking.
+     */
+    public function test_admin_product_ids_filter_narrows_the_directory(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Ids');
+        $first = $this->publishProduct($admin, $category, 'LX-IDS-1', 100);
+        $this->publishProduct($admin, $category, 'LX-IDS-2', 200);
+        $third = $this->publishProduct($admin, $category, 'LX-IDS-3', 300);
+
+        $response = $this->actingAs($admin)
+            ->getJson('/api/v1/admin/catalog/products?ids[]='.$first.'&ids[]='.$third)
+            ->assertOk();
+
+        $response->assertJsonCount(2, 'items');
+        $skus = array_map('strval', array_column($response->json('items'), 'sku'));
+        sort($skus);
+        $this->assertSame(['LX-IDS-1', 'LX-IDS-3'], $skus);
     }
 
     /* ------------------------------------------------------------------ */
@@ -225,6 +316,33 @@ final class CatalogContractTest extends TestCase
         $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])->assertOk();
 
         return $id;
+    }
+
+    /** @return int the published product id, carrying typed attribute values. */
+    private function publishProductWithAttributes(User $admin, array $category, string $sku, int $price, array $attributes): int
+    {
+        $id = (int) $this->actingAs($admin)->postJson('/api/v1/admin/catalog/products', [
+            'sku' => $sku,
+            'name' => ['hy' => "Product {$sku}", 'ru' => "Product {$sku}"],
+            'price' => $price,
+            'categoryId' => $category['id'],
+            'attributes' => $attributes,
+        ])->assertCreated()->json('id');
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/catalog/products/{$id}/status", ['to' => 'published'])->assertOk();
+
+        return $id;
+    }
+
+    private function adjust(User $admin, int $warehouseId, int $productId, float $quantity): void
+    {
+        $this->actingAs($admin)->postJson('/api/v1/admin/inventory/adjustments', [
+            'warehouseId' => $warehouseId,
+            'sellableType' => 'product',
+            'sellableId' => $productId,
+            'reason' => 'opening',
+            'quantity' => $quantity,
+        ])->assertCreated();
     }
 
     private function makeAdmin(): User

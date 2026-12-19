@@ -52,6 +52,7 @@ import { Skeleton } from '../ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
+import { useCatalogFacets } from '../../hooks/useCatalogFacets';
 import {
   useBanners,
   useBenefits,
@@ -320,13 +321,10 @@ export function HomeBelowFold() {
 
   const renderUnits = useMemo(() => groupHomeSections(sections), [sections]);
   const categoriesQuery = useCategories();
-  // Category badges are a slow-moving snapshot; keep the bulk count walk cached
-  // longer so navigating the storefront does not re-scan the catalog each time.
-  const allProductsCountQuery = useProducts(
-    { page: 1, pageSize: 500, activeOnly: true },
-    true,
-    5 * 60_000,
-  );
+  // Category badges read the server's aggregate facet snapshot (audit F32)
+  // instead of walking the whole catalog; the snapshot keeps the same
+  // slow-moving cache window and is invalidated by catalog domain events.
+  const facetsQuery = useCatalogFacets();
 
   const brandsQuery = useBrands();
 
@@ -342,17 +340,14 @@ export function HomeBelowFold() {
   }
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const p of allProductsCountQuery.data?.items ?? []) {
-      counts[p.categoryId] = (counts[p.categoryId] ?? 0) + 1;
-    }
+    const counts: Record<string, number> = { ...(facetsQuery.data?.categoryCounts ?? {}) };
     for (const cat of allCategories) {
       if (cat.parentId) {
         counts[cat.parentId] = (counts[cat.parentId] ?? 0) + (counts[cat.id] ?? 0);
       }
     }
     return counts;
-  }, [allProductsCountQuery.data?.items, allCategories]);
+  }, [facetsQuery.data?.categoryCounts, allCategories]);
 
   const faqPreviewItems = useMemo(
     () =>

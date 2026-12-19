@@ -26,7 +26,6 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Switch } from '../../components/ui/switch';
 import {
-  useAdminCouponUsage,
   useAdminCoupons,
   useAdminCreateCoupon,
   useAdminDeleteCoupon,
@@ -43,7 +42,6 @@ export function CouponsPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
 
   const couponsQuery = useAdminCoupons();
-  const usageQuery = useAdminCouponUsage();
   const createMutation = useAdminCreateCoupon();
   const updateMutation = useAdminUpdateCoupon();
   const deleteMutation = useAdminDeleteCoupon();
@@ -189,7 +187,6 @@ export function CouponsPage() {
     }
   };
 
-  const usageMap = usageQuery.data ?? {};
   const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   const columns = useMemo<ColumnDef<Coupon, unknown>[]>(
@@ -262,10 +259,9 @@ export function CouponsPage() {
         header: t('admin.coupons.columns.usage'),
         meta: { align: 'center' },
         cell: ({ row }) => {
-          if (!usageQuery.isSuccess) {
-            return <span className="text-caption text-ink-muted">{t('customerSpace.dataUnavailable')}</span>;
-          }
-          const count = usageMap[row.original.code.toUpperCase()] ?? 0;
+          // The list rows already carry the server's usage counter (audit F32);
+          // no separate coupon-usage walk is needed to fill this column.
+          const count = row.original.usedCount ?? 0;
           const limit = row.original.usageLimit;
           return (
             <span
@@ -322,7 +318,7 @@ export function CouponsPage() {
         ),
       },
     ],
-    [lang, t, usageMap, usageQuery.isSuccess, saving],
+    [lang, t, saving],
   );
 
   if (couponsQuery.isError) {

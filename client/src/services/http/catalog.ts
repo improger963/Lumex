@@ -7,6 +7,8 @@ import type {
   Brand,
   BrandPayload,
   CartValidationLineIssue,
+  CatalogFacetScope,
+  CatalogFacets,
   CoPurchaseResult,
   GetProductsParams,
   LocalizedString,
@@ -358,6 +360,8 @@ function toAdminQuery(params: GetProductsParams = {}): Record<string, unknown> {
   if (params.pageSize) query.pageSize = params.pageSize;
   if (params.q) query.q = params.q;
   if (params.categoryId) query.categoryId = params.categoryId;
+  // Exact-id narrowing (audit F32) — consumers that only need specific rows.
+  if (params.ids?.length) query.ids = params.ids;
   const brandIds = params.brandIds?.length ? params.brandIds : params.brandId ? [params.brandId] : [];
   if (brandIds.length) query.brandId = brandIds[0];
   if (params.status && params.status !== 'all') {
@@ -394,6 +398,21 @@ export function fetchSearch(params: GetProductsParams = {}): Promise<Paginated<P
     query: toPublicQuery(params),
     anonymous: true,
   }).then((row) => toPaginated(row, toPublicProduct));
+}
+
+/**
+ * GET /catalog/filters — the server-aggregated facet snapshot (audit F32).
+ *
+ * Category/brand narrowing mirrors the list filters exactly, so the counts the
+ * sidebar shows always describe the pool the grid would render. The storefront
+ * reads every badge from this one call instead of walking the whole catalog.
+ */
+export function fetchCatalogFacets(scope: CatalogFacetScope = {}): Promise<CatalogFacets> {
+  const query: Record<string, unknown> = {};
+  if (scope.categoryIds?.length) query.categoryIds = scope.categoryIds;
+  if (scope.brandIds?.length) query.brandId = scope.brandIds;
+
+  return request<CatalogFacets>('/catalog/filters', { query, anonymous: true });
 }
 
 /**

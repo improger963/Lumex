@@ -15,10 +15,11 @@ import type {
   ProductPayload,
 } from '../../services/types';
 
-export function useAdminProducts(params: GetProductsParams = {}) {
+export function useAdminProducts(params: GetProductsParams = {}, enabled = true) {
   return useQuery({
     queryKey: queryKeys.admin.productsList(params),
     queryFn: () => api.adminGetProducts(params),
+    enabled,
     staleTime: 15_000,
     placeholderData: keepPreviousData,
   });

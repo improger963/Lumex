@@ -6,6 +6,7 @@ import { ArrowLeft, Plus } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { DataTable } from '../../components/admin/DataTable';
 import { ErrorState } from '../../components/common/ErrorState';
+import { Pagination } from '../../components/common/Pagination';
 import { SelectionIndicator } from '../../components/common/MotionPrimitives';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -29,8 +30,16 @@ export function CustomersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const groupFilter = (searchParams.get('group') as CustomerGroup | null) ?? undefined;
   const [q, setQ] = useState('');
+  // Audit F32: the directory endpoint paginates server-side, so the console
+  // keeps the page in the URL instead of loading every contact at once.
+  const page = Math.max(1, Number(searchParams.get('page') ?? 1) || 1);
 
-  const query = useAdminCustomers({ q: q.trim() || undefined, group: groupFilter });
+  const query = useAdminCustomers({
+    q: q.trim() || undefined,
+    group: groupFilter,
+    page,
+    pageSize: 25,
+  });
 
   const columns = useMemo<ColumnDef<CustomerListItem>[]>(() => [
     {
@@ -83,14 +92,18 @@ export function CustomersPage() {
         </Button>
         <Input
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            // A new search always starts from page one.
+            setSearchParams((prev) => { prev.delete('page'); return prev; }, { replace: true });
+          }}
           placeholder={t('crm.searchPlaceholder')}
           className="h-9 w-full max-w-xs"
         />
         <div className="ml-auto flex flex-wrap gap-1 rounded-control bg-surface-muted p-1">
           <button
             type="button"
-            onClick={() => setSearchParams((prev) => { prev.delete('group'); return prev; })}
+            onClick={() => setSearchParams((prev) => { prev.delete('group'); prev.delete('page'); return prev; })}
             className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] ${!groupFilter ? 'text-graphite-900' : 'text-ink-muted hover:text-ink'}`}
           >
             {!groupFilter && (
@@ -105,7 +118,7 @@ export function CustomersPage() {
             <button
               key={g}
               type="button"
-              onClick={() => setSearchParams((prev) => { prev.set('group', g); return prev; })}
+              onClick={() => setSearchParams((prev) => { prev.set('group', g); prev.delete('page'); return prev; })}
               className={`relative min-h-9 rounded-control px-3 py-1.5 text-small font-medium transition-colors duration-(--motion-button) active:scale-[0.98] ${groupFilter === g ? 'text-graphite-900' : 'text-ink-muted hover:text-ink'}`}
             >
               {groupFilter === g && (
@@ -129,10 +142,24 @@ export function CustomersPage() {
       </div>
 
       <DataTable
-        data={query.data ?? []}
+        data={query.data?.items ?? []}
         columns={columns}
         isLoading={query.isLoading}
         isFetching={query.isFetching}
+      />
+
+      <Pagination
+        page={query.data?.page ?? page}
+        totalPages={query.data?.totalPages ?? 1}
+        onPageChange={(next) => setSearchParams((prev) => {
+          if (next <= 1) {
+            prev.delete('page');
+          } else {
+            prev.set('page', String(next));
+          }
+          return prev;
+        }, { replace: true })}
+        scrollToTop
       />
 
       {/* A customer is a `users` row, so opening one is the users console's job (§6). */}

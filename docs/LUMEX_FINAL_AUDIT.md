@@ -351,6 +351,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Guests trigger failing privileged requests and retry noise; settings-dependent UX falls back or waits through loading. Shared cache projections can contaminate public/admin consumers in the same client session. An infinite loader is not proven by an error alone.
 - Concrete fix: Use the public settings method/projection for public consumers, separate public/admin keys and types, and explicitly handle settings failure without gating unrelated route content indefinitely.
 - Complexity: S–M; verify guest, customer and staff navigation plus failure states.
+- Remediation status (Remediation 03, 2026-12-20): RESOLVED in code (verified; no new change required). Public consumers read `api.getPublicSettings()` under the dedicated `storeSettings` key; admin reads use `adminGetSettings` under the capability-gated `adminStoreSettings` key, and `useStaffStoreSettings` selects the projection the session can actually read. Guests issue no privileged settings call and the two projections never share a cache key. REMAINING: U04/U07 staged screenshots confirming the settled guest navigation state.
 
 ### F32 — P2 — Large-page helper loads entire collections and misstates pagination
 - Module / status: Client/API performance; source-confirmed algorithmic behavior, not load-benchmarked.
@@ -359,6 +360,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Growing datasets amplify API traffic, client memory, rendering and throttling pressure. Collections beyond the hard stop can silently truncate while claiming the original total. The small local dataset cannot certify modest-VPS suitability.
 - Concrete fix: Preserve actual server pagination/filter/sort semantics, fetch bounded pages for visible UI, use search endpoints for selectors, and reserve explicit bounded exports for genuine full-data operations.
 - Complexity: L across consumers; test page two, cap boundaries, cancellation and large totals.
+- Remediation status (Remediation 03, 2026-12-20): RESOLVED in code. Server: `/catalog/filters` now returns real aggregates (category counts, in-stock count, per-option counts with per-option spec keys, price range, total) narrowed by the same category/brand pool the catalog query uses, and the admin product directory accepts an exact `ids[]` filter (max 200) — both covered by contract tests. Client: `requestAllPages` is restricted to genuine full-data admin operations and reports an honest capped envelope; CatalogBrowser and HomeBelowFold derive facets/counts from the aggregate endpoint instead of walking the 1,000-row product directory; order tab badges read the cached `/admin/orders/counters` aggregate (unfiltered) or one `pageSize: 1` probe per tab (filtered); order detail fetches only the products an order references via `ids[]`; coupon usage comes from the row itself; the CRM directory uses real server pagination with URL page state; the admin orders and products lists request single server pages. Remaining walks are bounded full-data pickers/exports only (promo-rule list, supplier/purchase consoles, audit pass-through, CSV export). REMAINING: U11 measured staging budgets against the intended workload; this dataset cannot certify them.
 
 ### F33 — P2 — Static/media nginx headers override inherited security headers
 - Module / status: Edge hardening; source-confirmed configuration behavior.
@@ -367,6 +369,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Direct static/upload responses can lack intended nosniff, framing, referrer, HSTS and CSP protection. Exploitable active-content upload was not established by this configuration defect alone.
 - Concrete fix: Reuse the intended header include in each location that defines headers, or use explicitly supported inheritance controls for the pinned nginx version; verify actual headers on HTML, API, assets, public media and errors.
 - Complexity: S–M.
+- Remediation status (Remediation 03, 2026-12-20): RESOLVED in code. The security-header set moved to `deploy/nginx/security-headers.conf`, included from the server block and re-included inside the `/storage/` and static-asset locations that declare their own `add_header Cache-Control`, so every response keeps HSTS, nosniff, framing, referrer, permissions-policy and CSP; the client image copies the include to `/etc/nginx/security-headers.conf`. REMAINING: U07 runtime header verification on HTML, API, assets, public media and error responses once the image can be built (Docker access was blocked at audit time).
 
 ### F34 — P3 — Development pages are included in the production route definition
 - Module / status: Cleanliness/production surface; source-confirmed.
@@ -375,6 +378,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Unnecessary development UI/legacy integration surface remains reachable. This alone is not a backend authorization bypass, credential leak or proof that fabricated business data is live.
 - Concrete fix: Exclude development routes/imports from production builds, retain test tooling only in a deliberate development entrypoint, and verify production route coverage.
 - Complexity: S.
+- Remediation status (Remediation 03, 2026-12-20): RESOLVED in code. The `dev/styleguide` and `dev/backend-sync` routes are wrapped in an `import.meta.env.DEV` spread, so production builds drop the routes and their lazy chunks; the stale mock/IndexedDB comment was removed. Verified on the production bundle: no Styleguide/BackendSync chunks and no dev-route strings in `dist`. REMAINING: none for this finding.
 
 ### F35 — P1 — Payment-to-receivable bookkeeping failures are silently dropped
 - Module / status: Finance integration/recovery; source-confirmed failure-handling gap.
@@ -471,6 +475,7 @@ This is a proposed follow-up plan, not remediation performed or authorized by th
 - Changes: Align API-base configuration, remove the MySQL option, fail required TLS/backup/readiness gates, correct media volume/path handling, use coherent artifact manifests and immutable releases, isolate durable Redis state, and make initialization single-owner.
 - Acceptance: Fresh isolated MySQL startup and upgrade compatibility; production bundle API calls succeed through HTTPS; DB/public/private media restore together into isolated volumes; restored prior image does not accidentally remigrate; dependency failures prevent a success declaration; queue/session state survives tested restart/backlog pressure.
 - Estimated complexity: L, including isolated recovery access and a full drill. Restore correctness precedes any historical data correction.
+- Remediation status (Remediation 03, 2026-12-20): F33 — this task's edge item — is fixed in code (shared security-header include re-applied in the static/media locations; see F33). F01–F06 remain open: they require isolated MySQL startup, API-base alignment, backup/restore volume alignment, coherent rollback and readiness gates, which are deployment-drill work.
 
 ### Task B — Close privacy boundaries and patch vulnerable dependencies
 - Priority: P1 launch gate. Findings F07–F10; investigate S02.
@@ -500,6 +505,7 @@ This is a proposed follow-up plan, not remediation performed or authorized by th
 - Acceptance: Settled desktop/mobile Armenian and Russian storefront screenshots; every route categorized as passed/blocked/not applicable; authenticated forms exercised only in staging; failed settings/network requests produce usable bounded error/fallback states; no repeated privileged guest calls; measured production API/query/asset budgets and modest-VPS memory/CPU/queue latency meet explicit targets.
 - Integration fidelity: Run ordinary suites plus isolated MySQL/Redis/Reverb/HTTPS tests, a full commerce lifecycle, dependency re-audit and a restore drill. Record p95/request/query counts and remaining exceptions; do not count Vite resources as production API calls.
 - Estimated complexity: L across UI/API consumers and acceptance. Performance targets must come from the intended VPS and workload, not this six-product dataset.
+- Remediation status (Remediation 03, 2026-12-20): Code-side scope remediated. F31 verified fixed; F32 replaced collection-wide page emulation with real server pagination/aggregates across storefront facets, home counts, order badges, order detail, coupon usage, the CRM directory and the admin orders/products lists; F34 removed dev routes from the production bundle. Performance sweep: Reverb subscription sync now keys on the monotonic session revision instead of the permissions-array identity; images already lazy-load with srcset and an LCP priority path; production build verified with dev chunks absent. Cleanliness: the coupon-usage chain, the dead `optionCounts()` helper and stale mock/IndexedDB comments were removed; no runtime mock transport, demo fallback or IndexedDB business authority remains. Verification: server suite 273 tests / 2314 assertions green, pint clean, client tsc/guards/vitest (376 tests) green. REMAINING: U01–U13 staged acceptance — settled hy/ru screenshots, route/role matrix, staging commerce lifecycle, measured VPS budgets, restore drill — plus the Task A deployment gates (F01–F06).
 
 ### Release decision after remediation
 

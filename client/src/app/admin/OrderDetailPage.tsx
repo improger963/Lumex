@@ -73,7 +73,21 @@ export function OrderDetailPage() {
   // to int and the RMA payload is keyed on `order_items.id`, neither of which
   // survives normalizeOrder().
   const backendOrder = useBackendOrder(id);
-  const productsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
+  // Products the order actually references (audit F32): fetch them by exact id
+  // instead of walking the whole admin directory. The map only feeds the legacy
+  // profit fallback and internal-code display — orders with a frozen finance
+  // snapshot never consult it.
+  const orderProductIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const item of backendOrder.data?.items ?? []) {
+      if (item.productId) ids.add(item.productId);
+    }
+    return Array.from(ids).sort();
+  }, [backendOrder.data]);
+  const productsQuery = useAdminProducts(
+    { ids: orderProductIds, page: 1, pageSize: Math.max(orderProductIds.length, 1) },
+    orderProductIds.length > 0,
+  );
   const settingsQuery = useStoreSettings();
   const updateStatusMutation = useAdminUpdateOrderStatus();
   const updateNoteMutation = useAdminUpdateOrderNote();

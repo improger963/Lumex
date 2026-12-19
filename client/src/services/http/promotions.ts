@@ -240,19 +240,6 @@ export function deleteCouponLegacy(id: string): Promise<void> {
   return deleteCoupon(id).then(() => undefined);
 }
 
-/**
- * `{ [code]: redeemedCount }` straight from the coupon rows the console lists.
- * `requestAllPages` walks the server's 100-row cap instead of silently truncating.
- */
-export async function fetchCouponUsage(): Promise<Record<string, number>> {
-  const page = await requestAllPages<BackendCoupon>('/admin/pricing/coupons', { pageSize: 1000 });
-  const map: Record<string, number> = {};
-  for (const coupon of page.items) {
-    map[coupon.code] = (map[coupon.code] ?? 0) + Number(coupon.usedCount ?? 0);
-  }
-  return map;
-}
-
 /* ------------------------- product discount worklist ------------------------ */
 
 /**

@@ -51,7 +51,7 @@ import {
   useAdminUpdateOrderStatus,
   useStoreSettings,
 } from '../../features/admin';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useVirtualKeyboardOpen } from '../../hooks/useVirtualKeyboardOpen';
 import { ORDER_STATUSES, ORDER_TRANSITIONS, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../lib/constants';
 import { formatDeliveryDate, isPromiseAtRisk, isPromiseOverdue } from '../../lib/delivery';
@@ -243,38 +243,62 @@ export function OrdersListPage() {
     pageSize,
   });
 
-  // Tab-badge counts: a bulk snapshot of everything matching the non-status
-  // filters. Order mutations invalidate the admin order keys, so a longer
-  // staleTime only saves repeated page-walks when navigating back and forth.
-  const allOrdersForCountsQuery = useAdminOrders(
-    {
+  // Tab-badge counts (audit F32): the unfiltered directory reads the cached
+  // `/admin/orders/counters` aggregate (one request); a filtered console keeps
+  // one `pageSize: 1` probe per tab, since the server's `total` is the badge and
+  // no matching order has to be fetched just to be counted. Order/return
+  // mutations invalidate these keys with the rest of the order family.
+  const countFilters = useMemo(
+    () => ({
       q: qParam || undefined,
       payment: paymentParam || undefined,
       paymentStatus: paymentStatusParam || undefined,
       from: fromParam || undefined,
       to: toParam || undefined,
-      page: 1,
-      pageSize: 1000,
-    },
-    60_000,
+    }),
+    [qParam, paymentParam, paymentStatusParam, fromParam, toParam],
   );
 
+  const unfilteredDirectory = useMemo(
+    () =>
+      !qParam && !paymentParam && !paymentStatusParam && !fromParam && !toParam,
+    [qParam, paymentParam, paymentStatusParam, fromParam, toParam],
+  );
+
+  const statusCountsQuery = useQuery({
+    queryKey: queryKeys.admin.orderStatusCountsList(countFilters),
+    queryFn: async () => {
+      if (unfilteredDirectory) {
+        const counters = await api.adminGetOrderCounters();
+        return {
+          all: counters.total,
+          ...Object.fromEntries(
+            ALL_STATUSES.map((status) => [status, counters.status[status] ?? 0]),
+          ),
+        } as Record<string, number>;
+      }
+      const tabs = ['all', ...ALL_STATUSES] as const;
+      const entries = await Promise.all(
+        tabs.map(async (tab) => {
+          const res = await api.adminGetOrders({
+            ...countFilters,
+            status: tab === 'all' ? undefined : tab,
+            page: 1,
+            pageSize: 1,
+          });
+          return [tab, res.total ?? 0] as const;
+        }),
+      );
+      return Object.fromEntries(entries) as Record<string, number>;
+    },
+    staleTime: 60_000,
+  });
+
   const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      all: allOrdersForCountsQuery.data?.total ?? 0,
-      new: 0,
-      confirmed: 0,
-      packed: 0,
-      shipped: 0,
-      delivered: 0,
-      cancelled: 0,
-      returned: 0,
-    };
-    for (const o of allOrdersForCountsQuery.data?.items ?? []) {
-      counts[o.status] = (counts[o.status] ?? 0) + 1;
-    }
-    return counts;
-  }, [allOrdersForCountsQuery.data]);
+    const counts: Record<string, number> = { all: 0 };
+    for (const status of ALL_STATUSES) counts[status] = 0;
+    return { ...counts, ...(statusCountsQuery.data ?? {}) };
+  }, [statusCountsQuery.data]);
 
   const updateStatusMutation = useAdminUpdateOrderStatus();
   const bulkUpdateMutation = useAdminBulkUpdateOrderStatus();

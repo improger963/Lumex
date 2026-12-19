@@ -103,6 +103,42 @@ export function useRequestPasswordReset() {
   });
 }
 
+/** Consumes a reset token; the server revokes all sessions, so clear locally too. */
+export function useResetPassword() {
+  const queryClient = useQueryClient();
+  const clearAuth = useAuthStore((s) => s.logout);
+  return useMutation({
+    mutationFn: ({ token, password }: { token: string; password: string }) =>
+      api.resetPassword(token, password),
+    onSuccess: () => {
+      clearAuth();
+      queryClient.clear();
+    },
+  });
+}
+
+export function useVerifyEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) => api.verifyEmail(token),
+    onSuccess: () => {
+      // When the visitor is signed in, the badge must follow immediately.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me() });
+      invalidateDomain(queryClient, 'userChanged');
+    },
+  });
+}
+
+export function useResendVerification() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (email: string) => api.resendVerification(email),
+    onSuccess: () => {
+      invalidateDomain(queryClient, 'outboxChanged');
+    },
+  });
+}
+
 const SESSIONS_KEY = ['account', 'sessions'] as const;
 
 /** Active sessions of the caller. Backend-only; the demo store has no equivalent. */

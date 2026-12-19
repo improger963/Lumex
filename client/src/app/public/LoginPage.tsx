@@ -122,6 +122,13 @@ export function LoginPage() {
           </CardHeader>
           <CardContent className="p-5 pt-4 sm:p-8 sm:pt-4">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+              {searchParams.get('reset') === '1' ? (
+                <Alert className="border-lime-200 bg-lime-50">
+                  <AlertDescription className="text-small text-lime-800">
+                    {t('auth.resetBanner')}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
               <PresenceFade show={lockSeconds > 0 || Boolean(errors.root?.message)} itemKey="login-root-error">
                 <Alert
                   variant="destructive"

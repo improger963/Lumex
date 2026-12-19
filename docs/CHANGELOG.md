@@ -1421,3 +1421,53 @@ functionality, no actual deployment performed.
 - No external provider accounts (payments/SMS/email) — intentionally disabled until supplied.
 - Off-site backup destination, error tracker/APM and centralised log aggregation are not
   provisioned (local structured logs + rotation only).
+
+## 2026-12-19 — Auth flow fix: reset & verification email links
+
+### The mismatch
+
+- `ResetPasswordNotification` / `VerifyEmailNotification` linked to
+  `/account/reset-password` and `/account/verify-email`. Neither route exists in
+  `client/src/router.tsx`, and `/account` is wrapped in `RequireAuth`, so an
+  opened email link fell through to the catch-all `*` route and rendered the 404
+  page — a signed-out customer could never finish a password reset.
+
+### Fix
+
+- Notifications now link to the public routes `/reset-password` and
+  `/verify-email`, declared next to `forgot-password` (outside the guarded
+  `/account` tree) and rendered by two new lazy pages
+  `client/src/app/public/ResetPasswordPage.tsx` / `VerifyEmailPage.tsx`.
+- The one-time token travels in the URL **fragment** (`#token=…`) — browsers
+  never send a fragment to the server, so it cannot land in nginx/Laravel
+  access logs, and it survives a browser refresh instead of being stripped.
+  `lib/authEmailToken.ts` reads the fragment and keeps `?token=` as a fallback
+  for links already sitting in inboxes. `robots.txt` disallows both routes and
+  both pages render with `noindex,nofollow`.
+- Wiring reuses the existing layers (no new auth system): `http/auth.ts` →
+  `authApi.ts` → `apiClient.ts` → `useResetPassword` / `useVerifyEmail` /
+  `useResendVerification`. `resetPasswordSchema` mirrors the server contract
+  (48-char token, min 10 + mixed case + digit).
+- Token states: expired / malformed / already-used all arrive as
+  `TOKEN_INVALID` → invalid-link state with a "request a new link" CTA; policy
+  `422` and throttle `429` surface the server's localized message. Successful
+  reset clears the local identity (the server revokes every Sanctum session) and
+  hands off to `/login?reset=1`, which shows a localized success banner.
+- The verification page consumes the token once per distinct token and offers
+  `POST /auth/email/resend` (enumeration-safe) when the link is missing or dead.
+- hy/ru copy added for both flows (`auth.reset.*`, `auth.verify.*`,
+  `auth.resetBanner`) — the i18n parity gate passes.
+
+### Verification
+
+- New `server/tests/Feature/AuthEmailLinkContractTest.php` asserts both link
+  paths + fragment form and that the React router declares those routes;
+  `client/src/lib/__tests__/authEmailToken.test.ts` covers token parsing.
+- Server: 199 tests / 1624 assertions. Client: 49 files / 422 tests,
+  `tsc --noEmit` and `check-guards` clean.
+- Live dev stack (Mailpit + queue worker): register → forgot → emailed
+  `/reset-password#token=…` → refresh keeps the form → weak password blocked
+  client-side → reset 200 (hy copy) → replay/garbage 400 `TOKEN_INVALID` →
+  short token 429 via `throttle:password` → old password 401, new password 200 →
+  resend 202 → `/verify-email#token=…` consumed → replay refused. No token value
+  appears in any `server/storage/logs` or `.run/logs` file.

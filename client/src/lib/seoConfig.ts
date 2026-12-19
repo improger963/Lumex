@@ -297,6 +297,8 @@ export function classifyRoute(pathname: string): RouteFamily {
     path === '/login' ||
     path === '/register' ||
     path === '/forgot-password' ||
+    path === '/reset-password' ||
+    path === '/verify-email' ||
     path === '/403'
   ) {
     return 'auth';

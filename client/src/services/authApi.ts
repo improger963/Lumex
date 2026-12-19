@@ -124,6 +124,39 @@ export async function requestPasswordReset(email: string): Promise<{ ok: true }>
   return { ok: true };
 }
 
+export async function resetPassword(
+  token: string,
+  password: string,
+): Promise<{ ok: true }> {
+  if (!isBackendAuthMode()) {
+    return mock.resetPassword(token, password);
+  }
+  await httpAuth.resetPassword(token, password);
+  // Reset revokes every server session (identity §05); any local identity this
+  // browser still holds is stale the moment the call succeeds.
+  useAuthStore.getState().logout();
+  return { ok: true };
+}
+
+export async function verifyEmail(token: string): Promise<{ ok: true }> {
+  if (!isBackendAuthMode()) {
+    await mock.verifyEmail(token);
+    return { ok: true };
+  }
+  // A successful POST /auth/email/verify is not a session operation — the
+  // hooks invalidate `me` afterwards so the badge flips only when logged in.
+  await httpAuth.verifyEmail(token);
+  return { ok: true };
+}
+
+export async function resendVerification(email: string): Promise<{ ok: true }> {
+  if (!isBackendAuthMode()) {
+    return mock.resendVerification(email);
+  }
+  await httpAuth.resendVerification(email);
+  return { ok: true };
+}
+
 export async function updateProfile(payload: UpdateProfilePayload): Promise<User> {
   if (!isBackendAuthMode()) {
     return mock.updateProfile(payload);
@@ -177,6 +210,9 @@ export const authApi = {
   logoutAll,
   changePassword,
   requestPasswordReset,
+  resetPassword,
+  verifyEmail,
+  resendVerification,
   updateProfile,
   deleteMyAccount,
   listSessions,

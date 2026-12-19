@@ -152,16 +152,26 @@ export function forgotPassword(email: string): Promise<BackendResetOutcome> {
   });
 }
 
-export function resetPassword(token: string, password: string): Promise<{ ok: true }> {
-  return request<{ ok: true }>('/auth/password/reset', {
+/**
+ * Consume a reset token. The server answers 400 TOKEN_INVALID for expired,
+ * malformed or already-used tokens and 422 when the password fails the policy;
+ * both surface as ApiError with the localized server message.
+ */
+export function resetPassword(
+  token: string,
+  password: string,
+): Promise<{ user: BackendAuthUser; message: string }> {
+  return request<{ user: BackendAuthUser; message: string }>('/auth/password/reset', {
     method: 'POST',
     body: { token, password },
     anonymous: true,
   });
 }
 
-export function verifyEmail(token: string): Promise<{ verified: boolean; email?: string }> {
-  return request<{ verified: boolean; email?: string }>('/auth/email/verify', {
+export function verifyEmail(
+  token: string,
+): Promise<{ user: BackendAuthUser; message: string }> {
+  return request<{ user: BackendAuthUser; message: string }>('/auth/email/verify', {
     method: 'POST',
     body: { token },
     anonymous: true,

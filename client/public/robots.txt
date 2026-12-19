@@ -13,6 +13,8 @@ Disallow: /track-order
 Disallow: /login
 Disallow: /register
 Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
 Disallow: /dev/
 
 # /search is intentionally crawlable so its noindex meta is discoverable;

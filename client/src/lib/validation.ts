@@ -567,6 +567,28 @@ export const forgotPasswordSchema = z.object({
   email: emailSchema,
 });
 
+// Mirrors the server contract (ResetPasswordRequest): the token is a 48-char
+// hex string, and the password policy is config('lumex.auth.password') —
+// min 10, mixed case, at least one digit by default.
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().length(48, { message: 'auth.reset.errors.tokenInvalid' }),
+    password: z
+      .string()
+      .min(10, { message: 'auth.reset.errors.passwordPolicy' })
+      .refine((val) => /\p{Ll}/u.test(val) && /\p{Lu}/u.test(val), {
+        message: 'auth.reset.errors.passwordPolicy',
+      })
+      .refine((val) => /\d/.test(val), {
+        message: 'auth.reset.errors.passwordPolicy',
+      }),
+    confirmPassword: z.string().min(1, { message: 'validation.required' }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'auth.register.errors.passwordMismatch',
+  });
+
 export const profileSchema = z.object({
   name: z.string().trim().min(2, { message: 'validation.required' }),
   phone: phoneSchema,
@@ -665,6 +687,7 @@ export type OrderFormValues = z.infer<typeof orderFormSchema>;
 export type LoginFormValues = z.infer<typeof loginFormSchema>;
 export type RegisterFormValues = z.infer<typeof registerFormSchema>;
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 export type ProfileFormValues = z.infer<typeof profileSchema>;
 export type AddressFormValues = z.infer<typeof addressSchema>;
 export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;

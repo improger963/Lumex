@@ -1485,6 +1485,10 @@ export async function requestPasswordReset(
   const db = await getDb();
   const existingUser = await db.getFromIndex('users', 'by-email', cleanEmail);
   if (existingUser) {
+    demoResetTokens.set(generateToken(), {
+      userId: existingUser.id,
+      expiresAt: Date.now() + 60 * 60 * 1000,
+    });
     await enqueueOutboxNotifications(db, {
       templateKey: 'password_reset',
       userId: existingUser.id,
@@ -1498,6 +1502,111 @@ export async function requestPasswordReset(
   if (import.meta.env.DEV) {
     console.info('[mock] password reset requested for', cleanEmail);
   }
+  return { ok: true };
+}
+
+/**
+ * Demo-mode token store for the reset/verify flows. Lives in memory only —
+ * never persisted, and the raw token is never logged. It exists so the same
+ * pages work under VITE_AUTH_MODE=demo; backend mode talks to Laravel and
+ * never touches this map.
+ */
+const demoResetTokens = new Map<string, { userId: string; expiresAt: number }>();
+const demoVerifyTokens = new Map<string, { userId: string; expiresAt: number }>();
+
+function generateToken(): string {
+  return (
+    crypto.randomUUID().replaceAll('-', '') +
+    crypto.randomUUID().replaceAll('-', '').slice(0, 16)
+  );
+}
+
+function consumeDemoToken(
+  store: Map<string, { userId: string; expiresAt: number }>,
+  token: string,
+): string {
+  const entry = store.get(token);
+  if (!entry) {
+    throw new ApiError(400, 'TOKEN_INVALID', 'This link is invalid or has already been used');
+  }
+  store.delete(token);
+  if (entry.expiresAt < Date.now()) {
+    throw new ApiError(400, 'TOKEN_INVALID', 'This link has expired');
+  }
+  return entry.userId;
+}
+
+export async function resetPassword(
+  token: string,
+  password: string,
+): Promise<{ ok: true }> {
+  await simulateNetwork(false);
+  const userId = consumeDemoToken(demoResetTokens, token);
+  const db = await getDb();
+  const user = await db.get('users', userId);
+  if (!user) {
+    throw new ApiError(400, 'TOKEN_INVALID', 'This link is invalid or has already been used');
+  }
+
+  const parsed = passwordSchema.safeParse(password);
+  if (!parsed.success) {
+    throw new ApiError(
+      422,
+      'VALIDATION_ERROR',
+      'New password does not meet requirements',
+    );
+  }
+
+  const newSalt = generateSalt();
+  await db.put('users', {
+    ...user,
+    passwordSalt: newSalt,
+    passwordHash: await hashPassword(parsed.data, newSalt),
+  });
+  return { ok: true };
+}
+
+export async function verifyEmail(
+  token: string,
+): Promise<{ ok: true; email?: string }> {
+  await simulateNetwork(false);
+  const userId = consumeDemoToken(demoVerifyTokens, token);
+  const db = await getDb();
+  const user = await db.get('users', userId);
+  if (!user) {
+    throw new ApiError(400, 'TOKEN_INVALID', 'This link is invalid or has already been used');
+  }
+  const updated: StoredUser = {
+    ...user,
+    emailVerified: true,
+  };
+  await db.put('users', updated);
+  return { ok: true, email: updated.email };
+}
+
+export async function resendVerification(
+  email: string,
+): Promise<{ ok: true }> {
+  await simulateNetwork(false);
+  const cleanEmail = email.trim().toLowerCase();
+  const db = await getDb();
+  const existingUser = await db.getFromIndex('users', 'by-email', cleanEmail);
+  if (existingUser) {
+    demoVerifyTokens.set(generateToken(), {
+      userId: existingUser.id,
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+    });
+    await enqueueOutboxNotifications(db, {
+      templateKey: 'password_reset',
+      userId: existingUser.id,
+      email: existingUser.email,
+      phone: existingUser.phone,
+      relatedEntityType: 'user',
+      relatedEntityId: existingUser.id,
+      vars: { customerName: existingUser.name },
+    });
+  }
+  // Enumeration-safe: same answer whether or not the account exists.
   return { ok: true };
 }
 

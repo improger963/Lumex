@@ -10,7 +10,7 @@ use Illuminate\Notifications\Notification;
 /**
  * Password reset email (identity §13).
  *
- * The raw token is embedded only in the URL fragment the SPA reads; it never
+ * The raw token is embedded only in the reset URL the SPA reads; it never
  * appears in the plaintext body. The link points at the frontend reset route
  * so we do not depend on server-side rendering. Queued by default; the
  * mailer transports it via Mailpit in dev, SES/Postmark in production.
@@ -47,6 +47,12 @@ final class ResetPasswordNotification extends Notification implements ShouldQueu
     {
         $frontend = rtrim((string) config('lumex.frontend_url'), '/');
 
-        return $frontend.'/account/reset-password?token='.$this->token;
+        // Must match the public React Router route in `client/src/router.tsx`
+        // (/reset-password). Two deliberate choices:
+        //   - outside /account, which is auth-guarded and would bounce a
+        //     signed-out visitor to /login before the token is consumed;
+        //   - the token travels in the URL FRAGMENT, which browsers never send
+        //     to the server, so it cannot land in nginx/Laravel request logs.
+        return $frontend.'/reset-password#token='.rawurlencode($this->token);
     }
 }

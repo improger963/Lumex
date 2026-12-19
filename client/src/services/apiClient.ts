@@ -232,6 +232,9 @@ export const api = {
   me: authApi.me,
   restoreSession: authApi.restoreSession,
   changePassword: authApi.changePassword,
+  resetPassword: authApi.resetPassword,
+  verifyEmail: authApi.verifyEmail,
+  resendVerification: authApi.resendVerification,
   listSessions: authApi.listSessions,
   revokeSession: authApi.revokeSession,
 

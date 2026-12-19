@@ -206,6 +206,12 @@ the UI) so the API contract enforces it.
 - `ResetPassword` consumes the token atomically (single UPDATE with WHERE on
   `consumed_at IS NULL AND expires_at > now`), resets password, revokes all
   sessions.
+- `ResetPasswordNotification` links to the public SPA route
+  `<frontend>/reset-password#token=…` (declared in `client/src/router.tsx`,
+  outside the auth-guarded `/account` tree). The token rides in the URL
+  **fragment**, which browsers never send to the server, so it cannot appear in
+  nginx/Laravel access logs; `App\Support\LogRedactor` additionally masks any
+  `token` key in log context.
 - `IdentityToken` never stores raw values; SHA-256 hashed at issue and
   compared with `hash_equals` at consumption.
 - Sensitive endpoints (`/auth/password/change`, admin role mutations) run
@@ -218,8 +224,10 @@ the UI) so the API contract enforces it.
 - Registration sets `email_verified_at = null` for real customers; the admin
   CLI command pre-sets it (§19 below) so bootstrapping never needs to wait
   for a mail round trip.
-- `VerifyEmailNotification` builds a link to `<frontend>/account/verify-email?token=…`
-  where the SPA forwards the token to `POST /auth/email/verify`.
+- `VerifyEmailNotification` builds a link to `<frontend>/verify-email#token=…`
+  (public SPA route, same fragment rule as the reset link) where the SPA
+  forwards the token to `POST /auth/email/verify`; the page also offers
+  `POST /auth/email/resend` when the link is missing, expired or already used.
 - `VerifyEmailAction::consume` (token in body) and `consumeByUserId`
   (Laravel signed URL fallback) both stamp the same audit event.
 - `POST /auth/email/resend` is enumeration-safe: unknown emails still return
@@ -410,6 +418,10 @@ grant provides defence in depth against direct SQL.
 - Password change rehashes and keeps the current session alive.
 - Audit rows cannot be updated or deleted.
 - Forgot-password is enumeration-safe for both existing and unknown emails.
+
+`tests/Feature/AuthEmailLinkContractTest.php` pins the auth-email link contract:
+both notifications must point at a path the React router actually declares, and
+the token must sit in the URL fragment (never in the query string).
 
 Combined with the V1 error contract / health / request-context suites the
 server now runs 27 tests / 83 assertions in ~2 s.

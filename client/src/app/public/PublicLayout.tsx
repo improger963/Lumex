@@ -55,7 +55,9 @@ export function PublicLayout() {
   const isAuthPage =
     location.pathname === '/login' ||
     location.pathname === '/register' ||
-    location.pathname === '/forgot-password';
+    location.pathname === '/forgot-password' ||
+    location.pathname === '/reset-password' ||
+    location.pathname === '/verify-email';
 
   const hasSupportDock =
     !location.pathname.startsWith('/invoice') &&

@@ -9,11 +9,18 @@
 | (HttpOnly session cookie) are supported, so wildcard origins are never
 | used. X-Request-Id is exposed because the frontend transport logs it.
 |
+| `broadcasting/*` covers `POST /broadcasting/auth` — the Reverb private-channel
+| authorization round-trip. The SPA (localhost:3000) calls it credentialed
+| (session cookie + `X-CSRF-TOKEN`) from a different origin than the API
+| (localhost:8000), so its OPTIONS preflight must be answered with the same
+| allowlist; without this path the preflight carries no
+| Access-Control-Allow-Origin and the browser blocks the subscribe.
+|
 */
 
 return [
 
-    'paths' => ['api/*', 'sanctum/csrf-cookie'],
+    'paths' => ['api/*', 'sanctum/csrf-cookie', 'broadcasting/*'],
 
     'allowed_methods' => ['*'],
 

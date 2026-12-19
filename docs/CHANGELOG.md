@@ -1504,3 +1504,31 @@ realtime transport; `BroadcastChannel` remains only as a same-browser fallback.
   937 files, phpunit 246 tests / 2078 assertions; live smoke 200/401 as
   expected on health, catalog, categories, brands, site content, settings,
   auth.
+
+## 2026-12-19 — Reverb CORS fix: private-channel authorization
+
+The browser blocked every Reverb private-channel subscribe because the
+`OPTIONS /broadcasting/auth` preflight (localhost:3000 → localhost:8000)
+answered without `Access-Control-Allow-Origin`.
+
+- **Root cause**: `config/cors.php` `paths` covered `api/*` and
+  `sanctum/csrf-cookie` only, so `HandleCors` skipped the broadcasting
+  route. `broadcasting/*` is now in the allowlist; origins stay the
+  explicit `CORS_ALLOWED_ORIGINS` list (no wildcards) with
+  `supports_credentials: true`, preserving the Sanctum session-cookie +
+  `X-CSRF-TOKEN` round-trip.
+- **Production**: `deploy/nginx/lumex.conf` gained a `location ^~
+  /broadcasting/` FastCGI block — without it the request fell through to
+  the SPA fallback and answered `index.html`.
+- **Obsolete config removed**: the dead `VITE_REALTIME_URL` fallback is
+  gone from `RealtimeClient.ts`, `client/.env` and `.env.example`; Reverb
+  is the only realtime transport.
+- **Regression coverage**: `BroadcastingAuthContractTest` (4 tests) pins
+  the contract — staff/admin channel authorize, customer topic authorizes
+  own-but-not-other, guests are denied (403), and the credentialed
+  preflight carries the SPA origin. The suite switches the test app to the
+  real `reverb` connection (local HMAC signing, no socket) because the
+  null/log broadcasters have an empty `auth()`.
+- **Gates**: server phpunit 250 tests / 2089 assertions, pint clean;
+  client tsc clean, vitest green, guards 28 rules; live preflight verified
+  204 with credentialed CORS headers, guest POST denied 403.

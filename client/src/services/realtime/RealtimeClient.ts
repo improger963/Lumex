@@ -752,16 +752,16 @@ function buildReverbTransport(): RealtimeTransport | null {
   const appKey = envString('VITE_REVERB_APP_KEY');
   if (!appKey) return null;
 
-  // Reverb-specific values first; `VITE_REALTIME_URL` is only a fallback here.
+  // Reverb-specific values only; without host + port there is nothing to
+  // connect to and the caller falls back to BroadcastChannel.
   const reverbHost = [envString('VITE_REVERB_HOST'), envString('VITE_REVERB_PORT')]
     .filter(Boolean)
     .join(':');
-  const host = reverbHost || envString('VITE_REALTIME_URL');
-  if (!host) return null;
+  if (!reverbHost) return null;
 
   return new ReverbTransport({
     appKey,
-    host,
+    host: reverbHost,
     scheme: envString('VITE_REVERB_SCHEME').toLowerCase() === 'https' ? 'https' : 'http',
     // Channel authorization is answered by the Laravel app, which lives on a
     // different origin from Reverb itself.

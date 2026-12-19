@@ -145,7 +145,9 @@ export function CatalogBrowser({
   // One "everything the sidebar counts" snapshot feeds every facet badge. It is a
   // single literal so the params hash to one TanStack key and a page change never
   // re-scans the catalog. Only a locked category/brand narrows the pool, which is
-  // what keeps its counts global on a normal catalog page.
+  // what keeps its counts global on a normal catalog page. Facet counts are a
+  // slow-moving snapshot, so the walk keeps a longer staleTime — server events
+  // still invalidate it the moment a product changes.
   const poolBaseParams = useMemo(
     () => ({ page: 1, pageSize: 1000, sort: 'new' as const, activeOnly: true }),
     [],
@@ -159,6 +161,8 @@ export function CatalogBrowser({
           brandIds: lockedBrandSlug ? resolvedBrandIds : undefined,
         }
       : poolBaseParams,
+    true,
+    5 * 60_000,
   );
 
   const { categoryCounts, brandCounts, inStockCount, specGroups, specLabelsByKey } = useMemo(() => {

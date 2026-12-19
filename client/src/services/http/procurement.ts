@@ -1,6 +1,6 @@
 import type { LocalizedString } from '../types';
 import type { Paginated, Query } from './inventory';
-import { request } from './client';
+import { request, requestAllPages } from './client';
 
 /**
  * Procurement transport over `/api/v1` (Backend V4 §28).
@@ -86,7 +86,7 @@ export interface SupplierUpsertPayload {
 }
 
 export function listSuppliers(query: Query = {}): Promise<Paginated<BackendSupplier>> {
-  return request<Paginated<BackendSupplier>>('/admin/suppliers', { query });
+  return requestAllPages<BackendSupplier>('/admin/suppliers', query);
 }
 
 export function getSupplier(id: string): Promise<BackendSupplier> {
@@ -255,7 +255,7 @@ export interface CreatePurchaseOrderPayload {
 export type UpdatePurchaseOrderPayload = Partial<Omit<CreatePurchaseOrderPayload, 'supplierId' | 'warehouseId'>>;
 
 export function listPurchaseOrders(query: Query = {}): Promise<Paginated<BackendPurchaseOrder>> {
-  return request<Paginated<BackendPurchaseOrder>>('/admin/purchase-orders', { query });
+  return requestAllPages<BackendPurchaseOrder>('/admin/purchase-orders', query);
 }
 
 export function getPurchaseOrder(id: string): Promise<BackendPurchaseOrder> {

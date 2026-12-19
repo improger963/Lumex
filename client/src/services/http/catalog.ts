@@ -20,7 +20,7 @@ import type {
   PublicProduct,
   SearchSuggestions,
 } from '../types';
-import { buildApiUrl, request } from './client';
+import { buildApiUrl, request, requestAllPages } from './client';
 
 /**
  * Product catalog transport (V10 §1) — the read/write path between the existing
@@ -379,10 +379,11 @@ function toAdminQuery(params: GetProductsParams = {}): Record<string, unknown> {
 
 /** GET /catalog/products — the storefront catalog list. */
 export function fetchProducts(params: GetProductsParams = {}): Promise<Paginated<PublicProduct>> {
-  return request<BackendPaginated<BackendProduct>>('/catalog/products', {
-    query: toPublicQuery(params),
-    anonymous: true,
-  }).then((row) => toPaginated(row, toPublicProduct));
+  return requestAllPages<BackendProduct>(
+    '/catalog/products',
+    toPublicQuery(params),
+    { anonymous: true },
+  ).then((row) => toPaginated(row, toPublicProduct));
 }
 
 /** GET /catalog/search — the same engine, ranked by relevance (§16). */
@@ -530,9 +531,9 @@ export function fetchBestSellers(limit = 8): Promise<BestSellerResult> {
 
 /** GET /admin/catalog/products — the directory, drafts included. */
 export function adminFetchProducts(params: GetProductsParams = {}): Promise<Paginated<AdminProduct>> {
-  return request<BackendPaginated<BackendProduct>>('/admin/catalog/products', {
-    query: toAdminQuery(params),
-  }).then((row) => toPaginated(row, toAdminProduct));
+  return requestAllPages<BackendProduct>('/admin/catalog/products', toAdminQuery(params)).then(
+    (row) => toPaginated(row, toAdminProduct),
+  );
 }
 
 /** GET /admin/catalog/products/{id} */

@@ -320,11 +320,13 @@ export function HomeBelowFold() {
 
   const renderUnits = useMemo(() => groupHomeSections(sections), [sections]);
   const categoriesQuery = useCategories();
-  const allProductsCountQuery = useProducts({
-    page: 1,
-    pageSize: 500,
-    activeOnly: true,
-  });
+  // Category badges are a slow-moving snapshot; keep the bulk count walk cached
+  // longer so navigating the storefront does not re-scan the catalog each time.
+  const allProductsCountQuery = useProducts(
+    { page: 1, pageSize: 500, activeOnly: true },
+    true,
+    5 * 60_000,
+  );
 
   const brandsQuery = useBrands();
 

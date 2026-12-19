@@ -5,6 +5,7 @@ import type { Address, AddressPayload, AdminOrdersParams, Order, OrderStatus, Pa
 /** The catalogue facts a cart line needs to be addressed server-side (public-safe). */
 type SkuSource = Pick<Product, 'sku' | 'variants'>;
 import * as http from './orders';
+import * as commerce from './commerce';
 import { getApiTransport } from './client';
 
 /**
@@ -205,6 +206,12 @@ export const ordersTransport = {
 
   // ---- Admin order console (§35) — backend projection, no demo blending --
   async adminGetOrders(params: AdminOrdersParams = {}): Promise<Paginated<Order>> {
+    // `returned` is not an order status on the server — returns live in the RMA
+    // domain and `/admin/orders` rejects the filter with a 422. Project the
+    // orders that actually carry return requests instead of sending it.
+    if (params.status === 'returned') {
+      return adminGetReturnedOrders(params);
+    }
     const page = await http.adminListOrders({
       q: params.q || undefined,
       status: params.status ? http.BACKEND_ORDER_STATUS[params.status] ?? params.status : undefined,
@@ -307,6 +314,58 @@ export const ordersTransport = {
     return http.normalizeOrder(order);
   },
 };
+
+/**
+ * The order console's "Returned" tab. The server keeps returns in the RMA
+ * domain (`/admin/returns`) and `/admin/orders` rejects `status=returned`
+ * with a 422, so the tab is projected from the return directory instead: each
+ * referenced order id is resolved through the regular order reader and the
+ * console's q / date narrowing is applied client-side. An order appears only
+ * when a real ReturnRequest references it — nothing is invented, and the row
+ * keeps its true lifecycle status.
+ */
+async function adminGetReturnedOrders(params: AdminOrdersParams = {}): Promise<Paginated<Order>> {
+  const orderIds = new Set<number>();
+  for (let page = 1; page <= 10; page += 1) {
+    const res = await commerce.adminListReturns({ page, pageSize: 100 });
+    for (const row of res.items) {
+      const id = Number(row.orderId);
+      if (Number.isInteger(id) && id > 0) orderIds.add(id);
+    }
+    if (res.items.length === 0 || page >= res.totalPages) break;
+  }
+
+  const orders: Order[] = [];
+  for (const id of orderIds) {
+    const { order } = await http.adminGetOrder(id);
+    orders.push(http.normalizeOrder(order));
+  }
+
+  const q = (params.q ?? '').trim().toLowerCase();
+  const items = orders.filter((o) => {
+    if (q) {
+      const haystack = `${o.id} ${o.customer.name} ${o.customer.phone} ${o.customer.email ?? ''}`.toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    if (params.from && o.createdAt.slice(0, 10) < params.from) return false;
+    if (params.to && o.createdAt.slice(0, 10) > params.to) return false;
+    return true;
+  });
+
+  // Newest first, matching the console's default sort.
+  items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const pageSize = params.pageSize && params.pageSize > 0 ? params.pageSize : Math.max(items.length, 1);
+  const page = params.page && params.page > 0 ? params.page : 1;
+  const start = (page - 1) * pageSize;
+  return {
+    items: items.slice(start, start + pageSize),
+    page,
+    pageSize,
+    total: items.length,
+    totalPages: Math.max(1, Math.ceil(items.length / pageSize)),
+  };
+}
 
 export type PlacedOrder = { order: Order; replayed: boolean; trackingToken: string | null };
 export type CartSyncLine = { productId: string; variantId?: string; qty: number };

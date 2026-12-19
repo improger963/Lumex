@@ -100,6 +100,18 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(AuditLog::class, 'actor_id');
     }
 
+    /**
+     * Orders placed while signed in. Guests keep their own orders via
+     * `guest_access_token`; `user_id` stays null for those, which is why the
+     * finance reports filter `whereNotNull('user_id')` before counting.
+     *
+     * @return HasMany<Order>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'user_id');
+    }
+
     /* ---------------------------------------------------------------------
      |  Scopes
      | ------------------------------------------------------------------ */

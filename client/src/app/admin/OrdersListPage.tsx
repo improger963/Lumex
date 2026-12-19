@@ -243,15 +243,21 @@ export function OrdersListPage() {
     pageSize,
   });
 
-  const allOrdersForCountsQuery = useAdminOrders({
-    q: qParam || undefined,
-    payment: paymentParam || undefined,
-    paymentStatus: paymentStatusParam || undefined,
-    from: fromParam || undefined,
-    to: toParam || undefined,
-    page: 1,
-    pageSize: 1000,
-  });
+  // Tab-badge counts: a bulk snapshot of everything matching the non-status
+  // filters. Order mutations invalidate the admin order keys, so a longer
+  // staleTime only saves repeated page-walks when navigating back and forth.
+  const allOrdersForCountsQuery = useAdminOrders(
+    {
+      q: qParam || undefined,
+      payment: paymentParam || undefined,
+      paymentStatus: paymentStatusParam || undefined,
+      from: fromParam || undefined,
+      to: toParam || undefined,
+      page: 1,
+      pageSize: 1000,
+    },
+    60_000,
+  );
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = {

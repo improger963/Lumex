@@ -15,11 +15,11 @@ import type {
 } from '../../services/types';
 import type { AdminQuoteInput, AdminQuote } from '../../services/mockApiOrders';
 
-export function useAdminOrders(params: AdminOrdersParams = {}) {
+export function useAdminOrders(params: AdminOrdersParams = {}, staleTime = 15_000) {
   return useQuery({
     queryKey: queryKeys.admin.ordersList(params),
     queryFn: () => api.adminGetOrders(params),
-    staleTime: 15_000,
+    staleTime,
     placeholderData: keepPreviousData,
   });
 }

@@ -203,21 +203,43 @@ class AppServiceProvider extends ServiceProvider
      * Baseline API throttle + identity §14 buckets (login/register/…​).
      *
      * All numbers are read from config/lumex.php so deployments can override
-     * via env without touching code.
+     * via env without touching code. The baseline `api` and `auth` buckets are
+     * split by caller: guests keep the conservative IP-keyed budgets while a
+     * signed-in session gets a larger per-user budget, so normal admin
+     * navigation never trips a 429. The brute-force buckets below are keyed
+     * by identity (IP + email) and are never loosened.
      */
     private function registerRateLimiters(): void
     {
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+            /** @var array{guest_max:int,authenticated_max:int} $cfg */
+            $cfg = (array) config('lumex.api_rate_limits', ['guest_max' => 60, 'authenticated_max' => 300]);
+
+            // Prefixed keys keep the two pools from colliding when a user id
+            // and an IP address share the same numeric value.
+            if ($user = $request->user()) {
+                return Limit::perMinute((int) ($cfg['authenticated_max'] ?? 300))->by('user:'.$user->id);
+            }
+
+            return Limit::perMinute((int) ($cfg['guest_max'] ?? 60))->by('ip:'.$request->ip());
         });
 
         RateLimiter::for('auth', function (Request $request) {
+            // The auth group only fronts the identity endpoints; a signed-in
+            // user touching them (password change, verification) must not share
+            // the guest IP budget.
+            if ($user = $request->user()) {
+                $max = (int) config('lumex.api_rate_limits.auth_group_max', 120);
+
+                return Limit::perMinute($max)->by('auth-user:'.$user->id);
+            }
+
             $cfg = (array) config('lumex.auth.rate_limits.login', ['max' => 10, 'decay' => 60]);
 
             return Limit::perMinutes(
                 (int) ceil(((int) ($cfg['decay'] ?? 60)) / 60),
                 (int) ($cfg['max'] ?? 10),
-            )->by($request->ip());
+            )->by('auth-ip:'.$request->ip());
         });
 
         foreach (['login', 'register', 'password', 'verification', 'sensitive'] as $bucket) {

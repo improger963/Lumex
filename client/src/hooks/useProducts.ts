@@ -5,12 +5,12 @@ import { api } from '../services/apiClient';
 import type { DailyOfferContent, GetProductsParams } from '../services/types';
 import { AUTO_OFFER_PARAMS } from '../lib/offerSource';
 
-export function useProducts(params: GetProductsParams = {}, enabled = true) {
+export function useProducts(params: GetProductsParams = {}, enabled = true, staleTime = 30_000) {
   return useQuery({
     queryKey: queryKeys.products.list(params),
     queryFn: () => api.getProducts(params),
     enabled,
-    staleTime: 30_000,
+    staleTime,
     placeholderData: keepPreviousData,
   });
 }

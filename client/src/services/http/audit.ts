@@ -1,4 +1,4 @@
-import { request } from './client';
+import { request, requestAllPages } from './client';
 import type { AuditLogEntry, Paginated } from '../types';
 
 /**
@@ -71,13 +71,11 @@ function toEntry(row: ServerAuditRow): AuditLogEntry {
 export async function fetchAuditLogs(
   params: AuditLogQuery = {},
 ): Promise<Paginated<AuditLogEntry>> {
-  const res = await request<ServerAuditPage>('/admin/audit-logs', {
-    query: {
-      page: params.page ?? 1,
-      pageSize: params.pageSize ?? 25,
-      targetType: params.entityType,
-      search: params.search,
-    },
+  const res = await requestAllPages<ServerAuditRow>('/admin/audit-logs', {
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? 25,
+    targetType: params.entityType,
+    search: params.search,
   });
 
   return {

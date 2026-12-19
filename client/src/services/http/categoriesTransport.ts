@@ -9,7 +9,8 @@ import { getApiTransport } from './client';
  * `VITE_API_TRANSPORT=mock` (default) → every call goes to IndexedDB, byte for
  * byte as before.
  *
- * `VITE_API_TRANSPORT=http` → reads and writes go to `/api/v1/categories` and a
+ * `VITE_API_TRANSPORT=http` → reads go to `/catalog/categories` and writes to
+ * `/admin/catalog/categories`, and a
  * failing backend call is surfaced UNCHANGED. There is deliberately **no fallback
  * to the local mock** (§6): an unreachable server must never silently present demo
  * categories as if they were real. A real API answer — including

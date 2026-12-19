@@ -94,7 +94,11 @@ const queryClient = new QueryClient({
       staleTime: 30 * 1000,
       gcTime: 10 * 60 * 1000,
       retry: 1,
-      refetchOnWindowFocus: true,
+      // The RealtimeBridge visibility handler below already refreshes stale
+      // active queries (throttled) when a tab regains visibility, and server
+      // events drive targeted invalidation. A focus-triggered refetch on top
+      // of that doubles the request burst on every alt-tab, so it stays off.
+      refetchOnWindowFocus: false,
     },
   },
 });

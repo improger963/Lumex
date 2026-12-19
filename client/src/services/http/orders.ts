@@ -1,4 +1,4 @@
-import { buildApiUrl, request } from './client';
+import { buildApiUrl, request, requestAllPages } from './client';
 import type {
   Address,
   LocalizedString,
@@ -522,7 +522,7 @@ export interface AdminOrderCounters {
 }
 
 export async function adminListOrders(query: Query = {}): Promise<Paginated<BackendOrder>> {
-  return request<Paginated<BackendOrder>>('/admin/orders', { query });
+  return requestAllPages<BackendOrder>('/admin/orders', query);
 }
 
 export async function adminOrderCounters(): Promise<AdminOrderCounters> {

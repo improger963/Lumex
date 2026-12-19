@@ -24,6 +24,7 @@ import { useFocusHeading } from '../../hooks/useFocusHeading';
 import { getSafeRedirectPath } from '../../lib/authRedirect';
 import { usePageSeo } from '../../lib/seo';
 import { loginFormSchema, type LoginFormValues } from '../../lib/validation';
+import { getApiTransport } from '../../services/http/client';
 import { ApiError } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 
@@ -216,7 +217,9 @@ export function LoginPage() {
           </CardContent>
         </Card>
 
-        {import.meta.env.DEV && (
+        {/* Demo hint belongs to the IndexedDB demo store only; the real
+            backend login must never advertise credentials. */}
+        {import.meta.env.DEV && getApiTransport() !== 'http' && (
           <div className="border-t border-border-default px-4 py-3 text-center">
             <p className="font-mono text-caption text-lime-700">
               {t('auth.login.demoHint')}

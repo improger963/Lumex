@@ -405,7 +405,10 @@ final class CatalogQueryService
     /** The exact complement of {@see applySellableStock}. */
     private function applyNoSellableStock(Builder $query): void
     {
-        $query->whereDoesntExist(function ($q): void {
+        // `whereDoesntExist` does not exist on the query builder — PHP would
+        // swallow it as a dynamic `where('doesnt_exist', $closure)` and emit an
+        // unresolvable column. The real negated form is `whereNotExists`.
+        $query->whereNotExists(function ($q): void {
             $q->select(DB::raw(1))
                 ->from('inventory_balances as ib')
                 ->join('warehouses as w', 'w.id', '=', 'ib.warehouse_id')

@@ -142,6 +142,22 @@ export function getApiBaseUrl(): string {
 }
 
 /**
+ * Server pagination cap (`config('lumex.pagination.max_per_page')`). The backend
+ * rejects or clamps any `pageSize` above it, so a bulk read that asks for more
+ * must be served as several capped pages instead of one oversized request.
+ */
+export const SERVER_PAGE_SIZE_CAP = 100;
+
+/** The shared list envelope every `/api/v1` collection endpoint answers with. */
+export interface PageEnvelope<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+/**
  * Builds an absolute `/api/v1` URL.
  *
  * Array values become repeated `key[]` parameters, because that is the shape the
@@ -149,6 +165,10 @@ export function getApiBaseUrl(): string {
  * collapse a filter list into a single comma-joined string the server then
  * rejects as a non-integer. Empty arrays and blank values are dropped so an
  * unfiltered request stays free of noise keys.
+ *
+ * Booleans travel as `1`/`0`: Laravel's `boolean` validation rule accepts those
+ * but rejects the literal strings `true`/`false`, so emitting them verbatim
+ * would turn every `?inStock=true` filter into a 422.
  */
 export function buildApiUrl(path: string, query?: Record<string, unknown>): string {
   const url = new URL(`${getApiBaseUrl()}${API_PREFIX}${path}`);
@@ -163,9 +183,53 @@ export function buildApiUrl(path: string, query?: Record<string, unknown>): stri
       }
       continue;
     }
-    url.searchParams.set(key, String(value));
+    url.searchParams.set(key, typeof value === 'boolean' ? (value ? '1' : '0') : String(value));
   }
   return url.toString();
+}
+
+/**
+ * Reads a collection the way the mock transport does — one call returning every
+ * matching row — while respecting the server's per-page cap: when the caller
+ * asks for more than `SERVER_PAGE_SIZE_CAP` rows, the capped pages are walked
+ * until the collection is exhausted, and the combined envelope is returned with
+ * the caller's own `pageSize` so its pagination maths stay unchanged.
+ *
+ * Requests at or below the cap pass straight through untouched.
+ */
+export async function requestAllPages<T>(
+  path: string,
+  query?: Record<string, unknown>,
+  options: RequestOptions = {},
+): Promise<PageEnvelope<T>> {
+  const requested = Number(query?.pageSize ?? 0);
+  if (!(requested > SERVER_PAGE_SIZE_CAP)) {
+    return request<PageEnvelope<T>>(path, { ...options, query });
+  }
+
+  const items: T[] = [];
+  let total = 0;
+  let totalPages = 1;
+  let page = 1;
+  // Hard stop so a miscounted `total` can never spin forever.
+  for (; page <= 200; page += 1) {
+    const row = await request<PageEnvelope<T>>(path, {
+      ...options,
+      query: { ...query, page, pageSize: SERVER_PAGE_SIZE_CAP },
+    });
+    items.push(...(row.items ?? []));
+    total = row.total ?? items.length;
+    totalPages = row.totalPages ?? 1;
+    if (row.items.length === 0 || items.length >= total || page >= totalPages) break;
+  }
+
+  return {
+    items,
+    total,
+    page: 1,
+    pageSize: requested,
+    totalPages: Math.max(1, Math.ceil(total / requested)),
+  };
 }
 
 // -----------------------------------------------------------------------------

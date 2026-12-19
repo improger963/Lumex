@@ -36,6 +36,18 @@ return [
         'max_per_page' => (int) env('LUMEX_MAX_PER_PAGE', 100),
     ],
 
+    // Baseline API throttle budgets. Guests share one conservative IP-keyed
+    // budget; a signed-in session gets a much larger per-user budget so normal
+    // admin navigation (parallel dashboard queries, realtime-driven refetches)
+    // never trips a 429. Brute-force and abuse protection stays in the
+    // dedicated auth buckets (login/register/password/verification/sensitive),
+    // which are never loosened here.
+    'api_rate_limits' => [
+        'guest_max' => (int) env('LUMEX_RATE_API_GUEST_MAX', 60),
+        'authenticated_max' => (int) env('LUMEX_RATE_API_AUTH_MAX', 300),
+        'auth_group_max' => (int) env('LUMEX_RATE_AUTH_GROUP_MAX', 120),
+    ],
+
     // Maximum accepted JSON request body size in bytes (413 beyond this).
     'max_request_bytes' => (int) env('LUMEX_MAX_REQUEST_BYTES', 1_048_576),
 

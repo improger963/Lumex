@@ -8,24 +8,12 @@ import { ApiError } from '../types';
  * `server/docs/FRONTEND_INTEGRATION.md`, and a small in-memory event log the
  * dev console page renders.
  *
- * Nothing here decides *which* calls use HTTP — that is the transport selector's
- * job (`services/http/categoriesTransport.ts`) so the mock path stays intact.
+ * HTTP is the only business-data transport: there is no mock/demo selector and
+ * no fallback — a failing backend call surfaces as an error state.
  */
-
-export type ApiTransport = 'mock' | 'http';
-
-/**
- * Which authentication system owns the identity.
- *
- * - `demo` (default): the IndexedDB mock, exactly as before.
- * - `backend`: `/api/v1/auth` with an HttpOnly session cookie plus the CSRF
- *   synchronizer token. There is deliberately no fallback between the two —
- *   an identity must never silently switch systems mid-session.
- */
-export type AuthMode = 'demo' | 'backend';
 
 const API_PREFIX = '/api/v1';
-const DEFAULT_BASE_URL = 'http://localhost:4000';
+const DEFAULT_BASE_URL = 'http://localhost:8000';
 const DEFAULT_TIMEOUT_MS = 8_000;
 /** Key used by earlier builds; purged because it held a bearer token. */
 const LEGACY_SESSION_STORAGE_KEY = 'lumex.backend-session';
@@ -57,7 +45,7 @@ export interface TransportLogEntry {
   durationMs: number;
   requestId: string | null;
   code?: string;
-  source: 'http' | 'mock-fallback';
+  source: 'http';
 }
 
 const transportListeners = new Set<(entry: TransportLogEntry) => void>();
@@ -72,28 +60,6 @@ function envValue(key: string): string {
   } catch {
     return '';
   }
-}
-
-/**
- * `mock` (default) keeps every screen on IndexedDB. `http` routes only the
- * slices that have a backend module through `/api/v1`, with a per-call fallback
- * to the mock when the backend cannot be reached.
- */
-export function getApiTransport(): ApiTransport {
-  return envValue('VITE_API_TRANSPORT').toLowerCase() === 'http' ? 'http' : 'mock';
-}
-
-/**
- * Authentication transport selector. Independent of `VITE_API_TRANSPORT`: the
- * categories slice may run on HTTP while login still runs on the demo store, or
- * vice versa. `backend` is opt-in and never silently degrades to `demo`.
- */
-export function getAuthMode(): AuthMode {
-  return envValue('VITE_AUTH_MODE').toLowerCase() === 'backend' ? 'backend' : 'demo';
-}
-
-export function isBackendAuthMode(): boolean {
-  return getAuthMode() === 'backend';
 }
 
 /** Cookie that carries the readable CSRF synchronizer token. */
@@ -327,9 +293,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  // CSRF double-submit: the readable cookie is echoed on mutating requests.
-  // Only backend sessions rely on it; the values are harmless otherwise.
-  if (isBackendAuthMode() && UNSAFE_METHODS.has(method)) {
+  // CSRF double-submit: the readable cookie is echoed on every mutating request.
+  if (UNSAFE_METHODS.has(method)) {
     const csrf = readCookie(getCsrfCookieName());
     if (csrf) headers[getCsrfHeaderName()] = csrf;
   }
@@ -427,10 +392,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   return payload as T;
 }
 
-export function isTransportFailure(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 0;
-}
-
 // -----------------------------------------------------------------------------
 // Dev console surface (used by /dev/backend-sync)
 // -----------------------------------------------------------------------------
@@ -448,10 +409,6 @@ export function subscribeTransportLog(listener: (entry: TransportLogEntry) => vo
   return () => {
     transportListeners.delete(listener);
   };
-}
-
-export function recordFallback(entry: Omit<TransportLogEntry, 'id' | 'at' | 'source'>): void {
-  record({ ...entry, source: 'mock-fallback' });
 }
 
 function record(entry: Omit<TransportLogEntry, 'id' | 'at'>): void {

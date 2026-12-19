@@ -61,7 +61,6 @@ export function PublicLayout() {
 
   const hasSupportDock =
     !location.pathname.startsWith('/invoice') &&
-    !location.pathname.startsWith('/payment-simulator') &&
     location.pathname !== '/cart' &&
     location.pathname !== '/checkout';
 

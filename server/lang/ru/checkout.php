@@ -32,6 +32,7 @@ return [
         'COUPON_NOT_ELIGIBLE' => 'Этот купон больше нельзя применить к вашему заказу.',
         'OUT_OF_STOCK' => 'Некоторые товары больше недоступны в запрошенном количестве.',
         'DELIVERY_ADDRESS_REQUIRED' => 'Для выбранного способа доставки требуется адрес доставки.',
+        'QUOTE_STALE' => 'The quoted prices changed since your review. Please review the order again before committing.',
     ],
 
 ];

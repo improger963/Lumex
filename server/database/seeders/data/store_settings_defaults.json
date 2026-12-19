@@ -1,0 +1,265 @@
+{
+  "store": {
+    "storeName": {
+      "hy": "LUMEX",
+      "ru": "LUMEX"
+    },
+    "tagline": {
+      "hy": "Լույս քո աշխատանքին",
+      "ru": "Свет твоей работе"
+    },
+    "contactPhone": "+374 10 55 44 33",
+    "contactEmail": "info@lumex.am",
+    "address": {
+      "hy": "Երևան, Արշակունյաց պող. 48",
+      "ru": "Ереван, пр. Аршакуняц 48"
+    },
+    "workingHours": {
+      "hy": "Երկ–Շբթ 09:00–19:00",
+      "ru": "Пн–Сб 09:00–19:00"
+    },
+    "regions": [
+      {
+        "id": "yerevan",
+        "name": {
+          "hy": "Երևան",
+          "ru": "Ереван"
+        },
+        "shippingCost": 1000,
+        "freeAbove": 50000
+      },
+      {
+        "id": "kotayk",
+        "name": {
+          "hy": "Կոտայք",
+          "ru": "Котайк"
+        },
+        "shippingCost": 2000
+      },
+      {
+        "id": "ararat",
+        "name": {
+          "hy": "Արարատ",
+          "ru": "Арарат"
+        },
+        "shippingCost": 2000
+      },
+      {
+        "id": "armavir",
+        "name": {
+          "hy": "Արմավիր",
+          "ru": "Армавир"
+        },
+        "shippingCost": 2000
+      },
+      {
+        "id": "aragatsotn",
+        "name": {
+          "hy": "Արագածոտն",
+          "ru": "Арагацотн"
+        },
+        "shippingCost": 2200
+      },
+      {
+        "id": "gegharkunik",
+        "name": {
+          "hy": "Գեղարքունիք",
+          "ru": "Гегаркуник"
+        },
+        "shippingCost": 2500
+      },
+      {
+        "id": "lori",
+        "name": {
+          "hy": "Լոռի",
+          "ru": "Лори"
+        },
+        "shippingCost": 2500
+      },
+      {
+        "id": "shirak",
+        "name": {
+          "hy": "Շիրակ",
+          "ru": "Ширак"
+        },
+        "shippingCost": 2500
+      },
+      {
+        "id": "tavush",
+        "name": {
+          "hy": "Տավուշ",
+          "ru": "Тавуш"
+        },
+        "shippingCost": 2800
+      },
+      {
+        "id": "vayots_dzor",
+        "name": {
+          "hy": "Վայոց Ձոր",
+          "ru": "Вайоц Дзор"
+        },
+        "shippingCost": 2800
+      },
+      {
+        "id": "syunik",
+        "name": {
+          "hy": "Սյունիք",
+          "ru": "Сюник"
+        },
+        "shippingCost": 3000
+      }
+    ],
+    "shippingMethods": [
+      {
+        "id": "yerevan_courier",
+        "enabled": true,
+        "cost": 1000,
+        "freeAbove": 50000,
+        "eta": {
+          "hy": "Երևանում 1–24 ժամ",
+          "ru": "По Еревану 1–24 часа"
+        },
+        "transitDays": {
+          "min": 0,
+          "max": 1
+        },
+        "cutoffTime": "17:00"
+      },
+      {
+        "id": "regions_courier",
+        "enabled": true,
+        "cost": 2500,
+        "freeAbove": 100000,
+        "eta": {
+          "hy": "Մարզերում 1–3 աշխ․ օր",
+          "ru": "По регионам 1–3 раб. дня"
+        },
+        "transitDays": {
+          "min": 1,
+          "max": 3
+        },
+        "regionTransitDays": {},
+        "cutoffTime": "17:00"
+      },
+      {
+        "id": "pickup",
+        "enabled": true,
+        "cost": 0,
+        "eta": {
+          "hy": "Այսօր (Արշակունյաց 48)",
+          "ru": "Сегодня (пр. Аршакуняц 48)"
+        },
+        "transitDays": {
+          "min": 0,
+          "max": 0
+        },
+        "pickupReadyDays": {
+          "min": 0,
+          "max": 0
+        }
+      }
+    ],
+    "enabledPaymentMethods": [
+      "cash_on_delivery",
+      "card_on_delivery",
+      "idram",
+      "telcell",
+      "arca_online",
+      "bank_transfer"
+    ],
+    "freeShippingThreshold": 50000,
+    "defaultLowStockThreshold": 3,
+    "vatRate": 20,
+    "socialLinks": {
+      "instagram": "https://instagram.com/lumex.armenia",
+      "facebook": "https://facebook.com/lumex.armenia",
+      "telegram": "https://t.me/lumex_am"
+    },
+    "communication": {
+      "telegram": {
+        "enabled": true,
+        "username": "lumex_am"
+      },
+      "viber": {
+        "enabled": true,
+        "number": "+37410554433"
+      },
+      "whatsapp": {
+        "enabled": true,
+        "number": "+37410554433"
+      },
+      "defaultGreeting": {
+        "hy": "Բարև Ձեզ, LUMEX։ Կցանկանայի խորհրդակցել գործիքների ընտրության վերաբերյալ։",
+        "ru": "Здравствуйте, LUMEX! Хотел(а) бы проконсультироваться по выбору инструмента."
+      },
+      "businessHours": {
+        "start": "09:00",
+        "end": "19:00",
+        "workDays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "timezone": "Asia/Yerevan"
+      }
+    },
+    "defaultMarkupPercent": 50,
+    "delivery": {
+      "timezone": "Asia/Yerevan",
+      "cutoffTime": "17:00",
+      "workingDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "holidays": [],
+      "handlingDaysInStock": {
+        "min": 0,
+        "max": 0
+      },
+      "defaultSupplierLeadTime": {
+        "min": 5,
+        "max": 7
+      },
+      "pickupReadyDays": {
+        "min": 0,
+        "max": 0
+      },
+      "allowOnOrderPurchases": true,
+      "splitShipments": false
+    }
+  },
+  "finance": {
+    "taxMode": "vat",
+    "vatRate": 20,
+    "turnoverTaxRate": 5,
+    "shippingCostToUs": {
+      "yerevan_courier": 1000,
+      "regions_courier": 1500,
+      "pickup": 0,
+      "courier": 1000
+    },
+    "packagingCostPerOrder": 100,
+    "paymentFeePercent": {
+      "cash_on_delivery": 0,
+      "card_on_delivery": 0,
+      "bank_transfer": 0,
+      "idram": 1.5,
+      "telcell": 1.5,
+      "arca_online": 1.5
+    },
+    "acquisitionCostMode": "per_order",
+    "acquisitionCostPerOrder": 0,
+    "monthlyAdSpend": 0,
+    "fixedMonthlyCosts": [],
+    "targetMarginPercent": 25,
+    "minProductMarginPercent": 10,
+    "returnsAllowancePercent": 2
+  }
+}

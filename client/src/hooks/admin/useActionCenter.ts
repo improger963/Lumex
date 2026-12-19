@@ -13,8 +13,8 @@ import { useAuthStore } from '../../store/authStore';
 import { useStoreSettings } from '../useStoreSettings';
 import { useAdminOrders } from './useAdminOrders';
 import { useAdminProducts } from './useAdminProducts';
-import { useAdminReturns } from './useAdminReturns';
 import { useAdminStats } from './useAdminStats';
+import { useRmas } from './useCommerceOps';
 import { usePromoRules } from './useAdminExtensions';
 
 const PROBE = { page: 1, pageSize: 1 } as const;
@@ -40,7 +40,9 @@ export function useActionCenter() {
   const lateOrdersQuery = useAdminOrders({ ...PROBE, lateOnly: true });
   const atRiskOrdersQuery = useAdminOrders({ ...PROBE, atRiskOnly: true });
   const newOrdersQuery = useAdminOrders({ ...PROBE, status: 'new' });
-  const returnsQuery = useAdminReturns({ status: 'requested' });
+  // The RMA queue the console opens on: `ReturnEngine` parks new claims in
+  // `pending_review`, which is what /admin/returns filters on by default.
+  const returnsQuery = useRmas({ ...PROBE, status: 'pending_review' });
   const outOfStockQuery = useAdminProducts({ ...PROBE, stock: 'out', archived: false });
   const missingPricesQuery = useAdminProducts({ ...PROBE, health: 'missingPrices', archived: false });
   const missingPhotosQuery = useAdminProducts({ ...PROBE, health: 'missingPhotos', archived: false });
@@ -61,7 +63,7 @@ export function useActionCenter() {
       failedOutbox: stats?.failedOutbox,
       newOrders: newOrdersQuery.data?.total,
       atRiskOrders: atRiskOrdersQuery.data?.total,
-      pendingReturns: returnsQuery.data?.length,
+      pendingReturns: returnsQuery.data?.total,
       lowStock: stats?.products.lowStock,
       missingPrices: missingPricesQuery.data?.total,
       missingPhotos: missingPhotosQuery.data?.total,

@@ -29,7 +29,6 @@ import type {
  * keeps its existing finance report and gains no fake server numbers.
  */
 
-const isBackend = () => api.financeV83Api.isBackend();
 
 /** Inclusive month window the §4 endpoints default to, mirrored for the UI. */
 export function currentReportRange(): Required<ReportRange> {
@@ -43,7 +42,6 @@ export function useSalesReport(range: ReportRange = {}, granularity: 'day' | 'mo
   return useQuery<BackendSalesReport>({
     queryKey: queryKeys.admin.reports.sales({ ...range, granularity }),
     queryFn: () => api.financeV83Api.reportSales({ ...range, granularity }),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -52,7 +50,6 @@ export function useProfitReport(range: ReportRange = {}) {
   return useQuery<BackendProfitReport>({
     queryKey: queryKeys.admin.reports.profit(range),
     queryFn: () => api.financeV83Api.reportProfit(range),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -61,7 +58,6 @@ export function useCashFlowReport(range: ReportRange = {}) {
   return useQuery<BackendCashFlowReport>({
     queryKey: queryKeys.admin.reports.cashFlow(range),
     queryFn: () => api.financeV83Api.reportCashFlow(range),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -70,7 +66,6 @@ export function useCustomerDebtsReport(range: ReportRange = {}) {
   return useQuery<BackendDebtReport>({
     queryKey: queryKeys.admin.reports.customerDebts(range),
     queryFn: () => api.financeV83Api.reportCustomerDebts(range),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -79,7 +74,6 @@ export function useSupplierDebtsReport(range: ReportRange = {}) {
   return useQuery<BackendDebtReport>({
     queryKey: queryKeys.admin.reports.supplierDebts(range),
     queryFn: () => api.financeV83Api.reportSupplierDebts(range),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -89,7 +83,6 @@ export function useInventoryValueReport() {
   return useQuery<BackendInventoryValueReport>({
     queryKey: queryKeys.admin.reports.inventoryValue,
     queryFn: () => api.financeV83Api.reportInventoryValue(),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -98,7 +91,6 @@ export function useBestSellersReport(range: ReportRange = {}) {
   return useQuery<BackendBestSellersReport>({
     queryKey: queryKeys.admin.reports.bestSellers(range),
     queryFn: () => api.financeV83Api.reportBestSellers(range),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -107,7 +99,6 @@ export function useProductProfitabilityReport(range: ReportRange = {}) {
   return useQuery<BackendProfitabilityReport>({
     queryKey: queryKeys.admin.reports.productProfitability(range),
     queryFn: () => api.financeV83Api.reportProductProfitability(range),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -116,7 +107,6 @@ export function useCustomerStatsReport(range: ReportRange = {}) {
   return useQuery<BackendCustomerStatsReport>({
     queryKey: queryKeys.admin.reports.customerStats(range),
     queryFn: () => api.financeV83Api.reportCustomerStats(range),
-    enabled: isBackend(),
     staleTime: 60_000,
   });
 }
@@ -129,7 +119,6 @@ export function useReceivableLedger(params: Query = {}) {
   return useQuery<Paginated<BackendReceivable>>({
     queryKey: queryKeys.admin.reports.receivables(params),
     queryFn: () => api.financeV83Api.listReceivables(params),
-    enabled: isBackend(),
     staleTime: 30_000,
   });
 }
@@ -138,7 +127,6 @@ export function usePayableLedger(params: Query = {}) {
   return useQuery<Paginated<BackendPayable>>({
     queryKey: queryKeys.admin.reports.payables(params),
     queryFn: () => api.financeV83Api.listPayables(params),
-    enabled: isBackend(),
     staleTime: 30_000,
   });
 }

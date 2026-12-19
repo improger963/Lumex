@@ -28,7 +28,6 @@ import type { Paginated } from '../../services/http/orders';
  * owed or restocked, and the client re-reads the projection after every write.
  */
 
-const isBackend = () => api.commerceV7Api.isBackend();
 
 // -----------------------------------------------------------------------------
 // Payments (§14–§17)
@@ -39,7 +38,6 @@ export function usePaymentMethods() {
   return useQuery<{ methods: BackendPaymentMethod[] }>({
     queryKey: queryKeys.admin.commerceOps.methods,
     queryFn: () => api.commerceV7Api.adminListPaymentMethods(),
-    enabled: isBackend(),
     staleTime: 5 * 60_000,
   });
 }
@@ -48,7 +46,6 @@ export function usePaymentIntents(params: Query = {}) {
   return useQuery<Paginated<BackendPaymentIntent>>({
     queryKey: queryKeys.admin.commerceOps.intents(params),
     queryFn: () => api.commerceV7Api.adminListPaymentIntents(params),
-    enabled: isBackend(),
     staleTime: 20_000,
   });
 }
@@ -58,7 +55,7 @@ export function usePaymentIntent(id?: string | null) {
   return useQuery<{ intent: BackendPaymentIntent }>({
     queryKey: queryKeys.admin.commerceOps.intent(id ?? undefined),
     queryFn: () => api.commerceV7Api.adminGetPaymentIntent(id as string),
-    enabled: isBackend() && !!id,
+    enabled: !!id,
     staleTime: 10_000,
   });
 }
@@ -67,7 +64,6 @@ export function usePaymentTransactions(params: Query = {}) {
   return useQuery<Paginated<BackendPaymentTransaction>>({
     queryKey: queryKeys.admin.commerceOps.transactions(params),
     queryFn: () => api.commerceV7Api.adminListTransactions(params),
-    enabled: isBackend(),
     staleTime: 20_000,
   });
 }
@@ -126,7 +122,6 @@ export function useRefunds(params: Query = {}) {
   return useQuery<Paginated<BackendRefund>>({
     queryKey: queryKeys.admin.commerceOps.refunds(params),
     queryFn: () => api.commerceV7Api.adminListRefunds(params),
-    enabled: isBackend(),
     staleTime: 20_000,
   });
 }
@@ -135,7 +130,7 @@ export function useRefund(id?: string | null) {
   return useQuery<{ refund: BackendRefund }>({
     queryKey: queryKeys.admin.commerceOps.refund(id ?? undefined),
     queryFn: () => api.commerceV7Api.adminGetRefund(id as string),
-    enabled: isBackend() && !!id,
+    enabled: !!id,
     staleTime: 10_000,
   });
 }
@@ -183,7 +178,6 @@ export function useRmas(params: Query = {}) {
   return useQuery<Paginated<BackendReturnRequest>>({
     queryKey: queryKeys.admin.commerceOps.rmas(params),
     queryFn: () => api.commerceV7Api.adminListReturns(params),
-    enabled: isBackend(),
     staleTime: 15_000,
   });
 }
@@ -197,7 +191,7 @@ export function useOrderRmas(orderId?: string | null) {
   return useQuery<Paginated<BackendReturnRequest>>({
     queryKey: queryKeys.admin.commerceOps.rmas({ orderId, pageSize: 25 }),
     queryFn: () => api.commerceV7Api.adminListReturns({ orderId: orderId as string, pageSize: 25 }),
-    enabled: isBackend() && !!orderId,
+    enabled: !!orderId,
     staleTime: 15_000,
   });
 }
@@ -207,7 +201,7 @@ export function useRma(id?: string | null) {
   return useQuery<{ return: BackendReturnRequest }>({
     queryKey: queryKeys.admin.commerceOps.rma(id ?? undefined),
     queryFn: () => api.commerceV7Api.adminGetReturn(id as string),
-    enabled: isBackend() && !!id,
+    enabled: !!id,
     staleTime: 10_000,
   });
 }
@@ -300,7 +294,7 @@ export function useServerReturnEligibility(orderId?: string | null) {
   return useQuery({
     queryKey: [...queryKeys.admin.commerceOps.order(orderId ?? undefined), 'eligibility'] as const,
     queryFn: () => api.commerceV7Api.getReturnEligibility(orderId as string),
-    enabled: isBackend() && !!orderId,
+    enabled: !!orderId,
     staleTime: 30_000,
   });
 }
@@ -314,7 +308,7 @@ export function useBackendOrder(id?: string | null) {
   return useQuery({
     queryKey: queryKeys.admin.commerceOps.order(id ?? undefined),
     queryFn: () => api.commerceApi.rawAdminOrder(id as string),
-    enabled: isBackend() && !!id,
+    enabled: !!id,
     staleTime: 30_000,
   });
 }

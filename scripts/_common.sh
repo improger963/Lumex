@@ -24,11 +24,11 @@ SERVER_DIR="$ROOT_DIR/server"
 
 # --- Service registry --------------------------------------------------------
 # name | working-dir | port-to-guard (0 = none) | start command
-LUMEX_SERVICES="react laravel reverb queue relay"
+LUMEX_SERVICES="react laravel reverb queue"
 
 svc_dir() {
   case "$1" in
-    react|relay) echo "$CLIENT_DIR" ;;
+    react) echo "$CLIENT_DIR" ;;
     laravel|reverb|queue) echo "$SERVER_DIR" ;;
     *) echo "" ;;
   esac
@@ -39,7 +39,6 @@ svc_port() {
     react)  echo 3000 ;;
     laravel) echo 8000 ;;
     reverb) echo 8080 ;;
-    relay)  echo "${RELAY_PORT:-3001}" ;;
     queue)  echo 0 ;;   # no listening port
     *) echo "" ;;
   esac
@@ -48,7 +47,6 @@ svc_port() {
 svc_cmd() {
   case "$1" in
     react)   echo "npm run dev" ;;
-    relay)   echo "npm run relay" ;;
     laravel) echo "php artisan serve --host=127.0.0.1 --port=8000" ;;
     reverb)  echo "php artisan reverb:start" ;;
     queue)   echo "php artisan queue:work --tries=3 --sleep=1" ;;
@@ -56,7 +54,7 @@ svc_cmd() {
   esac
 }
 
-# App services started by `make dev` (relay is opt-in via `make relay`).
+# App services started by `make dev`.
 LUMEX_APP_SERVICES="react laravel reverb queue"
 
 # --- Logging -----------------------------------------------------------------

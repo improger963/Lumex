@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateDomain, queryKeys } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
-import { isBackendAuthMode } from '../services/http/client';
 import type { RegisterPayload, UpdateProfilePayload } from '../services/types';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
@@ -17,9 +16,9 @@ export function useLogin() {
     onSuccess: ({ user, token }) => {
       setAuth(user, token);
       useCartStore.getState().mergeGuestCart(user.id);
-      // Backend mode: fold the guest server cart into the account (§07). The
-      // local cart stays the editing surface and is re-synced at checkout.
-      if (api.commerceApi.isBackend()) void api.commerceApi.mergeGuestCart().catch(() => {});
+      // Fold the guest server cart into the account (§07). The local cart stays
+      // the editing surface and is re-synced at checkout.
+      void api.commerceApi.mergeGuestCart().catch(() => {});
       void useWishlistStore.getState().mergeOnLogin(user.id).catch(() => {});
       void queryClient.invalidateQueries({ queryKey: queryKeys.me() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myOrders() });
@@ -39,9 +38,9 @@ export function useRegister() {
     onSuccess: ({ user, token }) => {
       setAuth(user, token);
       useCartStore.getState().mergeGuestCart(user.id);
-      // Backend mode: fold the guest server cart into the account (§07). The
-      // local cart stays the editing surface and is re-synced at checkout.
-      if (api.commerceApi.isBackend()) void api.commerceApi.mergeGuestCart().catch(() => {});
+      // Fold the guest server cart into the account (§07). The local cart stays
+      // the editing surface and is re-synced at checkout.
+      void api.commerceApi.mergeGuestCart().catch(() => {});
       void useWishlistStore.getState().mergeOnLogin(user.id).catch(() => {});
       invalidateDomain(queryClient, 'userChanged');
       void queryClient.invalidateQueries({ queryKey: queryKeys.myOrders() });
@@ -146,7 +145,6 @@ export function useSessions() {
   return useQuery({
     queryKey: SESSIONS_KEY,
     queryFn: () => api.listSessions(),
-    enabled: isBackendAuthMode(),
     staleTime: 15 * 1000,
   });
 }

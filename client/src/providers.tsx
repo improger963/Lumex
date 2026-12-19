@@ -8,7 +8,6 @@ import {
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { MotionConfig } from 'motion/react';
 import { WifiOff, X } from 'lucide-react';
-import { ErrorState } from './components/common/ErrorState';
 import { PageLoader } from './components/common/PageLoader';
 import { Button } from './components/ui/button';
 import { useSiteContent } from './hooks/useContent';
@@ -26,7 +25,6 @@ import {
 } from './lib/queryKeys';
 import { cn } from './lib/utils';
 import { api } from './services/apiClient';
-import { isBackendAuthMode } from './services/http/client';
 import { getRealtimeClient } from './services/realtime';
 import { ApiError } from './services/types';
 import { useAuthStore } from './store/authStore';
@@ -173,12 +171,9 @@ function AuthHydrator() {
 
   useEffect(() => {
     let active = true;
-    const state = useAuthStore.getState();
-    // Backend mode verifies the HttpOnly cookie even though no token is visible;
-    // demo mode only has something to restore when a local token exists.
-    const shouldRestore = isBackendAuthMode() || Boolean(state.token);
-    if (shouldRestore) setHydrating(true);
-    else return;
+    // The HttpOnly cookie session is verified on every boot; no local token is
+    // ever the credential.
+    setHydrating(true);
 
     void api
       .restoreSession()
@@ -294,11 +289,8 @@ function RealtimeBridge() {
   return null;
 }
 
-function SeedGate({ children }: { children: ReactNode }) {
+function ContentGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const [ready, setReady] = useState(false);
-  const [seedError, setSeedError] = useState(false);
-  const [databaseBlocked, setDatabaseBlocked] = useState(false);
   // CMS copy (announcement strip, hero headline, footer details) arrives ~300 ms
   // after the first paint. Painting the shell before it lands made the whole page
   // jump (CLS 0.13 on / at 768). Both reads share the cache the pages use.
@@ -306,45 +298,20 @@ function SeedGate({ children }: { children: ReactNode }) {
   const settingsQuery = useStoreSettings();
   const contentReady = !contentQuery.isLoading && !settingsQuery.isLoading;
 
-  const runSeed = () => {
-    setSeedError(false);
-    void import('./services/seed')
-      .then(({ ensureSeeded }) => ensureSeeded())
-      .then(() => {
-        setDatabaseBlocked(false);
-        setReady(true);
-      })
-      .catch(() => {
-        setSeedError(true);
-      });
-  };
-
   useEffect(() => {
     document.documentElement.lang = i18n.language || 'hy';
-    const blocked = () => setDatabaseBlocked(true);
-    window.addEventListener('lumex:database-blocked', blocked);
-    runSeed();
-    return () => window.removeEventListener('lumex:database-blocked', blocked);
   }, []);
 
   useEffect(() => {
-    if (ready && contentReady) markStage('gate:open');
-  }, [ready, contentReady]);
+    if (contentReady) markStage('gate:open');
+  }, [contentReady]);
 
-  if (seedError) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-bg-page p-6">
-        <ErrorState onRetry={runSeed} />
-      </div>
-    );
-  }
-
-  if (!ready || !contentReady) {
+  if (!contentReady) {
     return (
       <PageLoader
         fullScreen
         title={t('common.seedingTitle')}
-        subtitle={t(databaseBlocked ? 'retail.databaseBlocked' : 'common.seedingSubtitle')}
+        subtitle={t('common.seedingSubtitle')}
       />
     );
   }
@@ -387,7 +354,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
           <TooltipProvider>
-            <SeedGate>{children}</SeedGate>
+            <ContentGate>{children}</ContentGate>
             <ResponsiveToaster />
           </TooltipProvider>
         </I18nextProvider>

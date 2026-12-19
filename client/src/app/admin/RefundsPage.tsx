@@ -423,18 +423,6 @@ export function RefundsPage() {
   const total = refunds.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / 25));
 
-  if (!api.commerceV7Api.isBackend()) {
-    return (
-      <AdminPage title={t('adminV84.refunds.title')} subtitle={t('adminV84.refunds.subtitle')}>
-        <EmptyStateAdmin
-          title={t('adminV83.demoNoticeTitle')}
-          description={t('adminV83.demoNoticeBody')}
-          action={<span className="text-caption text-ink-muted">{t('adminV83.demoNoticeHint')}</span>}
-        />
-      </AdminPage>
-    );
-  }
-
   return (
     <AdminPage
       title={t('adminV84.refunds.title')}

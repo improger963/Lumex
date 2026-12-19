@@ -175,7 +175,6 @@ export function AdminLayout() {
     if (pathname.startsWith('/admin/users')) return t('admin.sidebar.users');
     if (pathname.startsWith('/admin/settings')) return t('admin.sidebar.settings');
     if (pathname.startsWith('/admin/audit')) return t('adminExtra.auditTitle');
-    if (pathname.startsWith('/admin/backup')) return t('adminExtra.backupTitle');
     if (pathname.startsWith('/admin/finance')) return t('finance.title');
     return t('admin.sidebar.dashboard');
   };

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { getApiBaseUrl, getApiTransport, getBackendToken } from '../http/client';
+import { getApiBaseUrl } from '../http/client';
 import {
   applyDomainInvalidation,
   type DomainEvent,
@@ -10,7 +10,6 @@ import {
   canPublishEvent,
   canReceiveEvent,
   canSubscribeTopic,
-  createSignedDemoToken,
   type RealtimeSessionContext,
 } from './permissions';
 import type {
@@ -23,9 +22,7 @@ import type {
   RealtimeTopic,
   RealtimeTransport,
 } from './types';
-import { LazySocketIoTransport } from './LazySocketIoTransport';
 import { ReverbTransport } from './ReverbTransport';
-import { WebSocketTransport } from './WebSocketTransport';
 
 const DEFAULT_LRU_SIZE = 500;
 const DEFAULT_BURST_THRESHOLD = 20;
@@ -60,7 +57,6 @@ interface PendingReorderEntry {
 
 export interface RealtimeClientOptions {
   transport?: RealtimeTransport;
-  wsUrl?: string;
   tabId?: string;
   getSession?: () => RealtimeSessionContext;
   lruSize?: number;
@@ -122,22 +118,10 @@ export class RealtimeClient {
     this.visibilityPauseMs =
       options.visibilityPauseMs ?? DEFAULT_VISIBILITY_PAUSE_MS;
 
-    if (options.transport) {
-      this.transport = options.transport;
-    } else {
-      const wsUrl = (options.wsUrl ?? '').trim();
-      if (wsUrl) {
-        this.transport = new WebSocketTransport({
-          url: wsUrl,
-          getAuthToken: () => createSignedDemoToken(this.getSession()),
-          onResyncRequired: () => {
-            this.invalidateAllActiveQueries();
-          },
-        });
-      } else {
-        this.transport = new BroadcastChannelTransport();
-      }
-    }
+    // Reverb is the only realtime transport; without an explicit transport the
+    // client degrades to the in-browser BroadcastChannel, which never carries
+    // server events.
+    this.transport = options.transport ?? new BroadcastChannelTransport();
   }
 
   get mode(): RealtimeMode {
@@ -749,53 +733,26 @@ function envString(key: string): string {
 }
 
 /**
- * Transport selection:
- *
- * - `VITE_REALTIME_TRANSPORT=socketio` → the LUMEX backend gateway
- *   (`/realtime`, authenticated with the backend session token). Local mock
- *   mutations keep syncing across tabs through the composed BroadcastChannel.
- * - `VITE_REALTIME_TRANSPORT=reverb` → Laravel Reverb (V9 §3), and so does
- *   backend mode whenever `VITE_REVERB_APP_KEY` is set: the server broadcasts
- *   every domain event over Reverb and no other transport speaks its protocol,
- *   so leaving it off would silently drop the whole realtime surface.
- * - otherwise → unchanged behaviour: `VITE_WS_URL` (dev relay) or the in-browser
- *   `BroadcastChannel`.
+ * Transport selection: Laravel Reverb is the ONLY realtime transport — the
+ * server broadcasts every domain event over Reverb and the client subscribes
+ * to its channels. When Reverb is not configured (no app key/host) the client
+ * degrades to the in-browser BroadcastChannel, which only mirrors local tab
+ * activity and reports `offline` for the server surface.
  */
-function buildTransport(): Pick<RealtimeClientOptions, 'transport' | 'wsUrl'> {
-  const wsUrl = envString('VITE_WS_URL');
-  const mode = envString('VITE_REALTIME_TRANSPORT').toLowerCase();
-  if (mode === 'socketio') {
-    const url =
-      envString('VITE_REALTIME_URL') || envString('VITE_API_BASE_URL') || 'http://localhost:4000';
-    return {
-      transport: new LazySocketIoTransport({
-        url,
-        getToken: getBackendToken,
-        onResyncRequired: () => singletonClient?.invalidateActiveQueries(),
-        crossTab: new BroadcastChannelTransport(),
-      }),
-    };
-  }
-
-  if (mode === 'reverb' || (mode === '' && getApiTransport() === 'http')) {
-    const reverb = buildReverbTransport();
-    if (reverb) return { transport: reverb };
-  }
-
-  return { wsUrl };
+function buildTransport(): Pick<RealtimeClientOptions, 'transport'> {
+  return { transport: buildReverbTransport() ?? new BroadcastChannelTransport() };
 }
 
 /**
  * Reverb needs an app key and a reachable host; without either there is nothing
- * to connect to, so the caller falls back to the previous behaviour rather than
+ * to connect to, so the caller falls back to the BroadcastChannel rather than
  * wiring a transport that can only report `offline`.
  */
 function buildReverbTransport(): RealtimeTransport | null {
   const appKey = envString('VITE_REVERB_APP_KEY');
   if (!appKey) return null;
 
-  // Reverb-specific values first: `VITE_REALTIME_URL` also feeds the Socket.IO
-  // gateway, which is a different origin, so it is only a fallback here.
+  // Reverb-specific values first; `VITE_REALTIME_URL` is only a fallback here.
   const reverbHost = [envString('VITE_REVERB_HOST'), envString('VITE_REVERB_PORT')]
     .filter(Boolean)
     .join(':');

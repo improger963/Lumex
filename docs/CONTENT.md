@@ -1,39 +1,26 @@
 # LUMEX CMS — Content Model & Authoring Guide
 
-> Living spec for the Workstream-2 content layer. Mirrors the code in
-> `src/services/types.ts` (content model), `src/services/mockApiContent.ts`
-> (engine), `src/services/contentSeed.ts` (defaults), `src/lib/contentRules.ts`
+> Living spec for the content layer. Mirrors the code in
+> `src/services/types.ts` (content model), `src/lib/contentRules.ts`
 > (pure rules), `src/lib/richText.ts` (sanitizer) and `src/hooks/useContent.ts`
-> (read/write hooks). In authoritative mode the same contract is owned by
-> `server/app/Services/Content/` and `server/app/Models/ContentRecord.php` (§12).
-> Keep this file and those modules in sync.
+> (read/write hooks). The contract is owned by `server/app/Services/Content/`
+> and `server/app/Models/ContentRecord.php` (§12). Keep this file and those
+> modules in sync.
 
-## 1. Demo limitation (read first)
+## 1. Server authority (read first)
 
-With `VITE_API_TRANSPORT=mock` (the default) LUMEX is **browser-only**: all content
-lives in IndexedDB (`lumex_db`) and there is no backend. Consequences that are true
-and must never be hidden:
-
-- Content authored in Admin is visible **in that browser only**. Another device
-  or a cleared browser profile starts from the seed defaults again.
-- Cross-tab sync is real (BroadcastChannel + the `contentChanged` invalidation
-  domain). Cross-**device** sync would require a real server; the WebSocket
-  transport (`client/devtools/dev-relay.mjs`, enabled by `VITE_WS_URL`) only relays
-  events between tabs of the same relay, it does not persist content.
-- Backups/exports (`BackupPage`) are the durable artifact: they serialize the
-  content + media stores so a shop can move data between browsers.
-
-With `VITE_API_TRANSPORT=http` the server is the authority and every limitation above
-disappears — see **§12**. The two modes are never mixed silently: a backend-only
-primitive (media folders, private documents, byte replacement, the chat order link)
-rejects with `501 NOT_IMPLEMENTED` offline rather than pretending to work.
+The Laravel backend is the single authority for all content: MySQL `content_records`,
+versioned authoring, capability-gated writes and post-commit `content.changed`
+broadcasts. The legacy browser-only mode (IndexedDB content store, client seed
+defaults, demo transport) has been **removed** — content authored in Admin is
+visible to every device, and nothing is fabricated when the server is unreachable.
 
 ## 2. Two content layers (what lives where)
 
 | Layer | Holds | Source of truth | Editable in Admin |
 |-------|-------|-----------------|-------------------|
 | **System UI strings** | buttons, labels, form hints, nav chrome, empty states, error copy | `src/lib/i18n.ts` (flat hy/ru dictionary, key-parity enforced) | No — code change |
-| **Marketing / informational content** | hero, benefits, CTA, FAQ, banners, announcement, pages, legal/consent, site identity, SEO defaults, navigation links | IndexedDB `content` store, seeded from `contentSeed.ts` | Yes — CMS |
+| **Marketing / informational content** | hero, benefits, CTA, FAQ, banners, announcement, pages, legal/consent, site identity, SEO defaults, navigation links | MySQL content records (`ContentRecord`), seeded by `ContentDefaultsSeeder` | Yes — CMS |
 
 Rule of thumb: if a visitor-facing string is *merchandising* (it sells or
 informs) it belongs in the content store; if it is *chrome* (it operates the
@@ -195,23 +182,22 @@ still referenced — no orphaned image can silently break the storefront.
 
 ## 9. Realtime & cache invalidation
 
-A committed mutation makes `apiClient` publish ONE `content.changed` event on the
-`public` topic. `RealtimeClient` maps it to the `contentChanged` domain, and
+A committed mutation persists server-side first; the backend then publishes ONE
+`content.changed` event on the `public` topic (`ContentEvent`, after commit).
+`RealtimeClient` maps it to the `contentChanged` domain, and
 `DOMAIN_INVALIDATION_MAP.contentChanged` (`src/lib/queryKeys.ts`) invalidates:
 the public aggregate, every content list/record/versions/completeness query, the
 media registry, the sitemap, and the admin audit log. `subscribeCrossTabDomainSync`
 replays the same invalidation in every other open tab. Net effect: edit in Admin,
-watch the storefront update live — no reload, in any tab of the same browser.
+watch the storefront update live — no reload, across devices.
 
 ## 10. Seeding & migration safety
 
-`ensureContentSeeded(db)` is idempotent and independent of the product/order
-seed. It writes a `meta.contentSeeded` marker and only inserts records whose
-`key` does not already exist, so re-running it (or upgrading `DB_VERSION` 7 → 8)
-never overwrites authored content and never touches orders/carts/users/sessions.
-Seed text is copied verbatim from the current `i18n.ts` hy/ru marketing strings,
-so the migrated storefront is pixel-identical to the pre-CMS one until an editor
-changes something.
+`ContentDefaultsSeeder` is insert-if-missing: it only inserts records whose `key`
+does not already exist, so re-running it never overwrites authored content and
+never touches orders/carts/users/sessions. Seed text is copied verbatim from the
+original hy/ru marketing strings, so the migrated storefront is pixel-identical to
+the pre-CMS one until an editor changes something.
 
 ## 11. Completeness dashboard
 
@@ -226,7 +212,7 @@ publish, not after.
 
 ## 12. V9 — the server-backed CMS (authoritative mode)
 
-With `VITE_API_TRANSPORT=http` the same model, the same keys, the same lifecycle and
+The same model, the same keys, the same lifecycle and
 the same fallback chain are owned by the backend. The client types in §4 are the
 contract; the server stores them verbatim (kind values are camelCase precisely so the
 API does not need a translation layer to read its own records back).

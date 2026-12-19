@@ -1,11 +1,13 @@
 import { MIN_BEST_SELLER_PRODUCTS, MIN_CO_PURCHASE_ORDERS } from '../../lib/recommendations';
 import { matchNamedEntity } from '../../lib/search';
-import type { BestSellerResult, CoPurchaseResult } from '../mockApi';
 import { ApiError } from '../types';
 import type {
   AdminProduct,
+  BestSellerResult,
   Brand,
+  BrandPayload,
   CartValidationLineIssue,
+  CoPurchaseResult,
   GetProductsParams,
   LocalizedString,
   Paginated,
@@ -457,6 +459,45 @@ export function fetchBrands(): Promise<Brand[]> {
   );
 }
 
+/* ------------------------------- admin brands ------------------------------ */
+
+/**
+ * POST /admin/catalog/brands. The server refuses a taken slug with 409 SLUG_TAKEN and
+ * audits the write, so no duplicate check is repeated here (§4).
+ */
+export function adminCreateBrand(payload: BrandPayload): Promise<Brand> {
+  return request<Record<string, unknown>>('/admin/catalog/brands', {
+    method: 'POST',
+    body: { ...payload },
+  }).then(mapBrand);
+}
+
+/** PATCH /admin/catalog/brands/{brand}. `expectedVersion` drives the 409 conflict path. */
+export function adminUpdateBrand(id: string, payload: Partial<BrandPayload>): Promise<Brand> {
+  return request<Record<string, unknown>>(`/admin/catalog/brands/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { ...payload },
+  }).then(mapBrand);
+}
+
+/**
+ * DELETE /admin/catalog/brands/{brand}.
+ *
+ * A brand that still carries products is never cascade-deleted: the server deactivates
+ * it and answers `{deactivated:true, reason:'referenced_by_products'}`. The console
+ * contract is an error (nothing was removed), so the refusal is surfaced with the same
+ * code the operator used to get — the brand stays visible, just unpublished.
+ */
+export async function adminDeleteBrand(id: string): Promise<void> {
+  const res = await request<{ deactivated?: boolean; reason?: string } | null>(
+    `/admin/catalog/brands/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+  if (res && res.deactivated) {
+    throw new ApiError(400, 'BRAND_IN_USE', 'Cannot delete brand with products');
+  }
+}
+
 /**
  * GET /catalog/products/{identifier}/related — operator-curated relations plus
  * the shared-taxonomy neighbours the engine resolves. Never a popularity claim.
@@ -659,6 +700,14 @@ export function toProductPatchBody(payload: Partial<ProductPayload>): ProductPat
   if (typeof payload.expectedVersion === 'number') body.expectedVersion = payload.expectedVersion;
 
   return body;
+}
+
+/** GET /admin/catalog/products/sku-suggestion
+ * The server allocates the next free code from the rows it already holds, so the
+ * create form can never propose a SKU that the unique index would reject (§4). */
+export async function adminSuggestProductSku(): Promise<string> {
+  const { sku } = await request<{ sku: string }>('/admin/catalog/products/sku-suggestion');
+  return sku;
 }
 
 /** POST /admin/catalog/products */

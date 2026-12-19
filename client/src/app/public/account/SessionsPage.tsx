@@ -8,7 +8,6 @@ import { useFocusHeading } from '../../../hooks/useFocusHeading';
 import { useLogoutAll, useRevokeSession, useSessions } from '../../../hooks/useAuth';
 import { usePageSeo } from '../../../lib/seo';
 import { cn } from '../../../lib/utils';
-import { isBackendAuthMode } from '../../../services/http/client';
 import type { AccountSession } from '../../../services/types';
 import { useAuthStore } from '../../../store/authStore';
 
@@ -49,15 +48,12 @@ function formatMoment(value: string | null): string {
 /**
  * Active sessions and security information for the signed-in account.
  *
- * The demo store has no notion of server sessions, so the page states that
- * explicitly instead of pretending: session management is a backend-mode
- * capability (`GET/DELETE /api/v1/auth/sessions`).
+ * Session management is a server capability (`GET/DELETE /api/v1/auth/sessions`).
  */
 export function SessionsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const headingRef = useFocusHeading();
-  const backend = isBackendAuthMode();
   const user = useAuthStore((s) => s.user);
   const sessionsQuery = useSessions();
   const revokeMutation = useRevokeSession();
@@ -126,11 +122,7 @@ export function SessionsPage() {
         </CardHeader>
 
         <CardContent className="space-y-4 p-4 sm:p-6">
-          {!backend ? (
-            <p className="rounded-control bg-surface-muted px-3 py-2 text-small text-ink-muted">
-              {t('account.sessions.demoNotice')}
-            </p>
-          ) : sessionsQuery.isError ? (
+          {sessionsQuery.isError ? (
             <div className="space-y-3">
               <p className="text-small text-status-danger">{t('common.errorDescription')}</p>
               <Button variant="outline" size="sm" onClick={() => void sessionsQuery.refetch()}>
@@ -188,7 +180,7 @@ export function SessionsPage() {
             </ul>
           )}
 
-          {backend && sessions.length > 1 ? (
+          {sessions.length > 1 ? (
             <div className="border-t border-border-subtle pt-4">
               <Button
                 variant="outline"

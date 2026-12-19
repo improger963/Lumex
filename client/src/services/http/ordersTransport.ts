@@ -1,47 +1,19 @@
 import { ApiError } from '../types';
-import * as mock from '../mockApi';
 import type { Address, AddressPayload, AdminOrdersParams, Order, OrderStatus, Paginated, Product } from '../types';
 
 /** The catalogue facts a cart line needs to be addressed server-side (public-safe). */
 type SkuSource = Pick<Product, 'sku' | 'variants'>;
 import * as http from './orders';
 import * as commerce from './commerce';
-import { getApiTransport } from './client';
 
 /**
- * Transport selector for the V6 cart / checkout / order / address domain (§40–§43).
+ * HTTP transport for the V6 cart / checkout / order / address domain (§40–§43).
  *
- * Two explicit modes, never blended:
- *
- * - `VITE_API_TRANSPORT=mock` (default): the account screens keep reading the
- *   IndexedDB demo exactly as before, so nothing about the offline demo changes.
- *
- * - `VITE_API_TRANSPORT=http`: every call goes to `/api/v1` and the backend's
- *   authoritative projection is normalized into the storefront `Order` / `Address`
- *   shapes UNCHANGED. There is deliberately no fallback to mock on failure — an
- *   unreachable server must never silently present demo orders (§43). Backend-only
- *   primitives with no demo counterpart (server cart, checkout session, live
- *   placement) reject loudly via {@link backendOnly} in demo mode rather than
- *   fabricating a quote or an order.
+ * Every call goes to `/api/v1` and the backend's authoritative projection is
+ * normalized into the storefront `Order` / `Address` shapes UNCHANGED. There is
+ * deliberately no fallback — an unreachable server must never silently present
+ * stale orders (§43).
  */
-
-type Mode = 'mock' | 'http';
-
-function mode(): Mode {
-  return getApiTransport() === 'http' ? 'http' : 'mock';
-}
-
-function backendOnly<T>(what: string): Promise<T> {
-  return Promise.reject(
-    new ApiError(
-      mode() === 'http' ? 500 : 501,
-      'NOT_IMPLEMENTED',
-      mode() === 'http'
-        ? `${what} reached the backend unexpectedly`
-        : `${what} requires VITE_API_TRANSPORT=http`,
-    ),
-  );
-}
 
 /** Map the storefront AddressPayload onto the backend structured address body. */
 function toAddressInput(payload: Partial<AddressPayload>): http.AddressInput {
@@ -62,25 +34,19 @@ function toAddressInput(payload: Partial<AddressPayload>): http.AddressInput {
 }
 
 export const ordersTransport = {
-  isBackend(): boolean {
-    return mode() === 'http';
-  },
 
   // ---- Account order history (§29 / §42) --------------------------------
   async getMyOrders(query: http.Query = {}): Promise<Order[]> {
-    if (mode() !== 'http') return mock.getMyOrders();
     const page = await http.getMyOrders(query);
     return page.items.map(http.normalizeOrder);
   },
 
   async getMyOrder(id: string): Promise<Order> {
-    if (mode() !== 'http') return mock.getMyOrder(id);
     const { order } = await http.getMyOrder(id);
     return http.normalizeOrder(order);
   },
 
   async cancelMyOrder(id: string, reasonCode = 'customer_request'): Promise<Order> {
-    if (mode() !== 'http') return mock.cancelMyOrder(id);
     const { order } = await http.cancelMyOrder(id, { reasonCode });
     return http.normalizeOrder(order);
   },
@@ -88,93 +54,74 @@ export const ordersTransport = {
   // Guest tracking needs the scoped access token the current UI does not collect
   // yet; keep the demo lookup and surface the real one only against the backend.
   async trackOrder(orderNumber: string, token: string): Promise<Order> {
-    if (mode() !== 'http') return mock.getOrder(orderNumber, token);
     const { order } = await http.trackOrder(orderNumber, token);
     return http.normalizeOrder(order);
   },
 
   // ---- Saved addresses (§10 / §42) --------------------------------------
   async getMyAddresses(): Promise<Address[]> {
-    if (mode() !== 'http') return mock.getMyAddresses();
     const { items } = await http.listAddresses();
     return items.map((a) => http.normalizeAddress(a));
   },
 
   async createAddress(payload: AddressPayload): Promise<Address> {
-    if (mode() !== 'http') return mock.createAddress(payload);
     const { address } = await http.createAddress(toAddressInput(payload));
     return http.normalizeAddress(address);
   },
 
   async updateAddress(id: string, payload: Partial<AddressPayload>): Promise<Address> {
-    if (mode() !== 'http') return mock.updateAddress(id, payload);
     const { address } = await http.updateAddress(id, toAddressInput(payload));
     return http.normalizeAddress(address);
   },
 
   async deleteAddress(id: string): Promise<void> {
-    if (mode() !== 'http') return mock.deleteAddress(id);
     await http.deleteAddress(id);
   },
 
   async setDefaultAddress(id: string): Promise<Address> {
-    if (mode() !== 'http') return mock.setDefaultAddress(id);
     const { address } = await http.setDefaultAddress(id);
     return http.normalizeAddress(address);
   },
 
   // ---- Server cart (§40) — backend-only; demo keeps its local cartStore ----
   getCart(): Promise<http.BackendCart> {
-    if (mode() === 'http') return http.getCart();
-    return backendOnly<http.BackendCart>('Server-authoritative cart');
+    return http.getCart();
   },
   addCartItem(input: http.CartLineInput): Promise<http.BackendCart> {
-    if (mode() === 'http') return http.addCartItem(input);
-    return backendOnly<http.BackendCart>('Server cart add');
+    return http.addCartItem(input);
   },
   updateCartItem(itemId: number, quantity: string | number): Promise<http.BackendCart> {
-    if (mode() === 'http') return http.updateCartItem(itemId, quantity);
-    return backendOnly<http.BackendCart>('Server cart update');
+    return http.updateCartItem(itemId, quantity);
   },
   removeCartItem(itemId: number): Promise<http.BackendCart> {
-    if (mode() === 'http') return http.removeCartItem(itemId);
-    return backendOnly<http.BackendCart>('Server cart remove');
+    return http.removeCartItem(itemId);
   },
   clearCart(): Promise<http.BackendCart> {
-    if (mode() === 'http') return http.clearCart();
-    return backendOnly<http.BackendCart>('Server cart clear');
+    return http.clearCart();
   },
   setCartCoupon(code: string | null): Promise<http.BackendCart> {
-    if (mode() === 'http') return http.setCartCoupon(code);
-    return backendOnly<http.BackendCart>('Server cart coupon');
+    return http.setCartCoupon(code);
   },
   mergeGuestCart(): Promise<http.BackendCart> {
-    if (mode() === 'http') return http.mergeGuestCart();
-    return backendOnly<http.BackendCart>('Guest cart merge');
+    return http.mergeGuestCart();
   },
 
   // ---- Checkout session (§41) — backend-only ----------------------------
   beginCheckout(body?: Record<string, unknown>): Promise<http.BackendCheckout> {
-    if (mode() === 'http') return http.beginCheckout(body);
-    return backendOnly<http.BackendCheckout>('Checkout session');
+    return http.beginCheckout(body);
   },
   updateCheckout(uuid: string, body: Record<string, unknown>): Promise<http.BackendCheckout> {
-    if (mode() === 'http') return http.updateCheckout(uuid, body);
-    return backendOnly<http.BackendCheckout>('Checkout update');
+    return http.updateCheckout(uuid, body);
   },
   quoteCheckout(uuid: string): Promise<http.BackendCheckout> {
-    if (mode() === 'http') return http.quoteCheckout(uuid);
-    return backendOnly<http.BackendCheckout>('Checkout quote');
+    return http.quoteCheckout(uuid);
   },
   placeOrder(uuid: string, input: http.PlaceOrderInput): Promise<PlacedOrder> {
-    if (mode() === 'http') {
       return http.placeOrder(uuid, input).then((r) => ({
         order: http.normalizeOrder(r.order),
         replayed: r.replayed,
         trackingToken: r.trackingToken ?? null,
       }));
-    }
-    return backendOnly<PlacedOrder>('Order placement');
   },
 
   /**
@@ -185,7 +132,6 @@ export const ordersTransport = {
    * missing product rejects loudly — nothing is silently dropped or substituted.
    */
   async syncCart(lines: CartSyncLine[], productsById: Record<string, SkuSource | undefined>): Promise<http.BackendCart> {
-    if (mode() !== 'http') return backendOnly<http.BackendCart>('Server cart sync');
     const payload = lines.map((line) => {
       const product = productsById[line.productId];
       if (!product?.sku) {
@@ -251,8 +197,7 @@ export const ordersTransport = {
    * Screens that address the server's own rows read this instead of guessing.
    */
   rawAdminOrder(id: string): Promise<http.BackendOrder> {
-    if (mode() === 'http') return http.adminGetOrder(id).then((r) => r.order);
-    return backendOnly<http.BackendOrder>('Raw backend order projection');
+    return http.adminGetOrder(id).then((r) => r.order);
   },
 
   /**
@@ -262,15 +207,12 @@ export const ordersTransport = {
    * the recipient's name, phone or email), so the picker never invents candidates.
    */
   rawAdminListOrders(params: AdminOrdersParams = {}): Promise<http.Paginated<http.BackendOrder>> {
-    if (mode() === 'http') {
       return http.adminListOrders({
         q: params.q || undefined,
         status: params.status ? http.BACKEND_ORDER_STATUS[params.status] ?? params.status : undefined,
         page: params.page,
         pageSize: params.pageSize,
       });
-    }
-    return backendOnly<http.Paginated<http.BackendOrder>>('Raw backend order list');
   },
 
   /**

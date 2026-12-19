@@ -1,18 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  SEED_BRANDS,
-  SEED_CATEGORIES,
-} from '../src/services/catalogSeedData.mjs';
 
 /**
  * Builds the XML sitemap architecture described in LUMEX_SEO_GUIDELINES.md:
  * one sitemap index plus typed child sitemaps, every URL emitted as the
  * canonical production URL with reciprocal Armenian/Russian hreflang
- * alternates. `lastmod` is intentionally omitted: the demo store has no
- * trustworthy per-resource modification timestamps and fabricated dates are
+ * alternates. `lastmod` is intentionally omitted: the server's per-resource
+ * modification timestamps are not exposed publicly and fabricated dates are
  * worse than none.
+ *
+ * Catalog slugs (categories, brands, products) are read from the real backend
+ * — there is no seeded catalog in the repository (§ real-backend-only). When
+ * the API is unreachable the dynamic urlsets stay empty and the build warns;
+ * static pages are always emitted.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -24,6 +25,47 @@ const sitemapsDir = path.resolve(publicDir, 'sitemaps');
 const RAW_ORIGIN =
   process.env.VITE_SITE_URL || process.env.SITE_URL || 'https://lumex.am';
 const BASE_URL = resolveOrigin(RAW_ORIGIN);
+const API_BASE = (process.env.LUMEX_API_URL || 'http://localhost:8000/api/v1/catalog').replace(/\/+$/, '');
+
+async function fetchJson(pathname, searchParams = {}) {
+  const url = new URL(`${API_BASE}${pathname}`);
+  for (const [key, value] of Object.entries(searchParams)) url.searchParams.set(key, String(value));
+  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error(`${pathname}: HTTP ${response.status}`);
+  return response.json();
+}
+
+/** Collects every published slug the live catalog exposes, paginating fully. */
+async function collectCatalogSlugs() {
+  const categories = [];
+  const brands = [];
+  const products = [];
+  try {
+    const categoryPage = await fetchJson('/categories');
+    for (const category of categoryPage.items ?? []) {
+      if (category.slug) categories.push(`/category/${category.slug}`);
+    }
+    const brandPage = await fetchJson('/brands');
+    for (const brand of brandPage.items ?? []) {
+      if (brand.slug) brands.push(`/brand/${brand.slug}`);
+    }
+    let page = 1;
+    for (;;) {
+      const productPage = await fetchJson('/products', { page, pageSize: 100 });
+      for (const product of productPage.items ?? []) {
+        if (product.slug) products.push(`/product/${product.slug}`);
+      }
+      if (page >= (productPage.totalPages ?? 1)) break;
+      page += 1;
+    }
+  } catch (error) {
+    console.warn(
+      `[sitemap] Catalog API unreachable (${API_BASE}): ${error.message}. ` +
+        'Dynamic urlsets will be empty; start the backend before a full build.',
+    );
+  }
+  return { categories, brands, products };
+}
 
 function resolveOrigin(value) {
   try {
@@ -114,19 +156,7 @@ const PAGES = [
   '/legal/terms',
 ];
 
-const CATEGORIES = SEED_CATEGORIES.map((category) => `/category/${category.slug}`);
-const BRANDS = SEED_BRANDS.map((brand) => `/brand/${brand.slug}`);
-
-// Active seeded products (290 of 300; index >= 290 is inactive) follow the
-// documented slug pattern `${brand.slug}-${category.slug}-${num}`.
-const PRODUCTS = [];
-for (let i = 0; i < 290; i += 1) {
-  const num = i + 1;
-  const category = SEED_CATEGORIES[i % SEED_CATEGORIES.length];
-  const brand =
-    SEED_BRANDS[(i * 3 + Math.floor(i / 20)) % SEED_BRANDS.length];
-  PRODUCTS.push(`/product/${brand.slug}-${category.slug}-${num}`);
-}
+const { categories: CATEGORIES, brands: BRANDS, products: PRODUCTS } = await collectCatalogSlugs();
 
 fs.mkdirSync(sitemapsDir, { recursive: true });
 

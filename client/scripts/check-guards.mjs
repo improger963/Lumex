@@ -20,8 +20,8 @@ const COLOR_ALLOWLIST = [
   'index.css',
   path.join('components', 'layout', 'Logo.tsx'),
 ];
-/** Files permitted to reference the legacy PG- SKU (seed migration + its tests). */
-const BRANDING_ALLOWLIST = [path.join('services', 'seed.ts')];
+/** Files permitted to reference the legacy PG- SKU (none today; kept as a regression guard). */
+const BRANDING_ALLOWLIST = [];
 
 const ALLOWED_ROUNDED = new Set([
   'rounded-checkbox',
@@ -165,12 +165,6 @@ const RULES = [
     pattern: /href=(?:["'`]#["'`]|\{\s*["'`]#["'`]\s*\})|on(?:Click|Change|Submit)=\{\(\)\s*=>\s*\{\s*\}\}/,
     allow: (rel) => !isTokenScanTarget(rel),
     message: 'Dead control — href="#" or an empty handler. Wire it to real behaviour or remove it.',
-  },
-  {
-    id: 'native-mockapi-ui',
-    pattern: /from\s+['"][^'"]*services\/mockApi/,
-    allow: (rel) => !isTokenScanTarget(rel),
-    message: 'UI must call the api facade (services/apiClient), never mockApi directly.',
   },
   {
     id: 'raw-query-key',

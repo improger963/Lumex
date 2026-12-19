@@ -1,5 +1,8 @@
 import type { Paginated, Query } from './inventory';
-import { request } from './client';
+import type { CustomerGroup, OrderStatus, PaymentStatus } from '../types';
+import { request, requestAllPages } from './client';
+import { orderStatus, paymentStatus } from './orders';
+import { assignCustomerPricing, listCustomerPricing, revokeCustomerPricing } from './pricing';
 
 /**
  * Backend V8.3.2 CRM transport over `/api/v1` (§3).
@@ -230,4 +233,284 @@ export function updateProfile(
     method: 'PATCH',
     body: payload,
   }).then(unwrap);
+}
+
+// -----------------------------------------------------------------------------
+// Customer directory & 360° overview
+// -----------------------------------------------------------------------------
+
+/**
+ * The two contact identities the directory can list.
+ *
+ * There is no third "typed-in CRM card": a profile row is a foreign key into
+ * `users`, so a contact with no account cannot exist server-side. Registering one
+ * is a users-console decision (`/admin/users`), never a side effect of browsing.
+ */
+export type CustomerSource = 'account' | 'guest';
+
+/** The commercial tiers the pricing engine knows; `new`/`returning` mean "no live tier". */
+export type CustomerPricingGroup = 'wholesale' | 'vip';
+
+export type CustomerListItem = {
+  /** `acc:<userId>` or `guest:<normalized phone digits>` — the directory's stable key. */
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  group?: CustomerGroup;
+  source: CustomerSource;
+  userId?: string;
+  /** True when a `users` row backs the row, i.e. the contact block is editable. */
+  linked: boolean;
+  orderCount: number;
+  lastOrderAt?: string;
+};
+
+/** A saved address as the overview renders it — no order-snapshot fields are invented. */
+export type CustomerAddressRow = {
+  id: string;
+  label: string;
+  recipientName: string;
+  phone: string;
+  region: string;
+  city: string;
+  address: string;
+  isDefault: boolean;
+};
+
+export type CustomerProfile = CustomerListItem & {
+  notes?: string;
+  /** Marketing segment from the CRM classification panel — separate from `group`. */
+  segment?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  orders: Array<{
+    id: string;
+    orderNumber: string;
+    status: OrderStatus;
+    paymentStatus: PaymentStatus;
+    total: number;
+    createdAt: string;
+  }>;
+  deliveredCount: number;
+  completedPurchaseCount: number;
+  netCompletedTotal: number;
+  aov: number;
+  /** Number of orders AOV is divided by — surfaced alongside aov in the UI. */
+  aovDenominator: number;
+  /** Unsettled receivables in luma; null when the identity owns no ledger row. */
+  outstandingMinor: number | null;
+  addresses: CustomerAddressRow[];
+  returns: Array<{
+    id: string;
+    orderId: string;
+    status: string;
+    refundStatus: string | null;
+    createdAt: string;
+  }>;
+  conversations: Array<{
+    id: string;
+    status: string;
+    visitorName: string;
+    lastMessageAt: string;
+  }>;
+};
+
+type BackendDirectoryRow = {
+  id: string;
+  userId: string | null;
+  name: string;
+  phone: string;
+  email: string | null;
+  group: CustomerGroup | null;
+  source: CustomerSource;
+  linked: boolean;
+  orderCount: number;
+  lastOrderAt: string | null;
+};
+
+type BackendOverviewRow = BackendDirectoryRow & {
+  notes: string | null;
+  segment: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  orders: Array<{
+    id: string;
+    orderNumber: string | null;
+    status: string;
+    paymentStatus: string;
+    total: number;
+    createdAt: string | null;
+  }>;
+  deliveredCount: number;
+  completedPurchaseCount: number;
+  netCompletedTotal: number;
+  aov: number;
+  aovDenominator: number;
+  outstandingMinor: number | null;
+  addresses: Array<{
+    id: string;
+    label: string | null;
+    recipientName: string | null;
+    phone: string | null;
+    region: string | null;
+    city: string | null;
+    addressLine: string | null;
+    isDefault: boolean;
+  }>;
+  returns: Array<{
+    id: string;
+    orderId: string;
+    status: string;
+    refundStatus: string | null;
+    createdAt: string | null;
+  }>;
+  conversations: Array<{
+    id: string;
+    status: string;
+    visitorName: string | null;
+    lastMessageAt: string | null;
+  }>;
+};
+
+function toListItem(row: BackendDirectoryRow): CustomerListItem {
+  return {
+    id: row.id,
+    userId: row.userId ?? undefined,
+    name: row.name,
+    phone: row.phone ?? '',
+    email: row.email ?? undefined,
+    group: row.group ?? undefined,
+    source: row.source,
+    linked: !!row.linked,
+    orderCount: row.orderCount ?? 0,
+    lastOrderAt: row.lastOrderAt ?? undefined,
+  };
+}
+
+/**
+ * Every contact in one call, the way the directory screen consumes it. The server
+ * caps a page at 100 rows, so `requestAllPages` walks the pages instead of silently
+ * truncating the console's customer list.
+ */
+export async function listDirectory(
+  params: { q?: string; group?: CustomerGroup } = {},
+): Promise<CustomerListItem[]> {
+  const page = await requestAllPages<BackendDirectoryRow>('/admin/crm/directory', {
+    ...params,
+    pageSize: 500,
+  });
+  return (page.items ?? []).map(toListItem);
+}
+
+export function getOverview(id: string): Promise<CustomerProfile> {
+  return request<{ data: BackendOverviewRow }>('/admin/crm/directory/overview', { query: { id } })
+    .then((payload) => {
+      const row = unwrap(payload);
+      return {
+        ...toListItem(row),
+        notes: row.notes ?? undefined,
+        segment: row.segment ?? null,
+        createdAt: row.createdAt ?? undefined,
+        updatedAt: row.updatedAt ?? undefined,
+        orders: (row.orders ?? []).map((o) => ({
+          id: o.id,
+          orderNumber: o.orderNumber ?? o.id,
+          status: orderStatus(o.status),
+          paymentStatus: paymentStatus(o.paymentStatus),
+          total: o.total ?? 0,
+          createdAt: o.createdAt ?? '',
+        })),
+        deliveredCount: row.deliveredCount ?? 0,
+        completedPurchaseCount: row.completedPurchaseCount ?? 0,
+        netCompletedTotal: row.netCompletedTotal ?? 0,
+        aov: row.aov ?? 0,
+        aovDenominator: row.aovDenominator ?? 0,
+        outstandingMinor: row.outstandingMinor ?? null,
+        // The saved-address resource renders `addressLine`; the console's row shape
+        // calls the same string `address`.
+        addresses: (row.addresses ?? []).map((a) => ({
+          id: a.id,
+          label: a.label ?? '',
+          recipientName: a.recipientName ?? '',
+          phone: a.phone ?? '',
+          region: a.region ?? '',
+          city: a.city ?? '',
+          address: a.addressLine ?? '',
+          isDefault: !!a.isDefault,
+        })),
+        // Nullable timestamps collapse to '' here as they do above: the console's
+        // date renderer takes a non-null ISO string and passes an unparseable value
+        // through untouched, so an absent date renders as blank rather than "null".
+        returns: (row.returns ?? []).map((r) => ({
+          id: r.id,
+          orderId: r.orderId,
+          status: r.status,
+          refundStatus: r.refundStatus ?? null,
+          createdAt: r.createdAt ?? '',
+        })),
+        conversations: (row.conversations ?? []).map((c) => ({
+          id: c.id,
+          status: c.status,
+          visitorName: c.visitorName ?? '',
+          lastMessageAt: c.lastMessageAt ?? '',
+        })),
+      };
+    });
+}
+
+/** Contact block only — the tier has its own audited pricing endpoint (§4). */
+export async function saveCustomer(input: {
+  id: string | number;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+}): Promise<CustomerListItem> {
+  const numeric = Number(String(input.id).replace(/^acc:/, ''));
+  const payload = await request<{ data: BackendDirectoryRow }>(`/admin/crm/customers/${numeric}`, {
+    method: 'PATCH',
+    body: {
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      email: input.email.trim(),
+      notes: input.notes.trim(),
+    },
+  });
+  return toListItem(unwrap(payload));
+}
+
+/**
+ * Move a customer between the tiers the directory shows.
+ *
+ * `wholesale`/`vip` are live `customer_pricing_assignments` rows — exactly what
+ * `PricingContext::forUser()` resolves at quote time — so claiming one assigns it
+ * and dropping back to `new`/`returning` revokes it, letting the server re-derive
+ * the history-based label. The browser never prices anything from a tier (§4).
+ */
+export async function assignGroup(
+  userId: string,
+  group: CustomerGroup,
+): Promise<{ group: CustomerGroup }> {
+  const live = await listCustomerPricing({ userId, live: true, pageSize: 50 });
+  await Promise.all(
+    live.items.map((assignment) => revokeCustomerPricing(assignment.id, 'Reclassified from the customer directory')),
+  );
+  if (group === 'wholesale' || group === 'vip') {
+    await assignCustomerPricing(userId, { group });
+  }
+  return { group };
+}
+
+/**
+ * The signed-in shopper's own live tier, resolved by the server.
+ *
+ * Read-only and identity-scoped: it labels a tier the storefront is already
+ * showing, and every figure the tier produces arrives on the server-priced payload.
+ */
+export async function getPricingGroup(): Promise<{ group: CustomerPricingGroup | undefined }> {
+  const payload = await request<{ group: string | null }>('/account/pricing-group');
+  return {
+    group: payload.group === 'wholesale' || payload.group === 'vip' ? payload.group : undefined,
+  };
 }

@@ -6,6 +6,7 @@ use App\Events\CatalogEvent;
 use App\Events\ChatEvent;
 use App\Events\CommerceEvent;
 use App\Events\ContentEvent;
+use App\Events\EngagementEvent;
 use App\Events\FinanceEvent;
 use App\Events\IdentityEvent;
 use App\Events\OrderEvent;
@@ -18,6 +19,7 @@ use App\Listeners\RecordCatalogAudit;
 use App\Listeners\RecordChatAudit;
 use App\Listeners\RecordCommerceAudit;
 use App\Listeners\RecordContentAudit;
+use App\Listeners\RecordEngagementAudit;
 use App\Listeners\RecordFinanceAudit;
 use App\Listeners\RecordOrderAudit;
 use App\Listeners\RecordPricingAudit;
@@ -405,5 +407,6 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(FinanceEvent::class, [RecordFinanceAudit::class, 'handle']);
         Event::listen(ContentEvent::class, [RecordContentAudit::class, 'handle']);
         Event::listen(ChatEvent::class, [RecordChatAudit::class, 'handle']);
+        Event::listen(EngagementEvent::class, [RecordEngagementAudit::class, 'handle']);
     }
 }

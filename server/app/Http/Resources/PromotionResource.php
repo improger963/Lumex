@@ -77,6 +77,8 @@ final class PromotionResource extends JsonResource
                 : null,
             'version' => (int) $p->version,
             'internalNotes' => $admin ? $p->internal_notes : null,
+            'createdAt' => $p->created_at?->toIso8601String(),
+            'updatedAt' => $p->updated_at?->toIso8601String(),
         ];
     }
 }

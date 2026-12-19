@@ -2,13 +2,49 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../lib/i18n';
-import { resetDbInstance } from '../../../services/db';
-import { ensureSeeded } from '../../../services/seed';
 import { CatalogBrowser } from '../../catalog/CatalogBrowser';
 import { Header } from '../Header';
 import { MobileBottomNav } from '../MobileBottomNav';
+
+/**
+ * Mobile & sticky ergonomics over the HTTP facade. The catalog reads are mocked
+ * at the api facade so the screens mount without a server; every assertion here
+ * is focus/viewport behavior, not business data.
+ */
+
+const SETTINGS = {
+  storeName: { hy: 'Lumex', ru: 'Lumex' },
+  tagline: { hy: '', ru: '' },
+  contactPhone: '+37400000000',
+  contactEmail: 'store@lumex.am',
+  address: { hy: '', ru: '' },
+  workingHours: { hy: '', ru: '' },
+  regions: [],
+  socialLinks: {},
+  updatedAt: '2026-01-01T00:00:00',
+};
+
+vi.mock('../../../services/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/apiClient')>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getCategories: async () => [],
+      getBrands: async () => [],
+      getProducts: async () => ({
+        items: [],
+        page: 1,
+        pageSize: 24,
+        total: 0,
+        totalPages: 0,
+      }),
+      adminGetSettings: async () => SETTINGS,
+    },
+  };
+});
 
 function createClient() {
   return new QueryClient({
@@ -19,11 +55,6 @@ function createClient() {
 describe('Mobile & Sticky Header Ergonomics (WS03 + WS10)', () => {
   const originalVisualViewport = window.visualViewport;
   const originalInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
-
-  beforeAll(async () => {
-    await resetDbInstance();
-    await ensureSeeded();
-  });
 
   afterEach(() => {
     Object.defineProperty(window, 'visualViewport', {

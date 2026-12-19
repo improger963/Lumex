@@ -1,21 +1,15 @@
 /**
- * V9 §2 — the media upload branch that only runs against the backend.
+ * V9 §2 — the media upload contract.
  *
- * `getApiTransport()` reads `import.meta.env`, which `vi.stubEnv` cannot reach,
- * so the transport module is mocked instead. The guarantee under test: in backend
- * mode a screen that posts only a data URL is refused with `MEDIA_FILE_REQUIRED`
- * rather than sending the base64 string as if it were bytes, while a screen that
- * hands over a real `File` posts it as multipart.
+ * The HTTP media module is mocked so the branch under test runs without a
+ * server: a screen that posts only a data URL is refused with
+ * `MEDIA_FILE_REQUIRED` rather than sending the base64 string as if it were
+ * bytes, while a screen that hands over a real `File` posts it as multipart.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { BackendMediaAsset } from '../http/media';
 import { uploadMediaAsset } from '../http/media';
 import { mediaTransport } from '../http/mediaTransport';
-
-vi.mock('../http/client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../http/client')>();
-  return { ...actual, getApiTransport: () => 'http' };
-});
 
 vi.mock('../http/media', () => ({ uploadMediaAsset: vi.fn() }));
 
@@ -32,11 +26,7 @@ const STORED: BackendMediaAsset = {
   visibility: 'public',
 };
 
-describe('V9 backend mode demands the real file', () => {
-  it('reports backend mode', () => {
-    expect(mediaTransport.isBackend()).toBe(true);
-  });
-
+describe('V9 media upload demands the real file', () => {
   it('refuses an upload whose only source is a data URL', async () => {
     await expect(
       mediaTransport.upload({ url: DATA_URL, filename: 'a.webp', alt: ALT }),

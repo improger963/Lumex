@@ -123,6 +123,7 @@ final class CatalogController extends Controller
         $query = Product::query()
             ->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants',
                 'attributeValues.attribute.translations', 'attributeValues.option.translations', ])
+            ->withReviewStats()
             ->whereIn('id', $ids)
             ->where('status', '!=', ProductStatus::Archived->value);
 
@@ -262,6 +263,7 @@ final class CatalogController extends Controller
         $neighbors = $neighborIds === [] ? collect() : Product::query()
             ->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants',
                 'attributeValues.attribute.translations', 'attributeValues.option.translations', ])
+            ->withReviewStats()
             ->published()
             ->whereIn('id', $neighborIds)
             ->get();
@@ -390,6 +392,7 @@ final class CatalogController extends Controller
         $found = Product::query()
             ->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants',
                 'attributeValues.attribute.translations', 'attributeValues.option.translations', ])
+            ->withReviewStats()
             ->published()
             ->whereIn('id', $ids)
             ->get()

@@ -43,7 +43,6 @@ import {
   type ProfileFormValues,
 } from '../../../lib/validation';
 import { api } from '../../../services/apiClient';
-import { isBackendAuthMode } from '../../../services/http/client';
 import { ApiError, type Locale, type User } from '../../../services/types';
 import { useAuthStore } from '../../../store/authStore';
 import { useUiStore } from '../../../store/uiStore';
@@ -194,9 +193,6 @@ export function ProfilePage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const lang = useUiStore((s) => s.lang) as Locale;
-  // Account deletion is not part of the backend contract yet; hide the danger
-  // zone in backend mode rather than deleting a local mock identity.
-  const backendAuth = isBackendAuthMode();
   const ordersQuery = useMyOrders();
   const addressesQuery = useMyAddresses();
   const notificationsQuery = useInAppNotifications();
@@ -317,9 +313,8 @@ export function ProfilePage() {
         <div className="space-y-1"><dt className="text-ink-muted">{t('account.stats.memberSince')}</dt><dd className="font-semibold text-ink">{memberSince}</dd></div>
       </dl>
 
-      {/* Danger zone: delete account (demo store only) */}
-      {!backendAuth && (
-        <>
+      {/* Danger zone: delete account — password-confirmed DELETE /account. */}
+      <>
           <Card className="border-status-danger/30">
             <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
               <div className="space-y-1">
@@ -402,8 +397,7 @@ export function ProfilePage() {
               </form>
             </DialogContent>
           </Dialog>
-        </>
-      )}
+      </>
     </div>
   );
 }

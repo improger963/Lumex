@@ -1,59 +1,46 @@
-import type { AdminUsersParams, Paginated, User, UserRole } from '../types';
-import * as mock from '../mockApi';
-import { ApiError } from '../types';
+import { ApiError, type AdminUsersParams, type Paginated, type User, type UserRole } from '../types';
 import * as http from './adminUsers';
-import { isBackendAuthMode } from './client';
 
 /**
- * Transport selector for the account directory.
+ * HTTP transport for the account directory.
  *
- * Mirrors `categoriesTransport`, with one deliberate difference: when the
- * authentication mode is `backend`, a call that has no backend endpoint fails
- * loudly instead of writing into the local mock. Mixing a server identity with
- * mock writes would fabricate accounts that only exist in this browser.
+ * Every call goes to `/api/v1` and a failing backend call is surfaced UNCHANGED.
+ * There is no local fallback: mixing a server identity with browser-only writes
+ * would fabricate accounts that exist nowhere else (§6).
  */
 export const adminUsersTransport = {
   list(params: AdminUsersParams = {}): Promise<Paginated<User>> {
-    return isBackendAuthMode() ? http.fetchUsers(params) : mock.adminGetUsers(params);
+    return http.fetchUsers(params);
   },
 
   updateRole(id: string, role: UserRole): Promise<User> {
-    return isBackendAuthMode()
-      ? http.updateUserRole(id, role)
-      : mock.adminUpdateUserRole(id, role);
+    return http.updateUserRole(id, role);
   },
 
   toggleBlock(id: string, blocked: boolean): Promise<User> {
-    return isBackendAuthMode()
-      ? http.setUserBlocked(id, blocked)
-      : mock.adminToggleUserBlock(id, blocked);
+    return http.setUserBlocked(id, blocked);
   },
 
   updateNote(id: string, note: string): Promise<User> {
-    return isBackendAuthMode()
-      ? http.updateUserNote(id, note)
-      : mock.adminUpdateUserNote(id, note);
+    return http.updateUserNote(id, note);
   },
 
-  remove(id: string): Promise<void> {
-    if (isBackendAuthMode()) {
-      return Promise.reject(
-        new ApiError(
-          501,
-          'NOT_IMPLEMENTED',
-          'Account deletion is not available against the LUMEX backend yet',
-        ),
-      );
-    }
-    return mock.adminDeleteUser(id);
+  // The backend has no admin account deletion endpoint (deletion is a
+  // customer-initiated flow), so the directory refuses loudly rather than
+  // pretending the row was destroyed (§6).
+  remove(_id: string): Promise<void> {
+    void _id;
+
+    return Promise.reject(
+      new ApiError(
+        501,
+        'NOT_IMPLEMENTED',
+        'Account deletion is not available against the LUMEX backend yet',
+      ),
+    );
   },
 
   revokeSessions(id: string): Promise<{ revoked: number }> {
-    if (!isBackendAuthMode()) {
-      return Promise.reject(
-        new ApiError(501, 'NOT_IMPLEMENTED', 'Session revocation is backend-only'),
-      );
-    }
     return http.revokeUserSessions(id);
   },
 };

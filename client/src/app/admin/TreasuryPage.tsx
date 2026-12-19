@@ -946,19 +946,6 @@ function CategoriesTab() {
 export function TreasuryPage() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<TreasuryTab>('movements');
-  const backend = api.financeV83Api.isBackend();
-
-  if (!backend) {
-    return (
-      <AdminPage title={t('adminV83.treasury.title')} subtitle={t('adminV83.treasury.subtitle')}>
-        <EmptyStateAdmin
-          title={t('adminV83.demoNoticeTitle')}
-          description={t('adminV83.demoNoticeBody')}
-          action={<span className="text-caption text-ink-muted">{t('adminV83.demoNoticeHint')}</span>}
-        />
-      </AdminPage>
-    );
-  }
 
   return (
     <AdminPage

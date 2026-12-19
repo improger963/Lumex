@@ -48,7 +48,7 @@ final class CatalogQueryService
             'variants',
             'attributeValues.attribute.translations',
             'attributeValues.option.translations',
-        ]);
+        ])->withReviewStats();
 
         return $query->paginate($perPage)->withQueryString();
     }
@@ -66,7 +66,8 @@ final class CatalogQueryService
     {
         $query = Product::query()
             ->with(['category:id,slug', 'brand:id,slug,name', 'translations', 'images', 'variants',
-                'attributeValues.attribute.translations', 'attributeValues.option.translations', ]);
+                'attributeValues.attribute.translations', 'attributeValues.option.translations', ])
+            ->withReviewStats();
 
         if ($publishedOnly) {
             $query->published();

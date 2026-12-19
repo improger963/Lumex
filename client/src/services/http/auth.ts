@@ -215,3 +215,14 @@ export async function updateProfile(
 export async function getProfile(): Promise<BackendAccountProfileView> {
   return request<BackendAccountProfileView>('/account/profile');
 }
+
+/**
+ * DELETE /account — owner-confirmed self-deletion.
+ *
+ * The password is verified server-side (`WRONG_PASSWORD` on a miss) and the last active
+ * administrator is protected (`LAST_ADMIN`); the identity is soft-deleted while orders,
+ * ledger rows and media stay intact. Nothing here decides those rules (§4).
+ */
+export function deleteAccount(password: string): Promise<{ ok: true }> {
+  return request<{ ok: true }>('/account', { method: 'DELETE', body: { password } });
+}

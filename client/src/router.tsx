@@ -119,13 +119,6 @@ export const routes: RouteObject[] = [
             }),
           },
           {
-            path: 'payment-simulator/:orderId',
-            lazy: async () => ({
-              Component: (await import('./app/public/PaymentSimulatorPage'))
-                .PaymentSimulatorPage,
-            }),
-          },
-          {
             path: 'invoice/:orderId',
             lazy: async () => ({
               Component: (await import('./app/public/InvoicePage')).InvoicePage,
@@ -449,15 +442,15 @@ export const routes: RouteObject[] = [
           {
             path: 'returns',
             lazy: async () => {
-              const { ReturnsPage } = await import('./app/admin/ReturnsPage');
-              return { Component: ReturnsPage };
+              const { RmaConsole } = await import('./app/admin/RmaConsole');
+              return { Component: RmaConsole };
             },
           },
           {
             path: 'returns/:id',
             lazy: async () => {
-              const { ReturnDetailPage } = await import('./app/admin/ReturnDetailPage');
-              return { Component: ReturnDetailPage };
+              const { RmaDetailConsole } = await import('./app/admin/RmaConsole');
+              return { Component: RmaDetailConsole };
             },
           },
           {
@@ -465,13 +458,6 @@ export const routes: RouteObject[] = [
             lazy: async () => {
               const { CustomersPage } = await import('./app/admin/CustomersPage');
               return { Component: CustomersPage };
-            },
-          },
-          {
-            path: 'customers/new',
-            lazy: async () => {
-              const { CustomerDetailPage } = await import('./app/admin/CustomerDetailPage');
-              return { Component: CustomerDetailPage };
             },
           },
           {
@@ -679,18 +665,6 @@ export const routes: RouteObject[] = [
                 </RequireAdminRole>
               );
               return { Component: GuardedAudit };
-            },
-          },
-          {
-            path: 'backup',
-            lazy: async () => {
-              const { BackupPage } = await import('./app/admin/BackupPage');
-              const GuardedBackup = () => (
-                <RequireAdminRole allowed={['admin']}>
-                  <BackupPage />
-                </RequireAdminRole>
-              );
-              return { Component: GuardedBackup };
             },
           },
         ],

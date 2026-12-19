@@ -8,7 +8,6 @@ import { api } from '../../services/apiClient';
 import {
   clearBackendSession,
   getApiBaseUrl,
-  getApiTransport,
   getLastRequestId,
   readBackendSession,
   request,
@@ -27,13 +26,13 @@ import type { CategoryChangedEvent } from '../../services/realtime/types';
 import { ApiError, type Category, type CategoryPayload } from '../../services/types';
 
 /**
- * Dev console for the first backend slice (categories).
+ * Dev console for the categories slice.
  *
  * It exercises the whole contract from `server/docs/FRONTEND_INTEGRATION.md`:
- * bearer login → public read → guarded write → `category.changed` arriving over
- * the realtime channel. The rest of the storefront is untouched: with
- * `VITE_API_TRANSPORT=mock` (the default) every call below answers from
- * IndexedDB, so this page still works with the backend switched off.
+ * session login → public read → guarded write → `category.changed` arriving
+ * over the realtime channel. HTTP is the only business-data transport, so this
+ * page fails loudly when the backend is unreachable — it never falls back to
+ * local data.
  */
 
 interface LoginPayload {
@@ -88,7 +87,6 @@ export function BackendSyncPage() {
   });
 
   const queryClient = useQueryClient();
-  const transport = getApiTransport();
   const baseUrl = getApiBaseUrl();
   const realtime = useRealtimeStatus();
   useTopic('public');
@@ -139,12 +137,6 @@ export function BackendSyncPage() {
   });
 
   const categories = categoriesQuery.data ?? [];
-
-  // The newest categories call tells which path actually served the list: the
-  // backend, or the mock fallback that took over because it was unreachable.
-  const lastCategoriesCall = transportLog.find((entry) => entry.path.startsWith('/categories'));
-  const servedBy =
-    lastCategoriesCall?.source === 'mock-fallback' ? 'mock (fallback)' : transport;
 
   const roots = useMemo(
     () => categories.filter((category) => category.parentId === null),
@@ -244,14 +236,11 @@ export function BackendSyncPage() {
       <header className="space-y-3">
         <h1 className="font-heading text-section font-bold text-ink">Backend sync console</h1>
         <p className="max-w-3xl text-small text-ink-muted">
-          Integration slice: <span className="font-semibold text-ink">categories</span>. Everything
-          else in the storefront keeps running on IndexedDB. With{' '}
-          <code className="text-caption">VITE_API_TRANSPORT=mock</code> this page is a pure mock
-          console; with <code className="text-caption">http</code> it speaks to the API and falls
-          back to the mock whenever the server is unreachable.
+          Integration slice: <span className="font-semibold text-ink">categories</span>. HTTP is
+          the only business-data transport — a failing backend call surfaces as an error state
+          here, never a silent fallback.
         </p>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Fact label="API transport" value={transport} />
           <Fact label="API base" value={baseUrl} />
           <Fact
             label="Realtime"
@@ -329,7 +318,7 @@ export function BackendSyncPage() {
           <p aria-live="polite" className="text-caption text-ink-muted tabular-nums">
             {categoriesQuery.isFetching
               ? 'refreshing…'
-              : `${categories.length} row(s) from ${servedBy}`}
+              : `${categories.length} row(s) from backend`}
           </p>
         </div>
 
@@ -456,15 +445,7 @@ export function BackendSyncPage() {
               <span className="tabular-nums">{entry.status ?? entry.code ?? '—'}</span>
               <span className="tabular-nums">{entry.durationMs} ms</span>
               <span className="font-mono text-micro">{entry.requestId ?? 'no request id'}</span>
-              <span
-                className={
-                  entry.source === 'http'
-                    ? 'text-status-success'
-                    : 'text-status-warning'
-                }
-              >
-                {entry.source}
-              </span>
+              <span className="text-status-success">{entry.source}</span>
             </li>
           ))}
           {transportLog.length === 0 ? (

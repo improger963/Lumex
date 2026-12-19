@@ -12,14 +12,8 @@ export interface RealtimeSessionContext {
 }
 
 /**
- * DEV/DEMO ONLY — NOT FOR PRODUCTION.
- * Used solely to sign demo tokens between WebSocketTransport and devtools/dev-relay.mjs.
- * In production, replace with an HTTP-issued JWT/session cookie signed on your real backend.
- */
-export const DEV_DEMO_RELAY_SECRET = 'lumex-dev-relay-demo-secret-not-for-prod';
-
-/**
- * Permission rules mirrored on client AND server (`devtools/dev-relay.mjs`):
+ * Permission rules mirrored on client AND server (Reverb channel authorizer,
+ * `routes/channels.php`):
  * 1. `public`: open to all guests, customers, managers, and admins.
  * 2. `customer:<id>` or `customer:visitor:<visitorId>`: accessible only to the owning customer/visitor or staff (orders/notifications).
  * 3. `chat:<conversationId>`: accessible only to staff (`admin`/`manager`) or the customer/visitor who owns that conversation.
@@ -214,58 +208,4 @@ export function isWithinMessageSizeLimit(
   limitBytes = MAX_REALTIME_MESSAGE_BYTES,
 ): boolean {
   return estimateEventBytes(payload) <= limitBytes;
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function encodeUtf8(str: string): Uint8Array {
-  return new TextEncoder().encode(str);
-}
-
-/**
- * Creates a compact HMAC-SHA256 signed demo token verified by `devtools/dev-relay.mjs`.
- * Not for production use.
- */
-export async function createSignedDemoToken(
-  ctx: RealtimeSessionContext,
-): Promise<string> {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const claims = {
-    userId: ctx.userId ?? null,
-    role: ctx.role ?? 'visitor',
-    visitorId: ctx.visitorId ?? null,
-    iat: nowSec,
-    exp: nowSec + 3600,
-  };
-  const encodedClaims = toBase64Url(encodeUtf8(JSON.stringify(claims)));
-
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    try {
-      const keyData = encodeUtf8(DEV_DEMO_RELAY_SECRET);
-      const cryptoKey = await crypto.subtle.importKey(
-        'raw',
-        keyData as BufferSource,
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['sign'],
-      );
-      const sigBuffer = await crypto.subtle.sign(
-        'HMAC',
-        cryptoKey,
-        encodeUtf8(encodedClaims) as BufferSource,
-      );
-      const sig = toBase64Url(new Uint8Array(sigBuffer));
-      return `${encodedClaims}.${sig}`;
-    } catch {
-      // Fallback below for environments without subtle crypto
-    }
-  }
-
-  return `${encodedClaims}.dev-fallback`;
 }

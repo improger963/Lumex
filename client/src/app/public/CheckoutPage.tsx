@@ -555,8 +555,9 @@ export function CheckoutPage() {
           ? t('checkout.delivery.pickupAddress')
           : structuredParts.join(', ') || values.shipping.address.trim();
 
-      if (api.commerceApi.isBackend()) {
-        if (activeUserId) {
+      // HTTP is the only transport: the order is always placed through the
+      // backend quote/place pipeline.
+      if (activeUserId) {
           // A freshly registered shopper inherits the guest server cart (§07).
           await api.commerceApi.mergeGuestCart().catch(() => undefined);
         }
@@ -600,68 +601,7 @@ export function CheckoutPage() {
         navigate(`/order-confirmation/${order.id}`, {
           state: { trackingToken: placed.trackingToken, priceChanged },
         });
-        return;
-      }
-
-      const payload = {
-        ...(activeUserId ? { userId: activeUserId } : {}),
-        items: validItems.map((i) => ({
-          productId: i.productId,
-          ...(i.variantId ? { variantId: i.variantId } : {}),
-          qty: i.qty,
-        })),
-        customer: values.customer,
-        shipping: {
-          region: values.shipping.region,
-          city: values.shipping.city,
-          street: values.shipping.street?.trim() || undefined,
-          building: values.shipping.building?.trim() || undefined,
-          apartment: values.shipping.apartment?.trim() || undefined,
-          address: composedAddress,
-          notes: values.shipping.notes?.trim() || undefined,
-          method: values.shipping.method,
-        },
-        payment: values.payment,
-        couponCode: coupon?.code,
-        note: values.note,
-        idempotencyKey: idempotencyKeyRef.current,
-      };
-
-      const order = await api.createOrder(payload);
-      const priceChanged = order.subtotal !== subtotal;
-
-      invalidateDomain(queryClient, 'orderChanged', { entityId: order.id });
-
-      orderCompletedRef.current = true;
-      idempotencyKeyRef.current = crypto.randomUUID();
-      clearCart();
-      clearCoupon();
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem(DRAFT_KEY);
-      }
-
-      const selectedPaymentMeta = PAYMENT_METHODS.find(
-        (m) => m.id === values.payment,
-      );
-      if (selectedPaymentMeta?.isOnline) {
-        navigate(`/payment-simulator/${order.id}`, {
-          state: { phone: values.customer.phone, priceChanged },
-        });
-        return;
-      }
-
-      if (priceChanged) {
-        toast.warning(t('checkout.errors.priceChanged'));
-      }
-      if (order.couponRejected) {
-        toast.warning(t('toast.couponRejected'));
-      } else if (!priceChanged) {
-        toast.success(t('toast.orderPlaced'));
-      }
-
-      navigate(`/order-confirmation/${order.id}`, {
-        state: { phone: values.customer.phone, priceChanged },
-      });
+      return;
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.code === 'OUT_OF_STOCK') {

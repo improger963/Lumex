@@ -639,19 +639,6 @@ export function PaymentsPage() {
   const [searchParams] = useSearchParams();
   const orderFilter = searchParams.get('orderId') ?? undefined;
   const [tab, setTab] = useState<PaymentsTab>('intents');
-  const backend = api.commerceV7Api.isBackend();
-
-  if (!backend) {
-    return (
-      <AdminPage title={t('adminV84.payments.title')} subtitle={t('adminV84.payments.subtitle')}>
-        <EmptyStateAdmin
-          title={t('adminV83.demoNoticeTitle')}
-          description={t('adminV83.demoNoticeBody')}
-          action={<span className="text-caption text-ink-muted">{t('adminV83.demoNoticeHint')}</span>}
-        />
-      </AdminPage>
-    );
-  }
 
   return (
     <AdminPage

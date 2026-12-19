@@ -6,9 +6,9 @@ use App\Actions\Pricing\Concerns\RecordsPricingMutation;
 use App\Enums\AuditEvent;
 use App\Enums\PromotionStatus;
 use App\Exceptions\ApiException;
+use App\Models\PricingRevision;
 use App\Models\Promotion;
 use App\Models\User;
-use App\Services\Pricing\PricingRevision;
 use Illuminate\Http\Request;
 
 /**

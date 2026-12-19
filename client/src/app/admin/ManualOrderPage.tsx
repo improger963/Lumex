@@ -67,7 +67,7 @@ export function ManualOrderPage() {
   const [lines, setLines] = useState<Line[]>([]);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [quote, setQuote] = useState<{ fingerprint: string; total: number; discount: number; shippingCost: number; subtotal: number; promisedMinDate?: string; promisedMaxDate?: string } | null>(null);
+  const [quote, setQuote] = useState<{ session: string; fingerprint: string; total: number; discount: number; shippingCost: number; subtotal: number; promisedMinDate?: string; promisedMaxDate?: string } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const products = useAdminProducts({ q: search || undefined, page, pageSize: 25 });
@@ -100,6 +100,7 @@ export function ManualOrderPage() {
     try {
       const result = await quoteMutation.mutateAsync(quoteInput);
       setQuote({
+        session: result.session,
         fingerprint: result.fingerprint, total: result.total, discount: result.discount,
         shippingCost: result.shippingCost, subtotal: result.subtotal,
         promisedMinDate: result.promisedMinDate, promisedMaxDate: result.promisedMaxDate,
@@ -139,7 +140,7 @@ export function ManualOrderPage() {
   const commit = async () => {
     if (!quote) return;
     const saved = await operation.execute('manual_order', { ...quoteInput, expectedQuoteFingerprint: quote.fingerprint }, (operationId) =>
-      api.adminCreateOrder({ ...quoteInput, operationId, expectedQuoteFingerprint: quote.fingerprint }),
+      api.adminCreateOrder({ ...quoteInput, session: quote.session, operationId, expectedQuoteFingerprint: quote.fingerprint }),
     );
     if (saved) {
       setDirty(false);

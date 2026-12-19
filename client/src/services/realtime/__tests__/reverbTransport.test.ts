@@ -6,7 +6,7 @@ import {
   type ReverbAuthResponse,
 } from '../ReverbTransport';
 import type { RealtimeEvent, RealtimeEventByType, RealtimeTopic, RealtimeTransport } from '../types';
-import type { WebSocketLike } from '../WebSocketTransport';
+import type { WebSocketLike } from '../ReverbTransport';
 
 /**
  * V9 §3 — the browser half of "realtime updates through Reverb".

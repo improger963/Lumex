@@ -1,54 +1,34 @@
 # LUMEX API Contract & Functional Specification v2
 
-All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), backed by IndexedDB (`src/services/db.ts` schema v8, `src/services/seed.ts` seed v12, `src/services/contentSeed.ts` content seed v1) via `src/services/mockApi.ts`, `src/services/mockApiExtensions.ts`, `src/services/mockApiCommunication.ts`, `src/services/mockApiContent.ts`, and `src/services/productOperations.ts` in **demo** mode. Each domain sits behind a transport selector, so with `VITE_API_TRANSPORT=http` the same boundary is served by the real Laravel backend — identity (V2), catalog (V3, `CATALOG_ARCHITECTURE.md`), inventory/warehouses/suppliers/procurement (V4, `backend/INVENTORY_ARCHITECTURE.md` + `backend/PROCUREMENT_ARCHITECTURE.md`) and pricing/promotions/coupons/tax (V5, exposed as the `api.pricingApi` transport — `backend/PRICING_ARCHITECTURE.md` + `backend/PROMOTION_ARCHITECTURE.md`). The commerce domain (V6 cart/checkout/orders, `api.commerceApi`), the money and returns domain (V7 payments, refunds, RMAs, delivery, `api.commerceV7Api` — §6 below) and the finance/CRM domain (V8.3, `api.financeV83Api` + `api.crmApi`) use the same selector pattern. Backend requests never silently fall back to mock data on failure, and the browser never computes authoritative stock, cost or price. The remainder of this document describes the **contract shapes** both transports honour.
+All frontend hooks and components consume a single API boundary (`api` exported from `src/services/apiClient.ts`), served **exclusively** by the real Laravel backend over HTTP (`src/services/http/**` transports). Identity (V2), catalog (V3, `CATALOG_ARCHITECTURE.md`), inventory/warehouses/suppliers/procurement (V4, `backend/INVENTORY_ARCHITECTURE.md` + `backend/PROCUREMENT_ARCHITECTURE.md`), pricing/promotions/coupons/tax (V5, `backend/PRICING_ARCHITECTURE.md` + `backend/PROMOTION_ARCHITECTURE.md`), commerce (V6 cart/checkout/orders), the money and returns domain (V7 payments, refunds, RMAs, delivery — §6 below) and the finance/CRM domain (V8.3) all resolve against the same Laravel API. The browser never computes authoritative stock, cost or price, and no request falls back to fabricated data. The remainder of this document describes the **contract shapes** the client and the backend honour.
 
 ---
 
-## 1. IndexedDB Schema & Non-Destructive Seeding
+## 1. Data Authority — Laravel + MySQL
 
-- **Database**: `lumex_db` (`DB_VERSION = 8`, `SEED_VERSION = 12`, `CONTENT_SEED_VERSION = 1`)
-- **Object Stores**:
-  - `products` (`keyPath: 'id'`, indexes: `by-slug`, `by-category`, `by-brand`, `by-active`, `by-internalCode`)
-  - `categories` (`keyPath: 'id'`, indexes: `by-slug`, `by-parent`)
-  - `brands` (`keyPath: 'id'`, index: `by-slug`)
-  - `orders` (`keyPath: 'id'`, indexes: `by-user`, `by-status`, `by-created`)
-  - `users` (`keyPath: 'id'`, index: `by-email`)
-  - `addresses` (`keyPath: 'id'`, index: `by-user`)
-  - `coupons` (`keyPath: 'id'`, index: `by-code`)
-  - `sessions` (`keyPath: 'token'`, index: `by-user`)
-  - `settings` (`keyPath: 'id'`)
-  - `wishlist` (`keyPath: 'id'`, index: `by-user`)
-  - `reviews` (`keyPath: 'id'`, indexes: `by-product`, `by-user`, `by-status`)
-  - `stockMovements` (`keyPath: 'id'`, indexes: `by-product`, `by-created`)
-  - `promoRules` (`keyPath: 'id'`, index: `by-active`)
-  - `auditLogs` (`keyPath: 'id'`, indexes: `by-actor`, `by-entity`, `by-created`)
-  - `backInStock` (`keyPath: 'id'`, indexes: `by-product`, `by-email`)
-  - `callbacks` (`keyPath: 'id'`, indexes: `by-status`, `by-created`)
-  - `newsletter` (`keyPath: 'email'`)
-  - `outbox` (`keyPath: 'id'`, indexes: `by-created`, `by-channel`, `by-status`, `by-template`, `by-user`, `by-recipient`)
-  - `notificationTemplates` (`keyPath: 'key'`)
-  - `notificationPreferences` (`keyPath: 'id'`, indexes: `by-user`, `by-email`, `by-phone`)
-  - `inAppNotifications` (`keyPath: 'id'`, indexes: `by-created`, `by-user`, `by-email`, `by-visitor`)
-  - `chatConversations` (`keyPath: 'id'`, indexes: `by-visitor`, `by-status`, `by-updated`)
-  - `chatMessages` (`keyPath: 'id'`, indexes: `by-conversation`, `by-created`)
-  - `meta` (`keyPath: 'key'`)
-- **Pagination Cap**: `MAX_PAGE_SIZE = 1000` (clamped cleanly in `paginate()`).
-- **Order IDs**: Monotonic collision-safe `ORD-#####` counter stored in `meta.nextOrderNumber`.
+The Laravel backend with MySQL is the single source of truth for every business
+record: products, variants, stock, orders, coupons, promo rules, pricing, payments,
+refunds, RMAs, customers, suppliers, purchases, chat, notifications and settings.
+The legacy browser business database (IndexedDB `lumex_db`, its seed generators and
+the demo mock-API layer) has been **removed**; the client holds no authoritative
+business state and never fabricates rows on failure. Browser-local persistence is
+limited to non-authoritative UI concerns (e.g. cart drafts, locale). Schema and
+migration rules live in `backend/DATABASE_CONVENTIONS.md`; the live migrations are
+under `server/database/migrations/`.
 
 ---
 
 ## 2. Role-Based Access Control (RBAC) & `ApiError` Codes
 
 - **Roles**: `guest` (no session), `customer`, `manager`, `admin`.
-- **RBAC Enforcement**:
-  - `requireSession()` verifies valid non-expired token + non-blocked user (`401 UNAUTHORIZED`, `403 USER_BLOCKED`).
-  - `requireAuthorizedSession(allowed)` enforces exact role membership (`403 FORBIDDEN`).
+- **RBAC Enforcement** (server-side — Laravel sessions, roles and capabilities):
+  - Sanctum cookie sessions verify a valid, non-blocked user (`401 UNAUTHORIZED`, `403 USER_BLOCKED`).
+  - Role/capability gates reject unauthorized callers (`403 FORBIDDEN`); the client mirrors the same rules only for UI gating.
   - `manager` can manage catalog, orders, inventory, discounts, promo rules, moderation, outbox viewing/resending, and live chat support, while **admin-only** endpoints reject `manager` with `403 FORBIDDEN`:
     - `adminGetUsers`, `adminGetUserOrderCounts`, `adminGetUserOrderStats`, `adminUpdateUserRole`, `adminToggleUserBlock`, `adminDeleteUser`
     - `adminUpdateSettings`
     - `adminUpdateNotificationTemplate`
     - `adminGetAuditLogs`
-    - `adminExportDatabase`, `adminImportDatabase`
 - **Common Error Codes (`ApiError`)**:
   - `400`: `INVALID_PAYLOAD`, `INVALID_STATUS_TRANSITION`, `INVALID_BACKUP`, `VALIDATION_ERROR`
   - `401`: `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_PASSWORD`
@@ -79,12 +59,12 @@ All frontend hooks and components consume a single API boundary (`api` exported 
 ### B. Cart Validation, Coupons, Checkout & Orders
 - `api.validateCartLines(lines: Array<{ productId: string; variantId?: string; qty: number; expectedPrice?: number }>): Promise<CartValidationResult>`
 - `api.validateCoupon(code: string, subtotal: number): Promise<CouponValidationResult>` — Validates active status, `startsAt`, expiry, `minSubtotal`, `usageLimit`, and `perUserLimit`.
-- `api.createOrder(payload: CreateOrderPayload): Promise<Order>` — Atomic IndexedDB read-write transaction: verifies product/variant stock, computes authoritative prices (product discounts + promo rules + coupon + shipping + VAT), decrements stock, increments coupon usage, appends `StockMovement` (`reason: 'order'`), and initializes `statusHistory`. Freezes the delivery promise at placement (`promisedMinDate`, `promisedMaxDate`, `promisedMode`, `promisedMethod`) using the cart-wide slowest line; the human label is derived at render time (`formatPromisedLabel`), and later shipping/settings changes never rewrite a past order.
+- `api.createOrder(payload: CreateOrderPayload): Promise<Order>` — Atomic backend transaction: verifies product/variant stock, computes authoritative prices (product discounts + promo rules + coupon + shipping + VAT), decrements stock, increments coupon usage, appends a stock-movement audit row, and initializes `statusHistory`. Freezes the delivery promise at placement (`promisedMinDate`, `promisedMaxDate`, `promisedMode`, `promisedMethod`) using the cart-wide slowest line; the human label is derived at render time (`formatPromisedLabel`), and later shipping/settings changes never rewrite a past order.
 - `api.getOrder(orderId: string, phone: string): Promise<Order>` — Guest lookup requiring full normalized phone match or 4-digit suffix match.
-- `api.simulateOrderPayment(orderId: string, params: { outcome: 'paid' | 'failed'; phone?: string }): Promise<Order>` — Online payment simulator (`idram`, `telcell`, `arca_online`).
+- Payment execution lives server-side (§6): admin capture/fail/refund operations against real or recorded payment attempts. There is no client-side payment simulator.
 
 ### C. Authentication, Profile & Customer Account
-- `api.login({ email, password }): Promise<AuthResponse>` — PBKDF2-SHA256 verification + 5-attempt rate limiter.
+- `api.login({ email, password }): Promise<AuthResponse>` — Server-side credential verification + login rate limiting (5 failed attempts → temporary lockout).
 - `api.register({ name, email, phone, password }): Promise<AuthResponse>`
 - `api.me(): Promise<User | null>`
 - `api.logout(): Promise<void>`
@@ -117,16 +97,16 @@ All frontend hooks and components consume a single API boundary (`api` exported 
 - **Orders & Payments**: `adminGetOrders`, `adminGetOrder`, `adminUpdateOrderStatus` (`expectedVersion`), `adminUpdateOrderNote` (`expectedVersion`, audited), `adminCancelOrder`, `adminBulkUpdateOrderStatus`, `adminUpdateOrderPaymentStatus` (`expectedVersion`)
 - **Delivery Promise**: `adminGetOrders({ lateOnly })` returns open orders whose `promisedMaxDate` has passed and `adminGetOrders({ atRiskOnly })` returns open orders due within 2 days. `adminAdjustOrderPromise(id, { minDate, maxDate, reason }, { expectedVersion })` — `admin` **or** `manager`; validates `YYYY-MM-DD` keys and `minDate <= maxDate`, requires a reason (≥ 3 chars), rewrites `promisedMinDate`/`promisedMaxDate` plus `promisedAdjustedAt`/`promisedAdjustmentReason`, appends a `statusHistory` entry with `kind: 'delivery'`, writes an `adjust_order_promise` audit row, and enqueues the `order_delivery_updated` notification (email + SMS respecting preferences).
 - **Inventory & Pricing**: `adminAdjustStock`, `adminGetStockMovements`, `adminUpdateLowStockThreshold`, `adminGetDiscounts`, `adminBulkToggleDiscount`, `adminBulkDeleteDiscount`, `adminCreatePromoRule`, `adminUpdatePromoRule` (`expectedVersion`), `adminDeletePromoRule`, `adminGetCoupons`, `adminGetCouponUsage`, `adminCreateCoupon`, `adminUpdateCoupon` (`expectedVersion`), `adminDeleteCoupon`
-- **Commercial Engine (V5, `api.pricingApi`)**: authoritative reads `getPriceCard`, `getDailyOffer`, `createQuote`, `getQuote`, `validateCoupon`, `reserveCoupon`; admin surfaces for price lists/items/tiers, promotions + `transition`, daily offers, coupons + reservations/`release`, customer pricing assign/revoke, tax configurations, price history, base-price writes, `previewPricing`, bulk preview/confirm, and price import/export. In backend mode every price originates from the server `PricingEngine` (`pricing.ts`/`pricingTransport.ts`, **no mock fallback**); in demo mode these return `null`/reject so `lib/pricing.ts` stays the isolated demo path. Full contract: `backend/PRICING_ARCHITECTURE.md` §14–§15.
+- **Commercial Engine (V5, `api.pricingApi`)**: authoritative reads `getPriceCard`, `getDailyOffer`, `createQuote`, `getQuote`, `validateCoupon`, `reserveCoupon`; admin surfaces for price lists/items/tiers, promotions + `transition`, daily offers, coupons + reservations/`release`, customer pricing assign/revoke, tax configurations, price history, base-price writes, `previewPricing`, bulk preview/confirm, and price import/export. Every price originates from the server `PricingEngine`; the client `lib/pricing.ts` is a display-only derivation used for previews and never authoritative. Full contract: `backend/PRICING_ARCHITECTURE.md` §14–§15.
 - **Moderation**: `adminGetReviews`, `adminModerateReview`, `adminGetBackInStock`, `adminMarkBackInStockNotified`, `adminGetCallbacks`, `adminHandleCallback`, `adminGetNewsletterSubscribers`
 - **Analytics & Search**: `adminGetStats(period?: 'today' | 7 | 30 | 90 | { from, to })` — Returns KPIs, `conversionProxy`, `topProducts`, `topCategories`, `ordersAtRisk` (open orders past their promised `maxDate`), `unreadChats`, `queuedOutbox`, `failedOutbox`, `recentAuditLogs`, and `lowStockProducts`. `adminGlobalSearch(query)` searches products/orders (and users for `admin` only).
-- **Admin-Only Governance**: `adminGetUsers`, `adminGetUserOrderCounts`, `adminGetUserOrderStats`, `adminUpdateUserRole`, `adminToggleUserBlock`, `adminUpdateUserNote`, `adminDeleteUser`, `adminUpdateSettings` (`expectedVersion`), `adminUpdateNotificationTemplate` (`expectedVersion`), `adminGetAuditLogs`, `adminExportDatabase`, `adminImportDatabase`.
+- **Admin-Only Governance**: `adminGetUsers`, `adminGetUserOrderCounts`, `adminGetUserOrderStats`, `adminUpdateUserRole`, `adminToggleUserBlock`, `adminUpdateUserNote`, `adminDeleteUser`, `adminUpdateSettings` (`expectedVersion`), `adminUpdateNotificationTemplate` (`expectedVersion`), `adminGetAuditLogs`.
 
 ### E1. V7 Run A additions — source implemented, runtime acceptance pending
 
 Existing endpoints remain available; the product list uses the additive preview/commit operation below for quick edits and bulk changes.
 
-- **Product fields**: optional `barcode?: string` and `archivedAt?: string` (ISO timestamp). No IndexedDB version/index change: existing records remain valid. Archives preserve inventory and history but are unpublished; restoration removes `archivedAt` and leaves `active: false` until explicitly published.
+- **Product fields**: optional `barcode?: string` and `archivedAt?: string` (ISO timestamp). Additive fields only: existing records remain valid. Archives preserve inventory and history but are unpublished; restoration removes `archivedAt` and leaves `active: false` until explicitly published.
 - **Catalog queries**: `adminGetProducts({ archived, health, q, ... })` accepts `archived: true` (archives only), `false` (exclude archives), or omitted (both), and `health: 'missingPhotos' | 'missingPrices' | 'profitWarnings'`. The product-list UI defaults to excluding archives. `q` additionally matches barcode, preserving name/SKU/internal-code search. Missing-photo checks recognize the existing placeholder resolver; missing-price checks use nonfinite/nonpositive stored prices. Profit-warning queries require cost access and use existing finance rules. Public active-only listing excludes archived records.
 - **SKU suggestion**: `adminSuggestProductSku(): Promise<string>` requires staff authorization and returns an unused `LX-…` suggestion. It does not reserve the SKU. Creation performs case-insensitive SKU and slug collision checks inside its existing write transaction; save collisions return `SKU_TAKEN` / `SLUG_TAKEN` for correction.
 - **Preview/commit**: `adminRunProductOperation(request: ProductOperationRequest, preview = true): Promise<ProductOperationResult[]>`, authorized for `admin`/`manager`. The request contains `{ operationId, ids, operation, expectedVersions? }`. IDs are deduplicated; at most 1,000 supplied IDs. `operationId` must match `/^[a-zA-Z0-9_-]{8,100}$/`.
@@ -146,15 +126,15 @@ Verification evidence and remaining Run A work are recorded in `PROGRESS.md`; th
 
 ### E2. V7 Run B additions — source implemented, runtime acceptance pending
 
-Run B extends the `api` facade with retail operations. All mutations route through `runOperation` in `src/services/operationCore.ts`, which enforces a versioned actor-scoped receipt key, canonical payload fingerprint, and an atomic IndexedDB transaction that also writes audit rows. Replays of an identical `(actor, action, operationId)` return the persisted receipt without reapplying the mutation; a fingerprint mismatch rejects with `OPERATION_REUSED`.
+Run B extends the `api` facade with retail operations. All mutations route through backend transactions that enforce versioned actor-scoped idempotency keys and canonical payload fingerprints, and write audit rows. Replays of an identical `(actor, action, operationId)` return the persisted receipt without reapplying the mutation; a fingerprint mismatch rejects with `OPERATION_REUSED`.
 
 - **Retail actions (`retailActionSchema`)**: `supplier_save`, `purchase_save`, `purchase_status`, `purchase_receive`, `purchase_cost`, `inventory_change`, `manual_order`, `return_create`, `return_approve`, `return_reject`, `return_receive`, `return_refund`, `customer_save`, `customer_group`. `supplier_save`, `purchase_*`, `inventory_change` require `admin` or `manager`; `manual_order` is admin + manager; the rest are admin + manager by default. Managers cannot see cost snapshots on non-owned responses (role projection via `finance` fields).
-- **Suppliers & purchases** (`src/services/mockApiPurchases.ts`): `adminListSuppliers`, `adminGetSupplier`, `adminSaveSupplier` (upsert with `expectedVersion`), `adminListPurchases`, `adminGetPurchase`, `adminSavePurchase` (draft editing only), `adminTransitionPurchase` (status machine: `draft → ordered → partially_received → received → cancelled`), `adminReceivePurchaseLine` (posts stock + inventory journal atomically and stamps weighted cost), `adminDeleteSupplier` (rejects with `SUPPLIER_HAS_PURCHASES`). Purchase documents never overwrite existing product cost; they update weighted cost on receipt only.
-- **Manual orders** (`src/services/mockApiOrders.ts`): `adminCreateManualOrder` — same validation path as `createOrder`, stamps `source: 'manual'`, `createdByStaffId`, optional `internalNote`, and honours per-variant stock atomicity plus `finance` snapshot. Staff customer association must be explicit and validated; `customerId` links a `CustomerRecord` and cannot be fabricated. `RETURN_REVIEW_REQUIRED` gate: `adminUpdateOrderStatus` rejects a direct transition to `returned` unless an approved return record exists for the order.
-- **Returns & refunds** (`src/services/mockApiReturns.ts`): `adminListReturns(params?: { status?, orderId? })`, `adminGetReturn(id)`, `adminCreateReturn` (line-level `quantity ≤ order.qty − alreadyClaimed`, `RETURN_EXCEEDS_AVAILABLE` otherwise), `adminApproveReturn`, `adminRejectReturn` (requires ≥ 3 char reason), `adminReceiveReturn` (restocks selected lines and writes inventory journal), `adminRecordRefund` (only after `received`; validates amount ≤ paid total minus prior `refund_recorded` adjustments; produces a `financialAdjustments` record and updates `order.finance` snapshot; `RETURN_REFUND_ALREADY`, `RETURN_REFUND_UNPAID`, `RETURN_REFUND_NOT_REQUIRED`, `RETURN_REFUND_EXCEEDS` are the specific error codes). Status flow: `requested → approved | rejected`, `approved → received`; refund is orthogonal and only allowed from `received`.
-- **Customers** (`src/services/mockApiCustomers.ts`): `adminListCustomers({ q?, group? })` merges three sources — `crm` (real `CustomerRecord`), `account` (registered users not yet in CRM, id `acc:<userId>`), `guest` (grouped by normalised phone digits from guest orders without `userId`/`customerId`, id `guest:<digits>`); a phone already covered by a CRM record is deduped. `adminGetCustomer(id)` returns a `CustomerProfile` with orders matched via `customerId` / `userId` / exact phone digits only (never by name), aggregated `netCompletedTotal` (delivered totals minus `refund_recorded` adjustments), `aov` (net / completed purchase count with explicit denominator), saved addresses (by `userId`), linked returns (by linked order IDs) and chat conversations (strictly by `userId`). `adminSaveCustomer` and `adminAssignCustomerGroup` accept `expectedVersion` and reject with `CUSTOMER_ALREADY_LINKED` when a different CRM record already references the same `userId`.
-- **Events / invalidation**: On successful commit the facade publishes `supplier.changed`, `purchase.changed`, `inventory.changed`, `return.changed`, `customer.changed` (see `REALTIME.md §2`) plus `stock.changed` / `order.status` when the underlying mutation touches those domains. Each event invalidates the corresponding domain via `applyDomainInvalidation` (`returnChanged`, `customerChanged`, `stockChanged` etc.). Cross-tab delivery has not been verified in this session; browser-only storage is not cross-device synchronisation.
-- **Database**: IDB version 9 adds `customers`, `financialAdjustments`, `returns` stores with `by-user` (unique on `userId`), `by-phone`, `by-order`, `by-status` indexes as applicable. Migration is additive only; existing records remain valid and backups from v8 import without change. `retailBackup.ts` validates cross-references between orders ↔ customer/customerId, returns ↔ orders, and adjustments ↔ orders. No destructive migrations were executed.
+- **Suppliers & purchases**: `adminListSuppliers`, `adminGetSupplier`, `adminSaveSupplier` (upsert with `expectedVersion`), `adminListPurchases`, `adminGetPurchase`, `adminSavePurchase` (draft editing only), `adminTransitionPurchase` (status machine: `draft → ordered → partially_received → received → cancelled`), `adminReceivePurchaseLine` (posts stock + inventory journal atomically and stamps weighted cost), `adminDeleteSupplier` (rejects with `SUPPLIER_HAS_PURCHASES`). Purchase documents never overwrite existing product cost; they update weighted cost on receipt only.
+- **Manual orders**: `adminCreateManualOrder` — same validation path as `createOrder`, stamps `source: 'manual'`, `createdByStaffId`, optional `internalNote`, and honours per-variant stock atomicity plus `finance` snapshot. Staff customer association must be explicit and validated; `customerId` links a customer record and cannot be fabricated. `RETURN_REVIEW_REQUIRED` gate: `adminUpdateOrderStatus` rejects a direct transition to `returned` unless an approved return record exists for the order.
+- **Returns & refunds**: `adminListReturns(params?: { status?, orderId? })`, `adminGetReturn(id)`, `adminCreateReturn` (line-level `quantity ≤ order.qty − alreadyClaimed`, `RETURN_EXCEEDS_AVAILABLE` otherwise), `adminApproveReturn`, `adminRejectReturn` (requires ≥ 3 char reason), `adminReceiveReturn` (restocks selected lines and writes inventory journal), `adminRecordRefund` (only after `received`; validates amount ≤ paid total minus prior `refund_recorded` adjustments; produces a financial adjustment and updates the order finance snapshot; `RETURN_REFUND_ALREADY`, `RETURN_REFUND_UNPAID`, `RETURN_REFUND_NOT_REQUIRED`, `RETURN_REFUND_EXCEEDS` are the specific error codes). Status flow: `requested → approved | rejected`, `approved → received`; refund is orthogonal and only allowed from `received`.
+- **Customers**: `adminListCustomers({ q?, group? })` merges three sources — `crm` (real customer records), `account` (registered users not yet in CRM, id `acc:<userId>`), `guest` (grouped by normalised phone digits from guest orders without `userId`/`customerId`, id `guest:<digits>`); a phone already covered by a CRM record is deduped. `adminGetCustomer(id)` returns a `CustomerProfile` with orders matched via `customerId` / `userId` / exact phone digits only (never by name), aggregated `netCompletedTotal` (delivered totals minus `refund_recorded` adjustments), `aov` (net / completed purchase count with explicit denominator), saved addresses (by `userId`), linked returns (by linked order IDs) and chat conversations (strictly by `userId`). `adminSaveCustomer` and `adminAssignCustomerGroup` accept `expectedVersion` and reject with `CUSTOMER_ALREADY_LINKED` when a different CRM record already references the same `userId`.
+- **Events / invalidation**: On successful commit the backend publishes `supplier.changed`, `purchase.changed`, `inventory.changed`, `return.changed`, `customer.changed` (see `REALTIME.md §2`) plus `stock.changed` / `order.status` when the underlying mutation touches those domains. Each event invalidates the corresponding domain via `applyDomainInvalidation` (`returnChanged`, `customerChanged`, `stockChanged` etc.).
+- **Database**: customers, financial adjustments and returns are MySQL tables (`server/database/migrations/`); cross-references between orders ↔ customers, returns ↔ orders and adjustments ↔ orders are validated server-side. No destructive migrations were executed.
 - **UI / navigation**: `/admin/orders/new`, `/admin/orders/:id` (with inline returns section and customer profile link), `/admin/returns`, `/admin/returns/:id`, `/admin/customers`, `/admin/customers/new`, `/admin/customers/:id`, `/admin/suppliers(/:id)`, `/admin/purchases(/:id)`, `/admin/inventory`. Sidebar groups expose `customers`, `returns`, `suppliers`, `purchases` under their existing capabilities; admin-only user/security pages are separate.
 
 These contracts describe the current source shape only. Vitest and Playwright suites were not re-executed in this session; see `PROGRESS.md` for verification status.
@@ -164,10 +144,10 @@ These contracts describe the current source shape only. Vitest and Playwright su
 Run C adds percentage-based wholesale / B2B pricing keyed on `CustomerGroup = 'wholesale' | 'vip'`. The tier lives on `StoreSettings` (two integers, `wholesaleDiscountPercent` / `vipDiscountPercent`, `0`/undefined disables it), never on the customer or the product. Only group-tagged, logged-in shoppers see adjusted pricing; guests and `new`/`returning` customers always see base catalog pricing.
 
 - **Pricing engine** (`src/lib/pricing.ts`): `resolveProductPricing(product, nowMs, promoRules, tier?: WholesaleTierInput)` gained an optional fourth parameter. When `tier.group` matches a percent that is an integer in `[1, 100]`, the multiplier is applied **after** product discount and best category/brand promo rule and **before** any variant `priceDelta`, with the result re-rounded to the nearest 10. The return shape gains an optional `wholesaleApplied: { group, percent, baseBeforeTier }` for UI labelling. The function stays pure — callers without customer context (admin projections, CSV, analytics) omit `tier` and get unchanged behaviour.
-- **Resolution helpers** (`src/services/mockApiCustomers.ts`): `getPricingGroupForUser(userId)`, `getWholesaleTierForUser(userId, settings)` and the session-scoped `getCustomerPricingGroup()`; a `CustomerRecord` read by the unique `by-user` index decides the group — no name/phone matching. Fronted by the `useCustomerPricingGroup()` / `useWholesaleTier()` hooks and `queryKeys.customerPricingGroup(userId)`.
+- **Resolution helpers** (`src/hooks/useCustomerPricingGroup.ts`): `getPricingGroupForUser(userId)`, `getWholesaleTierForUser(userId, settings)` and the session-scoped `getCustomerPricingGroup()`; the shopper's linked customer record decides the group — no name/phone matching. Fronted by the `useCustomerPricingGroup()` / `useWholesaleTier()` hooks and `queryKeys.customerPricingGroup(userId)`.
 - **Order snapshot**: `OrderFinanceSnapshot` records the frozen `wholesaleGroup` and `wholesaleDiscountPercent` at commit (`computeOrderFinanceSnapshot({ ..., wholesale })`). Historical orders are never rewritten by later settings edits; refunds/returns continue to derive from the frozen line prices and finance snapshot.
-- **Invalidation**: `customerChanged` and `settingsChanged` domains now invalidate `queryKeys.customerPricingGroup()` (and `settingsChanged` invalidates `storeSettings`), so a group edit or a percentage change refreshes the shopper's storefront pricing on their next fetch (same tab/app instance only; no cross-device claim). No new realtime event type — `settings.changed` gained `wholesaleDiscountPercent` / `vipDiscountPercent` in `changedFields`.
-- **Data model**: additive only — no new store, no new index, no migration; `db.ts` remains at v9. Existing records stay valid with the fields undefined.
+- **Invalidation**: `customerChanged` and `settingsChanged` domains invalidate `queryKeys.customerPricingGroup()` (and `settingsChanged` invalidates `storeSettings`), so a group edit or a percentage change refreshes the shopper's storefront pricing on their next fetch. No new realtime event type — `settings.changed` gained `wholesaleDiscountPercent` / `vipDiscountPercent` in `changedFields`.
+- **Data model**: additive only — the tier lives on store settings; existing records stay valid with the fields undefined.
 
 These contracts describe the current source shape only. Vitest, Playwright and browser suites were not executed in this session (shared-setup blocker from Run A/B); verification was limited to `tsc --noEmit`, `tsc --noEmit --noUnusedLocals`, `node scripts/check-guards.mjs` and a direct hy/ru key-set parity comparison. See `PROGRESS.md`.
 
@@ -175,9 +155,9 @@ These contracts describe the current source shape only. Vitest, Playwright and b
 
 Run D deepens the Run C percentage tier with three additive, pricing-only capabilities: per-SKU absolute wholesale/VIP price overrides, a global quantity-based volume-tier ladder on `StoreSettings`, and a wholesale minimum-order-value rule. It adds no request/approval workflow, no wholesale-only visibility gating, no segment analytics, and no per-SKU or per-category ladders (deferred). Scope stays wholesale/VIP-tagged customers; every other audience keeps base catalog pricing.
 
-- **Data model** (`src/services/types.ts`): `Product` gains optional `wholesalePrice` / `vipPrice` (integer AMD unit-price overrides). New exported `VolumeTier = { minQty: number; percent: number }`. `StoreSettings` gains `volumeTiers?: VolumeTier[]` (ascending `minQty`) and `wholesaleMinOrderValue?: number`. `OrderFinanceSnapshot` gains `wholesalePricingMode?: 'percent' | 'volume' | 'override' | 'mixed'`. Additive only — `db.ts` stays at v9, no new store/index, no migration, seed untouched; existing records remain valid with the fields undefined.
+- **Data model** (`src/services/types.ts`): `Product` gains optional `wholesalePrice` / `vipPrice` (integer AMD unit-price overrides). New exported `VolumeTier = { minQty: number; percent: number }`. `StoreSettings` gains `volumeTiers?: VolumeTier[]` (ascending `minQty`) and `wholesaleMinOrderValue?: number`. `OrderFinanceSnapshot` gains `wholesalePricingMode?: 'percent' | 'volume' | 'override' | 'mixed'`. Additive only; existing records remain valid with the fields undefined.
 - **Pricing engine** (`src/lib/pricing.ts`): `WholesaleTierInput` gained `volumeTiers?` and `qty?`; `WholesaleApplied` gained `mode?` and `minQty?`. Inside the qualified branch the precedence is (1) an integer `override` in `(0, finalPrice)` wins and derives its effective percent, else (2) the highest volume step with `minQty ≤ qty` and integer `percent ∈ [1,100]` combined as `effectivePercent = max(groupPercent, tier.percent)` (`mode` becomes `volume` only when the step beats the group percent), else (3) the Run C group percent (`mode: 'percent'`). The existing `tiered > 0 && tiered < finalPrice` guard and nearest-10 rounding are preserved; the function stays pure and unit displays that omit `qty` resolve at `qty = 1`.
-- **Resolution threading**: `useWholesaleTier()` (`src/hooks/useCustomerPricingGroup.ts`), `getWholesaleTierForUser()` (`src/services/mockApiCustomers.ts`) and `buildCustomerTier()` (`src/services/mockApiOrders.ts`) now carry `settings.volumeTiers` into the tier input. Cart, checkout, `createOrder`, `computeQuote` and `validateCartLines` thread the aggregate line `qty` so `currentPrice` and quotes match the volume ladder; unit displays (ProductCard/ComparePage/DailyOfferCard/ProductPage price) still omit `qty`.
+- **Resolution threading**: `useWholesaleTier()` (`src/hooks/useCustomerPricingGroup.ts`) and the order-quote path carry `settings.volumeTiers` into the tier input. Cart, checkout, `createOrder`, `computeQuote` and `validateCartLines` thread the aggregate line `qty` so `currentPrice` and quotes match the volume ladder; unit displays (ProductCard/ComparePage/DailyOfferCard/ProductPage price) still omit `qty`.
 - **Money paths**: `createOrder` builds the tier with `volumeTiers`, threads `qty` per line, and after the subtotal gate throws `400 WHOLESALE_MIN_ORDER` (`{ min, subtotal }`) for a wholesale/VIP order under `wholesaleMinOrderValue`; it derives `wholesalePricingMode` from the per-line modes (`single | mixed`) and writes it into the snapshot via `computeOrderFinanceSnapshot({ ..., wholesale: { group, percent, mode } })`. `computeQuote`/`adminCreateOrder` (manual) record the same mode hint but are **not** min-order-blocked (staff discretion). Refunds and margin history keep deriving from the frozen per-line prices; `wholesalePricingMode` is a hint and is never recomputed.
 - **Admin surfaces**: `SettingsPage` pricing section gained a `wholesaleMinOrderValue` integer field and a `useFieldArray`-driven volume-tier repeater (rows of `minQty` + `percent`, add/remove, up to 5). `ProductFormPage` gained optional `wholesalePrice` / `vipPrice` integer inputs in the cost-gated pricing area (empty submits `undefined`, clearing the override). `validation.ts` extended `productFormSchema` and `settingsFormSchema` accordingly. `OrderDetailPage` renders the existing tier line with a mode chip for volume/override/mixed.
 - **Realtime**: no new event, capability or route. `settings.changed` `changedFields` gained `volumeTiers` and `wholesaleMinOrderValue`; both reuse the `settingsChanged` domain, which already invalidates `storeSettings` and `customerPricingGroup` (and the product/customer domains already cover overrides and group tags).
@@ -197,11 +177,11 @@ These contracts describe the current source shape only. Vitest, Playwright and b
 - **Live Chat (`visitor / guest` & `admin / manager`)**:
   - `api.getVisitorChatConversation(visitorId: string): Promise<{ conversation: ChatConversation | null; messages: ChatMessage[]; withinWorkingHours: boolean }>`
   - `api.startOrUpdateVisitorChat({ visitorId, name, contact, locale? })`
-  - `api.sendVisitorChatMessage({ visitorId, name?, contact?, text, locale? })` — Enforces plain-text 2000 char limit, 10 msgs/min rate limit (`429 RATE_LIMITED`), working-hours auto-reply, and cross-tab `BroadcastChannel` sync.
+  - `api.sendVisitorChatMessage({ visitorId, name?, contact?, text, locale? })` — Enforces plain-text 2000 char limit, 10 msgs/min rate limit (`429 RATE_LIMITED`), working-hours auto-reply, and realtime `chat.message` fanout to the admin inbox.
   - `api.markVisitorChatRead(visitorId: string): Promise<void>`
   - `api.adminGetChatConversations(params?: AdminChatsParams): Promise<ChatConversation[]>`
   - `api.adminGetChatMessages(conversationId: string): Promise<{ conversation: ChatConversation; messages: ChatMessage[] }>`
-  - `api.adminReplyChatMessage(conversationId: string, text: string)` — Writes audit log, creates visitor in-app notification, syncs via `BroadcastChannel`.
+  - `api.adminReplyChatMessage(conversationId: string, text: string)` — Writes audit log, creates visitor in-app notification, delivered via realtime `chat.message`.
   - `api.adminUpdateChatConversation(conversationId: string, patch: { status?; assignedManagerId?; internalNotes? })` — Writes audit log.
   - `api.adminGetStaffUsers(): Promise<{ id: string; name: string; role: 'admin' | 'manager' }[]>`
 - **Admin Outbox & Templates**:
@@ -218,7 +198,7 @@ These contracts describe the current source shape only. Vitest, Playwright and b
 
 ## 4. Realtime Sync, Idempotency & Security Hardening
 
-- **Single Commit-After-Publish Boundary**: Every mutating method in `src/services/apiClient.ts` awaits persistence first and publishes typed events (`src/services/realtime/types.ts`) through `RealtimeClient` once after commit (`product.changed`, `price.changed`, `stock.changed`, `discount.changed`, `coupon.changed`, `category.changed`, `brand.changed`, `settings.changed`, `order.created`, `order.status`, `payment.status`, `review.changed`, `user.changed`, `notification.new`, `chat.message`, `chat.typing`, `chat.read`, `presence.update`).
+- **Single Commit-After-Publish Boundary**: Every mutation persists server-side first and the backend publishes typed events (`src/services/realtime/types.ts`) after commit (`ShouldDispatchAfterCommit`) — `product.changed`, `price.changed`, `stock.changed`, `discount.changed`, `coupon.changed`, `category.changed`, `brand.changed`, `settings.changed`, `order.created`, `order.status`, `payment.status`, `review.changed`, `user.changed`, `notification.new`, `chat.message`, `chat.typing`, `chat.read`, `presence.update` — so subscribers only ever see state the database already holds. See `REALTIME.md §5`.
 - **Central Query Invalidation**: `src/services/realtime/RealtimeClient.ts` maps incoming events exclusively via `applyDomainInvalidation()` in `src/lib/queryKeys.ts`, suppresses own-tab echoes, collapses bursts (`> 20` events per `200ms`), and never re-publishes on invalidation.
 - **Order Idempotency & Atomic Variant Stock**:
   - `CreateOrderPayload` supports an optional `idempotencyKey`. Concurrent or retried `api.createOrder()` calls with the same non-empty key return the persisted order without duplicating stock deductions or order IDs.
@@ -231,7 +211,7 @@ These contracts describe the current source shape only. Vitest, Playwright and b
   - `PublicLayout` and `AdminLayout` automatically clear client auth state and preserve the intended `location.pathname + search` across redirect to `/login` or `/admin/login`.
   - Non-staff accounts authenticating on `/admin/login` have their token revoked immediately via `api.logout()`.
 - **Delivery Invalidation (`deliveryChanged`)**: `product.changed` carrying any of `availabilityType`, `leadTimeDays`, `handlingDays`, `pickupReady`, `stock` and `settings.changed` carrying `delivery` both invalidate the `deliveryChanged` domain — catalog chips, filter counts, product page, cart and an open checkout refresh without a reload. `order.status` with `changedFields: ['promisedDate']` refreshes order/tracking views for the customer topic as well.
-- **Reference**: See `docs/REALTIME.md` for full transport specs, topic RBAC matrix, `client/devtools/dev-relay.mjs`, and production WebSocket integration steps.
+- **Reference**: See `docs/REALTIME.md` for full transport specs and the topic RBAC matrix.
 
 ---
 
@@ -362,11 +342,10 @@ These endpoints are consumed by three transport-gated screens:
 confirmation, failure and reconciliation), `/admin/refunds` (`RefundsPage` —
 obligation list and the approve → execute → cancel lifecycle) and
 `/admin/returns` + `/admin/returns/{id}` (`RmaConsole` — the pipeline above, plus
-a per-order panel on the order screen). They are backend-native: in demo
-transport every read rejects with `requires VITE_API_TRANSPORT=http` and the
-pages render a notice instead of a table, so no screen fabricates money or an
-RMA. Conversely `adminUpdateOrderPaymentStatus` rejects with `501
-NOT_IMPLEMENTED` in http transport — `payment_status` is derived from payment
+a per-order panel on the order screen). They are backend-native: every read hits
+the Laravel payment/RMA endpoints, so no screen fabricates money or an RMA.
+Conversely `adminUpdateOrderPaymentStatus` rejects with `501
+NOT_IMPLEMENTED` — `payment_status` is derived from payment
 operations, never written directly — and the order screen links to the two
 consoles instead.
 
@@ -383,9 +362,8 @@ which is what the restock form filters on.
 
 Authoritative content, media-library and communication contract. One public
 aggregate read serves the whole storefront; authoring, uploads and the support inbox
-are capability-gated. Everything is additive — the IndexedDB demo path is unchanged,
-and every backend-only V9 primitive rejects loudly in demo transport instead of
-falling back to mock data.
+are capability-gated. Everything is served by the Laravel backend — there is no
+client-side content fallback.
 
 ### A. Public site content (no auth)
 
@@ -554,16 +532,14 @@ them.
 | `services/http/chat.ts` + `chatTransport.ts` | visitor thread/message/read, admin inbox, thread read, reply, status/assignee/note/order patch, staff options |
 | `services/http/notification.ts` + `notificationTransport.ts` | bell, mark read, read-all, preferences, own history, outbox list/export/resend, templates get/update |
 
-Each transport exposes `isBackend()` and branches on a module-local mode. Backend-only
-primitives reject with `501 NOT_IMPLEMENTED … requires VITE_API_TRANSPORT=http` in demo
-mode (media folders, private documents, byte replacement, the order link, the raw order
-directory); `contentTransport.asMissing()` maps a `404 NOT_FOUND` to `null`/`[]` so
-demo and server answer identically for an absent record.
+Every transport speaks HTTP to Laravel — there is no client-side mode switch.
+Backend-only primitives (media folders, private documents, byte replacement, the order
+link, the raw order directory) exist only server-side; `contentTransport.asMissing()`
+maps a `404 NOT_FOUND` to `null`/`[]` so an absent record answers identically everywhere.
 
 Admin screens: `/admin/content` (hub), `/admin/content/pages`, `/admin/content/media`,
 `/admin/content/:kind` (editor), `/admin/chats`, `/admin/outbox`. Storefront and admin
-reads go through `hooks/useContent.ts` and `hooks/useCommunication.ts`; the `api`
-facade publishes the demo realtime echo only when the transport is not backend.
+reads go through `hooks/useContent.ts` and `hooks/useCommunication.ts`.
 
 Realtime: `ContentEvent` → `content.changed`; `ChatEvent` → `chat.message` /
 `chat.read` on `chat:{uuid}` **and** `admin` (so a new visitor message moves the inbox
@@ -573,10 +549,8 @@ no authorized channel — those rows stay durable and are returned by the next b
 so the broadcast is an optimization, never the record of delivery.
 `RealtimeClient` maps the events onto the `contentChanged` / chat / notification
 invalidation domains. `ReverbTransport` (Pusher protocol) is selected when
-`VITE_REALTIME_TRANSPORT=reverb`, or when that is unset and
-`VITE_API_TRANSPORT=http` — and only when `VITE_REVERB_APP_KEY` is configured, so a
-misconfigured deployment keeps the BroadcastChannel / dev-relay behaviour instead of a
-socket that can only report `offline`.
+`VITE_REVERB_APP_KEY` is configured; otherwise the client runs the BroadcastChannel
+fallback instead of a socket that can only report `offline` (see `REALTIME.md`).
 
 ### J. Verification
 
@@ -603,9 +577,9 @@ socket that can only report `offline`.
   preferences scope; outbox filtering, export, resend semantics; template listing,
   version bump, stale-editor refusal, seeded copy is what the next customer receives,
   idempotent seeding.
-- Client: `v9TransportIsolation.test.ts`, `v9BackendMediaUpload.test.ts`,
-  `communication.test.ts`, `content.test.ts`, `reverbTransport.test.ts`;
-  `i18nKeys.test.ts` keeps the hy/ru parity for every new admin string.
+- Client: `v9BackendMediaUpload.test.ts`, `reverbTransport.test.ts`,
+  `realtime.test.ts`, `AdminV83Surfaces.test.tsx`, `AdminV84Surfaces.test.tsx`;
+  `i18nKeys.test.ts` keeps the hy/ru parity for every admin string.
 - Live check against the dev database: after `migrate` + `ContentDefaultsSeeder`
   (21 content records, 12 media assets) + `NotificationTemplatesSeeder` (13 templates),
   `GET /api/v1/site/content` answers 200 with all 15 keys — 9 home blocks, 5 hero
@@ -615,28 +589,21 @@ socket that can only report `offline`.
 ### K. Still open after V9
 
 > Superseded by **§8 (V10–V11)** below: the product-catalogue transport and the
-> pending finance/treasury migrations are now closed. The remaining V9 bullets
+> pending finance/treasury migrations are now closed, and the real-backend
+> migration removed the demo catalogue entirely. The remaining V9 bullets
 > (browser Playwright evidence, empty seeded banner set) still stand.
 
-- **Product-catalogue images.** The client has no backend product transport (the
-  `api` facade spreads the demo catalogue and only categories are overridden), so
-  `AdminProductMediaController` uploads and the PDP image gallery still read the demo
-  catalogue. V9's library is authoritative for content, hero, banner and static-page
-  media; wiring product images requires migrating the V3 catalogue slice.
-- The dev MySQL database still has the V8.3 finance/treasury migrations pending. They
-  are additive and out of V9 scope, so they were not run here.
 - No browser (Playwright) evidence for the six admin routes in this environment.
-- The seeded banner set is empty — parity with the client demo seed, not a gap;
-  operators author banners in `/admin/content/banners`.
+- The seeded banner set is empty — operators author banners in
+  `/admin/content/banners`; nothing is invented to fill it.
 
 ## 8. Backend V10–V11 Server Surface — Full Catalogue & Commerce Integration (2026-12-18)
 
-V10 closes the last V9 gap: in HTTP mode the storefront and admin no longer read the
-IndexedDB demo catalogue. Laravel is the sole authority for products, prices, stock,
-orders and finances. `client/src/services/http/catalog.ts` + `catalogTransport.ts` map
-backend payloads to the client `Product` shape with **no silent mock fallback**; the
-`apiClient` facade routes every catalog read/write through the HTTP transport when
-`VITE_API_TRANSPORT=http`.
+V10 closes the last V9 gap: Laravel became the sole authority for products, prices,
+stock, orders and finances (since the real-backend migration the client has no
+catalogue fallback at all). `client/src/services/http/catalog.ts` + `catalogTransport.ts`
+map backend payloads to the client `Product` shape with **no silent fallback**; the
+`apiClient` facade routes every catalog read/write through the HTTP transport.
 
 ### A. Public catalogue (`/api/v1/catalog`, no auth)
 
@@ -675,8 +642,8 @@ backend payloads to the client `Product` shape with **no silent mock fallback**;
 
 ### D. Local activation
 
-- `client/.env` set to `VITE_API_TRANSPORT=http` with backend + Reverb URLs; V8.3
-  finance/treasury migrations applied additively (no data reset).
+- `client/.env` points `VITE_API_BASE_URL` at the Laravel backend and sets the Reverb
+  credentials; V8.3 finance/treasury migrations applied additively (no data reset).
 
 ### E. Verification (V10–V11)
 

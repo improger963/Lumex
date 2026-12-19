@@ -654,18 +654,6 @@ export default function FinanceReportsPage() {
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(isoDay(0));
 
-  if (!api.financeV83Api.isBackend()) {
-    return (
-      <AdminPage title={t('adminV83.reports.title')} subtitle={t('adminV83.reports.subtitle')}>
-        <EmptyStateAdmin
-          title={t('adminV83.demoNoticeTitle')}
-          description={t('adminV83.demoNoticeBody')}
-          action={<span className="text-caption text-ink-muted">{t('adminV83.demoNoticeHint')}</span>}
-        />
-      </AdminPage>
-    );
-  }
-
   return (
     <AdminPage
       title={t('adminV83.reports.title')}

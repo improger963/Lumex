@@ -359,6 +359,8 @@ export interface BackendPromotion {
   benefits: PromotionBenefit[];
   version: number;
   internalNotes: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface PromotionPayload {
@@ -474,6 +476,7 @@ export interface CouponPayload {
   firstOrderOnly?: boolean;
   startsAt?: string | null;
   expiresAt?: string | null;
+  minSubtotal?: number | null;
   usageLimit?: number | null;
   perUserLimit?: number | null;
   internalNotes?: string | null;

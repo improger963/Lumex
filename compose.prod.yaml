@@ -44,9 +44,7 @@ services:
       args:
         # Public bundle config — safe to bake (no secrets). Sourced from
         # deploy/.env.prod so one file drives both build and runtime.
-        VITE_API_TRANSPORT: http
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
-        VITE_AUTH_MODE: backend
         VITE_SITE_URL: ${LUMEX_SITE_URL:-https://example.invalid}
         VITE_CSRF_COOKIE_NAME: lumex_csrf
         VITE_CSRF_HEADER_NAME: x-csrf-token

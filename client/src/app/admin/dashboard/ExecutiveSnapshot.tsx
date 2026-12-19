@@ -81,8 +81,6 @@ export function ExecutiveSnapshot() {
     ['customers', customers],
   ];
 
-  if (!api.financeV83Api.isBackend()) return null;
-
   const failed = queries.filter(([, query]) => query.isError);
   if (failed.length > 0 && queries.every(([, query]) => query.isError)) {
     return (

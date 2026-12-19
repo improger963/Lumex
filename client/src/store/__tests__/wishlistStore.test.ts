@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../services/apiClient';
 import {
   getGuestWishlistOwnerKey,
@@ -6,6 +6,28 @@ import {
 } from '../wishlistStore';
 
 const PENDING_KEY = 'lumex_wishlist_pending';
+
+/**
+ * The wishlist facade is a real HTTP call now, so the durability suite drives an
+ * in-memory fake that mirrors the server contract (getWishlist -> ids; toggle ->
+ * { items, added }). It exercises the store's optimistic mirror, pending-intent
+ * replay, hydrate dedup and race handling — all frontend logic — without a backend.
+ */
+let server: Map<string, string[]>;
+
+function installFakeWishlist(): void {
+  server = new Map();
+  vi.spyOn(api, 'getWishlist').mockImplementation(async (ownerKey: string) => [
+    ...(server.get(ownerKey) ?? []),
+  ]);
+  vi.spyOn(api, 'toggleWishlist').mockImplementation(async (ownerKey: string, productId: string) => {
+    const items = server.get(ownerKey) ?? [];
+    const exists = items.includes(productId);
+    const next = exists ? items.filter((id) => id !== productId) : [productId, ...items];
+    server.set(ownerKey, next);
+    return { items: next, added: !exists };
+  });
+}
 
 function pendingIntent(): { ownerKey: string; items: string[]; ts: number } | null {
   const raw = window.localStorage.getItem(PENDING_KEY);
@@ -21,12 +43,17 @@ function seedPending(ownerKey: string, items: string[]) {
 
 describe('wishlist store durability', () => {
   beforeEach(() => {
+    installFakeWishlist();
     window.localStorage.removeItem(PENDING_KEY);
     useWishlistStore.setState({
       items: [],
       ownerKey: getGuestWishlistOwnerKey(),
       hydrated: false,
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('mirrors an optimistic toggle to localStorage and clears it once persisted', async () => {

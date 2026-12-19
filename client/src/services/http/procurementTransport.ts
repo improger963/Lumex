@@ -1,4 +1,5 @@
 import type {
+  AdminProduct,
   OperationResult,
   PurchasePayload,
   PurchaseReceiptView,
@@ -7,17 +8,15 @@ import type {
   Supplier,
   SupplierPayload,
 } from '../types';
-import * as mock from '../mockApiPurchases';
 import { ApiError } from '../types';
 import * as http from './procurement';
-import { getApiTransport } from './client';
 
 /**
- * Transport selector for the procurement slice (V4 §28).
+ * HTTP transport for the procurement slice (V4 §28).
  *
- * Demo (`VITE_API_TRANSPORT` unset) → the IndexedDB mock, unchanged. Backend
- * (`http`) → the LUMEX backend with **no silent fallback**: failures surface
- * unchanged so demo stock is never blended with real purchasing data.
+ * Every call goes to the LUMEX backend with **no silent fallback**: failures
+ * surface unchanged so real purchasing data is never blended with anything
+ * else.
  *
  * Two surfaces live side by side:
  *  - the legacy, purchase-centric helpers the current admin screens call
@@ -29,12 +28,6 @@ import { getApiTransport } from './client';
  * Money is never hidden client-side: `subtotal`/`total`/`unitCost` arrive
  * `null` unless the actor may see cost (§24).
  */
-
-type Mode = 'mock' | 'http';
-
-function mode(): Mode {
-  return getApiTransport() === 'http' ? 'http' : 'mock';
-}
 
 const EMPTY_LOC = { hy: '', ru: '' };
 
@@ -129,13 +122,9 @@ async function httpHttpListWarehouses(): Promise<{ items: { id: string; isDefaul
 }
 
 export const procurementTransport = {
-  isBackend(): boolean {
-    return mode() === 'http';
-  },
 
   // ---------------- Suppliers (§14) ----------------
   async adminGetSuppliers(): Promise<Supplier[]> {
-    if (mode() !== 'http') return mock.adminGetSuppliers();
     const page = await http.listSuppliers({ pageSize: 200 });
     return page.items.map(mapSupplier).sort((a, b) => a.name.localeCompare(b.name));
   },
@@ -143,7 +132,6 @@ export const procurementTransport = {
   async adminSaveSupplier(
     input: { operationId: string; expectedVersion?: number; id?: string; supplier: SupplierPayload },
   ): Promise<OperationResult<Supplier>> {
-    if (mode() !== 'http') return mock.adminSaveSupplier(input);
     const body = supplierPayloadToBody(input.supplier);
     const supplier = input.id
       ? await http.updateSupplier(input.id, { ...body, /* upsert ignores version field */ })
@@ -153,7 +141,6 @@ export const procurementTransport = {
 
   // ---------------- Purchase orders (§16) ----------------
   async adminGetPurchases(): Promise<PurchaseView[]> {
-    if (mode() !== 'http') return mock.adminGetPurchases();
     const page = await http.listPurchaseOrders({ pageSize: 200 });
     return page.items
       .map(mapPurchaseOrder)
@@ -161,7 +148,6 @@ export const procurementTransport = {
   },
 
   async adminGetPurchase(id: string): Promise<{ purchase: PurchaseView; receipts: PurchaseReceiptView[] }> {
-    if (mode() !== 'http') return mock.adminGetPurchase(id);
     const order = await http.getPurchaseOrder(id);
     const { items } = await http.listPurchaseOrderReceipts(id);
     return {
@@ -173,7 +159,6 @@ export const procurementTransport = {
   async adminSavePurchase(
     input: { operationId: string; expectedVersion?: number; id?: string; purchase: PurchasePayload },
   ): Promise<OperationResult<PurchaseView>> {
-    if (mode() !== 'http') return mock.adminSavePurchase(input);
     const lines = input.purchase.lines.map((l) => ({
       sellableType: (l.variantId ? 'variant' : 'product') as 'variant' | 'product',
       sellableId: l.variantId ?? l.productId,
@@ -197,7 +182,6 @@ export const procurementTransport = {
   async adminSetPurchaseStatus(
     input: { operationId: string; expectedVersion?: number; id: string; status: 'ordered' | 'cancelled' },
   ): Promise<OperationResult<PurchaseView>> {
-    if (mode() !== 'http') return mock.adminSetPurchaseStatus(input);
     // The backend enforces the full PO lifecycle; a draft cannot jump straight
     // to "ordered". Surface the server's TRANSITION_NOT_ALLOWED rather than
     // faking the transition — the reworked V4 screen drives submit → approve → order.
@@ -211,7 +195,6 @@ export const procurementTransport = {
   async adminReceivePurchase(
     input: { operationId: string; expectedVersion?: number; id: string; lines: { lineId: string; quantity: number }[] },
   ): Promise<OperationResult<PurchaseView>> {
-    if (mode() !== 'http') return mock.adminReceivePurchase(input);
     await http.postReceipt(input.id, {
       lines: input.lines.map((l) => ({ poItemId: l.lineId, qtyReceived: l.quantity })),
       idempotencyKey: input.operationId || null,
@@ -229,8 +212,7 @@ export const procurementTransport = {
   // "apply cost" endpoint and the browser must not invent one.
   async adminApplyPurchaseCost(
     input: { operationId: string; expectedVersion?: number; receiptId: string; lineId: string },
-  ): Promise<OperationResult<AdminProductLike>> {
-    if (mode() !== 'http') return mock.adminApplyPurchaseCost(input);
+  ): Promise<OperationResult<AdminProduct>> {
     throw new ApiError(
       501,
       'NOT_IMPLEMENTED',
@@ -239,7 +221,6 @@ export const procurementTransport = {
   },
 
   adminGetProductReceipts(productId: string): Promise<PurchaseReceiptView[]> {
-    if (mode() !== 'http') return mock.adminGetProductReceipts(productId);
     // Per-product receipt history is served by `goodsReceipts.list` filtered to
     // the PO; the legacy product-tab is superseded in the V4 admin rework.
     return Promise.reject(
@@ -309,6 +290,3 @@ function mapReceipt(r: http.BackendGoodsReceipt): PurchaseReceiptView {
     })),
   };
 }
-
-/** Local alias so the cost shim keeps its mock-inferred return without importing AdminProduct broadly. */
-type AdminProductLike = Awaited<ReturnType<typeof mock.adminApplyPurchaseCost>> extends OperationResult<infer T> ? T : never;

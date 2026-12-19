@@ -5,17 +5,15 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../lib/i18n';
 import { api } from '../../../services/apiClient';
-import { rmaAffordances } from '../RmaConsole';
-import { ReturnsPage } from '../ReturnsPage';
+import { rmaAffordances, RmaConsole } from '../RmaConsole';
 
 /**
- * V8.3.4 §01 — the returns, payments and refund consoles must be server-driven.
+ * V8.3.4 §01 — the returns and refund consoles must be server-driven.
  *
  * Two invariants are pinned here, and both were violated before this tranche:
  *
- * 1. No silent mock fallback. In demo transport every V7 read rejects loudly instead
- *    of returning IndexedDB rows, and in backend transport the order screen's "mark
- *    paid / mark refunded" verb rejects rather than writing a demo status.
+ * 1. The console reads the server. `/admin/returns` renders RmaConsole, whose rows
+ *    come from ReturnEngine; nothing local stands between the UI and the ledger.
  *
  * 2. No dead-end controls. `rmaAffordances` is the single source for which pipeline
  *    verbs a state accepts, and it mirrors the guards inside ReturnEngine exactly —
@@ -98,40 +96,23 @@ describe('V8.3.4 RMA pipeline affordances mirror ReturnEngine', () => {
   });
 });
 
-describe('V8.3.4 §01 transports never fall back to mock', () => {
+describe('V8.3.4 §01 the returns console reads the server', () => {
   afterEach(() => {
     view?.unmount();
     view = null;
     vi.restoreAllMocks();
   });
 
-  it('rejects payment, refund and RMA reads in demo transport', async () => {
-    expect(api.commerceV7Api.isBackend()).toBe(false);
-
-    await expect(api.commerceV7Api.adminListReturns()).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-    await expect(api.commerceV7Api.adminListPaymentIntents()).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-    await expect(api.commerceV7Api.adminListRefunds()).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-    await expect(api.commerceV7Api.createReturn('1', {
-      returnType: 'commercial',
-      reasonCode: 'changed_mind',
-      items: [{ orderItemId: 1, requestedQty: 1 }],
-    })).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-    await expect(api.commerceApi.rawAdminOrder('1')).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-  });
-
   it('refuses a free-form payment status write against the backend', async () => {
     // There is no such endpoint: payment_status derives from payment operations, which
     // is why the order screen links to the consoles instead of setting a flag.
-    vi.spyOn(api.commerceApi, 'isBackend').mockReturnValue(true);
-
     await expect(api.adminUpdateOrderPaymentStatus('7', 'paid')).rejects.toMatchObject({
       status: 501,
       code: 'NOT_IMPLEMENTED',
     });
   });
 
-  it('reads the RMA list from the server and never touches the demo collection', async () => {
-    vi.spyOn(api.commerceV7Api, 'isBackend').mockReturnValue(true);
+  it('mounts the RMA list from the server projection', async () => {
     vi.spyOn(api.commerceV7Api, 'adminListReturns').mockResolvedValue({
       items: [],
       page: 1,
@@ -139,31 +120,12 @@ describe('V8.3.4 §01 transports never fall back to mock', () => {
       total: 0,
       totalPages: 0,
     });
-    const demoList = vi.spyOn(api, 'adminListReturns');
 
-    const { container } = renderPage(<ReturnsPage />);
+    const { container } = renderPage(<RmaConsole />);
 
-    // The console is a server read, so it mounts in its skeleton state first.
     await waitFor(() => {
       expect(container.textContent).toContain(i18n.t('adminV84.rma.subtitle'));
     });
     expect(api.commerceV7Api.adminListReturns).toHaveBeenCalled();
-    expect(demoList).not.toHaveBeenCalled();
-  });
-
-  it('keeps the offline console intact in demo transport', async () => {
-    expect(api.commerceV7Api.isBackend()).toBe(false);
-    const demoList = vi.spyOn(api, 'adminListReturns').mockResolvedValue([]);
-    const serverList = vi.spyOn(api.commerceV7Api, 'adminListReturns');
-
-    const { container } = renderPage(<ReturnsPage />);
-
-    await waitFor(() => {
-      expect(demoList).toHaveBeenCalled();
-    });
-    // Dispatch is one-way: the server console is not mounted, so it issues no V7 read
-    // and the demo list never sees a backend-only query key.
-    expect(serverList).not.toHaveBeenCalled();
-    expect(container.textContent).not.toContain(i18n.t('adminV84.rma.subtitle'));
   });
 });

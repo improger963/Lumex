@@ -39,6 +39,15 @@ class ProductResource extends JsonResource
         /** @var Product $p */
         $p = $this->resource;
 
+        // Rating chips are attached by Product::withReviewStats(). A query that did not
+        // ask for them must yield null, not 0: the client hides the chip on null and
+        // would otherwise advertise a one-star-less "0.0 (0)" everywhere (§6).
+        // getAttributes() is used because Model::shouldBeStrict() refuses reads of
+        // columns a query never selected.
+        $stats = $p->getAttributes();
+        $reviewCount = isset($stats['review_count']) ? (int) $stats['review_count'] : null;
+        $ratingAvg = isset($stats['rating_avg']) ? round((float) $stats['rating_avg'], 1) : null;
+
         $payload = [
             'id' => (string) $p->id,
             'slug' => $p->slug,
@@ -77,6 +86,8 @@ class ProductResource extends JsonResource
                 'keywords' => $p->localized('seo_keywords'),
             ],
             'version' => $p->version,
+            'reviewCount' => $reviewCount,
+            'ratingAvg' => $ratingAvg,
             'createdAt' => $p->created_at?->toIso8601String(),
             'updatedAt' => $p->updated_at?->toIso8601String(),
         ];
@@ -85,6 +96,9 @@ class ProductResource extends JsonResource
         // never by the client asking (§15).
         if ($this->admin) {
             $payload['status'] = $p->status->value;
+            // The directory's stable record code — the database's own auto-increment,
+            // which is what the operator reads, sorts on and copies to a ticket.
+            $payload['internalCode'] = (int) $p->id;
             $payload['costPriceMinor'] = $p->cost_price_minor;
             $payload['costPrice'] = $this->major($p->cost_price_minor);
             $payload['publishedAt'] = $p->published_at?->toIso8601String();

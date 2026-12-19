@@ -1,7 +1,6 @@
 import { getApiBaseUrl, getCsrfHeaderName, getCsrfToken } from '../http/client';
 import { ApiError } from '../types';
 import { isWithinMessageSizeLimit } from './permissions';
-import type { WebSocketLike } from './WebSocketTransport';
 import {
   MAX_REALTIME_MESSAGE_BYTES,
   type RealtimeActor,
@@ -12,11 +11,20 @@ import {
   type RealtimeTransport,
 } from './types';
 
+/** The minimal socket surface this transport needs (injected for tests). */
+export interface WebSocketLike {
+  readonly readyState: number;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  addEventListener(type: 'open' | 'close' | 'error' | 'message', listener: (ev: { data?: unknown }) => void): void;
+  removeEventListener(type: 'open' | 'close' | 'error' | 'message', listener: (ev: { data?: unknown }) => void): void;
+}
+
 /**
  * Laravel Reverb transport (V9 §3 — "Realtime updates through Reverb").
  *
- * Reverb speaks the Pusher wire protocol, which is *not* what the storefront's
- * other two transports speak, so the framing is absorbed here and
+ * Reverb speaks the Pusher wire protocol, which is *not* what the
+ * BroadcastChannel fallback speaks, so the framing is absorbed here and
  * `RealtimeClient` keeps working unchanged:
  *
  * - handshake: `GET ws://host:port/app/{key}` → `pusher:connection_established`

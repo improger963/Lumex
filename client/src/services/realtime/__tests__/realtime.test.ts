@@ -4,69 +4,12 @@ import {
   canPublishEvent,
   canReceiveEvent,
   canSubscribeTopic,
-  MAX_REALTIME_MESSAGE_BYTES,
   RealtimeClient,
-  WebSocketTransport,
   type RealtimeEvent,
   type RealtimeStatus,
   type RealtimeTopic,
   type RealtimeTransport,
-  type WebSocketLike,
 } from '../index';
-
-class FakeSocket implements WebSocketLike {
-  readyState = 0; // CONNECTING
-  readonly sent: string[] = [];
-  readonly closedWith: Array<{ code?: number; reason?: string }> = [];
-  private readonly listeners: Record<
-    'open' | 'close' | 'error' | 'message',
-    Set<(ev: { data?: unknown }) => void>
-  > = {
-    open: new Set(),
-    close: new Set(),
-    error: new Set(),
-    message: new Set(),
-  };
-
-  addEventListener(
-    type: 'open' | 'close' | 'error' | 'message',
-    listener: (ev: { data?: unknown }) => void,
-  ): void {
-    this.listeners[type].add(listener);
-  }
-
-  removeEventListener(
-    type: 'open' | 'close' | 'error' | 'message',
-    listener: (ev: { data?: unknown }) => void,
-  ): void {
-    this.listeners[type].delete(listener);
-  }
-
-  send(data: string): void {
-    this.sent.push(data);
-  }
-
-  close(code?: number, reason?: string): void {
-    this.readyState = 3; // CLOSED
-    this.closedWith.push({ code, reason });
-    this.emit('close', {});
-  }
-
-  triggerOpen(): void {
-    this.readyState = 1; // OPEN
-    this.emit('open', {});
-  }
-
-  triggerMessage(frame: unknown): void {
-    this.emit('message', { data: JSON.stringify(frame) });
-  }
-
-  private emit(type: 'open' | 'close' | 'error' | 'message', ev: { data?: unknown }): void {
-    for (const listener of Array.from(this.listeners[type])) {
-      listener(ev);
-    }
-  }
-}
 
 class MemoryTransport implements RealtimeTransport {
   readonly mode = 'broadcast' as const;
@@ -148,103 +91,6 @@ describe('realtime transport & client', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-  });
-
-  it('queues offline publishes in FIFO order, flushes on auth_ok, and rejects payloads > 64KB', async () => {
-    vi.useFakeTimers();
-    const sockets: FakeSocket[] = [];
-    const transport = new WebSocketTransport({
-      url: 'ws://127.0.0.1:3001',
-      getAuthToken: async () => 'signed.token',
-      createSocket: () => {
-        const sock = new FakeSocket();
-        sockets.push(sock);
-        return sock;
-      },
-      baseBackoffMs: 500,
-      maxBackoffMs: 5000,
-      pingIntervalMs: 20_000,
-      pongTimeoutMs: 5_000,
-    });
-
-    const evt1 = makeProductEvent({ id: 'q-1', seq: 1 });
-    const evt2 = makeProductEvent({ id: 'q-2', seq: 2 });
-    await transport.publish(evt1);
-    await transport.publish(evt2);
-    expect(transport.getOfflineQueueLength()).toBe(2);
-
-    // Oversize payload (> 64KB) must reject immediately without queueing
-    const oversize = makeProductEvent({
-      id: 'oversize',
-      entityIds: ['x'.repeat(MAX_REALTIME_MESSAGE_BYTES + 100)],
-    });
-    await expect(transport.publish(oversize)).rejects.toThrow(/exceeds/i);
-    expect(transport.getOfflineQueueLength()).toBe(2);
-
-    await transport.connect();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(sockets).toHaveLength(1);
-    sockets[0].triggerOpen();
-    expect(sockets[0].sent[0]).toContain('"op":"auth"');
-
-    sockets[0].triggerMessage({ op: 'auth_ok', role: 'admin' });
-    expect(transport.status$.get()).toBe('online');
-    expect(transport.getOfflineQueueLength()).toBe(0);
-
-    const publishFrames = sockets[0].sent
-      .map((raw) => JSON.parse(raw) as { op: string; event?: RealtimeEvent })
-      .filter((f) => f.op === 'publish');
-    expect(publishFrames.map((f) => f.event?.id)).toEqual(['q-1', 'q-2']);
-
-    transport.disconnect();
-  });
-
-  it('triggers heartbeat timeout close and reconnects with exponential backoff + jitter', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(Math, 'random').mockReturnValue(0.5); // 150ms jitter
-
-    const sockets: FakeSocket[] = [];
-    const transport = new WebSocketTransport({
-      url: 'ws://127.0.0.1:3001',
-      getAuthToken: async () => 'tok',
-      createSocket: () => {
-        const sock = new FakeSocket();
-        sockets.push(sock);
-        return sock;
-      },
-      baseBackoffMs: 400,
-      maxBackoffMs: 4000,
-      pingIntervalMs: 1000,
-      pongTimeoutMs: 500,
-    });
-
-    await transport.connect();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(sockets).toHaveLength(1);
-    sockets[0].triggerOpen();
-    sockets[0].triggerMessage({ op: 'auth_ok', role: 'visitor' });
-
-    // Advance past pingInterval (1000ms) -> ping sent; advance past pongTimeout (500ms) without pong -> close
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(sockets[0].sent.some((s) => s.includes('"op":"ping"'))).toBe(true);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(sockets[0].closedWith[0]?.code).toBe(4000);
-    expect(transport.status$.get()).toBe('reconnecting');
-
-    // First reconnect delay: 400 * 2^0 + 150 = 550ms
-    await vi.advanceTimersByTimeAsync(540);
-    expect(sockets).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(20);
-    expect(sockets).toHaveLength(2);
-
-    // Drop second socket immediately -> next delay: 400 * 2^1 + 150 = 950ms
-    sockets[1].close(1006, 'drop');
-    await vi.advanceTimersByTimeAsync(900);
-    expect(sockets).toHaveLength(2);
-    await vi.advanceTimersByTimeAsync(70);
-    expect(sockets).toHaveLength(3);
-
-    transport.disconnect();
   });
 
   it('dedupes by LRU cache, ignores own echoes, orders per-topic seq, and resyncs on seq gap', async () => {

@@ -1471,3 +1471,36 @@ functionality, no actual deployment performed.
   short token 429 via `throttle:password` → old password 401, new password 200 →
   resend 202 → `/verify-email#token=…` consumed → replay refused. No token value
   appears in any `server/storage/logs` or `.run/logs` file.
+
+## 2026-12-19 — Real-backend migration & repository cleanup
+
+The client became **HTTP-only**: the mock API layer, the IndexedDB business
+database (`db.ts`, seeds, `retailBackup.ts`), the demo realtime engine and the
+dev WebSocket relay were deleted, along with every transport/auth mode
+selector (`VITE_API_TRANSPORT`, `VITE_AUTH_MODE`, `VITE_WS_URL`,
+`VITE_REALTIME_TRANSPORT`, `VITE_MOCK_ERRORS`). Reverb is the only cross-device
+realtime transport; `BroadcastChannel` remains only as a same-browser fallback.
+
+- **Facade gaps closed on the server**: reviews, callbacks, newsletter,
+  back-in-stock, public settings, global search, account deletion, customer
+  directory/overview/store/update/pricing-group, manual-order quote + place,
+  and the finance profitability report (`FinanceReportService` over real MySQL).
+- **Client rewired**: every remaining facade method round-trips Laravel; the
+  payment simulator page/route/facade method was removed (the Idram provider is
+  unconfigured — `purchase.demoLabel` copy stays as an accurate disclosure);
+  `adminExportDatabase`/`adminImportDatabase` dropped (IndexedDB snapshots).
+- **Tests rebased**: the mock-mode suites now mock the `apiClient` facade with
+  fixtures — 38 files / 343 tests green without `fake-indexeddb`.
+- **Cleanup**: 14 stale QA scripts, `devtools/dev-relay.mjs`, and deps
+  `idb`, `socket.io-client`, `react-is`, `ws`, `@types/ws`, `fake-indexeddb`,
+  `tsx` removed; guards pruned to 28 rules; living docs (README, REALTIME,
+  API_CONTRACT, CONTENT, backend contract map/roadmap/identity) rewritten to
+  the HTTP-only reality.
+- **Live smoke fixes**: `GET /api/v1/auth/me` no longer 500s for non-JSON
+  clients (guest redirect now answers the 401 contract); the normalized orphan
+  `store_settings.id` is repaired to AUTO_INCREMENT via an additive migration
+  (`2026_12_19_020000`) — no data touched.
+- **Gates**: client `tsc` clean, vitest 343/343, guards 28 rules; server pint
+  937 files, phpunit 246 tests / 2078 assertions; live smoke 200/401 as
+  expected on health, catalog, categories, brands, site content, settings,
+  auth.

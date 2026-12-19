@@ -97,8 +97,6 @@ function stopChild(child) {
 async function runBuild() {
   await new Promise((resolve, reject) => {
     const proc = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], {
-      // Force BroadcastChannel mode so the harness proves the default transport.
-      env: { ...process.env, VITE_WS_URL: '' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stderr = '';

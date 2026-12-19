@@ -15,8 +15,10 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Catalog\CatalogQueryService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Product administration (V3 §15).
@@ -89,6 +91,10 @@ final class AdminProductController extends Controller
             $query->where(function (mixed $w) use ($q, $like): void {
                 $w->where('sku', $q)->orWhere('sku', 'like', $like)
                     ->orWhere('manufacturer_model', 'like', $like)
+                    // The record code the directory displays and copies to the clipboard:
+                    // typing it must find the product, which is why a bare number is
+                    // matched as an id as well as against the text fields.
+                    ->orWhere('id', is_numeric($q) ? (int) $q : -1)
                     ->orWhereHas('translations', fn (mixed $t) => $t->where('name', 'like', $like));
             });
         }
@@ -100,6 +106,8 @@ final class AdminProductController extends Controller
             'price_asc' => $query->orderBy('base_price_minor')->orderBy('id'),
             'price_desc' => $query->orderByDesc('base_price_minor')->orderBy('id'),
             'name' => $query->orderBy('sku')->orderBy('id'),
+            'internalCode_asc' => $query->orderBy('id'),
+            'internalCode_desc' => $query->orderByDesc('id'),
             default => $query->orderByDesc('updated_at')->orderByDesc('id'),
         };
 
@@ -229,5 +237,77 @@ final class AdminProductController extends Controller
         }
 
         return response()->json(['updated' => $done, 'failed' => $failed]);
+    }
+
+    /**
+     * Every product that has ever been on a sales order or a purchase order.
+     *
+     * GET /admin/catalog/ordered-product-ids → ["12", "41", …]
+     *
+     * The directory uses this to refuse a SKU change or a delete on a product that
+     * real documents already reference: the snapshot on the historic line would stop
+     * matching the live record. Variant lines are resolved back to their parent
+     * product, because it is the product's identity that is being protected.
+     *
+     * @return JsonResponse list<string>
+     */
+    public function orderedProductIds(): JsonResponse
+    {
+        $this->authorize('viewAny', Product::class);
+
+        $ordered = fn (string $table): QueryBuilder => DB::table($table)
+            ->select('product_id as id')
+            ->whereNotNull('product_id')
+            ->distinct();
+
+        $throughVariant = fn (string $table): QueryBuilder => DB::table($table)
+            ->join('product_variants', 'product_variants.id', '=', $table.'.variant_id')
+            ->select('product_variants.product_id as id')
+            ->whereNotNull($table.'.variant_id')
+            ->distinct();
+
+        $ids = $ordered('order_items')
+            ->union($throughVariant('order_items'))
+            ->union($ordered('purchase_order_items'))
+            ->union($throughVariant('purchase_order_items'))
+            ->get()
+            ->map(fn (object $row) => (string) $row->id)
+            ->all();
+
+        return response()->json($ids);
+    }
+
+    /**
+     * The next free `LX-<code>` SKU for the create form.
+     *
+     * A SKU is a business identifier with a unique index, so the candidate is derived
+     * from the rows the database already holds rather than from a browser counter (§4).
+     * The high-water mark comes from the codes in circulation plus the highest product
+     * id — the number the API reports as `internalCode` — so the form is never handed
+     * a code that the store would reject.
+     */
+    public function skuSuggestion(): JsonResponse
+    {
+        $this->authorize('create', Product::class);
+
+        $highest = 0;
+        foreach (Product::query()->where('sku', 'like', 'LX-%')->pluck('sku') as $sku) {
+            $highest = max($highest, (int) substr($sku, 3));
+        }
+
+        $code = max(1000, $highest + 1, (int) Product::query()->max('id') + 1);
+
+        // A legacy row can still squat on the derived slot, so take the first free
+        // code after it. `sku` is compared case-folded because MySQL's default
+        // collation makes the unique index case-insensitive.
+        for ($attempt = 0; $attempt < 1000; $attempt++) {
+            $candidate = sprintf('LX-%d', $code);
+            if (! Product::query()->whereRaw('UPPER(sku) = ?', [strtoupper($candidate)])->exists()) {
+                return response()->json(['sku' => $candidate]);
+            }
+            $code++;
+        }
+
+        throw new ApiException(409, 'SKU_POOL_EXHAUSTED', 'No free product code is available.');
     }
 }

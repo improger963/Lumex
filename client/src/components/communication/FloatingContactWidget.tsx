@@ -86,7 +86,6 @@ export function FloatingContactWidget() {
   // never competes with the action the customer is about to take.
   if (
     location.pathname.startsWith('/invoice') ||
-    location.pathname.startsWith('/payment-simulator') ||
     location.pathname === '/cart' ||
     location.pathname === '/checkout'
   ) {

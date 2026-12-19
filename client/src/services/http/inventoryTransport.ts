@@ -1,40 +1,16 @@
-import type { AdminProduct, LocalizedString, OperationResult, StockMovement, StockMovementReason } from '../types';
-import * as mock from '../mockApiInventory';
-import type { InventoryChange } from '../mockApiInventory';
+import type { AdminProduct, InventoryChange, LocalizedString, OperationResult, StockMovement, StockMovementReason } from '../types';
 import { ApiError } from '../types';
 import * as http from './inventory';
-import { getApiTransport } from './client';
 
 /**
- * Transport selector for the inventory / warehouse slice (V4 §28).
+ * HTTP transport for the inventory / warehouse slice (V4 §28).
  *
- * `VITE_API_TRANSPORT=mock` (default) → the IndexedDB demo behaves exactly as
- * before. The V4 warehouse/transfer/count concepts do not exist in the demo, so
- * those richer methods are backend-only and reject loudly in mock mode.
- *
- * `VITE_API_TRANSPORT=http` → the LUMEX backend over `/api/v1`. Unlike the
- * categories slice there is **no fallback to mock data**: a failing backend call
- * is surfaced unchanged. Demo stock and real inventory are never mixed, and the
- * browser never recomputes authoritative balances — availability and cost come
- * from the server, and confidential cost arrives already `null` when the actor is
- * not entitled to it (§24).
+ * Every call goes to the LUMEX backend over `/api/v1` with **no fallback**: a
+ * failing backend call is surfaced unchanged. The browser never recomputes
+ * authoritative balances — availability and cost come from the server, and
+ * confidential cost arrives already `null` when the actor is not entitled to it
+ * (§24).
  */
-
-type Mode = 'mock' | 'http';
-
-function mode(): Mode {
-  return getApiTransport() === 'http' ? 'http' : 'mock';
-}
-
-/** Guard for methods with no demo equivalent. */
-function backendOnly<T>(what: string): Promise<T> {
-  if (mode() !== 'http') {
-    return Promise.reject(
-      new ApiError(501, 'NOT_IMPLEMENTED', `${what} requires VITE_API_TRANSPORT=http`),
-    );
-  }
-  return Promise.reject(new ApiError(501, 'NOT_IMPLEMENTED', what));
-}
 
 /** Cached default warehouse id — legacy single-stock writes need a target. */
 let defaultWarehouseId: string | null = null;
@@ -56,8 +32,21 @@ const ADJUST_REASON: Record<Extract<InventoryChange, { kind: 'adjust' }>['reason
   deduction: 'other',
 };
 
-/** The demo planning row shape (a bare array), reused by backend callers. */
-type PlanningRow = Awaited<ReturnType<typeof mock.adminGetInventoryPlanning>>[number];
+/** Legacy planning row shape (a bare array) consumed by the planning screen. */
+type PlanningRow = {
+  productId: string;
+  name: LocalizedString;
+  sku: string;
+  purchases: { id: string; supplierName: string }[];
+  available: number;
+  incoming: number;
+  sold: number;
+  leadDays: number;
+  threshold: number;
+  suggested: number;
+  insufficientHistory: boolean;
+  assumptions: { lookbackDays: number; coverDays: number; safetyUnits: number };
+};
 
 function planningRowToLegacy(row: http.BackendReplenishmentRow): PlanningRow {
   const name: LocalizedString = { hy: row.name, ru: row.name };
@@ -74,7 +63,7 @@ function planningRowToLegacy(row: http.BackendReplenishmentRow): PlanningRow {
     suggested: row.suggested,
     insufficientHistory: row.insufficientHistory,
     assumptions: row.assumptions,
-  } as PlanningRow;
+  };
 }
 
 function movementReason(m: http.BackendInventoryMovement): StockMovementReason {
@@ -121,14 +110,10 @@ function mapMovement(m: http.BackendInventoryMovement): StockMovement {
 }
 
 export const inventoryTransport = {
-  isBackend(): boolean {
-    return mode() === 'http';
-  },
 
   // ---- Warehouses (§10) — backend-only ----
   listWarehouses(query: http.Query = {}): Promise<{ items: http.BackendWarehouse[] }> {
-    if (mode() === 'http') return http.listWarehouses(query);
-    return backendOnly<{ items: http.BackendWarehouse[] }>('Warehouse directory');
+    return http.listWarehouses(query);
   },
 
   getWarehouse(id: string): Promise<http.BackendWarehouse> {
@@ -149,24 +134,20 @@ export const inventoryTransport = {
 
   // ---- Balances + overview (§08 / §25) — backend-only ----
   listBalances(query: http.Query = {}): Promise<http.Paginated<http.BackendInventoryBalance>> {
-    if (mode() === 'http') return http.listInventory(query);
-    return backendOnly<http.Paginated<http.BackendInventoryBalance>>('Inventory overview');
+    return http.listInventory(query);
   },
 
   listLowStock(query: http.Query = {}): Promise<http.Paginated<http.BackendInventoryBalance>> {
-    if (mode() === 'http') return http.listLowStock(query);
-    return backendOnly<http.Paginated<http.BackendInventoryBalance>>('Low-stock monitor');
+    return http.listLowStock(query);
   },
 
   getPicture(identifier: string): Promise<http.BackendInventoryPicture> {
-    if (mode() === 'http') return http.getInventoryPicture(identifier);
-    return backendOnly<http.BackendInventoryPicture>('Per-product inventory picture');
+    return http.getInventoryPicture(identifier);
   },
 
   // ---- Movements (§09) — backend-only ----
   listMovements(query: http.Query = {}): Promise<http.Paginated<http.BackendInventoryMovement>> {
-    if (mode() === 'http') return http.listMovements(query);
-    return backendOnly<http.Paginated<http.BackendInventoryMovement>>('Movement history');
+    return http.listMovements(query);
   },
 
   // Legacy ledger shape (bare array) sourced from the server movement ledger.
@@ -177,14 +158,12 @@ export const inventoryTransport = {
 
   // ---- Adjustments (§11) ----
   adjustStock(payload: http.AdjustStockPayload): Promise<http.AdjustStockResult> {
-    if (mode() === 'http') return http.adjustStock(payload);
-    return backendOnly<http.AdjustStockResult>('Stock adjustment');
+    return http.adjustStock(payload);
   },
 
   // ---- Reservations (§10) — backend-only ----
   listReservations(query: http.Query = {}): Promise<http.Paginated<http.BackendInventoryReservation>> {
-    if (mode() === 'http') return http.listReservations(query);
-    return backendOnly<http.Paginated<http.BackendInventoryReservation>>('Reservations');
+    return http.listReservations(query);
   },
 
   createReservation(payload: http.ReserveStockPayload): Promise<{ reservation: http.BackendInventoryReservation; replayed?: boolean }> {
@@ -197,8 +176,7 @@ export const inventoryTransport = {
 
   // ---- Transfers (§12) — backend-only ----
   listTransfers(query: http.Query = {}): Promise<http.Paginated<http.BackendInventoryTransfer>> {
-    if (mode() === 'http') return http.listTransfers(query);
-    return backendOnly<http.Paginated<http.BackendInventoryTransfer>>('Warehouse transfers');
+    return http.listTransfers(query);
   },
 
   getTransfer(id: string): Promise<http.BackendInventoryTransfer> {
@@ -227,8 +205,7 @@ export const inventoryTransport = {
 
   // ---- Counts (§13) — backend-only ----
   listCounts(query: http.Query = {}): Promise<http.Paginated<http.BackendInventoryCount>> {
-    if (mode() === 'http') return http.listCounts(query);
-    return backendOnly<http.Paginated<http.BackendInventoryCount>>('Inventory counts');
+    return http.listCounts(query);
   },
 
   getCount(id: string): Promise<http.BackendInventoryCount> {
@@ -257,15 +234,13 @@ export const inventoryTransport = {
 
   // ---- Replenishment / planning (§26) ----
   replenishment(query: http.PlanningQuery = {}): Promise<http.BackendPlanning> {
-    if (mode() === 'http') return http.getPlanning(query);
-    return backendOnly<http.BackendPlanning>('Replenishment planning');
+    return http.getPlanning(query);
   },
 
   // Legacy demo-shaped planning list (bare array), backed by /inventory/planning.
   adminGetInventoryPlanning(
     assumptions: { lookbackDays: number; coverDays: number; safetyUnits: number } = { lookbackDays: 30, coverDays: 14, safetyUnits: 0 },
   ): Promise<PlanningRow[]> {
-    if (mode() !== 'http') return mock.adminGetInventoryPlanning(assumptions);
     return http.getPlanning({ ...assumptions }).then((payload) => payload.items.map(planningRowToLegacy));
   },
 
@@ -275,7 +250,6 @@ export const inventoryTransport = {
   async adminCommitInventory(
     input: { operationId: string; expectedVersion?: number; productId: string; change: InventoryChange },
   ): Promise<OperationResult<AdminProduct>> {
-    if (mode() !== 'http') return mock.adminCommitInventory(input);
     if (input.change.kind !== 'adjust') {
       throw new ApiError(501, 'NOT_IMPLEMENTED', 'Threshold/supplier edits live on the product endpoint against the backend.');
     }

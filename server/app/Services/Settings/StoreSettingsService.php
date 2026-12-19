@@ -1,0 +1,422 @@
+<?php
+
+namespace App\Services\Settings;
+
+use App\Enums\AuditEvent;
+use App\Enums\Permission;
+use App\Enums\TaxMode;
+use App\Events\EngagementEvent;
+use App\Exceptions\ApiException;
+use App\Models\StoreSetting;
+use App\Models\TaxConfiguration;
+use App\Models\User;
+use App\Support\CatalogCache;
+use App\Support\PricingCache;
+use App\Support\SiteContentCache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The single authority for the store settings document.
+ *
+ * Everything the browser used to compute here now happens server-side (§4):
+ * the finance normalization clamps, the VAT mirror rule (`taxMode !== 'vat'`
+ * ⇒ the store-facing VAT is 0) and the optimistic-version conflict. The client
+ * sends the document and renders what comes back; it no longer decides anything.
+ *
+ * Two hard rules hold:
+ *   1. Cost and margin inputs are admin-only. `publicView()` strips `finance`
+ *      and `defaultMarkupPercent` so a storefront request can never leak them.
+ *   2. Tax stays in one place. When the owner's finance tax mode/rate change,
+ *      the active default TaxConfiguration is updated to match, because that row
+ *      (not this document) is what PricingEngine's TaxResolver quotes with. A
+ *      missing configuration is never created here — an unverified rate is not
+ *      invented (V5 §21).
+ */
+final class StoreSettingsService
+{
+    /** Shipping-method keys the owner costs out. Mirrors DEFAULT_FINANCE_SETTINGS. */
+    private const SHIPPING_COST_KEYS = ['yerevan_courier', 'regions_courier', 'pickup', 'courier'];
+
+    /** Payment-method keys carrying a processing fee. Mirrors DEFAULT_FINANCE_SETTINGS. */
+    private const PAYMENT_FEE_KEYS = [
+        'cash_on_delivery', 'card_on_delivery', 'bank_transfer', 'idram', 'telcell', 'arca_online',
+    ];
+
+    private const TAX_MODES = ['vat', 'turnover', 'none'];
+
+    /** @return array<string, mixed> the full document (admin shape) */
+    public function document(): array
+    {
+        $row = $this->row();
+
+        return $this->hydrate($row->data);
+    }
+
+    /**
+     * Storefront-safe projection: identity, contact, regions, shipping/payment
+     * availability, delivery and thresholds — never cost inputs.
+     *
+     * @return array<string, mixed>
+     */
+    public function publicView(): array
+    {
+        $doc = $this->document();
+        unset($doc['finance'], $doc['defaultMarkupPercent']);
+
+        return $doc;
+    }
+
+    /**
+     * Saves the store settings form.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function updateStore(array $payload, User $actor, ?int $expectedVersion = null): array
+    {
+        $markup = $payload['defaultMarkupPercent'] ?? null;
+
+        return $this->mutate($actor, $expectedVersion, function (array $previous) use ($payload, $markup): array {
+            $next = $payload;
+            unset($next['expectedVersion'], $next['version'], $next['updatedAt']);
+            $next = array_merge($previous, $next);
+
+            // 0–500 stays a hard refusal (not a silent clamp): the form has no
+            // business accepting a markup the owner did not type. Same code the
+            // storefront already special-cases.
+            if ($markup !== null && (! is_numeric($markup) || $markup < 0 || $markup > 500)) {
+                throw new ApiException(400, 'INVALID_MARKUP', 'Default markup must be between 0 and 500');
+            }
+            $next['defaultMarkupPercent'] = $markup === null
+                ? ($previous['defaultMarkupPercent'] ?? 50)
+                : (float) $markup;
+
+            // The store form does not own the finance block; dropping it would
+            // silently zero every profit KPI. When it does send one, it is
+            // normalized against the VAT rate on the same form.
+            if (isset($payload['finance']) && is_array($payload['finance'])) {
+                $next['finance'] = $this->normalizeFinance($payload['finance'], $next['vatRate'] ?? null);
+            } else {
+                $next['finance'] = array_key_exists('finance', $previous)
+                    ? $this->normalizeFinance($previous['finance'], $previous['vatRate'] ?? null)
+                    : $this->normalizeFinance(null, $previous['vatRate'] ?? null);
+            }
+
+            return $next;
+        }, AuditEvent::StoreSettingsUpdated, 'settings.changed', Permission::SETTINGS, ['store'],
+            adminOnly: false,
+            changedFieldsWhen: static fn (array $previous, array $next): array => self::storeChangedFields($previous, $next));
+    }
+
+    /**
+     * Which storefront caches a store-settings save invalidated.
+     *
+     * `freeShippingThreshold` and the whole `delivery` block feed the delivery promise
+     * engine, so a change there must also raise the client's `deliveryChanged` domain.
+     * Everything else is copy and contact detail, which `settingsChanged` alone covers.
+     *
+     * @param  array<string, mixed>  $previous
+     * @param  array<string, mixed>  $next
+     * @return list<string>
+     */
+    private static function storeChangedFields(array $previous, array $next): array
+    {
+        $fields = ['store', 'freeShippingThreshold'];
+
+        $moved = (string) ($previous['freeShippingThreshold'] ?? '') !== (string) ($next['freeShippingThreshold'] ?? '')
+            || serialize($previous['delivery'] ?? null) !== serialize($next['delivery'] ?? null);
+
+        return $moved ? [...$fields, 'delivery'] : $fields;
+    }
+
+    /**
+     * Saves the owner's cost / tax / margin inputs.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function updateFinance(array $payload, User $actor): array
+    {
+        return $this->mutate($actor, null, function (array $previous) use ($payload): array {
+            $finance = $this->normalizeFinance($payload, $previous['vatRate'] ?? null);
+            $finance['updatedAt'] = now()->toIso8601String();
+
+            // One source of truth for VAT: the order rate mirrors the finance
+            // mode, and turnover/none legitimately mean "no VAT line".
+            return array_merge($previous, [
+                'finance' => $finance,
+                'vatRate' => $finance['taxMode'] === 'vat' ? $finance['vatRate'] : 0,
+            ]);
+        }, AuditEvent::FinanceSettingsUpdated, 'settings.changed', Permission::FINANCE, ['finance', 'vatRate']);
+    }
+
+    /**
+     * Rebuilds a complete, NaN-free finance block from partial owner input.
+     *
+     * @param  array<string, mixed>|null  $input
+     * @return array<string, mixed>
+     */
+    public function normalizeFinance(?array $input, mixed $legacyVatRate): array
+    {
+        $defaults = $this->financeDefaults();
+        $fallbackVat = is_numeric($legacyVatRate) ? (float) $legacyVatRate : $defaults['vatRate'];
+
+        $shipping = $defaults['shippingCostToUs'];
+        foreach (self::SHIPPING_COST_KEYS as $key) {
+            $shipping[$key] = $this->clamp(
+                $input['shippingCostToUs'][$key] ?? null,
+                0,
+                1_000_000,
+                $shipping[$key],
+            );
+        }
+
+        $payment = $defaults['paymentFeePercent'];
+        foreach (self::PAYMENT_FEE_KEYS as $key) {
+            $payment[$key] = $this->clamp(
+                $input['paymentFeePercent'][$key] ?? null,
+                0,
+                100,
+                $payment[$key],
+            );
+        }
+
+        $fixed = [];
+        foreach ((array) ($input['fixedMonthlyCosts'] ?? []) as $row) {
+            if (! is_array($row) || ! isset($row['id']) || ! is_string($row['id'])) {
+                continue;
+            }
+            $fixed[] = [
+                'id' => $row['id'],
+                'name' => [
+                    'hy' => (string) ($row['name']['hy'] ?? ''),
+                    'ru' => (string) ($row['name']['ru'] ?? ''),
+                ],
+                'amount' => $this->clamp($row['amount'] ?? null, 0, 100_000_000, 0),
+            ];
+        }
+
+        $mode = in_array($input['taxMode'] ?? null, self::TAX_MODES, true)
+            ? $input['taxMode']
+            : $defaults['taxMode'];
+
+        return [
+            'taxMode' => $mode,
+            'vatRate' => $this->clamp($input['vatRate'] ?? null, 0, 100, $fallbackVat),
+            'turnoverTaxRate' => $this->clamp(
+                $input['turnoverTaxRate'] ?? null, 0, 100, $defaults['turnoverTaxRate'],
+            ),
+            'shippingCostToUs' => $shipping,
+            'packagingCostPerOrder' => $this->clamp(
+                $input['packagingCostPerOrder'] ?? null, 0, 1_000_000, $defaults['packagingCostPerOrder'],
+            ),
+            'paymentFeePercent' => $payment,
+            'acquisitionCostMode' => ($input['acquisitionCostMode'] ?? null) === 'monthly' ? 'monthly' : 'per_order',
+            'acquisitionCostPerOrder' => $this->clamp(
+                $input['acquisitionCostPerOrder'] ?? null, 0, 10_000_000, $defaults['acquisitionCostPerOrder'],
+            ),
+            'monthlyAdSpend' => $this->clamp($input['monthlyAdSpend'] ?? null, 0, 1_000_000_000, 0),
+            'fixedMonthlyCosts' => $fixed,
+            'targetMarginPercent' => $this->clamp(
+                $input['targetMarginPercent'] ?? null, 0, 100, $defaults['targetMarginPercent'],
+            ),
+            'minProductMarginPercent' => $this->clamp(
+                $input['minProductMarginPercent'] ?? null, 0, 100, $defaults['minProductMarginPercent'],
+            ),
+            'returnsAllowancePercent' => $this->clamp(
+                $input['returnsAllowancePercent'] ?? null, 0, 100, $defaults['returnsAllowancePercent'],
+            ),
+        ];
+    }
+
+    /**
+     * @param  callable(array<string, mixed>): array<string, mixed>  $mutator
+     * @param  list<string>  $changedFields
+     * @param  (callable(array<string, mixed>, array<string, mixed>): list<string>)|null  $changedFieldsWhen
+     * @return array<string, mixed>
+     */
+    private function mutate(
+        User $actor,
+        ?int $expectedVersion,
+        callable $mutator,
+        AuditEvent $audit,
+        string $broadcastType,
+        ?string $permission,
+        array $changedFields,
+        bool $adminOnly = true,
+        ?callable $changedFieldsWhen = null,
+    ): array {
+        $updated = DB::transaction(function () use ($expectedVersion, $mutator): array {
+            $row = StoreSetting::query()
+                ->where('group_key', StoreSetting::GROUP_STORE)
+                ->lockForUpdate()
+                ->first();
+
+            if ($row === null) {
+                $row = StoreSetting::query()->create([
+                    'group_key' => StoreSetting::GROUP_STORE,
+                    'data' => $this->defaultDocument(),
+                    'version' => 1,
+                ]);
+            }
+
+            $previous = $this->hydrate($row->data ?? []);
+
+            if ($expectedVersion !== null && $expectedVersion !== ($previous['version'] ?? 1)) {
+                throw new ApiException(409, 'VERSION_CONFLICT', __('catalog.errors.VERSION_CONFLICT'));
+            }
+
+            $next = $mutator($previous);
+            $next['version'] = (int) ($previous['version'] ?? 1) + 1;
+            $next['updatedAt'] = now()->toIso8601String();
+
+            $row->forceFill(['data' => $next, 'version' => $next['version']])->save();
+
+            $this->syncTaxConfiguration($next);
+
+            return [$previous, $next];
+        });
+
+        [$previous, $next] = $updated;
+
+        // A caller that needs to know what actually moved asks for a resolver instead of
+        // claiming every field changed on every save.
+        if ($changedFieldsWhen !== null) {
+            $changedFields = $changedFieldsWhen($previous, $next);
+        }
+
+        // Every commercial knob moved: price quotes, catalog availability and the
+        // storefront content cache must all stop serving pre-edit values. Families are
+        // enumerated because CatalogCache keys each one separately — an unknown name
+        // silently falls back to the product counter and leaves search serving stale
+        // free-shipping chips.
+        app(PricingCache::class)->forgetFamilies(PricingCache::FAMILY_PRICE, PricingCache::FAMILY_QUOTE);
+        $catalog = app(CatalogCache::class);
+
+        foreach (['product', 'search', 'filters', 'availability', 'lowstock'] as $family) {
+            $catalog->forgetFamily($family);
+        }
+        app(SiteContentCache::class)->forgetPublic();
+
+        event(new EngagementEvent(
+            audit: $audit,
+            broadcastType: $broadcastType,
+            entityIds: ['default'],
+            actor: $actor,
+            targetType: 'settings',
+            targetId: 'default',
+            hint: ($adminOnly ? ['adminOnly' => true] : ['publicSafe' => true]) + ['changedFields' => $changedFields],
+            changedFields: $changedFields,
+            version: (int) $next['version'],
+            adminOnly: $adminOnly,
+            auditMeta: [
+                'permission' => $permission,
+                'before' => array_intersect_key($previous, array_flip([
+                    'vatRate', 'freeShippingThreshold', 'defaultMarkupPercent', 'version',
+                ])),
+                'after' => array_intersect_key($next, array_flip([
+                    'vatRate', 'freeShippingThreshold', 'defaultMarkupPercent', 'version',
+                ])),
+            ],
+        ));
+
+        return $next;
+    }
+
+    /**
+     * Keeps the engine's tax authority and the owner's finance screen in agreement.
+     * Updates only; never creates a configuration with an unverified rate.
+     *
+     * @param  array<string, mixed>  $doc
+     */
+    private function syncTaxConfiguration(array $doc): void
+    {
+        $finance = $doc['finance'] ?? null;
+        if (! is_array($finance)) {
+            return;
+        }
+
+        $target = TaxConfiguration::query()->where('is_default', true)->orderByDesc('id')->first();
+        if ($target === null) {
+            return;
+        }
+
+        $mode = match ($finance['taxMode']) {
+            'turnover' => TaxMode::Turnover,
+            'none' => TaxMode::None,
+            default => TaxMode::VatInclusive,
+        };
+        $rate = number_format((float) $finance['vatRate'], 2, '.', '');
+
+        if ($target->mode === $mode && (float) $target->rate === (float) $rate) {
+            return;
+        }
+
+        $target->forceFill([
+            'mode' => $mode,
+            'rate' => $rate,
+            'version' => (int) $target->version + 1,
+        ])->save();
+    }
+
+    /** @return array<string, mixed> */
+    private function hydrate(array $doc): array
+    {
+        $defaults = $this->defaultDocument();
+        $merged = array_replace_recursive($defaults, array_diff_key($doc, ['version' => 1, 'updatedAt' => 1]));
+        $merged['version'] = (int) ($doc['version'] ?? 1);
+        $merged['updatedAt'] = $doc['updatedAt'] ?? ($defaults['updatedAt'] ?? now()->toIso8601String());
+
+        // An absent finance block still resolves to the shipped defaults so the
+        // profit screens never divide by an undefined input.
+        $merged['finance'] = $this->normalizeFinance(
+            $doc['finance'] ?? null,
+            $merged['vatRate'] ?? $defaults['vatRate'],
+        );
+
+        return $merged;
+    }
+
+    private function row(): StoreSetting
+    {
+        $row = StoreSetting::query()->where('group_key', StoreSetting::GROUP_STORE)->first();
+
+        return $row ?? StoreSetting::query()->create([
+            'group_key' => StoreSetting::GROUP_STORE,
+            'data' => $this->defaultDocument(),
+            'version' => 1,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function defaultDocument(): array
+    {
+        return $this->decoded()['store'];
+    }
+
+    /** @return array<string, mixed> */
+    private function financeDefaults(): array
+    {
+        return $this->decoded()['finance'];
+    }
+
+    /** @return array{store: array<string, mixed>, finance: array<string, mixed>} */
+    private function decoded(): array
+    {
+        $path = database_path('seeders/data/store_settings_defaults.json');
+
+        /** @var array{store: array<string, mixed>, finance: array<string, mixed>} $data */
+        $data = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+
+        return $data;
+    }
+
+    private function clamp(mixed $value, float $min, float $max, float $fallback): float
+    {
+        if (! is_numeric($value) || ! is_finite((float) $value)) {
+            return $fallback;
+        }
+
+        return min($max, max($min, (float) $value));
+    }
+}

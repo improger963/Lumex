@@ -29,17 +29,12 @@ export function TrackOrderPage() {
   const lang = useUiStore((s) => s.lang) as Locale;
   const setContactContext = useUiStore((s) => s.setContactContext);
 
-  // Backend mode looks a guest order up by its scoped tracking token (issued at
-  // placement); the demo keeps the phone check. The secret field swaps, the
-  // approved layout does not.
-  const backend = api.commerceApi.isBackend();
-  const secretParam = backend ? 'token' : 'phone';
+  // Guest orders are looked up by the scoped tracking token issued at placement.
+  const secretParam = 'token';
   const checkSecret = (value: string) =>
-    backend
-      ? value.length > 0
-        ? ({ success: true, data: value } as const)
-        : ({ success: false } as const)
-      : phoneSchema.safeParse(value);
+    value.length > 0
+      ? ({ success: true, data: value } as const)
+      : ({ success: false } as const);
 
   const initialOrderId = (searchParams.get('orderId') || '').trim().toUpperCase();
   const initialPhone = (searchParams.get(secretParam) || '').trim();
@@ -141,7 +136,7 @@ export function TrackOrderPage() {
     if (!id || !ph) return;
     const parsedPhone = checkSecret(ph);
     if (!parsedPhone.success) {
-      setValidationError(t(backend ? 'validation.required' : 'validation.phoneInvalid'));
+      setValidationError(t('validation.required'));
       return;
     }
     setValidationError(null);
@@ -173,7 +168,7 @@ export function TrackOrderPage() {
           {t('order.track.title')}
         </h1>
         <p className="text-body text-ink-muted">
-          {t(backend ? 'order.track.tokenSubtitle' : 'order.track.subtitle')}
+          {t('order.track.tokenSubtitle')}
         </p>
       </div>
 
@@ -192,12 +187,12 @@ export function TrackOrderPage() {
               className="font-mono uppercase"
             />
           </FieldWrapper>
-          <FieldWrapper label={t(backend ? 'order.track.tokenLabel' : 'checkout.fields.phone')} htmlFor="track-phone">
+          <FieldWrapper label={t('order.track.tokenLabel')} htmlFor="track-phone">
             <Input
               id="track-phone"
-              type={backend ? 'text' : 'tel'}
-              inputMode={backend ? 'text' : 'tel'}
-              autoComplete={backend ? 'off' : 'tel'}
+              type="text"
+              inputMode="text"
+              autoComplete="off"
               aria-invalid={Boolean(validationError)}
               aria-describedby={error ? 'track-error' : undefined}
               value={phoneInput}
@@ -205,8 +200,7 @@ export function TrackOrderPage() {
                 setPhoneInput(e.target.value);
                 setValidationError(null);
               }}
-              placeholder={backend ? undefined : t('purchase.phonePlaceholder')}
-              spellCheck={backend ? false : undefined}
+              spellCheck={false}
               required
             />
           </FieldWrapper>

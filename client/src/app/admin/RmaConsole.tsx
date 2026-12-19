@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ArrowLeft, Check, Package, X } from 'lucide-react';
 import { AdminPage } from '../../components/admin/AdminPage';
@@ -52,11 +52,10 @@ import type { Locale, Order } from '../../services/types';
 /**
  * V8.3.4 §01 — backend RMA console (Backend V7 §32–§43).
  *
- * Before this file the admin `returns` screens read IndexedDB even when
- * `VITE_API_TRANSPORT=http`, so staff "approved" a return that the server never
- * heard about, and the real `ReturnEngine` state machine stayed unreachable from
- * the UI. These two components are the server-driven counterpart: every verb maps
- * to one endpoint, and every quantity/amount on screen is the server's projection.
+ * These two components are the server-driven counterpart of the old admin
+ * `returns` screens: every verb maps to one endpoint, and every
+ * quantity/amount on screen is the server's projection of the real
+ * `ReturnEngine` state machine.
  *
  * The payload keying is the part that must not be guessed: `approvedQuantities`
  * and receipt `quantities` are keyed by the ORDER item id (ReturnEngine matches on
@@ -385,7 +384,9 @@ function normalizeStatus(raw: string | null): 'all' | (typeof RMA_FILTER_STATUSE
 
 /* ─── Detail console ───────────────────────────────────────────────────── */
 
-export function RmaDetailConsole({ id }: { id: string }) {
+/** Routed at `/admin/returns/:id`, so the route param is the identity here. */
+export function RmaDetailConsole() {
+  const { id = '' } = useParams<{ id: string }>();
   const { t } = useTranslation();
   const lang = useLocale();
   const label = useRmaStatusLabel();

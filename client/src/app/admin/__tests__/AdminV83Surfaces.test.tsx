@@ -1,23 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor, within } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../lib/i18n';
 import { api } from '../../../services/apiClient';
 import type { BackendCustomerFollowup } from '../../../services/http/crm';
-import FinanceReportsPage from '../FinanceReportsPage';
 import FollowUpsPage from '../FollowUpsPage';
-import TreasuryPage from '../TreasuryPage';
-import { ExecutiveSnapshot } from '../dashboard/ExecutiveSnapshot';
 
 /**
- * V8.3.3 §6 — the treasury, reporting and CRM surfaces have no demo counterpart.
+ * V8.3.3 §6 — the treasury, reporting and CRM surfaces are server-only.
  *
- * Two rules are pinned here. In demo transport the pages must explain where the
- * data lives and render no rows at all: an invented balance would look exactly
- * like a real one. And the transports must reject rather than quietly fall
- * through to IndexedDB, so a screen can never render mock money in backend mode.
+ * There is no demo counterpart anymore: the pages render rows exclusively from
+ * the Laravel API projections, so the queue below is fed by a mocked transport
+ * response and nothing else can reach the screen.
  */
 
 let view: ReturnType<typeof render> | null = null;
@@ -61,37 +57,7 @@ describe('V8.3.3 backend-only admin surfaces', () => {
     vi.restoreAllMocks();
   });
 
-  it('reports demo transport instead of rendering treasury, report or CRM rows', () => {
-    expect(api.financeV83Api.isBackend()).toBe(false);
-    expect(api.crmApi.isBackend()).toBe(false);
-
-    const { container } = renderPage(
-      <div>
-        <TreasuryPage />
-        <FinanceReportsPage />
-        <FollowUpsPage />
-        <ExecutiveSnapshot />
-      </div>,
-    );
-
-    const notice = i18n.t('adminV83.demoNoticeTitle');
-    expect(within(container).getAllByRole('heading', { level: 2, name: notice })).toHaveLength(3);
-    expect(within(container).getAllByText(i18n.t('adminV83.demoNoticeBody'))).toHaveLength(3);
-
-    // No table, no tiles, no fabricated dram anywhere in the tree.
-    expect(container.querySelector('table')).toBeNull();
-    expect(container.textContent).not.toContain('֏');
-  });
-
-  it('rejects treasury and CRM reads loudly rather than falling back to mock data', async () => {
-    await expect(api.financeV83Api.listMovements()).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-    await expect(api.financeV83Api.reportProfit()).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-    await expect(api.crmApi.listFollowups()).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-    await expect(api.crmApi.listCustomers()).rejects.toThrow(/VITE_API_TRANSPORT=http/);
-  });
-
-  it('renders the queue from the server payload once the transport is backend', async () => {
-    vi.spyOn(api.crmApi, 'isBackend').mockReturnValue(true);
+  it('renders the queue from the server payload', async () => {
     const listFollowups = vi.spyOn(api.crmApi, 'listFollowups').mockResolvedValue({
       items: [followupRow()],
       page: 1,
@@ -106,7 +72,6 @@ describe('V8.3.3 backend-only admin surfaces', () => {
     await waitFor(() => expect(container.querySelector('tbody')).toBeTruthy());
     expect(container.textContent).toContain('Send wholesale quote');
     expect(container.textContent).toContain('Arman Harutyunyan');
-    expect(container.textContent).not.toContain(i18n.t('adminV83.demoNoticeTitle'));
     expect(listFollowups).toHaveBeenCalledTimes(1);
     // The picker is sourced from the server directory, never the demo list.
     await waitFor(() => expect(listCustomers).toHaveBeenCalledTimes(1));

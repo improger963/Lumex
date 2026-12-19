@@ -32,6 +32,7 @@ return [
         'COUPON_NOT_ELIGIBLE' => 'This coupon can no longer be applied to your order.',
         'OUT_OF_STOCK' => 'One or more items are no longer available in the requested quantity.',
         'DELIVERY_ADDRESS_REQUIRED' => 'A delivery address is required for the selected delivery method.',
+        'QUOTE_STALE' => 'The quoted prices changed since your review. Please review the order again before committing.',
     ],
 
 ];

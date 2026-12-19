@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, Phone, Printer, RotateCcw, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, FileText, Phone, Printer, RotateCcw, Users, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPage } from '../../components/admin/AdminPage';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -24,17 +24,13 @@ import { Skeleton } from '../../components/ui/skeleton';
 import { Textarea } from '../../components/ui/textarea';
 import {
   useAdminCancelOrder,
-  useAdminCreateReturn,
   useAdminOrder,
   useAdminProducts,
-  useAdminReturns,
   useAdminUpdateOrderNote,
-  useAdminUpdateOrderPaymentStatus,
   useAdminUpdateOrderStatus,
   useBackendOrder,
   useStoreSettings,
 } from '../../features/admin';
-import { api } from '../../services/apiClient';
 import { useAdminPresence } from '../../hooks/admin/useAdminPresence';
 import { useRetailOperation } from '../../hooks/admin/useRetailOperation';
 import {
@@ -47,7 +43,7 @@ import {
 } from '../../lib/constants';
 import { computeOrderProfit, resolveFinanceSettings } from '../../lib/finance';
 import { formatAmd, formatPhone, formatShortDate, getLocalized } from '../../lib/utils';
-import { ApiError, type Locale, type Order, type OrderStatus, type PaymentStatus, type Product, type ReturnCondition, type ReturnRecord } from '../../services/types';
+import { ApiError, type Locale, type Order, type OrderStatus, type Product } from '../../services/types';
 import { useUiStore } from '../../store/uiStore';
 import { ProfitPill } from './finance/shared';
 import { BackendOrderReturnsPanel } from './RmaConsole';
@@ -60,9 +56,10 @@ import { useAuthStore } from '../../store/authStore';
  * nothing about. Backend mode therefore never offers it as an actionable choice —
  * otherwise a delivered order shows a status picker whose only option must fail.
  */
-function nextStatuses(status: OrderStatus, backend: boolean): OrderStatus[] {
+function nextStatuses(status: OrderStatus): OrderStatus[] {
   const allowed = ORDER_TRANSITIONS[status] ?? [];
-  return backend ? allowed.filter((st) => st !== 'returned') : allowed;
+  // Returning an order is an RMA pipeline action, never a status write.
+  return allowed.filter((st) => st !== 'returned');
 }
 
 export function OrderDetailPage() {
@@ -72,15 +69,13 @@ export function OrderDetailPage() {
   const canSeeCost = canViewCostPrice(useAuthStore((s) => s.role));
 
   const orderQuery = useAdminOrder(id ?? '');
-  const backendMode = api.commerceApi.isBackend();
-  // Raw projection, read only in backend mode: the `?orderId=` list filters cast to
-  // int and the RMA payload is keyed on `order_items.id`, neither of which survives
-  // normalizeOrder(). Hooks stay unconditional, so the transport check is here.
-  const backendOrder = useBackendOrder(backendMode ? id : null);
+  // Raw projection alongside the normalized one: the `?orderId=` list filters cast
+  // to int and the RMA payload is keyed on `order_items.id`, neither of which
+  // survives normalizeOrder().
+  const backendOrder = useBackendOrder(id);
   const productsQuery = useAdminProducts({ page: 1, pageSize: 1000 });
   const settingsQuery = useStoreSettings();
   const updateStatusMutation = useAdminUpdateOrderStatus();
-  const updatePaymentStatusMutation = useAdminUpdateOrderPaymentStatus();
   const updateNoteMutation = useAdminUpdateOrderNote();
   const cancelOrderMutation = useAdminCancelOrder();
 
@@ -114,7 +109,7 @@ export function OrderDetailPage() {
   useEffect(() => {
     if (orderQuery.data) {
       setNoteInput(orderQuery.data.note ?? '');
-      const allowed = nextStatuses(orderQuery.data.status, backendMode);
+      const allowed = nextStatuses(orderQuery.data.status);
       setSelectedStatus(allowed[0] ?? '');
     }
   }, [orderQuery.data]);
@@ -136,7 +131,7 @@ export function OrderDetailPage() {
   }
 
   const order = orderQuery.data;
-  const allowedNext = nextStatuses(order.status, backendMode);
+  const allowedNext = nextStatuses(order.status);
   // The payment/refund consoles filter on the numeric row id; in demo mode `order.id`
   // already is that id, and the deep link is never used there anyway.
   const moneyOrderId = backendOrder.data?.id ?? order.id;
@@ -187,23 +182,6 @@ export function OrderDetailPage() {
           ? t('admin.orders.invalidTransition')
           : t('common.error'),
       );
-    }
-  };
-
-  const handlePaymentStatusChange = async (paymentStatus: PaymentStatus, bypassVersion = false) => {
-    try {
-      await updatePaymentStatusMutation.mutateAsync({
-        id: order.id,
-        paymentStatus,
-        expectedVersion: bypassVersion ? undefined : order.version,
-      });
-      toast.success(t('adminExtra.paymentUpdatedToast'));
-    } catch (err) {
-      if (isVersionConflictError(err)) {
-        setConflictOpen(true);
-        return;
-      }
-      toast.error(t('common.error'));
     }
   };
 
@@ -527,9 +505,9 @@ export function OrderDetailPage() {
                   {order.customer.email && (
                     <a href={`mailto:${order.customer.email}`} className="flex min-h-11 items-center break-all text-lime-700 hover:underline">{order.customer.email}</a>
                   )}
-                  {order.customerId && (
+                  {order.userId && (
                     <Link
-                      to={`/admin/customers/${order.customerId}`}
+                      to={`/admin/customers/acc:${order.userId}`}
                       className="inline-flex min-h-11 items-center gap-1 text-small text-lime-700 hover:underline"
                     >
                       <Users className="size-4" aria-hidden="true" />
@@ -729,8 +707,7 @@ export function OrderDetailPage() {
                   </div>
                 )}
 
-                {backendMode
-                  && !(ORDER_TRANSITIONS[order.status] ?? []).some((st) => st !== 'returned')
+                {!(ORDER_TRANSITIONS[order.status] ?? []).some((st) => st !== 'returned')
                   && (ORDER_TRANSITIONS[order.status] ?? []).length > 0 && (
                   /* The order has a next step in the demo model and none against the
                    * server: returning it is an RMA, not a status write. Say so instead
@@ -742,14 +719,13 @@ export function OrderDetailPage() {
                   <p className="text-caption font-semibold text-ink-muted">
                     {t('checkoutExtra.paymentStatusLabel')}
                   </p>
-                  {backendMode ? (
-                    /* §01 — the server derives `payment_status` from payment
-                     * operations (intents, attempts, ledger), so there is no
-                     * "set it to paid" endpoint: apiClient rejects it with 501
-                     * rather than writing a demo status. Staff collect cash,
-                     * confirm a transfer or raise a refund from the payment and
-                     * refund consoles instead. */
-                    <>
+                  {/* §01 — the server derives `payment_status` from payment
+                   * operations (intents, attempts, ledger), so there is no
+                   * "set it to paid" endpoint: apiClient rejects it with 501
+                   * rather than writing a demo status. Staff collect cash,
+                   * confirm a transfer or raise a refund from the payment and
+                   * refund consoles instead. */}
+                  <>
                       <p className="text-micro text-ink-muted">
                         {t('adminV84.rma.paymentsAreServerOwned')}
                       </p>
@@ -774,37 +750,7 @@ export function OrderDetailPage() {
                           <span>{t('adminV84.rma.openRefunds')}</span>
                         </Button>
                       </div>
-                    </>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {order.paymentStatus !== 'paid' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          loading={updatePaymentStatusMutation.isPending}
-                          disabled={updatePaymentStatusMutation.isPending}
-                          onClick={() => void handlePaymentStatusChange('paid')}
-                        >
-                          <CheckCircle2 className="size-3.5 text-lime-700" />
-                          <span>{t('adminExtra.markPaid')}</span>
-                        </Button>
-                      )}
-                      {order.paymentStatus !== 'refunded' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          loading={updatePaymentStatusMutation.isPending}
-                          disabled={updatePaymentStatusMutation.isPending}
-                          onClick={() => void handlePaymentStatusChange('refunded')}
-                        >
-                          <RotateCcw className="size-3.5 text-ink-muted" />
-                          <span>{t('adminExtra.markRefunded')}</span>
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                  </>
                 </div>
 
                 <div className="space-y-2 border-t border-border-subtle pt-4">
@@ -839,12 +785,9 @@ export function OrderDetailPage() {
                   </Button>
                 </div>
 
-                {/* §01 — the demo block below writes the IndexedDB `returns`
-                  * collection, which ReturnEngine never sees: no history, no refund
-                  * obligation, no restock. Backend mode files and lists real RMAs. */}
-                {backendMode
-                  ? <BackendOrderReturnsPanel order={order} routeId={id ?? order.id} />
-                  : <ReturnsSection order={order} lang={lang} />}
+                {/* Real RMAs: filing, receipts, inspection, dispositions and the
+                  * refund obligation all live in ReturnEngine (Backend V7 §32-§43). */}
+                <BackendOrderReturnsPanel order={order} routeId={id ?? order.id} />
 
                 {order.status !== 'cancelled' && order.status !== 'delivered' && (
                   <div className="space-y-3 rounded-control border border-status-danger/20 bg-status-danger-soft p-3">
@@ -920,260 +863,5 @@ export function OrderDetailPage() {
         />
       </div>
     </AdminPage>
-  );
-}
-
-/* ─── Returns entry point ──────────────────────────────────────────────── */
-
-function ReturnsSection({ order, lang }: { order: Order; lang: Locale }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  // Mirrors mockApiReturns.adminCreateReturn: only delivered (or already
-  // returned, for split/multi-claim cases) orders can open a new claim.
-  const isEligible = order.status === 'delivered' || order.status === 'returned';
-  const linked = useAdminReturns({ orderId: order.id });
-  const createReturnMutation = useAdminCreateReturn();
-  const operation = useRetailOperation(`create-return:${order.id}`, ['returnChanged']);
-  const [open, setOpen] = useState(false);
-
-  const returnsList = linked.data ?? [];
-
-  const claimedByLine = useMemo(() => {
-    const map = new Map<number, number>();
-    for (const ret of returnsList) {
-      if (ret.status === 'rejected') continue;
-      for (const line of ret.lines) {
-        map.set(line.lineIndex, (map.get(line.lineIndex) ?? 0) + line.quantity);
-      }
-    }
-    return map;
-  }, [returnsList]);
-
-  if (!isEligible && returnsList.length === 0) return null;
-
-  const handleSubmit = async (payload: {
-    orderId: string;
-    reason: string;
-    notes?: string;
-    lines: { lineIndex: number; quantity: number; condition: ReturnCondition; restock: boolean }[];
-  }) => {
-    const created = await operation.execute<ReturnRecord>('return_create', payload, (operationId) =>
-      createReturnMutation.mutateAsync({ ...payload, operationId }),
-    );
-    if (created) {
-      toast.success(t('retail.returnCreatedToast', { id: created.id }));
-      setOpen(false);
-      navigate(`/admin/returns/${created.id}`);
-    }
-  };
-
-  return (
-    <div className="space-y-3 border-t border-border-subtle pt-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-caption font-semibold text-ink-muted">{t('retail.linkedReturns')}</p>
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link to={`/admin/returns?orderId=${order.id}`} />} className="h-7 px-2 text-micro">
-          {t('retail.viewReturns')}
-        </Button>
-      </div>
-
-      {linked.isLoading ? (
-        <p className="text-micro text-ink-muted">{t('common.loading')}</p>
-      ) : returnsList.length === 0 ? (
-        <p className="text-micro text-ink-muted">{t('retail.noReturnsYet')}</p>
-      ) : (
-        <ul className="space-y-1">
-          {returnsList.map((r) => (
-            <li key={r.id}>
-              <Link
-                to={`/admin/returns/${r.id}`}
-                className="flex items-center justify-between gap-2 rounded-control border border-border-subtle px-2 py-1.5 text-small hover:bg-surface-muted"
-              >
-                <span className="font-medium">{r.id}</span>
-                <span className="text-micro text-ink-muted">
-                  {formatShortDate(r.createdAt, lang)} · {t(`retail.returnStatusMap.${r.status}`)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {isEligible && !open && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="w-full"
-          onClick={() => setOpen(true)}
-          disabled={operation.busy}
-        >
-          <RotateCcw className="size-4" />
-          <span>{t('retail.createReturn')}</span>
-        </Button>
-      )}
-
-      <OperationRecovery pending={!!operation.pending} busy={operation.busy} onRecover={() => void operation.recover()} />
-
-      <CollapseRegion open={open}>
-        <CreateReturnForm
-          order={order}
-          lang={lang}
-          claimedByLine={claimedByLine}
-          busy={operation.busy || createReturnMutation.isPending}
-          onClose={() => setOpen(false)}
-          onSubmit={(payload) => void handleSubmit(payload)}
-        />
-      </CollapseRegion>
-    </div>
-  );
-}
-
-type CreateReturnLineState = {
-  selected: boolean;
-  quantity: number;
-  condition: ReturnCondition;
-  restock: boolean;
-  /** Quantity still claimable on this line (order qty minus already-claimed). */
-  max: number;
-};
-
-function CreateReturnForm({
-  order,
-  lang,
-  claimedByLine,
-  busy,
-  onClose,
-  onSubmit,
-}: {
-  order: Order;
-  lang: Locale;
-  claimedByLine: Map<number, number>;
-  busy: boolean;
-  onClose: () => void;
-  onSubmit: (payload: {
-    orderId: string;
-    reason: string;
-    notes?: string;
-    lines: { lineIndex: number; quantity: number; condition: ReturnCondition; restock: boolean }[];
-  }) => void;
-}) {
-  const { t } = useTranslation();
-  const [reason, setReason] = useState('');
-  const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<CreateReturnLineState[]>(() =>
-    order.items.map((item, i) => ({
-      selected: false,
-      quantity: 1,
-      condition: 'sellable' as ReturnCondition,
-      restock: true,
-      max: Math.max(0, item.qty - (claimedByLine.get(i) ?? 0)),
-    })),
-  );
-
-  const update = (i: number, patch: Partial<CreateReturnLineState>) => {
-    setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
-  };
-
-  const selectedLines = lines
-    .map((l, i) => ({ ...l, lineIndex: i }))
-    .filter((l) => l.selected && l.max > 0);
-
-  const canSubmit =
-    reason.trim().length >= 3 &&
-    selectedLines.length > 0 &&
-    selectedLines.every((l) => l.quantity >= 1 && l.quantity <= l.max) &&
-    !busy;
-
-  const confirm = () => {
-    if (!canSubmit) return;
-    onSubmit({
-      orderId: order.id,
-      reason: reason.trim(),
-      notes: notes.trim() || undefined,
-      lines: selectedLines.map((l) => ({
-        lineIndex: l.lineIndex,
-        quantity: l.quantity,
-        condition: l.condition,
-        restock: l.restock,
-      })),
-    });
-  };
-
-  return (
-    <div className="space-y-3 rounded-control border border-border-subtle bg-surface-muted p-3">
-      <p className="text-caption font-semibold text-ink">{t('retail.createReturnTitle')}</p>
-      <p className="text-micro text-ink-muted">{t('retail.createReturnDesc')}</p>
-
-      <div className="space-y-2">
-        {lines.map((line, i) => {
-          const item = order.items[i];
-          const available = line.max;
-          return (
-            <div key={i} className="space-y-1 rounded-control border border-border-subtle bg-surface p-2">
-              <label className="flex items-center gap-2 text-small">
-                <input
-                  type="checkbox"
-                  checked={line.selected && available > 0}
-                  disabled={available <= 0}
-                  onChange={(e) => update(i, { selected: e.target.checked })}
-                />
-                <span className="min-w-0 flex-1 truncate">{getLocalized(item.name, lang)}</span>
-                <span className="text-micro text-ink-muted">
-                  {available}/{item.qty}
-                </span>
-              </label>
-              {line.selected && available > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pl-6">
-                  <label className="flex items-center gap-1 text-micro">
-                    {t('retail.quantity')}
-                    <Input
-                      type="number"
-                      min={1}
-                      max={available}
-                      className="h-8 w-16"
-                      value={line.quantity}
-                      onChange={(e) => update(i, { quantity: Math.min(available, Math.max(1, Number(e.target.value) || 1)) })}
-                    />
-                  </label>
-                  <label className="flex items-center gap-1 text-micro">
-                    {t('retail.condition')}
-                    <select
-                      className={`${retailSelectClass} h-8`}
-                      value={line.condition}
-                      onChange={(e) => update(i, { condition: e.target.value as ReturnCondition })}
-                    >
-                      <option value="sellable">{t('retail.conditionMap.sellable')}</option>
-                      <option value="damaged">{t('retail.conditionMap.damaged')}</option>
-                      <option value="unknown">{t('retail.conditionMap.unknown')}</option>
-                    </select>
-                  </label>
-                  <label className="flex items-center gap-1 text-micro">
-                    <input type="checkbox" checked={line.restock} onChange={(e) => update(i, { restock: e.target.checked })} />
-                    {t('retail.restock')}
-                  </label>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <FieldWrapper htmlFor="create-return-reason" label={t('retail.returnReason')} required>
-        <Textarea
-          id="create-return-reason"
-          rows={2}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </FieldWrapper>
-      <FieldWrapper htmlFor="create-return-notes" label={t('retail.internalNote')}>
-        <Textarea id="create-return-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </FieldWrapper>
-
-      <div className="flex gap-2">
-        <Button size="sm" onClick={confirm} disabled={!canSubmit}>{t('retail.confirmCreateReturn')}</Button>
-        <Button size="sm" variant="ghost" onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
-      </div>
-    </div>
   );
 }

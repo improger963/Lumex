@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminChartOfAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCountController;
 use App\Http\Controllers\Api\V1\Admin\AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerCrmController;
+use App\Http\Controllers\Api\V1\Admin\AdminCustomerDirectoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminCustomerPricingController;
 use App\Http\Controllers\Api\V1\Admin\AdminDailyOfferController;
 use App\Http\Controllers\Api\V1\Admin\AdminDeliveryController;
@@ -26,6 +27,8 @@ use App\Http\Controllers\Api\V1\Admin\AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminInventoryMovementController;
 use App\Http\Controllers\Api\V1\Admin\AdminJournalController;
+use App\Http\Controllers\Api\V1\Admin\AdminManualOrderController;
+use App\Http\Controllers\Api\V1\Admin\AdminModerationController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminPaymentController;
 use App\Http\Controllers\Api\V1\Admin\AdminPostingJobController;
@@ -35,6 +38,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminPriceImportController;
 use App\Http\Controllers\Api\V1\Admin\AdminPriceListController;
 use App\Http\Controllers\Api\V1\Admin\AdminPricingController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductController;
+use App\Http\Controllers\Api\V1\Admin\AdminProductDiscountController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductMediaController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\AdminProductVariantController;
@@ -45,6 +49,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminRefundController;
 use App\Http\Controllers\Api\V1\Admin\AdminReportController;
 use App\Http\Controllers\Api\V1\Admin\AdminReservationController;
 use App\Http\Controllers\Api\V1\Admin\AdminReturnController;
+use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierInvoiceController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierLedgerController;
@@ -67,6 +72,8 @@ use App\Http\Controllers\Api\V1\Admin\PermissionController;
 use App\Http\Controllers\Api\V1\Admin\RoleController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BackInStockSubscriptionController;
+use App\Http\Controllers\Api\V1\CallbackController;
 use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\ChatController;
@@ -75,12 +82,15 @@ use App\Http\Controllers\Api\V1\CheckoutDeliveryController;
 use App\Http\Controllers\Api\V1\CouponController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\NewsletterSubscriptionController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasswordController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\PricingController;
+use App\Http\Controllers\Api\V1\ProductReviewController;
 use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\SiteContentController;
+use App\Http\Controllers\Api\V1\StoreSettingsController;
 use App\Http\Controllers\Api\V1\WishlistController;
 use Illuminate\Support\Facades\Route;
 
@@ -172,6 +182,14 @@ Route::prefix('auth')->middleware('throttle:auth')->group(function (): void {
 Route::prefix('account')->middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::get('profile', [AccountController::class, 'show']);
     Route::patch('profile', [AccountController::class, 'update']);
+    // The caller's own live commercial tier (wholesale | vip | null), resolved exactly
+    // as the pricing engine resolves it. Read-only: it labels a ladder, it never prices one.
+    Route::get('pricing-group', [AccountController::class, 'pricingGroup']);
+
+    // Closing an account is the one irreversible-feeling write in the customer space,
+    // so it costs a password re-check and gets the tightest public write bucket.
+    Route::delete('', [AccountController::class, 'destroy'])
+        ->middleware('throttle:sensitive');
 
     // Address book (V6 §10 / §34) — owner-scoped CRUD.
     Route::get('addresses', [AccountAddressController::class, 'index']);
@@ -229,6 +247,20 @@ Route::prefix('catalog')->group(function (): void {
         ->where('identifier', '[A-Za-z0-9._\-\/]+');
     Route::get('products/{identifier}/co-purchased', [CatalogController::class, 'coPurchased'])
         ->where('identifier', '[A-Za-z0-9._\-\/]+');
+
+    // Reviews and the waitlist (real-backend parity tranche). The approved-only list is
+    // as public as the product page it decorates; both writes are throttled because
+    // they accept free text from anybody. They MUST precede products/{identifier},
+    // whose pattern also matches a slash.
+    Route::get('products/{identifier}/reviews', [ProductReviewController::class, 'index'])
+        ->where('identifier', '[A-Za-z0-9._\-\/]+');
+    Route::post('products/{identifier}/reviews', [ProductReviewController::class, 'store'])
+        ->where('identifier', '[A-Za-z0-9._\-\/]+')
+        ->middleware(['auth:sanctum', 'active', 'throttle:sensitive']);
+    Route::post('products/{identifier}/back-in-stock', [BackInStockSubscriptionController::class, 'store'])
+        ->where('identifier', '[A-Za-z0-9._\-\/]+')
+        ->middleware('throttle:sensitive');
+
     Route::get('products/{identifier}', [CatalogController::class, 'showProduct'])
         ->where('identifier', '[A-Za-z0-9._\-\/]+');
     Route::get('categories', [CatalogController::class, 'indexCategory']);
@@ -248,6 +280,21 @@ Route::prefix('catalog')->group(function (): void {
  |  leak here; the single cached read is identical for every visitor.
  | ---------------------------------------------------------------------- */
 Route::get('site/content', [SiteContentController::class, 'index']);
+
+/* -------------------------------------------------------------------------
+ |  Public store settings + engagement writes (real-backend parity tranche).
+ |  These are the last storefront surfaces that used to live only in the
+ |  browser's IndexedDB. `/settings` is the storefront-safe projection — the
+ |  finance block is stripped in StoreSettingsService::publicView(), never
+ |  hidden by the client. Every write here accepts contact details or free
+ |  text from an anonymous visitor, so each one is throttled as `sensitive`
+ |  and none of them is ever trusted beyond its own row.
+ | ---------------------------------------------------------------------- */
+Route::get('settings', [StoreSettingsController::class, 'show']);
+Route::post('callbacks', [CallbackController::class, 'store'])
+    ->middleware('throttle:sensitive');
+Route::post('newsletter/subscriptions', [NewsletterSubscriptionController::class, 'store'])
+    ->middleware('throttle:sensitive');
 
 /* -------------------------------------------------------------------------
  |  Support chat (V9 §3) — public and guest-capable, because writing to
@@ -380,6 +427,10 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         ->middleware('can.permission:users');
     Route::post('users', [UserController::class, 'store'])
         ->middleware('can.permission:users');
+    // Static segment first: `users/{id}` is whereNumber, but the aggregate must not
+    // depend on a future loosening of that pattern (§ route order).
+    Route::get('users/order-stats', [UserController::class, 'orderStats'])
+        ->middleware('can.permission:users');
     Route::get('users/{id}', [UserController::class, 'show'])
         ->whereNumber('id')
         ->middleware('can.permission:users');
@@ -414,6 +465,35 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         ->middleware('can.permission:audit');
 
     /* -----------------------------------------------------------------
+     |  Moderation queues (real-backend parity tranche) — one capability,
+     |  because it is the same person reading a phone number and approving
+     |  a review. Writes stamp WHO/WHEN on the domain row itself, so the
+     |  queue's history never depends on the audit log being readable.
+     | -------------------------------------------------------------- */
+    Route::prefix('moderation')->middleware('can.permission:moderation')->group(function (): void {
+        Route::get('reviews', [AdminModerationController::class, 'reviews']);
+        Route::patch('reviews/{review}', [AdminModerationController::class, 'moderateReview'])->whereNumber('review');
+        Route::get('callbacks', [AdminModerationController::class, 'callbacks']);
+        Route::post('callbacks/{callback}/handle', [AdminModerationController::class, 'handleCallback'])->whereNumber('callback');
+        Route::get('back-in-stock', [AdminModerationController::class, 'backInStock']);
+        Route::post('back-in-stock/{subscription}/notified', [AdminModerationController::class, 'markBackInStockNotified'])->whereNumber('subscription');
+        Route::get('newsletter', [AdminModerationController::class, 'newsletter']);
+    });
+
+    /* -----------------------------------------------------------------
+     |  Store settings document (real-backend parity tranche). The read is
+     |  multi-capability (`settings` OR `finance`), which the single-value
+     |  `can.permission` alias cannot express, so AdminSettingsController
+     |  enforces that union itself. Each write is a single capability and
+     |  carries it twice: on the route and in its FormRequest::authorize().
+     | -------------------------------------------------------------- */
+    Route::get('settings', [AdminSettingsController::class, 'show']);
+    Route::put('settings/store', [AdminSettingsController::class, 'updateStore'])
+        ->middleware('can.permission:settings');
+    Route::put('settings/finance', [AdminSettingsController::class, 'updateFinance'])
+        ->middleware('can.permission:finance');
+
+    /* -----------------------------------------------------------------
      |  Orders (V6 §29 / §35) — staff console over the four independent
      |  state dimensions. Reads + lifecycle + amendment sit behind
      |  `orders`; physical issue is the separate `orders.fulfill` grant.
@@ -422,6 +502,11 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
     Route::prefix('orders')->middleware('can.permission:orders')->group(function (): void {
         Route::get('', [AdminOrderController::class, 'index']);
         Route::get('counters', [AdminOrderController::class, 'counters']);
+        // Staff manual-order workspace (§35): the same cart/checkout/PlaceOrder
+        // pipeline as the storefront, scoped to a dedicated guest cart. Declared
+        // before the `{order}` wildcard so the literal segments win.
+        Route::post('manual/quote', [AdminManualOrderController::class, 'quote']);
+        Route::post('manual', [AdminManualOrderController::class, 'place']);
         Route::get('{order}', [AdminOrderController::class, 'show'])->where('order', '[A-Za-z0-9_-]+');
         Route::patch('{order}', [AdminOrderController::class, 'amend'])->where('order', '[A-Za-z0-9_-]+');
         Route::post('{order}/status', [AdminOrderController::class, 'status'])->where('order', '[A-Za-z0-9_-]+');
@@ -515,6 +600,8 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::prefix('reports')->group(function (): void {
             Route::get('sales', [AdminReportController::class, 'sales']);
             Route::get('profit', [AdminReportController::class, 'profit']);
+            Route::get('finance', [AdminReportController::class, 'finance']);
+            Route::get('finance/simulate', [AdminReportController::class, 'financeSimulate']);
             Route::get('cash-flow', [AdminReportController::class, 'cashFlow']);
             Route::get('customer-debts', [AdminReportController::class, 'customerDebts']);
             Route::get('supplier-debts', [AdminReportController::class, 'supplierDebts']);
@@ -534,6 +621,11 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         // Products + lifecycle + bulk (§07 / §08)
         Route::middleware('can.permission:products')->group(function (): void {
             Route::get('products', [AdminProductController::class, 'index']);
+            // Which products real documents already reference — the directory's guard
+            // against rewriting a SKU or deleting a product with a history.
+            Route::get('products/ordered-product-ids', [AdminProductController::class, 'orderedProductIds']);
+            // The create form's pre-filled code, allocated from the rows that exist.
+            Route::get('products/sku-suggestion', [AdminProductController::class, 'skuSuggestion']);
             Route::post('products/bulk', [AdminProductController::class, 'bulk']);
             Route::post('products', [AdminProductController::class, 'store']);
             Route::get('products/{product}', [AdminProductController::class, 'show'])->whereNumber('product');
@@ -812,6 +904,14 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
             Route::delete('{promotion}', [AdminPromotionController::class, 'destroy'])->whereNumber('promotion');
         });
 
+        // Product-level discount worklist: a projection over promotion targets, so it
+        // shares the promotion policy instead of the `products` grant. Money always
+        // comes from PricingEngine — there is no discount column to write.
+        Route::prefix('product-discounts')->group(function (): void {
+            Route::get('', [AdminProductDiscountController::class, 'index']);
+            Route::post('bulk', [AdminProductDiscountController::class, 'bulk']);
+        });
+
         Route::prefix('daily-offers')->group(function (): void {
             Route::get('', [AdminDailyOfferController::class, 'index']);
             Route::post('', [AdminDailyOfferController::class, 'store']);
@@ -968,6 +1068,12 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active'])->group(function (
         Route::post('customers/{customer}/notes/{note}/pin', [AdminCustomerCrmController::class, 'pinNote'])->whereNumber('customer')->whereNumber('note');
         Route::patch('customers/{customer}/profile', [AdminCustomerCrmController::class, 'updateProfile'])->whereNumber('customer');
         Route::get('customers/{customer}/profile', [AdminCustomerCrmController::class, 'showProfile'])->whereNumber('customer');
+
+        // Directory + 360° overview. The retired browser CRM assembled these rows out of
+        // IndexedDB dumps; every figure now comes from one aggregate over the real tables.
+        Route::get('directory', [AdminCustomerDirectoryController::class, 'index']);
+        Route::get('directory/overview', [AdminCustomerDirectoryController::class, 'overview']);
+        Route::patch('customers/{customer}', [AdminCustomerDirectoryController::class, 'update'])->whereNumber('customer');
 
         Route::get('tags', [AdminCustomerCrmController::class, 'indexTags']);
         Route::get('customers/{customer}/tags', [AdminCustomerCrmController::class, 'indexCustomerTags'])->whereNumber('customer');

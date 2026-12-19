@@ -53,16 +53,6 @@ export {
 } from '../../hooks/admin/useAdminOrders';
 export type { AdminQuote, AdminQuoteInput } from '../../hooks/admin/useAdminOrders';
 export {
-  useAdminReturns,
-  useAdminReturn,
-  useReturnEligibility,
-  useAdminCreateReturn,
-  useAdminApproveReturn,
-  useAdminRejectReturn,
-  useAdminReceiveReturn,
-  useAdminRecordRefund,
-} from '../../hooks/admin/useAdminReturns';
-export {
   useAdminCustomers,
   useAdminCustomer,
   useAdminSaveCustomer,
@@ -180,8 +170,6 @@ export {
   useAdminNewsletterSubscribers,
   useAdminGlobalSearch,
   useAdminAuditLogs,
-  useAdminExportDatabase,
-  useAdminImportDatabase,
 } from '../../hooks/admin/useAdminExtensions';
 export {
   useAdminOutbox,

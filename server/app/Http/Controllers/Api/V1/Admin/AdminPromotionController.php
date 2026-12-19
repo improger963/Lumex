@@ -39,7 +39,11 @@ final class AdminPromotionController extends Controller
     {
         $this->authorize('viewAny', Promotion::class);
 
-        $query = Promotion::query();
+        // The list is the editor's read model: PromotionResource only renders the
+        // rule set when the relations are already loaded (Model::shouldBeStrict
+        // forbids lazy loads), so eager loading here is what keeps `targets` /
+        // `benefits` from answering null on every row.
+        $query = Promotion::query()->with(['translations', 'targets', 'conditions', 'benefits']);
 
         if (($q = $request->input('q')) !== null && trim((string) $q) !== '') {
             $like = '%'.trim((string) $q).'%';

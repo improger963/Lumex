@@ -32,6 +32,7 @@ return [
         'COUPON_NOT_ELIGIBLE' => 'Այս կուպոնն այլևս չի կարելի կիրառել ձեր պատվերի համար:',
         'OUT_OF_STOCK' => 'Ապրանքներից որոշներն այլևս հասանելի չեն խնդրված քանակով:',
         'DELIVERY_ADDRESS_REQUIRED' => 'Ընտրված առաքման եղանակի համար անհրաժեշտ է առաքման հասցեն:',
+        'QUOTE_STALE' => 'The quoted prices changed since your review. Please review the order again before committing.',
     ],
 
 ];

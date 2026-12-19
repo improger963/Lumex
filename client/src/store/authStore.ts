@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { getAuthMode } from '../services/http/client';
 import type { User, UserRole } from '../services/types';
 
 type AuthState = {
@@ -23,7 +22,7 @@ const AUTH_STORAGE_KEY = 'lumex_auth';
  * builds stored one, so it is stripped on boot.
  */
 function purgePersistedToken(): void {
-  if (getAuthMode() !== 'backend' || typeof window === 'undefined') return;
+  if (typeof window === 'undefined') return;
   try {
     const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return;
@@ -63,12 +62,13 @@ export const useAuthStore = create<AuthState>()(
         user: state.user,
         role: state.role,
         permissions: state.permissions,
-        // Only the demo store authenticates with a storable token.
-        token: getAuthMode() === 'backend' ? null : state.token,
+        // The session lives in an HttpOnly cookie; a bearer token is never
+        // written where JavaScript can read it.
+        token: null,
       }),
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<AuthState>) };
-        if (getAuthMode() === 'backend') merged.token = null;
+        merged.token = null;
         return merged;
       },
     },

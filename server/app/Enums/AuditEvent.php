@@ -232,4 +232,18 @@ enum AuditEvent: string
     case NotificationPreferenceUpdated = 'notification.preference.updated';
     case NotificationTemplateUpdated = 'notification.template.updated';
     case OutboxMessageResent = 'outbox.message.resent';
+
+    // Store settings & engagement (real-backend parity tranche). These were the
+    // last writes that only ever existed inside the browser's IndexedDB, so each
+    // one now trails server-side like everything else.
+    case StoreSettingsUpdated = 'settings.store.updated';
+    case FinanceSettingsUpdated = 'settings.finance.updated';
+    case ReviewSubmitted = 'engagement.review.submitted';
+    case ReviewModerated = 'engagement.review.moderated';
+    case CallbackRequested = 'engagement.callback.requested';
+    case CallbackHandled = 'engagement.callback.handled';
+    case NewsletterSubscribed = 'engagement.newsletter.subscribed';
+    case BackInStockSubscribed = 'engagement.back_in_stock.subscribed';
+    case BackInStockNotified = 'engagement.back_in_stock.notified';
+    case AccountDeleted = 'identity.account.deleted';
 }

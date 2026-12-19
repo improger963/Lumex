@@ -45,7 +45,8 @@ const NOTE_KINDS: BackendNoteKind[] = ['note', 'call', 'meeting', 'email'];
 const SEGMENTS: BackendCustomerSegment[] = ['retail', 'wholesale', 'vip', 'business'];
 const LIFECYCLE: BackendLifecycleStage[] = ['prospect', 'active', 'inactive', 'churned'];
 
-function useFail() {
+/** Shared failure copy for every CRM mutation on this screen and the record page. */
+export function useFail() {
   const { t } = useTranslation();
   return (error: unknown) =>
     toast.error(error instanceof Error ? error.message : t('adminV83.common.saveFailed'));

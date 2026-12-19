@@ -1,10 +1,15 @@
 # LUMEX Frontend → Backend Contract Mapping
 
-Foundation-phase map of the existing React application
-(`client/src/services/`) onto the Laravel backend. The frontend is the
-business-requirements reference for established behavior; nothing in
-`client/` was modified during Backend V1, and the `apiClient.ts` facade,
-IndexedDB demo mode and demo data all remain intact.
+> **Status update (real-backend migration).** The IndexedDB demo mode, the mock-API
+> modules and the transport/auth mode selectors (`VITE_API_TRANSPORT`,
+> `VITE_AUTH_MODE`) described below have been **removed**: the client is HTTP-only and
+> every facade method round-trips the Laravel backend. This map is kept as the
+> foundational reference for how the frontend surface maps onto backend domains;
+> historical status notes ("V1 status", "demo", "transport selector") describe the
+> state at the time each slice shipped.
+
+Foundation-phase map of the React application
+(`client/src/services/`) onto the Laravel backend.
 
 ## 1. Transport & auth plumbing (already wired in the frontend)
 
@@ -14,7 +19,7 @@ IndexedDB demo mode and demo data all remain intact.
 | `services/http/auth.ts` | `/auth/login`, `/auth/register`, `/auth/me`, `/auth/logout`, `/auth/logout-all`, `/auth/password/change`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/email/verify`, `/auth/email/resend`, `/auth/sessions`, `/auth/sessions/{id}` (DELETE), `/account/profile` (GET/PATCH). Codes: `SESSION_EXPIRED`, `USER_BLOCKED`, `INVALID_CREDENTIALS`, `EMAIL_TAKEN`, `WRONG_PASSWORD`, `TOKEN_INVALID`. V2 status: **fully implemented** (`App\Http\Controllers\Api\V1\{AuthController,PasswordController,EmailVerificationController,SessionController,AccountController}`, contract in [docs/backend/IDENTITY_AND_SECURITY.md](./IDENTITY_AND_SECURITY.md)). |
 | `services/http/categories.ts` | `/categories` GET (bare array, public), POST, PATCH `/{id}`, DELETE `/{id}` (204), POST `/reorder` `{ parentId, orderedIds }`. Codes: `SLUG_TAKEN`, `MAX_DEPTH`, `CATEGORY_IN_USE`, `INVALID_PARENT`, `VERSION_CONFLICT`, `NOT_FOUND`. Server publishes `category.changed` when it answers (facade must not echo). V1 status: contract frozen; slice is first V2 candidate (selector already wired). |
 | `services/http/adminUsers.ts` | `/admin/users` GET → `{ items, page, pageSize, total, totalPages }`; PATCH `/{id}` (`role` / `status` / `adminNote`); POST `/{id}/revoke-sessions` → `{ revoked }`. Role/status changes revoke all target sessions. V1 status: pagination shape adopted as the API convention and implemented as `App\Http\Resources\PaginatedResource`. V2 status: **fully implemented** (`Admin\UserController` + `UpdateUser` / `LogoutAllDevices` Actions; `LAST_ADMIN_PROTECTED` enforced server-side). |
-| `services/apiClient.ts` | Facade over IndexedDB mock; transport selectors `VITE_API_TRANSPORT=http` and `VITE_AUTH_MODE=backend` opt slices in. Post-commit realtime publishing is the facade's job in mock mode; backend-owned slices publish server-side. V1 status: untouched. |
+| `services/apiClient.ts` | Facade over the HTTP transports; every method round-trips Laravel (the mock layer and mode selectors are removed). Backend-owned slices publish realtime events server-side after commit. |
 | `services/http/content.ts` + `contentTransport.ts` | `GET /site/content` (one public aggregate: `siteInfo, navigation, home, banners, heroSlides, dailyOffer, announcement, benefits, cta, faq, consent, seo, pages, mediaUrls, nextScheduleChangeAt`); `GET /admin/content`, `/completeness`, `/preview`, `/{key}`, `/{key}/versions`; `PUT /{key}`, `POST /{key}/publish|unpublish|schedule|revert`; `POST /admin/content/pages`, `DELETE /admin/content/pages/{slug}`. Codes: `VERSION_CONFLICT`, `VERSION_NOT_FOUND`, `CONTENT_INVALID`, `CONTENT_EXISTS`, `CONTENT_NOT_DELETABLE`, `CONTENT_PUBLISHED`, `INVALID_STATUS`, `INVALID_DATE`, `NOT_FOUND`, `FORBIDDEN`. V9 status: **fully implemented** (`Admin\ContentController` + `Services\Content\ContentEngine`, contract in [CONTENT.md](../CONTENT.md) §12 and [API_CONTRACT.md](../API_CONTRACT.md) §7). |
 | `services/http/media.ts` + `mediaTransport.ts` | `GET /admin/media`, `POST /admin/media` (multipart `file`, `filename`, `alt[hy]`, `alt[ru]`, `folder`, `visibility`), `POST /{uuid}/replace`, `PATCH /{uuid}`, `GET /{uuid}/usage`, `GET /{uuid}/download`, `DELETE /{uuid}`. Codes: `MEDIA_REQUIRED`, `MEDIA_MISSING`, `MEDIA_TOO_LARGE`, `MEDIA_IN_USE` (409); a non-image is refused by the `image` rule (`VALIDATION_ERROR`) and a private document additionally accepts `pdf`. The client transport adds `MEDIA_SOURCE_REQUIRED` (demo, no data URL) and `MEDIA_FILE_REQUIRED` (http, no bytes). V9 status: **fully implemented** (`Admin\MediaController` + `Services\Content\MediaLibrary` on the `public`/`private` disks). |
 | `services/http/chat.ts` + `chatTransport.ts` | visitor: `GET|POST /chat/conversation`, `POST /chat/messages`, `POST /chat/read` (binding cookie, per-visitor budget). admin (`can.permission:chats`): `GET /admin/chat/conversations`, `/staff`, `GET|PATCH /admin/chat/conversations/{uuid}`, `POST …/messages`. Codes: `CHAT_ACCESS_DENIED`, `CHAT_PROFILE_REQUIRED`, `INVALID_CHAT_PROFILE`, `EMPTY_MESSAGE`, `MESSAGE_TOO_LONG`, `RATE_LIMITED`, `INVALID_MANAGER`, `INVALID_ORDER` (422), `VERSION_CONFLICT`. V9 status: **fully implemented** (`ChatController` / `Admin\ChatController` + `Services\Communication\ChatEngine`). |
@@ -53,11 +58,9 @@ events carry a typed `payload`, not a hint. A thread broadcasts on `chat:{uuid}`
 `customer.{id}` and `admin` when staff are the audience. A guest with no server-side
 session has no authorized channel — those rows stay durable and arrive on the next
 bell fetch, so the broadcast is an optimization, never the record of delivery.
-`ReverbTransport` (Pusher protocol) is selected when `VITE_REALTIME_TRANSPORT=reverb`,
-or when that is unset and `VITE_API_TRANSPORT=http` — and only when
-`VITE_REVERB_APP_KEY` is configured, otherwise the client keeps the previous
-BroadcastChannel / dev-relay behaviour rather than wiring a transport that can only
-report `offline`.
+`ReverbTransport` (Pusher protocol) is selected when `VITE_REVERB_APP_KEY` is
+configured; otherwise the client runs the BroadcastChannel fallback rather than
+wiring a transport that can only report `offline` (see [REALTIME.md](../REALTIME.md)).
 
 ## 3. Domain map (IndexedDB store → future Laravel module)
 
@@ -126,7 +129,7 @@ report `offline`.
 
 ## 5. Implementation order recommended for V2
 
-1. Auth + users + RBAC (frontend `VITE_AUTH_MODE=backend` already wired).
+1. Auth + users + RBAC (client speaks backend auth only).
    **Done — see [IDENTITY_AND_SECURITY.md](./IDENTITY_AND_SECURITY.md).**
 2. Categories (transport selector already wired, server-published events).
    **Done — V3 category tree, admin CRUD, reorder, per-category attributes.**

@@ -35,7 +35,8 @@ export function useAdminSaveCustomer() {
 export function useAdminAssignCustomerGroup() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: unknown) => api.adminAssignCustomerGroup(input),
+    mutationFn: ({ userId, group }: { userId: string; group: CustomerGroup }) =>
+      api.adminAssignCustomerGroup(userId, group),
     onSuccess: () => invalidateDomain(qc, 'customerChanged'),
   });
 }

@@ -6,7 +6,6 @@
 #   laravel  artisan serve              127.0.0.1:8000  (server/)
 #   reverb   Laravel Reverb WS          127.0.0.1:8080  (server/)
 #   queue    Redis queue:work (no port)                 (server/)
-#   relay    dev-only realtime relay    127.0.0.1:3001  (client/devtools) [opt-in]
 #   Docker   MySQL :3306, Redis :6379, Mailpit :1025/:8025 (compose.yaml)
 #
 # Docker uses sudo automatically when required. Volumes are never deleted.
@@ -17,7 +16,7 @@ BASH  := bash
 SCRIPTS := scripts
 
 .DEFAULT_GOAL := help
-.PHONY: help setup dev stop restart status logs relay \
+.PHONY: help setup dev stop restart status logs \
         infra-up infra-down infra-status migrate \
         client-install server-install clean-run \
         prod-deploy prod-status prod-logs prod-stop prod-backup prod-restore prod-shell prod-artisan
@@ -44,9 +43,6 @@ status: ## Show app service + Docker status
 
 logs: ## Tail logs (all, or `make logs SERVICE=reverb`)
 	@$(BASH) $(SCRIPTS)/dev.sh logs $(if $(SERVICE),$(SERVICE),)
-
-relay: ## Start the optional dev-only realtime relay (:3001)
-	@$(BASH) $(SCRIPTS)/dev.sh start relay
 
 infra-up: ## Start Docker MySQL/Redis/Mailpit (preserves volumes)
 	@$(BASH) $(SCRIPTS)/infra.sh up

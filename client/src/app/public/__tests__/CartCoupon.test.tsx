@@ -3,24 +3,71 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../lib/i18n';
-import { resetDbInstance } from '../../../services/db';
-import * as mockApi from '../../../services/mockApi';
-import { ensureSeeded } from '../../../services/seed';
 import { useCartStore } from '../../../store/cartStore';
 import { useCheckoutStore } from '../../../store/checkoutStore';
 import { CartPage } from '../CartPage';
 
+/**
+ * CartPage coupon recalculation over the HTTP facade. The catalog projection,
+ * the cart validation and the coupon check are mocked at the api facade so the
+ * client-side minSubtotal auto-removal logic runs without a server — the money
+ * math itself is the server's (pinned by the backend suite).
+ */
+
+// One in-stock product priced so that 1 unit < 35,000 AMD and 2 units >= 35,000.
+const PRODUCT = {
+  id: 'prod-coupon-1',
+  slug: 'coupon-test-drill',
+  name: { hy: 'Փորձարկման հարմարանք', ru: 'Товар для теста купона' },
+  description: { hy: '', ru: '' },
+  price: 20000,
+  categoryId: 'cat-1',
+  brandId: 'brand-1',
+  images: [],
+  specs: [],
+  stock: 10,
+  sku: 'COUPON-TEST-1',
+  active: true,
+  availabilityType: 'in_stock' as const,
+  createdAt: '2026-01-01T00:00:00',
+};
+
+const SETTINGS = {
+  storeName: { hy: 'Lumex', ru: 'Lumex' },
+  tagline: { hy: '', ru: '' },
+  contactPhone: '+37400000000',
+  contactEmail: 'store@lumex.am',
+  address: { hy: '', ru: '' },
+  workingHours: { hy: '', ru: '' },
+  regions: [],
+  socialLinks: {},
+  updatedAt: '2026-01-01T00:00:00',
+};
+
+vi.mock('../../../services/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/apiClient')>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getProductsByIds: async () => [PRODUCT],
+      validateCartLines: async () => ({ issues: [], products: [PRODUCT] }),
+      validateCoupon: async () => ({
+        valid: true,
+        discount: 5000,
+        minSubtotal: 35000,
+        expiresAt: undefined,
+      }),
+      getBrands: async () => [],
+      adminGetSettings: async () => SETTINGS,
+    },
+  };
+});
+
 describe('CartPage coupon recalculation & minSubtotal auto-removal', () => {
-  beforeEach(async () => {
-    await resetDbInstance();
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.deleteDatabase('lumex_db');
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-      req.onblocked = () => resolve();
-    });
+  beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     useCartStore.getState().clear();
@@ -28,32 +75,14 @@ describe('CartPage coupon recalculation & minSubtotal auto-removal', () => {
   });
 
   it('auto-removes SAVE5000 coupon with warning toast when decreasing qty drops subtotal below minSubtotal (35,000)', async () => {
-    await ensureSeeded();
-    const res = await mockApi.getProducts({
-      page: 1,
-      pageSize: 300,
-      inStock: true,
-    });
-
-    // Pick an in-stock active product whose price guarantees: 1 * price < 35000 and 2 * price >= 35000
-    const candidate = res.items.find(
-      (p) => p.price >= 18000 && p.price <= 34000 && p.stock >= 3,
-    );
-    expect(candidate).toBeDefined();
-
-    useCartStore.getState().add(candidate!.id, 2);
-    const couponCheck = await mockApi.validateCoupon(
-      'SAVE5000',
-      candidate!.price * 2,
-    );
-    expect(couponCheck.valid).toBe(true);
+    useCartStore.getState().add(PRODUCT.id, 2);
     useCheckoutStore.getState().setCoupon({
       code: 'SAVE5000',
       type: 'fixed',
       value: 5000,
-      discount: couponCheck.discount!,
-      minSubtotal: couponCheck.minSubtotal,
-      expiresAt: couponCheck.expiresAt,
+      discount: 5000,
+      minSubtotal: 35000,
+      expiresAt: undefined,
     });
 
     const queryClient = new QueryClient({
@@ -71,8 +100,7 @@ describe('CartPage coupon recalculation & minSubtotal auto-removal', () => {
       </QueryClientProvider>,
     );
 
-    // Wait for product details and applied SAVE5000 coupon chip to render.
-    // Generous timeout: the page resolves catalogue data through a simulated network.
+    // Wait for the product line and the applied SAVE5000 coupon chip to render.
     await waitFor(
       () => {
         expect(screen.getByText(/SAVE5000/i)).toBeTruthy();

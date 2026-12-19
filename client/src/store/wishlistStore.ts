@@ -157,31 +157,41 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
     if (inFlight) return inFlight;
     const versionAtStart = ownerVersions.get(ownerKey) ?? 0;
     const run = enqueueForOwner(ownerKey, async () => {
-      let items = await api.getWishlist(ownerKey);
-      if ((ownerVersions.get(ownerKey) ?? 0) !== versionAtStart) {
-        // A toggle changed the list while this fetch was in flight; the local
-        // intent wins and its own request is queued right behind this hydrate.
-        set({ items: get().items, ownerKey, hydrated: true });
-        return;
-      }
-      const pending = readPendingWishlist(ownerKey);
-      if (pending) {
-        // Replay a toggle that was optimistically applied just before the tab
-        // reloaded, then drop the intent.
-        const missing = pending.items.filter((id) => !items.includes(id));
-        const removed = items.filter((id) => !pending.items.includes(id));
-        clearPendingWishlist(ownerKey, pending.ts);
-        try {
-          for (const id of [...missing, ...removed]) {
-            const res = await api.toggleWishlist(ownerKey, id, userId ?? undefined);
-            items = res.items;
-          }
-        } catch {
-          // Keep the intent so the next hydrate can retry it.
-          writePendingWishlist(ownerKey, pending.items);
+      try {
+        const items = await api.getWishlist(ownerKey);
+        if ((ownerVersions.get(ownerKey) ?? 0) !== versionAtStart) {
+          // A toggle changed the list while this fetch was in flight; the local
+          // intent wins and its own request is queued right behind this hydrate.
+          set({ items: get().items, ownerKey, hydrated: true });
+          return;
         }
+        const pending = readPendingWishlist(ownerKey);
+        if (pending) {
+          // Replay a toggle that was optimistically applied just before the tab
+          // reloaded, then drop the intent.
+          let merged = items;
+          const missing = pending.items.filter((id) => !merged.includes(id));
+          const removed = merged.filter((id) => !pending.items.includes(id));
+          clearPendingWishlist(ownerKey, pending.ts);
+          try {
+            for (const id of [...missing, ...removed]) {
+              const res = await api.toggleWishlist(ownerKey, id);
+              merged = res.items;
+            }
+          } catch {
+            // Keep the intent so the next hydrate can retry it.
+            writePendingWishlist(ownerKey, pending.items);
+          }
+          set({ items: merged, ownerKey, hydrated: true });
+          return;
+        }
+        set({ items, ownerKey, hydrated: true });
+      } catch {
+        // The wishlist is a non-critical overlay: an unreachable backend must not
+        // leave consumers stuck in a never-hydrated state. Keep any local items and
+        // mark hydrated so the UI degrades gracefully instead of hanging.
+        set({ ownerKey, hydrated: true });
       }
-      set({ items, ownerKey, hydrated: true });
     });
     hydrateInFlight.set(ownerKey, run);
     try {
@@ -201,11 +211,7 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
     const intentTs = writePendingWishlist(ownerKey, next);
     return enqueueForOwner(ownerKey, async () => {
       try {
-        const res = await api.toggleWishlist(
-          ownerKey,
-          productId,
-          userId ?? undefined,
-        );
+        const res = await api.toggleWishlist(ownerKey, productId);
         set({ items: res.items, ownerKey, hydrated: true });
         clearPendingWishlist(ownerKey, intentTs);
         syncWishlistAcrossTabs(ownerKey, res.items);

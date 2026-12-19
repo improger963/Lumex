@@ -10,9 +10,8 @@ use JsonException;
 /**
  * Default notification copy (V9 §3).
  *
- * The wording is EXPORTED, not transcribed: `client/scripts/export-notification-templates.mts`
- * runs `buildDefaultNotificationTemplates()` — the copy the storefront was QA'd
- * against — and writes `data/notification_templates.json`. Hand-copying thirteen
+ * The wording is the committed `data/notification_templates.json` — the copy
+ * the storefront was QA'd against. Hand-copying thirteen
  * bilingual templates into PHP would create a second source of truth that drifts on
  * the first edit, and Armenian text is exactly the kind of content that silently
  * corrupts when it is retyped.
@@ -32,7 +31,7 @@ final class NotificationTemplatesSeeder extends Seeder
         $source = database_path('seeders/data/notification_templates.json');
 
         if (! is_file($source)) {
-            $this->command?->warn('notification_templates.json missing — run client/scripts/export-notification-templates.mts');
+            $this->command?->warn('notification_templates.json missing — restore it from the repository');
 
             return;
         }

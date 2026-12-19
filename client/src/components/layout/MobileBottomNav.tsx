@@ -19,7 +19,6 @@ export function MobileBottomNav() {
 
   const hideOnRoute =
     location.pathname.startsWith('/checkout') ||
-    location.pathname.startsWith('/payment-simulator') ||
     location.pathname.startsWith('/invoice');
 
   if (hideOnRoute || keyboardOpen) {

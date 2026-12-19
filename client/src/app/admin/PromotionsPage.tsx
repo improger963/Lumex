@@ -40,19 +40,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '../../components/ui/tabs';
-import {
-  useAdminProducts,
-  useAdminCreatePromoRule,
-  usePromoRules,
-} from '../../features/admin';
-import {
-  useDeletePromotionRule,
-  usePromotionAction,
-  usePromotionRuleAction,
-  useRemoveProductPromotion,
-  useSaveProductPromotion,
-  type PromotionMember,
-} from '../../hooks/admin/useAdminPromotions';
+import { useAdminProducts } from '../../features/admin';
 import {
   toPromotionRecord,
   useDeletePromotion as useServerDeletePromotion,
@@ -60,11 +48,9 @@ import {
   useServerPromotions,
 } from '../../hooks/admin/useAdminPricing';
 import type { PromotionAction as ServerPromotionAction } from '../../services/http/pricing';
-import { api } from '../../services/apiClient';
 import { useBrands } from '../../hooks/useBrands';
 import { useCategories } from '../../hooks/useCategories';
 import {
-  buildPromotionRecords,
   lifecycleTab,
   type PromotionAction,
   type PromotionKind,
@@ -157,28 +143,17 @@ export function PromotionsPage() {
   const [deleteTarget, setDeleteTarget] = useState<PromotionRecord | null>(null);
 
   const productsQuery = useAdminProducts({ pageSize: 1000, status: 'all' });
-  const rulesQuery = usePromoRules();
   const categoriesQuery = useCategories();
   const brandsQuery = useBrands();
 
-  const saveProductMutation = useSaveProductPromotion();
-  const createRuleMutation = useAdminCreatePromoRule();
-  const productActionMutation = usePromotionAction();
-  const ruleActionMutation = usePromotionRuleAction();
-  const removeProductsMutation = useRemoveProductPromotion();
-  const deleteRuleMutation = useDeletePromotionRule();
-
-  // V5 §37: the SAME «Ակցիաներ և զեղչեր» destination becomes authoritative in
-  // backend mode. These are dormant in demo mode (query disabled, mutations only
-  // ever fired from the `isBackend` branches below), so nothing here competes
-  // with the existing product/promo-rule flow — one destination, no duplicates.
-  const isBackend = api.pricingApi.isBackend();
+  // V5 §37: the «Ակցիաներ և զեղչեր» destination is authoritative — every row
+  // and lifecycle transition goes through the engine API; the browser never
+  // re-derives a promotion locally.
   const serverPromotionsQuery = useServerPromotions();
   const serverTransitionMutation = useServerPromotionTransition();
   const serverDeleteMutation = useServerDeletePromotion();
 
   const products = productsQuery.data?.items ?? [];
-  const rules = rulesQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
   const brands = brandsQuery.data ?? [];
 
@@ -202,19 +177,12 @@ export function PromotionsPage() {
     return map;
   }, [brands]);
 
-  const { records: demoRecords, conflicts: demoConflicts } = useMemo(
-    () => buildPromotionRecords({ products, rules, nowMs }),
-    [products, rules, nowMs],
-  );
-
   // Authoritative rows come straight from the engine's own lifecycle/benefit —
-  // the browser never re-derives prices (§36). Demo rows are untouched.
-  const serverRecords = useMemo(
+  // the browser never re-derives prices (§36).
+  const records = useMemo(
     () => (serverPromotionsQuery.data?.items ?? []).map(toPromotionRecord),
     [serverPromotionsQuery.data],
   );
-  const records = isBackend ? serverRecords : demoRecords;
-  const conflicts = isBackend ? [] : demoConflicts;
 
   const describeRecord = useMemo(() => {
     return (record: PromotionRecord): string => {
@@ -290,9 +258,9 @@ export function PromotionsPage() {
       active: active.length,
       scheduled: scheduled.length,
       expiring: expiring.length,
-      conflicts: conflicts.length,
+      conflicts: 0,
     };
-  }, [records, conflicts, nowMs]);
+  }, [records, nowMs]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -337,126 +305,47 @@ export function PromotionsPage() {
     });
   };
 
-  /**
-   * Campaign members, resolved against the loaded product list. The list can be
-   * mid-refetch while the row is still on screen, and an empty result would make
-   * a lifecycle action report a change that touched nothing — so the record's own
-   * ids and terms are the fallback. Without a cached row the version is unknown,
-   * and the API then guards the write with its in-transaction re-check.
-   */
-  const membersOf = (record: PromotionRecord): PromotionMember[] => {
-    const live = record.productIds
-      .map((id) => productById.get(id))
-      .filter((product): product is AdminProduct => Boolean(product));
-    if (live.length === record.productIds.length) return live;
-    const resolved = new Set(live.map((product) => product.id));
-    return [
-      ...live,
-      ...record.productIds
-        .filter((id) => !resolved.has(id))
-        .map((id) => ({ id, discount: record.discount })),
-    ];
-  };
-
-  const ruleOf = (record: PromotionRecord) =>
-    rules.find((rule) => rule.id === record.id);
-
   const runAction = async (
     record: PromotionRecord,
     action: PromotionAction,
   ) => {
     try {
-      if (isBackend) {
-        const map: Record<PromotionAction, ServerPromotionAction | null> = {
-          activate: 'activate',
-          pause: 'pause',
-          resume: 'activate',
-          finish: 'archive',
-          archive: 'archive',
-          restore: 'schedule',
-        };
-        const serverAction = map[action];
-        if (!serverAction) {
-          toast.error(t('admin.promotions.toast.error'));
-          return;
-        }
-        await serverTransitionMutation.mutateAsync({
-          id: record.id,
-          action: serverAction,
-          expectedVersion: record.version,
-        });
-        void serverPromotionsQuery.refetch();
-        toast.success(t(actionToastKey(action)));
+      const map: Record<PromotionAction, ServerPromotionAction | null> = {
+        activate: 'activate',
+        pause: 'pause',
+        resume: 'activate',
+        finish: 'archive',
+        archive: 'archive',
+        restore: 'schedule',
+      };
+      const serverAction = map[action];
+      if (!serverAction) {
+        toast.error(t('admin.promotions.toast.error'));
         return;
       }
-      if (record.kind === 'product') {
-        await productActionMutation.mutateAsync({
-          members: membersOf(record),
-          action,
-        });
-      } else {
-        const rule = ruleOf(record);
-        if (!rule) return;
-        await ruleActionMutation.mutateAsync({ rule, action });
-      }
+      await serverTransitionMutation.mutateAsync({
+        id: record.id,
+        action: serverAction,
+        expectedVersion: record.version,
+      });
+      void serverPromotionsQuery.refetch();
       toast.success(t(actionToastKey(action)));
     } catch {
       toast.error(t('admin.promotions.toast.error'));
     }
   };
 
-  const duplicateAsDraft = async (record: PromotionRecord) => {
-    if (isBackend) {
-      // Authoritative promotions are edited only through the engine API; a
-      // client-side duplicate would desync from the server, so it is disabled.
-      toast.error(t('admin.promotions.toast.error'));
-      return;
-    }
-    try {
-      if (record.kind === 'product') {
-        const discount = {
-          ...record.discount,
-          active: false,
-          draft: true,
-          archived: false,
-          campaignId: `promo-${Date.now()}`,
-        };
-        await saveProductMutation.mutateAsync({
-          members: membersOf(record).map((product) => ({
-            id: product.id,
-            version: product.version,
-          })),
-          discount,
-        });
-      } else {
-        await createRuleMutation.mutateAsync({
-          targetType: record.kind,
-          targetId: record.targetId ?? '',
-          discount: {
-            ...record.discount,
-            active: false,
-            draft: true,
-            archived: false,
-          },
-        });
-      }
-      toast.success(t('admin.promotions.toast.duplicated'));
-    } catch {
-      toast.error(t('admin.promotions.toast.error'));
-    }
+  const duplicateAsDraft = async () => {
+    // Authoritative promotions are edited only through the engine API; a
+    // client-side duplicate would desync from the server, so it is disabled.
+    toast.error(t('admin.promotions.toast.error'));
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     try {
-      if (isBackend) {
-        await serverDeleteMutation.mutateAsync({ id: deleteTarget.id });
-        void serverPromotionsQuery.refetch();
-      } else if (deleteTarget.kind === 'product') {
-        await removeProductsMutation.mutateAsync(deleteTarget.productIds);
-      } else {
-        await deleteRuleMutation.mutateAsync(deleteTarget.id);
-      }
+      await serverDeleteMutation.mutateAsync({ id: deleteTarget.id });
+      void serverPromotionsQuery.refetch();
       toast.success(t('admin.promotions.toast.deleted'));
       setDeleteTarget(null);
     } catch {
@@ -572,10 +461,7 @@ export function PromotionsPage() {
         cell: ({ row }) => {
           const record = row.original;
           const pending =
-            productActionMutation.isPending ||
-            ruleActionMutation.isPending ||
-            removeProductsMutation.isPending ||
-            deleteRuleMutation.isPending;
+            serverTransitionMutation.isPending || serverDeleteMutation.isPending;
           return (
             <div className="flex items-center justify-end gap-1">
               <Button
@@ -654,7 +540,7 @@ export function PromotionsPage() {
                   )}
                   <DropdownMenuItem
                     disabled={pending}
-                    onClick={() => void duplicateAsDraft(record)}
+                    onClick={() => void duplicateAsDraft()}
                   >
                     <Copy className="mr-2 size-4" aria-hidden="true" />
                     <span>{t('admin.promotions.actions.duplicate')}</span>
@@ -683,10 +569,8 @@ export function PromotionsPage() {
       lang,
       nowMs,
       describeRecord,
-      productActionMutation.isPending,
-      ruleActionMutation.isPending,
-      removeProductsMutation.isPending,
-      deleteRuleMutation.isPending,
+      serverTransitionMutation.isPending,
+      serverDeleteMutation.isPending,
     ],
   );
 
@@ -741,12 +625,8 @@ export function PromotionsPage() {
     });
   };
 
-  const isLoading = isBackend
-    ? serverPromotionsQuery.isLoading
-    : productsQuery.isLoading || rulesQuery.isLoading;
-  const isError = isBackend
-    ? serverPromotionsQuery.isError
-    : productsQuery.isError || rulesQuery.isError;
+  const isLoading = serverPromotionsQuery.isLoading;
+  const isError = serverPromotionsQuery.isError;
 
   return (
     <AdminPage
@@ -759,12 +639,10 @@ export function PromotionsPage() {
         </Button>
       }
     >
-      {isBackend && (
-        <div className="flex items-center gap-2 rounded-control border border-lime-700/30 bg-lime-50 px-3 py-2 text-caption text-lime-800">
-          <Zap className="size-4 shrink-0" aria-hidden="true" />
-          <span>{t('admin.promotions.authoritativeNote')}</span>
-        </div>
-      )}
+      <div className="flex items-center gap-2 rounded-control border border-lime-700/30 bg-lime-50 px-3 py-2 text-caption text-lime-800">
+        <Zap className="size-4 shrink-0" aria-hidden="true" />
+        <span>{t('admin.promotions.authoritativeNote')}</span>
+      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: t('admin.promotions.stats.activeLabel'), value: stats.active },
@@ -851,8 +729,7 @@ export function PromotionsPage() {
               type="button"
               variant="secondary"
               onClick={() => {
-                void productsQuery.refetch();
-                void rulesQuery.refetch();
+                void serverPromotionsQuery.refetch();
               }}
             >
               {t('common.retry')}
@@ -865,11 +742,7 @@ export function PromotionsPage() {
           columns={columns}
           getRowId={(record) => record.id}
           isLoading={isLoading}
-          isFetching={
-            isBackend
-              ? serverPromotionsQuery.isFetching
-              : productsQuery.isFetching || rulesQuery.isFetching
-          }
+          isFetching={serverPromotionsQuery.isFetching}
           emptyState={
             <EmptyStateAdmin
               title={t('admin.promotions.empty.title')}
@@ -945,7 +818,6 @@ export function PromotionsPage() {
         recordLabel={describeRecord}
         onSaved={() => {
           void productsQuery.refetch();
-          void rulesQuery.refetch();
           void serverPromotionsQuery.refetch();
         }}
       />
@@ -961,7 +833,7 @@ export function PromotionsPage() {
           count: deleteTarget?.productIds.length ?? 0,
         })}
         confirmLabel={t('admin.promotions.actions.delete')}
-        loading={removeProductsMutation.isPending || deleteRuleMutation.isPending}
+        loading={serverDeleteMutation.isPending}
         onConfirm={() => void confirmDelete()}
       />
     </AdminPage>

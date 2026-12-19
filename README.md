@@ -1,14 +1,13 @@
 # LUMEX — Լույս քո աշխատանքին
 
 Monorepo for the LUMEX construction-tool storefront and operations console
-serving the Armenian market. Bilingual (Armenian / Russian), responsive, and —
-in demo mode — running entirely in the browser on IndexedDB behind a single API
-boundary, with a Laravel API + Reverb realtime backend ready alongside it.
+serving the Armenian market. Bilingual (Armenian / Russian), responsive — the
+React SPA talks exclusively to the Laravel API + MySQL backend over HTTP, with
+Reverb as the only realtime transport.
 
 ```
 Lumex/
 ├── client/     React 19 · TypeScript · Vite storefront + admin console
-│   └── devtools/dev-relay.mjs   dev-only WebSocket relay (local + E2E)
 ├── server/     Laravel 12 · PHP 8.5 · Sanctum · Reverb backend
 ├── docs/       All project documentation (see docs/README.md)
 ├── scripts/    Local development orchestration helpers (used by `make`)
@@ -46,17 +45,18 @@ make dev          # React :3000 · Laravel :8000 · Reverb :8080 · queue worker
 Then open **http://127.0.0.1:3000**. Check what is running with `make status`,
 read logs with `make logs`, and stop the app tier with `make stop`.
 
-### Demo accounts
+### First admin account
 
-| Role     | Email                | Password      |
-| -------- | -------------------- | ------------- |
-| Admin    | `admin@lumex.am`     | `admin123`    |
-| Manager  | `manager@lumex.am`   | `manager123`  |
-| Customer | `customer1@lumex.am` | `customer123` |
+There are no default credentials. Provision the first administrator from
+`server/`:
 
-Customers `customer2@lumex.am` … `customer8@lumex.am` share the same password.
-Admin login lives at `/admin/login`. Demo credentials are for evaluation only
-and must never be used in production.
+```bash
+php artisan lumex:admin:create --email=you@example.am --name="Your Name"
+```
+
+The command is interactive (password prompt, optional email verification) and
+safe to re-run — it promotes an existing user to `admin` without changing their
+password. Admin login lives at `/admin/login`.
 
 ---
 
@@ -72,7 +72,6 @@ Run from the repository root. `make help` lists them all.
 | `make restart`    | Stops then restarts the app services.                                     |
 | `make status`     | Shows app-service state, port listeners and Docker container status.      |
 | `make logs`       | Tails all service logs. `make logs SERVICE=reverb` tails one.             |
-| `make relay`      | Starts the optional dev-only realtime relay on **:3001** (`client/devtools`). |
 | `make infra-up`   | `docker compose up -d` (volumes are **preserved**).                       |
 | `make infra-down` | `docker compose down` — **never** removes persistent volumes.             |
 | `make infra-status` | Docker container status.                                                 |
@@ -87,7 +86,6 @@ Run from the repository root. `make help` lists them all.
 | Laravel (http)   | `127.0.0.1:8000`        | `server/`   | `php artisan serve`            |
 | Reverb (WS)      | `127.0.0.1:8080`        | `server/`   | `php artisan reverb:start`     |
 | Queue worker     | —                       | `server/`   | `php artisan queue:work`       |
-| Dev relay (opt)  | `127.0.0.1:3001`        | `client/devtools/` | `npm run relay`         |
 | MySQL            | `127.0.0.1:3306`        | Docker      | `compose.yaml`                 |
 | Redis            | `127.0.0.1:6379`        | Docker      | `compose.yaml`                 |
 | Mailpit          | `127.0.0.1:1025` / `:8025` (UI) | Docker | `compose.yaml`          |
@@ -137,16 +135,15 @@ For the full variable reference and integration notes see
 ## 5. Architecture
 
 - **`client/` — React application.** `src/app` holds routes (`public/` storefront,
-  `admin/` console). `src/services/**` is a single API boundary; `mockApi*.ts`
-  implement it over IndexedDB (`src/services/db.ts`, `seed.ts`). `src/lib/**`
-  holds pure domain logic (pricing, delivery, validation, permissions, i18n).
-  `src/services/realtime/**` provides cross-tab / WebSocket sync.
-- **`client/devtools/dev-relay.mjs` — dev-only relay.** Fans typed realtime events
-  across browsers/devices for local development and E2E (`VITE_WS_URL=ws://localhost:3001`).
-  Not hardened for production; never deploy it.
+  `admin/` console). `src/services/**` is the HTTP API boundary to the Laravel
+  backend (`src/services/http/**` transports + the `apiClient` facade); there is
+  no mock/demo layer. `src/lib/**` holds pure domain logic (pricing, delivery,
+  validation, permissions, i18n). `src/services/realtime/**` provides Reverb
+  realtime with a BroadcastChannel fallback.
 - **`server/` — Laravel backend.** API under `/api/v1`, Sanctum auth, Reverb
-  broadcasting, Redis queues, MySQL persistence. See [`docs/ADMIN.md`](docs/ADMIN.md),
-  [`docs/FINANCE.md`](docs/FINANCE.md).
+  broadcasting, Redis queues, MySQL persistence. It exclusively owns auth, pricing,
+  inventory, order lifecycle, payments/refunds and financial reports. See
+  [`docs/ADMIN.md`](docs/ADMIN.md), [`docs/FINANCE.md`](docs/FINANCE.md).
 - **`docs/` — documentation.** Index at [`docs/README.md`](docs/README.md);
   living guides at the top level, with `design/`, `seo/`, `progress/` and
   `ledgers/` subfolders for brand, SEO and historical records.
@@ -176,7 +173,6 @@ from `client/`:
 cd client
 npm run test:e2e            # storefront / admin
 npm run test:e2e:delivery   # delivery focus
-npm run test:realtime-e2e   # spins up the dev relay automatically
 npm run test:responsive     # viewport × locale matrix
 npm run test:a11y           # axe WCAG AA audit + screenshots
 ```
@@ -199,9 +195,8 @@ output `dist`, SPA rewrites that preserve routing while excluding
 - Set the production environment variables (`VITE_SITE_URL`, etc. — mirror
   `client/.env.example`) under **Settings → Environment Variables**.
 
-No backend is deployed here — `server/` (Laravel + Reverb) deploys separately,
-and the dev relay is **never** deployed. This repo performs no deploys
-automatically.
+No backend is deployed here — `server/` (Laravel + Reverb) deploys separately.
+This repo performs no deploys automatically.
 
 ### Self-hosted production (V12)
 
@@ -217,7 +212,7 @@ kept fully separate from this local dev flow. Vercel remains the static-frontend
 Start at the [**docs index**](docs/README.md). Key guides:
 
 - [docs/API_CONTRACT.md](docs/API_CONTRACT.md) — API surface, schema, RBAC.
-- [docs/REALTIME.md](docs/REALTIME.md) — topics, transports, the dev relay.
+- [docs/REALTIME.md](docs/REALTIME.md) — realtime topics and the Reverb transport.
 - [docs/DELIVERY.md](docs/DELIVERY.md) — delivery-estimate rules.
 - [docs/CONTENT.md](docs/CONTENT.md) — CMS content engine.
 - [docs/ADMIN.md](docs/ADMIN.md) — admin roles and capabilities.

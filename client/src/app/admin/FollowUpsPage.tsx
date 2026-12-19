@@ -151,9 +151,11 @@ export default function FollowUpsPage() {
     {
       id: 'customer',
       header: t('adminV83.crm.customer'),
+      // A CRM follow-up always targets a registered account, so it resolves to the
+      // directory's own `acc:<userId>` key.
       cell: ({ row }) => (
         <Link
-          to={`/admin/customers/${row.original.user_id}`}
+          to={`/admin/customers/acc:${row.original.user_id}`}
           className="text-lime-700 underline underline-offset-2"
         >
           {row.original.customer_name ?? `#${row.original.user_id}`}
@@ -242,18 +244,6 @@ export default function FollowUpsPage() {
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t, update.isPending, remove.isPending]);
-
-  if (!api.crmApi.isBackend()) {
-    return (
-      <AdminPage title={t('adminV83.crm.followupsTitle')} subtitle={t('adminV83.crm.followupsSubtitle')}>
-        <EmptyStateAdmin
-          title={t('adminV83.demoNoticeTitle')}
-          description={t('adminV83.demoNoticeBody')}
-          action={<span className="text-caption text-ink-muted">{t('adminV83.demoNoticeHint')}</span>}
-        />
-      </AdminPage>
-    );
-  }
 
   const total = followups.data?.total ?? 0;
   const pages = followups.data?.totalPages ?? 1;

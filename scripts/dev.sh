@@ -152,11 +152,11 @@ usage() {
 Usage: dev.sh <command> [service...]
 Commands:
   start [svc...]     Start app services (default: react laravel reverb queue)
-  stop [svc...]      Stop tracked services (default: all incl. relay)
+  stop [svc...]      Stop tracked services (default: all)
   restart [svc...]   Stop then start app services
   status             Show service + Docker status
   logs [svc]         Tail logs (all, or one service)
-Services: react laravel reverb queue relay
+Services: react laravel reverb queue
 USAGE
 }
 

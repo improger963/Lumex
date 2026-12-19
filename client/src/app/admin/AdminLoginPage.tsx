@@ -22,7 +22,6 @@ import { getSafeRedirectPath } from '../../lib/authRedirect';
 import { usePageSeo } from '../../lib/seo';
 import { loginFormSchema, type LoginFormValues } from '../../lib/validation';
 import { api } from '../../services/apiClient';
-import { getApiTransport } from '../../services/http/client';
 import { ApiError } from '../../services/types';
 import { useAuthStore } from '../../store/authStore';
 
@@ -174,15 +173,6 @@ export function AdminLoginPage() {
               >
                 {t('auth.submitLogin')}
               </Button>
-
-              {/* Demo credentials only exist for the IndexedDB demo store —
-                  never advertise them against the real backend login. */}
-              {getApiTransport() !== 'http' && (
-                <div className="space-y-1 rounded-control border border-lime-200 bg-lime-50 p-3 font-mono text-caption text-lime-700">
-                  <p>{t('auth.demoHint')}</p>
-                  <p>{t('admin.login.managerHint')}</p>
-                </div>
-              )}
             </form>
           </CardContent>
         </Card>

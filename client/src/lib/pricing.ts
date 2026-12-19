@@ -478,7 +478,9 @@ export function resolveCatalogPricing<
   if (summary && summary.basePrice > 0) {
     basePrice = summary.basePrice;
     status = evaluateLiveStatus(
-      summary.status,
+      // `none` is the engine saying nothing priced this line, which is the same
+      // absence the demo path records as a null status.
+      summary.status === 'none' ? null : summary.status,
       summary.startsAt,
       summary.endsAt,
       nowMs,

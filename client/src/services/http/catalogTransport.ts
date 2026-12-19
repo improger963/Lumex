@@ -1,9 +1,9 @@
-import * as mock from '../mockApi';
-import type { BestSellerResult, CoPurchaseResult } from '../mockApi';
 import { ApiError } from '../types';
 import type {
   AdminProduct,
+  BestSellerResult,
   Brand,
+  CoPurchaseResult,
   CsvImportValidationResult,
   GetProductsParams,
   Paginated,
@@ -14,51 +14,23 @@ import type {
   ProductPayload,
   PublicProduct,
   SearchSuggestions,
-  SitemapEntry,
 } from '../types';
 import * as catalog from './catalog';
-import { getApiTransport } from './client';
 
 /**
- * Transport selector for the product catalog (V10 §1).
+ * HTTP transport for the product catalog (V10 §1).
  *
- * Two explicit modes, never blended:
- *
- * - `VITE_API_TRANSPORT=mock` (default): the IndexedDB demo catalogue keeps
- *   running exactly as before. Every method here delegates to `mockApi`, which
- *   is the isolated demo authority.
- *
- * - `VITE_API_TRANSPORT=http`: every call goes to `/api/v1` through the catalog
- *   transport and a failing backend call is surfaced UNCHANGED. There is
- *   deliberately **no fallback to mock products, stock, prices or images**: an
- *   unreachable server must never silently present demo merchandise (§6).
+ * Every call goes to `/api/v1` and a failing backend call is surfaced UNCHANGED.
+ * There is deliberately **no fallback to mock products, stock, prices or
+ * images**: an unreachable server must never silently present demo merchandise
+ * (§6).
  *
  * Admin image handling lives here rather than in the mapper because the backend
  * stores images as real `product_images` media records: a create/update that
  * carries an `images` array persists the product first, then attaches each
  * desired image through the media endpoint (uploading a data URL, re-linking an
- * already-stored asset). The demo writer stores the array directly, so the same
- * call site works in both modes.
+ * already-stored asset).
  */
-
-type Mode = 'mock' | 'http';
-
-function mode(): Mode {
-  return getApiTransport() === 'http' ? 'http' : 'mock';
-}
-
-/** Guard for methods that only exist against the backend. */
-function backendOnly<T>(what: string): Promise<T> {
-  return Promise.reject(
-    new ApiError(
-      mode() === 'http' ? 500 : 501,
-      'NOT_IMPLEMENTED',
-      mode() === 'http'
-        ? `${what} reached the backend unexpectedly`
-        : `${what} requires VITE_API_TRANSPORT=http`,
-    ),
-  );
-}
 
 /**
  * Persist a product's image list as real media records after the row exists.
@@ -72,15 +44,10 @@ async function syncImagesIfPresent(id: string, payload: { images?: string[] }): 
 }
 
 export const catalogTransport = {
-  isBackend(): boolean {
-    return mode() === 'http';
-  },
-
   // ---- Public reads (§1) --------------------------------------------------
 
   getProducts(params: GetProductsParams = {}): Promise<Paginated<PublicProduct>> {
-    if (mode() === 'http') return catalog.fetchProducts(params);
-    return mock.getProducts(params);
+    return catalog.fetchProducts(params);
   },
 
   getProduct(
@@ -89,78 +56,56 @@ export const catalogTransport = {
   ): Promise<PublicProduct> {
     // The public catalog only ever answers published rows; a staff preview of a
     // draft goes through the admin projection, never a weakened public route.
-    if (mode() === 'http') return catalog.fetchProduct(slug);
     void options;
-    return mock.getProduct(slug, options);
+    return catalog.fetchProduct(slug);
   },
 
   getProductsByIds(ids: string[], activeOnly = false): Promise<PublicProduct[]> {
-    if (mode() === 'http') return catalog.fetchProductsByIds(ids, activeOnly);
-    return mock.getProductsByIds(ids, activeOnly);
+    return catalog.fetchProductsByIds(ids, activeOnly);
   },
 
   getSearchSuggestions(query: string): Promise<SearchSuggestions> {
-    if (mode() === 'http') return catalog.fetchSearchSuggestions(query);
-    return mock.getSearchSuggestions(query);
+    return catalog.fetchSearchSuggestions(query);
   },
 
   getBrands(): Promise<Brand[]> {
-    if (mode() === 'http') return catalog.fetchBrands();
-    return mock.getBrands();
+    return catalog.fetchBrands();
   },
 
   getRelatedProducts(productId: string, limit = 4): Promise<PublicProduct[]> {
-    if (mode() === 'http') return catalog.fetchRelatedProducts(productId, limit);
-    return mock.getRelatedProducts(productId, limit);
+    return catalog.fetchRelatedProducts(productId, limit);
   },
 
   getFrequentlyBoughtTogether(productId: string, limit = 3): Promise<CoPurchaseResult> {
-    if (mode() === 'http') return catalog.fetchCoPurchased(productId, limit);
-    return mock.getFrequentlyBoughtTogether(productId, limit);
+    return catalog.fetchCoPurchased(productId, limit);
   },
 
   getBestSellerProducts(limit = 8): Promise<BestSellerResult> {
-    if (mode() === 'http') return catalog.fetchBestSellers(limit);
-    return mock.getBestSellerProducts(limit);
-  },
-
-  // ---- Sitemap (statically generated; no backend consumer) ----------------
-  // The storefront sitemap is produced by `scripts/generate-sitemap.mjs` from
-  // the published catalog, so this read keeps its demo source in both modes.
-  getSitemapEntries(): Promise<SitemapEntry[]> {
-    return mock.getSitemapEntries();
+    return catalog.fetchBestSellers(limit);
   },
 
   // ---- Admin reads (§4) ---------------------------------------------------
 
   adminGetProducts(params: GetProductsParams = {}): Promise<Paginated<AdminProduct>> {
-    if (mode() === 'http') return catalog.adminFetchProducts(params);
-    return mock.adminGetProducts(params);
+    return catalog.adminFetchProducts(params);
   },
 
   adminGetProduct(id: string): Promise<AdminProduct> {
-    if (mode() === 'http') return catalog.adminFetchProduct(id);
-    return mock.adminGetProduct(id);
+    return catalog.adminFetchProduct(id);
   },
 
   // ---- Admin writes (§1/§4) -----------------------------------------------
 
   async adminCreateProduct(payload: ProductPayload): Promise<AdminProduct> {
-    if (mode() === 'http') {
-      const created = await catalog.adminCreateProduct(payload);
-      await syncImagesIfPresent(created.id, payload);
-      return catalog.adminFetchProduct(created.id);
-    }
-    return mock.adminCreateProduct(payload);
+    const created = await catalog.adminCreateProduct(payload);
+    await syncImagesIfPresent(created.id, payload);
+    return catalog.adminFetchProduct(created.id);
   },
 
   async adminUpdateProduct(id: string, payload: Partial<ProductPayload>): Promise<AdminProduct> {
-    if (mode() === 'http') {
-      const updated = await catalog.adminUpdateProduct(id, payload);
-      await syncImagesIfPresent(id, payload);
-      return catalog.adminFetchProduct(id);
-    }
-    return mock.adminUpdateProduct(id, payload);
+    const updated = await catalog.adminUpdateProduct(id, payload);
+    await syncImagesIfPresent(id, payload);
+    return catalog.adminFetchProduct(id);
   },
 
   /**
@@ -170,41 +115,34 @@ export const catalogTransport = {
    * row was destroyed.
    */
   async adminDeleteProduct(id: string): Promise<void> {
-    if (mode() === 'http') return catalog.adminDeleteProduct(id);
-    return mock.adminDeleteProduct(id);
+    return catalog.adminDeleteProduct(id);
   },
 
   async adminToggleProduct(id: string): Promise<AdminProduct> {
-    if (mode() === 'http') return catalog.adminToggleProduct(id);
-    return mock.adminToggleProduct(id);
+    return catalog.adminToggleProduct(id);
   },
 
   async adminBulkToggleProducts(ids: string[], active: boolean): Promise<AdminProduct[]> {
-    if (mode() === 'http') return catalog.adminBulkToggleProducts(ids, active);
-    return mock.adminBulkToggleProducts(ids, active);
+    return catalog.adminBulkToggleProducts(ids, active);
   },
 
   async adminBulkDeleteProducts(ids: string[]): Promise<void> {
-    if (mode() === 'http') return catalog.adminBulkDeleteProducts(ids);
-    return mock.adminBulkDeleteProducts(ids);
+    return catalog.adminBulkDeleteProducts(ids);
   },
 
   async adminRestoreProducts(products: Product[]): Promise<AdminProduct[]> {
-    if (mode() === 'http') return catalog.adminRestoreProducts(products);
-    return mock.adminRestoreProducts(products);
+    return catalog.adminRestoreProducts(products);
   },
 
   async adminDuplicateProduct(id: string): Promise<AdminProduct> {
-    if (mode() === 'http') return catalog.adminDuplicateProduct(id);
-    return mock.adminDuplicateProduct(id);
+    return catalog.adminDuplicateProduct(id);
   },
 
   async adminRunProductOperation(
     request: ProductOperationRequest,
     preview = true,
   ): Promise<ProductOperationResult[]> {
-    if (mode() === 'http') return catalog.adminRunProductOperation(request, preview);
-    return mock.adminRunProductOperation(request, preview);
+    return catalog.adminRunProductOperation(request, preview);
   },
 
   /**
@@ -214,22 +152,20 @@ export const catalogTransport = {
    * masked is refused rather than guessed (§6).
    */
   async adminBulkUpdateMarkup(ids: string[], markupPercent: number): Promise<AdminProduct[]> {
-    if (mode() === 'http') {
-      const out: AdminProduct[] = [];
-      for (const id of ids) {
-        const before = await catalog.adminFetchProduct(id);
-        if (typeof before.cost !== 'number' || before.cost <= 0) {
-          throw new ApiError(403, 'FORBIDDEN', 'Markup changes require the cost price');
-        }
-        out.push(
-          await catalog.adminUpdateProduct(id, {
-            price: Math.round(before.cost * (1 + markupPercent / 100) * 100) / 100,
-          }),
-        );
+    const out: AdminProduct[] = [];
+    for (const id of ids) {
+      const before = await catalog.adminFetchProduct(id);
+      if (typeof before.cost !== 'number' || before.cost <= 0) {
+        throw new ApiError(403, 'FORBIDDEN', 'Markup changes require the cost price');
       }
-      return out;
+      out.push(
+        await catalog.adminUpdateProduct(id, {
+          price: Math.round(before.cost * (1 + markupPercent / 100) * 100) / 100,
+        }),
+      );
     }
-    return mock.adminBulkUpdateMarkup(ids, markupPercent);
+
+    return out;
   },
 
   /**
@@ -243,26 +179,29 @@ export const catalogTransport = {
     ids: string[],
     patch: ProductBulkPatch,
   ): Promise<AdminProduct[]> {
-    if (mode() === 'http') return catalog.adminPatchProducts(ids, patch);
-    return mock.adminBulkUpdateProducts(ids, patch);
+    return catalog.adminPatchProducts(ids, patch);
   },
 
-  // ---- Import (§1) — explicitly disabled in backend mode ------------------
+  // ---- Import (§1) — queued server job, no synchronous screen consumer -----
   // The backend import is a queued, asynchronous job (202 + a poll handle), not
-  // the synchronous `AdminProduct[]` the demo writer returns, and no admin screen
-  // consumes it yet. In http mode it is refused loudly rather than silently
-  // writing demo products the server knows nothing about (§6/§8).
-  adminImportProductsCsv(rows: ProductPayload[]): Promise<AdminProduct[]> {
-    if (mode() === 'http') {
-      return backendOnly<AdminProduct[]>('Catalog CSV import');
-    }
-    return mock.adminImportProductsCsv(rows);
+  // the synchronous `AdminProduct[]` the old demo writer returned. It is refused
+  // loudly rather than silently writing products the server knows nothing about
+  // (§6/§8).
+  adminImportProductsCsv(_rows: ProductPayload[]): Promise<AdminProduct[]> {
+    void _rows;
+
+    return Promise.reject(
+      new ApiError(501, 'NOT_IMPLEMENTED', 'Catalog CSV import requires the queued server job'),
+    );
   },
 
-  adminValidateProductsCsv(rows: Record<string, string>[]): Promise<CsvImportValidationResult> {
-    if (mode() === 'http') {
-      return backendOnly<CsvImportValidationResult>('Catalog CSV validation');
-    }
-    return mock.adminValidateProductsCsv(rows);
+  adminValidateProductsCsv(
+    _rows: Record<string, string>[],
+  ): Promise<CsvImportValidationResult> {
+    void _rows;
+
+    return Promise.reject(
+      new ApiError(501, 'NOT_IMPLEMENTED', 'Catalog CSV validation requires the queued server job'),
+    );
   },
 };

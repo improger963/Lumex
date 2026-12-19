@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\Storage;
  * CMS default content + default media library (V9 §1, §2).
  *
  * A backend install must render a complete bilingual storefront on first boot.
- * The document set here is EXPORTED, not transcribed: `client/scripts/export-content-seed.mts`
- * reads the authoritative hy/ru seed the storefront was QA'd against and writes
- * `data/content_defaults.json` plus the campaign artwork it references. Hand-written
- * PHP copy would be a second source of truth that drifts on the first edit.
+ * The document set is the committed `data/content_defaults.json` plus the
+ * campaign artwork it references — the authoritative hy/ru copy the storefront
+ * was QA'd against. Hand-written PHP copy would be a second source of truth
+ * that drifts on the first edit.
  *
  * Two rules make this safe to run repeatedly:
  *
@@ -41,7 +41,7 @@ final class ContentDefaultsSeeder extends Seeder
         $source = database_path('seeders/data/content_defaults.json');
 
         if (! is_file($source)) {
-            $this->command?->warn('content_defaults.json missing — run client/scripts/export-content-seed.mts');
+            $this->command?->warn('content_defaults.json missing — restore it from the repository');
 
             return;
         }

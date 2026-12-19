@@ -4,6 +4,7 @@ import type {
   LocalizedString,
   Order,
   OrderItem,
+  OrderSource,
   OrderStatus,
   OrderStatusHistoryEntry,
   PaymentMethod,
@@ -206,11 +207,13 @@ const PAYMENT_STATUS: Record<string, PaymentStatus> = {
   refunded: 'refunded',
 };
 
-function orderStatus(value: string | undefined): OrderStatus {
+/** Shared by every surface that projects a server order state onto the frozen
+ *  storefront vocabulary, so two screens can never label one order differently. */
+export function orderStatus(value: string | undefined): OrderStatus {
   return ORDER_STATUS[value ?? ''] ?? 'new';
 }
 
-function paymentStatus(value: string | undefined): PaymentStatus {
+export function paymentStatus(value: string | undefined): PaymentStatus {
   return PAYMENT_STATUS[value ?? ''] ?? 'unpaid';
 }
 
@@ -557,4 +560,82 @@ export async function adminFulfillOrder(
 /** Exposed so the transport can build an absolute export/track URL if needed. */
 export function absolutePath(path: string, query?: Query): string {
   return buildApiUrl(path, query);
+}
+
+// -----------------------------------------------------------------------------
+// Staff manual-order workspace (§35)
+// -----------------------------------------------------------------------------
+
+/**
+ * The manual-order payload. It is the SAME shape the quote and the commit carry,
+ * so a quote and its eventual placement are always validated identically. Money,
+ * stock, price and coupon eligibility are never sent as truth — the server
+ * re-derives them; only the contact block, the lines and the selections ride.
+ */
+export interface ManualOrderLineInput {
+  productId: string;
+  variantId?: string;
+  qty: number;
+}
+
+export interface ManualOrderInput {
+  items: ManualOrderLineInput[];
+  customer: { name: string; phone: string; email?: string };
+  /** An explicit customer association; never the operator's own identity. */
+  customerId?: string;
+  source?: OrderSource;
+  shipping: { region: string; city: string; address: string; method: ShippingMethod };
+  payment: PaymentMethod;
+  couponCode?: string;
+  internalNote?: string;
+}
+
+export interface ManualOrderPlaceInput extends ManualOrderInput {
+  session: string;
+  expectedQuoteFingerprint: string;
+  operationId: string;
+}
+
+/**
+ * The server's honest quote projection. Money arrives in AMD major units (the
+ * resource layer divides the minor integers); the promised delivery window is
+ * reported as `unavailable` by CheckoutEngine (§12) and is never fabricated.
+ */
+export interface ManualOrderQuote {
+  session: string;
+  fingerprint: string;
+  subtotal: number;
+  discount: number;
+  shippingCost: number;
+  total: number;
+  vatRate: number;
+  vatAmount: number;
+  couponCode?: string | null;
+  couponRejected: boolean;
+  promisedMinDate?: string;
+  promisedMaxDate?: string;
+  promisedMode?: string;
+}
+
+export interface ManualOrderPlaceResult {
+  order: BackendOrder;
+  replayed: boolean;
+  productIds: string[];
+}
+
+export async function manualQuoteOrder(input: ManualOrderInput): Promise<ManualOrderQuote> {
+  return request<ManualOrderQuote>('/admin/orders/manual/quote', {
+    method: 'POST',
+    body: input,
+    timeoutMs: 20_000,
+  });
+}
+
+export async function manualPlaceOrder(input: ManualOrderPlaceInput): Promise<ManualOrderPlaceResult> {
+  return request<ManualOrderPlaceResult>('/admin/orders/manual', {
+    method: 'POST',
+    body: input,
+    // Placement must survive slow commits; the server is idempotent on operationId.
+    timeoutMs: 20_000,
+  });
 }

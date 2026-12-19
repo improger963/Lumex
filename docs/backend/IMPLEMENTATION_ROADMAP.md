@@ -1,10 +1,13 @@
 # LUMEX Backend Implementation Roadmap
 
+> **Status note.** This roadmap is a historical phase record. The transport/auth
+> mode selectors it refers to (`VITE_API_TRANSPORT`, `VITE_AUTH_MODE`) and the
+> IndexedDB demo path have since been **removed** — the client is HTTP-only and
+> every slice below is live behind the Laravel backend.
+
 Derived from the frontend contract discovery in
 [FRONTEND_CONTRACT_MAP.md](FRONTEND_CONTRACT_MAP.md) — not from invented
-requirements. The client already ships transport selectors, so every slice
-below can go live behind `VITE_API_TRANSPORT=http` / `VITE_AUTH_MODE=backend`
-without touching the IndexedDB demo path.
+requirements.
 
 ## Phase 0 — Foundation (Backend V1) — DONE
 

@@ -2,12 +2,69 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../lib/i18n';
-import { getDb, resetDbInstance } from '../../../services/db';
-import { ensureSeeded } from '../../../services/seed';
 import { useUiStore } from '../../../store/uiStore';
 import { Header } from '../Header';
+
+/**
+ * Header mobile navigation & responsive transitions over the HTTP facade.
+ * The category tree is mocked at the api facade so the drill-down sheet runs
+ * without a server; the sticky/search assertions are pure DOM behavior.
+ */
+
+const CATEGORIES = [
+  {
+    id: 'cat-1',
+    slug: 'power-tools',
+    name: { hy: 'Հզորությամբ գործիքներ', ru: 'Электроинструменты' },
+    parentId: null,
+  },
+  {
+    id: 'cat-test-sub',
+    slug: 'cordless-drills-sub',
+    name: { hy: 'Անլար գայլիկոնիչներ', ru: 'Аккумуляторные дрели' },
+    parentId: 'cat-1',
+  },
+  {
+    id: 'cat-2',
+    slug: 'hand-tools',
+    name: { hy: 'Ա ձեռքի գործիքներ', ru: 'Ручные инструменты' },
+    parentId: null,
+  },
+];
+
+const SETTINGS = {
+  storeName: { hy: 'Lumex', ru: 'Lumex' },
+  tagline: { hy: '', ru: '' },
+  contactPhone: '+37400000000',
+  contactEmail: 'store@lumex.am',
+  address: { hy: '', ru: '' },
+  workingHours: { hy: '', ru: '' },
+  regions: [],
+  socialLinks: {},
+  updatedAt: '2026-01-01T00:00:00',
+};
+
+vi.mock('../../../services/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/apiClient')>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getCategories: async () => CATEGORIES,
+      getBrands: async () => [],
+      getProducts: async () => ({
+        items: [],
+        page: 1,
+        pageSize: 24,
+        total: 0,
+        totalPages: 0,
+      }),
+      adminGetSettings: async () => SETTINGS,
+    },
+  };
+});
 
 function renderHeader() {
   const queryClient = new QueryClient({
@@ -28,24 +85,6 @@ function renderHeader() {
 }
 
 describe('Header mobile navigation & responsive transitions', () => {
-  beforeAll(async () => {
-    await resetDbInstance();
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.deleteDatabase('lumex_db');
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-      req.onblocked = () => resolve();
-    });
-    await ensureSeeded();
-    const db = await getDb();
-    await db.put('categories', {
-      id: 'cat-test-sub',
-      slug: 'cordless-drills-sub',
-      name: { hy: 'Անլար գայլիկոնիչներ', ru: 'Аккумуляторные дрели' },
-      parentId: 'cat-1',
-    });
-  });
-
   beforeEach(() => {
     useUiStore.getState().setMobileMenuOpen(false);
   });

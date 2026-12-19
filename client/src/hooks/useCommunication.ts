@@ -15,7 +15,6 @@ import {
   queryKeys,
 } from '../lib/queryKeys';
 import { api } from '../services/apiClient';
-import { getApiTransport } from '../services/http/client';
 import { getRealtimeClient, useTopic } from '../services/realtime';
 import type {
   AdminChatsParams,
@@ -252,12 +251,11 @@ export function useAdminUpdateChatConversation() {
  * Whether a thread can be linked to an order.
  *
  * The link lives on the conversation row and the server validates the order id
- * before writing it, so the demo has nothing to validate against and
- * `chatTransport` answers 501 rather than pretending. The mode is fixed per
- * build, so this is a plain predicate and not a hook.
+ * before writing it. HTTP is the only transport, so this is always true; the
+ * predicate stays as the single source of truth for ChatsPage.
  */
 export function isChatOrderLinkSupported(): boolean {
-  return getApiTransport() === 'http';
+  return true;
 }
 
 export function useAdminStaffUsers() {

@@ -51,7 +51,8 @@ export type PricingSummary = {
   promotionId?: string;
   startsAt?: string;
   endsAt?: string;
-  status: DiscountStatus | null;
+  /** Engine resolution state; `none` means no campaign priced this line. */
+  status: DiscountStatus | 'none' | null;
 };
 
 export type ProductVariant = {
@@ -207,6 +208,30 @@ export type AdminProduct = Product & {
   activePromoSource?: 'product' | 'category' | 'brand';
   /** Resolved pricing produced by the pricing engine (single source of truth). */
   pricing?: PricingSummary;
+};
+
+/**
+ * Recommendation rails. `basis` makes the evidence explicit: the UI must never
+ * label a related-products fallback as order-derived.
+ */
+export type CoPurchaseResult = {
+  products: PublicProduct[];
+  /**
+   * How the list was assembled. `orders` means each product was actually bought
+   * alongside this one; `category` means it is a related-products fallback and
+   * must never be labelled as a co-purchase.
+   */
+  basis: 'orders' | 'category';
+  /** Strongest co-purchase count behind the list; 0 on the fallback path. */
+  signalOrders: number;
+};
+
+export type BestSellerResult = {
+  products: PublicProduct[];
+  /** `orders` only when a verified sales history backs the ranking. */
+  basis: 'orders' | 'none';
+  /** Units behind the returned list; 0 when there is no history. */
+  unitsSold: number;
 };
 
 export type Category = {
@@ -556,6 +581,12 @@ export type StockMovementReason =
   | 'deduction'
   | 'damage'
   | 'correction';
+
+/** The inventory commit shape accepted by the inventory transport. */
+export type InventoryChange =
+  | { kind: 'adjust'; delta: number; reason: 'restock' | 'deduction' | 'damage' | 'correction'; note: string; variantId?: string }
+  | { kind: 'threshold'; threshold: number }
+  | { kind: 'supplier'; supplierId?: string; supplierProductCode: string };
 
 export type StockMovement = {
   id: string;

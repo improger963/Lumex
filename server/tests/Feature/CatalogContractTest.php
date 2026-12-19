@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountStatus;
+use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -82,6 +83,60 @@ final class CatalogContractTest extends TestCase
             'price' => 100,
             'categoryId' => $category['id'],
         ])->assertStatus(409)->assertJsonPath('code', 'SKU_TAKEN');
+    }
+
+    /**
+     * The create form pre-fills a code, so the allocation has to be the server's:
+     * a browser counter would propose a SKU the unique index then refuses (§4).
+     */
+    public function test_sku_suggestion_never_proposes_a_taken_code(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = $this->createCategory($admin, 'Suggest');
+
+        // Nothing in circulation yet: the sequence opens at the console's first
+        // four-digit code rather than at zero.
+        $this->actingAs($admin)->getJson('/api/v1/admin/catalog/products/sku-suggestion')
+            ->assertOk()
+            ->assertJsonPath('sku', 'LX-1000');
+
+        $this->publishProduct($admin, $category, 'LX-1000', 5000);
+
+        $suggested = $this->actingAs($admin)->getJson('/api/v1/admin/catalog/products/sku-suggestion')
+            ->assertOk()
+            ->json('sku');
+        $this->assertNotSame('LX-1000', $suggested);
+        $this->assertSame(
+            0,
+            Product::query()->whereRaw('UPPER(sku) = ?', [strtoupper((string) $suggested)])->count(),
+            'the proposal must be free, not merely different',
+        );
+
+        // The proposal is genuinely usable — it survives the real unique constraint.
+        $this->publishProduct($admin, $category, $suggested, 6000);
+
+        // A legacy lower-case code occupies the same folded slot.
+        $this->publishProduct($admin, $category, 'lx-1099', 7000);
+        $again = $this->actingAs($admin)->getJson('/api/v1/admin/catalog/products/sku-suggestion')
+            ->assertOk()
+            ->json('sku');
+        $this->assertNotSame('LX-1099', $again);
+        $this->assertGreaterThan(1099, (int) substr((string) $again, 3));
+    }
+
+    public function test_sku_suggestion_requires_the_products_grant(): void
+    {
+        $shopper = User::query()->create([
+            'name' => 'Shopper',
+            'email' => 'sku-shopper@example.com',
+            'password' => 'Passw0rd!xyz',
+            'status' => AccountStatus::Active,
+            'email_verified_at' => now(),
+        ])->refresh();
+
+        $this->actingAs($shopper)
+            ->getJson('/api/v1/admin/catalog/products/sku-suggestion')
+            ->assertForbidden();
     }
 
     public function test_incomplete_product_cannot_be_published(): void

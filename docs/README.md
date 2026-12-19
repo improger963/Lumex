@@ -10,10 +10,10 @@ reference material.
 - [backend/API_CONVENTIONS.md](backend/API_CONVENTIONS.md) — `/api/v1` request/response, error contract and stable codes.
 - [backend/DATABASE_CONVENTIONS.md](backend/DATABASE_CONVENTIONS.md) — MySQL/InnoDB migration, money, locking and idempotency rules.
 - [backend/DOMAIN_MAP.md](backend/DOMAIN_MAP.md) — bounded domains, dependency graph and layer ownership.
-- [backend/FRONTEND_CONTRACT_MAP.md](backend/FRONTEND_CONTRACT_MAP.md) — client service/IndexedDB contracts mapped to Laravel domains.
+- [backend/FRONTEND_CONTRACT_MAP.md](backend/FRONTEND_CONTRACT_MAP.md) — client HTTP contracts mapped to Laravel domains.
 - [backend/IMPLEMENTATION_ROADMAP.md](backend/IMPLEMENTATION_ROADMAP.md) — Backend V2+ slice order, scope and exit criteria.
-- [API_CONTRACT.md](API_CONTRACT.md) — API boundary, IndexedDB schema, RBAC.
-- [REALTIME.md](REALTIME.md) — realtime topics, transports and the dev relay.
+- [API_CONTRACT.md](API_CONTRACT.md) — API boundary, contract shapes and RBAC.
+- [REALTIME.md](REALTIME.md) — realtime topics and the Reverb transport.
 - [DELIVERY.md](DELIVERY.md) — single-source delivery estimate rules.
 - [CONTENT.md](CONTENT.md) — CMS content engine (draft/publish/schedule); §12 covers the server-backed authoritative mode.
 - [ADMIN.md](ADMIN.md) — admin roles, permissions and capabilities.
@@ -56,9 +56,9 @@ reference material.
 - [ledgers/SYNC_MATRIX.md](ledgers/SYNC_MATRIX.md) — earlier snapshot; see [../SYNC_MATRIX.md](../SYNC_MATRIX.md) for the live matrix.
 
 > Note: `ledgers/` and `progress/` files are historical records. Their inline
-> prose may reference older paths (for example the relay at
-> `client/server/dev-relay.mjs`, now `client/devtools/dev-relay.mjs`). The
-> living reference guides describe the current layout.
+> prose may reference older paths and the retired mock/demo layer (removed in
+> the real-backend migration). The living reference guides describe the current
+> HTTP-only layout.
 
 ## Generated artifacts
 
@@ -72,7 +72,7 @@ ignored by git (`client/` is the working directory for these npm scripts).
 | `npm run test:responsive`    | Responsive matrix report (console; no files)              |
 | `npm run test:e2e`           | Storefront/admin E2E (build first, then run)              |
 | `npm run test:e2e:delivery`  | Delivery E2E suite                                        |
-| `npm run test:realtime-e2e`  | Realtime relay E2E suite                                  |
+| `npm run test:sync`          | Sync E2E suite (backend-driven)                           |
 | `npm run assets:studio`      | `src/assets/images/*.webp` from the JPEG originals        |
 | `npm run prebuild`           | `public/sitemap.xml` (also runs automatically on build)   |
 

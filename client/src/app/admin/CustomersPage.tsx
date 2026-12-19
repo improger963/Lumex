@@ -11,16 +11,21 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useAdminCustomers } from '../../features/admin';
 import { formatShortDate } from '../../lib/utils';
+import { can } from '../../lib/permissions';
+import { useAuthStore } from '../../store/authStore';
 import { useUiStore } from '../../store/uiStore';
 import type { CustomerGroup, Locale } from '../../services/types';
 import type { CustomerListItem } from '../../services/apiClient';
 
 const GROUP_KEYS: CustomerGroup[] = ['new', 'returning', 'wholesale', 'vip'];
-const SOURCE_KEYS = ['crm', 'account', 'guest'] as const;
+// The only two identities the server can actually show: a `users` row with the customer
+// role, and a guest order contact keyed by its shipping phone.
+const SOURCE_KEYS = ['account', 'guest'] as const;
 
 export function CustomersPage() {
   const { t } = useTranslation();
   const lang = useUiStore((s) => s.lang) as Locale;
+  const role = useAuthStore((s) => s.role);
   const [searchParams, setSearchParams] = useSearchParams();
   const groupFilter = (searchParams.get('group') as CustomerGroup | null) ?? undefined;
   const [q, setQ] = useState('');
@@ -130,12 +135,15 @@ export function CustomersPage() {
         isFetching={query.isFetching}
       />
 
-      <div className="mt-4 flex justify-end">
-        <Button nativeButton={false} render={<Link to="/admin/customers/new" />} size="sm">
-          <Plus className="size-4 mr-1" />
-          {t('crm.createCustomer')}
-        </Button>
-      </div>
+      {/* A customer is a `users` row, so opening one is the users console's job (§6). */}
+      {can(role, 'users') && (
+        <div className="mt-4 flex justify-end">
+          <Button nativeButton={false} render={<Link to="/admin/users" />} size="sm">
+            <Plus className="size-4 mr-1" />
+            {t('crm.createCustomer')}
+          </Button>
+        </div>
+      )}
     </AdminPage>
   );
 }

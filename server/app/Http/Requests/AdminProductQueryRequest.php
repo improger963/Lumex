@@ -38,7 +38,7 @@ final class AdminProductQueryRequest extends FormRequest
             'archived' => ['nullable', 'boolean'],
             'stock' => ['nullable', 'string', 'in:low,out'],
             'health' => ['nullable', 'string', 'in:missingPhotos,missingPrices,profitWarnings'],
-            'sort' => ['nullable', 'string', 'in:newest,oldest,price_asc,price_desc,updated,name'],
+            'sort' => ['nullable', 'string', 'in:newest,oldest,price_asc,price_desc,updated,name,internalCode_asc,internalCode_desc'],
             'page' => ['nullable', 'integer', 'min:1'],
             'pageSize' => ['nullable', 'integer', 'min:1', 'max:'.config('lumex.pagination.max_per_page', 100)],
         ];

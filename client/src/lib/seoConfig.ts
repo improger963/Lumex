@@ -286,7 +286,6 @@ export function classifyRoute(pathname: string): RouteFamily {
     path === '/cart' ||
     path === '/checkout' ||
     path === '/invoice' ||
-    path === '/payment-simulator' ||
     path === '/order-confirmation' ||
     path === '/track-order'
   ) {

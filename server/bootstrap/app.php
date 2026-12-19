@@ -9,6 +9,7 @@ use App\Http\Middleware\PermissionMiddleware;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\VerifyCsrfDoubleSubmit;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -34,6 +35,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // First-party SPA cookie authentication (Sanctum stateful guard).
         $middleware->statefulApi();
+
+        // Pure API backend: an unauthenticated caller always gets the 401 error
+        // contract, never a redirect to a named web login route that does not
+        // exist here (the default guest redirect would raise
+        // RouteNotFoundException → 500 for non-JSON clients).
+        $middleware->redirectGuestsTo(fn () => throw new AuthenticationException('Unauthenticated.'));
 
         // Behind the local Docker network / a future TLS terminator only the
         // addresses listed in TRUSTED_PROXIES may set forwarding headers.

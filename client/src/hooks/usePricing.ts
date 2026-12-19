@@ -8,17 +8,15 @@ import type { DiscountStatus } from '../services/types';
  * Storefront integration for the Backend V5 commercial engine (spec §38).
  *
  * These hooks are the ONLY place a public price is allowed to come from the
- * network. They are dormant in demo mode — {@link api.pricingApi.isBackend}
- * disables the query and the value is `null`, so every card/PDP keeps using the
- * isolated `lib/pricing.ts` demo path unchanged. In backend mode the query reads
- * the server's authoritative card, which the caller overlays on the demo figure:
- * the browser never recomputes or overrides an authoritative price (§03/§36).
+ * network. The query reads the server's authoritative card, which the caller
+ * overlays on the locally resolved figure: the browser never recomputes or
+ * overrides an authoritative price (§03/§36).
  *
  * Results are cached per sellable + qty under {@link queryKeys.priceCard} and
  * bust automatically on the `pricingChanged` / `priceChanged` domain events.
  */
 
-/** The live server price card for one sellable, or `null` (demo / unresolved). */
+/** The live server price card for one sellable, or `null` (unresolved). */
 export function useAuthoritativePriceCard(
   type: 'product' | 'variant',
   id: string | number | undefined | null,
@@ -27,19 +25,18 @@ export function useAuthoritativePriceCard(
   return useQuery<BackendPriceCard | null>({
     queryKey: queryKeys.priceCard(type, id == null ? undefined : String(id), qty),
     queryFn: () => api.pricingApi.getPriceCard(type, id as string | number, qty),
-    enabled: api.pricingApi.isBackend() && id != null,
+    enabled: id != null,
     staleTime: 30_000,
     // A failed authoritative read must surface, never silently become a demo price.
     retry: 0,
   });
 }
 
-/** The single live storefront daily offer, or `null` (demo / none configured). */
+/** The single live storefront daily offer, or `null` (none configured). */
 export function useAuthoritativeDailyOffer() {
   return useQuery<BackendDailyOffer | null>({
     queryKey: queryKeys.dailyOffer,
     queryFn: () => api.pricingApi.getDailyOffer(),
-    enabled: api.pricingApi.isBackend(),
     staleTime: 60_000,
     retry: 0,
   });

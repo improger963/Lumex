@@ -20,7 +20,6 @@ import type {
  * never computes a balance — cash & bank positions come from the server.
  */
 
-const isBackend = () => api.financeV83Api.isBackend();
 
 // -----------------------------------------------------------------------------
 // Reads
@@ -30,7 +29,6 @@ export function useTreasuryMovements(params: Query = {}) {
   return useQuery<Paginated<BackendFinancialMovement>>({
     queryKey: queryKeys.admin.treasury.movements(params),
     queryFn: () => api.financeV83Api.listMovements(params),
-    enabled: isBackend(),
     staleTime: 20_000,
   });
 }
@@ -39,7 +37,6 @@ export function useTreasuryTransfers(params: Query = {}) {
   return useQuery<Paginated<BackendFinancialTransfer>>({
     queryKey: queryKeys.admin.treasury.transfers(params),
     queryFn: () => api.financeV83Api.listTransfers(params),
-    enabled: isBackend(),
     staleTime: 20_000,
   });
 }
@@ -49,7 +46,6 @@ export function useTreasuryCategories(params: Query = {}) {
   return useQuery<{ items: BackendFinancialCategory[]; total: number }>({
     queryKey: queryKeys.admin.treasury.categories(params),
     queryFn: () => api.financeV83Api.listCategories(params),
-    enabled: isBackend(),
     staleTime: 5 * 60_000,
   });
 }
@@ -59,7 +55,6 @@ export function useSettlementAccounts() {
   return useQuery<{ items: BackendFinancialAccount[] }>({
     queryKey: queryKeys.admin.treasury.accounts(),
     queryFn: () => api.financeV83Api.listFinancialAccounts(),
-    enabled: isBackend(),
     staleTime: 5 * 60_000,
   });
 }
@@ -72,7 +67,6 @@ export function useTreasuryBalances() {
   return useQuery<{ items: BackendTreasuryBalance[]; note: string }>({
     queryKey: queryKeys.admin.treasury.balances,
     queryFn: () => api.financeV83Api.listBalances(),
-    enabled: isBackend(),
     staleTime: 30_000,
   });
 }

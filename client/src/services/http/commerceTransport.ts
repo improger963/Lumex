@@ -1,6 +1,5 @@
 import { ApiError } from '../types';
 import * as http from './commerce';
-import { getApiTransport } from './client';
 import type {
   BackendDeliveryMethod,
   BackendDeliveryQuote,
@@ -20,208 +19,147 @@ import type {
 import type { Paginated } from './orders';
 
 /**
- * Transport selector for the V7 payments / refunds / returns / delivery domain.
+ * HTTP transport for the V7 payments / refunds / returns / delivery domain.
  *
- * Backend-native by design: there is NO demo counterpart for money movement,
- * refund obligations or RMA lifecycle — the IndexedDB demo never fabricated a
- * capture, a refund or a return window. In demo mode every V7 method rejects
- * loudly via {@link backendOnly} instead of inventing data, and in http mode a
- * transport failure is never silently swallowed into mock state (§43 of the
- * V6 contract carries over verbatim).
+ * Backend-native by design: money movement, refund obligations and the RMA
+ * lifecycle live exclusively on the server. A transport failure is never
+ * silently swallowed or substituted (§43 of the V6 contract carries over
+ * verbatim).
  */
 
-type Mode = 'mock' | 'http';
-
-function mode(): Mode {
-  return getApiTransport() === 'http' ? 'http' : 'mock';
-}
-
-function backendOnly<T>(what: string): Promise<T> {
-  return Promise.reject(
-    new ApiError(
-      mode() === 'http' ? 500 : 501,
-      'NOT_IMPLEMENTED',
-      mode() === 'http'
-        ? `${what} reached the backend unexpectedly`
-        : `${what} requires VITE_API_TRANSPORT=http`,
-    ),
-  );
-}
-
 export const commerceV7Transport = {
-  isBackend(): boolean {
-    return mode() === 'http';
-  },
 
   // ---- Customer payment self-service (§08–§12) ---------------------------
   getPaymentMethods(orderId: string): Promise<{ methods: BackendPaymentMethod[]; bankDetails?: Record<string, string> }> {
-    if (mode() === 'http') return http.getPaymentMethods(orderId);
-    return backendOnly<{ methods: BackendPaymentMethod[] }>('Payment methods');
+    return http.getPaymentMethods(orderId);
   },
   initiatePayment(orderId: string, methodCode: string): Promise<{ intent: BackendPaymentIntent }> {
-    if (mode() === 'http') return http.initiatePayment(orderId, methodCode);
-    return backendOnly<{ intent: BackendPaymentIntent }>('Payment initiation');
+    return http.initiatePayment(orderId, methodCode);
   },
   listPayments(orderId: string): Promise<{ intents: BackendPaymentIntent[] }> {
-    if (mode() === 'http') return http.listPayments(orderId);
-    return backendOnly<{ intents: BackendPaymentIntent[] }>('Payment history');
+    return http.listPayments(orderId);
   },
   uploadPaymentEvidence(orderId: string, file: File, reference?: string): Promise<{ evidence: BackendPaymentEvidence }> {
-    if (mode() === 'http') return http.uploadPaymentEvidence(orderId, file, reference);
-    return backendOnly<{ evidence: BackendPaymentEvidence }>('Payment evidence upload');
+    return http.uploadPaymentEvidence(orderId, file, reference);
   },
 
   // ---- Customer return self-service (§32–§35) ----------------------------
   getReturnEligibility(orderId: string): Promise<BackendReturnEligibility> {
-    if (mode() === 'http') return http.getReturnEligibility(orderId);
-    return backendOnly<BackendReturnEligibility>('Return eligibility');
+    return http.getReturnEligibility(orderId);
   },
   createReturn(orderId: string, input: CreateReturnInput): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.createReturn(orderId, input);
-    return backendOnly<{ return: BackendReturnRequest }>('Return request');
+    return http.createReturn(orderId, input);
   },
   listMyReturns(query: Query = {}): Promise<Paginated<BackendReturnRequest>> {
-    if (mode() === 'http') return http.listMyReturns(query);
-    return backendOnly<Paginated<BackendReturnRequest>>('Return history');
+    return http.listMyReturns(query);
   },
   getMyReturn(id: string): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.getMyReturn(id);
-    return backendOnly<{ return: BackendReturnRequest }>('Return detail');
+    return http.getMyReturn(id);
   },
   cancelMyReturn(id: string, reason?: string): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.cancelMyReturn(id, reason);
-    return backendOnly<{ return: BackendReturnRequest }>('Return cancellation');
+    return http.cancelMyReturn(id, reason);
   },
 
   // ---- Checkout delivery quotation (§24) ---------------------------------
   requestDeliveryQuote(sessionUuid: string, input: DeliveryQuoteInput): Promise<DeliveryQuoteResult> {
-    if (mode() === 'http') return http.requestDeliveryQuote(sessionUuid, input);
-    return backendOnly<DeliveryQuoteResult>('Delivery quotation');
+    return http.requestDeliveryQuote(sessionUuid, input);
   },
 
   // ---- Admin payments console (§14–§17) ----------------------------------
   adminListPaymentMethods(): Promise<{ methods: BackendPaymentMethod[] }> {
-    if (mode() === 'http') return http.adminListPaymentMethods();
-    return backendOnly<{ methods: BackendPaymentMethod[] }>('Admin payment methods');
+    return http.adminListPaymentMethods();
   },
   adminListPaymentIntents(query: Query = {}): Promise<Paginated<BackendPaymentIntent>> {
-    if (mode() === 'http') return http.adminListPaymentIntents(query);
-    return backendOnly<Paginated<BackendPaymentIntent>>('Admin payment intents');
+    return http.adminListPaymentIntents(query);
   },
   adminGetPaymentIntent(id: string | number): Promise<{ intent: BackendPaymentIntent }> {
-    if (mode() === 'http') return http.adminGetPaymentIntent(id);
-    return backendOnly<{ intent: BackendPaymentIntent }>('Admin payment intent detail');
+    return http.adminGetPaymentIntent(id);
   },
   adminReconcilePayment(
     id: string | number,
   ): Promise<Awaited<ReturnType<typeof http.adminReconcilePayment>>> {
-    if (mode() === 'http') return http.adminReconcilePayment(id);
-    return backendOnly<Awaited<ReturnType<typeof http.adminReconcilePayment>>>('Payment reconciliation');
+    return http.adminReconcilePayment(id);
   },
   /** Opens a collection attempt; staff confirm against that attempt (§12). */
   adminCreateAttempt(intentId: string | number): Promise<{ attempt: BackendPaymentAttempt }> {
-    if (mode() === 'http') return http.adminCreateAttempt(intentId);
-    return backendOnly<{ attempt: BackendPaymentAttempt }>('Payment attempt creation');
+    return http.adminCreateAttempt(intentId);
   },
   adminListTransactions(query: Query = {}): Promise<Paginated<BackendPaymentTransaction>> {
-    if (mode() === 'http') return http.adminListTransactions(query);
-    return backendOnly<Paginated<BackendPaymentTransaction>>('Payment ledger');
+    return http.adminListTransactions(query);
   },
   adminGetEvidence(id: string | number): Promise<{ evidence: BackendPaymentEvidence }> {
-    if (mode() === 'http') return http.adminGetEvidence(id);
-    return backendOnly<{ evidence: BackendPaymentEvidence }>('Payment evidence');
+    return http.adminGetEvidence(id);
   },
   adminConfirmCash(attemptId: string | number, amountMinor: number, notes?: string): Promise<{ attempt: BackendPaymentAttempt }> {
-    if (mode() === 'http') return http.adminConfirmCash(attemptId, amountMinor, notes);
-    return backendOnly<{ attempt: BackendPaymentAttempt }>('Cash collection confirmation');
+    return http.adminConfirmCash(attemptId, amountMinor, notes);
   },
   adminConfirmBank(attemptId: string | number, receivedMinor: number, reference?: string, notes?: string): Promise<{ attempt: BackendPaymentAttempt }> {
-    if (mode() === 'http') return http.adminConfirmBank(attemptId, receivedMinor, reference, notes);
-    return backendOnly<{ attempt: BackendPaymentAttempt }>('Bank transfer confirmation');
+    return http.adminConfirmBank(attemptId, receivedMinor, reference, notes);
   },
   adminFailAttempt(attemptId: string | number, reasonCode: string): Promise<{ attempt: BackendPaymentAttempt }> {
-    if (mode() === 'http') return http.adminFailAttempt(attemptId, reasonCode);
-    return backendOnly<{ attempt: BackendPaymentAttempt }>('Payment failure recording');
+    return http.adminFailAttempt(attemptId, reasonCode);
   },
 
   // ---- Admin refunds console (§38–§40) ------------------------------------
   adminListRefunds(query: Query = {}): Promise<Paginated<BackendRefund>> {
-    if (mode() === 'http') return http.adminListRefunds(query);
-    return backendOnly<Paginated<BackendRefund>>('Admin refunds');
+    return http.adminListRefunds(query);
   },
   adminCreateRefund(input: Parameters<typeof http.adminCreateRefund>[0]): Promise<{ refund: BackendRefund }> {
-    if (mode() === 'http') return http.adminCreateRefund(input);
-    return backendOnly<{ refund: BackendRefund }>('Refund obligation');
+    return http.adminCreateRefund(input);
   },
   adminGetRefund(id: string | number): Promise<{ refund: BackendRefund }> {
-    if (mode() === 'http') return http.adminGetRefund(id);
-    return backendOnly<{ refund: BackendRefund }>('Refund detail');
+    return http.adminGetRefund(id);
   },
   adminApproveRefund(id: string | number): Promise<{ refund: BackendRefund }> {
-    if (mode() === 'http') return http.adminApproveRefund(id);
-    return backendOnly<{ refund: BackendRefund }>('Refund approval');
+    return http.adminApproveRefund(id);
   },
   adminExecuteRefund(id: string | number, executionMethod: 'provider' | 'manual_cash' | 'manual_bank'): Promise<{ refund: BackendRefund }> {
-    if (mode() === 'http') return http.adminExecuteRefund(id, executionMethod);
-    return backendOnly<{ refund: BackendRefund }>('Refund execution');
+    return http.adminExecuteRefund(id, executionMethod);
   },
   adminCancelRefund(id: string | number, reason?: string): Promise<{ refund: BackendRefund }> {
-    if (mode() === 'http') return http.adminCancelRefund(id, reason);
-    return backendOnly<{ refund: BackendRefund }>('Refund cancellation');
+    return http.adminCancelRefund(id, reason);
   },
 
   // ---- Admin RMA console (§32–§43) ----------------------------------------
   adminListReturns(query: Query = {}): Promise<Paginated<BackendReturnRequest>> {
-    if (mode() === 'http') return http.adminListReturns(query);
-    return backendOnly<Paginated<BackendReturnRequest>>('Admin returns');
+    return http.adminListReturns(query);
   },
   adminGetReturn(id: string | number): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.adminGetReturn(id);
-    return backendOnly<{ return: BackendReturnRequest }>('Admin return detail');
+    return http.adminGetReturn(id);
   },
   adminAuthorizeReturn(id: string | number, input: Parameters<typeof http.adminAuthorizeReturn>[1]): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.adminAuthorizeReturn(id, input);
-    return backendOnly<{ return: BackendReturnRequest }>('Return authorization');
+    return http.adminAuthorizeReturn(id, input);
   },
   adminRecordReceipt(id: string | number, quantities: Record<string, number>): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.adminRecordReceipt(id, quantities);
-    return backendOnly<{ return: BackendReturnRequest }>('Return receipt');
+    return http.adminRecordReceipt(id, quantities);
   },
   adminRecordInspection(id: string | number, items: Parameters<typeof http.adminRecordInspection>[1], overallNotes?: string): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.adminRecordInspection(id, items, overallNotes);
-    return backendOnly<{ return: BackendReturnRequest }>('Return inspection');
+    return http.adminRecordInspection(id, items, overallNotes);
   },
   adminRecordDispositions(id: string | number, dispositions: Parameters<typeof http.adminRecordDispositions>[1]): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.adminRecordDispositions(id, dispositions);
-    return backendOnly<{ return: BackendReturnRequest }>('Return dispositions');
+    return http.adminRecordDispositions(id, dispositions);
   },
   adminCompleteReturn(id: string | number): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.adminCompleteReturn(id);
-    return backendOnly<{ return: BackendReturnRequest }>('Return completion');
+    return http.adminCompleteReturn(id);
   },
   adminCancelReturn(id: string | number, reason?: string): Promise<{ return: BackendReturnRequest }> {
-    if (mode() === 'http') return http.adminCancelReturn(id, reason);
-    return backendOnly<{ return: BackendReturnRequest }>('Return cancellation');
+    return http.adminCancelReturn(id, reason);
   },
   adminRestockReturn(
     id: string | number,
     input: Parameters<typeof http.adminRestockReturn>[1],
   ): Promise<Awaited<ReturnType<typeof http.adminRestockReturn>>> {
-    if (mode() === 'http') return http.adminRestockReturn(id, input);
-    return backendOnly<Awaited<ReturnType<typeof http.adminRestockReturn>>>('Return restock');
+    return http.adminRestockReturn(id, input);
   },
 
   // ---- Admin delivery oversight (§18–§24) — read-only ---------------------
   adminListDeliveryMethods(): Promise<{ methods: BackendDeliveryMethod[] }> {
-    if (mode() === 'http') return http.adminListDeliveryMethods();
-    return backendOnly<{ methods: BackendDeliveryMethod[] }>('Admin delivery methods');
+    return http.adminListDeliveryMethods();
   },
   adminGetDeliveryMethod(id: string | number): Promise<{ method: BackendDeliveryMethod & { zones: Array<Record<string, unknown>>; rates: Array<Record<string, unknown>> } }> {
-    if (mode() === 'http') return http.adminGetDeliveryMethod(id);
-    return backendOnly('Admin delivery method detail');
+    return http.adminGetDeliveryMethod(id);
   },
   adminListDeliveryQuotes(query: Query = {}): Promise<Paginated<BackendDeliveryQuote>> {
-    if (mode() === 'http') return http.adminListDeliveryQuotes(query);
-    return backendOnly<Paginated<BackendDeliveryQuote>>('Admin delivery quotes');
+    return http.adminListDeliveryQuotes(query);
   },
 };

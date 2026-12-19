@@ -1,6 +1,6 @@
 # LUMEX Realtime Layer Architecture & Operations Guide
 
-LUMEX uses a transport-agnostic realtime layer (`src/services/realtime/*`) wired directly into TanStack Query (`src/lib/queryKeys.ts`) and domain mutations (`src/services/apiClient.ts`). Switching from same-browser tab synchronization (`BroadcastChannel`) to a WebSocket server requires setting a single environment variable (`VITE_WS_URL`) with zero changes to React components or UI hooks.
+LUMEX uses a transport-agnostic realtime layer (`src/services/realtime/*`) wired directly into TanStack Query (`src/lib/queryKeys.ts`) and domain mutations (`src/services/apiClient.ts`). **Reverb** (Laravel's WebSocket server) is the only cross-device transport; when it is not configured the client falls back to same-browser `BroadcastChannel` synchronization. No React component or UI hook needs to change when either is active.
 
 ---
 
@@ -21,20 +21,18 @@ export interface RealtimeTransport {
 ```
 
 ### Transports
-1. **`BroadcastChannelTransport` (`src/services/realtime/BroadcastChannelTransport.ts`)** — Default when `VITE_WS_URL` is empty/unset. Uses the browser `BroadcastChannel('lumex-realtime-v1')` API with an automatic `window.localStorage` `storage`-event fallback for browsers or embedded webviews without `BroadcastChannel`.
-2. **`WebSocketTransport` (`src/services/realtime/WebSocketTransport.ts`)** — Enabled automatically when `VITE_WS_URL` is configured:
-   - Exponential backoff reconnect with jitter (base 500ms, cap 30s).
-   - Heartbeat `ping` / `pong` health checks (25s interval, 10s timeout triggers reconnect + resync).
-   - Ordered FIFO offline publish queue (up to 100 messages) flushed sequentially once authenticated (`auth_ok`).
-   - Hard frame/event size cap (`MAX_REALTIME_MESSAGE_BYTES = 64 * 1024`).
-3. **`ReverbTransport` (`src/services/realtime/ReverbTransport.ts`)** — Laravel Reverb over
-   the Pusher protocol, added in V9. Selected when `VITE_REALTIME_TRANSPORT=reverb`, or when
-   that is unset and `VITE_API_TRANSPORT=http`; it is only wired when `VITE_REVERB_APP_KEY`
-   is configured, otherwise `buildTransport()` falls back to the previous behaviour rather
-   than connecting a transport that can only report `offline`. Authentication uses the
-   Sanctum session cookie against `POST /broadcasting/auth` (which reads `X-CSRF-TOKEN`,
-   not the API group's `x-csrf-token` double-submit name — see
-   `getCsrfToken()` in `services/http/client.ts`).
+1. **`ReverbTransport` (`src/services/realtime/ReverbTransport.ts`)** — Laravel Reverb over
+   the Pusher protocol; the only cross-device transport. Selected automatically when
+   `VITE_REVERB_APP_KEY` (+ host) is configured; `buildTransport()` falls back to
+   `BroadcastChannelTransport` rather than connecting a transport that can only report
+   `offline` when the key is missing. Authentication uses the Sanctum session cookie
+   against `POST /broadcasting/auth` (which reads `X-CSRF-TOKEN`, not the API group's
+   `x-csrf-token` double-submit name — see `getCsrfToken()` in `services/http/client.ts`).
+2. **`BroadcastChannelTransport` (`src/services/realtime/BroadcastChannelTransport.ts`)** —
+   fallback when Reverb is not configured. Uses the browser
+   `BroadcastChannel('lumex-realtime-v1')` API with an automatic `window.localStorage`
+   `storage`-event fallback for browsers or embedded webviews without
+   `BroadcastChannel`. It only synchronizes tabs of the same browser.
 
 ---
 
@@ -54,7 +52,7 @@ Every event includes `{ id, type, topic, ts, actor: { id, role, name?, tabId? },
 | `settings.changed` | `public`, `admin` | `entityIds`, `changedFields` | Store settings update (secrets/markup redacted on `public`) |
 | `order.created` | `admin`, `customer:<id>` / `customer:visitor:<visitorId>` | `entityIds` | `createOrder` |
 | `order.status` | `admin`, `customer:<id>` / `customer:visitor:<visitorId>` | `entityIds`, `hint.status` | Admin status update/cancel, customer order cancel |
-| `payment.status` | `admin`, `customer:<id>` / `customer:visitor:<visitorId>` | `entityIds`, `hint.paymentStatus` | `simulateOrderPayment`, admin payment status update |
+| `payment.status` | `admin`, `customer:<id>` / `customer:visitor:<visitorId>` | `entityIds`, `hint.paymentStatus` | Admin payment operations (capture/fail/refund) |
 | `review.changed` | `public`, `admin` | `entityIds`, `hint.productId`, `hint.status` | Review submit / approve / reject |
 | `user.changed` | `admin` | `entityIds`, `hint.adminOnly` | User role, block, note, delete, password/profile update |
 | `notification.new` | `customer:<id>` / `customer:visitor:<visitorId>` | `payload.notification` | Order lifecycle, restock alerts, admin chat reply |
@@ -85,7 +83,10 @@ Implemented in `src/services/realtime/RealtimeClient.ts`:
 
 ## 4. Topic Access Control & Server-Side Rules (`permissions.ts`)
 
-Both client (`src/services/realtime/permissions.ts`) and server (`client/devtools/dev-relay.mjs`) enforce identical topic and payload rules:
+The client (`src/services/realtime/permissions.ts`) enforces the same topic rules it
+expects from the server; on the server side the rules live in `routes/channels.php`
+(Reverb channel authorization) and in the broadcast events themselves — the server only
+ever publishes topics the subscriber is allowed to receive:
 
 | Topic | Guest / Visitor | Customer | Manager | Admin |
 |---|---|---|---|---|
@@ -102,47 +103,24 @@ Both client (`src/services/realtime/permissions.ts`) and server (`client/devtool
 
 ---
 
-## 5. Local Development WebSocket Relay (`client/devtools/dev-relay.mjs`)
-
-> **Warning:** `client/devtools/dev-relay.mjs` is for **local development and Playwright verification only** — do not deploy it to production.
-
-1. Configure `.env`:
-   ```bash
-   VITE_WS_URL=ws://localhost:3001
-   ```
-2. Start the relay in a separate terminal:
-   ```bash
-   npm run relay
-   ```
-   Optional env vars: `RELAY_PORT` (default `3001`), `RELAY_HOST` (default `0.0.0.0`), `RELAY_SECRET`.
-3. Relay features:
-   - Healthcheck endpoint at `GET /health`
-   - Verifies signed HMAC-SHA256 demo tokens (`auth` frame / query param)
-   - Enforces topic RBAC and manager exclusions server-side
-   - Enforces 64 KB max payload and 30 msg/sec per-socket rate limit
-   - Maintains a 250-event per-topic replay ring buffer for `resync` (`lastEventId`)
-
----
-
-## 6. Switching to a Production WebSocket Backend
-
-1. **Replace auth token issuance**: Issue short-lived signed JWTs (or `HttpOnly` session cookies) from your backend auth endpoint instead of client-side `createSignedDemoToken()` in `src/services/realtime/permissions.ts` + `RealtimeClient.ts`.
-2. **Enforce server-side fanout**: Publish domain events directly from your backend transaction commits (orders, stock, admin mutations, chat persistence) onto Redis/Kafka/Postgres NOTIFY fanout rather than trusting client-originated `publish` frames for business entities.
-3. **Point `VITE_WS_URL` at `wss://api.yourdomain.com/ws`**: `WebSocketTransport`, `RealtimeClient`, query invalidations, presence, chat typing/read receipts, and live order/catalog notices will work out of the box with zero UI changes.
-
-### V9 status — items 1 and 2 are done for the content, chat and notification slice
+## 5. Server-Side Fanout & Auth (Laravel)
 
 - **Auth**: Laravel Reverb with Sanctum cookie sessions and `routes/channels.php`
-  (`customer.{userId}`, `admin`, `chat.{conversationUuid}`). No client-side demo token is
+  (`customer.{userId}`, `admin`, `chat.{conversationUuid}`). No client-side token is
   involved, and `customer:visitor:{visitorId}` stays closed on purpose — a guest's chat and
   notification rows are durable and reach the guest through the next fetch, so inventing a
   guest broadcast identity would be a weaker auth surface, not a stronger one.
-- **Server fanout**: `ContentEvent`, `ChatEvent` and `NotificationEvent` are broadcast
-  after commit (`ShouldDispatchAfterCommit`), so a subscriber only ever sees state the
-  database already holds. Chat carries a typed `payload` (not a hint) on `chat:{uuid}`
-  **and** `admin`, which is what moves the inbox row and the badge with no thread open.
+- **Server fanout**: domain events (`ContentEvent`, `ChatEvent`, `NotificationEvent`,
+  catalog/order/finance events) are broadcast after commit (`ShouldDispatchAfterCommit`),
+  so a subscriber only ever sees state the database already holds. Chat carries a typed
+  `payload` (not a hint) on `chat:{uuid}` **and** `admin`, which is what moves the inbox
+  row and the badge with no thread open.
 - **Topic mapping**: `reverbChannelForTopic` maps `public` → `public`, `admin` →
   `private-admin`, `customer:{userId}` → `private-customer.{userId}` and
   `chat:{conversationUuid}` → `private-chat.{conversationUuid}`; the visitor-scoped topic
   maps to `null` and stays a local, cross-tab concern. A topic the backend does not emit
   simply never arrives — the transport fabricates no traffic.
+- **Local dev**: `make dev` starts Reverb on `:8080`; set `VITE_REVERB_APP_KEY` /
+  `VITE_REVERB_HOST` / `VITE_REVERB_PORT` in `client/.env` (values from `server/.env`).
+  Without them the client runs the BroadcastChannel fallback and cross-device events
+  simply do not arrive — nothing is faked.

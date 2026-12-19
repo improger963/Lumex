@@ -14,15 +14,14 @@ use JsonException;
 /**
  * Everything a customer gets when their order moves (V9 §3).
  *
- * A port of `emitOrderOutboxAndNotification()` in client/src/services/mockApiCommunication.ts:
- * one outbox enqueue (email + SMS, each still gated by that customer's preferences) plus
- * one bell entry. Keeping them in one method is what makes them consistent — an order
+ * A port of the storefront's order-notification outbox flow: one outbox enqueue
+ * (email + SMS, each still gated by that customer's preferences) plus one bell
+ * entry. Keeping them in one method is what makes them consistent — an order
  * event informs the customer through both paths or through neither.
  *
- * The bell wording comes from `data/notification_bell_copy.json`, which
- * `client/scripts/export-notification-templates.mts` extracts from that same function.
- * It is read, not retyped: hand-copying Armenian titles is how a bell entry ends up
- * saying nothing, and the demo bell and the backend bell have to say the same thing.
+ * The bell wording comes from `data/notification_bell_copy.json`, committed
+ * alongside the templates. It is read, not retyped: hand-copying Armenian
+ * titles is how a bell entry ends up saying nothing.
  *
  * The bell entry is keyed on the identities the customer actually holds: a signed-in
  * order claims by user id, a guest order by the email they typed. An order's

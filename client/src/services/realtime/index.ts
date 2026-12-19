@@ -1,5 +1,4 @@
 export { BroadcastChannelTransport } from './BroadcastChannelTransport';
-export { WebSocketTransport, type WebSocketLike, type WebSocketTransportOptions } from './WebSocketTransport';
 export {
   authorizeReverbChannel,
   createReverbTransport,
@@ -8,6 +7,7 @@ export {
   ReverbTransport,
   type ReverbAuthResponse,
   type ReverbTransportOptions,
+  type WebSocketLike,
 } from './ReverbTransport';
 export {
   RealtimeClient,
@@ -18,8 +18,6 @@ export {
   canPublishEvent,
   canReceiveEvent,
   canSubscribeTopic,
-  createSignedDemoToken,
-  DEV_DEMO_RELAY_SECRET,
   estimateEventBytes,
   isWithinMessageSizeLimit,
   type RealtimeSessionContext,

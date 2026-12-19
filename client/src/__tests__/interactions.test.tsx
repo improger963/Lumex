@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminLayout } from '../app/admin/AdminLayout';
 import { RequireCapability } from '../components/admin/RequireCapability';
 import { StickySaveBar } from '../components/admin/StickySaveBar';
@@ -24,14 +24,64 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import i18n from '../lib/i18n';
 import { enterExitSlideUp, useLumexVariants } from '../lib/motion';
-import { resetDbInstance } from '../services/db';
-import * as mockApi from '../services/mockApi';
-import { ensureSeeded } from '../services/seed';
 import type { PublicProduct } from '../services/types';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
 import { useCompareStore } from '../store/compareStore';
 import { useUiStore } from '../store/uiStore';
+
+/**
+ * Interaction & motion coverage over the HTTP facade: catalog/admin reads are
+ * mocked at the api facade so the suite runs without seeds or a server.
+ */
+const SETTINGS = {
+  storeName: { hy: 'Lumex', ru: 'Lumex' },
+  tagline: { hy: '', ru: '' },
+  contactPhone: '+37400000000',
+  contactEmail: 'store@lumex.am',
+  address: { hy: '', ru: '' },
+  workingHours: { hy: '', ru: '' },
+  regions: [],
+  socialLinks: {},
+  updatedAt: '2026-01-01T00:00:00',
+};
+
+const EMPTY_PAGE = { items: [], page: 1, pageSize: 24, total: 0, totalPages: 0 };
+
+const PRODUCT: PublicProduct = {
+  id: 'prod-inter-1',
+  slug: 'inter-test-drill',
+  name: { hy: 'Ինտերակտիվ թեստ', ru: 'Интерактивный тест' },
+  description: { hy: '', ru: '' },
+  price: 20000,
+  categoryId: 'cat-1',
+  brandId: 'brand-1',
+  images: [],
+  specs: [],
+  stock: 10,
+  sku: 'INTER-TEST-1',
+  active: true,
+  availabilityType: 'in_stock',
+  createdAt: '2026-01-01T00:00:00',
+};
+
+vi.mock('../services/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/apiClient')>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getProducts: async () => ({ items: [PRODUCT], page: 1, pageSize: 24, total: 1, totalPages: 1 }),
+      getProductsByIds: async () => [PRODUCT],
+      validateCartLines: async () => ({ issues: [], products: [PRODUCT] }),
+      getCategories: async () => [],
+      getBrands: async () => [],
+      adminGetSettings: async () => SETTINGS,
+      adminGetOrders: async () => EMPTY_PAGE,
+      getInAppNotifications: async () => [],
+    },
+  };
+});
 
 function installMatchMedia(reduced: boolean) {
   let listeners: Array<(e: MediaQueryListEvent) => void> = [];
@@ -97,21 +147,7 @@ function ReducedVariantsProbe() {
 
 describe('LUMEX Interactive Experience & Motion Coverage (10 Categories)', () => {
   const originalMatchMedia = window.matchMedia;
-  let sampleProduct: PublicProduct;
-
-  beforeAll(async () => {
-    await resetDbInstance();
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.deleteDatabase('lumex_db');
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-      req.onblocked = () => resolve();
-    });
-    await ensureSeeded();
-    const res = await mockApi.getProducts({ page: 1, pageSize: 24, inStock: true });
-    sampleProduct = res.items.find((p) => p.active && p.stock > 2)!;
-    expect(sampleProduct).toBeDefined();
-  });
+  const sampleProduct = PRODUCT;
 
   beforeEach(() => {
     window.localStorage.clear();

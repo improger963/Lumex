@@ -1,5 +1,11 @@
 import type { Paginated, Query } from './inventory';
 import { request } from './client';
+import type {
+  AdminStatsPeriod,
+  FinanceReport,
+  FinanceSimulatorInput,
+  FinanceSimulatorResult,
+} from '../types';
 
 /**
  * Backend V8.3 / V8.3.2 finance transport over `/api/v1` (§2 treasury, §4 reports).
@@ -421,4 +427,45 @@ export function reportProductProfitability(range: ReportRange = {}): Promise<Bac
 
 export function reportCustomerStats(range: ReportRange = {}): Promise<BackendCustomerStatsReport> {
   return request('/admin/finance/reports/customer-stats', { query: range });
+}
+
+// -----------------------------------------------------------------------------
+// Admin profitability report + what-if simulator (§4) — server-authoritative
+// -----------------------------------------------------------------------------
+
+/**
+ * Encodes the admin period selector into the query shape the server reads:
+ * `period=today` | `period=<days>` | `from`+`to`. The server never re-derives a
+ * range the client did not ask for.
+ */
+function periodQuery(period: AdminStatsPeriod): Record<string, string> {
+  if (period === 'today') {
+    return { period: 'today' };
+  }
+  if (typeof period === 'number') {
+    return { period: String(period) };
+  }
+
+  return { from: period.from, to: period.to };
+}
+
+/**
+ * The full admin profitability projection. Every figure is derived server-side
+ * from real orders and the owner's finance settings — the browser only renders.
+ */
+export function reportFinance(period: AdminStatsPeriod = 30): Promise<FinanceReport> {
+  return request<FinanceReport>('/admin/finance/reports/finance', { query: periodQuery(period) });
+}
+
+/**
+ * Read-only what-if markup simulation. The server projects contribution and
+ * break-even for a scoped delta; it never writes prices and never invents rows.
+ */
+export function simulateFinance(
+  input: FinanceSimulatorInput,
+  period: AdminStatsPeriod = 30,
+): Promise<FinanceSimulatorResult> {
+  return request<FinanceSimulatorResult>('/admin/finance/reports/finance/simulate', {
+    query: { ...periodQuery(period), ...input },
+  });
 }

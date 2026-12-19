@@ -13,7 +13,7 @@ import type {
   Paginated,
   PaymentStatus,
 } from '../../services/types';
-import type { AdminQuoteInput, AdminQuote } from '../../services/mockApiOrders';
+import type { ManualOrderInput, ManualOrderPlaceInput, ManualOrderQuote } from '../../services/http/orders';
 
 export function useAdminOrders(params: AdminOrdersParams = {}, staleTime = 15_000) {
   return useQuery({
@@ -195,7 +195,7 @@ export function useAdminUpdateOrderPaymentStatus() {
 
 /** Read-only staff quote using the same pipeline as public checkout. */
 export function useAdminQuoteOrder() {
-  return useMutation({ mutationFn: (input: AdminQuoteInput) => api.adminQuoteOrder(input) });
+  return useMutation({ mutationFn: (input: ManualOrderInput) => api.adminQuoteOrder(input) });
 }
 
 /**
@@ -206,7 +206,7 @@ export function useAdminQuoteOrder() {
 export function useAdminCreateManualOrder() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Parameters<typeof api.adminCreateOrder>[0]) => api.adminCreateOrder(input),
+    mutationFn: (input: ManualOrderPlaceInput) => api.adminCreateOrder(input),
     onSuccess: () => {
       invalidateDomain(queryClient, 'orderChanged');
       invalidateDomain(queryClient, 'stockChanged');
@@ -214,4 +214,4 @@ export function useAdminCreateManualOrder() {
   });
 }
 
-export type { AdminQuote, AdminQuoteInput };
+export type { ManualOrderQuote as AdminQuote, ManualOrderInput as AdminQuoteInput };

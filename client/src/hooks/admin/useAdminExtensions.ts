@@ -7,7 +7,6 @@ import {
 import { invalidateDomain, queryKeys } from '../../lib/queryKeys';
 import { api } from '../../services/apiClient';
 import type {
-  DatabaseBackupPayload,
   ProductReviewStatus,
   PromoRulePayload,
 } from '../../services/types';
@@ -147,26 +146,5 @@ export function useAdminAuditLogs(params: {
     queryKey: queryKeys.admin.auditLogsList(params),
     queryFn: () => api.adminGetAuditLogs(params),
     placeholderData: keepPreviousData,
-  });
-}
-
-export function useAdminExportDatabase() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.adminExportDatabase(),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.auditLogs });
-    },
-  });
-}
-
-export function useAdminImportDatabase() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: DatabaseBackupPayload) =>
-      api.adminImportDatabase(payload),
-    onSuccess: () => {
-      invalidateDomain(queryClient, 'backupRestored');
-    },
   });
 }

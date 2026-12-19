@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Enums\ProductStatus;
+use App\Enums\PromotionTargetType;
 use App\Models\Concerns\HasTranslations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -106,6 +108,38 @@ class Product extends Model
         return $this->hasMany(ProductRelation::class, 'target_product_id');
     }
 
+    /**
+     * Customer reviews. Moderation state lives on the row, so every read that
+     * faces a shopper must go through withReviewStats() below rather than this
+     * relation — the storefront never counts a pending or hidden review.
+     *
+     * @return HasMany<ProductReview>
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ProductReview::class, 'product_id');
+    }
+
+    /**
+     * Campaigns that name this product as a direct (non-exclusion) target.
+     *
+     * There is no discount column on `products` — Backend V5 §12 folds product
+     * discounts into the unified promotion engine, so the Discounts worklist is a
+     * projection over `promotion_targets`. `target_id` is an untyped bigint shared
+     * by categories, brands and variants, which makes the pivot `target_type`
+     * filter mandatory rather than an optimisation; without it a brand whose id
+     * collides with a product id would appear here.
+     *
+     * @return BelongsToMany<Promotion>
+     */
+    public function promotions(): BelongsToMany
+    {
+        return $this->belongsToMany(Promotion::class, 'promotion_targets', 'target_id', 'promotion_id')
+            ->wherePivot('target_type', PromotionTargetType::Product->value)
+            ->wherePivot('is_exclusion', false)
+            ->withPivot(['id', 'target_type', 'is_exclusion']);
+    }
+
     /* ---------------------------------------------------------------------
      |  Scopes
      | ------------------------------------------------------------------ */
@@ -120,6 +154,29 @@ class Product extends Model
     public function scopeFeatured(Builder $query): void
     {
         $query->where('is_featured', true);
+    }
+
+    /**
+     * Attach `review_count` / `rating_avg` from APPROVED reviews only.
+     *
+     * The storefront advertises a rating on cards, rails, the product page and the
+     * comparison table, so the counter has to come from the same moderated rows the
+     * review list serves. Correlated subqueries keep it to one statement per page
+     * and leave the stored product row untouched — a rating is derived, never owned
+     * by the catalogue record (§6: nothing is fabricated, nothing is backfilled).
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeWithReviewStats(Builder $query): void
+    {
+        $approved = fn (Builder $q): Builder => $q
+            ->whereColumn('product_reviews.product_id', 'products.id')
+            ->where('product_reviews.status', 'approved');
+
+        $query->addSelect([
+            'review_count' => $approved(ProductReview::query())->selectRaw('count(*)'),
+            'rating_avg' => $approved(ProductReview::query())->selectRaw('coalesce(avg(product_reviews.rating), 0)'),
+        ]);
     }
 
     /* ---------------------------------------------------------------------

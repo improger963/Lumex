@@ -3,15 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CartDrawer } from '../../../components/cart/CartDrawer';
 import { ProductCard } from '../../../components/product/ProductCard';
 import { QuickOrderModal } from '../../../components/product/QuickOrderModal';
 import i18n from '../../../lib/i18n';
-import { resetDbInstance } from '../../../services/db';
-import * as mockApi from '../../../services/mockApi';
-import { ensureSeeded } from '../../../services/seed';
-import type { PublicProduct } from '../../../services/types';
+import type { Order, PublicProduct, User } from '../../../services/types';
 import { useAuthStore } from '../../../store/authStore';
 import { useCartStore } from '../../../store/cartStore';
 import { useCheckoutStore } from '../../../store/checkoutStore';
@@ -19,6 +16,105 @@ import { useCompareStore } from '../../../store/compareStore';
 import { useUiStore } from '../../../store/uiStore';
 import { OrdersPage } from '../account/OrdersPage';
 import { CheckoutPage } from '../CheckoutPage';
+
+/**
+ * Storefront/cart/checkout/account UX over the HTTP facade. The catalog,
+ * settings and order reads are mocked at the api facade so the focus, form
+ * and tab behavior runs without a server — the business data itself belongs
+ * to the backend suite.
+ */
+
+const PRODUCT: PublicProduct = {
+  id: 'prod-ux-1',
+  slug: 'ux-test-drill',
+  name: { hy: 'UX գործիք', ru: 'UX-товар' },
+  description: { hy: '', ru: '' },
+  price: 20000,
+  categoryId: 'cat-1',
+  brandId: 'brand-1',
+  images: [],
+  specs: [],
+  stock: 10,
+  sku: 'UX-TEST-1',
+  active: true,
+  availabilityType: 'in_stock',
+  createdAt: '2026-01-01T00:00:00',
+};
+
+const USER: User = {
+  id: 'user-1',
+  name: 'Customer One',
+  email: 'customer1@lumex.am',
+  phone: '+37491000000',
+  role: 'customer',
+  createdAt: '2026-01-01T00:00:00',
+};
+
+const ORDER: Order = {
+  id: 'ORD-10001',
+  userId: USER.id,
+  items: [
+    {
+      productId: PRODUCT.id,
+      name: PRODUCT.name,
+      price: PRODUCT.price,
+      qty: 1,
+    },
+  ],
+  customer: { name: USER.name, phone: USER.phone, email: USER.email },
+  shipping: {
+    region: 'yerevan',
+    city: 'Yerevan',
+    address: 'Test street 1',
+    method: 'yerevan_courier',
+    cost: 0,
+  },
+  payment: 'cash_on_delivery',
+  paymentStatus: 'unpaid',
+  subtotal: PRODUCT.price,
+  discount: 0,
+  total: PRODUCT.price,
+  status: 'new',
+  statusHistory: [
+    { status: 'new', changedAt: '2026-01-02T00:00:00', changedBy: USER.id },
+  ],
+  createdAt: '2026-01-02T00:00:00',
+};
+
+const SETTINGS = {
+  storeName: { hy: 'Lumex', ru: 'Lumex' },
+  tagline: { hy: '', ru: '' },
+  contactPhone: '+37400000000',
+  contactEmail: 'store@lumex.am',
+  address: { hy: '', ru: '' },
+  workingHours: { hy: '', ru: '' },
+  regions: [],
+  socialLinks: {},
+  updatedAt: '2026-01-01T00:00:00',
+};
+
+vi.mock('../../../services/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/apiClient')>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      getProductsByIds: async () => [PRODUCT],
+      getProducts: async () => ({
+        items: [PRODUCT],
+        page: 1,
+        pageSize: 24,
+        total: 1,
+        totalPages: 1,
+      }),
+      validateCartLines: async () => ({ issues: [], products: [PRODUCT] }),
+      getBrands: async () => [],
+      adminGetSettings: async () => SETTINGS,
+      getCustomerPricingGroup: async () => null,
+      getMyOrders: async () => [ORDER],
+    },
+  };
+});
 
 function installMatchMedia(desktop = true) {
   window.matchMedia = ((query: string) => ({
@@ -75,21 +171,6 @@ function QuickOrderHarness({ product }: { product: PublicProduct }) {
 
 describe('Run 3 Storefront, Cart, Checkout & Account UX', () => {
   const originalMatchMedia = window.matchMedia;
-  let sampleProduct: PublicProduct;
-
-  beforeAll(async () => {
-    await resetDbInstance();
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.deleteDatabase('lumex_db');
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-      req.onblocked = () => resolve();
-    });
-    await ensureSeeded();
-    const res = await mockApi.getProducts({ page: 1, pageSize: 24, inStock: true });
-    sampleProduct = res.items.find((p) => p.active && p.stock >= 3)!;
-    expect(sampleProduct).toBeDefined();
-  });
 
   beforeEach(() => {
     window.localStorage.clear();
@@ -107,18 +188,18 @@ describe('Run 3 Storefront, Cart, Checkout & Account UX', () => {
   });
 
   it('keeps ProductCard add-to-cart always accessible and adds immediately', () => {
-    renderWithProviders(<ProductCard product={sampleProduct} />);
+    renderWithProviders(<ProductCard product={PRODUCT} />);
     const addBtn = screen.getByRole('button', {
       name: new RegExp(i18n.t('product.addToCart'), 'i'),
     });
     expect(addBtn.className).not.toContain('opacity-0');
     fireEvent.click(addBtn);
     expect(useCartStore.getState().items).toHaveLength(1);
-    expect(useCartStore.getState().items[0]?.productId).toBe(sampleProduct.id);
+    expect(useCartStore.getState().items[0]?.productId).toBe(PRODUCT.id);
   });
 
   it('restores focus to the QuickOrderModal trigger when closed', async () => {
-    renderWithProviders(<QuickOrderHarness product={sampleProduct} />);
+    renderWithProviders(<QuickOrderHarness product={PRODUCT} />);
     const trigger = screen.getByRole('button', {
       name: i18n.t('product.quickOrder'),
     });
@@ -137,7 +218,7 @@ describe('Run 3 Storefront, Cart, Checkout & Account UX', () => {
   });
 
   it('keeps focus inside CartDrawer on removing the last cart row', async () => {
-    useCartStore.getState().add(sampleProduct.id, 1);
+    useCartStore.getState().add(PRODUCT.id, 1);
     useUiStore.setState({ cartOpen: true });
 
     renderWithProviders(<CartDrawer />);
@@ -168,7 +249,7 @@ describe('Run 3 Storefront, Cart, Checkout & Account UX', () => {
 
   it('preserves entered CheckoutPage form values across 1 -> 2 -> 3 -> 1 steps and hides sticky bar when keyboard opens', async () => {
     installMatchMedia(false);
-    useCartStore.getState().add(sampleProduct.id, 1);
+    useCartStore.getState().add(PRODUCT.id, 1);
     renderWithProviders(<CheckoutPage />, ['/checkout']);
 
     const nameInput = await screen.findByLabelText(i18n.t('checkout.fields.name'));
@@ -222,8 +303,7 @@ describe('Run 3 Storefront, Cart, Checkout & Account UX', () => {
   });
 
   it('supports OrdersPage status tab switching and inline items CollapseRegion expansion', async () => {
-    const loggedIn = await mockApi.login('customer1@lumex.am', 'customer123');
-    useAuthStore.getState().setAuth(loggedIn.user, loggedIn.token);
+    useAuthStore.getState().setAuth(USER, '');
 
     renderWithProviders(<OrdersPage />, ['/account/orders']);
 

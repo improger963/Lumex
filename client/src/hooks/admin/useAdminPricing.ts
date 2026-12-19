@@ -23,10 +23,7 @@ import type {
  * V5 §37 — unified commercial administration.
  *
  * These hooks are the ONLY admin data path that talks to the authoritative
- * Backend V5 engine (promotions, daily offers, coupons). They are dormant in
- * demo mode: {@link api.pricingApi.isBackend} disables every query (so the
- * existing IndexedDB read model renders untouched) and the mutations are only
- * ever mounted inside a backend-only branch of the UI.
+ * Backend V5 engine (promotions, daily offers, coupons).
  *
  * Adapters here fold the server `BackendPromotion` into the SAME
  * `PromotionRecord` shape `lib/promotions.ts` already produces for demo
@@ -127,30 +124,27 @@ export function toPromotionRecord(promo: BackendPromotion): PromotionRecord {
 // Queries (backend-only)
 // -----------------------------------------------------------------------------
 
-/** Live server promotions, or an empty list while in demo mode. */
+/** Live server promotions. */
 export function useServerPromotions(query: Query = {}) {
   return useQuery<Paginated<BackendPromotion>>({
     queryKey: [...queryKeys.pricing.promotions, query],
     queryFn: () => api.pricingApi.listPromotions(query),
-    enabled: api.pricingApi.isBackend(),
   });
 }
 
-/** Live server daily offers, or an empty list while in demo mode. */
+/** Live server daily offers. */
 export function useServerDailyOffers(query: Query = {}) {
   return useQuery<Paginated<BackendPromotion>>({
     queryKey: [...queryKeys.pricing.dailyOffers, query],
     queryFn: () => api.pricingApi.listDailyOffers(query),
-    enabled: api.pricingApi.isBackend(),
   });
 }
 
-/** Live server coupons, or an empty list while in demo mode. */
+/** Live server coupons. */
 export function useServerCoupons(query: Query = {}) {
   return useQuery<Paginated<BackendCoupon>>({
     queryKey: [...queryKeys.pricing.coupons, query],
     queryFn: () => api.pricingApi.listCoupons(query),
-    enabled: api.pricingApi.isBackend(),
   });
 }
 

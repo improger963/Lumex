@@ -19,7 +19,6 @@ import { StatusPill, getPaymentStatusTone } from '../../components/admin/StatusP
 import { computeIncludedVat } from '../../lib/pricing';
 import { LUMEX_SPRING, scaleIn, useLumexReducedMotion, useLumexVariants } from '../../lib/motion';
 import { queryKeys } from '../../lib/queryKeys';
-import { phoneSchema } from '../../lib/validation';
 import { cn, formatAmd, formatPhone, getLocalized } from '../../lib/utils';
 import { usePageSeo } from '../../lib/seo';
 import type { Locale } from '../../services/types';
@@ -45,12 +44,10 @@ export function OrderConfirmationPage() {
   const checkVariants = useLumexVariants(scaleIn);
 
   const routeState = location.state as { phone?: string; priceChanged?: boolean; trackingToken?: string | null } | null;
-  // Backend mode verifies a guest with the scoped tracking token minted at
-  // placement; the demo keeps its phone check. The two are never mixed.
-  const backend = api.commerceApi.isBackend();
-  const statePhone = backend ? routeState?.trackingToken ?? undefined : routeState?.phone;
+  // Guests verify with the scoped tracking token minted at placement.
+  const statePhone = routeState?.trackingToken ?? undefined;
   const priceChanged = Boolean(routeState?.priceChanged);
-  const queryPhone = searchParams.get(backend ? 'token' : 'phone');
+  const queryPhone = searchParams.get('token');
   const [phoneInput, setPhoneInput] = useState(statePhone || queryPhone || '');
   const [verifiedPhone, setVerifiedPhone] = useState(statePhone || queryPhone || '');
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -106,23 +103,13 @@ export function OrderConfirmationPage() {
 
   const handlePhoneSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (backend) {
-      const token = phoneInput.trim();
-      if (!token) {
-        setPhoneError(t('validation.required'));
-        return;
-      }
-      setPhoneError(null);
-      setVerifiedPhone(token);
-      return;
-    }
-    const parsed = phoneSchema.safeParse(phoneInput);
-    if (!parsed.success) {
-      setPhoneError(t('validation.phoneInvalid'));
+    const token = phoneInput.trim();
+    if (!token) {
+      setPhoneError(t('validation.required'));
       return;
     }
     setPhoneError(null);
-    setVerifiedPhone(parsed.data);
+    setVerifiedPhone(token);
   };
 
   if ((!verifiedPhone && !user) || error || (!loading && !order)) {
@@ -142,12 +129,12 @@ export function OrderConfirmationPage() {
 
         <form onSubmit={handlePhoneSubmit} className="lumex-purchase-form space-y-4 rounded-card border border-border-subtle bg-surface p-4 text-left shadow-1 sm:p-6">
           <div className="space-y-2">
-            <Label htmlFor="conf-phone">{t(backend ? 'order.confirmation.tokenLabel' : 'checkout.fields.phone')}</Label>
+            <Label htmlFor="conf-phone">{t('order.confirmation.tokenLabel')}</Label>
             <Input
               id="conf-phone"
-              type={backend ? 'text' : 'tel'}
-              inputMode={backend ? 'text' : 'tel'}
-              autoComplete={backend ? 'off' : 'tel'}
+              type="text"
+              inputMode="text"
+              autoComplete="off"
               aria-invalid={Boolean(phoneError)}
               aria-describedby={phoneError ? 'conf-phone-error' : undefined}
               value={phoneInput}
@@ -155,7 +142,6 @@ export function OrderConfirmationPage() {
                 setPhoneInput(e.target.value);
                 if (phoneError) setPhoneError(null);
               }}
-              placeholder={backend ? undefined : t('purchase.phonePlaceholder')}
             />
             {phoneError && <p id="conf-phone-error" role="alert" className="text-small text-status-danger">{phoneError}</p>}
           </div>
@@ -235,7 +221,7 @@ export function OrderConfirmationPage() {
         <p className="text-small text-ink-muted">
           {t(!closedOrder && (order.paymentStatus ?? 'unpaid') === 'unpaid' ? 'purchase.createdNotPaid' : 'purchase.storedStatus')}
         </p>
-        {backend && !user && verifiedPhone && (
+        {!user && verifiedPhone && (
           <div data-testid="order-tracking-token" className="rounded-control border border-border-subtle bg-surface-muted p-3 text-left text-caption text-ink-muted">
             <p>{t('order.confirmation.tokenNotice')}</p>
             <p className="mt-1 break-all font-mono text-small font-semibold text-ink">
@@ -243,7 +229,6 @@ export function OrderConfirmationPage() {
             </p>
           </div>
         )}
-        {!backend && paymentMethodObj?.isOnline && <p className="rounded-control border border-border-subtle bg-surface-muted p-3 text-left text-caption text-ink-muted">{t('purchase.demoDescription')}</p>}
 
         {promisedLabel && !closedOrder && (
           <div
@@ -432,11 +417,7 @@ export function OrderConfirmationPage() {
             className="h-auto min-h-11 w-full whitespace-normal py-3 sm:w-auto [&_svg]:size-5"
             render={
               <Link
-                to={
-                  backend
-                    ? `/track-order?orderId=${order.id}${verifiedPhone ? `&token=${encodeURIComponent(verifiedPhone)}` : ''}`
-                    : `/track-order?orderId=${order.id}&phone=${encodeURIComponent(order.customer.phone)}`
-                }
+                to={`/track-order?orderId=${order.id}${verifiedPhone ? `&token=${encodeURIComponent(verifiedPhone)}` : ''}`}
               />
             }
           >

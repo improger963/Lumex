@@ -4,7 +4,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider, MemoryRouter, Route, Routes, type RouteObject } from 'react-router-dom';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminFilters } from '../../../components/admin/AdminFilters';
 import { DataTable } from '../../../components/admin/DataTable';
 import { GlobalSearchModal } from '../../../components/admin/GlobalSearchModal';
@@ -12,17 +12,98 @@ import { SavedViews } from '../../../components/admin/SavedViews';
 import { StickySaveBar } from '../../../components/admin/StickySaveBar';
 import i18n from '../../../lib/i18n';
 import { api } from '../../../services/apiClient';
-import { resetDbInstance } from '../../../services/db';
-import * as mockApi from '../../../services/mockApi';
 import { getRealtimeClient } from '../../../services/realtime';
-import { ensureSeeded } from '../../../services/seed';
-import type { User } from '../../../services/types';
+import type { AdminProduct, ChatConversation, User } from '../../../services/types';
 import { useAuthStore } from '../../../store/authStore';
+import { queryKeys } from '../../../lib/queryKeys';
 import { AdminLayout } from '../AdminLayout';
 import { ChatsPage } from '../ChatsPage';
 import { OrdersListPage } from '../OrdersListPage';
 import { ProductsListPage } from '../ProductsListPage';
 import { SettingsPage } from '../SettingsPage';
+
+/**
+ * Admin & realtime UX over the HTTP facade. The admin reads (products, orders,
+ * chat threads, settings) are mocked at the api facade so the layout, focus,
+ * realtime-banner and typing-indicator behavior runs without a server.
+ */
+
+const ADMIN_USER: User = {
+  id: 'adm-run4',
+  name: 'Run4 Admin',
+  email: 'admin@lumex.am',
+  phone: '+37491000001',
+  role: 'admin',
+  createdAt: '2026-01-01T00:00:00',
+};
+
+const SETTINGS = {
+  storeName: { hy: 'Lumex', ru: 'Lumex' },
+  tagline: { hy: '', ru: '' },
+  contactPhone: '+37400000000',
+  contactEmail: 'store@lumex.am',
+  address: { hy: '', ru: '' },
+  workingHours: { hy: '', ru: '' },
+  regions: [],
+  socialLinks: {},
+  updatedAt: '2026-01-01T00:00:00',
+};
+
+const CHAT_CONV: ChatConversation = {
+  id: 'conv-run4-chat',
+  visitorId: 'vis-run4-chat',
+  visitorName: 'Arman Visitor',
+  visitorContact: '+37499112233',
+  status: 'open',
+  unreadByAdmin: 0,
+  unreadByVisitor: 0,
+  lastMessageAt: '2026-01-02T00:00:00',
+  createdAt: '2026-01-02T00:00:00',
+  updatedAt: '2026-01-02T00:00:00',
+};
+
+const ADMIN_PRODUCT: AdminProduct = {
+  id: 'prod-run4-1',
+  slug: 'run4-test-drill',
+  name: { hy: 'Run4 գործիք', ru: 'Run4-товар' },
+  description: { hy: '', ru: '' },
+  cost: 10000,
+  price: 20000,
+  markupPercent: 100,
+  categoryId: 'cat-1',
+  brandId: 'brand-1',
+  images: [],
+  specs: [],
+  stock: 10,
+  sku: 'RUN4-TEST-1',
+  internalCode: 1001,
+  active: true,
+  createdAt: '2026-01-01T00:00:00',
+  margin: 10000,
+  marginPercent: 50,
+};
+
+const EMPTY_PAGE = { items: [], page: 1, pageSize: 24, total: 0, totalPages: 0 };
+
+vi.mock('../../../services/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/apiClient')>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      adminGetProducts: async () => ({ ...EMPTY_PAGE, items: [ADMIN_PRODUCT] }),
+      adminGetOrders: async () => EMPTY_PAGE,
+      adminGetChatConversations: async () => [CHAT_CONV],
+      adminGetChatMessages: async () => ({ conversation: CHAT_CONV, messages: [] }),
+      adminGetStaffUsers: async () => [],
+      adminGetSettings: async () => SETTINGS,
+      commerceApi: {
+        ...actual.api.commerceApi,
+        rawAdminListOrders: async () => EMPTY_PAGE,
+      },
+    },
+  };
+});
 
 function installMatchMedia(desktop = true, reducedMotion = false) {
   window.matchMedia = ((query: string) => ({
@@ -59,11 +140,18 @@ function setAdminSession() {
 
 function renderWithProviders(
   ui: React.ReactElement | RouteObject[],
-  { initialEntries = ['/admin'], dataRouter = false }: { initialEntries?: string[]; dataRouter?: boolean } = {},
+  {
+    initialEntries = ['/admin'],
+    dataRouter = false,
+    seedSettings = false,
+  }: { initialEntries?: string[]; dataRouter?: boolean; seedSettings?: boolean } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  // The settings document is server-owned now (§4): this layout test seeds the
+  // cache instead of leaning on a local store.
+  if (seedSettings) queryClient.setQueryData(queryKeys.storeSettings, SETTINGS);
   const client = getRealtimeClient();
   client.attachQueryClient(queryClient);
 
@@ -94,28 +182,8 @@ function GlobalSearchHarness() {
 describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
   const originalMatchMedia = window.matchMedia;
   const originalVisualViewport = window.visualViewport;
-  let chatConversationId = '';
-  let adminSession: { user: User; token: string };
-
-  beforeAll(async () => {
-    await resetDbInstance();
-    await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.deleteDatabase('lumex_db');
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-      req.onblocked = () => resolve();
-    });
-    await ensureSeeded();
-    const loggedIn = await mockApi.login('admin@lumex.am', 'admin123');
-    adminSession = { user: loggedIn.user, token: loggedIn.token };
-    const conv = await mockApi.startOrUpdateVisitorChat({
-      visitorId: 'vis-run4-chat',
-      name: 'Arman Visitor',
-      contact: '+37499112233',
-      locale: 'hy',
-    });
-    chatConversationId = conv.conversation.id;
-  });
+  const chatConversationId = CHAT_CONV.id;
+  const adminSession: { user: User; token: string } = { user: ADMIN_USER, token: '' };
 
   beforeEach(async () => {
     installMatchMedia(true, false);
@@ -339,7 +407,7 @@ describe('Run 4 Admin & Realtime UX (WS07 + WS08)', () => {
         <StickySaveBar dirty saving={false} onSave={() => {}} />
         <SettingsPage />
       </div>,
-      { initialEntries: ['/admin/settings'], dataRouter: true },
+      { initialEntries: ['/admin/settings'], dataRouter: true, seedSettings: true },
     );
 
     const saveRegion = screen.getByRole('region', {

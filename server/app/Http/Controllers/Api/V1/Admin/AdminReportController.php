@@ -12,8 +12,10 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\SupplierPayable;
 use App\Models\User;
+use App\Services\Finance\FinanceReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * V8.3.2 §4 — business reporting over authoritative data only.
@@ -26,6 +28,66 @@ use Illuminate\Http\Request;
  */
 class AdminReportController extends Controller
 {
+    /**
+     * GET /admin/reports/finance — the full admin profitability report (§4).
+     * The authoritative projection of per-order contribution, KPIs, dimensions,
+     * monthly P&L, VAT, inventory and cash, derived by FinanceReportService from
+     * real orders and the owner's finance settings. Money crosses in major units.
+     */
+    public function finance(Request $request, FinanceReportService $service): JsonResponse
+    {
+        $this->authorize('viewAny', Order::class);
+
+        $period = $this->periodParam($request);
+
+        return response()->json($service->report($period));
+    }
+
+    /**
+     * Read-only what-if markup simulation (§4). Never writes prices; projects the
+     * period's contribution/break-even for a scoped markup delta.
+     */
+    public function financeSimulate(Request $request, FinanceReportService $service): JsonResponse
+    {
+        $this->authorize('viewAny', Order::class);
+
+        $validated = $request->validate([
+            'scope' => ['required', 'in:all,category,band'],
+            'categoryId' => ['nullable', 'string'],
+            'band' => ['nullable', 'string'],
+            'markupDeltaPercent' => ['required', 'numeric'],
+        ]);
+
+        return response()->json($service->simulate($this->periodParam($request), $validated));
+    }
+
+    /**
+     * Normalizes the `period` query into the shape the service consumes:
+     * 'today' | int days | {from, to}. Anything unrecognized falls back to 30 days.
+     *
+     * @return array<string,mixed>|int|string
+     */
+    private function periodParam(Request $request): array|int|string
+    {
+        $raw = $request->query('period');
+
+        if ($raw === 'today') {
+            return 'today';
+        }
+
+        if (is_string($raw) && ctype_digit($raw)) {
+            return (int) $raw;
+        }
+
+        $from = $request->query('from');
+        $to = $request->query('to');
+        if (is_string($from) && is_string($to)) {
+            return ['from' => $from, 'to' => $to];
+        }
+
+        return 30;
+    }
+
     // ── §4.1 daily / monthly sales & revenue ────────────────────────────────
 
     public function sales(Request $request): JsonResponse
@@ -34,9 +96,7 @@ class AdminReportController extends Controller
         [$from, $to] = $this->range($request);
         $monthly = $request->query('granularity') === 'month';
 
-        $expr = $monthly
-            ? "strftime('%Y-%m', created_at)"
-            : 'date(created_at)';
+        $expr = $this->bucketExpr('created_at', $monthly);
 
         $rows = Order::query()
             ->selectRaw("{$expr} as bucket, count(*) as orders, sum(total_minor) as revenue_minor")
@@ -325,5 +385,23 @@ class AdminReportController extends Controller
             : now()->startOfMonth()->toDateString()));
 
         return [$from, $to];
+    }
+
+    /**
+     * Date bucket that works on both engines.
+     *
+     * `strftime()` is SQLite-only: with DB_CONNECTION=mysql the monthly sales series
+     * raised on every call, and the suite never noticed because it runs on SQLite.
+     */
+    private function bucketExpr(string $column, bool $monthly): string
+    {
+        if (! $monthly) {
+            return "DATE({$column})";
+        }
+
+        return match (DB::connection()->getDriverName()) {
+            'sqlite' => "strftime('%Y-%m', {$column})",
+            default => "DATE_FORMAT({$column}, '%Y-%m')",
+        };
     }
 }

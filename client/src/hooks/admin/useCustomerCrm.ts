@@ -20,7 +20,6 @@ import type {
  * refreshes the customer list, the customer record and the §4 customer stats.
  */
 
-const isBackend = () => api.crmApi.isBackend();
 
 function useCrmMutation<TVars, TRes>(fn: (vars: TVars) => Promise<TRes>) {
   const queryClient = useQueryClient();
@@ -49,7 +48,6 @@ export function useCrmCustomerLookup(term: string) {
   return useQuery<{ items: BackendCrmCustomerOption[] }>({
     queryKey: queryKeys.admin.crmSurface.customers(debounced.trim()),
     queryFn: () => api.crmApi.listCustomers({ q: debounced.trim() || undefined }),
-    enabled: isBackend(),
     staleTime: 30_000,
   });
 }
@@ -62,7 +60,7 @@ export function useCustomerNotes(customerId: number | null, params: Query = {}) 
   return useQuery<Paginated<BackendCustomerNote>>({
     queryKey: queryKeys.admin.crmSurface.notes(customerId ?? undefined, params),
     queryFn: () => api.crmApi.listNotes(customerId as number, params),
-    enabled: isBackend() && customerId !== null,
+    enabled: customerId !== null,
     staleTime: 20_000,
   });
 }
@@ -97,7 +95,6 @@ export function useCustomerTagChart() {
   return useQuery<{ items: BackendCustomerTag[]; total: number }>({
     queryKey: queryKeys.admin.crmSurface.tags,
     queryFn: () => api.crmApi.listTags(),
-    enabled: isBackend(),
     staleTime: 5 * 60_000,
   });
 }
@@ -107,7 +104,7 @@ export function useAssignedCustomerTags(customerId: number | null) {
   return useQuery<{ items: BackendCustomerTag[]; total: number }>({
     queryKey: queryKeys.admin.crmSurface.customerTags(customerId ?? undefined),
     queryFn: () => api.crmApi.listCustomerTags(customerId as number),
-    enabled: isBackend() && customerId !== null,
+    enabled: customerId !== null,
     staleTime: 30_000,
   });
 }
@@ -140,7 +137,6 @@ export function useFollowups(params: Query & { customer_id?: number; status?: st
   return useQuery<Paginated<BackendCustomerFollowup>>({
     queryKey: queryKeys.admin.crmSurface.followups(params),
     queryFn: () => api.crmApi.listFollowups(params),
-    enabled: isBackend(),
     staleTime: 20_000,
   });
 }
@@ -170,7 +166,7 @@ export function useCustomerProfile(customerId: number | null) {
   return useQuery<BackendCustomerProfile>({
     queryKey: queryKeys.admin.crmSurface.profile(customerId ?? undefined),
     queryFn: () => api.crmApi.getProfile(customerId as number),
-    enabled: isBackend() && customerId !== null,
+    enabled: customerId !== null,
     staleTime: 30_000,
   });
 }

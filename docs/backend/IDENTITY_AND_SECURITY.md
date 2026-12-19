@@ -353,8 +353,9 @@ array in every auth response is exactly `RbacResolver::permissionsFor(user)`;
 the frontend rehydrates its `PERMISSION_MATRIX` from it, so server and UI
 never drift.
 
-Demo vs backend mode (`VITE_AUTH_MODE=demo|backend`) is a **client** concern.
-The backend never falls back silently; a request without a valid session
+Auth is backend-only: the client has no demo mode or auth mode selector —
+every login round-trips the Laravel backend. The backend never falls back
+silently; a request without a valid session
 cookie receives `401 UNAUTHENTICATED`.
 
 ---

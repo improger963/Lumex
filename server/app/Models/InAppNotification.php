@@ -9,12 +9,13 @@ use Illuminate\Support\Str;
 /**
  * One entry in the notification bell (V9 §3).
  *
- * A notification is claimed by ANY of user id, recipient email or visitor id —
- * the same three-way ownership the client applies in matchesNotificationOwner(),
- * so a guest who subscribed while anonymous still sees the alert after signing up
- * with that address, and a signed-in customer sees alerts raised from another
- * device. Titles and bodies keep both locales because the reader may switch
- * language between receiving and opening.
+ * A notification is claimed by user id, the signed-in account's own email, or a
+ * server-bound visitor cookie (audit F08) — the ownership keys NotificationCenter
+ * rebuilds from credentials, never from caller-supplied parameters. A guest who
+ * placed an order without an account claims entries through the encrypted
+ * GuestAccess cookie issued at placement; a signed-in customer sees alerts
+ * raised from another device. Titles and bodies keep both locales because the
+ * reader may switch language between receiving and opening.
  *
  * It is intentionally NOT the delivery log: whether an email or SMS actually left
  * the building is OutboxMessage's business, and a bell entry can exist for a
@@ -61,7 +62,11 @@ class InAppNotification extends Model
         return 'uuid';
     }
 
-    /** Does this recipient identity own the notification? (ownership, not permission) */
+    /**
+     * Does this recipient identity own the notification? (ownership, not permission)
+     * The email bucket only ever carries a session-verified account address —
+     * NotificationCenter::identity() never fills it from request input (audit F08).
+     */
     public function ownedBy(array $identity): bool
     {
         $userId = $identity['userId'] ?? null;

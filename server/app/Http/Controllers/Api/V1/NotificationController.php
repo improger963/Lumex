@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\NotificationIdentityRequest;
 use App\Http\Resources\InAppNotificationResource;
 use App\Models\InAppNotification;
 use App\Models\User;
+use App\Services\Communication\GuestAccess;
 use App\Services\Communication\NotificationCenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,20 +20,22 @@ use Illuminate\Http\Request;
  * an unrecognized identity answers `{}` and an empty array, exactly as
  * getInAppNotifications() does.
  *
- * Reads never authorize; they filter. Every response is built from NotificationCenter's
- * ownership query, so a caller can only ever see entries addressed to the user id, email
- * or visitor id they are already standing in.
+ * Reads never authorize; they filter (audit F08). Identity comes only from the
+ * Sanctum session and the GuestAccess cookie — a caller-supplied `email` or
+ * `visitorId` parameter is never consulted, so claiming another recipient's
+ * address or visitor id yields an empty bell, not their inbox.
  */
 final class NotificationController extends Controller
 {
     public function __construct(
         private readonly NotificationCenter $bell,
+        private readonly GuestAccess $guestAccess,
     ) {}
 
     /**
      * @return JsonResponse list of bell entries, newest first (InAppNotification[])
      */
-    public function index(NotificationIdentityRequest $request): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $identity = $this->identity($request);
 
@@ -48,7 +50,7 @@ final class NotificationController extends Controller
      * One entry, opened. The client keeps the returned row and patches its cache, so the
      * response is the notification itself — with `read: true`.
      */
-    public function markRead(NotificationIdentityRequest $request, InAppNotification $notification): JsonResponse
+    public function markRead(Request $request, InAppNotification $notification): JsonResponse
     {
         $updated = $this->bell->markRead($notification, $this->identity($request));
 
@@ -59,7 +61,7 @@ final class NotificationController extends Controller
      * "Mark all read" — the count is how many actually flipped, which is what the client
      * returns and what the badge animates by.
      */
-    public function readAll(NotificationIdentityRequest $request): JsonResponse
+    public function readAll(Request $request): JsonResponse
     {
         return response()->json(['ok' => true, 'count' => $this->bell->markAllRead($this->identity($request))]);
     }
@@ -67,12 +69,11 @@ final class NotificationController extends Controller
     /**
      * @return array{userId: int|null, email: string|null, visitorId: string|null}
      */
-    private function identity(NotificationIdentityRequest $request): array
+    private function identity(Request $request): array
     {
         return $this->bell->identity(
             $this->actor($request),
-            $request->emailClaim(),
-            $request->visitorId(),
+            $this->guestAccess->boundVisitorId($request),
         );
     }
 

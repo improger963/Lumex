@@ -217,6 +217,57 @@ final class ChatContractTest extends TestCase
             ->assertJsonPath('conversation', null);
     }
 
+    public function test_contact_knowledge_alone_never_rebinds_a_thread_with_content(): void
+    {
+        [$uuid] = $this->openThread();
+
+        $this->bound($uuid)->postJson('/api/v1/chat/messages', [
+            'visitorId' => self::VISITOR,
+            'text' => 'Հարց պատվերի մասին',
+        ])->assertOk();
+
+        // Audit S02 — an unbound browser that types the EXACT contact the thread
+        // was opened with is still denied: contact knowledge is not a credential.
+        $this->unbound()->postJson('/api/v1/chat/conversation', [
+            'visitorId' => self::VISITOR,
+            'name' => 'Անի Հակոբյան',
+            'contact' => 'ani@example.com',
+        ])->assertForbidden()->assertJsonPath('code', 'CHAT_ACCESS_DENIED');
+
+        // And the transcript stays closed to that browser.
+        $this->unbound()->getJson('/api/v1/chat/conversation?visitorId='.self::VISITOR)
+            ->assertOk()
+            ->assertJsonPath('conversation', null);
+
+        // An EMPTY shell is not adopted either: adopting it would hand the original
+        // visitor's profile (name/contact) to whoever claims the visitor id, so a
+        // browser that lost its cookie gets a fresh thread carrying its own profile.
+        $shell = ChatConversation::query()->create([
+            'uuid' => 'a0000000-0000-4000-8000-000000000002',
+            'visitor_id' => 'vis-shell-visitor',
+            'visitor_name' => 'Օրիգինալ Անուն',
+            'visitor_contact' => 'owner@example.com',
+            'visitor_contact_lower' => 'owner@example.com',
+            'status' => 'open',
+            'locale' => 'hy',
+            'unread_by_admin' => 0,
+            'unread_by_visitor' => 0,
+        ]);
+
+        $fresh = $this->unbound()->postJson('/api/v1/chat/conversation', [
+            'visitorId' => 'vis-shell-visitor',
+            'name' => 'Նոր Անուն',
+            'contact' => 'new@example.com',
+        ])->assertOk();
+
+        $this->assertNotSame((string) $shell->uuid, (string) $fresh->json('conversation.id'));
+        $this->assertSame('Նոր Անուն', $fresh->json('conversation.visitorName'));
+        // The opened thread, the untouched shell, and the fresh thread: three rows,
+        // and the shell's profile is still the original visitor's.
+        $this->assertSame(3, ChatConversation::query()->count(), 'the empty shell is left alone, not adopted');
+        $this->assertSame('Օրիգինալ Անուն', (string) ChatConversation::query()->where('uuid', $shell->uuid)->value('visitor_name'));
+    }
+
     public function test_visitor_messages_auto_reply_once_and_count_unread(): void
     {
         [$uuid] = $this->openThread();
@@ -468,14 +519,16 @@ final class ChatContractTest extends TestCase
         $this->assertIsInt($blocked->json('details.retryAfterSeconds'));
 
         // Another visitor on the same origin is unaffected: the budget is per visitor,
-        // not per IP (a shared connection is not one abuser).
-        $this->unbound()->postJson('/api/v1/chat/conversation', [
+        // not per IP (a shared connection is not one abuser). The conversation POST
+        // binds that browser to the new thread, exactly as the widget's flow does;
+        // the message then rides the binding, not the visitor id alone.
+        $second = $this->unbound()->postJson('/api/v1/chat/conversation', [
             'visitorId' => 'vis-second-visitor',
             'name' => 'Միկա',
             'contact' => '+37499000000',
         ])->assertOk();
 
-        $this->unbound()->postJson('/api/v1/chat/messages', [
+        $this->bound((string) $second->json('conversation.id'))->postJson('/api/v1/chat/messages', [
             'visitorId' => 'vis-second-visitor',
             'text' => 'Բարև',
         ])->assertOk();
@@ -501,8 +554,9 @@ final class ChatContractTest extends TestCase
         ChatConversation::query()->where('uuid', $uuid)->update(['user_id' => $customer->id]);
 
         // A second device: neither the binding cookie nor the first visitorId, but the
-        // account owns the thread (and they retyped their contact), so it is found and
-        // re-bound instead of being refused or duplicated.
+        // account owns the thread, so it is found and re-bound instead of being
+        // refused or duplicated (the audit S02 contact-knowledge path is gone; the
+        // owner session is the only verified re-bind here).
         $second = $this->actingAs($customer)->unbound()->postJson('/api/v1/chat/conversation', [
             'visitorId' => 'vis-second-device',
             'name' => 'Վահե',

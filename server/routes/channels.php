@@ -10,13 +10,21 @@ use Illuminate\Support\Facades\Broadcast;
 |--------------------------------------------------------------------------
 |
 | Channel names mirror the frontend realtime topics
-| (client/src/services/realtime/types.ts): public, admin, customer.{id},
-| chat.{id}. Public topics need no subscription; every private channel is
-| deny-by-default until explicitly authorized below.
+| (client/src/services/realtime/types.ts): public, admin, admin.chats,
+| admin.commerce, customer.{id}, chat.{id}. Public topics need no
+| subscription; every private channel is deny-by-default until explicitly
+| authorized below.
 |
-| Backend V2 enforces identity §17: an admin channel subscriber must hold at
-| least one staff capability; chat and customer topics require either the
-| owner or an actor with the matching `chats` / `customers` permission.
+| Capability-level authorization (audit F09): the flat `admin` channel only
+| carries non-confidential operational signals, while confidential audiences
+| each get their own capability-gated channel — support transcripts ride
+| `admin.chats` (chats/inbox), money and order data ride `admin.commerce`
+| (orders/payments/delivery/returns/finance), and finance itself is
+| admin-only. A staff member without the matching capability simply cannot
+| subscribe, so confidential payloads never reach their socket.
+|
+| Backend V2 enforces identity §17: chat and customer topics require either
+| the owner or an actor with the matching `chats` / `customers` permission.
 |
 */
 
@@ -31,11 +39,31 @@ Broadcast::channel('customer.{userId}', function (User $user, $userId) {
     return (string) $user->id === (string) $userId || $user->canPermission('customers');
 });
 
-// Admin topic: any staff member with at least one staff capability. Fine-
-// grained filtering happens per-event on the client; the transport itself
-// only requires a staff presence.
+// Flat admin topic: any staff member with at least one staff capability. Only
+// non-confidential operational signals ride here (content, catalog, stock,
+// presence, admin-only hints filtered client-side); confidential audiences
+// use the capability-gated channels below (audit F09).
 Broadcast::channel('admin', function (User $user) {
     return $user->isStaff();
+});
+
+// Support inbox (audit F09): full chat payloads ride here, so subscription
+// requires the very capabilities the admin inbox is built on.
+Broadcast::channel('admin.chats', function (User $user) {
+    return $user->canPermission('chats') || $user->canPermission('inbox');
+});
+
+// Commerce/finance operations (audit F09/F10): order, payment, delivery,
+// return and financial envelopes carry internal amounts and status data, so
+// the channel is gated on the operations capabilities that need them.
+Broadcast::channel('admin.commerce', function (User $user) {
+    foreach (['orders', 'payments', 'delivery', 'returns', 'finance'] as $capability) {
+        if ($user->canPermission($capability)) {
+            return true;
+        }
+    }
+
+    return false;
 });
 
 // Chat topics (V9 §3): a thread is private to its participants. Staff holding

@@ -16,9 +16,12 @@ import { request } from './client';
  * Three surfaces live here because they share one identity model:
  *
  * - the **bell** (`/notifications`) — public and guest-capable, because a shopper
- *   who ordered without an account still has to see its status change. Identity is
- *   the session, with `email`/`visitorId` only as claims a guest browser can make;
- *   the server always prefers the session, so a claim cannot widen who is served.
+ *   who ordered without an account still has to see its status change. Identity
+ *   is entirely server-side (audit F08): the session for accounts, and the
+ *   encrypted HttpOnly cookie the server issued when it established a guest
+ *   identity (checkout / chat). No `email` or `visitorId` is ever sent — a
+ *   claim is an identifier, not a credential, and the server does not read one.
+ *   An unrecognized browser simply gets `[]`.
  * - the **account** (`/account/notification-preferences`, `/account/messages`) —
  *   no id in either URL on purpose: the recipient is whoever the session belongs to.
  * - the **ledger** (`/admin/outbox`, `/admin/notification-templates`) — rows
@@ -33,12 +36,6 @@ import { request } from './client';
 const BELL = '/notifications';
 const ACCOUNT = '/account';
 const ADMIN = '/admin';
-
-/** Who the bell answers for. A guest browser claims an email or a visitor id. */
-export interface NotificationIdentity {
-  email?: string;
-  visitorId?: string;
-}
 
 interface BackendNotificationWire extends Omit<InAppNotification, 'title' | 'body'> {
   title?: Partial<Record<'hy' | 'ru', string>>;
@@ -74,13 +71,12 @@ function normalizeOutbox(row: BackendOutboxWire): OutboxMessage {
 /**
  * Entries addressed to the caller. An unknown identity answers `[]` rather than
  * 401 — the widget polls before anybody signs in, and "nothing for you" is the
- * truthful answer for a browser the server has never seen.
+ * truthful answer for a browser the server has never seen. There are no params:
+ * the server resolves the caller from the session and the server-issued guest
+ * cookie alone (audit F08).
  */
-export function getInAppNotifications(
-  params: NotificationIdentity = {},
-): Promise<InAppNotification[]> {
+export function getInAppNotifications(): Promise<InAppNotification[]> {
   return request<BackendNotificationWire[]>(BELL, {
-    query: { email: params.email, visitorId: params.visitorId },
     anonymous: true,
   }).then((rows) => rows.map(normalizeNotification));
 }
@@ -89,24 +85,17 @@ export function getInAppNotifications(
  * Marks one entry read. Ownership is checked before the write, so somebody else's
  * uuid answers 403 and leaves the row untouched — the id is never a capability.
  */
-export function markInAppNotificationRead(
-  id: string,
-  params: NotificationIdentity = {},
-): Promise<InAppNotification> {
+export function markInAppNotificationRead(id: string): Promise<InAppNotification> {
   return request<BackendNotificationWire>(`${BELL}/${encodeURIComponent(id)}/read`, {
     method: 'PATCH',
-    body: { email: params.email, visitorId: params.visitorId },
     anonymous: true,
   }).then(normalizeNotification);
 }
 
 /** Reports how many entries actually flipped, so the badge can be reconciled. */
-export function markAllInAppNotificationsRead(
-  params: NotificationIdentity = {},
-): Promise<{ ok: true; count: number }> {
+export function markAllInAppNotificationsRead(): Promise<{ ok: true; count: number }> {
   return request<{ ok: true; count: number }>(`${BELL}/read-all`, {
     method: 'POST',
-    body: { email: params.email, visitorId: params.visitorId },
     anonymous: true,
   });
 }

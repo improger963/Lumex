@@ -24,6 +24,7 @@ use App\Models\OutboxMessage;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Communication\GuestAccess;
 use App\Services\Communication\NotificationCenter;
 use App\Services\Communication\Outbox;
 use App\Services\Communication\Templates;
@@ -144,7 +145,7 @@ final class NotificationContractTest extends TestCase
     }
 
     /**
-     * @param  array{user?: User|null, email?: string|null, phone?: string|null, status?: OrderStatus}  $attributes
+     * @param  array{user?: User|null, email?: string|null, phone?: string|null, status?: OrderStatus, visitor_id?: string|null}  $attributes
      */
     private function order(array $attributes = []): Order
     {
@@ -156,6 +157,7 @@ final class NotificationContractTest extends TestCase
         $order = Order::query()->create([
             'order_number' => 'ORD-'.strtoupper(substr(uniqid(), -6)),
             'user_id' => $user?->id,
+            'visitor_id' => $attributes['visitor_id'] ?? null,
             'status' => $attributes['status'] ?? OrderStatus::Processing,
             'payment_status' => OrderPaymentStatus::Unpaid,
             'fulfillment_status' => OrderFulfillmentStatus::Unfulfilled,
@@ -242,6 +244,26 @@ final class NotificationContractTest extends TestCase
         }
 
         return $groups;
+    }
+
+    /**
+     * Send the GuestAccess cookie a bound browser would carry (audit F08): the
+     * encrypted, server-issued proof that this browser owns a guest identity.
+     *
+     * Credentials are part of the send: the harness only attaches cookies to a
+     * request made with credentials (the way client/src/services/http/client.ts
+     * does it with `credentials: 'include'`), and the Origin makes Sanctum run
+     * the stateful cookie pipeline, so the binding reads back as it would from
+     * the browser.
+     */
+    private function guestBound(string $visitorId): static
+    {
+        return $this->withCredentials()
+            ->withHeaders(['Origin' => 'http://localhost:3000'])
+            ->withCookie(
+                (string) config('lumex.communication.guest_access.cookie'),
+                $this->app->make(GuestAccess::class)->token($visitorId)->getValue(),
+            );
     }
 
     /* ------------------------------------------------------------ enqueue */
@@ -345,6 +367,7 @@ final class NotificationContractTest extends TestCase
             'user' => null,
             'email' => 'Guest@Example.com',
             'phone' => '099123456',
+            'visitor_id' => 'visitor-guest-1',
             'status' => OrderStatus::Shipped,
         ]);
 
@@ -362,10 +385,13 @@ final class NotificationContractTest extends TestCase
         $sms = OutboxMessage::query()->where('channel', 'sms')->sole();
         $this->assertSame('37499123456', $sms->recipient_norm);
 
-        // A guest has no account route to land on, so the bell points at public tracking.
+        // Audit F08 — the typed email is a delivery address, not a bell credential:
+        // the bell entry rides the visitor identity the placing browser is bound to,
+        // and a guest has no account route, so the link points at public tracking.
         $bell = InAppNotification::query()->sole();
         $this->assertNull($bell->user_id);
-        $this->assertSame('guest@example.com', $bell->recipient_email);
+        $this->assertNull($bell->recipient_email);
+        $this->assertSame('visitor-guest-1', $bell->visitor_id);
         $this->assertStringContainsString('/track-order?orderId=', $bell->link_url);
     }
 
@@ -625,22 +651,40 @@ final class NotificationContractTest extends TestCase
 
         $this->postJson('/api/v1/notifications/read-all')->assertOk()->assertJson(['ok' => true, 'count' => 0]);
 
+        // Audit F08 — a caller-supplied claim is an identifier, not a credential:
+        // asking for somebody else's bucket by name yields nothing, for guests and
+        // for the email bucket alike (it only ever opens for the account's own session).
         $this->getJson('/api/v1/notifications?visitorId=visitor-1')
             ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.id', $visitor->uuid);
+            ->assertJsonCount(0);
 
         $this->getJson('/api/v1/notifications?email=guest@example.com')
             ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.id', $guest->uuid);
+            ->assertJsonCount(0);
 
         $this->getJson('/api/v1/notifications?visitorId=unknown-visitor')
             ->assertOk()
             ->assertJsonCount(0);
 
-        // A session's own email always wins over a supplied claim, so guessing another
-        // customer's address does not open their bucket.
+        // The bound browser — the one the server issued the cookie to when it
+        // established the identity — is the only reader of the visitor bucket, and
+        // it may mark its own entry read.
+        $this->guestBound('visitor-1')
+            ->getJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', $visitor->uuid);
+
+        $this->guestBound('visitor-1')
+            ->patchJson('/api/v1/notifications/'.$visitor->uuid.'/read')
+            ->assertOk()
+            ->assertJsonPath('id', $visitor->uuid)
+            ->assertJsonPath('read', true);
+
+        // A session's own identity opens its own buckets and nothing a stranger
+        // typed alongside them. The guest cookie is dropped first — withCookie()
+        // persists, and a different browser profile would not carry it.
+        $this->defaultCookies = [];
         $this->actingAs($account)
             ->getJson('/api/v1/notifications?email=guest@example.com')
             ->assertOk()

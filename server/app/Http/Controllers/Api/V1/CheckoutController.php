@@ -18,6 +18,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Services\Cart\CartEngine;
 use App\Services\Checkout\CheckoutEngine;
+use App\Services\Communication\GuestAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -39,6 +40,7 @@ final class CheckoutController extends Controller
         private readonly CheckoutEngine $checkout,
         private readonly CartEngine $cart,
         private readonly PlaceOrder $placeOrder,
+        private readonly GuestAccess $guestAccess,
     ) {}
 
     /** POST /checkout — open (or resume) a session for the caller's cart. */
@@ -109,6 +111,14 @@ final class CheckoutController extends Controller
         // to the session owner who placed it; it never appears on any other read.
         if ($user === null && $order->user_id === null && $order->guest_access_token !== null) {
             $body['trackingToken'] = (string) $order->guest_access_token;
+        }
+
+        // Audit F08 — placement is where a guest identity is genuinely established,
+        // so this is where the bell's server-bound guest cookie is issued. The bound
+        // value is the visitor identity the server just persisted on the order, not
+        // a string echoed back from the request.
+        if ($order->user_id === null && is_string($order->visitor_id) && $order->visitor_id !== '') {
+            $this->guestAccess->bind($order->visitor_id);
         }
 
         return response()->json($body, $out['replayed'] ? 200 : 201);

@@ -192,6 +192,37 @@ describe('realtime transport & client', () => {
     expect(canSubscribeTopic('admin', manager)).toBe(true);
     expect(canSubscribeTopic('admin', admin)).toBe(true);
 
+    // Audit F09: the confidential staff channels are capability-gated. With no
+    // permission list the session mirror falls back to role (the server stays
+    // the authority); with one, the exact capability set decides.
+    const ordersManager = { role: 'manager' as const, userId: 'mgr-2', permissions: ['orders'] };
+    const chatsManager = { role: 'manager' as const, userId: 'mgr-3', permissions: ['chats'] };
+
+    expect(canSubscribeTopic('admin.chats', manager)).toBe(true);
+    expect(canSubscribeTopic('admin.chats', chatsManager)).toBe(true);
+    expect(canSubscribeTopic('admin.chats', ordersManager)).toBe(false);
+    expect(canSubscribeTopic('admin.chats', customer)).toBe(false);
+    expect(canSubscribeTopic('admin.commerce', ordersManager)).toBe(true);
+    expect(canSubscribeTopic('admin.commerce', admin)).toBe(true);
+    expect(canSubscribeTopic('admin.commerce', chatsManager)).toBe(false);
+    expect(canSubscribeTopic('admin.commerce', customer)).toBe(false);
+
+    const commerceEvent: RealtimeEvent = {
+      id: 'pay-evt',
+      type: 'payment.status',
+      topic: 'admin.commerce',
+      ts: Date.now(),
+      actor: { id: 'mgr-2', role: 'manager', tabId: 't3' },
+      seq: 1,
+      entityIds: ['pi-1'],
+    };
+
+    // A staff member without the operations capability never even sees the
+    // envelope: the topic gate refuses it before any payload inspection.
+    expect(canReceiveEvent(commerceEvent, ordersManager)).toBe(true);
+    expect(canReceiveEvent(commerceEvent, chatsManager)).toBe(false);
+    expect(canReceiveEvent(commerceEvent, customer)).toBe(false);
+
     const userChangedEvent: RealtimeEvent = {
       id: 'u-evt',
       type: 'user.changed',

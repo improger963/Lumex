@@ -19,7 +19,12 @@ export type RealtimeMode = 'broadcast' | 'websocket';
 
 export type RealtimeTopic =
   | 'public'
+  /** Non-confidential staff operations (content, pricing, catalog, engagement). */
   | 'admin'
+  /** Confidential chat traffic; server-gated on the chats/inbox capability. */
+  | 'admin.chats'
+  /** Confidential commerce/finance traffic; server-gated on the operations capabilities. */
+  | 'admin.commerce'
   | `customer:${string}`
   | `chat:${string}`;
 

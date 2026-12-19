@@ -28,10 +28,12 @@ use Symfony\Component\HttpFoundation\Cookie;
  * EncryptCookies wraps and unwraps it symmetrically and this class only ever has
  * to reason about its own payload.
  *
- * Recovery is what makes losing the cookie harmless: a returning visitor who
- * proves they know the contact they typed may re-bind to their own thread (see
- * ChatEngine::startOrUpdate). Someone who only guessed a visitorId cannot, and
- * simply ends up with a new, empty thread.
+ * Losing the cookie is harmless only in the sense that degrades safely: a
+ * browser without a binding never re-attaches to an existing thread by
+ * knowing its contact (audit S02 — contact knowledge is not a credential).
+ * It is refused, or given a fresh empty thread, and the transcript stays
+ * closed. Verified recovery (OTP / account linkage) is a separate product
+ * flow.
  */
 final class ChatAccess
 {

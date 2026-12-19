@@ -31,7 +31,12 @@ import { useScrollThreshold } from '../../hooks/useScrollThreshold';
 import { subscribeSessionExpired } from '../../lib/queryKeys';
 import { usePageSeo } from '../../lib/seo';
 import { cn } from '../../lib/utils';
-import { useRealtimeStatus, useTopic } from '../../services/realtime';
+import {
+  CHAT_CAPABILITIES,
+  COMMERCE_CAPABILITIES,
+  useRealtimeStatus,
+  useTopic,
+} from '../../services/realtime';
 import { useAuthStore } from '../../store/authStore';
 
 /** /admin/content/<segment> → i18n leaf under admin.cms.kinds. */
@@ -73,6 +78,7 @@ function AuthenticatedAdminLayout() {
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const role = useAuthStore((s) => s.role);
+  const permissions = useAuthStore((s) => s.permissions);
   const logoutMutation = useLogout();
   // The header bell and the Action Center read the same list of open work, so a
   // cleared queue removes the dot everywhere at once.
@@ -90,7 +96,24 @@ function AuthenticatedAdminLayout() {
   const accountMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useCrossTabSync();
-  useTopic('admin', Boolean((role === 'admin' || role === 'manager') && user));
+  // Audit F09: the confidential staff traffic moved off the shared `admin`
+  // topic onto capability-gated channels (`admin.chats`, `admin.commerce`).
+  // The admin shell joins the plain topic as before, and each confidential one
+  // only when this session actually holds a capability for it — asking for a
+  // channel the server would refuse just burns an auth round-trip.
+  const staff = Boolean((role === 'admin' || role === 'manager') && user);
+  useTopic('admin', staff);
+  useTopic(
+    'admin.chats',
+    staff && (permissions ?? []).some((p) => CHAT_CAPABILITIES.includes(p as (typeof CHAT_CAPABILITIES)[number])),
+  );
+  useTopic(
+    'admin.commerce',
+    staff &&
+      (permissions ?? []).some((p) =>
+        COMMERCE_CAPABILITIES.includes(p as (typeof COMMERCE_CAPABILITIES)[number]),
+      ),
+  );
 
   useLayoutEffect(() => {
     const headerEl = headerRef.current;

@@ -11,6 +11,7 @@ use App\Services\Finance\Integration\ReceivableLedger;
 use App\Services\Inventory\InventoryEngine;
 use App\Services\Inventory\SellableItems;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -54,7 +55,7 @@ final class RestockReturnItems
             ->whereIn('id', $dispositionIds)
             ->where('return_request_id', $request->id)
             ->where('disposition_type', 'resellable')
-            ->with('returnItem.orderItem')
+            ->with('item.orderItem')
             ->get();
 
         if ($dispositions->isEmpty()) {
@@ -71,7 +72,19 @@ final class RestockReturnItems
                     continue; // already executed — never restock a row twice
                 }
 
-                $orderItem = $disposition->returnItem?->orderItem;
+                // Audit F22 defense — a disposition's return line must belong to
+                // THIS RMA (legacy rows could otherwise drag in foreign costs).
+                $returnItem = $disposition->item;
+                if ($returnItem === null || (int) $returnItem->return_request_id !== (int) $request->id) {
+                    Log::warning('Skipped restock of foreign return disposition', [
+                        'return_request_id' => $request->id,
+                        'disposition_id' => $disposition->id,
+                    ]);
+
+                    continue;
+                }
+
+                $orderItem = $returnItem->orderItem;
                 if ($orderItem === null) {
                     continue;
                 }
@@ -103,15 +116,25 @@ final class RestockReturnItems
                 ])->save();
 
                 $restockedQty += (float) $qty;
-                if ($unitCost !== null && $unitCost > 0) {
-                    $totalCost += (int) round((float) $qty * $unitCost);
-                }
                 $movementIds[] = $result['movement']->id;
-            }
 
-            // One aggregate COGS reversal per RMA, keyed by the running cost total so
-            // replays of the same cumulative cost are naturally idempotent.
-            $this->finance->onReturnRestocked($request, $totalCost, $actor);
+                // Audit F30 — one COGS reversal PER DISPOSITION with a stable
+                // operation key. A running-total key collided whenever two
+                // batches reached the same cumulative cost and silently dropped
+                // a reversal; per-disposition keys are unique forever and the
+                // replayed restock above can never re-post one.
+                if ($unitCost !== null && $unitCost > 0) {
+                    $dispositionCost = (int) round((float) $qty * $unitCost);
+                    $totalCost += $dispositionCost;
+
+                    $this->finance->onReturnRestocked(
+                        $request,
+                        $dispositionCost,
+                        $actor,
+                        'rma:'.$request->id.':restock_disp:'.$disposition->id,
+                    );
+                }
+            }
 
             return ['restocked' => $restockedQty, 'cost_minor' => $totalCost, 'movements' => $movementIds];
         });

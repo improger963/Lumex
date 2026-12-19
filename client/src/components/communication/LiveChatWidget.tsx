@@ -257,8 +257,14 @@ export function LiveChatWidget({
     startPendingRef.current = true;
     try {
       await startChat.mutateAsync({ visitorId, name: values.name, contact: values.contact, locale: lang });
-    } catch {
-      startForm.setError('root', { message: 'common.errorDescription' });
+    } catch (err) {
+      // Audit S02: a browser that lost its binding may never re-attach to an
+      // existing transcript by knowing the contact it was opened with. The
+      // server answers 403 CHAT_ACCESS_DENIED; say so instead of a generic failure.
+      const denied = err instanceof ApiError && err.code === 'CHAT_ACCESS_DENIED';
+      startForm.setError('root', {
+        message: denied ? 'comm.chat.chatAccessDenied' : 'common.errorDescription',
+      });
     } finally {
       startPendingRef.current = false;
     }
@@ -305,6 +311,15 @@ export function LiveChatWidget({
             ? err.details.retryAfterSeconds
             : 60;
         setRateLimitMessage(t('comm.chat.rateLimitError', { seconds }));
+        return;
+      }
+      if (err instanceof ApiError && err.code === 'CHAT_ACCESS_DENIED') {
+        // Audit S02: the binding is gone and the thread has content — the
+        // message cannot ride a claim of the visitor id alone.
+        setPendingMessages((prev) =>
+          prev.map((m) => (m.localId === localId ? { ...m, status: 'failed' } : m)),
+        );
+        setRateLimitMessage(t('comm.chat.chatAccessDenied'));
         return;
       }
       setPendingMessages((prev) =>

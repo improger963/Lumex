@@ -192,6 +192,9 @@ describe('reverb channel mapping', () => {
   it('mirrors the client topics onto the channels routes/channels.php authorizes', () => {
     expect(reverbChannelForTopic('public')).toBe('public');
     expect(reverbChannelForTopic('admin')).toBe('private-admin');
+    // Audit F09: confidential staff traffic rides its own capability-gated channels.
+    expect(reverbChannelForTopic('admin.chats')).toBe('private-admin.chats');
+    expect(reverbChannelForTopic('admin.commerce')).toBe('private-admin.commerce');
     expect(reverbChannelForTopic('customer:42')).toBe('private-customer.42');
     expect(reverbChannelForTopic('chat:9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d')).toBe(
       'private-chat.9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
@@ -207,6 +210,8 @@ describe('reverb channel mapping', () => {
   it('inverts the mapping for inbound channels', () => {
     expect(reverbTopicForChannel('public')).toBe('public');
     expect(reverbTopicForChannel('private-admin')).toBe('admin');
+    expect(reverbTopicForChannel('private-admin.chats')).toBe('admin.chats');
+    expect(reverbTopicForChannel('private-admin.commerce')).toBe('admin.commerce');
     expect(reverbTopicForChannel('private-customer.42')).toBe('customer:42');
     expect(reverbTopicForChannel('private-chat.abc')).toBe('chat:abc');
     expect(reverbTopicForChannel('private-unknown')).toBeNull();

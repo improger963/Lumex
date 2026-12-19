@@ -24,9 +24,10 @@ use JsonException;
  * titles is how a bell entry ends up saying nothing.
  *
  * The bell entry is keyed on the identities the customer actually holds: a signed-in
- * order claims by user id, a guest order by the email they typed. An order's
- * `visitor_id` is deliberately NOT used — that column is the analytics bucket from the
- * checkout request, not the notification bucket in the browser's localStorage.
+ * order claims by user id, a guest order by the visitor identity the browser is
+ * bound to (audit F08 — the GuestAccess cookie issued at placement). The typed
+ * email is still delivered through the outbox, but it is no longer a bell read
+ * credential: claiming an address in a request is not proof of owning it.
  */
 final class OrderNotifications
 {
@@ -70,9 +71,15 @@ final class OrderNotifications
             return;
         }
 
-        // The mock's guard, kept: without a claimable identity the entry would be a row
-        // in a table nobody can read.
-        if ($order->user_id === null && $contact['email'] === null) {
+        // Without a claimable identity the entry would be a row in a table nobody
+        // can read. A guest order's bell entry rides the visitor identity bound to
+        // the placing browser (audit F08), not the typed email; the typed email
+        // still leaves through the outbox above.
+        $bellUserId = $order->user_id;
+        $bellEmail = $order->user_id === null ? null : $contact['email'];
+        $bellVisitorId = $order->user_id === null ? $order->visitor_id : null;
+
+        if ($bellUserId === null && $bellEmail === null && $bellVisitorId === null) {
             return;
         }
 
@@ -89,8 +96,9 @@ final class OrderNotifications
             title: $pair['title'],
             body: $pair['body'],
             options: [
-                'userId' => $order->user_id,
-                'email' => $contact['email'],
+                'userId' => $bellUserId,
+                'email' => $bellEmail,
+                'visitorId' => $bellVisitorId,
                 'linkUrl' => $order->user_id !== null
                     ? '/account/orders/'.$orderId
                     : '/track-order?orderId='.rawurlencode($orderId),

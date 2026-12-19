@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
  * One dispatch = one append-only audit row (RecordFinanceAudit) + one post-commit
  * Reverb envelope, mirroring CommerceEvent so the frontend invalidation contract
  * carries over unchanged. Financial amounts are CONFIDENTIAL: the envelope only
- * ever reaches the private `admin` channel, and the hint carries ids / status
+ * ever reaches the capability-gated `admin.commerce` channel (audit F09 — the
+ * `finance` capability is admin-only), and the hint carries ids / status
  * tokens — never balances, bank references or customer PII (§68).
  */
 final class FinanceEvent extends DomainEvent implements ShouldBroadcast
@@ -44,14 +45,15 @@ final class FinanceEvent extends DomainEvent implements ShouldBroadcast
     ) {}
 
     /**
-     * Financial postings are confidential — admin private channel only. There is
-     * deliberately no public or per-customer broadcast (§68).
+     * Financial postings are confidential — the capability-gated commerce
+     * channel only (audit F09). There is deliberately no public or
+     * per-customer broadcast (§68).
      *
      * @return array<int, PrivateChannel>
      */
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('admin')];
+        return [new PrivateChannel('admin.commerce')];
     }
 
     /**
@@ -62,7 +64,7 @@ final class FinanceEvent extends DomainEvent implements ShouldBroadcast
         return [
             'id' => (string) Str::uuid(),
             'type' => $this->broadcastType,
-            'topic' => 'admin',
+            'topic' => 'admin.commerce',
             'ts' => (int) (Carbon::now()->format('v')),
             'actor' => [
                 'id' => $this->actor?->id !== null ? (string) $this->actor->id : 'system',

@@ -351,10 +351,8 @@ export type DeleteMyAccountArgs = [
 ];
 
 export type GetInAppNotificationsArgs = [
-  params?: {
-  email?: string;
-  visitorId?: string;
-},
+  // Audit F08: the bell carries no identity params — the server resolves the
+  // caller from the session and its own guest-access cookie.
 ];
 
 export type GetProductArgs = [
@@ -375,15 +373,11 @@ export type GetVisitorChatConversationArgs = [
 ];
 
 export type MarkAllInAppNotificationsReadArgs = [
-  params?: {
-  email?: string;
-  visitorId?: string;
-},
+  // Audit F08: no identity params (see GetInAppNotificationsArgs).
 ];
 
 export type MarkInAppNotificationReadArgs = [
   id: string,
-  params?: { email?: string; visitorId?: string },
 ];
 
 export type MarkVisitorChatReadArgs = [

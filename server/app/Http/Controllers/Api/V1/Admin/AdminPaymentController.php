@@ -318,7 +318,14 @@ final class AdminPaymentController extends Controller
 
         $reasonCode = (string) $request->input('reasonCode', 'failed');
 
-        $this->payments->failPayment($attempt, $reasonCode, $request->user());
+        // Audit F14 — the engine refuses to fail an attempt that already holds
+        // money (captured) or is already terminal; surface that as a stable 409
+        // instead of a 500, and never rewrite committed money through a failure.
+        try {
+            $this->payments->failPayment($attempt, $reasonCode, $request->user());
+        } catch (RuntimeException $e) {
+            throw new ApiException(409, 'ATTEMPT_NOT_FAILABLE', $e->getMessage());
+        }
 
         $this->emitCommerce(
             AuditEvent::PaymentFailed,

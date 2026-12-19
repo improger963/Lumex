@@ -16,9 +16,10 @@ use Illuminate\Support\Str;
  * One dispatch = one audit row (RecordOrderAudit) + one post-commit Reverb
  * envelope, mirroring PricingEvent so the frontend invalidation contracts carry
  * over unchanged. Orders are CONFIDENTIAL: they never ride the public channel.
- * The envelope reaches the private `admin` topic (staff operations, status
- * counters) and — when the order is customer-owned — the owner's `customer.{id}`
- * topic (a customer with the `customers` capability can also read it, §39).
+ * The envelope reaches the capability-gated `admin.commerce` channel (audit
+ * F09 — staff operations, status counters) and — when the order is
+ * customer-owned — the owner's `customer.{id}` topic (a customer with the
+ * `customers` capability can also read it, §39).
  *
  * The `hint` carries order id / number / status tokens ONLY — never cost,
  * customer PII, addresses, coupon bodies or payment metadata.
@@ -52,14 +53,15 @@ final class OrderEvent extends DomainEvent implements ShouldBroadcast
     ) {}
 
     /**
-     * Orders are always confidential: admin topic + (if owned) the customer's
-     * private topic. There is intentionally no public broadcast (§39).
+     * Orders are always confidential: the capability-gated staff channel +
+     * (if owned) the customer's private topic. There is intentionally no
+     * public broadcast (§39).
      *
      * @return array<int, Channel|PrivateChannel>
      */
     public function broadcastOn(): array
     {
-        $channels = [new PrivateChannel('admin')];
+        $channels = [new PrivateChannel('admin.commerce')];
 
         if ($this->customerUserId !== null) {
             $channels[] = new PrivateChannel('customer.'.$this->customerUserId);
@@ -70,9 +72,9 @@ final class OrderEvent extends DomainEvent implements ShouldBroadcast
 
     /**
      * Orders are confidential, so the topic is always private: the owner's
-     * `customer:{id}` when known, otherwise `admin`. Overrides the trait's
-     * public/admin default so the client router fans to the right invalidation
-     * set (§39).
+     * `customer:{id}` when known, otherwise the staff commerce topic.
+     * Overrides the trait's public/admin default so the client router fans to
+     * the right invalidation set (§39).
      *
      * @return array<string, mixed>
      */
@@ -81,7 +83,7 @@ final class OrderEvent extends DomainEvent implements ShouldBroadcast
         return [
             'id' => (string) Str::uuid(),
             'type' => $this->broadcastType,
-            'topic' => $this->customerUserId !== null ? 'customer:'.$this->customerUserId : 'admin',
+            'topic' => $this->customerUserId !== null ? 'customer:'.$this->customerUserId : 'admin.commerce',
             'ts' => (int) (Carbon::now()->format('v')),
             'actor' => [
                 'id' => $this->actor?->id !== null ? (string) $this->actor->id : 'system',

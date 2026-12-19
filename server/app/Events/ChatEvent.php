@@ -17,12 +17,14 @@ use Illuminate\Support\Str;
  * receives events published on a topic it has joined — and the chat UI needs two
  * different audiences:
  *
- *   topic `chat:<id>`  → the participants (visitor widget + the admin thread view),
- *                        carrying the full typed payload from ChatMessageEvent /
- *                        ChatReadEvent in client/src/services/realtime/types.ts.
- *   topic `admin`      → the staff inbox, so a brand-new visitor message moves the
- *                        row to the top of the list and bumps the badge even when
- *                        nobody has that thread open.
+ *   topic `chat:<id>`    → the participants (visitor widget + the admin thread view),
+ *                          carrying the full typed payload from ChatMessageEvent /
+ *                          ChatReadEvent in client/src/services/realtime/types.ts.
+ *   topic `admin.chats`  → the staff inbox (audit F09: capability-gated — only
+ *                          staff holding `chats`/`inbox` may subscribe), so a
+ *                          brand-new visitor message moves the row to the top of
+ *                          the list and bumps the badge even when nobody has that
+ *                          thread open.
  *
  * `payload` (not `hint`) is deliberate: chat and notification events carry typed
  * data, not invalidation hints (docs/REALTIME.md §35). Only the thread instance
@@ -60,7 +62,7 @@ final class ChatEvent extends DomainEvent implements ShouldBroadcast
         }
 
         return $this->forAdminInbox
-            ? [new PrivateChannel('admin')]
+            ? [new PrivateChannel('admin.chats')]
             : [new PrivateChannel('chat.'.$this->conversationUuid)];
     }
 
@@ -79,7 +81,7 @@ final class ChatEvent extends DomainEvent implements ShouldBroadcast
         return [
             'id' => (string) Str::uuid(),
             'type' => $this->broadcastType,
-            'topic' => $this->forAdminInbox ? 'admin' : 'chat:'.$this->conversationUuid,
+            'topic' => $this->forAdminInbox ? 'admin.chats' : 'chat:'.$this->conversationUuid,
             'ts' => (int) Carbon::now()->format('v'),
             'actor' => [
                 'id' => $this->actor?->id !== null ? (string) $this->actor->id : 'system',

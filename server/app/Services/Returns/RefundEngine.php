@@ -50,6 +50,12 @@ class RefundEngine
      * Sources: paid order cancellation, approved customer return, partial
      * fulfillment correction, payment overcollection, failed delivery resolution (§39).
      *
+     * Audit F26 — eligibility subtracts OUTSTANDING obligations too: collected
+     * funds are fenced by every refund already requested/approved/pending/
+     * processing, so concurrent obligations can never over-commit the same
+     * captured money. Audit F25-replay — a deterministic idempotency key
+     * replays the existing obligation instead of dying on the unique index.
+     *
      * @param  string  $source  one of self::SOURCES
      * @param  int  $amountMinor  refund amount in minor units (from snapshot math, §38)
      * @param  array  $data  ['return_request_id' => ?int, 'idempotency_key' => ?string, 'details' => ?array]
@@ -70,13 +76,36 @@ class RefundEngine
         }
 
         return DB::transaction(function () use ($order, $source, $amountMinor, $data, $actor) {
-            $intent = $this->settledIntent($order);
+            // F25-replay — the caller's deterministic key replays cleanly.
+            $idempotencyKey = (string) ($data['idempotency_key'] ?? Str::uuid());
+            $existing = Refund::query()->where('idempotency_key', $idempotencyKey)->first();
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            // F26 — lock the funds source so concurrent obligations serialise.
+            /** @var PaymentIntent|null $intent */
+            $intent = PaymentIntent::query()
+                ->where('order_id', $order->id)
+                ->whereIn('status', ['captured', 'authorized'])
+                ->where('collected_minor', '>', 0)
+                ->orderByRaw("CASE WHEN status = 'captured' THEN 0 ELSE 1 END")
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
 
             if ($intent === null) {
                 throw new RuntimeException('no_captured_funds_for_refund');
             }
 
-            $eligible = max(0, $intent->collected_minor - $intent->refunded_minor);
+            // F26 — every non-terminal obligation already reserves a claim on
+            // the collected funds; only the free remainder is eligible.
+            $reserved = (int) Refund::query()
+                ->where('payment_intent_id', $intent->id)
+                ->whereIn('status', ['requested', 'approved', 'pending_execution', 'processing'])
+                ->sum('amount_minor');
+
+            $eligible = max(0, (int) $intent->collected_minor - (int) $intent->refunded_minor - $reserved);
             if ($amountMinor > $eligible) {
                 throw new RuntimeException('refund_exceeds_eligible_funds');
             }
@@ -91,7 +120,7 @@ class RefundEngine
                 'amount_minor' => $amountMinor,
                 'currency' => $intent->currency,
                 'status' => 'requested',
-                'idempotency_key' => (string) ($data['idempotency_key'] ?? Str::uuid()),
+                'idempotency_key' => $idempotencyKey,
                 'details' => $data['details'] ?? null,
             ]);
 
@@ -154,6 +183,15 @@ class RefundEngine
      * and manual cash/bank never blur into one path (§40). The ledger entry is
      * the authoritative settlement record — the obligation alone is never proof (§39).
      *
+     * Audit F27 — execution is claimed atomically BEFORE any provider work: a
+     * CAS pending_execution→processing (persisting the execution method) means
+     * two concurrent executions can never both move money. A 'processing'
+     * refund with a PROVIDER method is never blindly re-called (the provider may
+     * already hold the money) — it demands reconciliation; manual methods may
+     * resume. Settlement itself is one locked transaction with a STABLE ledger
+     * idempotency key and an atomic refunded-counter increment, so a replay of
+     * an already-succeeded refund is an honest no-op success.
+     *
      * @return array{success: bool, error: ?string, provider_ref: ?string}
      */
     public function executeRefund(Refund $refund, User $admin, string $executionMethod = 'manual_cash'): array
@@ -162,60 +200,110 @@ class RefundEngine
             return ['success' => false, 'error' => 'invalid_execution_method', 'provider_ref' => null];
         }
 
-        if (! in_array($refund->status, ['pending_execution', 'processing'], true)) {
+        // F27 — idempotent replay of a completed execution.
+        $current = Refund::query()->whereKey($refund->id)->first();
+        if ($current === null) {
+            return ['success' => false, 'error' => 'refund_not_found', 'provider_ref' => null];
+        }
+        if ($current->status === 'succeeded') {
+            return ['success' => true, 'error' => null, 'provider_ref' => $current->provider_ref];
+        }
+
+        if (! in_array($current->status, ['pending_execution', 'processing'], true)) {
             return ['success' => false, 'error' => 'invalid_state_for_execution', 'provider_ref' => null];
         }
 
-        $intent = $refund->intent;
+        $intent = $current->intent;
         if ($intent === null) {
             return ['success' => false, 'error' => 'missing_payment_intent', 'provider_ref' => null];
         }
 
-        $refund->update(['status' => 'processing', 'execution_method' => $executionMethod]);
+        // F27 — F27 claim: exactly one caller advances the refund to processing.
+        $claimed = Refund::query()
+            ->whereKey($current->id)
+            ->where('status', $current->status)
+            ->update([
+                'status' => 'processing',
+                'execution_method' => $executionMethod,
+                'updated_at' => now(),
+            ]);
+
+        if ($claimed === 0) {
+            return ['success' => false, 'error' => 'refund_not_claimable', 'provider_ref' => null];
+        }
+
+        // F27 — a provider refund already in flight is a reconciliation matter,
+        // never a blind re-call (the provider may already hold the money).
+        if ($current->status === 'processing' && $current->execution_method === 'provider' && $executionMethod === 'provider') {
+            return ['success' => false, 'error' => 'provider_refund_reconciliation_required', 'provider_ref' => $current->provider_ref];
+        }
 
         try {
             $providerRef = $executionMethod === 'provider'
-                ? $this->executeProviderRefund($intent, $refund)
+                ? $this->executeProviderRefund($intent, $current)
                 : null;
         } catch (RuntimeException $e) {
-            $refund->update([
+            Refund::query()->whereKey($current->id)->update([
                 'status' => 'failed',
-                'details' => array_merge($refund->details ?? [], ['failure_reason' => $e->getMessage()]),
+                'details' => array_merge($current->details ?? [], ['failure_reason' => $e->getMessage()]),
+                'updated_at' => now(),
             ]);
 
             Log::warning('Refund execution failed', [
-                'refund_id' => $refund->id,
+                'refund_id' => $current->id,
                 'error' => $e->getMessage(),
             ]);
 
             return ['success' => false, 'error' => $e->getMessage(), 'provider_ref' => null];
         }
 
-        return DB::transaction(function () use ($refund, $admin, $intent, $executionMethod, $providerRef) {
-            // Append-only ledger entry — the authoritative settlement record (§14/§39).
-            PaymentTransaction::create([
-                'order_id' => $refund->order_id,
-                'payment_intent_id' => $intent->id,
-                'actor_id' => $admin->id,
-                'actor_role' => 'admin',
-                'type' => PaymentTransactionType::Refund->value,
-                'amount_minor' => $refund->amount_minor,
-                'currency' => $refund->currency,
-                'status' => 'succeeded',
-                'provider_ref' => $providerRef,
-                'idempotency_key' => (string) Str::uuid(),
-                'metadata' => [
-                    'refund_id' => $refund->id,
-                    'source' => $refund->source,
-                    'execution_method' => $executionMethod,
-                ],
-            ]);
+        return DB::transaction(function () use ($current, $admin, $intent, $executionMethod, $providerRef) {
+            // F27 — lock both money rows; a concurrent settlement serialises.
+            /** @var Refund $lockedRefund */
+            $lockedRefund = Refund::query()->whereKey($current->id)->lockForUpdate()->firstOrFail();
 
-            $intent->refresh();
-            $intent->refunded_minor += $refund->amount_minor;
-            $intent->save();
+            if ($lockedRefund->status === 'succeeded') {
+                return ['success' => true, 'error' => null, 'provider_ref' => $lockedRefund->provider_ref];
+            }
 
-            $refund->update([
+            /** @var PaymentIntent $lockedIntent */
+            $lockedIntent = PaymentIntent::query()->whereKey($intent->id)->lockForUpdate()->firstOrFail();
+
+            // F27 — revalidate against the LOCKED counters: cumulative refunds
+            // can never exceed collected funds, even under concurrency.
+            if ((int) $lockedIntent->refunded_minor + (int) $lockedRefund->amount_minor > (int) $lockedIntent->collected_minor) {
+                throw new RuntimeException('refund_exceeds_collected_funds');
+            }
+
+            // F27 — STABLE ledger key: the settlement record exists exactly once.
+            $ledgerKey = 'refund_execution:'.$lockedRefund->id;
+            $alreadyBooked = PaymentTransaction::query()->where('idempotency_key', $ledgerKey)->exists();
+
+            if (! $alreadyBooked) {
+                // Append-only ledger entry — the authoritative settlement record (§14/§39).
+                PaymentTransaction::create([
+                    'order_id' => $lockedRefund->order_id,
+                    'payment_intent_id' => $lockedIntent->id,
+                    'actor_id' => $admin->id,
+                    'actor_role' => 'admin',
+                    'type' => PaymentTransactionType::Refund->value,
+                    'amount_minor' => $lockedRefund->amount_minor,
+                    'currency' => $lockedRefund->currency,
+                    'status' => 'succeeded',
+                    'provider_ref' => $providerRef,
+                    'idempotency_key' => $ledgerKey,
+                    'metadata' => [
+                        'refund_id' => $lockedRefund->id,
+                        'source' => $lockedRefund->source,
+                        'execution_method' => $executionMethod,
+                    ],
+                ]);
+
+                // F27 — atomic counter update under the row lock (no read-modify-write).
+                $lockedIntent->increment('refunded_minor', (int) $lockedRefund->amount_minor);
+            }
+
+            $lockedRefund->update([
                 'status' => 'succeeded',
                 'executed_by_id' => $admin->id,
                 'executed_at' => now(),
@@ -223,16 +311,16 @@ class RefundEngine
                 'provider_ref' => $providerRef,
             ]);
 
-            $this->updateOrderPaymentStatus($intent);
+            $this->updateOrderPaymentStatus($lockedIntent);
 
             // V8.3.2 §2 — connect the executed refund to FinanceEngine (revenue /
             // advance reversal). Null-guarded so the engine still works standalone.
-            $this->finance?->onRefundExecuted($refund, $admin);
+            $this->finance?->onRefundExecuted($lockedRefund, $admin);
 
             Log::info('Refund executed', [
-                'refund_id' => $refund->id,
-                'order_id' => $refund->order_id,
-                'amount_minor' => $refund->amount_minor,
+                'refund_id' => $lockedRefund->id,
+                'order_id' => $lockedRefund->order_id,
+                'amount_minor' => $lockedRefund->amount_minor,
                 'execution_method' => $executionMethod,
                 'admin_id' => $admin->id,
             ]);
@@ -267,8 +355,9 @@ class RefundEngine
     }
 
     /**
-     * Get refundable amount for an order (§38): collected minus refunded of
-     * the settled intent. Never exceeds eligible captured/collected funds.
+     * Get refundable amount for an order (§38): collected minus refunded minus
+     * outstanding obligations of the settled intent. Never exceeds eligible
+     * captured/collected funds (audit F26 — open obligations fence the remainder).
      */
     public function getRefundableAmount(Order $order): int
     {
@@ -278,7 +367,12 @@ class RefundEngine
             return 0;
         }
 
-        return max(0, $intent->collected_minor - $intent->refunded_minor);
+        $reserved = (int) Refund::query()
+            ->where('payment_intent_id', $intent->id)
+            ->whereIn('status', ['requested', 'approved', 'pending_execution', 'processing'])
+            ->sum('amount_minor');
+
+        return max(0, (int) $intent->collected_minor - (int) $intent->refunded_minor - $reserved);
     }
 
     /**
@@ -343,9 +437,10 @@ class RefundEngine
 
     /**
      * Item-level allocation breakdown (§38), computed exclusively from the
-     * immutable OrderItem snapshot. Mirrors ReturnEngine::calculateRefund math:
-     * unit share × qty, proportional line/cart/tax shares by qty ratio,
-     * clamped to the line total. Returns [] when no return request context.
+     * immutable OrderItem snapshot via the shared {@see RefundAllocator} (audit
+     * F24 — identical math to ReturnEngine::calculateRefund, so the obligation
+     * breakdown can never diverge from the calculated refund amount).
+     * Returns [] when no return request context.
      *
      * @return list<array<string, mixed>>
      */
@@ -378,24 +473,17 @@ class RefundEngine
                 continue;
             }
 
-            $orderedQty = max((float) $orderItem->quantity, 0.001);
-            $ratio = min($qty / $orderedQty, 1.0);
+            $share = RefundAllocator::breakdown($orderItem, $qty);
 
             $allocations[] = [
                 'order_item_id' => $orderItem->id,
                 'quantity' => $qty,
                 'unit_base_minor' => (int) $orderItem->unit_base_minor,
-                'unit_applied_minor' => (int) round($orderItem->unit_applied_minor * $qty),
-                'line_discount_minor' => (int) round($orderItem->line_discount_minor * $ratio),
-                'cart_allocation_minor' => (int) round($orderItem->cart_allocation_minor * $ratio),
-                'tax_alloc_minor' => (int) round($orderItem->tax_alloc_minor * $ratio),
-                'line_total_minor' => max(0, min(
-                    (int) round($orderItem->unit_applied_minor * $qty)
-                        - (int) round($orderItem->line_discount_minor * $ratio)
-                        - (int) round($orderItem->cart_allocation_minor * $ratio)
-                        + (int) round($orderItem->tax_alloc_minor * $ratio),
-                    (int) $orderItem->line_total_minor
-                )),
+                'unit_applied_minor' => $share['unit_share_minor'],
+                'line_discount_minor' => (int) $orderItem->line_discount_minor,
+                'cart_allocation_minor' => $share['cart_share_minor'],
+                'tax_alloc_minor' => $share['tax_share_minor'],
+                'line_total_minor' => $share['line_refund_minor'],
                 'snapshot' => [
                     'order_item_id' => $orderItem->id,
                     'sku' => $orderItem->sku,

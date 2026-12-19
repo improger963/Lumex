@@ -33,8 +33,9 @@ export interface WebSocketLike {
  *   (`InteractsWithPrivateChannels::verify`), so an auth string minted for any
  *   other socket is rejected.
  * - subscribe: `pusher:subscribe { channel, auth }`. Public channels need no
- *   `auth`; `private-admin`, `private-customer.{id}` and `private-chat.{uuid}`
- *   are answered by `POST /broadcasting/auth` on the Laravel app
+ *   `auth`; `private-admin`, `private-admin.chats`, `private-admin.commerce`,
+ *   `private-customer.{id}` and `private-chat.{uuid}` are answered by
+ *   `POST /broadcasting/auth` on the Laravel app
  *   (`routes/channels.php`), which authorizes against the *session cookie* —
  *   the default guard is `web`. A guest has no session, so those topics stay
  *   unsubscribed here by design and the screens refetch over HTTP.
@@ -97,6 +98,8 @@ const DEFAULT_AUTH_PATH = '/broadcasting/auth';
 export function reverbChannelForTopic(topic: RealtimeTopic): string | null {
   if (topic === 'public') return 'public';
   if (topic === 'admin') return 'private-admin';
+  if (topic === 'admin.chats') return 'private-admin.chats';
+  if (topic === 'admin.commerce') return 'private-admin.commerce';
   if (topic.startsWith('customer:')) {
     const target = topic.slice('customer:'.length);
     if (target.startsWith('visitor:')) return null;
@@ -112,6 +115,8 @@ export function reverbChannelForTopic(topic: RealtimeTopic): string | null {
 export function reverbTopicForChannel(channel: string): RealtimeTopic | null {
   if (channel === 'public') return 'public';
   if (channel === 'private-admin') return 'admin';
+  if (channel === 'private-admin.chats') return 'admin.chats';
+  if (channel === 'private-admin.commerce') return 'admin.commerce';
   if (channel.startsWith('private-customer.')) {
     return `customer:${channel.slice('private-customer.'.length)}`;
   }

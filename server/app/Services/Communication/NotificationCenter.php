@@ -21,11 +21,14 @@ use Illuminate\Support\Collection;
  * a notification. (Whether an EMAIL or SMS actually left the building is recorded
  * separately in OutboxMessage, and an entry here does not imply either.)
  *
- * The read half is ownership, not authorization: `identity()` rebuilds exactly the
- * three claim keys the client uses (user id, email, visitor id), and every query is
- * filtered by them. A signed-in caller's email is ALWAYS their account's — the mock
- * ignores a supplied `email` param once there is a session, and so does this, which is
- * what stops one account from reading another guest's bucket by guessing its address.
+ * The read half is ownership, not authorization: `identity()` rebuilds the
+ * claim keys from the only credentials the server trusts — the Sanctum session
+ * and the encrypted guest cookie (audit F08) — and every query is filtered by
+ * them. A caller-supplied `email` or `visitorId` parameter is never consulted:
+ * claiming a string is not proof of it. The account email bucket only opens
+ * for a signed-in session (the email is the account's own, verified at auth
+ * time); a guest's visitor bucket opens only through a GuestAccess cookie the
+ * server issued when the guest identity was genuinely established.
  */
 final class NotificationCenter
 {
@@ -77,24 +80,22 @@ final class NotificationCenter
     }
 
     /**
-     * Who is asking, in the client's own terms. `email` only counts when there is no
-     * session — see the class note — and an empty identity is legal: the bell answers
-     * with nothing rather than a 401, because the widget polls before anyone has signed
-     * in.
+     * Who is asking, rebuilt from server-verified credentials only (audit F08).
+     * `$boundVisitorId` comes from GuestAccess::boundVisitorId() — the encrypted
+     * cookie issued at guest-order placement or support-thread open, never from
+     * request input. An empty identity is legal: the bell answers with nothing
+     * rather than a 401, because the widget polls before anyone has signed in.
      *
      * @return array{userId: int|null, email: string|null, visitorId: string|null}
      */
-    public function identity(?Authenticatable $user, mixed $email = null, mixed $visitorId = null): array
+    public function identity(?Authenticatable $user, ?string $boundVisitorId = null): array
     {
         $account = $user instanceof User ? $user : null;
-        $claim = $account !== null
-            ? mb_strtolower(trim((string) $account->email))
-            : mb_strtolower(trim((string) $email));
 
         return [
             'userId' => $account?->id,
-            'email' => $claim !== '' ? $claim : null,
-            'visitorId' => self::clean(is_string($visitorId) ? $visitorId : null, 64),
+            'email' => $account !== null ? mb_strtolower(trim((string) $account->email)) : null,
+            'visitorId' => self::clean($boundVisitorId, 64),
         ];
     }
 

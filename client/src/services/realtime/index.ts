@@ -19,7 +19,10 @@ export {
   canReceiveEvent,
   canSubscribeTopic,
   estimateEventBytes,
+  hasStaffCapability,
   isWithinMessageSizeLimit,
+  CHAT_CAPABILITIES,
+  COMMERCE_CAPABILITIES,
   type RealtimeSessionContext,
 } from './permissions';
 export { useRealtimeEvent, useRealtimeStatus, useTopic } from './hooks';

@@ -17,6 +17,11 @@ use App\Models\PaymentIntent;
  * If official specifications or credentials are unavailable, keep the provider
  * disabled and document the exact missing requirements (§10).
  * Do not simulate successful real payments (§10).
+ *
+ * Audit F16 — the provider is NOT IMPLEMENTED: no official merchant API call,
+ * signature verification or callback processing exists. Configuration values
+ * alone never make it live; capabilities are advertised only once the official
+ * integration is implemented and sandbox-tested ({@see self::isImplemented()}).
  */
 class IdramPaymentProvider implements PaymentProviderAdapter
 {
@@ -30,15 +35,29 @@ class IdramPaymentProvider implements PaymentProviderAdapter
         return 'Idram';
     }
 
+    /**
+     * Audit F16 — the honest implementation gate. Flips to true ONLY when the
+     * official merchant integration (API calls, signature verification, callback
+     * processing) is implemented and verified against the provider sandbox.
+     * Credentials in configuration are necessary but never sufficient.
+     */
+    public function isImplemented(): bool
+    {
+        return false;
+    }
+
     public function capabilities(): array
     {
+        // Audit F16 — advertise only what is actually implemented. Every rail is
+        // false until the official integration lands; enabling any flag here
+        // before then would let the platform route real money through a stub.
         return [
-            'supports_authorization' => true,
-            'supports_capture' => true,
+            'supports_authorization' => false,
+            'supports_capture' => false,
             'supports_partial_refunds' => false,
-            'supports_webhooks' => true,
-            'supports_callbacks' => true,
-            'requires_redirect' => true,
+            'supports_webhooks' => false,
+            'supports_callbacks' => false,
+            'requires_redirect' => false,
         ];
     }
 
@@ -146,6 +165,12 @@ class IdramPaymentProvider implements PaymentProviderAdapter
 
     public function isConfigured(): bool
     {
+        // Audit F16 — configured credentials never activate an unimplemented
+        // provider; the official integration must exist first.
+        if (! $this->isImplemented()) {
+            return false;
+        }
+
         $config = config('lumex.payments.idram', []);
 
         // Check required configuration

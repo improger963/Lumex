@@ -13,6 +13,7 @@ use App\Models\ReturnRequest;
 use App\Models\ReturnStatusHistory;
 use App\Models\User;
 use App\Support\DocumentNumbers;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -66,6 +67,13 @@ class ReturnEngine
      * (policy); quantities are validated against fulfilled quantities and
      * previous/pending returns (§34).
      *
+     * Audit F20 — validation runs INSIDE the transaction with the order items
+     * row-locked, so two concurrent requests serialise instead of both passing
+     * the cap and over-committing the same units. Duplicate input lines for the
+     * same order item are aggregated (the schema is unique per line), and
+     * COMPLETED returns count toward the committed quantity — goods already
+     * returned can never be returned again (§34).
+     *
      * @param  array  $items  list of ['order_item_id' => int, 'requested_qty' => numeric]
      */
     public function createRequest(Order $order, string $returnType, string $reasonCode, array $items, array $contact = []): ReturnRequest
@@ -75,9 +83,23 @@ class ReturnEngine
             throw new RuntimeException('return_not_eligible:'.$eligibility['reason']);
         }
 
-        $this->assertItemsValid($order, $items);
-
         return DB::transaction(function () use ($order, $returnType, $reasonCode, $items, $contact) {
+            // F20 — serialize concurrent creations on the order's own lines.
+            $orderItems = OrderItem::query()
+                ->where('order_id', $order->id)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            // F20 — aggregate duplicate lines before the unique-constraint write.
+            $aggregated = [];
+            foreach ($items as $item) {
+                $orderItemId = (int) ($item['order_item_id'] ?? 0);
+                $aggregated[$orderItemId] = ($aggregated[$orderItemId] ?? 0.0) + (float) $item['requested_qty'];
+            }
+
+            $this->assertItemsValid($order, $orderItems, $aggregated);
+
             $request = ReturnRequest::create([
                 'order_id' => $order->id,
                 'user_id' => $order->user_id,
@@ -94,11 +116,11 @@ class ReturnEngine
                 'photos' => $contact['photos'] ?? null,
             ]);
 
-            foreach ($items as $item) {
+            foreach ($aggregated as $orderItemId => $qty) {
                 ReturnItem::create([
                     'return_request_id' => $request->id,
-                    'order_item_id' => $item['order_item_id'],
-                    'requested_qty' => $item['requested_qty'],
+                    'order_item_id' => $orderItemId,
+                    'requested_qty' => $qty,
                 ]);
             }
 
@@ -108,7 +130,7 @@ class ReturnEngine
                 'request_id' => $request->id,
                 'order_id' => $order->id,
                 'rma' => $request->rma_number,
-                'lines' => count($items),
+                'lines' => count($aggregated),
             ]);
 
             return $request;
@@ -118,68 +140,139 @@ class ReturnEngine
     /**
      * Authorize or reject (§35). Approval alone neither restocks nor refunds.
      * Fully approved requests move to awaiting_receipt.
+     *
+     * Audit F21 — the state is re-checked under a row lock (a concurrent verb
+     * can never slip between the check and the write). Approval quantities are
+     * fenced: unknown order items are rejected, each approval is capped at the
+     * requested quantity AND at the remaining eligible units (fulfilled minus
+     * what every other request already committed). No quantity map with
+     * approved=true means "approve the full requested quantity"; a partial map
+     * treats missing lines as zero.
      */
     public function authorize(ReturnRequest $request, User $admin, bool $approved, ?string $rejectionReason = null, ?array $approvedQtyByItem = null): ReturnRequest
     {
-        if (! in_array($request->status, ['pending_review'], true)) {
-            throw new RuntimeException('invalid_state_for_authorization');
-        }
-
         return DB::transaction(function () use ($request, $admin, $approved, $rejectionReason, $approvedQtyByItem) {
+            /** @var ReturnRequest $locked */
+            $locked = ReturnRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, ['pending_review'], true)) {
+                throw new RuntimeException('invalid_state_for_authorization');
+            }
+
+            $locked->load('items.orderItem');
+
             if ($approved) {
-                if ($approvedQtyByItem !== null) {
-                    foreach ($request->items as $item) {
-                        $item->update([
-                            'approved_qty' => $approvedQtyByItem[$item->order_item_id] ?? 0,
-                        ]);
+                // F21 — reject input lines that do not belong to this request.
+                $known = $locked->items->keyBy('order_item_id');
+                foreach ((array) $approvedQtyByItem as $orderItemId => $qty) {
+                    if (! $known->has((int) $orderItemId)) {
+                        throw new RuntimeException('unknown_order_item');
                     }
                 }
 
-                $anyApproved = $request->items()->where('approved_qty', '>', 0)->exists();
+                // F21 — committed units from every OTHER request (completed ones
+                // included: goods already returned stay returned).
+                $committedOther = $this->committedQtyByOrderItem($locked->order_id, (int) $locked->id);
 
-                $request->update([
+                foreach ($locked->items as $item) {
+                    $requested = (float) $item->requested_qty;
+
+                    // F21 — approval without a quantity map approves the full request.
+                    $want = $approvedQtyByItem === null
+                        ? $requested
+                        : (float) ($approvedQtyByItem[$item->order_item_id] ?? 0);
+
+                    if ($want < 0 || $want > $requested) {
+                        throw new RuntimeException('approved_exceeds_requested');
+                    }
+
+                    $committedElsewhere = (float) ($committedOther[$item->order_item_id] ?? 0);
+                    $eligible = max(0.0, (float) ($item->orderItem?->fulfilled_qty ?? 0) - $committedElsewhere);
+
+                    if ($want > $eligible) {
+                        throw new RuntimeException('approved_exceeds_eligible_units');
+                    }
+
+                    $item->update(['approved_qty' => $want]);
+                }
+
+                $anyApproved = $locked->items()->where('approved_qty', '>', 0)->exists();
+
+                $locked->update([
                     'status' => $anyApproved ? 'awaiting_receipt' : 'rejected',
                     'approved_by_id' => $admin->id,
                     'approved_at' => now(),
                     'rejection_reason_code' => $anyApproved ? null : ($rejectionReason ?? 'none_approved'),
                 ]);
 
-                $this->recordHistory($request, 'pending_review', $anyApproved ? 'awaiting_receipt' : 'rejected',
+                $this->recordHistory($locked, 'pending_review', $anyApproved ? 'awaiting_receipt' : 'rejected',
                     $anyApproved ? 'return_approved' : 'nothing_approved', $admin->id, 'admin');
             } else {
-                $request->update([
+                $locked->update([
                     'status' => 'rejected',
                     'rejection_reason_code' => $rejectionReason ?? 'rejected',
                 ]);
 
-                $this->recordHistory($request, 'pending_review', 'rejected', 'return_rejected', $admin->id, 'admin');
+                $this->recordHistory($locked, 'pending_review', 'rejected', 'return_rejected', $admin->id, 'admin');
             }
 
             Log::info('Return authorization decided', [
-                'request_id' => $request->id,
+                'request_id' => $locked->id,
                 'admin_id' => $admin->id,
                 'approved' => $approved,
             ]);
 
-            return $request->fresh();
+            return $locked->fresh();
         });
     }
 
     /**
      * Record physical receipt (§36). Received quantities are frozen in the
      * receipt snapshot; the request moves to received.
+     *
+     * Audit F21 — state is re-checked under a row lock; unknown order items are
+     * rejected; and received quantity can never exceed the APPROVED quantity of
+     * its line (over-receipt is physically meaningless and would inflate every
+     * downstream refund/restock figure).
      */
     public function recordReceipt(ReturnRequest $request, User $employee, array $receivedQtyByItem): ReturnReceipt
     {
-        if (! in_array($request->status, ['awaiting_receipt', 'approved'], true)) {
-            throw new RuntimeException('invalid_state_for_receipt');
-        }
-
         return DB::transaction(function () use ($request, $employee, $receivedQtyByItem) {
+            /** @var ReturnRequest $locked */
+            $locked = ReturnRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, ['awaiting_receipt', 'approved'], true)) {
+                throw new RuntimeException('invalid_state_for_receipt');
+            }
+
+            $locked->load('items');
+
+            // F21 — reject input lines that do not belong to this request.
+            $known = $locked->items->keyBy('order_item_id');
+            foreach ((array) $receivedQtyByItem as $orderItemId => $qty) {
+                if (! $known->has((int) $orderItemId)) {
+                    throw new RuntimeException('unknown_order_item');
+                }
+            }
+
             $snapshot = [];
 
-            foreach ($request->items as $item) {
+            foreach ($locked->items as $item) {
                 $qty = (float) ($receivedQtyByItem[$item->order_item_id] ?? 0);
+
+                if ($qty < 0) {
+                    throw new RuntimeException('invalid_quantity');
+                }
+
+                // F21 — never receive more than was approved. Legacy rows
+                // approved before per-item fencing existed cap at requested.
+                $approved = $item->approved_qty !== null
+                    ? (float) $item->approved_qty
+                    : (float) $item->requested_qty;
+                if ($qty > $approved) {
+                    throw new RuntimeException('received_exceeds_approved');
+                }
+
                 $item->update(['received_qty' => $qty]);
                 $snapshot[] = [
                     'order_item_id' => $item->order_item_id,
@@ -188,17 +281,17 @@ class ReturnEngine
             }
 
             $receipt = ReturnReceipt::create([
-                'return_request_id' => $request->id,
+                'return_request_id' => $locked->id,
                 'received_by_id' => $employee->id,
                 'received_at' => now(),
                 'items_snapshot' => $snapshot,
             ]);
 
-            $request->update(['status' => 'received']);
-            $this->recordHistory($request, 'awaiting_receipt', 'received', 'goods_received', $employee->id, 'admin');
+            $locked->update(['status' => 'received']);
+            $this->recordHistory($locked, 'awaiting_receipt', 'received', 'goods_received', $employee->id, 'admin');
 
             Log::info('Return receipt recorded', [
-                'request_id' => $request->id,
+                'request_id' => $locked->id,
                 'receipt_id' => $receipt->id,
                 'employee_id' => $employee->id,
             ]);
@@ -244,31 +337,76 @@ class ReturnEngine
      * cost (§37) — that movement is executed by the caller through InventoryEngine,
      * never here. Non-sellable stock is never exposed as available (§37).
      *
+     * Audit F22 — a disposition can only reference a return line OF THIS
+     * REQUEST (foreign rows are rejected outright), the state is re-checked
+     * under a row lock, and the cumulative disposition quantity per line can
+     * never exceed what was physically received (repeatable inspection must not
+     * invent units that never arrived).
+     *
      * @param  array  $dispositions  list of ['return_item_id', 'disposition_type', 'quantity', 'notes']
      */
     public function recordDispositions(ReturnRequest $request, User $decider, array $dispositions): void
     {
-        if (! in_array($request->status, ['under_inspection'], true)) {
-            throw new RuntimeException('invalid_state_for_disposition');
-        }
-
         DB::transaction(function () use ($request, $decider, $dispositions) {
+            /** @var ReturnRequest $locked */
+            $locked = ReturnRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($locked->status, ['under_inspection'], true)) {
+                throw new RuntimeException('invalid_state_for_disposition');
+            }
+
+            $locked->load('items');
+
+            // F22 — resolve items THROUGH the request only: a disposition can
+            // never touch a line belonging to another RMA or another order.
+            $owned = $locked->items->keyBy('id');
+
+            // F22 — cumulative cap per line, seeded with what is already recorded
+            // and accumulated within this very call (same-line duplicates included).
+            $already = ReturnDisposition::query()
+                ->where('return_request_id', $locked->id)
+                ->get()
+                ->groupBy('return_item_id');
+            $used = [];
+            foreach ($already as $itemId => $rows) {
+                $used[(int) $itemId] = array_sum(array_map(fn ($r): float => (float) $r->quantity, $rows->all()));
+            }
+
             foreach ($dispositions as $d) {
+                $itemId = (int) $d['return_item_id'];
+                $item = $owned->get($itemId);
+
+                if ($item === null) {
+                    throw new RuntimeException('disposition_item_not_owned');
+                }
+
+                $qty = (float) $d['quantity'];
+                if ($qty <= 0) {
+                    throw new RuntimeException('invalid_quantity');
+                }
+
+                $received = (float) ($item->received_qty ?? 0);
+                $used[$itemId] = ($used[$itemId] ?? 0.0) + $qty;
+
+                if ($used[$itemId] > $received) {
+                    throw new RuntimeException('disposition_exceeds_received');
+                }
+
                 ReturnDisposition::create([
-                    'return_request_id' => $request->id,
-                    'return_item_id' => $d['return_item_id'],
+                    'return_request_id' => $locked->id,
+                    'return_item_id' => $itemId,
                     'disposition_type' => $d['disposition_type'],
-                    'quantity' => $d['quantity'],
+                    'quantity' => $qty,
                     'decided_by_id' => $decider->id,
                     'decided_at' => now(),
                     'notes' => $d['notes'] ?? null,
                 ]);
             }
 
-            $this->recordHistory($request, 'under_inspection', 'under_inspection', 'dispositions_recorded', $decider->id, 'admin');
+            $this->recordHistory($locked, 'under_inspection', 'under_inspection', 'dispositions_recorded', $decider->id, 'admin');
 
             Log::info('Return dispositions recorded', [
-                'request_id' => $request->id,
+                'request_id' => $locked->id,
                 'decider_id' => $decider->id,
                 'count' => count($dispositions),
             ]);
@@ -277,9 +415,9 @@ class ReturnEngine
 
     /**
      * Refund obligation amount (§38). Derived exclusively from the immutable
-     * order commercial snapshot: applied unit price × returned qty, minus the
-     * proportional line/cart discount share, plus the proportional tax share,
-     * capped by the line total. Current prices are never used (§32/§38).
+     * order commercial snapshot via the shared {@see RefundAllocator} (audit
+     * F24 — the unit share never subtracts the line discount twice and the cap
+     * is the tax-inclusive paid line). Current prices are never used (§32/§38).
      * No restocking fees are invented (§38).
      */
     public function calculateRefund(ReturnRequest $request): int
@@ -297,18 +435,7 @@ class ReturnEngine
                 continue;
             }
 
-            $orderedQty = max((float) $orderItem->quantity, 0.001);
-            $ratio = min($qty / $orderedQty, 1.0);
-
-            $unitShare = (int) round($orderItem->unit_applied_minor * $qty);
-            $lineDiscountShare = (int) round($orderItem->line_discount_minor * $ratio);
-            $cartShare = (int) round($orderItem->cart_allocation_minor * $ratio);
-            $taxShare = (int) round($orderItem->tax_alloc_minor * $ratio);
-
-            $lineRefund = $unitShare - $lineDiscountShare - $cartShare + $taxShare;
-            $lineRefund = max(0, min($lineRefund, $orderItem->line_total_minor));
-
-            $total += $lineRefund;
+            $total += RefundAllocator::forLine($orderItem, $qty);
         }
 
         // Cumulative refunds never exceed eligible collected funds (§38).
@@ -387,45 +514,77 @@ class ReturnEngine
 
     /**
      * Validate requested quantities against fulfilled quantities and existing
-     * open/approved returns (§34 — no duplicates for the same remaining qty).
+     * committed returns (§34 — no duplicates for the same remaining qty).
+     * Audit F20 — COMPLETED requests count toward the committed quantity: goods
+     * already returned through a closed RMA are never returnable again.
+     *
+     * @param  Collection<int, OrderItem>  $orderItems
+     * @param  array<int, float>  $aggregated  requested qty per order item id
      */
-    protected function assertItemsValid(Order $order, array $items): void
+    protected function assertItemsValid(Order $order, $orderItems, array $aggregated): void
     {
-        $orderItems = OrderItem::query()
-            ->where('order_id', $order->id)
-            ->get()
-            ->keyBy('id');
+        $committed = $this->committedQtyByOrderItem($order->id);
 
-        // Already committed quantities from non-cancelled requests (§34).
-        $committed = ReturnItem::query()
-            ->whereIn('order_item_id', $orderItems->keys())
-            ->whereHas('request', function ($q) {
-                $q->whereNotIn('status', ['rejected', 'cancelled', 'completed']);
-            })
-            ->get()
-            ->groupBy('order_item_id');
-
-        foreach ($items as $item) {
-            $orderItem = $orderItems->get($item['order_item_id'] ?? 0);
+        foreach ($aggregated as $orderItemId => $requested) {
+            $orderItem = $orderItems->get($orderItemId);
 
             if ($orderItem === null) {
                 throw new RuntimeException('order_item_not_found');
             }
 
-            $requested = (float) $item['requested_qty'];
             if ($requested <= 0) {
                 throw new RuntimeException('invalid_quantity');
             }
 
             $fulfilled = (float) $orderItem->fulfilled_qty;
-            $alreadyRequested = $committed
-                ->get($orderItem->id, collect())
-                ->sum(fn ($ri) => max((float) ($ri->requested_qty ?? 0), (float) ($ri->approved_qty ?? 0)));
+            $alreadyCommitted = (float) ($committed[$orderItemId] ?? 0);
 
-            if ($requested > $fulfilled - $alreadyRequested) {
+            if ($requested > $fulfilled - $alreadyCommitted) {
                 throw new RuntimeException('quantity_exceeds_eligible');
             }
         }
+    }
+
+    /**
+     * Audit F20 — units already committed by OTHER return requests on this order.
+     * Active requests commit max(requested, approved); COMPLETED requests commit
+     * what was actually resolved (received ?? approved ?? requested). Rejected
+     * and cancelled requests commit nothing.
+     *
+     * @return array<int, float> order_item_id => committed qty
+     */
+    protected function committedQtyByOrderItem(int $orderId, ?int $excludeRequestId = null): array
+    {
+        $rows = ReturnItem::query()
+            ->whereIn('order_item_id', function ($q) use ($orderId) {
+                $q->select('id')->from('order_items')->where('order_id', $orderId);
+            })
+            ->whereHas('request', function ($q) use ($excludeRequestId) {
+                $q->whereNotIn('status', ['rejected', 'cancelled']);
+                if ($excludeRequestId !== null) {
+                    $q->where('id', '!=', $excludeRequestId);
+                }
+            })
+            ->with('request:id,status')
+            ->get();
+
+        $committed = [];
+        foreach ($rows as $row) {
+            $status = $row->request?->status;
+            if ($status === null) {
+                continue;
+            }
+
+            // F20 — a completed RMA commits what was actually resolved; an
+            // active RMA commits its fence (max of requested/approved).
+            $qty = $status === 'completed'
+                ? (float) ($row->received_qty ?? $row->approved_qty ?? $row->requested_qty)
+                : max((float) $row->requested_qty, (float) ($row->approved_qty ?? 0));
+
+            $committed[(int) $row->order_item_id] = ($committed[(int) $row->order_item_id] ?? 0.0) + $qty;
+        }
+
+        return $committed;
     }
 
     /**

@@ -47,7 +47,7 @@ class ConfirmBankTransfer
         // received amount; the remainder stays owed on the intent.
         $captureAmount = min($receivedMinor, $attempt->amount_minor);
 
-        return DB::transaction(function () use ($attempt, $admin, $captureAmount, $reference, $notes) {
+        return DB::transaction(function () use ($attempt, $admin, $receivedMinor, $captureAmount, $reference, $notes) {
             $attempt->provider_metadata = array_filter([
                 'reference' => $reference,
                 'notes' => $notes,

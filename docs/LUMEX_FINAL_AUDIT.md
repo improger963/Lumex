@@ -135,6 +135,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Unpatched HTTP/proxy/signature, session/cache and mail-processing issues create avoidable security exposure. Advisory entries may overlap across packages; they are not 26 independently demonstrated application exploits. PostgreSQL session and Symfony HttpCache/access-control prerequisites, for example, were not established here.
 - Concrete fix: Perform a compatible targeted dependency update to patched releases (the audited ranges indicate Guzzle 7.19.1 and Symfony 7.4.27 on these lines), re-audit, and regression-test proxy/IP handling, signed URLs, uploads, sessions and mail. Do not suppress advisories as remediation.
 - Complexity: M; no dependency update was performed in this audit.
+- Remediation status (Remediation 01, 2026-12-19): RESOLVED in code. Targeted compatible updates landed; `composer audit` now reports zero advisories and the full server suite (253 tests, 2117 assertions) is green. REMAINING: the U02 staging regressions (proxy/IP handling, signed URLs, uploads, sessions, mail) still require HTTPS staging verification after the dependency updates.
 
 ### F08 — P1 — Guest notification identifiers are treated as ownership proof
 - Module / status: Notifications/privacy; source-confirmed authorization weakness.
@@ -143,6 +144,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Knowledge of a matching email or visitor ID can expose another recipient's notifications; the same identity is used for read-state changes. No real third-party data was retrieved to demonstrate this.
 - Concrete fix: Scope authenticated access to account identity and securely bound guest identities; use a signed, expiring server-issued guest capability or verified contact-ownership flow. Do not accept arbitrary email as a read credential.
 - Complexity: M with guest/account and cross-recipient regression tests.
+- Remediation status (Remediation 01, 2026-12-19): RESOLVED in code. `NotificationIdentityRequest` deleted; bell identity now derives only from the server-verified session (account email) and a new `GuestAccess` service that issues an encrypted, expiring, HttpOnly cookie at the moments a guest identity is genuinely established (guest checkout placement, visitor chat start/message). Caller-supplied `email`/`visitorId` query and body params are no longer read by the bell; guest-order bell rows are keyed by the order's server-side `visitor_id`. The client no longer sends identity claims (`notification.ts`, `notificationTransport.ts`, `facadeContracts.ts`, `useCommunication.ts`). Regression tests: `NotificationContractTest` (claims yield nothing; bound cookie reads and marks its own bucket). REMAINING: pre-fix bell rows written keyed by a claimed email are not reachable through the bell for guests (no data mutation was performed — non-destructive constraint); a verified contact-ownership recovery flow remains future work.
 
 ### F09 — P1 — Any staff capability grants access to sensitive common-channel events
 - Module / status: Reverb/RBAC; source-confirmed confidentiality failure.
@@ -151,6 +153,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: A staff member without chat/inbox permission can receive support transcripts through the shared channel. Other common-channel event classes require the same capability review; this is not public anonymous broadcasting.
 - Concrete fix: Separate capability-authorized channels or send only nonconfidential invalidation signals on the common channel and fetch details through authorized APIs. Apply deny-by-default authorization to each sensitive audience.
 - Complexity: M.
+- Remediation status (Remediation 01, 2026-12-19): RESOLVED in code. `routes/channels.php` now authorizes `admin.chats` (chats/inbox capability) and `admin.commerce` (any of orders/payments/delivery/returns/finance) alongside the retained non-confidential `admin` (isStaff). `ChatEvent` staff envelopes moved to `admin.chats`; `CommerceEvent`, the `OrderEvent` admin side and `FinanceEvent` moved to `admin.commerce`; `admin` keeps only non-confidential operational events. The client mirrors the capability gate (`permissions.ts`), carries the session's permission list into the realtime session context (`providers.tsx`), maps the new channels (`ReverbTransport.ts`) and joins each confidential topic only when the session holds a capability (`AdminLayout.tsx`). Tests: `BroadcastingAuthContractTest` (per-capability channel authorization, both directions) and client realtime tests. REMAINING: channel authorization was verified with the null broadcast driver (U12); a live Reverb staging check is still owed.
 
 ### F10 — P1 — Return restock acquisition costs are broadcast to the customer audience
 - Module / status: Commercial confidentiality; source-confirmed payload exposure.
@@ -159,6 +162,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: A subscribed owning customer can receive internal acquisition/restock costs. This does not mean unrelated customers or anonymous visitors can subscribe.
 - Concrete fix: Remove internal costs from customer events and construct separate staff/customer payload projections; review other hints and actor metadata for the same audience mismatch.
 - Complexity: S–M.
+- Remediation status (Remediation 01, 2026-12-19): RESOLVED in code. `CommerceEvent` is staff-only (`admin.commerce`); the owning customer now receives a separate `CustomerCommerceEvent` on `customer.{userId}` projected through an ALLOWLIST (`orderId`, `rma`, `status`) with a `system` actor, so `cost_minor` and any future hint key can never reach the customer projection. `RecordsCommerceMutation` dual-dispatches both projections; `RecordCommerceAudit` still records one audit row per mutation. Tests: `CommerceContractTest`, `FinanceIntegrationContractTest` (full suite green). REMAINING: none identified for this finding; the staff hint itself remains confidential by design and rides only the capability-gated channel.
 
 ### F11 — P1 — Bank confirmation transaction omits a required closure capture
 - Module / status: Bank collection; source-confirmed deterministic failure.
@@ -167,6 +171,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Authorized reconciliation cannot reliably complete; the transaction can roll back instead of recording received funds. No confirmation was executed during this audit.
 - Concrete fix: Capture the variable explicitly, test exact/partial/excess received amounts and rollback, and ensure reported received money remains distinct from applied capture money.
 - Complexity: S; partial-payment continuation also requires F15.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. The `ConfirmBankTransfer` transaction closure now explicitly captures attempt, actor, received amount, capture amount, reference and notes; the capture amount is `min(received, attempt amount)` and metadata keeps `received_minor` distinct from the applied capture money, so reported received funds never get conflated with captured funds. The partial-bank remainder path (F15) is exercised end-to-end in `AuditRemediation02ContractTest`. REMAINING: none for this finding.
 
 ### F12 — P2 — Payment-intent cancellation omits its reason from the closure
 - Module / status: Payment lifecycle; source-confirmed deterministic failure.
@@ -175,6 +180,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Cancelling a nonterminal intent can fail and roll back pending-attempt cancellation.
 - Concrete fix: Capture the reason and test custom/default reasons and terminal no-op behavior.
 - Complexity: S.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. `cancelPaymentIntent` captures the reason in the transaction closure and `transitionIntentStatus` uses `$reason ?: 'cancelled'`; open pending/authorized attempts are cancelled with the intent. Contract test covers a custom-reason cancellation cascading to open attempts. REMAINING: none for this finding.
 
 ### F13 — P1 — Payment capture is not serialized or semantically idempotent
 - Module / status: Collection/data integrity; source-confirmed race boundary, no concurrent settlement executed.
@@ -183,6 +189,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Concurrent confirmation can append duplicate economic capture records, overcollect an intent through distinct attempts, or lose counter increments. Finance source keys based on newly created transaction IDs do not deduplicate the underlying economic event. Existing checked rows had no duplicate capture groups; actual provider double charging is not demonstrated.
 - Concrete fix: Lock intent/order/attempt in a consistent order, recheck status and aggregate outstanding funds, claim capture once, enforce a stable semantic ledger key and provider idempotency, and atomically update counters.
 - Complexity: L with MySQL concurrent-process and retry tests.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. `capturePayment`/`createAttempt` now lock intent first then attempt in a consistent order, recheck the locked status, enforce the active-attempt invariant (no open sibling while capturing), revalidate the aggregate outstanding cap (`capture_exceeds_outstanding`), claim the capture once via CAS, and carry the stable semantic ledger key `capture:attempt:{id}` so a replayed confirmation can never append a second economic record; counters are updated atomically under the lock. Tests: capture cap, replay idempotency, single open attempt, overcollection refusal. REMAINING: concurrent-process MySQL acceptance tests under real parallel workers are owed on staging; the logic-level serialization is proven in the contract suite.
 
 ### F14 — P1 — Explicit failure can overwrite a captured attempt
 - Module / status: Payment lifecycle; source-confirmed reachable administrative defect.
@@ -191,6 +198,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Captured ledger/intent facts can conflict with failed attempt state; the captured-attempt guard can stop protecting against later attempts. This is not an unauthenticated endpoint.
 - Concrete fix: Enforce an explicit transition matrix under lock; reject late failure of captured attempts and represent actual money corrections through refund/reversal/reconciliation workflows.
 - Complexity: M.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. `failPayment` applies an explicit transition matrix under lock: a captured attempt throws (the admin endpoint returns 409 `ATTEMPT_NOT_FAILABLE`; money corrections go exclusively through refund/reversal reconciliation), terminal failed/cancelled replays are a no-op, and pending/authorized attempts fail cleanly. The fix also corrected a genuine defect the new tests exposed: the failure log referenced a nonexistent `$attempt->intent_id` attribute, which was caught by the controller's RuntimeException handler and turned every legitimate pending-attempt failure into a misleading 409. Tests: captured refusal, clean pending failure, terminal replay. REMAINING: none for this finding.
 
 ### F15 — P1 — Legitimate partial collection cannot open the remainder attempt
 - Module / status: Partial payment; source-confirmed.
@@ -199,6 +207,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: After a partial collection, the remaining debt cannot use the ordinary same-intent attempt path. F11 currently blocks that bank path earlier; fixing F11 alone is insufficient.
 - Concrete fix: Permit a new serialized remainder attempt when aggregate outstanding is positive, while enforcing F13's active-attempt and funds invariants.
 - Complexity: M.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. `createAttempt`'s only collection guard is now the aggregate outstanding (`amount_minor - collected_minor`), so a partially collected intent can open its remainder attempt while F13's open-attempt invariant and funds cap still hold. Tested: partial collection → remainder attempt → remainder confirmation reaches fully collected; a third attempt after full collection is refused (`PAYMENT ALREADY COLLECTED FOR THIS INTENT`). REMAINING: none for this finding.
 
 ### F16 — P1 — Idram configuration presence does not mean an implemented payment provider
 - Module / status: Online payments/completeness; source-confirmed missing implementation, launch impact conditional on offering Idram.
@@ -207,6 +216,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Supplying merchant credentials alone cannot make online payments functional. The adapter must remain disabled; the audit does not claim successful online payment or exploitable Idram callback processing.
 - Concrete fix: Require implemented-and-tested readiness before activation; use official merchant specifications for signatures, reference/amount/currency binding, redirect, capture, reconciliation and supported refunds. Otherwise visibly offer only supported methods.
 - Complexity: L, dependent on provider documentation and sandbox access.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED honestly — the provider now cannot masquerade as configurable. `IdramPaymentProvider::isImplemented()` returns false, `isConfigured()` requires an implementation in addition to credentials, and every advertised capability (initialize/capture/authorize/callback/refund/status) is false even with full merchant configuration present. The provider stays visibly disabled; no fabricated provider responses exist anywhere. Contract test asserts all-false capabilities with complete credentials. REMAINING: activation remains blocked on official merchant specifications and sandbox access; S01 webhook hardening is a prerequisite before any online-provider activation. The client never consumes provider capabilities, so no frontend change was required.
 
 ### F17 — P1 — New supplier invoice transaction returns the wrong declared type
 - Module / status: Procurement; source-confirmed deterministic TypeError.
@@ -215,6 +225,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: A new invoice reaching this return fails and rolls back its writes; replaying an already-existing idempotency key is a different branch and does not establish new submission works.
 - Concrete fix: Make the closure return SupplierInvoice and keep the outer array contract coherent; test new submissions and idempotent replay.
 - Complexity: S.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. The transaction closure of `PostSupplierInvoice` is declared and returns `SupplierInvoice`, matching the surrounding contract. Procurement contract tests cover new submissions and idempotent replay of an existing key. REMAINING: none for this finding.
 
 ### F18 — P1 — Supplier receipt matching uses a multirow subquery as a scalar
 - Module / status: Procurement; source-confirmed SQL construction defect.
@@ -223,6 +234,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: With multiple posted receipts, MySQL can raise “Subquery returns more than 1 row,” blocking invoice matching even after F17 is fixed. That multi-receipt mutation was not executed here.
 - Concrete fix: Use a correctly scoped posted-receipt relationship/membership query, bind it to the invoice supplier and relevant purchase order, and test multiple posted receipts.
 - Complexity: S–M.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. Posted-receipt matching now uses a correctly scoped membership (`whereIn`) over receipts bound to the invoice's supplier and purchase order instead of a scalar multirow subquery; multiple posted receipts no longer raise "Subquery returns more than 1 row". Procurement tests cover the multi-receipt path. REMAINING: none for this finding.
 
 ### F19 — P1 — Fractional invoiced quantities are truncated during eligibility matching
 - Module / status: Procurement quantities; source-confirmed arithmetic defect.
@@ -231,6 +243,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Matching can fail to flag over-invoicing of measured goods. This action records discrepancies and does not itself post a liability; actual duplicated supplier debt was not established.
 - Concrete fix: Use the shared fixed-precision quantity representation throughout matching; account for current-batch quantities and serialize matching with the authoritative receipt item.
 - Complexity: M.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. Invoice quantity eligibility matching now compares decimal quantities through the shared fixed-precision (bcmath SCALE 3) representation; the integer cast that truncated e.g. 1.5 invoiced to 1 is gone, so fractional over-invoicing is correctly flagged. Procurement tests cover fractional quantities. REMAINING: none for this finding.
 
 ### F20 — P1 — Completed returns become eligible again
 - Module / status: Return eligibility; source-confirmed.
@@ -239,6 +252,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: The same fulfilled goods can be requested again after completion; concurrent or repeated-input requests can exceed the remaining quantity. No repeat return was created during the audit.
 - Concrete fix: Track cumulative accepted/returned quantities across completed and active RMAs, aggregate duplicate input lines, and validate/reserve eligibility under order-item locks within the creation transaction.
 - Complexity: M–L.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. Return creation locks the order items inside the transaction, aggregates duplicate input lines into one return item, and computes committed quantity across completed requests (`received ?? approved ?? requested`) and active requests (`max(requested, approved)`); over-eligibility is refused with `quantity_exceeds_eligible` under the lock. Tests: duplicate-line aggregation and a completed RMA permanently consuming its eligible units. REMAINING: none for this finding.
 
 ### F21 — P1 — Return approved/received quantities are not bounded by authoritative quantities
 - Module / status: Return authorization/receipt; source-confirmed.
@@ -247,6 +261,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Operator error or an authorized malicious actor can record goods beyond authorized/fulfilled quantities and distort refund/restock decisions.
 - Concrete fix: Enforce item membership and approved <= requested/remaining, received <= approved, with fixed-precision quantities and locked state checks; reject unknown keys and cumulative over-receipt.
 - Complexity: M.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. Approval rechecks under the request lock: unknown keys are refused (`unknown_order_item`), approved quantities are fenced by requested (`approved_exceeds_requested`) and by eligible units (`approved_exceeds_eligible_units`); receipt is fenced by approved (`received_exceeds_approved`). Tests cover all three fences plus the full-approval default. REMAINING: none for this finding.
 
 ### F22 — P1 — Dispositions can reference another RMA's item and overstate physical goods
 - Module / status: Returns/inventory; source-confirmed relational and quantity integrity defect.
@@ -255,6 +270,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: An authorized disposition/restock operation can return unrelated goods to stock or fabricate excessive resellable quantities. A simple FK to an existing item does not enforce the two parent IDs agree.
 - Concrete fix: Resolve items through the current RMA relationship, lock their quantity budgets, cap total dispositions/restocked quantities to received goods, and enforce stable operation identities and suitable relational constraints.
 - Complexity: L including sequential and concurrent tests.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. Dispositions resolve items through the locked current RMA's own items (`disposition_item_not_owned` for foreign items), seed cumulative usage from existing disposition rows, and cap totals at received quantity (`disposition_exceeds_received`). `RestockReturnItems` additionally defends membership (foreign rows are skipped with an audit log). The fix also corrected a genuine production bug the tests exposed: restock referenced a nonexistent `returnItem` relation, so every restock request failed with "CALL TO UNDEFINED RELATIONSHIP [RETURNITEM]"; it now uses the actual `item` relation. Tests: ownership scoping, received cap, cross-RMA refusal. REMAINING: concurrent disposition/restock tests under real MySQL workers are owed on staging.
 
 ### F23 — P2 — Optional return approval input is read as a mandatory key
 - Module / status: RMA API contract; source-confirmed deterministic failure.
@@ -263,6 +279,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Otherwise valid authorization/rejection requests can fail instead of returning a domain result.
 - Concrete fix: Normalize the absent value explicitly and define required approval quantities versus rejection semantics; test omitted/null/empty and partially supplied maps.
 - Complexity: S.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. `AdminReturnController` explicitly normalizes an absent `approvedQuantities` (undefined/null → `null`), which carries full-approval semantics; rejection requests without quantities no longer raise an undefined-key error. Tests cover omitted vs partially supplied maps. REMAINING: none for this finding.
 
 ### F24 — P1 — Refund math discounts an already-discounted unit and can exclude tax
 - Module / status: Refund calculation; source-confirmed arithmetic defect.
@@ -271,6 +288,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Customers can be under-refunded. For one unit with base 1,000 and applied 900 plus line discount 100, the formula yields 800 before tax/cart allocation. A 900 line plus 90 exclusive tax is capped at 900 instead of its 990 paid share.
 - Concrete fix: Derive refund shares once from the immutable net line and separately allocated tax/cart/delivery policy; share the same allocator across return/refund paths, with cumulative rounding conservation tests.
 - Complexity: M. Ordinary exclusive-tax revenue recognition was not found to double-count tax; inclusive-tax edge cases remain unverified.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. A new shared `RefundAllocator` (per-line share + breakdown) is the single allocator used by both `ReturnEngine::calculateRefund` and `RefundEngine::buildAllocations`; the unit share derives from the applied (already-discounted) unit and never subtracts the line discount twice, and the cap is the tax-inclusive paid line (`line_total + tax_alloc`). Tests: exact allocator math (base 10000 / applied 8000 / discount 2000 / cart 500 / tax 1000 → 8500 full, 4250 half) and an end-to-end refund row of 8500. REMAINING: inclusive-tax edge cases remain unverified, exactly as the audit stated; ordinary exclusive-tax recognition was not found to double-count.
 
 ### F25 — P1 — RMA completion commits before its refund obligation exists
 - Module / status: Returns/refund recovery; source-confirmed transaction gap.
@@ -279,6 +297,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: A customer can have a completed refund-resolution RMA without a durable payable obligation. Reporting the error does not supply an implemented recovery path.
 - Concrete fix: Atomically persist completion plus the obligation, or persist a durable pending-obligation task before completion and expose an authorized idempotent recovery path; test failure injection and retries.
 - Complexity: M.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. `AdminReturnController::completeAction` wraps completion and refund-obligation creation in ONE `DB::transaction` with idempotency key `return:{id}`; if the obligation cannot be raised (e.g. no captured funds) the whole completion rolls back, the endpoint returns 422 (`NO_CAPTURED_FUNDS_FOR_REFUND`) and the RMA stays at `under_inspection`, so an authorized retry is the recovery path. Test: failure injection leaves zero refunds and unchanged status. REMAINING: none for this finding.
 
 ### F26 — P1 — Outstanding refund obligations do not reserve eligible funds
 - Module / status: Refund funds integrity; source-confirmed.
@@ -287,6 +306,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Two sequential obligations can both claim the same funds and later execute beyond collections even without a concurrency race. No such obligations were created here.
 - Concrete fix: Lock the authoritative funds record, reserve outstanding approved/requested funds under a clear policy, and revalidate the execution cap atomically. Release reservations on cancellation/failure with auditable transitions.
 - Complexity: M–L.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. `createObligation` locks the settled intent and subtracts all reserved sums (requested/approved/pending_execution/processing) before accepting a new obligation (`refund_exceeds_eligible_funds`), with a deterministic idempotency-key replay; `getRefundableAmount` subtracts the same reserves, so two sequential obligations can never claim the same funds. Tests: 10000 collected → one 6000 obligation succeeds, a second 6000 is refused, and the refundable amount correctly reports the 4000 unreserved remainder. REMAINING: none for this finding.
 
 ### F27 — P1 — Refund execution can be claimed and settled more than once
 - Module / status: Refund settlement; source-confirmed unsafe retry/concurrency boundary.
@@ -295,6 +315,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Concurrent or interrupted retries can duplicate manual settlement records, lose counters, or leave uncertain external outcomes. Real provider duplicate refunds are not demonstrated, and Idram's refund implementation is currently unsupported.
 - Concrete fix: Claim execution once under lock/CAS, use stable refund/provider operation keys, persist an execution record before external work, reconcile ambiguous results, and make ledger/counter finalization idempotent and funds-capped.
 - Complexity: L with interruption, retry and MySQL concurrency acceptance tests.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. Execution is claimed once by CAS (pending_execution/processing → processing) persisting the execution method; a provider refund already in flight is refused with `provider_refund_reconciliation_required` instead of double-paying; the ledger row carries the stable key `refund_execution:{refund->id}`; the refunded counter is revalidated under the locked intent (`refund_exceeds_collected_funds`); and a replayed succeeded refund returns an honest success with exactly one settlement record. Tests: single execution + replay, provider-in-flight refusal, funds-capped settlement. REMAINING: interruption/retry MySQL acceptance tests under real parallel workers are owed on staging.
 
 ### F28 — P1 — Fulfillment drops known historical cost and omits COGS
 - Module / status: Inventory valuation/finance; source-confirmed and existing-data corroborated (E03).
@@ -303,6 +324,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Profitability and inventory/COGS accounting can be materially misleading despite balanced journals. The checked fulfilled cost snapshots total 12,000,000 minor units; this is a reconciliation reference, not authorization to post an automatic correction.
 - Concrete fix: Capture the authoritative historical issue cost at the locked inventory consumption boundary and persist it with the movement. Enqueue corresponding COGS once. Design an approved, auditable historical reconciliation using authoritative costs and compensating postings, never invented zero/current prices.
 - Complexity: L including historical reconciliation and reporting checks.
+- Remediation status (Remediation 02, 2026-12-19): PARTIALLY RESOLVED — the forward path is fixed. `FulfillOrder` now passes the authoritative historical issue cost (`OrderItem.cost_minor`, snapshotted from the reserved average cost at placement) into the `ReservationConsumed` movement via `unit_cost_minor`, accumulates the issued cost, and posts COGS exactly once through `ReceivableLedger` with the stable key `order:{id}:cogs:{newCogs}`. Test: 4-in/2-out fulfillment at cost 3000 stamps the movement, posts a 6000 COGS receivable entry and shows the cost on the receivable. REMAINING: the audited HISTORICAL uncosted movements (E03: 12,000,000 minor units across four pre-fix consumption movements, zero receivable COGS) still require an authorized compensating reconciliation pass using the known original cost snapshots — deliberately not performed here, since silent mutation of historical financial records is forbidden and this environment has no authorized reconciliation run.
 
 ### F29 — P1 — Refunded unfulfilled advances remain available for later settlement
 - Module / status: Receivables/advance accounting; source-confirmed.
@@ -311,6 +333,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Refunded cash can later be allocated as if still held, understating customer debt and diverging operational receivables from journal facts. Example: advance 100, recognized zero, refund 100 leaves available advance 100.
 - Concrete fix: Track refunded advances explicitly or reduce the unallocated pool under the receivable lock, make refund bookkeeping idempotent by refund ID, and reconcile the pool with payment/refund/allocated facts.
 - Complexity: M–L.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. `ReceivableLedger::onRefundExecuted` now also decrements `advanced_minor` by the advance part of the refund, guarded at zero, so refunded cash leaves the available pool instead of remaining allocatable. Test: 5000 advance collected, 5000 refunded → `advanced_minor` 0, no phantom available cash. REMAINING: none for this finding.
 
 ### F30 — P1 — Equal-cost restock batches collide in financial deduplication
 - Module / status: Return COGS reversal; source-confirmed semantic idempotency error.
@@ -319,6 +342,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Both batches can correctly add physical stock while only one enqueues its COGS reversal. Stable per-disposition inventory keys do not solve financial batch identity.
 - Concrete fix: Key reversals by immutable disposition/movement IDs or maintain a locked cumulative restock-cost high-water mark and post only its increment. Test disjoint equal-cost batches, reordered batches and replay.
 - Complexity: M.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. Each disposition restock posts under the immutable per-disposition operation key `rma:{request->id}:restock_disp:{disposition->id}`, so two equal-cost batches can never collide in financial deduplication. Test: a full exchange RMA with two equal-cost dispositions restocks stock back to baseline and posts TWO COGS reversals (3000 each, in id order), each with its own key. REMAINING: none for this finding.
 
 ### F31 — P2 — Public settings consumers call an administrative endpoint
 - Module / status: Storefront integration/cache; source-confirmed with guest request failures observed.
@@ -359,6 +383,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: A captured payment can remain recorded while operational advance/debt tracking diverges after a bookkeeping exception. No such exception was injected, and no affected historical payment is asserted from this branch alone.
 - Concrete fix: Persist an idempotent receivable integration intent keyed by the immutable payment transaction, surface failure observability, retry safely, and reconcile journal/operational pools. Keep provider settlement failure semantics separate from bookkeeping retry.
 - Complexity: M.
+- Remediation status (Remediation 02, 2026-12-19): RESOLVED in code. The swallowed Throwable catch is replaced by a durable outbox: additive migration `create_receivable_integration_jobs_table`, `ReceivableIntegrationQueue`/`ProcessReceivableIntegrationJob` commit the intent atomically inside the capture transaction and resolve it after commit on the finance queue with lease/backoff (base 30s, max 8 attempts, 3600s cap), observable failures (`Log::warning`), and the stable key `payment_transaction:{txn->id}:receivable`; a scheduled `finance:process-receivable-integrations` sweep (every five minutes, no overlapping) recovers stranded rows. Tests: cash capture books exactly one Posted intent whose payload matches the transaction; re-enqueue stays idempotent. REMAINING: live queue-worker verification (a running worker consuming the finance queue in staging) is owed.
 
 ## 4. Conditional/suspected risks — not demonstrated exploits or incidents
 
@@ -375,12 +400,14 @@ Each entry below is deliberately separate from confirmed findings. Provisional p
 - Evidence / root cause: Without a valid binding, a matching supplied contact plus a visitor identifier can queue access to an existing transcript. Ordinary reads use an encrypted expiring ChatAccess cookie, which is a meaningful safeguard.
 - Conditional impact: A person who obtains both the visitor identifier and contact may recover someone else's support transcript. Visitor-ID discoverability/entropy and end-to-end access were not tested against other users.
 - Concrete action / complexity: Preserve capability-based binding and require verified recovery/OTP rather than contact knowledge alone; test rebind with controlled accounts in isolation. M.
+- Remediation status (Remediation 01, 2026-12-19): RESOLVED in code (strict denial). `ChatEngine::resolveThread` no longer accepts contact knowledge as a recovery proof: an existing thread with content that this browser cannot bind (ChatAccess cookie) or own (session) answers 403 `CHAT_ACCESS_DENIED`; an EMPTY shell is deliberately not adopted either, because adopting it would hand the original visitor's profile to whoever claims the visitor id — the browser gets a fresh thread instead. Guest identity is bound server-side at chat start/message (`GuestAccess`). The client surfaces the denial (`LiveChatWidget`, `comm.chat.chatAccessDenied`). Regression test: `ChatContractTest::test_contact_knowledge_alone_never_rebinds_a_thread_with_content`. REMAINING: verified recovery (OTP / account linkage) is still an unbuilt product flow — deliberately not improvised on this surface; until it exists, a customer who loses the binding cannot recover an old transcript from a new browser.
 
 ### S03 — Provisional P2 — Allocation completion comparison is suspicious but ordinary partial-line breakage is unproven
 - Module / location: Fulfillment; `server/app/Actions/Order/FulfillOrder.php:86,108–118`.
 - Evidence / root cause: `take` is selected as a minimum, so `take <= allocation.quantity` is always true, and the whole allocation/reservation is marked consumed.
 - Conditional impact: If an allocation can exceed remaining line need, a residual may be lost. Valid allocations equal to outstanding quantity leave no such residual; whole-line partial fulfillment is supported.
 - Concrete action / complexity: Establish a reachable residual case, then use equality/residual accounting and locked tests if needed. M. Do not label all partial fulfillment broken from this comparison alone.
+- Remediation status (Remediation 02, 2026-12-19): INVESTIGATED — no reachable residual case exists. `OrderInventoryAllocation` rows are created only by `PlaceOrder` with the full line quantity, and no amend/split/partial-reservation path exists in the codebase, so `take` can never exceed remaining line need and the residual branch of the completion comparison is unreachable. Whole-line partial fulfillment remains supported as-is. Documented only; no code change, in line with the audit's own instruction not to label all partial fulfillment broken from this comparison alone.
 
 ### S04 — Provisional P1 — Migration-history divergence needs provenance and schema-equivalence reconciliation
 - Module / location: Database; live `migrations.name` metadata versus `server/database/migrations/` (E06; no source line exists for the absent file).
@@ -450,12 +477,14 @@ This is a proposed follow-up plan, not remediation performed or authorized by th
 - Changes: Update compatible patched dependencies, replace guest notification email claims with bound capabilities, split sensitive staff channels, project customer events safely, and require verified chat recovery.
 - Acceptance: Controlled guest/account cross-recipient requests fail; a limited staff capability cannot receive chat/cost events; owner-customer payloads omit internal costs; patched audit is reviewed; proxy, signature, session and mail regressions pass in staging.
 - Estimated complexity: L across backend/client/security acceptance; no cloud source upload needed.
+- Remediation status (Remediation 01, 2026-12-19): Code-side scope of Task B is remediated. F07 dependency updates landed (`composer audit` clean); F08 replaced caller-supplied identity claims with the server-bound `GuestAccess` cookie and session-scoped bell identity; F09 split `admin.chats`/`admin.commerce` capability-gated channels with a mirrored client gate; F10 introduced the allowlist-projected `CustomerCommerceEvent` for customers; S02 replaced contact-knowledge rebind with strict denial (fresh thread for unbindable browsers). Regression contracts added/updated; full server suite (253 tests, 2117 assertions) and client suites green. Remaining Task B acceptance items: U02 HTTPS staging regressions after the dependency updates (proxy/IP, signed URLs, uploads, sessions, mail), the live Reverb channel authorization check (U12), and the verified chat-recovery (OTP/account-linkage) product flow, which is deliberately unbuilt rather than improvised.
 
 ### Task C — Make collection, refunds, and procurement deterministic and exactly-once
 - Priority: P1 launch gate. Findings F11–F19, F26/F27/F35; S01 before any online-provider activation.
 - Changes: Repair closure/return contracts and receipt matching; preserve fractional quantities; implement locked collection/obligation/execution budgets, stable semantic operation keys, terminal guards, partial remainder attempts and durable bookkeeping recovery. Keep Idram unavailable until officially implemented and sandbox-verified.
 - Acceptance: MySQL tests prove one economic settlement under simultaneous confirmation, retry and interrupted execution; two obligations cannot spend the same funds; partial collection settles only the remainder; terminal failures do not rewrite captured facts; new invoices work with multiple posted receipts and fractional quantities.
 - Estimated complexity: L, likely multiple iterations. External provider integration is separately gated by documentation/access, not by credential presence.
+- Remediation status (Remediation 02, 2026-12-19): Code-side scope of Task C is remediated. F11–F19 and F26/F27/F35 are fixed in code with contract tests (`AuditRemediation02ContractTest`, 18 tests); F16 is honestly disabled (no fabricated provider behavior); F14's fix also repaired a genuine failPayment logging defect. Remaining Task C acceptance items: MySQL concurrent-process/retry acceptance tests on staging, and S01 webhook hardening plus official Idram merchant docs/sandbox before any online-provider activation. Full server suite green (271 tests, 2270 assertions).
 
 ### Task D — Repair return invariants and reconcile cost/advance accounting
 - Priority: P1 launch gate for these operations and reports. Findings F20–F25, F28–F30; investigate S03/S06.
@@ -463,6 +492,7 @@ This is a proposed follow-up plan, not remediation performed or authorized by th
 - Acceptance: Completed/concurrent/duplicate-line requests cannot reuse quantity; cross-RMA dispositions fail; repeated receipts/dispositions/restocks conserve goods; discounted and taxed full/partial refunds conserve paid money; equal-cost batches reverse both costs once; refunds of unfulfilled advances leave no phantom available cash.
 - Historical reconciliation: Produce a reviewable discrepancy set for existing uncosted issues and receivables. An authorized separate correction must use known original records, compensating entries and before/after reconciliation; never mutate history silently or infer missing costs.
 - Estimated complexity: L; accounting review and recovery prerequisites are required before corrections.
+- Remediation status (Remediation 02, 2026-12-19): Code-side scope of Task D is remediated. F20–F25 and F28–F30 are fixed in code with contract tests; S03 was investigated and found to have no reachable residual case (documented, no code change). The F28 fix also repaired a genuine production bug: `RestockReturnItems` referenced a nonexistent relation, breaking every restock request. Remaining Task D acceptance item: the authorized historical COGS reconciliation for the pre-fix uncosted movements (E03: 12,000,000 minor units) — a compensating pass using known original snapshots, deliberately not performed silently.
 
 ### Task E — Complete bounded frontend integration and staging launch verification
 - Priority: P2 work with P1 acceptance gate. Findings F31/F32/F34; U01–U13.

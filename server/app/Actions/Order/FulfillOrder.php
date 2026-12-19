@@ -89,7 +89,13 @@ final class FulfillOrder
                     $sellable = $this->sellables->resolve((string) $allocation->sellable_type, (int) $allocation->sellable_id);
 
                     // §23: one consumption movement — on_hand and reserved both drop.
+                    // Audit F28 — the movement carries the line's ORIGINAL acquisition
+                    // cost snapshot so the issue cost is authoritative here and on the
+                    // movement itself (avg-cost only moves on inbound, so recording the
+                    // cost on a consumption is inert valuation-wise, never a rewrite).
                     $consume = $this->inventory->apply($sellable, $warehouse, MovementType::ReservationConsumed, $take, [
+                        'unit_cost_minor' => $item->cost_minor !== null ? (int) $item->cost_minor : null,
+                        'currency' => (string) $item->currency,
                         'reference_type' => 'order',
                         'reference_id' => (string) $locked->id,
                         'reference_number' => $locked->order_number,

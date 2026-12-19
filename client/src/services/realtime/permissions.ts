@@ -9,6 +9,39 @@ export interface RealtimeSessionContext {
   userId?: string | null;
   role?: UserRole | 'visitor' | null;
   visitorId?: string;
+  /**
+   * The session's permission names (audit F09). The confidential staff channels
+   * are capability-gated on the server (`routes/channels.php`); this is the
+   * client-side mirror so a screen never even asks for a channel it may not
+   * join. `null`/absent means the session is not verified — the role mirror
+   * below then applies, and the server remains the authority either way.
+   */
+  permissions?: readonly string[] | null;
+}
+
+/** Capabilities that may join `admin.chats` (server: `routes/channels.php`). */
+export const CHAT_CAPABILITIES = ['chats', 'inbox'] as const;
+
+/** Capabilities that may join `admin.commerce` (server: `routes/channels.php`). */
+export const COMMERCE_CAPABILITIES = ['orders', 'payments', 'delivery', 'returns', 'finance'] as const;
+
+function isStaff(role: UserRole | 'visitor' | null | undefined): boolean {
+  return role === 'admin' || role === 'manager';
+}
+
+/**
+ * Capability mirror of the server channel authorizer. When the session carries
+ * its permission list the check is exact; when it does not (unverified session),
+ * staff role is the fallback — the server will refuse the subscription anyway.
+ */
+export function hasStaffCapability(
+  ctx: RealtimeSessionContext,
+  capabilities: readonly string[],
+): boolean {
+  if (!isStaff(ctx.role)) return false;
+  if (ctx.permissions == null) return true;
+
+  return capabilities.some((capability) => ctx.permissions?.includes(capability));
 }
 
 /**
@@ -17,8 +50,9 @@ export interface RealtimeSessionContext {
  * 1. `public`: open to all guests, customers, managers, and admins.
  * 2. `customer:<id>` or `customer:visitor:<visitorId>`: accessible only to the owning customer/visitor or staff (orders/notifications).
  * 3. `chat:<conversationId>`: accessible only to staff (`admin`/`manager`) or the customer/visitor who owns that conversation.
- * 4. `admin`: accessible ONLY to `admin` and `manager`.
+ * 4. `admin`: accessible ONLY to `admin` and `manager`, and carries no confidential domain data.
  *    - Furthermore, managers NEVER receive admin-only domain events (`user.changed`, admin-secret `settings.changed`, or `audit`/`backup` fields).
+ * 5. `admin.chats` / `admin.commerce` (audit F09): staff channels carrying confidential chat / commerce / finance traffic. Gated on the capability sets above; `finance` is admin-only by the server's own grant model.
  */
 export function canSubscribeTopic(
   topic: RealtimeTopic,
@@ -32,7 +66,15 @@ export function canSubscribeTopic(
   const role = ctx.role ?? 'visitor';
 
   if (topic === 'admin') {
-    return role === 'admin' || role === 'manager';
+    return isStaff(role);
+  }
+
+  if (topic === 'admin.chats') {
+    return hasStaffCapability(ctx, CHAT_CAPABILITIES);
+  }
+
+  if (topic === 'admin.commerce') {
+    return hasStaffCapability(ctx, COMMERCE_CAPABILITIES);
   }
 
   if (topic.startsWith('customer:')) {

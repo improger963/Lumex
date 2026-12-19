@@ -229,6 +229,10 @@ function RealtimeBridge() {
         userId: verified ? state.user?.id ?? null : null,
         role: verified ? state.role ?? 'visitor' : 'visitor',
         visitorId: getOrCreateVisitorId(),
+        // Audit F09: the confidential staff channels are capability-gated, so
+        // the client mirror needs the session's own permission list. Only a
+        // verified session exposes it; the server authorizer stays the authority.
+        permissions: verified ? state.permissions : null,
       };
     });
     void client.start();

@@ -206,6 +206,15 @@ final class ReceivableLedger
             );
 
             $receivable->refunded_minor += $revenuePart;
+
+            // Audit F29 — the advance part of an executed refund unwinds the
+            // customer-advance pool: money that was received but never earned
+            // must leave the pool, or the next recognition would settle phantom
+            // advances. Guarded at zero — the pool can never go negative.
+            if ($advancePart > 0) {
+                $receivable->advanced_minor = max(0, $receivable->advanced_minor - $advancePart);
+            }
+
             $receivable->version = (int) $receivable->version + 1;
             $receivable->save();
         });
@@ -216,8 +225,13 @@ final class ReceivableLedger
      * issue cost (InventoryEngine CustomerReturn). Reverse exactly that COGS.
      * Call inside the restock transaction with the summed historical cost; a zero
      * (unknown) cost posts nothing rather than fabricating one (§08).
+     *
+     * Audit F30 — the caller passes a STABLE per-disposition operation key used
+     * as the posting source event: keying the reversal on a running cost total
+     * collided whenever two restock batches reached the same cumulative amount,
+     * silently dropping one reversal. Per-disposition keys are unique forever.
      */
-    public function onReturnRestocked(ReturnRequest $request, int $restockCostMinor, ?User $actor): void
+    public function onReturnRestocked(ReturnRequest $request, int $restockCostMinor, ?User $actor, string $operationKey): void
     {
         if ($restockCostMinor <= 0) {
             return;
@@ -226,7 +240,7 @@ final class ReceivableLedger
         $this->coordinator->enqueue(
             sourceDomain: JournalSourceDomain::Return,
             postingType: FinancialPostingType::CustomerReturnRestocked,
-            sourceEventId: 'rma:'.$request->id.':restock:'.$restockCostMinor,
+            sourceEventId: $operationKey,
             payload: [
                 'cost_minor' => $restockCostMinor,
                 'currency' => 'AMD',

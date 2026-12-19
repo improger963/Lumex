@@ -494,6 +494,20 @@ return [
             'access_ttl_days' => (int) env('LUMEX_CHAT_TTL_DAYS', 30),
         ],
 
+        /*
+         * Server-bound guest identity for the notification bell (audit F08).
+         * A caller-supplied `visitorId` or `email` is an identifier, never a
+         * credential. The bell therefore answers a guest only through this
+         * HttpOnly cookie, which the server issues (encrypted, expiring) at
+         * the moments a guest identity is genuinely established — placing a
+         * guest order or opening a support thread. possession of the cookie
+         * is the proof; claiming the same string in a request body is not.
+         */
+        'guest_access' => [
+            'cookie' => env('LUMEX_GUEST_COOKIE', 'lumex_guest_access'),
+            'ttl_days' => (int) env('LUMEX_GUEST_TTL_DAYS', 30),
+        ],
+
         // DEFAULT_BUSINESS_HOURS: 09:00–19:00, Mon–Sat, Asia/Yerevan. Day numbers
         // follow JS getDay() (Sun = 0) so the admin editor and this check agree.
         'business_hours' => [

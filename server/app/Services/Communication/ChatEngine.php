@@ -35,8 +35,9 @@ use Illuminate\Support\Facades\RateLimiter;
  *     `visitorId`, because a Math.random() identifier cannot authorize a transcript
  *     that now lives on a shared server.
  *  2. Every mutation dispatches a PAIRED ChatEvent: one on the thread's own channel
- *     for the participants, one on `admin` for the staff inbox, which must reorder
- *     and re-badge even when nobody has that thread open.
+ *     for the participants, one on `admin.chats` for the staff inbox (audit F09 —
+ *     capability-gated), which must reorder and re-badge even when nobody has that
+ *     thread open.
  *
  * Nothing here touches order state. `order_id` is a link the staff set (or the
  * storefront prefills) so a conversation can be read next to the order it is about;
@@ -47,6 +48,7 @@ final class ChatEngine
 {
     public function __construct(
         private readonly ChatAccess $access,
+        private readonly GuestAccess $guestAccess,
         private readonly WorkingHours $workingHours,
         private readonly NotificationCenter $notifications,
     ) {}
@@ -113,6 +115,12 @@ final class ChatEngine
 
         $this->access->queue($conversation);
 
+        // Audit F08 — opening a thread is where a guest identity is genuinely
+        // established, so the bell's server-bound cookie is issued here too:
+        // staff chat replies push bell entries keyed by this visitor identity,
+        // and only the cookie proves this browser owns it.
+        $this->guestAccess->bind((string) $conversation->visitor_id);
+
         return $this->visitorPayload($conversation);
     }
 
@@ -175,6 +183,10 @@ final class ChatEngine
         ])->save();
 
         $this->access->queue($conversation);
+
+        // Audit F08 — same binding slide as startOrUpdate: every visitor-side
+        // mutation re-issues the guest cookie for the thread's visitor identity.
+        $this->guestAccess->bind((string) $conversation->visitor_id);
 
         $this->broadcast($conversation, $message, $user, [
             'unreadByAdmin' => $unreadByAdmin,
@@ -519,10 +531,14 @@ final class ChatEngine
     }
 
     /**
-     * Locate the thread for this visitor, or open one. The privacy gate lives here:
-     * an existing thread with content may only be re-bound by this browser (cookie),
-     * by its authenticated owner (session), or by someone who types the contact the
-     * thread was opened with. Anything else is refused rather than read.
+     * Locate the thread for this visitor, or open one. The privacy gate lives here
+     * (audit S02): an existing thread with content may only be re-bound by this
+     * browser (cookie) or by its authenticated owner (session). Knowing the contact
+     * the thread was opened with is NOT a credential — contact knowledge alone
+     * never re-binds or reveals a transcript. A thread that exists but is not
+     * claimable is refused; an EMPTY shell (opened, never messaged) is not adopted
+     * either — its profile fields would leak the original visitor's name and
+     * contact — so the caller gets a fresh thread instead.
      *
      * @param  array{visitorId: string, name?: string, contact?: string, locale?: string}  $data
      * @return array{0: ChatConversation, 1: bool} the thread, and whether it was opened here
@@ -541,12 +557,6 @@ final class ChatEngine
         if ($bound !== null) {
             return [$bound, false];
         }
-
-        // Used only to recognise a legitimate re-bind below; the profile itself is
-        // validated by assertProfile, which is what produces the stored value.
-        $typedContact = isset($data['contact'])
-            ? mb_strtolower(PlainText::sanitize((string) $data['contact'], (int) config('lumex.communication.chat.max_profile_contact', 120)))
-            : '';
 
         $existing = $this->latestForVisitor($visitorId, $user);
 
@@ -570,22 +580,27 @@ final class ChatEngine
             return [$existing, false];
         }
 
+        // Audit S02 — no capability, no access. Contact knowledge was once
+        // accepted here as a recovery proof; it is knowledge, not a credential,
+        // and the transcript stays closed. Verified recovery (OTP / account
+        // linkage) is a separate product flow, deliberately not improvised on
+        // this surface.
         $hasTranscript = ChatMessage::query()->where('conversation_id', $existing->id)->exists();
-        $contactMatches = $typedContact !== ''
-            && $existing->visitor_contact_lower !== null
-            && hash_equals((string) $existing->visitor_contact_lower, $typedContact);
 
-        if ($hasTranscript && ! $contactMatches) {
+        if ($hasTranscript) {
             throw new ApiException(
                 403,
                 'CHAT_ACCESS_DENIED',
-                'This support conversation belongs to a different contact. Use the phone or e-mail you started it with.',
+                'This browser is not bound to the existing support conversation. Start a new conversation, or sign in with the account that opened it.',
             );
         }
 
-        $this->access->queue($existing);
+        // An empty shell carries the original visitor's profile (name/contact),
+        // so adopting it would leak that profile to whoever claims the visitor
+        // id. A fresh thread is the safe answer for a browser that lost its cookie.
+        [$name, $contact] = $this->assertProfile($data, $requireProfile ? 'INVALID_CHAT_PROFILE' : 'CHAT_PROFILE_REQUIRED');
 
-        return [$existing, false];
+        return [$this->open($visitorId, $user, $name, $contact, $this->locale($data)), true];
     }
 
     private function open(string $visitorId, ?User $user, string $name, string $contact, string $locale): ChatConversation

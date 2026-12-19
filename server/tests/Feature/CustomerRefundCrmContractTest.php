@@ -112,13 +112,14 @@ final class CustomerRefundCrmContractTest extends TestCase
         $order = $this->makeOrder($this->makeCustomer());
         $rma = $this->makeReturnRequest($order);
 
-        app(ReceivableLedger::class)->onReturnRestocked($rma, 8000, $admin);
-        $entry = $this->entry('rma:'.$rma->id.':restock:8000');
+        // Audit F30 — the reversal is keyed per disposition, never on a running total.
+        app(ReceivableLedger::class)->onReturnRestocked($rma, 8000, $admin, 'rma:'.$rma->id.':restock_disp:1');
+        $entry = $this->entry('rma:'.$rma->id.':restock_disp:1');
         $this->assertLine($entry, PostingDirection::Debit, '1210', 8000);
         $this->assertLine($entry, PostingDirection::Credit, '5000', 8000);
 
         // §08 — zero/unknown cost never posts rather than fabricating a number.
-        app(ReceivableLedger::class)->onReturnRestocked($rma, 0, $admin);
+        app(ReceivableLedger::class)->onReturnRestocked($rma, 0, $admin, 'rma:'.$rma->id.':restock_disp:2');
         $this->assertSame(1, FinancialPostingJob::where('source_event_id', 'like', 'rma:'.$rma->id.'%')->count());
     }
 

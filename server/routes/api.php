@@ -318,8 +318,9 @@ Route::prefix('chat')->middleware('throttle:chat')->group(function (): void {
  |  account still has to see its status change, and the widget polls before
  |  anybody signs in. An unknown identity answers `[]` rather than 401.
  |  Ownership is not a route concern: NotificationCenter filters every query by
- |  the caller's user id, session email (a session always wins over the `email`
- |  param) or visitor id, so there is nothing here to widen with a guess.
+ |  the caller's session identity (user id, session-verified account email) or
+ |  the GuestAccess cookie issued at guest-order placement / support-thread
+ |  open (audit F08). Caller-supplied email/visitorId params are never read.
  | ---------------------------------------------------------------------- */
 Route::prefix('notifications')->group(function (): void {
     Route::get('', [NotificationController::class, 'index']);

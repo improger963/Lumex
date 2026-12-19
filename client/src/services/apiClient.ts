@@ -716,7 +716,7 @@ export const api = {
   async markInAppNotificationRead(
     ...args: MarkInAppNotificationReadArgs
   ) {
-    const res = await notificationTransport.markRead(args[0], args[1]);
+    const res = await notificationTransport.markRead(args[0]);
     broadcastDomainEvent('userChanged', args[0]);
     return res;
   },
@@ -724,7 +724,7 @@ export const api = {
   async markAllInAppNotificationsRead(
     ...args: MarkAllInAppNotificationsReadArgs
   ) {
-    const res = await notificationTransport.markAllRead(args[0]);
+    const res = await notificationTransport.markAllRead();
     broadcastDomainEvent('userChanged');
     return res;
   },
@@ -846,7 +846,7 @@ export const api = {
   async getInAppNotifications(
     ...args: GetInAppNotificationsArgs
   ) {
-    return notificationTransport.getInAppNotifications(args[0]);
+    return notificationTransport.getInAppNotifications();
   },
 
   // The bell's write side (`markInAppNotificationRead`,

@@ -18,30 +18,26 @@ import * as http from './notification';
  * carries — and a resend goes out again for real. No fallback: the ledger's
  * whole value is that it never claims a delivery that did not happen.
  *
- * Identity is passed through untouched. The server prefers the session over the
- * `email`/`visitorId` claims, so a guest browser can ask for its own entries
- * and nothing else.
+ * Identity is not passed at all (audit F08): the server resolves the bell's
+ * caller from the session and the encrypted guest cookie it issued itself. A
+ * caller-supplied email or visitor id is an identifier, not a credential, and
+ * is never sent.
  */
-
-/** Who the bell answers for. A guest browser claims an email or a visitor id. */
-export type NotificationIdentity = http.NotificationIdentity;
 
 export const notificationTransport = {
 
   // ------------------------------------------------------------------- BELL
 
-  getInAppNotifications(
-    params: NotificationIdentity = {},
-  ): Promise<InAppNotification[]> {
-    return http.getInAppNotifications(params);
+  getInAppNotifications(): Promise<InAppNotification[]> {
+    return http.getInAppNotifications();
   },
 
-  markRead(id: string, params: NotificationIdentity = {}): Promise<InAppNotification> {
-    return http.markInAppNotificationRead(id, params);
+  markRead(id: string): Promise<InAppNotification> {
+    return http.markInAppNotificationRead(id);
   },
 
-  markAllRead(params: NotificationIdentity = {}): Promise<{ ok: true; count: number }> {
-    return http.markAllInAppNotificationsRead(params);
+  markAllRead(): Promise<{ ok: true; count: number }> {
+    return http.markAllInAppNotificationsRead();
   },
 
   // ---------------------------------------------------------------- ACCOUNT

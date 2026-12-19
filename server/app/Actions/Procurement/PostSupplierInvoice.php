@@ -11,6 +11,7 @@ use App\Models\GoodsReceiptItem;
 use App\Models\Supplier;
 use App\Models\SupplierInvoice;
 use App\Models\User;
+use App\Support\Qty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -61,7 +62,7 @@ final class PostSupplierInvoice
             throw new ApiException(409, 'DUPLICATE_INVOICE', __('procurement.errors.DUPLICATE_INVOICE'));
         }
 
-        $result = DB::transaction(function () use ($actor, $input, $supplier, $currency): array {
+        $result = DB::transaction(function () use ($actor, $input, $supplier, $currency): SupplierInvoice {
             $discrepancies = [];
             $subtotal = 0;
             $totalTax = 0;
@@ -86,29 +87,41 @@ final class PostSupplierInvoice
                 $grniApplied = 0;
 
                 if (! empty($line['goodsReceiptItemId'])) {
+                    // §08/F18 — membership over posted receipts of THIS supplier's purchase
+                    // orders (scoped to the invoice's PO when one is declared), never a
+                    // scalar comparison against every posted receipt id.
                     $grItem = GoodsReceiptItem::query()
-                        ->where('goods_receipt_id', function ($q) {
-                            $q->select('id')->from('goods_receipts')
-                                ->where('status', GoodsReceiptStatus::Posted->value);
+                        ->whereIn('goods_receipt_id', function ($q) use ($supplier, $input) {
+                            $q->select('goods_receipts.id')->from('goods_receipts')
+                                ->join('purchase_orders', 'purchase_orders.id', '=', 'goods_receipts.purchase_order_id')
+                                ->where('goods_receipts.status', GoodsReceiptStatus::Posted->value)
+                                ->where('purchase_orders.supplier_id', $supplier->id);
+                            if (($poId = $input['purchaseOrderId'] ?? null) !== null) {
+                                $q->where('goods_receipts.purchase_order_id', (int) $poId);
+                            }
                         })
+                        ->lockForUpdate()
                         ->find((int) $line['goodsReceiptItemId']);
 
                     if ($grItem === null) {
                         $discrepancies[] = ['type' => 'missing_receipt', 'line' => $line['goodsReceiptItemId'] ?? null];
                     } else {
-                        // §08 — quantity mismatch detection.
-                        $alreadyInvoiced = (int) DB::table('supplier_invoice_lines')
+                        // §08/F19 — quantity mismatch detection in exact fixed-precision
+                        // decimals (decimal(14,3)); fractional already-invoiced quantities
+                        // are never truncated to int, and the locked receipt item serializes
+                        // concurrent matching against the same authoritative row.
+                        $alreadyInvoiced = Qty::of((string) DB::table('supplier_invoice_lines')
                             ->join('supplier_invoices', 'supplier_invoices.id', '=', 'supplier_invoice_lines.supplier_invoice_id')
                             ->where('supplier_invoice_lines.goods_receipt_item_id', $grItem->id)
                             ->whereNotIn('supplier_invoices.status', [
                                 SupplierInvoiceStatus::Cancelled->value,
                                 SupplierInvoiceStatus::Rejected->value,
                             ])
-                            ->sum('supplier_invoice_lines.quantity');
-                        $eligible = (float) $grItem->qty_accepted - $alreadyInvoiced;
+                            ->sum('supplier_invoice_lines.quantity'));
+                        $eligible = Qty::sub(Qty::of((string) $grItem->qty_accepted), $alreadyInvoiced);
 
-                        if ($qty > $eligible + 0.001) {
-                            $discrepancies[] = ['type' => 'qty_over_eligible', 'receipt_item_id' => $grItem->id, 'eligible' => $eligible, 'invoiced' => $qty];
+                        if (Qty::gt(self::qtyString($line['quantity']), $eligible)) {
+                            $discrepancies[] = ['type' => 'qty_over_eligible', 'receipt_item_id' => $grItem->id, 'eligible' => $eligible, 'invoiced' => (string) $line['quantity']];
                         }
 
                         // §08 — price mismatch detection against receipt unit cost.
@@ -177,5 +190,13 @@ final class PostSupplierInvoice
         ));
 
         return ['invoice' => $result, 'replayed' => false];
+    }
+
+    /** Exact decimal string for eligibility math; floats are normalized at scale 3 (F19). */
+    private static function qtyString(mixed $quantity): string
+    {
+        return is_float($quantity)
+            ? number_format($quantity, Qty::SCALE, '.', '')
+            : Qty::of($quantity);
     }
 }

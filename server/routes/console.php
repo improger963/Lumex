@@ -46,6 +46,13 @@ Schedule::command('payments:expire-intents')->everyFiveMinutes()->withoutOverlap
 // per source event (the FinanceEngine receipt), so overlapping runs are safe.
 Schedule::command('finance:process-postings')->everyFiveMinutes()->withoutOverlapping();
 
+// Resolve durable receivable integration intents (audit F35). Resilience net for
+// the after-commit payment-capture bookkeeping job: re-claims due pending intents
+// and lease-expired in-flight ones so a committed capture is never left unbooked
+// against the customer advance pool. Idempotent per payment transaction, so
+// overlapping runs never double-book.
+Schedule::command('finance:process-receivable-integrations')->everyFiveMinutes()->withoutOverlapping();
+
 // Deliver stranded outbox messages (V9 §3). Enqueue already dispatches the delivery
 // job; this pass only re-hands rows whose lease elapsed, and Outbox::deliver() claims
 // a row atomically, so an overlapping run sends nothing twice and never touches a

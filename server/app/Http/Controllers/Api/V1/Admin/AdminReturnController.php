@@ -19,6 +19,7 @@ use App\Services\Returns\RefundEngine;
 use App\Services\Returns\ReturnEngine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
@@ -101,10 +102,13 @@ final class AdminReturnController extends Controller
         $admin = $request->user();
         $data = $request->validated();
 
-        $approvedQty = $data['approvedQuantities'] === null ? null : array_map(
+        // Audit F23 — 'approvedQuantities' is `sometimes`: when the key is
+        // absent (approve everything) the engine must receive null, not blow up
+        // on a direct array read.
+        $approvedQty = isset($data['approvedQuantities']) ? array_map(
             static fn ($qty): float => (float) $qty,
             $data['approvedQuantities'],
-        );
+        ) : null;
 
         try {
             $return = $this->returns->authorize(
@@ -346,6 +350,12 @@ final class AdminReturnController extends Controller
      * POST /admin/returns/{return}/complete — close the RMA (§32). When the
      * customer requested a refund, the obligation is raised here via
      * RefundEngine (§39) — approval/execution remain separate, gated acts.
+     *
+     * Audit F25 — completion and obligation creation commit in ONE transaction:
+     * an RMA can never be closed while its refund obligation is missing. If the
+     * obligation fails (e.g. no captured funds) the whole completion rolls back,
+     * the RMA stays inspectable and the admin retries honestly — no orphaned
+     * closed RMAs, no swallowed failures.
      */
     public function completeAction(Request $request, ReturnRequest $return): JsonResponse
     {
@@ -358,30 +368,35 @@ final class AdminReturnController extends Controller
         $amountMinor = $refundRequested ? $this->returns->calculateRefund($return) : 0;
 
         try {
-            $return = $this->returns->complete($return, $admin);
+            $result = DB::transaction(function () use ($return, $admin, $refundRequested, $amountMinor): array {
+                $completed = $this->returns->complete($return, $admin);
+
+                $refund = null;
+                if ($refundRequested && $amountMinor > 0) {
+                    $refund = $this->refunds->createObligation(
+                        $completed->order,
+                        'customer_return',
+                        $amountMinor,
+                        [
+                            'return_request_id' => $completed->id,
+                            'idempotency_key' => 'return:'.$completed->id,
+                            'details' => ['rma_number' => $completed->rma_number],
+                        ],
+                        $admin,
+                    );
+                }
+
+                return ['return' => $completed, 'refund' => $refund];
+            });
         } catch (RuntimeException $e) {
+            // F25 — nothing committed: the RMA is unchanged and retryable.
             throw new ApiException(422, strtoupper($e->getMessage()), 'Return could not be completed.');
         }
 
-        if ($refundRequested && $amountMinor > 0) {
-            try {
-                $refund = $this->refunds->createObligation(
-                    $return->order,
-                    'customer_return',
-                    $amountMinor,
-                    [
-                        'return_request_id' => $return->id,
-                        'idempotency_key' => 'return:'.$return->id,
-                        'details' => ['rma_number' => $return->rma_number],
-                    ],
-                    $admin,
-                );
-            } catch (RuntimeException $e) {
-                // The RMA is closed; the obligation failure is surfaced honestly
-                // and must be resolved manually (no silent swallow, §39).
-                throw new ApiException(422, 'REFUND_OBLIGATION_FAILED', 'Return completed, but the refund obligation could not be raised: '.$e->getMessage());
-            }
+        $return = $result['return'];
+        $refund = $result['refund'];
 
+        if ($refund !== null) {
             $this->emitCommerce(
                 AuditEvent::RefundRequested,
                 'refund.requested',

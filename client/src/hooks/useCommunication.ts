@@ -62,18 +62,19 @@ export function useInAppNotifications() {
   const userId = useAuthStore((s) => s.user?.id);
   const visitorId = getOrCreateVisitorId();
   return useQuery({
+    // The key keeps the browser's identity for cache separation; the request
+    // itself carries none (audit F08) — the server reads the session and the
+    // guest-access cookie it issued.
     queryKey: queryKeys.inAppNotifications(userId, visitorId),
-    queryFn: () => api.getInAppNotifications({ visitorId }),
+    queryFn: () => api.getInAppNotifications(),
     staleTime: 60_000,
   });
 }
 
 export function useMarkInAppNotificationRead() {
   const queryClient = useQueryClient();
-  const visitorId = getOrCreateVisitorId();
   return useMutation({
-    mutationFn: (id: string) =>
-      api.markInAppNotificationRead(id, { visitorId }),
+    mutationFn: (id: string) => api.markInAppNotificationRead(id),
     onSuccess: () => {
       invalidateDomain(queryClient, 'userChanged');
     },
@@ -82,9 +83,8 @@ export function useMarkInAppNotificationRead() {
 
 export function useMarkAllInAppNotificationsRead() {
   const queryClient = useQueryClient();
-  const visitorId = getOrCreateVisitorId();
   return useMutation({
-    mutationFn: () => api.markAllInAppNotificationsRead({ visitorId }),
+    mutationFn: () => api.markAllInAppNotificationsRead(),
     onSuccess: () => {
       invalidateDomain(queryClient, 'userChanged');
     },

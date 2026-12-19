@@ -173,7 +173,12 @@ return [
 
         'cache' => [
             'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
+            // Audit F06: the cache store points at the disposable cache Redis
+            // (REDIS_CACHE_HOST) when configured, falling back to the main
+            // Redis host. Durable data (sessions, queue, Reverb) stays on the
+            // `default` connection with noeviction — eviction here can never
+            // drop cache entries.
+            'host' => env('REDIS_CACHE_HOST', env('REDIS_HOST', '127.0.0.1')),
             'username' => env('REDIS_USERNAME'),
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),

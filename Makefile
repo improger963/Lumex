@@ -85,8 +85,8 @@ prod-stop: ## Stop production containers (volumes/data preserved)
 prod-backup: ## Backup MySQL + media to ./backups (RETENTION_DAYS=N optional)
 	@BACKUP_RETENTION_DAYS=$(if $(RETENTION_DAYS),$(RETENTION_DAYS),14) $(BASH) deploy/scripts/backup.sh
 
-prod-restore: ## Restore from a dump: make prod-restore DB=backups/db/x.sql.gz [MEDIA=... PRIV=...]
-	@$(BASH) deploy/scripts/restore.sh --db "$(DB)" $(if $(MEDIA),--media "$(MEDIA)",) $(if $(PRIV),--private-media "$(PRIV)",) $(if $(YES),--yes,)
+prod-restore: ## Restore newest backup set: make prod-restore | RESTORE_ARGS="--backup <stamp>-pre-deploy --with-images"
+	@$(BASH) deploy/scripts/restore.sh $(RESTORE_ARGS) $(if $(YES),--yes,)
 
 prod-shell: ## Shell into the app container
 	@$(BASH) deploy/scripts/prod.sh shell

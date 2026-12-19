@@ -37,6 +37,12 @@ wait_for() {
 [ "${LUMEX_SKIP_WAIT:-0}" = "1" ] || {
   wait_for "MySQL" "${DB_HOST:-mysql}" "${DB_PORT:-3306}"
   wait_for "Redis" "${REDIS_HOST:-redis}" "${REDIS_PORT:-6379}"
+  # Audit F06: the disposable cache Redis may run on its own host; the cache
+  # store is non-fatal at boot, so only warn when it is unreachable.
+  if [ -n "${REDIS_CACHE_HOST:-}" ]; then
+    wait_for "Cache Redis" "${REDIS_CACHE_HOST}" "${REDIS_CACHE_PORT:-6379}" 5 \
+      || log "WARN: cache Redis not reachable yet — cache writes will retry at runtime"
+  fi
 }
 
 # --- 2. permissions on persistent paths --------------------------------------

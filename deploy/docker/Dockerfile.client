@@ -22,7 +22,10 @@ COPY client/ ./
 # keeps out of the context). compose.prod.yaml / deploy.sh pass these from
 # deploy/.env.prod. These are PUBLIC values (baked into the JS bundle) — never
 # put a secret here.
-ARG VITE_API_BASE_URL=/api/v1
+# Audit F02: VITE_API_BASE_URL is an ORIGIN or empty (same-origin). The client
+# appends /api/v1 exactly once and resolves a relative base against the browser
+# origin, so the production default is empty — nginx serves both SPA and API.
+ARG VITE_API_BASE_URL=
 ARG VITE_SITE_URL=https://example.invalid
 ARG VITE_CSRF_COOKIE_NAME=lumex_csrf
 ARG VITE_CSRF_HEADER_NAME=x-csrf-token

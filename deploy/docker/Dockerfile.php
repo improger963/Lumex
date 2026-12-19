@@ -58,6 +58,9 @@ ENV APP_ENV=production \
     PHP_MAX_EXECUTION_TIME=60
 
 COPY deploy/docker/php.ini /usr/local/etc/php/conf.d/99-lumex.ini
+# Audit F01/resources: tuned worker pool for the 4 vCPU / 6 GB VPS. Pool files
+# are not env-substituted by docker-php-env, so this ships as a static file.
+COPY deploy/docker/www-lumex.conf /usr/local/etc/php-fpm.d/www.conf
 COPY deploy/docker/entrypoint.sh /usr/local/bin/lumex-entrypoint
 ENTRYPOINT ["/usr/local/bin/lumex-entrypoint"]
 CMD ["php-fpm"]

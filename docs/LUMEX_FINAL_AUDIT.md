@@ -87,6 +87,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: The intended database service cannot reliably start with this option, blocking dependent application services. Actual production startup was not executed.
 - Concrete fix: Remove the obsolete option, retain the supported 8.4 authentication default, and verify existing account/plugin compatibility in an isolated copy before upgrading persistent data.
 - Complexity: S for configuration; M with upgrade/startup acceptance.
+- Remediation status (Remediation 04, 2026-12-20): RESOLVED in code. The `--default-authentication-plugin` flag is removed from the `mysql` command in `compose.prod.yaml`; MySQL 8.4's default `caching_sha2_password` is retained (supported by pdo_mysql/PHP 8.x), and the command now carries the tuned buffer-pool/connection flags for the 6 GB VPS. `docker compose config` validates. REMAINING: [server] fresh isolated MySQL startup + account/plugin compatibility verification on the purchased VPS (U07; Docker daemon was unavailable locally).
 
 ### F02 — P1 — Production API-base configuration breaks every constructed API URL
 - Module / status: Client production integration; source-confirmed and language-reproduced.
@@ -95,6 +96,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: The default production bundle cannot issue its normal API requests. Development using an absolute origin does not establish production compatibility.
 - Concrete fix: Define the base contract as an origin or resolve relative configured bases against the browser origin, append the API prefix exactly once, and align Compose, Dockerfile, examples and tests.
 - Complexity: S; test same-origin relative, absolute-origin, trailing-slash and prefixed inputs.
+- Remediation status (Remediation 04, 2026-12-20): RESOLVED in code and tested. `client.ts` now defines the base contract as an ORIGIN or empty (same-origin default): the exported pure `normalizeApiBase()` trims trailing slashes and a trailing `/api/v1` so `buildApiUrl` appends the prefix exactly once, and `buildApiUrl` resolves a relative result against `window.location.origin` instead of throwing. `compose.prod.yaml`, `Dockerfile.client`, `deploy/.env.prod.example` and `client/.env.production.example` all default to the empty same-origin value. `apiBaseUrl.test.ts` (8 contract tests) green; full client suite 384/384. REMAINING: [server] U02/U04 — real HTTPS calls through the edge on staging.
 
 ### F03 — P1 — Media backup/restore use wrong volumes and archive paths
 - Module / status: Recovery; source-confirmed, no recovery operation executed.
@@ -103,6 +105,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Public media can be archived from the throwaway container's working directory/root instead of the upload volume; private media archiving can fail. Restore writes a different volume from the application's, so a database-only dump is not proof of recoverable uploads.
 - Concrete fix: Resolve actual Compose volume names, anchor archive paths to `/src` and extraction paths to `/dst`, validate volume existence and archive contents, and test paired public/private recovery in isolated volumes.
 - Complexity: M. Do not test against live volumes.
+- Remediation status (Remediation 04, 2026-12-20): RESOLVED in code. `_prod_common.sh` gained `resolve_volume()` — it derives the real Compose-prefixed name (`lumex-prod_lumex_media_public` etc. from the compose `name:` key, overridable via `COMPOSE_PROJECT_NAME`) and fails loudly if the volume does not exist. `backup.sh` mounts the resolved volume at `/src`, anchors `tar -C` inside it, checks the subpath exists, and integrity-tests every dump/archive (`gzip -t` + size floor). `restore.sh` mounts the resolved volume at `/dst` and extracts into the anchored subpath. `bash -n` + `compose config` green. REMAINING: [server] U08 — isolated paired public/private recovery drill (Docker daemon unavailable locally).
 
 ### F04 — P1 — Documented restore is not a coherent release rollback
 - Module / status: Recovery/rollout; source-confirmed workflow defects.
@@ -111,6 +114,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: A failed release can remain unrecoverable even after a dump import, or DB/media can represent different snapshots. No actual data loss or successful restore is claimed.
 - Concrete fix: Use a manifest tying DB/media checksums to immutable image digests; prevalidate all artifacts; restore into an isolated environment first; select the matching prior release and explicitly control migration execution during recovery.
 - Complexity: L including a measured recovery drill and operator runbook correction.
+- Remediation status (Remediation 04, 2026-12-20): RESOLVED in code. Every backup now writes a manifest (`backups/manifests/*.manifest`) with sha256 of all three artifacts plus the exact backend/client image IDs. `restore.sh --latest|--backup <set>` selects a PAIRED db+media set, PREVALIDATES checksums and gzip integrity before touching anything live, takes its own `pre-restore` safety backup, and `--with-images` retags `lumex/backend:latest`/`lumex/client:latest` to the recorded image IDs so code and data roll back together. Migration execution is explicitly controlled: additive `migrate --force` runs on restart, and `LUMEX_SKIP_MIGRATE=1` (entrypoint opt-out) covers restore-against-old-code. `docs/DEPLOYMENT.md` §3/§4, the Makefile `prod-restore` target and the U08 runbook row were corrected. REMAINING: [server] U08 measured drill incl. checksum-tamper and immutable-release rollback.
 
 ### F05 — P1 — Deployment proceeds after failed safety gates and checks liveness as readiness
 - Module / status: Production rollout; source-confirmed.
@@ -119,6 +123,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: A rollout can proceed without recovery material or TLS and announce success without business dependencies being ready. Loopback HTTP redirects/TLS hostname behavior are additionally unverified.
 - Concrete fix: Fail preflight on required TLS/artifact failures; make any explicit emergency bypass visible and separately approved; probe HTTPS readiness using the intended host; verify pending migrations, worker and scheduler operation before success.
 - Complexity: M.
+- Remediation status (Remediation 04, 2026-12-20): RESOLVED in code. `deploy.sh` is fail-closed: missing TLS aborts unless the explicit `--allow-missing-tls` emergency bypass is passed (warned loudly); a failed pre-deploy backup aborts the deploy unless `--skip-backup` is explicit; success now requires `/api/v1/health/ready` through the edge (not just `/up` liveness), an explicit pending-migration check (`migrate:status --json` → no `"pending":true`), and queue/scheduler/reverb actually running. REMAINING: [server] U07 — live rollout, HTTPS hostname/redirect behaviour and the intended-host probe on the purchased VPS.
 
 ### F06 — P1 — Cache eviction policy also applies to queue/session data
 - Module / status: Redis durability; source-confirmed configuration risk.
@@ -127,6 +132,7 @@ Severity: P0 critical security/data-loss risk; P1 high-priority commercial/secur
 - Impact: Under memory pressure, queued work and sessions can be evicted like cache entries. AOF does not prevent policy-driven deletion. No eviction incident was observed.
 - Concrete fix: Isolate disposable cache from durable queue/session state, or use a deliberately sized no-eviction durable instance with monitored headroom and controlled failure behavior; preserve authentication and persistence.
 - Complexity: M; validate restart, backlog and memory-pressure behavior in staging.
+- Remediation status (Remediation 04, 2026-12-20): RESOLVED in code. The stack now runs TWO Redis services: `redis` (durable — sessions, queue, Reverb; `noeviction` + AOF, 512mb, 640M container limit, requirepass kept) and `redis-cache` (disposable — application cache only; `allkeys-lru`, no AOF, 256mb, 320M limit). Wiring: `REDIS_CACHE_HOST` in the shared Laravel env → `config/database.php` 'cache' connection (falls back to `REDIS_HOST`); the entrypoint waits for both hosts. Env examples updated. Eviction can now only ever drop rebuildable cache entries. REMAINING: [server] U07 — restart/backlog/memory-pressure validation on staging.
 
 ### F07 — P1 — Backend lockfile contains published security advisories
 - Module / status: Dependencies; advisory presence confirmed by E08, application exploitability conditional.
@@ -476,6 +482,7 @@ This is a proposed follow-up plan, not remediation performed or authorized by th
 - Acceptance: Fresh isolated MySQL startup and upgrade compatibility; production bundle API calls succeed through HTTPS; DB/public/private media restore together into isolated volumes; restored prior image does not accidentally remigrate; dependency failures prevent a success declaration; queue/session state survives tested restart/backlog pressure.
 - Estimated complexity: L, including isolated recovery access and a full drill. Restore correctness precedes any historical data correction.
 - Remediation status (Remediation 03, 2026-12-20): F33 — this task's edge item — is fixed in code (shared security-header include re-applied in the static/media locations; see F33). F01–F06 remain open: they require isolated MySQL startup, API-base alignment, backup/restore volume alignment, coherent rollback and readiness gates, which are deployment-drill work.
+- Remediation status (Remediation 04, 2026-12-20): F01–F06 are now RESOLVED in code (see per-finding bullets): MySQL startup option removed, API-base contract fixed + tested, backup/restore volume/path alignment with manifests and paired prevalidated restores, fail-closed deploy gates with real readiness probing, and the two-Redis durable/disposable split. Added on top: 4 vCPU/6 GB resource budget (tuned php-fpm pool, MySQL buffer pool, Redis caps, container memory limits, logrotate host path), HTTPS renewal hook + hosting-panel port strategy (`EDGE_BIND_IP`), encrypted off-site backup workflow, and the U01–U13 staging acceptance runbook (`docs/DEPLOYMENT.md` §8). REMAINING acceptance items all require the purchased VPS: isolated MySQL startup (F01), HTTPS bundle calls (F02), paired recovery drill (F03/F04), live rollout gates (F05) and restart/backlog/memory-pressure validation (F06). Verified locally: `compose config`, `bash -n` on all scripts, server 273 tests/2314 assertions, pint, client tsc/guards/vitest 384, prod build clean.
 
 ### Task B — Close privacy boundaries and patch vulnerable dependencies
 - Priority: P1 launch gate. Findings F07–F10; investigate S02.

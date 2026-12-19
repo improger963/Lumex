@@ -42,5 +42,30 @@ require_env() {
 
 # Load a few plain values from the env files for local shell use.
 read_env_val() { # file KEY
-  grep -E "^$2=" "$1" 2>/dev/null | head -1 | cut -d= -f2- | sed 's/^["'"'"']//; s/["'"'"']$//'
+  grep -E "^$2=" "$1" 2>/dev/null | head -1 | cut -d= -f2- | sed -E "s/^[\x27\x22]+//; s/[\x27\x22]+$//"
+}
+
+# --- Audit F03: compose volume naming -----------------------------------------
+# Compose prefixes every logical volume with the project name, so the volume
+# declared as `lumex_media_public` in compose.prod.yaml actually exists on the
+# host as `lumex-prod_lumex_media_public`. Scripts that mount volumes by hand
+# must use the prefixed name — mounting the bare logical name silently creates
+# an EMPTY volume and backs up nothing.
+COMPOSE_PROJECT="${COMPOSE_PROJECT_NAME:-$(grep -E '^name:' "$COMPOSE_FILE" | head -1 | awk '{print $2}' | tr -d '\"' )}"
+COMPOSE_PROJECT="${COMPOSE_PROJECT:-lumex-prod}"
+
+resolve_volume() { # logical-volume-name → prefixed full name (fails if absent)
+  local logical="$1" full="${COMPOSE_PROJECT}_$1"
+  detect_docker
+  $DOCKER_CMD volume inspect "$full" >/dev/null 2>&1 \
+    || die "volume $full not found — has the stack ever been provisioned? (logical: $logical, project: $COMPOSE_PROJECT)"
+  printf '%s\n' "$full"
+}
+
+# --- Audit F04: immutable image identity ---------------------------------------
+# `latest` tags are mutable; the backup manifest records the actual image IDs
+# so a restore can retag the exact release that produced the data.
+image_id() { # image-ref → sha256:... digest (empty if the image is absent)
+  detect_docker
+  $DOCKER_CMD image inspect "$1" --format '{{.Id}}' 2>/dev/null || true
 }

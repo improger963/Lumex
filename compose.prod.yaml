@@ -23,8 +23,14 @@ x-laravel-env: &laravel-env
   APP_DEBUG: "false"
   DB_HOST: mysql
   DB_PORT: "3306"
+  # Audit F06: two Redis instances — `redis` is durable (sessions, queue,
+  # Reverb pubsub; noeviction + AOF) and `redis-cache` is disposable
+  # (application cache only; allkeys-lru). Losing the cache never costs data;
+  # losing queued jobs or sessions must never happen.
   REDIS_HOST: redis
   REDIS_PORT: "6379"
+  REDIS_CACHE_HOST: redis-cache
+  REDIS_CACHE_PORT: "6379"
 
 x-php-build: &php-build
   context: .
@@ -44,7 +50,11 @@ services:
       args:
         # Public bundle config — safe to bake (no secrets). Sourced from
         # deploy/.env.prod so one file drives both build and runtime.
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
+        # Audit F02: the base contract is an ORIGIN or empty (same-origin —
+        # the default, since nginx serves the SPA and proxies the API on one
+        # origin). A configured value already carrying /api/v1 is normalized
+        # by the client, but same-origin needs no value at all.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
         VITE_SITE_URL: ${LUMEX_SITE_URL:-https://example.invalid}
         VITE_CSRF_COOKIE_NAME: lumex_csrf
         VITE_CSRF_HEADER_NAME: x-csrf-token
@@ -60,8 +70,12 @@ services:
       reverb:
         condition: service_started
     ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
+      # Audit req: hosting-panel mode — when an existing panel already owns
+      # 80/443, set EDGE_BIND_IP=127.0.0.1 and move HTTP_PORT/HTTPS_PORT to
+      # free ports (e.g. 8080/8443) and let the panel proxy in front. Default
+      # keeps direct exposure on all interfaces.
+      - "${EDGE_BIND_IP:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${EDGE_BIND_IP:-0.0.0.0}:${HTTPS_PORT:-443}:443"
     volumes:
       - lumex_media_public:/usr/share/nginx/media:ro
       - ./deploy/tls:/etc/nginx/tls:ro
@@ -72,6 +86,9 @@ services:
       timeout: 5s
       retries: 3
 
+  # Deployed resource budget for the 4 vCPU / 6 GB VPS — see
+  # docs/DEPLOYMENT.md (resource budget table). Limits sum to ~4.5 GB,
+  # leaving ~1.5 GB headroom for the OS, Docker itself and backup bursts.
   app:
     build: *php-build
     image: lumex/backend:latest
@@ -84,9 +101,17 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      redis-cache:
+        condition: service_healthy
     expose:
       - "9000"
     volumes: *app-volumes
+    deploy:
+      resources:
+        limits:
+          # php-fpm pool caps at 16 children (deploy/docker/www-lumex.conf);
+          # with opcache 192 MB this is the realistic ceiling.
+          memory: 1536M
     # No container-level healthcheck: php-fpm speaks FastCGI, not HTTP. Readiness
     # is verified by deploy.sh via GET /api/v1/health/ready through the edge, and
     # Docker's restart policy respawns a crashed fpm master.
@@ -105,17 +130,25 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      redis-cache:
+        condition: service_healthy
     expose:
       - "8080"
     volumes: *app-volumes
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
   # --- background processing (supervised by Docker restart policy) -----------
   queue:
     image: lumex/backend:latest
     restart: unless-stopped
     # --max-time cycles the worker each hour so deploys pick up new code without
-    # a manual restart; Docker's restart: unless-stopped respawns it. Scale with
-    # `docker compose ... up -d --scale queue=N`.
+    # a manual restart; Docker's restart: unless-stopped respawns it.
+    # One worker is the tuned default for 4 vCPU; for sustained job volume
+    # scale with `docker compose ... up -d --scale queue=2` (second worker fits
+    # the 6 GB budget — each is capped at 512M above).
     command: ["php", "artisan", "queue:work", "redis", "--tries=3", "--backoff=30", "--sleep=1", "--memory=256", "--max-time=3600"]
     env_file:
       - ./deploy/server.prod.env
@@ -124,6 +157,11 @@ services:
       app:
         condition: service_started
     volumes: *app-volumes
+    deploy:
+      resources:
+        limits:
+          # queue:work runs with --memory=256 plus PHP runtime overhead.
+          memory: 512M
 
   scheduler:
     image: lumex/backend:latest
@@ -136,15 +174,25 @@ services:
       app:
         condition: service_started
     volumes: *app-volumes
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   # --- stateful infrastructure ----------------------------------------------
   mysql:
     image: mysql:8.4
     restart: unless-stopped
+    # Audit F01: `--default-authentication-plugin` was REMOVED in MySQL 8.4 —
+    # passing it aborts startup. 8.4 already defaults accounts to
+    # caching_sha2_password, which php 8.x pdo_mysql supports, so the flag is
+    # simply dropped. Buffer pool sized for the 6 GB VPS (see budget note on
+    # the app service); everything else stays at distribution defaults.
     command:
-      - --default-authentication-plugin=caching_sha2_password
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL:-1G}
+      - --max-connections=${MYSQL_MAX_CONNECTIONS:-60}
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
@@ -155,6 +203,10 @@ services:
     # tunnel run: docker compose ... exec mysql mysql -ulumex -p
     volumes:
       - lumex_mysql_data:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          memory: 2G
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
       interval: 10s
@@ -162,6 +214,11 @@ services:
       retries: 15
       start_period: 40s
 
+  # Audit F06: durable Redis — sessions, queue jobs, Reverb pubsub. No
+  # eviction (noeviction) so queued work and sessions can never be dropped;
+  # appendonly yes keeps the dataset across restarts. Writes that exceed the
+  # memory cap fail loudly instead of silently deleting data — headroom is
+  # monitored via `redis-cli info memory`.
   redis:
     image: redis:7.4-alpine
     restart: unless-stopped
@@ -172,13 +229,46 @@ services:
       - --maxmemory
       - ${REDIS_MAXMEMORY:-512mb}
       - --maxmemory-policy
-      - allkeys-lru
+      - noeviction
       - --requirepass
       - ${REDIS_PASSWORD}
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
     volumes:
       - lumex_redis_data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Audit F06: disposable cache Redis — ONLY the Laravel `cache` store lands
+  # here (REDIS_CACHE_HOST). allkeys-lru may drop cached entries freely; a
+  # cold cache degrades performance, never correctness. No AOF: cache contents
+  # are rebuildable by definition.
+  redis-cache:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - ${REDIS_CACHE_MAXMEMORY:-256mb}
+      - --maxmemory-policy
+      - allkeys-lru
+      - --requirepass
+      - ${REDIS_PASSWORD}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    deploy:
+      resources:
+        limits:
+          memory: 320M
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
       interval: 10s

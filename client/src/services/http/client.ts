@@ -13,7 +13,10 @@ import { ApiError } from '../types';
  */
 
 const API_PREFIX = '/api/v1';
-const DEFAULT_BASE_URL = 'http://localhost:8000';
+// Audit F02: the base contract is an ORIGIN (or empty for same-origin). The
+// SPA and the API share one nginx origin in production, so the shipped default
+// is same-origin; dev points VITE_API_BASE_URL at http://localhost:8000.
+const DEFAULT_BASE_URL = '';
 const DEFAULT_TIMEOUT_MS = 8_000;
 /** Key used by earlier builds; purged because it held a bearer token. */
 const LEGACY_SESSION_STORAGE_KEY = 'lumex.backend-session';
@@ -102,9 +105,20 @@ export function getCsrfToken(): string | null {
   return readCookie(getCsrfCookieName());
 }
 
+/**
+ * Audit F02 — pure base normalization. The configured base is an ORIGIN or
+ * empty (same-origin); a value that already carries the API prefix is trimmed
+ * so `buildApiUrl` appends the prefix exactly once. Exported for contract tests.
+ */
+export function normalizeApiBase(configured: string): string {
+  const base = configured.trim().replace(/\/+$/, '');
+  return base.endsWith(API_PREFIX)
+    ? base.slice(0, -API_PREFIX.length).replace(/\/+$/, '')
+    : base;
+}
+
 export function getApiBaseUrl(): string {
-  const configured = envValue('VITE_API_BASE_URL') || DEFAULT_BASE_URL;
-  return configured.replace(/\/+$/, '');
+  return normalizeApiBase(envValue('VITE_API_BASE_URL') || DEFAULT_BASE_URL);
 }
 
 /**
@@ -137,7 +151,12 @@ export interface PageEnvelope<T> {
  * would turn every `?inStock=true` filter into a 422.
  */
 export function buildApiUrl(path: string, query?: Record<string, unknown>): string {
-  const url = new URL(`${getApiBaseUrl()}${API_PREFIX}${path}`);
+  // Audit F02: a same-origin (empty) base resolves against the browser origin
+  // instead of throwing on a relative URL; an absolute origin is used verbatim.
+  const fallbackOrigin = typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : 'http://localhost';
+  const url = new URL(`${getApiBaseUrl()}${API_PREFIX}${path}`, fallbackOrigin);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value === undefined || value === null || value === '') continue;
     if (Array.isArray(value)) {
